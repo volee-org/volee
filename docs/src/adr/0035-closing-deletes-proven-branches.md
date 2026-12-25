@@ -4,6 +4,8 @@
   only, "volee never deletes a branch", and the line of
   [0028](0028-closing-a-mission-tidies.md) that says branches always stay,
   and its section on programs that seem left ("said, never stopped").
+  Completed on 24 December 2026 for worktrees without a record (see
+  "Without a record, the person says it").
 - Date: 2026-12-24
 
 ## Context
@@ -75,6 +77,31 @@ for any worktree that goes by this proof:
   and stays;
 - its `HEAD` is exactly the tip of its branch: a detached `HEAD` can hold
   commits nothing else keeps.
+
+### Without a record, the person says it
+
+A worktree made before 0.22.0, or made by an agent, has no record. volee said
+"no proof that its work landed" of it even when a merged pull request held its
+work, which was false: the proof was there, and what was missing is who made the
+worktree. It now says both.
+
+The person can then agree, in Worktrees, that such a worktree goes: `c` or `C`
+says that volee did not note it, and shows the proof. Every other condition
+holds, and is read again after the yes: the merged pull request holds the work
+and still has it, `HEAD` is the tip of its branch, nothing is uncommitted, git
+ignores nothing in it that nothing else keeps, no agent and no program is in it,
+it is not locked. The pull request may also have gone into the default branch of
+`origin` when the base is another branch, or a guess: that is where work ends.
+Replayed commits do not count here. The branch always stays, so no commit
+depends on that yes. The yes stands for the record, for nothing else.
+
+It is the person's alone: closing a mission keeps such a worktree, and a lead is
+refused.
+
+`C` removes in one yes all that can go. Its window names each worktree that
+goes, with its proof, and each one that stays, with the reason. The daemon
+judges them one by one, each at its turn: one that changed since is kept, and
+the account says so.
 
 `--dry-run` and the window of `space a c` name each branch, and whether it goes
 or stays and why, before the person confirms. The journal records the name and

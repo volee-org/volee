@@ -11,15 +11,18 @@ use std::time::Duration;
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking;
 use volee_proto::records::{
-    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut,
+    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut, Seat,
 };
+use volee_proto::trees::MissionSeat;
 
 use super::{Plan, Setup, Where};
 use crate::app::Report;
 use crate::terminal::{self, Attach};
 
 /// How long the daemon has to take a record.
-const RECORD: Duration = Duration::from_secs(5);
+pub(super) const RECORD: Duration = Duration::from_secs(5);
+/// How long the daemon has to make the branch of a mission with its worktree.
+const SEAT: Duration = Duration::from_secs(120);
 /// How long `git fetch` may take before a worker.
 const FETCH: Duration = Duration::from_secs(20);
 /// How long `claude --bg` may take to start a session.
@@ -123,23 +126,40 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     if !plan.cwd.is_dir() {
         return failed(format!("{} is not a directory", plan.cwd.display()));
     }
-    if let Some((path, text)) = &plan.brief
-        && let Err(why) = write_brief(path, text)
-    {
-        return failed(why);
-    }
     let note = plan.fetch.as_deref().and_then(fetch);
     let mut plan = plan.clone();
     plan.record.branch = new_branch(&plan.record);
-    let plan = &plan;
     // Before the session starts, so that its first hook finds it linked.
-    if let Err(why) = put(setup, plan.record.clone()) {
+    if plan.record.kind == volee_proto::ui::Place::Worker && plan.record.mission.is_some() {
+        match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
+            Ok(record) => plan.record = record,
+            Err(error) => {
+                // Without an answer in time, it may have been given since.
+                close(setup, &plan.record.id);
+                return failed(format!("no place in the mission: {error}"));
+            }
+        }
+    } else if let Err(why) = put(setup, plan.record.clone()) {
         return failed(format!("the daemon did not take the record: {why}"));
     }
-    let outcome = match plan.place {
-        Where::Tab(name) => in_tab(plan, adapters, name),
-        Where::Background => in_background(plan, setup),
+    let ready = match plan.record.seat.clone() {
+        Some(seat) => take_seat(&mut plan, &seat, setup),
+        None => Ok(()),
     };
+    let ready = ready.and_then(|()| match &plan.brief {
+        Some((path, text)) => write_brief(path, text),
+        None => Ok(()),
+    });
+    let plan = &plan;
+    let outcome = ready
+        .and_then(|()| super::prepare::before(plan, setup))
+        .and_then(|waits| match waits {
+            Some(lines) => Ok((lines, None)),
+            None => place(plan, setup, adapters).map(|(mut lines, open)| {
+                lines.extend(super::prepare::unasked(plan, setup));
+                (lines, open)
+            }),
+        });
     match outcome {
         Ok((mut lines, open)) => {
             lines.extend(note);
@@ -152,6 +172,67 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             failed(why)
         }
     }
+}
+
+/// Starts the session of `plan`, in its tab or in the background.
+pub(super) fn place(
+    plan: &Plan,
+    setup: &Setup,
+    adapters: &[Box<dyn Multiplexer>],
+) -> Result<Placed, String> {
+    match plan.place {
+        Where::Tab(name) => in_tab(plan, adapters, name),
+        Where::Background => in_background(plan, setup),
+    }
+}
+
+/// Makes `plan` start where the daemon said (ADR 0050). `claude -w` enters the
+/// worktree of the mission by its name; launched from it, and told to start
+/// from the `HEAD` there, it makes one beside it at the tip of the mission.
+fn take_seat(plan: &mut Plan, seat: &Seat, setup: &Setup) -> Result<(), String> {
+    if let Some((_, text)) = &mut plan.brief {
+        text.push_str(&super::seat_words(seat, &super::launcher(setup)));
+    }
+    if seat.own {
+        plan.cwd.clone_from(&seat.mission_folder);
+        return from_head(plan, setup);
+    }
+    let folder = seat.folder.file_name().map(|name| name.to_string_lossy());
+    let at = plan.argv.iter().position(|word| word == "-w");
+    match (folder, at.and_then(|at| plan.argv.get_mut(at + 1))) {
+        (Some(folder), Some(name)) => *name = folder.into_owned(),
+        _ => return Err("the command of the worker names no worktree".to_owned()),
+    }
+    Ok(())
+}
+
+/// Gives the session of `plan` settings of its own, which start its worktree
+/// from the commit of the folder it is launched in.
+fn from_head(plan: &mut Plan, setup: &Setup) -> Result<(), String> {
+    let text = match &setup.settings {
+        Some(shared) => fs::read_to_string(shared)
+            .map_err(|error| format!("cannot read {}: {error}", shared.display()))?,
+        None => "{}".to_owned(),
+    };
+    let mut settings: serde_json::Value =
+        serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    settings["worktree"]["baseRef"] = "head".into();
+    let own = own_settings(plan, setup);
+    write_brief(&own, &settings.to_string())?;
+    let own = own.display().to_string();
+    let at = plan.argv.iter().position(|word| word == "--settings");
+    if let Some(file) = at.and_then(|at| plan.argv.get_mut(at + 1)) {
+        *file = own;
+    } else {
+        plan.argv.splice(1..1, ["--settings".to_owned(), own]);
+    }
+    Ok(())
+}
+
+/// Where the settings of this launch alone are.
+fn own_settings(plan: &Plan, setup: &Setup) -> std::path::PathBuf {
+    let name = format!("{}-{}.json", plan.record.name, plan.record.id);
+    setup.briefs.join(name)
 }
 
 /// The branch `claude -w` makes for a worker, when no branch has its name
@@ -182,7 +263,7 @@ fn kind(plan: &Plan) -> &'static str {
 }
 
 /// What a placed session says, and what to open for it in volee.
-type Placed = (Vec<String>, Option<Attach>);
+pub(super) type Placed = (Vec<String>, Option<Attach>);
 
 fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<Placed, String> {
     let adapter = adapters
@@ -240,7 +321,7 @@ fn about_a_pane(name: &str) -> bool {
 /// Starts `argv` (a `claude` command) with `--bg` and returns the short id
 /// Claude Code gives the session. `client` is volee's own environment: what
 /// is about the session volee runs in is not passed on.
-pub(super) fn background(
+pub(crate) fn background(
     argv: &[String],
     cwd: &Path,
     env: &[(String, String)],
@@ -279,7 +360,7 @@ fn background_command(
 /// Without the copy it would carry the launch of another agent, so it does not
 /// start: closing its mission could not prove what it left running, and
 /// nothing would say so.
-fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
+pub(crate) fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
     let mut argv = plan.argv.clone();
     let Some(shared) = &setup.settings else {
         return Ok(argv);
@@ -289,20 +370,18 @@ fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> 
             "cannot mark the background session with its own launch, so it is not started: {why}"
         )
     };
+    let own = own_settings(plan, setup);
     let words = shared.display().to_string();
     let file = argv
         .iter()
         .position(|word| word == "--settings")
         .and_then(|at| argv.get_mut(at + 1))
-        .filter(|file| **file == words)
+        .filter(|file| **file == words || Path::new(file) == own)
         .ok_or_else(|| failed(format!("its command does not name {words}")))?;
-    let own = setup
-        .briefs
-        .join(format!("{}-{}.json", plan.record.name, plan.record.id));
     let launch = plan.env.iter().filter(|(name, _)| name == LAUNCH_VARIABLE);
     let own_launch: Vec<_> = launch.cloned().collect();
-    let text = fs::read_to_string(shared)
-        .map_err(|error| failed(format!("cannot read {words}: {error}")))?;
+    let text = fs::read_to_string(&*file)
+        .map_err(|error| failed(format!("cannot read {file}: {error}")))?;
     let text = settings_with(&text, &own_launch).map_err(failed)?;
     write_brief(&own, &text).map_err(failed)?;
     *file = own.display().to_string();
@@ -335,19 +414,20 @@ fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
         tracing::warn!(id, "the background session is not listed yet");
     }
     let session = record.session_id.clone();
+    let mut said = vec![
+        format!("✓ started in Claude Code's background, {id}"),
+        format!("directory  {}", plan.cwd.display()),
+        format!("To attach in another terminal:  claude attach {id}"),
+    ];
     if let Err(why) = put(setup, record) {
         tracing::warn!(why, "cannot record the background session's id");
+        said.push(format!(
+            "it runs on its own, volee did not record it: {why}"
+        ));
     }
     let attach =
         terminal::attach_background(&plan.argv[0], &id, &plan.cwd, &plan.record.name, session);
-    Ok((
-        vec![
-            format!("✓ started in Claude Code's background, {id}"),
-            format!("directory  {}", plan.cwd.display()),
-            format!("To attach in another terminal:  claude attach {id}"),
-        ],
-        Some(attach),
-    ))
+    Ok((said, Some(attach)))
 }
 
 /// The short id in `backgrounded · 28ea197e · name`.
@@ -529,6 +609,76 @@ mod tests {
         setup.briefs = dir.path().join("briefs");
         plan.argv.retain(|word| word != "--settings");
         assert!(with_own_settings(&plan, &setup).is_err());
+    }
+
+    #[test]
+    fn a_worker_of_a_mission_starts_where_the_daemon_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("launch-settings.json");
+        fs::write(&shared, r#"{"hooks":{"Stop":[]}}"#).unwrap();
+        let mut setup = Setup {
+            settings: Some(shared.clone()),
+            briefs: dir.path().join("briefs"),
+            ..Setup::default()
+        };
+        let fresh = |settings: bool| {
+            let mut argv = ["claude", "-w", "tests", "--name", "tests"]
+                .map(str::to_owned)
+                .to_vec();
+            if settings {
+                argv.extend(["--settings".to_owned(), shared.display().to_string()]);
+            }
+            Plan {
+                argv,
+                env: vec![(LAUNCH_VARIABLE.to_owned(), "id".to_owned())],
+                cwd: "/work/api".into(),
+                place: Where::Background,
+                brief: Some(("/b".into(), "Brief.\n".to_owned())),
+                record: LaunchRecord {
+                    id: "id".to_owned(),
+                    name: "tests".to_owned(),
+                    ..LaunchRecord::default()
+                },
+                fetch: None,
+            }
+        };
+        let folder = "/work/api/.claude/worktrees";
+        let mut seat = Seat {
+            branch: "mission/refunds".to_owned(),
+            mission_folder: format!("{folder}/refunds").into(),
+            folder: format!("{folder}/refunds").into(),
+            own: false,
+            given_at: 0,
+        };
+        let mut plan = fresh(true);
+        take_seat(&mut plan, &seat, &setup).unwrap();
+        assert_eq!(plan.argv[1..5], ["-w", "refunds", "--name", "tests"]);
+        assert_eq!(plan.cwd, Path::new("/work/api"));
+        let brief = plan.brief.unwrap().1;
+        assert!(brief.contains("mission/refunds. You are on it"), "{brief}");
+        assert!(!brief.contains("deliver\n"), "{brief}");
+
+        seat.folder = format!("{folder}/tests").into();
+        seat.own = true;
+        for settings in [true, false] {
+            if !settings {
+                setup.settings = None;
+            }
+            let mut plan = fresh(settings);
+            take_seat(&mut plan, &seat, &setup).unwrap();
+            assert_eq!(plan.cwd, seat.mission_folder);
+            // The launch that marks a background session keeps the rest.
+            let argv = with_own_settings(&plan, &setup).unwrap();
+            let at = argv.iter().position(|word| word == "--settings").unwrap();
+            let text = fs::read_to_string(&argv[at + 1]).unwrap();
+            let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(written["worktree"]["baseRef"], "head");
+            assert_eq!(written["hooks"]["Stop"].is_array(), settings);
+            assert!(argv.join(" ").contains("-w tests --name tests"), "{argv:?}");
+            let brief = plan.brief.unwrap().1;
+            assert!(brief.contains("git rebase mission/refunds"), "{brief}");
+            assert!(brief.contains(" deliver\n"), "{brief}");
+        }
     }
 
     #[test]

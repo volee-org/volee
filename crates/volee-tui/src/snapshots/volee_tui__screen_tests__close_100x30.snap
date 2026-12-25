@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │  ┃                                                                                            ┃  ┃
 │  ┃  ↵ close   ^u clear   esc cancel                                                           ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ mission · checkout · idle ─────────────────────────────────────────────────────────── 12 min ─╮
 │ Waits for its next instruction.                                                                  │
 │ Mission: Sell more than one thing per cart                                                       │
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop · main · mission                                                                            │
-│ ↵ View    L Link    o Open its card    space a c Close mission    / Filter                       │
+│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   checkout                                                          ↵ close   esc cancel

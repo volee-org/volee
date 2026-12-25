@@ -21,7 +21,7 @@ are on, and the bar at the bottom shows those that work right now.
 - **The panel**, at the bottom: what the selected agent asks or is doing, its
   repository and branch, and the keys that act on it.
 
-The mouse selects with a click and scrolls with the wheel.
+A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
 to read; it says that nothing waits only when both are at zero. An agent at rest
@@ -82,6 +82,8 @@ Everywhere:
 | `↵` | [View the agent](#the-live-view) |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
+| `b` | [The birds](birds.md): the same agents in a tree |
+| `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -113,26 +115,42 @@ and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait 
 others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
+A question that a key opened (remove this worktree, all of them, merge, resume
+these agents) takes its `y` after half a second, and after half a second more
+when a letter that means nothing there was typed: a word typed in the wrong place
+opens a window with one letter and does not say yes with the next. A list longer
+than its window is read to its end first: `j` goes down, `G` to the end. See
+[ADR 0057](../adr/0057-a-yes-answers-what-was-read.md).
+
+Quitting while `C` or `F` still has worktrees to go through says how many are
+left; the same key again quits. The one being removed goes on, the others stay.
+
 ## Closer, or the whole tree
 
-The Tree has three levels. The keys that can act are on its lower edge.
+The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.
 
 | Level | What it shows |
 | --- | --- |
-| Overview | One line per agent: name, state, since when, changes, and how many things it launched (`5 · 2 run`: five, two of them running). It never goes sideways |
+| Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
 | Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
-| Zoom | The selected mission or agent alone, over the whole area: its goal and its task, what it does, its branch, changes and context, and **all** it launched, running and ended. A mission shows its coordinator, then each worker the same way |
+| Zoom | The selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
-  worker. In the zoom of a mission, `+` on one of its workers shows that worker alone.
+  worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
 - `-` goes back out. `esc` leaves a zoom too.
-- When the cards do not fit in the width, volee shows the overview by itself (`+` and `-`
-  wait half a second after that). Once you press `+`
+- When the cards do not fit in the width, or the list in the height, volee shows the
+  overview by itself, and its first line says why, with the key that shows them all the
+  same: `21 agents, too wide as cards here: + shows the cards` (`+` and `-` wait half a
+  second after that). The line goes once you choose. Once you press `+`
   or `-` between the two, your choice holds, from one start to the next. `0` lets
   volee choose again.
-- In a zoom, `↑` and `↓` go through what does not fit, then to the next agent.
+- In the overview and in a zoom, the arrows follow the drawing: `←` and `→` to the mission or the card beside, `↑` and
+  `↓` along a column, then through what does not fit. Agents that are out of sight,
+  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below, `◂` and `▸`
+  beside. It turns red when some of them wait for you: `▾ 31 more · 1 waits`.
 
-A lead is not zoomed on: the overview is its whole.
+A lead is not zoomed on: the overview is its whole. For a list with every detail on one
+line per agent, see [All](#all-as-a-tree).
 
 ## All, as a tree
 
@@ -165,6 +183,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | Keys | Effect |
 | --- | --- |
 | `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
+| `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
@@ -172,7 +191,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u n`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), demo |
+| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [the birds](birds.md), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |
@@ -226,7 +245,7 @@ rests after all its workers did, its lead gets one too
 
 The report goes with the parent's next tool call while it works. When the
 parent rests, volee wakes it on its own socket, or resumes its session if
-Claude Code stopped it (it stops a background session that rested 8 hours):
+Claude Code stopped it (its documentation says that it can, after an hour or more of rest):
 at most once a minute per parent, with every report that waits. A permission is
 told but never wakes anyone: it is yours. The parent's panel has a `report`
 line (*report waits*, *report delivered (socket)*, *report NOT delivered
@@ -234,6 +253,71 @@ line (*report waits*, *report delivered (socket)*, *report NOT delivered
 delivered), and the Journal has a `report` line for each step. A closed mission
 reports nothing. `reports = { wake = false }` in `config.lua` keeps reports for
 the parent's next turn.
+
+## Writing to an agent
+
+`w` (or `space a s`) opens a window that writes to the selected agent without
+opening its conversation. On a coordinator, you write to its mission. The
+window says what will happen to the message:
+
+| The agent | Your message |
+| --- | --- |
+| works | is read at its next step; what it runs is not interrupted |
+| rests | starts a turn |
+| asks a permission or a question | waits in volee until you answer |
+| is stopped | starts it again, in the background, in the same conversation, after about five seconds |
+
+`enter` sends, `ctrl+j` (or `shift+enter`) starts a new line, `ctrl+u` clears,
+`esc` closes and **keeps the text**: each agent has its own draft, still there
+after volee was closed. Nothing is typed in the agent's terminal, so what you
+were writing at its own prompt stays.
+
+The panel of the agent says where your message is, and a `✉` marks its line in
+the rail until it arrived:
+
+- **waits**, with the reason: volee still holds it. `ctrl+r` in the window takes
+  it back.
+- **handed over, no proof yet that it arrived.** If the agent rests and shows no
+  sign of it, look at its conversation: Claude Code may hold the message for
+  you there.
+- **arrived**, with the proof: the hook Claude Code sends when the agent takes
+  it, or its transcript.
+- **NOT arrived**, with the reason. The text comes back in the window.
+
+A message is never sent twice, even when the daemon stops in the middle. An
+agent of a closed mission gets nothing. A worker its coordinator released is
+started again only when its directory is still there and no other worker has it:
+it then has its place again. Otherwise the message is refused, and says why. The Journal says how each message
+went, without its words. From a shell: [`volee tell`](cli.md).
+
+## Resuming the agents that were cut
+
+A restart of the machine, a closed terminal application or Claude Code itself
+(its documentation says that it can stop a background session after an hour or
+more of rest, or when memory is low) can end agents in the
+middle of their work. The header then says `↺ N to resume`, and `A` (or
+`space a r`) opens the list, with how each one ended and when. **Nothing starts
+by itself.**
+
+| Group | What it means |
+| --- | --- |
+| Cut | volee is sure that you did not end it: the machine stopped, it ended together with others, or it ended without a word (Claude Code stopped it, or its process was killed: `claude stop` and a closed tab leave a trace). A `kill -9` of your own counts as a cut |
+| You choose | you may have ended it (`claude stop`, `ctrl+x` in `claude agents`, a closed tab), however long it had rested, or volee did not run then, or git does not say where its work is |
+| Cannot go on | its directory is gone, its conversation is not found, or another session of its name runs there |
+
+`enter` resumes the selected one. `a` resumes those that were cut, after it said
+how many sessions will start. `x` leaves one ended: it is not proposed again.
+
+An agent goes on in the same conversation and directory, with its name, role,
+mission, model, permission mode and effort. It starts in Claude Code's
+background, wherever it ran before, and rests at its prompt: `enter` opens it,
+`w` writes to it. volee never puts two sessions on one conversation: only one
+window of volee can start an agent, and one that runs already is left alone.
+
+Not in the list: an agent you ended (`/exit`, or `space a k` in volee), one of a
+closed mission, a worker whose work is merged with nothing left in its worktree,
+one that ended more than 30 days ago, and a session with no role: `L` gives it
+one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents
 
@@ -251,9 +335,77 @@ The texts are read from the daemon only when the tab opens, then again when
 something moves while it is open: the last 200 messages, for as long as
 [`history.days`](configuration.md) keeps them.
 
+## The mouse
+
+| Gesture | What it does |
+| --- | --- |
+| Click | Selects what is under it, as before. |
+| Drag | Selects a text; releasing copies it, and the bottom line says `copied`. |
+| Double click | Copies the word. A path, a branch and a web address are one word. A drag from there goes word by word. |
+| Triple click | Copies the whole line, all its rows when volee folded it. |
+| `ctrl`+click or `alt`+click | Opens the web address under the pointer in your browser. |
+| Wheel | Scrolls. |
+
+It is the same in every view, in the windows over them and in the
+[live view](#the-live-view) of an agent. When the agent shown uses the mouse
+itself, the bottom line adds `drag selects`: a drag is still yours, and never
+reaches the agent.
+
+- **A selection stays in its panel**, and takes no frame, no link between two
+  cards and none of volee's marks over an agent's screen. A drag from a title
+  selects the title.
+- **What is copied is what you see.** A text shortened with `…` is copied
+  shortened, and what is scrolled out of sight is not taken: a drag does not
+  scroll. The panel is held still while the button is down, and the wheel waits.
+- **Blanks at the end of a row are left out**, and a wide character is taken
+  whole.
+- **A line folded to fit comes back as one line** when volee or the agent's
+  terminal folded it. A program that breaks its own lines, as Claude Code does
+  with its answers, keeps its breaks: nothing on the screen tells them from real
+  ones.
+- **A key pressed while the button is down** only lets go of the selection.
+
+An address opens only when it is `http` or `https`, whole on the screen, and with
+a plain host name: no user name before an `@`, no letter that looks like
+another. It is handed to the browser as it is written, with no shell, and volee
+says which one it opened. The hidden target of a link is never followed.
+
+The copy goes to the system's clipboard (`pbcopy`, `wl-copy`, `xclip`, `xsel`). When
+volee runs on another machine over SSH, or finds none of them, it asks your
+terminal to copy (OSC 52), through tmux when it is in tmux; an address is copied
+instead of opened. [`mouse`](configuration.md#mouse) sets another program.
+
+### With your terminal's own selection
+
+A program that uses the mouse, as volee does, hides the selection of the
+terminal. Most terminals give it back while a key is held. It then selects
+across the whole window, frames included.
+
+| Terminal | Hold | Copies when volee asks (OSC 52) |
+| --- | --- | --- |
+| [Ghostty](https://ghostty.org/docs/config/reference) | `shift` | yes |
+| [iTerm2](https://iterm2.com/documentation-general-usage.html) | `option` | no, until you allow applications to access the clipboard in its [settings](https://iterm2.com/documentation-preferences-general.html) |
+| [Terminal.app](https://support.apple.com/guide/terminal/trmlshtcts/mac) | none documented; `cmd+R` turns mouse reporting off and on | not documented |
+| [kitty](https://sw.kovidgoyal.net/kitty/conf/) | `shift` | yes |
+| [WezTerm](https://wezterm.org/config/mouse.html) | `shift` | yes |
+| [Alacritty](https://alacritty.org/config-alacritty.html) | `shift` | yes |
+| [VS Code](https://code.visualstudio.com/docs/terminal/basics) | `shift` on Linux; on macOS `option`, once `terminal.integrated.macOptionClickForcesSelection` is on | yes |
+| [GNOME Terminal](https://github.com/GNOME/vte) and others on VTE | `shift` | no |
+| [Konsole](https://invent.kde.org/utilities/konsole) | `shift` | yes |
+| [Windows Terminal](https://learn.microsoft.com/en-us/windows/terminal/selection) | `shift` | yes |
+| [foot](https://codeberg.org/dnkl/foot) | `shift` | yes |
+| [xterm](https://invisible-island.net/xterm/manpage/xterm.html) | `shift` | no, until `allowWindowOps` is on |
+| [Warp](https://docs.warp.dev/terminal/more-features/full-screen-apps/) | `shift` | no, until you allow it in its settings |
+
+This comes from each terminal's documentation or source, in December 2026, for its
+default settings; volee was not tried in each. Some keep `ctrl`+click for
+themselves (iTerm2 and xterm open a menu): use `alt`+click there, except in iTerm2,
+where `option` is the key above and a setting of its pointer gives `ctrl`+click
+to the program.
+
 ## The live view
 
-`↵` (also `i`, `a`, or a double click) opens the agent's screen inside volee,
+`↵` (also `i` or `a`) opens the agent's screen inside volee,
 as it is now, and what you type goes to it. `ctrl+q` goes back to volee
 ([`view.back`](configuration.md#view) changes the key). Where the screen comes
 from depends on where the agent runs:
@@ -275,6 +427,9 @@ volee reads a screen and relays keys only while this view is open, and, for a
 pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
+
+The mouse stays volee's there: a drag selects and copies the agent's text, the
+wheel goes to the agent, a click does not.
 
 ### What waits for you while you are in an agent
 
@@ -435,7 +590,11 @@ press `space a c` again, or run `volee mission close <name>` again. Only what
 that mission left is looked at, by the same rules.
 
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
-`.`, lists them with their day and line. The same close can be asked of a lead,
+`.`, lists them with their day and line. A stopped worker whose work is not proven
+to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
+under **Closed missions**: `/` finds it too. It is never there while it runs, or
+while its lead is listed. It goes once its work is in the base, or in a pull
+request merged into the default branch. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
 ## Ending an agent
@@ -444,7 +603,8 @@ Select it and press `space a k`. A window says what happens; `y` ends it, `esc` 
 it. Claude Code is told to quit (`SIGTERM`; `claude stop` for a background
 session): nothing is typed into its pane. A turn in progress stops. Its
 worktree and branch stay, and `claude --resume` takes the conversation up
-again.
+again. The worktree of a worker of a mission goes, with its branch, when all it did is in the
+branch of the mission: ending it says that it is done.
 
 It is refused when volee cannot tell for sure where the agent runs. End that
 one where it is, with `/exit`.
@@ -452,13 +612,21 @@ one where it is, with `/exit`.
 ## Worktrees
 
 **Worktrees** (`5`) lists the worktrees of your repositories, and says for each
-why it stays or why it can go.
+why it stays or why it can go. They are grouped by mission, then come those of
+agents on their own, those no agent works in any more, and the main checkouts.
+While agents work, the last two are folded: the line says how many there are and
+how many can go.
 
 | Key | Effect |
 | --- | --- |
 | `d` | Its [diff](#the-diff) |
 | `e` | Open it in your editor |
 | `c`, then `y` | Remove it |
+| `C`, then `y` | Remove all that can go |
+| `f`, then `y` | Remove its builds |
+| `F`, then `y` | Remove the builds of all that no agent is in |
+| `p` | [What prepares](#preparing-a-project) its project |
+| `←` `→` | Fold or unfold its group |
 
 A worktree is removed only when its work is proven to have landed, its tree is
 clean, no agent is in it, no program runs in it and git ignores nothing in it
@@ -467,9 +635,97 @@ that nothing else holds, the same rule as closing a mission. A program is named
 never stopped here: end it yourself, then press `c` again. When volee cannot
 read which programs run, nothing is removed. The row then says what and where
 (`lab/ (3 files, 6.1 KB)`): move or delete those files yourself, then press `c`
-again. Nothing is forced and the branch is kept. The list
-is read again when an agent ends, moves or changes branch, and when you open
-the view.
+again. Nothing is forced and the branch is kept.
+
+The worktree of a worker is judged by the branch it delivers into, the
+mission's. A worktree on no branch can go when its commit is in the base or in
+the branch of a mission. A lock Claude Code left when its session died no longer
+keeps one; any other lock does.
+
+`C` asks once for all of them. The window names those that go, with the proof,
+and those that stay, with the reason; the daemon then reads each one again, and
+what changed since is kept.
+
+`can go if you say so` is a worktree volee did not note that it made: one from
+before 0.22.0, or made by hand or by an agent. A merged pull request holds its work, so
+nothing would be lost, but it may be yours: only you can remove it.
+
+The list shows itself at once and completes row by row: first what git says,
+then the pull requests. The title counts the rows still being read, and those
+are dimmed: a row nothing was read of says `it is still being read`, one git
+finds landed says `reading… can go`, and one whose proof may come from a pull
+request says that there is no proof yet. When you come back to the view, the
+last list is there while it is read again: an agent that ends, moves or changes
+branch has it read again too. What is dimmed is never a proof: `c`, then `y`,
+has the daemon read that worktree again, whole, before it removes it.
+
+### The disk
+
+The title says what is free, and each row what its worktree weighs, once the
+list is read. The sizes say `at most`: bun, pnpm and uv share the files of the
+packages with a store on your disk, and sizes count them whole. Under
+[`disk.warn_below`](configuration.md#disk) the top line of every view says how
+little is left.
+
+`f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
+worktrees no agent is in, with their sizes, and remove them on `y`. Packages are
+listed only when removing them gives room back, which is npm's case. Each folder
+goes whole. It stays when a program works in the worktree or runs from it, when it
+holds a git repository, when another worktree or a link in your `PATH` points at it
+or a cargo configuration names it. Then
+volee says how much more the disk has free. Nothing is ever removed without your
+yes, and nothing from a main checkout.
+
+## Preparing a project
+
+A new worktree has no packages and none of your local files. volee can install
+and copy them before the agent starts. It finds the commands from the lock files
+and runs nothing until you agree, project by project.
+
+`p` in **Worktrees**, or `space a p` on an agent, opens what would prepare the
+project: the exact commands, the files that change what runs, and the names of the
+files git ignores that you may copy.
+
+The commands volee finds bring the packages and run no script, neither of the
+project nor of its packages (`bun install --ignore-scripts`). When a package or the
+project needs its install scripts, `i` adds them; the window names those of the project.
+
+| Key | Effect |
+| --- | --- |
+| `y` | Agree. The whole text must have been on screen. |
+| `i` | Add the install scripts, or take them away again |
+| `e` | Write the commands yourself |
+| `1` to `9` | Copy this local file, or not |
+| `N` | Never prepare this project |
+
+From then on, the card of a new agent says `preparing · bun install · 12 s`, and
+the agent starts once it is done. An agent of a project you never answered for
+starts at once, as before.
+
+When a commit changes the commands, a script, a lock file or a setting they depend
+on, the next agent waits for a new yes, like any request: it is in the count, `f2`
+opens it, and it rings if questions do. `↵` says what changed, then shows it. The yes
+you gave on another branch still stands there, until you change the commands
+yourself or say never.
+
+The yes covers the files listed under `FILES THAT CHANGE WHAT RUNS`. volee knows
+them by name, and that list is never complete. It does not cover what those files
+call in turn, nor what the packages hold. **To add the install scripts, or to write a
+command that runs code of the project, is to trust what your agents commit in it.**
+volee does not guess the commands of bundler, composer and poetry for that reason.
+
+When a command fails, or when volee is stopped or updated while it runs, the agent
+does not start. `↵` on its card shows the reason
+and the last lines printed: `r` tries again, `s` starts the agent without, `x`
+gives it up, and its worktree goes only when nothing was done in it. `c` stops a
+preparation that runs; its agent then waits for the same answer, without a sound.
+
+Files of production and staging (`.env.production`, `.env.prd`, `.env.uat`, anything
+with `prod` in its name), keys and
+certificates are never copied, even when you ask. volee never shows what a file
+holds, and never overwrites one. The commands run as you, without a sandbox: agree
+to what you would have typed. The whole list of what the yes covers is in
+[ADR 0053](../adr/0053-preparing-a-worktree.md).
 
 ## Themes
 

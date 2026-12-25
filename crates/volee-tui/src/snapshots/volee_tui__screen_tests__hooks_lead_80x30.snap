@@ -21,7 +21,7 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · web-checkout · permission ─────────────────────────────── 3 min ─╮
 │ Waits for permission, in its terminal.                                       │
 │ Edit: src/cart/CartPage.tsx                                                  │
@@ -29,6 +29,6 @@ expression: shown
 │ 52200.                                                                       │
 │ Run volee agents setup: it joins at its next turn.                           │
 │ shop-web · feat/checkout · worker of checkout                                │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout  . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit

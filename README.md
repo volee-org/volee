@@ -58,7 +58,7 @@ steps.
 
 ### 1. See every agent, who works for whom
 
-<img src="docs/src/images/tour/screen.gif" alt="the five views and a larger tree" width="860">
+<img src="docs/src/images/tour/screen.gif" alt="the five views, then the levels of the Tree" width="860">
 
 Leads, missions, workers and subagents as a tree (`1`), or one line each with
 the most urgent first (`2`). `3` is what waits for you, `4` the journal of

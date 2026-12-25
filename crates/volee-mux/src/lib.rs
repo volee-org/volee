@@ -15,6 +15,7 @@ pub mod exec;
 pub mod herdr;
 mod owned;
 pub mod process;
+pub mod programs;
 pub mod rex;
 pub mod shell;
 pub mod tmux;

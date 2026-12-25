@@ -51,6 +51,7 @@ fn frame(columns: u16, rows: u16) -> Frame {
         rows,
         cells,
         cursor: Some((2, rows - 3)),
+        ..Frame::default()
     }
 }
 

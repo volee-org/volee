@@ -22,10 +22,13 @@ use ratatui::layout::Rect;
 use volee_mux::{How, MuxError, Run, Whereabouts};
 use volee_proto::act::{
     Acted, AgentRef, Decide, DecideParams, EditorCommand, EditorParams, Extend, Fix, FixParams,
-    IdParams, JournalList, JournalParams, Merge, MergeParams, ReviewRequest, RiskParams, RunIn,
-    SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreesList, WorktreesTidy,
+    IdParams, JournalList, JournalParams, ListWorktrees, Merge, MergeParams, ReviewRequest,
+    RiskParams, RunIn, SetRisk, TidyWorktree, UiSettings, WorkGet, WorktreeList, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::blocking;
+use volee_proto::disk::{CleanParams, DiskClean, DiskRead, DiskView};
+use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
@@ -35,6 +38,7 @@ use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
 use crate::close::programs;
 use crate::launch::{self, Repo, Setup};
+use crate::select::{self, Act, Select};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
 use crate::theme::{self, Look};
@@ -72,6 +76,8 @@ pub struct Options {
     pub view_file: PathBuf,
     /// The `sound` of `config.lua`, which wins.
     pub sound: volee_config::Sound,
+    /// The `mouse` of `config.lua`.
+    pub mouse: volee_config::MouseSettings,
     /// What the setup reads and writes; `None` in the demo, which has none.
     pub host: Option<Arc<dyn SetupHost>>,
     /// Open the setup at start, first run or not.
@@ -118,6 +124,8 @@ enum Message {
     Repositories(Vec<Repo>),
     /// The connection to this settings file is outdated.
     Outdated(PathBuf),
+    /// What became of a selection, or of a web address.
+    Handed(select::desk::Done),
     /// What a look at the versions found: `None` when they all agree.
     Versions(Option<crate::stale::Stale>),
 }
@@ -137,7 +145,7 @@ fn release() {
     let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -151,7 +159,12 @@ pub fn run(options: &Options) -> Result<(), RunError> {
 /// Runs the demo: the interface on an invented machine, with no daemon.
 /// The theme is the person's own, read from `settings` and `theme` as in
 /// [`Options`]; nothing is written.
-pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(), RunError> {
+pub fn demo(
+    command: &str,
+    settings: PathBuf,
+    theme: Option<String>,
+    mouse: volee_config::MouseSettings,
+) -> Result<(), RunError> {
     let nothing = Options {
         socket: PathBuf::new(),
         command: command.to_owned(),
@@ -161,6 +174,7 @@ pub fn demo(command: &str, settings: PathBuf, theme: Option<String>) -> Result<(
         sound_file: PathBuf::new(),
         view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
+        mouse,
         host: None,
         setup: false,
         finish: false,
@@ -199,8 +213,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.aviary.taste = theme::settings::load_birds(&options.settings);
+    app.aviary.terminal = crate::aviary::Terminal::of(&env);
+    // The film of the birds starts where the person left.
+    app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
+    let drafts_file = options.view_file.with_file_name(crate::write::FILE);
+    app.drafts = crate::write::load(&drafts_file);
+    let mut drafts = app.drafts.clone();
     // Shown over the interface while it is there.
     let mut demo = alone.then(|| over(&app));
 
@@ -274,12 +295,22 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     });
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
+    let mut selection = Select::default();
     let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
     let mut here_queue: Option<Here> = None;
     let mut refreshed = now();
+    // Which agent the live view shows, as the daemon was told (ADR 0050).
+    let mut looked: Option<String> = None;
     let result = 'interface: loop {
         app.now = now();
+        let shown = app.live.as_ref().map(|view| view.session.clone());
+        let shown = shown.filter(|session| !session.is_empty());
+        if shown != looked {
+            looked.clone_from(&shown);
+            let socket = options.socket.clone();
+            thread::spawn(move || crate::release::look(&socket, shown));
+        }
         for message in pending.into_iter().chain(receiver.try_iter()) {
             let app_now = now();
             app.now = app_now;
@@ -290,6 +321,19 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             }
             if matches!(message, Message::Input(Event::Resize(..))) {
                 on_screen = None;
+                selection.resized();
+            }
+            if let Message::Input(Event::Mouse(mouse)) = &message {
+                front(&mut demo, &mut app).pressed(*mouse);
+            }
+            let hand = |act| hand(act, &options.mouse, &env, &sender);
+            let Some(message) = selected(&mut selection, message, app_now, hand) else {
+                let _ = go_on.send(());
+                continue;
+            };
+            if let Message::Handed(done) = message {
+                handed(front(&mut demo, &mut app), done);
+                continue;
             }
             let snapshot = matches!(message, Message::Snapshot(_));
             let effect = received(&mut app, &mut demo, message, (views, tools));
@@ -414,6 +458,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Launch(request)) => {
                     start(&app, *request, &home, &sender);
                 }
+                Some(Effect::Prepare(ask)) => {
+                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let said = crate::prepare::perform(&setup, ask);
+                        let reply = crate::prepare::reply(said);
+                        let _ = sender.send(Message::Reply(Box::new(reply)));
+                    });
+                }
                 Some(Effect::Setup(ask)) => {
                     if let Some(host) = &options.host {
                         set_up(host, ask, &sender);
@@ -433,7 +485,17 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     check_end(&app, session, &options.socket, &home, &sender);
                 }
                 Some(Effect::End(session, target)) => {
-                    finish(&app, &session, target, &options.socket, &sender);
+                    finish(&app, &session, target, &options.socket, &home, &sender);
+                }
+                Some(Effect::Again(these, all)) => {
+                    let (setup, sender) = (app.launching.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let acted = crate::again::resume_all(&setup, &these, all);
+                        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+                            title: "resume",
+                            acted,
+                        })));
+                    });
                 }
                 Some(Effect::PlanClose(mission)) => {
                     plan_close(&app, mission, &options.socket, &home, &sender);
@@ -446,6 +508,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
                         app.note = Some(format!(
                             "theme not kept: {}: {error}",
+                            options.settings.display()
+                        ));
+                    }
+                }
+                Some(Effect::KeepBirds(taste)) => {
+                    if let Err(error) = theme::settings::save_birds(&options.settings, taste) {
+                        app.note = Some(format!(
+                            "birds not kept: {}: {error}",
                             options.settings.display()
                         ));
                     }
@@ -489,6 +559,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         options.view_file.display()
                     ));
                 }
+            }
+            if app.drafts != drafts {
+                if let Err(error) = crate::write::save(&drafts_file, &drafts, &app.drafts) {
+                    app.note = Some(format!(
+                        "your text is not on disk: {}: {error}",
+                        drafts_file.display()
+                    ));
+                }
+                drafts.clone_from(&app.drafts);
             }
             // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
@@ -586,6 +665,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         let mut next = Buffer::empty(Rect::new(0, 0, size.width, size.height));
         let shown = front(&mut demo, &mut app);
         draw::draw(shown, &mut next);
+        selection.show(&mut next, select::map::taken());
         let at = match &shown.popup {
             Some(popup) => popup.cursor,
             None => shown.live.as_ref().and_then(|view| view.cursor),
@@ -631,7 +711,68 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         release();
     }
     ratatui::restore();
+    if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
+        tracing::warn!("{}: {error}", options.view_file.display());
+    }
     result
+}
+
+/// What is left of a message once the selection took its part: a drag is not
+/// a click, and no key acts on a panel held still.
+fn selected(
+    selection: &mut Select,
+    message: Message,
+    now: i64,
+    hand: impl FnOnce(Act),
+) -> Option<Message> {
+    match message {
+        Message::Input(Event::Mouse(mouse)) => match selection.mouse(mouse, now) {
+            Act::Pass(mouse) => Some(Message::Input(Event::Mouse(mouse))),
+            Act::Kept => None,
+            act => {
+                hand(act);
+                None
+            }
+        },
+        Message::Input(Event::Key(_) | Event::Paste(_)) if selection.typed() => None,
+        message => Some(message),
+    }
+}
+
+/// Gives a selection to the clipboard or an address to the browser, off the
+/// loop.
+fn hand(
+    act: Act,
+    settings: &volee_config::MouseSettings,
+    env: &std::collections::BTreeMap<String, String>,
+    sender: &Sender<Message>,
+) {
+    let (settings, env, sender) = (settings.clone(), env.clone(), sender.clone());
+    thread::spawn(move || {
+        let done = match act {
+            Act::Copy(text) => select::desk::copy(&settings, &env, &text),
+            Act::Open(address) => select::desk::open(&settings, &env, &address),
+            Act::Say(why) => select::desk::Done::Said(why.to_owned()),
+            Act::Kept | Act::Pass(_) => return,
+        };
+        let _ = sender.send(Message::Handed(done));
+    });
+}
+
+/// Says what became of it. The sequence for the terminal is written here, by
+/// the only thread that writes to it.
+fn handed(app: &mut App, done: select::desk::Done) {
+    let said = match done {
+        select::desk::Done::Said(said) => said,
+        select::desk::Done::Write(bytes, said) => {
+            let mut out = io::stdout();
+            match out.write_all(bytes.as_bytes()).and_then(|()| out.flush()) {
+                Ok(()) => said,
+                Err(error) => format!("not copied: {error}"),
+            }
+        }
+    };
+    app.mention(said);
 }
 
 /// The size of a terminal of volee's own: what the view leaves of the screen,
@@ -648,6 +789,8 @@ fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
+    demo.aviary.taste = app.aviary.taste;
+    demo.aviary.terminal = app.aviary.terminal;
     Box::new(demo)
 }
 
@@ -666,7 +809,8 @@ fn received(
         Message::Input(Event::Key(key)) => front(demo, app).key(key),
         Message::Input(Event::Paste(text)) => front(demo, app).paste(&text),
         Message::Input(Event::Mouse(mouse)) => front(demo, app).mouse(mouse),
-        Message::Input(_) => None,
+        // The loop takes what the mouse gave away.
+        Message::Input(_) | Message::Handed(_) => None,
         Message::Snapshot(snapshot) => app.take(*snapshot),
         Message::Reply(reply) => app.reply(*reply),
         Message::Lost => {
@@ -837,17 +981,28 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             .map(|page| Reply::Journal(page.entries)),
             Call::Between(limit) => {
                 let _ = sender.send(Message::Reply(Box::new(Reply::Between(between(
-                    &socket, limit, quick,
+                    &socket,
+                    Some(limit),
+                    None,
+                    quick,
                 )))));
+                return;
+            }
+            Call::Message(id) => {
+                let read = between(&socket, None, Some(id.clone()), slow);
+                let _ = sender.send(Message::Reply(Box::new(Reply::Message(id, read))));
+                return;
+            }
+            Call::Film(since) => {
+                let read = crate::aviary::read_film(&socket, since, slow);
+                let _ = sender.send(Message::Reply(Box::new(Reply::Film(read))));
                 return;
             }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
-                blocking::call::<WorktreesList>(&socket, Empty {}, slow).map(|mut list| {
-                    programs::keep_occupied(&mut list.rows, programs::read_machine);
-                    Reply::Worktrees(list)
-                })
+                let shown = |list| sender.send(Message::Reply(Box::new(Reply::Worktrees(list))));
+                follow_worktrees(&socket, quick, shown).map(Reply::Worktrees)
             }
             Call::Link(session, role) => blocking::call::<volee_proto::roles::RolesLink>(
                 &socket,
@@ -885,6 +1040,25 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     message: done.message,
                 },
             }),
+            Call::Write(session, text, key) => {
+                let sent = blocking::call::<LettersSend>(
+                    &socket,
+                    SendLetter {
+                        to: session.clone(),
+                        text,
+                        key: key.clone(),
+                        by: None,
+                    },
+                    quick,
+                )
+                .map_err(|error| error.to_string());
+                Ok(Reply::Letter(session, key, sent))
+            }
+            Call::TakeBack(session, id, text) => {
+                blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
+                    .map(|acted| Reply::LetterBack(session, text, acted))
+            }
+            Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {
                 blocking::call::<volee_proto::act::ProjectsList>(&socket, Empty {}, quick)
                     .map(Reply::Projects)
@@ -905,7 +1079,16 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                     quick,
                 ),
             ),
-            Call::Tidy(repo, path) => acted("tidy", tidied(&socket, repo, path, slow)),
+            Call::Disk => {
+                let shown = |view| sender.send(Message::Reply(Box::new(Reply::Disk(view))));
+                // An older daemon does not know: the weights are left out.
+                let view = follow_disk(&socket, quick, shown).unwrap_or_default();
+                Ok(Reply::Disk(view))
+            }
+            Call::Clean(one) => acted("free room", Ok(cleaned(&socket, one))),
+            Call::Tidy(repo, path, agreed) => {
+                acted("tidy", tidied(&socket, (repo, path, agreed), slow))
+            }
         };
         let reply = match (writing, reply) {
             // What was written is given back with the reason.
@@ -931,12 +1114,77 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
     });
 }
 
-/// Removes a worktree, unless a program works in it: the daemon does not look
-/// at programs.
+/// How often a list being read is asked for.
+const COMPLETING: Duration = Duration::from_millis(150);
+
+/// Asks for the worktrees and shows each step of the list with `shown`, until
+/// it is read whole: that one is returned.
+fn follow_worktrees<E>(
+    socket: &Path,
+    quick: Duration,
+    shown: impl Fn(WorktreeList) -> Result<(), E>,
+) -> Result<WorktreeList, blocking::BlockingError> {
+    let mut before = None;
+    loop {
+        let params = ListWorktrees {
+            now: true,
+            again: before.is_none(),
+        };
+        let list = blocking::call::<WorktreesList>(socket, params, quick)?;
+        if !list.reading {
+            return Ok(list);
+        }
+        if before.as_ref() != Some(&list) && shown(list.clone()).is_err() {
+            return Ok(list); // The interface is gone.
+        }
+        before = Some(list);
+        thread::sleep(COMPLETING);
+    }
+}
+
+/// How often the weights are asked for while volee weighs.
+const WEIGHING: Duration = Duration::from_secs(1);
+
+/// Asks what the worktrees weigh and shows each step with `shown`, until all of
+/// them are weighed.
+fn follow_disk<E>(
+    socket: &Path,
+    quick: Duration,
+    shown: impl Fn(DiskView) -> Result<(), E>,
+) -> Result<DiskView, blocking::BlockingError> {
+    let mut before = None;
+    loop {
+        let view = blocking::call::<DiskRead>(socket, Empty {}, quick)?;
+        if !view.weighing {
+            return Ok(view);
+        }
+        if before.as_ref() != Some(&view) && shown(view.clone()).is_err() {
+            return Ok(view); // The interface is gone.
+        }
+        before = Some(view);
+        thread::sleep(WEIGHING);
+    }
+}
+
+/// How long the builds of one worktree may take to go: hundreds of thousands
+/// of files, removed one by one.
+const REMOVING: Duration = Duration::from_secs(600);
+
+/// Removes the builds of a worktree, and says what came of it.
+fn cleaned(socket: &Path, one: CleanParams) -> Acted {
+    let name = one.path.file_name().unwrap_or_default().to_owned();
+    let acted = blocking::call::<DiskClean>(socket, one, REMOVING);
+    acted.unwrap_or_else(|error| Acted {
+        ok: false,
+        message: format!("{}: {error}", name.to_string_lossy()),
+    })
+}
+
+/// Removes a worktree. The daemon refuses one a program works in; asked here
+/// too, for a daemon that is older than this interface.
 fn tidied(
     socket: &Path,
-    repo: PathBuf,
-    path: PathBuf,
+    (repo, path, not_noted): (PathBuf, PathBuf, bool),
     slow: Duration,
 ) -> Result<Acted, blocking::BlockingError> {
     if let Some(why) = programs::why_occupied(&path, programs::read_machine) {
@@ -948,6 +1196,7 @@ fn tidied(
     let params = TidyWorktree {
         repo,
         path,
+        not_noted,
         ..TidyWorktree::default()
     };
     blocking::call::<WorktreesTidy>(socket, params, slow).map(|tidied| Acted {
@@ -956,32 +1205,30 @@ fn tidied(
     })
 }
 
-/// The messages between agents, with the clock of this machine.
-fn between(socket: &Path, limit: u32, quick: Duration) -> Result<crate::talk::Page, String> {
+/// Seconds to add to UTC at `at`, on the clock of this machine.
+pub(crate) fn shift(at: i64) -> i32 {
     use chrono::{Local, Offset, TimeZone};
-    let params = volee_proto::between::BetweenParams { limit: Some(limit) };
-    let said = blocking::call::<volee_proto::between::Between>(socket, params, quick).map_err(
-        |error| match error {
-            blocking::BlockingError::Rpc(error)
-                if error.code == volee_proto::rpc::METHOD_NOT_FOUND =>
-            {
-                "The daemon that runs is older than this window: restart it to read these \
-                 messages."
-                    .to_owned()
-            }
-            error => error.to_string(),
-        },
-    )?;
-    let shift = |at: i64| {
-        let local = Local.timestamp_millis_opt(at).earliest();
-        local.map_or(0, |t| t.offset().fix().local_minus_utc())
-    };
+    let local = Local.timestamp_millis_opt(at).earliest();
+    local.map_or(0, |t| t.offset().fix().local_minus_utc())
+}
+
+/// The messages between agents, or the one of this id, with the clock of this
+/// machine.
+fn between(
+    socket: &Path,
+    limit: Option<u32>,
+    id: Option<String>,
+    patience: Duration,
+) -> Result<crate::talk::Page, String> {
+    let params = volee_proto::between::BetweenParams { limit, id };
+    let said = blocking::call::<volee_proto::between::Between>(socket, params, patience)
+        .map_err(|error| error.to_string())?;
     let shifts = said.messages.iter().map(|m| shift(m.at));
     let shifts = shifts.chain([shift(now())]).collect();
     Ok(crate::talk::Page { said, shifts })
 }
 
-fn on_path(program: &str) -> bool {
+pub(crate) fn on_path(program: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
 }
@@ -1198,13 +1445,21 @@ fn close_mission(
 }
 
 /// Ends what was confirmed, off the loop.
-fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: &Sender<Message>) {
+fn finish(
+    app: &App,
+    session: &str,
+    target: end::Target,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
     let agent = app.agent(session);
     let cwd = agent.map(|agent| agent.cwd.clone()).unwrap_or_default();
     let name = agent.map_or_else(|| session.to_owned(), App::name);
     let (claude, session) = (app.launching.claude.clone(), session.to_owned());
-    let (socket, sender) = (socket.to_owned(), sender.clone());
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
     thread::spawn(move || {
+        let socket = reach.socket.clone();
         // The confirmation may have waited: the process is read again, so
         // that nothing else is ever signalled.
         let still =
@@ -1223,11 +1478,19 @@ fn finish(app: &App, session: &str, target: end::Target, socket: &Path, sender: 
         let acted = match ended {
             Ok(said) => Acted {
                 ok: true,
-                message: format!(
-                    "✓ ended {name}. {said}\nIts worktree and branch stay. To take the \
+                message: if let Some(lines) = crate::release::after_the_end(&session, &reach) {
+                    format!(
+                        "✓ ended {name}. {said}\n{}\nIts conversation stays: claude --resume \
+                         {session}",
+                        lines.join("\n")
+                    )
+                } else {
+                    format!(
+                        "✓ ended {name}. {said}\nIts worktree and branch stay. To take the \
                      conversation up again, in {}:\n  claude --resume {session}",
-                    cwd.display()
-                ),
+                        cwd.display()
+                    )
+                },
             },
             Err(why) => Acted {
                 ok: false,
@@ -1533,7 +1796,7 @@ mod tests {
         let socket = dir.path().join("none.sock");
         let tidy = || {
             let tree = dir.path().to_owned();
-            tidied(&socket, tree.clone(), tree, Duration::from_secs(1))
+            tidied(&socket, (tree.clone(), tree, false), Duration::from_secs(1))
         };
         // lsof needs a moment to see the new process.
         let kept = (0..50).find_map(|_| {

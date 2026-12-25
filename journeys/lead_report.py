@@ -174,12 +174,12 @@ def run(j):
             name = tag + "-end"
             worker = name + "-w"
             goal = commit_task(name) if kind == "worker" else (
-                "Launch exactly one worker named {} in the repository {} with this task: {} Then "
+                "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: {} Then "
                 "end your turn. When volee reports that it ended, the objective is reached: end "
                 "your turn, launch nothing more, and write no message to your lead, volee tells "
                 "it.").format(worker, sandbox, commit_task(worker))
             child = launch(kind, name, goal)
-        branch = "worktree-" + (name if kind == "worker" else name + "-w")
+        branch = "worktree-" + name if kind == "worker" else "mission/" + name
         if kind == "mission":
             agent(worker)
         j.require("the work is committed on " + branch, j.wait(

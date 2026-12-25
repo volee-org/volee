@@ -21,7 +21,7 @@ from common import launch, listed, listed_session, new_lead, new_mission, pid_of
 def run(j):
     sandbox = j.sandbox.path
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-wk"
-    done = os.path.join(sandbox, ".claude", "worktrees", worker, "trials", worker + ".txt")
+    done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
@@ -31,7 +31,7 @@ def run(j):
     j.require("volee follows it as a lead",
               j.wait(lambda: listed(j).get(lead, {}).get("place") == "lead", 60))
 
-    goal = ("Launch exactly one worker named {} in the repository {} and nothing else. "
+    goal = ("Never release a worker. Launch exactly one worker named {} in the repository {} and nothing else. "
             "Its task: run this Bash command: python3 -c 'import time; time.sleep(170)' , "
             "then create the file trials/{}.txt containing ok. Nothing else."
             ).format(worker, sandbox, worker)
@@ -118,8 +118,8 @@ def run(j):
             j.wait(lambda: os.path.exists(done), 240, 2))
     j.check("which says ok", (J.read_text(done) or "").strip() == "ok")
     j.check("its worktree and branch stay",
-            os.path.isdir(os.path.join(sandbox, ".claude", "worktrees", worker))
-            and "worktree-" + worker in j.sandbox.read_branches())
+            os.path.isdir(os.path.join(sandbox, ".claude", "worktrees", mission))
+            and "mission/" + mission in j.sandbox.read_branches())
     ui.keys("Escape")
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))

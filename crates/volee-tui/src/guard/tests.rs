@@ -95,6 +95,7 @@ fn frame() -> Said {
         rows: 22,
         cells: vec![volee_live::Cell::default(); 80 * 22],
         cursor: None,
+        ..volee_live::Frame::default()
     })))
 }
 

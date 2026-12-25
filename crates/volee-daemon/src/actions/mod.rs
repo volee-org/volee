@@ -5,11 +5,12 @@ pub(crate) mod editor;
 pub(crate) mod fix;
 pub(crate) mod merge;
 
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 use volee_core::state::AgentState;
@@ -79,6 +80,15 @@ pub(crate) struct Made {
     pub(crate) within: std::ops::RangeInclusive<i64>,
 }
 
+/// A worker of an open mission, which names its worktree.
+#[derive(Clone, Debug)]
+pub(crate) struct MissionWorker {
+    /// Where the launch ran.
+    pub(crate) cwd: PathBuf,
+    pub(crate) name: String,
+    pub(crate) mission: String,
+}
+
 /// The actions, and the store of the journal they write to.
 pub(crate) struct Actions {
     store: Mutex<Store>,
@@ -93,7 +103,158 @@ pub(crate) struct Actions {
     projects: Option<PathBuf>,
     /// One merge at a time: two merges of one repository must not race.
     merging: Mutex<()>,
+    /// The sessions a text is being handed to: two resumes of one session at
+    /// the same time would start a copy of it.
+    handing: Handing,
     counter: AtomicU64,
+}
+
+/// One hand at a time on each session.
+#[derive(Debug, Default)]
+struct Handing {
+    held: Mutex<InHand>,
+    freed: Condvar,
+}
+
+#[derive(Debug, Default)]
+struct InHand {
+    /// The sessions the daemon hands something to.
+    held: HashSet<String>,
+    /// The sessions a client starts again (ADR 0052), or releases (ADR 0050).
+    claimed: HashMap<String, Claimed>,
+    /// Those it just started: Claude Code may not list them yet.
+    started: HashMap<String, Instant>,
+}
+
+/// A session a client holds.
+#[derive(Clone, Copy, Debug)]
+struct Claimed {
+    since: Instant,
+    /// It is being released, not started.
+    ends: bool,
+}
+
+impl Claimed {
+    fn stands(&self) -> bool {
+        self.since.elapsed() < CLAIM
+    }
+
+    fn said(&self) -> String {
+        if !self.ends {
+            return "it is being started right now".to_owned();
+        }
+        let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
+        format!(
+            "a release of it is under way. If that one was cut, nothing holds it any more in \
+             {left} s: try again then"
+        )
+    }
+}
+
+/// A client that said nothing for this long about the session it starts again
+/// is gone.
+const CLAIM: Duration = Duration::from_secs(150);
+/// How long a session just started may be missing from the listing.
+const STARTED: Duration = Duration::from_secs(60);
+
+/// The session is this caller's until this is dropped.
+struct Held<'a>(&'a Handing, String);
+
+impl Handing {
+    /// Waits until nobody hands anything to `session`. Blocking.
+    fn take(&self, session: &str) -> Held<'_> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            held.claimed.retain(|_, claim| claim.stands());
+            if !held.held.contains(session) && !held.claimed.contains_key(session) {
+                break;
+            }
+            // A claim nobody ends is over by itself: look again.
+            held = self
+                .freed
+                .wait_timeout(held, Duration::from_secs(1))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+        held.held.insert(session.to_owned());
+        Held(self, session.to_owned())
+    }
+
+    /// As [`Self::take`], but `None` when a client starts or ends the session:
+    /// what was read of it will not hold any more.
+    fn unless_claimed(&self, session: &str) -> Option<Held<'_>> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            held.claimed.retain(|_, claim| claim.stands());
+            if held.claimed.contains_key(session) {
+                return None;
+            }
+            if held.held.insert(session.to_owned()) {
+                return Some(Held(self, session.to_owned()));
+            }
+            held = self
+                .freed
+                .wait(held)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Keeps `session` for a client that starts it again, unless somebody
+    /// already does or just did.
+    fn claim(&self, session: &str, ends: bool) -> Result<(), String> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.claimed.retain(|_, claim| claim.stands());
+        held.started.retain(|_, since| since.elapsed() < STARTED);
+        if let Some(claim) = held.claimed.get(session) {
+            return Err(claim.said());
+        }
+        if held.held.contains(session) {
+            return Err("it is being started right now".to_owned());
+        }
+        if held.started.contains_key(session) {
+            return Err("it was started a moment ago".to_owned());
+        }
+        let since = Instant::now();
+        let claim = Claimed { since, ends };
+        held.claimed.insert(session.to_owned(), claim);
+        Ok(())
+    }
+
+    /// Whether a client starts or ends `session`.
+    fn claimed(&self, session: &str) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.claimed.get(session).is_some_and(Claimed::stands)
+    }
+
+    /// Keeps `session` for the client that has it already, or claims it.
+    fn keep(&self, session: &str) -> Result<(), String> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(claim) = held.claimed.get_mut(session) {
+            claim.since = Instant::now();
+            return Ok(());
+        }
+        drop(held);
+        self.claim(session, true)
+    }
+
+    /// The client is done with `session`; whether it had it.
+    fn release(&self, session: &str, started: bool) -> bool {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let had = held.claimed.remove(session).is_some();
+        if had && started {
+            held.started.insert(session.to_owned(), Instant::now());
+        }
+        self.freed.notify_all();
+        had
+    }
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        let mut held = self.0.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.held.remove(&self.1);
+        self.0.freed.notify_all();
+    }
 }
 
 impl std::fmt::Debug for Actions {
@@ -114,6 +275,16 @@ pub(crate) struct Parts {
     pub(crate) projects: Option<PathBuf>,
 }
 
+/// The session of a card, to write to.
+pub(crate) fn subject_of(agent: &AgentCard) -> fix::Subject {
+    fix::Subject {
+        session_id: agent.session_id.clone(),
+        cwd: agent.cwd.clone(),
+        pid: agent.pid,
+        alive: agent.alive,
+    }
+}
+
 impl Actions {
     pub(crate) fn open(parts: Parts, database: &Path) -> Result<Self, String> {
         let store = Store::open(database).map_err(|error| error.to_string())?;
@@ -128,6 +299,7 @@ impl Actions {
             agents: parts.agents,
             projects: parts.projects,
             merging: Mutex::new(()),
+            handing: Handing::default(),
             counter: AtomicU64::new(0),
         })
     }
@@ -136,11 +308,26 @@ impl Actions {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The workers whose work is shown on `session` (ADR 0050).
+    pub(crate) fn crew(&self, session: &str) -> Vec<String> {
+        crate::trees::Bases::read(&self.lock()).crew(session)
+    }
+
     /// The branches the open launches made, each with the time it must have
     /// been created in: after volee saw that it did not exist, and before the
     /// first hook of the session, which already ran in its worktree.
     pub(crate) fn made_branches(&self) -> Vec<Made> {
         let store = self.lock();
+        let bases = crate::trees::Bases::read(&store);
+        let missions = bases.trees().map(|(record, tree)| Made {
+            cwd: tree.repo.clone(),
+            worker: record.name.clone(),
+            session: record.session_id.clone().unwrap_or_default(),
+            asked_by: record.parent.clone(),
+            branch: tree.branch.clone(),
+            within: (tree.absent_at / 1000)..=(tree.made_at / 1000),
+        });
+        let missions: Vec<Made> = missions.collect();
         store
             .open_launches()
             .unwrap_or_default()
@@ -159,6 +346,44 @@ impl Actions {
                     within: (branch.absent_at / 1000)..=(first / 1000),
                 })
             })
+            .chain(missions)
+            .collect()
+    }
+
+    /// The branches of the missions, and what each started from.
+    pub(crate) fn bases(&self) -> crate::trees::Bases {
+        crate::trees::Bases::read(&self.lock())
+    }
+
+    /// The workers of the missions that are open, as they were launched, and
+    /// the worktree each has in a repository. One that a closed mission left
+    /// is of no mission any more.
+    pub(crate) fn mission_workers(&self) -> Vec<MissionWorker> {
+        let launches = self.lock().open_launches().unwrap_or_default();
+        let trees = launches
+            .iter()
+            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .flat_map(|record| {
+                let name = record.name;
+                let trees = record.trees.unwrap_or_default().into_iter();
+                trees.map(move |tree| MissionWorker {
+                    cwd: tree.repo,
+                    name: name.clone(),
+                    mission: name.clone(),
+                })
+            });
+        launches
+            .iter()
+            .filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .filter(|record| record.left_by.is_none())
+            .filter_map(|record| {
+                Some(MissionWorker {
+                    cwd: record.cwd,
+                    name: record.name,
+                    mission: record.mission?,
+                })
+            })
+            .chain(trees)
             .collect()
     }
 
@@ -244,9 +469,13 @@ impl Actions {
             if target.guessed {
                 return fail(merge::guessed_base_refusal(&target.repo_name, &target.base));
             }
-            let work = crate::work::build(agent, self.projects.as_deref(), Some(&tip));
+            let crew = self.crew(&agent.session_id);
+            let work = crate::work::build(agent, &crew, self.projects.as_deref(), Some(&tip));
             if work.tests.last == "failed" {
-                return fail("the last test run of this agent failed".to_owned());
+                return fail(
+                    "the last test run of this agent, or of a worker of its mission, failed"
+                        .to_owned(),
+                );
             }
         }
         let Some(git) = self.git.clone() else {
@@ -375,7 +604,7 @@ impl Actions {
             .and_then(|path| std::fs::metadata(path).ok())
             .map_or(0, |meta| meta.len());
         let (agents, id, marker) = (Arc::clone(&self.agents), id.to_owned(), nonce);
-        let mut last_state_check = std::time::Instant::now();
+        let mut last_state_check = Instant::now();
         move || {
             if let Some(path) = &transcript
                 && tail_has(path, before, &marker)
@@ -385,7 +614,7 @@ impl Actions {
             // The agent turning to working is the other sign, for an agent
             // that was not working when the message was sent.
             if !was_working && last_state_check.elapsed() >= Duration::from_secs(1) {
-                last_state_check = std::time::Instant::now();
+                last_state_check = Instant::now();
                 let view = handle.block_on(agents.get(Duration::from_millis(500)));
                 return view.agents.iter().any(|card| {
                     card.session_id == id && matches!(card.state, AgentState::Working)
@@ -412,11 +641,7 @@ impl Actions {
                 "the session is not running: volee does not wake it, the notice waits for its next turn",
             );
         };
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
+        let nonce = self.nonce();
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let line = format!("{text}\n\n(volee message {nonce})");
         match fix::tell(pid, &line, &self.timing, &mut confirmed) {
@@ -426,6 +651,71 @@ impl Actions {
                 message: format!("{why}; the notice waits for its next turn"),
             },
         }
+    }
+
+    /// A mark no other text carries.
+    pub(crate) fn nonce(&self) -> String {
+        format!(
+            "{:x}{:x}",
+            now() & 0xffff_ffff,
+            self.counter.fetch_add(1, Ordering::Relaxed)
+        )
+    }
+
+    /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
+    /// before, when nobody else hands it anything: `false` hands nothing
+    /// over. Blocking.
+    pub(crate) fn hand(
+        &self,
+        subject: &fix::Subject,
+        text: &str,
+        claim: impl FnOnce() -> bool,
+    ) -> Option<fix::Handed> {
+        let _held = self.handing.unless_claimed(&subject.session_id)?;
+        claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
+    }
+
+    /// Keeps `session` for a client that starts it again (ADR 0052).
+    pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, false)
+    }
+
+    /// Keeps `session` for a client that releases it (ADR 0050).
+    pub(crate) fn claim_to_end(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, true)
+    }
+
+    /// Whether an agent runs, read again now: the view can be late.
+    pub(crate) fn runs(&self, agent: &fix::Subject) -> bool {
+        self.resumer.liveness(agent).0
+    }
+
+    /// Whether a client starts or ends `session`.
+    pub(crate) fn claimed(&self, session: &str) -> bool {
+        self.handing.claimed(session)
+    }
+
+    /// Keeps `session` for the client that ended it (ADR 0050).
+    pub(crate) fn keep(&self, session: &str) -> Result<(), String> {
+        self.handing.keep(session)
+    }
+
+    /// The client is done with `session`; whether it had it.
+    pub(crate) fn release(&self, session: &str, started: bool) -> bool {
+        self.handing.release(session, started)
+    }
+
+    /// Whether the transcript of `session` shows by now that the agent took
+    /// the text that carries `nonce`.
+    pub(crate) fn transcript_took(
+        &self,
+        search: &mut crate::transcript::Search,
+        session: &str,
+        nonce: &str,
+    ) -> bool {
+        self.projects
+            .as_deref()
+            .is_some_and(|projects| search.look(projects, session, nonce))
     }
 
     /// Gives `parent` a report on the agents under it, waking it: on its
@@ -440,12 +730,9 @@ impl Actions {
         working: bool,
         text: impl FnOnce(&str) -> String,
     ) -> Result<String, String> {
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
+        let nonce = self.nonce();
         let words = text(&nonce);
+        let _held = self.handing.take(&subject.session_id);
         let mut confirmed =
             self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
@@ -459,7 +746,7 @@ impl Actions {
             fix::Outcome::Delivered(fix::Via::Resume, said) => {
                 // A resume that exits well started the session with the
                 // text: its transcript shows it within seconds.
-                let start = std::time::Instant::now();
+                let start = Instant::now();
                 while start.elapsed() < self.timing.confirm_within * 3 {
                     if confirmed() {
                         return Ok("its stopped session resumed".to_owned());
@@ -489,17 +776,9 @@ impl Actions {
                 message: "there is nothing to send".to_owned(),
             };
         }
-        let nonce = format!(
-            "{:x}{:x}",
-            now() & 0xffff_ffff,
-            self.counter.fetch_add(1, Ordering::Relaxed)
-        );
-        let subject = fix::Subject {
-            session_id: agent.session_id.clone(),
-            cwd: agent.cwd.clone(),
-            pid: agent.pid,
-            alive: agent.alive,
-        };
+        let nonce = self.nonce();
+        let subject = subject_of(agent);
+        let _held = self.handing.take(&agent.session_id);
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,

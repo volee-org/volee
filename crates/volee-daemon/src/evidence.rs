@@ -14,6 +14,9 @@ pub struct EvidenceSources {
     pub git: Option<Arc<dyn Git>>,
     /// The forge, for pull requests and their checks.
     pub forge: Option<Arc<dyn Forge>>,
+    /// How the running programs are read, to keep a worktree one works in
+    /// (the default sees none).
+    pub programs: volee_mux::programs::ReadMachine,
     /// The person's configuration: the names and base branches of the
     /// repositories it lists.
     pub settings: volee_config::Config,
@@ -40,6 +43,7 @@ impl Default for EvidenceSources {
         Self {
             git: None,
             forge: None,
+            programs: || Ok(Vec::new()),
             settings,
             fix: crate::actions::FixSources::default(),
             ui: crate::ui::UiFiles::default(),

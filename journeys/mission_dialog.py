@@ -18,7 +18,7 @@ from common import REST, arguments, launch, listed, new_lead, new_mission, state
 def run(j):
     sandbox = j.sandbox.path
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
-    done = os.path.join(sandbox, ".claude", "worktrees", worker, "trials", worker + ".txt")
+    done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
@@ -30,7 +30,7 @@ def run(j):
               j.wait(lambda: listed(j).get(lead, {}).get("place") == "lead", 60))
 
     # ---- the mission, from the dialog ----------------------------------------------
-    goal = ("Launch exactly one worker named {} in the repository {} and nothing else. "
+    goal = ("Never release a worker. Launch exactly one worker named {} in the repository {} and nothing else. "
             "Its task: create the file trials/{}.txt containing ok, then stop."
             ).format(worker, sandbox, worker)
     new_mission(j, ui, mission, goal, sandbox, under_steps=1)
@@ -85,8 +85,8 @@ def run(j):
     j.require("claude was called under the worker's name", wline)
     j.check("the worker got the model and the effort the dialog chose for workers",
             "--model haiku" in wline and "--effort low" in wline, wline[:300])
-    j.check("it works in a worktree of its own named after it",
-            " -w " + worker + " " in wline and working["branch"] == "worktree-" + worker,
+    j.check("it works in the worktree of the mission, on its branch",
+            " -w " + mission + " " in wline and working["branch"] == "mission/" + mission,
             working["branch"])
     j.check("the worker made its file in its worktree",
             j.wait(lambda: os.path.exists(done), 240, 2))

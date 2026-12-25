@@ -12,7 +12,9 @@
 //!
 //! This module only decides and words the warning; asking is in `run`. It
 //! never closes or restarts anything: it says what is different and what to
-//! do, and the person quits (`q`) and runs `volee` again.
+//! do. An old window is quit (`q`) and `volee` run again; when the window is
+//! what is installed, a new one would say the same, and the daemon is what to
+//! restart.
 
 use std::path::{Path, PathBuf};
 
@@ -48,6 +50,9 @@ impl Stale {
     #[must_use]
     pub fn line(&self, width: u16) -> String {
         let room = usize::from(width);
+        if let Some(daemon) = self.old_daemon() {
+            return self.restart(daemon, room);
+        }
         // The version the person has now: the installed one, else the daemon's.
         let now = self.installed.as_deref().or(self.daemon.as_deref());
         let mut candidates = vec![format!(
@@ -74,13 +79,40 @@ impl Stale {
             ));
         }
         candidates.push("old window · q, run volee again".to_owned());
-        let fits = |text: &String| unicode_width::UnicodeWidthStr::width(text.as_str()) <= room;
-        candidates
-            .iter()
-            .find(|text| fits(text))
-            .or(candidates.last())
-            .cloned()
-            .unwrap_or_default()
+        fullest(&candidates, room)
+    }
+
+    /// The daemon's version, when it is the one to restart: the window is what
+    /// is installed or, when that could not be read, has the higher number.
+    fn old_daemon(&self) -> Option<&str> {
+        let daemon = self.daemon.as_deref().filter(|v| *v != self.window)?;
+        let current = match &self.installed {
+            Some(installed) => *installed == self.window,
+            None => number(daemon) < number(&self.window),
+        };
+        current.then_some(daemon)
+    }
+
+    fn restart(&self, daemon: &str, room: usize) -> String {
+        let command = volee_proto::rpc::restart();
+        // Two builds of one number differ by their commit only.
+        let (daemon, window) = if short(daemon) == short(&self.window) {
+            (daemon, self.window.as_str())
+        } else {
+            (short(daemon), short(&self.window))
+        };
+        let candidates = [
+            format!(
+                "daemon {daemon}, volee {window}. Run {command} in a terminal: your agents keep \
+                 running."
+            ),
+            format!("daemon {daemon}, volee {window}. Run {command}"),
+            format!("daemon {} · {command}", short(daemon)),
+            format!("old daemon · {command}"),
+            // Typed by a long path, the command would be cut: never half of it.
+            "old daemon · daemon stop, then daemon start".to_owned(),
+        ];
+        fullest(&candidates, room)
     }
 
     /// `installed 0.21.0, daemon 0.20.1`: what is not this window, in words.
@@ -101,6 +133,25 @@ impl Stale {
         }
         parts.join(", ")
     }
+}
+
+/// The first wording that fits `room` columns, else the last one.
+fn fullest(candidates: &[String], room: usize) -> String {
+    let fits = |text: &&String| unicode_width::UnicodeWidthStr::width(text.as_str()) <= room;
+    candidates
+        .iter()
+        .find(fits)
+        .or(candidates.last())
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// The parts of a version number, to order two of them.
+fn number(version: &str) -> Vec<u64> {
+    short(version)
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
 }
 
 /// The version number alone, without the commit.
@@ -249,6 +300,44 @@ mod tests {
             );
             assert!(line.contains('q'), "{width}: {line}");
         }
+    }
+
+    #[test]
+    fn a_window_that_is_what_is_installed_says_to_restart_the_daemon() {
+        let command = "volee daemon stop && volee daemon start";
+        let new = "0.24.0 (abcdef0)";
+        let old = "0.23.1 (1db0cd8)";
+        for stale in [
+            compare(new, Some(old), Some(new)),
+            compare(new, Some(old), None),
+        ] {
+            let stale = stale.expect("stale");
+            for width in [70u16, 90, 180] {
+                let line = stale.line(width);
+                assert!(line.contains(command), "{width}: {line}");
+                assert!(line.contains("daemon 0.23.1"), "{width}: {line}");
+                assert!(!line.contains("old window"), "{width}: {line}");
+                assert!(line.chars().count() <= usize::from(width), "{line}");
+            }
+            assert!(stale.line(180).contains("your agents keep running"));
+        }
+        // The same number built from another commit is told by its commit.
+        let built = compare("0.23.1 (abcdef0)", Some(old), Some("0.23.1 (abcdef0)"));
+        let line = built.expect("stale").line(120);
+        assert!(
+            line.contains("abcdef0") && line.contains("1db0cd8"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn an_old_window_is_still_told_to_quit_whatever_the_daemon_is() {
+        for daemon in ["0.22.0", "0.23.1", "0.24.0"] {
+            let stale = compare("0.23.1", Some(daemon), Some("0.24.0")).expect("stale");
+            assert!(stale.line(120).contains("run volee again"), "{daemon}");
+        }
+        let stale = compare("0.23.1", Some("0.24.0"), None).expect("stale");
+        assert!(stale.line(120).contains("run volee again"));
     }
 
     #[test]

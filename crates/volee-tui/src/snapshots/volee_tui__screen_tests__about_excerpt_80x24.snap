@@ -17,12 +17,12 @@ expression: excerpt
 ┃    ┃  model      ?                                                      ┃    ┃
 ┃    ┃  ctx        ?                                                      ┃    ┃
 ┃    ┃  directory  /work/sandbox                                          ┃    ┃
-┗━ + ┃  process    48000                                                  ┃w ━━┛
+┗━ + ┃  process    48000                                                  ┃ow ━┛
 ╭─ ▸ ┃  session    try-ratatui                                            ┃in ─╮
 │ Wai┃                                                                    ┃    │
 │    ┃  Waits for its next instruction.                                   ┃    │
 │    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
 │ sandbox · main · on its own                                                  │
-│ ↵ View    L Link    o Open its card    / Filter                              │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   try-ratatui                                                 esc close

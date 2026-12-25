@@ -110,10 +110,11 @@ method!(
     JournalPage
 );
 method!(
-    /// Every worktree of the repositories the daemon knows.
+    /// Every worktree of the repositories the daemon knows: read whole before
+    /// it answers, or as far as it is read (`now`).
     WorktreesList,
     "worktrees.list",
-    Empty,
+    ListWorktrees,
     WorktreeList
 );
 method!(
@@ -577,6 +578,7 @@ pub struct JournalPage {
 }
 
 /// One worktree.
+#[allow(clippy::struct_excessive_bools)] // Each is a fact of its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeRow {
     /// The repository's main checkout.
@@ -610,14 +612,26 @@ pub struct WorktreeRow {
     /// then what `kept_because` says: the person decides about them.
     #[serde(default)]
     pub holds_ignored: bool,
-    /// What was still looked at, for a branch volee created, when nothing
-    /// proves that its work landed.
+    /// Why its work counts as landed when only the person can say that the
+    /// worktree goes: a merged pull request holds it, but volee did not note
+    /// that it made the worktree (ADR 0035). Nothing else keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub if_agreed: Option<String>,
+    /// The open mission it was made for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+    /// What was still looked at when nothing proves that its work landed.
     #[serde(default)]
     pub unproven: Option<String>,
     /// What closing a mission does with its local branches (the one checked
     /// out, and the one its launch made), once its work is delivered.
     #[serde(default)]
     pub branches: Vec<BranchFate>,
+    /// It is still being read: what is said here is not all, or is what was
+    /// said last time. It is no proof (ADR 0049): the daemon reads the
+    /// worktree whole again before it removes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// A local branch, and whether it goes when a mission is closed (ADR 0035);
@@ -656,8 +670,13 @@ impl WorktreeRow {
             Some("uncommitted changes".to_owned())
         } else if let Some(reason) = locked {
             Some(format!("locked {reason}").trim().to_owned())
-        } else if self.branch.is_none() {
+        } else if self.branch.is_none() && self.delivered.is_none() {
             Some("no branch: nothing would keep its commits".to_owned())
+        } else if let (None, Some(proof)) = (&self.delivered, &self.if_agreed) {
+            Some(format!(
+                "{proof}, but {}: only the person removes it",
+                self.unproven.as_deref().unwrap_or("something is not sure")
+            ))
         } else if self.delivered.is_none() {
             let why = self.unproven.as_ref().map(|why| format!(": {why}"));
             Some(format!(
@@ -670,6 +689,19 @@ impl WorktreeRow {
     }
 }
 
+/// Parameters of [`WorktreesList`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListWorktrees {
+    /// Answer at once with what is known, while the daemon reads on: rows
+    /// complete themselves, and [`WorktreeList::reading`] says when it is
+    /// over. Without it, the answer waits until everything was read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub now: bool,
+    /// With `now`: read everything again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub again: bool,
+}
+
 /// The result of [`WorktreesList`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeList {
@@ -677,10 +709,14 @@ pub struct WorktreeList {
     pub rows: Vec<WorktreeRow>,
     /// Repositories that could not be read.
     pub errors: Vec<String>,
+    /// The daemon is still reading: ask again for more.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reading: bool,
 }
 
 /// Parameters of [`WorktreesTidy`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // What was agreed to, each on its own.
 pub struct TidyWorktree {
     /// The repository's main checkout.
     pub repo: PathBuf,
@@ -690,6 +726,10 @@ pub struct TidyWorktree {
     /// ignores in it. Without it such a worktree stays.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lose_ignored: bool,
+    /// The person agreed, for this very worktree, that it goes although volee
+    /// did not note that it made it ([`WorktreeRow::if_agreed`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_noted: bool,
     /// Also delete its local branches that volee created and whose content is
     /// proven in the base (ADR 0035).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

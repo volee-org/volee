@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/left_tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 1
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead-shop        ○ │ ┃                                                                       ┃
+│                        │ ┃  ▾ ◆ lead-shop        idle       41 min shop     38%                  ┃
+│ ▾ MISSIONS ─────────── │ ┃      ◆ auth-refactor  working    7 min  shop-api 38%                  ┃
+│   ◆ auth-refactor    ● │ ┃  ▾ ON THEIR OWN                                                       ┃
+│   ▸ closed (1)         │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
+│                        │ ┃▸     ○ try-ratatui    idle       52 min sandbox  ?                    ┃
+│ ▾ ON THEIR OWN ─────── │ ┃  ▸ CLOSED MISSIONS +1                                                 ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
+│▸  ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ on its own · try-ratatui · idle ───────────────────────────────────────────────────── 52 min ─╮
+│ Waits for its next instruction.                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ sandbox · main · on its own                                                                      │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   try-ratatui             . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

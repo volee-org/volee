@@ -21,7 +21,7 @@ expression: window
 ┃  ┃  z take back   esc close                                                                   ┃  │
 ┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 ┃                        ┃ │                                                                       │
-┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰─ + zoom · - overview ─────────────────────────────────────────────────╯
+┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰─ + zoom · - overview ───────────────────────────── 4 hidden · . show ─╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
@@ -29,6 +29,6 @@ expression: window
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   PROJECTS   api-orders                                                                  esc close

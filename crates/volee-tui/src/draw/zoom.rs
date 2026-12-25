@@ -1,228 +1,193 @@
-//! The zoom of the Tree: one mission or one agent over the whole view, with
-//! all it launched, one block of lines per agent.
-
-use std::ops::Range;
+//! An agent of the Tree on one line, for the overview, and as a larger card,
+//! for the zoom: what it is for, and what runs.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, Place, UiAgent};
+use volee_proto::ui::{Drone, DroneEnd, UiAgent};
 
-use super::cards::{gauge, subagent_line, subagent_mark};
-use super::{changes, color, glyph, panel, percent, place_of, put, role, since, windows};
-use crate::app::{App, Status};
+use super::cards::{Window, border, subagent_line, subagent_mark};
+use super::{Frame, aside, changes_within, color, glyph, place_of, put, since};
+use crate::app::App;
+use crate::layout::{Look, Node, leads};
 use crate::theme::{self, bold, fg};
-use crate::tree;
 
-/// One line: what is at the left, and at the right edge.
-#[derive(Default)]
-struct Line {
-    left: Vec<(String, Style)>,
+/// How many things it launched still run.
+pub(crate) fn running(agent: &UiAgent) -> usize {
+    agent.drones.iter().filter(|d| d.ended_at.is_none()).count()
+}
+
+/// `◆ mission  ●` or `● worker ▷2`: a mark, a name, and what
+/// runs. The name of one that waits for the person is in red too.
+pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
+    let agent = node.agent;
+    let status = app.status(agent);
+    let state = app.call_of(agent, status).unwrap_or_else(|| color(status));
+    let state = (glyph(app, status), fg(state));
+    let selected = Some(&agent.session_id) == app.selected.as_ref();
+    let mut after = Vec::new();
+    let mark = if leads(agent) {
+        after.push((format!("  {}", state.0), state.1));
+        ("◆", fg(theme::MAUVE))
+    } else {
+        state
+    };
+    let runs = running(agent);
+    if runs > 0 {
+        after.push((format!(" ▷{runs}"), fg(theme::BLUE)));
+    }
+    let width = u16::try_from(node.width).unwrap_or(0);
+    let kept: usize = after.iter().map(|(text, _)| text.width()).sum();
+    let kept = u16::try_from(kept).unwrap_or(0);
+    // The mark of the selection is before it.
+    let mut own = Buffer::empty(Rect::new(0, 0, width + 1, 1));
+    let name = if selected {
+        put(&mut own, 0, 0, 1, "▸", bold(theme::LAVENDER));
+        bold(theme::LAVENDER)
+    } else if status.waits_for_you() {
+        bold(color(status))
+    } else {
+        fg(theme::TEXT)
+    };
+    put(&mut own, 1, 0, 1, mark.0, mark.1);
+    let room = width.saturating_sub(2 + kept);
+    let mut x = put(&mut own, 3, 0, room, &App::name(agent), name);
+    for (text, style) in after {
+        x = put(&mut own, x, 0, (width + 1).saturating_sub(x), &text, style);
+    }
+    window.blit(buffer, &own, node.x - 1, node.y);
+}
+
+/// One line of a larger card: what is at the left, and at the right edge.
+struct Said {
+    left: (String, Style),
+    /// The mark before it.
+    mark: Option<(&'static str, Style)>,
     right: Option<(String, Style)>,
 }
 
-impl Line {
+impl Said {
     fn of(text: impl Into<String>, style: Style) -> Self {
         Self {
-            left: vec![(text.into(), style)],
+            left: (text.into(), style),
+            mark: None,
             right: None,
         }
     }
 }
 
-/// One agent, from its name to the last thing it launched.
-fn block(app: &App, agent: &UiAgent, width: u16) -> Vec<Line> {
-    let dim = fg(theme::DIM);
-    let selected = Some(&agent.session_id) == app.selected.as_ref();
+/// What a larger card says. All that runs is listed; what ended is counted.
+fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
     let status = app.status(agent);
-    let lead = matches!(agent.place, Place::Lead | Place::Mission);
-    let (mark, mark_color) = if lead {
-        ("◆", theme::MAUVE.into())
-    } else if status == Status::Working {
-        (app.spinner("●"), color(status))
-    } else {
-        (glyph(app, status), color(status))
-    };
-    let name = if selected {
-        bold(theme::LAVENDER)
-    } else {
-        bold(theme::TEXT)
-    };
-    let mut lines = vec![Line {
-        left: vec![
-            (format!("{mark} "), fg(mark_color)),
-            (App::name(agent), name),
-            (format!("  {}", role(agent)), dim),
-        ],
-        right: Some((
-            format!("{} {}", status.words(), since(app, agent)),
-            fg(color(status)),
-        )),
-    }];
-    let inner = usize::from(width.saturating_sub(4));
-    let mut said = |label: &str, text: &str, style: Style| {
-        for (at, part) in windows::wrap(text, inner.saturating_sub(10))
-            .into_iter()
-            .enumerate()
-        {
-            let label = if at == 0 { label } else { "" };
-            lines.push(Line {
-                left: vec![(format!("  {label:<10}"), dim), (part, style)],
-                right: None,
-            });
-        }
-    };
-    let text = fg(theme::TEXT);
-    // What it is for, whole: the mission's goal, then its own.
-    if agent.place == Place::Mission
-        && let Some(goal) = &agent.objective
-    {
-        said("goal", goal, text);
+    let mut state = format!("{} {}", glyph(app, status), app.words(agent, status));
+    let age = since(app, agent);
+    if agent.preparation.is_none() && !age.is_empty() {
+        state = format!("{state} · {age}");
     }
-    if let Some(what) = &agent.description {
-        said("task", &what.text, text);
-    }
-    let mut label = "now";
-    for (line, line_color) in panel::about(app, agent) {
-        // The goal is above already.
-        if !line.starts_with("Mission: ") {
-            said(label, &line, fg(line_color));
-            label = "";
-        }
-    }
-    let base = agent
-        .base
+    let mut lines = vec![Said::of(state, fg(color(status)))];
+    // One line: the rest is in the card that `o` opens.
+    let task = agent
+        .description
         .as_ref()
-        .filter(|base| agent.branch.as_ref().is_some_and(|on| on != *base));
-    let mut branch = place_of(agent);
-    if let Some(on) = &agent.branch {
-        branch = format!("{branch} · {on}");
+        .map(|d| d.text.clone())
+        .or_else(|| agent.doing.clone())
+        .unwrap_or_else(|| place_of(agent));
+    lines.push(Said::of(task, fg(theme::TEXT)));
+    let changes = changes_within(agent, 26);
+    if !changes.is_empty() {
+        lines.push(Said::of(changes, fg(theme::TEXT)));
     }
-    if let Some(base) = base {
-        branch = format!("{branch} → {base}");
+    let mut runs: Vec<&Drone> = agent
+        .drones
+        .iter()
+        .filter(|d| d.ended_at.is_none())
+        .collect();
+    runs.sort_by_key(|d| -d.started_at);
+    for (at, drone) in runs.iter().enumerate() {
+        let (what, state, style) = subagent_line(app, drone);
+        // A card is narrow: the task says more than the kind.
+        let what = match (&drone.task, look) {
+            (Some(task), Look::Large) => task.clone(),
+            _ => what,
+        };
+        // The mark says that it runs.
+        let age = state.split_once(' ').map_or("", |(_, age)| age);
+        lines.push(Said {
+            left: (what, fg(theme::DIM)),
+            mark: Some((subagent_mark(app, drone, at), fg(style))),
+            right: Some((age.to_owned(), fg(style))),
+        });
+        if let Some(last) = drone.last.as_ref().filter(|_| look == Look::Whole) {
+            lines.push(Said::of(format!("  {last}"), fg(theme::DIM)));
+        }
     }
-    said("branch", &branch, text);
-    // Finished work said them above.
-    if status != Status::Finished {
-        said("changes", &changes(agent), text);
+    let ended = agent.drones.len() - runs.len();
+    let failed = agent
+        .drones
+        .iter()
+        .filter(|d| d.ended_at.is_some() && d.end == DroneEnd::Failed)
+        .count();
+    if ended > failed {
+        lines.push(Said::of(
+            format!("✓ {} done", ended - failed),
+            fg(theme::GREEN),
+        ));
     }
-    said(
-        "context",
-        &format!(
-            "{} {}  {}",
-            gauge(agent.context_percent, 12),
-            percent(agent),
-            agent.model.as_deref().unwrap_or_default()
-        ),
-        dim,
-    );
-    launched(app, agent, &mut lines);
+    if failed > 0 {
+        lines.push(Said::of(format!("✗ {failed} failed"), fg(theme::RED)));
+    }
     lines
 }
 
-/// All it launched, running then ended, the newest first: nothing is folded.
-fn launched(app: &App, agent: &UiAgent, lines: &mut Vec<Line>) {
-    if agent.drones.is_empty() {
-        return;
-    }
-    let mut drones: Vec<&Drone> = agent.drones.iter().collect();
-    drones.sort_by_key(|d| (d.ended_at.is_some(), -d.ended_at.unwrap_or(d.started_at)));
-    let running = drones.iter().filter(|d| d.ended_at.is_none()).count();
-    lines.push(Line::of(
-        format!(
-            "  LAUNCHED · {running} running · {} ended",
-            drones.len() - running
-        ),
-        bold(theme::MAUVE),
-    ));
-    for (at, drone) in drones.into_iter().enumerate() {
-        let (what, state, state_color) = subagent_line(app, drone);
-        lines.push(Line {
-            left: vec![
-                (
-                    format!("  {} ", subagent_mark(app, drone, at)),
-                    fg(state_color),
-                ),
-                (what, fg(theme::TEXT)),
-            ],
-            right: Some((state, fg(state_color))),
-        });
-        if let Some(last) = &drone.last {
-            lines.push(Line::of(format!("      {last}"), fg(theme::DIM)));
-        }
-    }
+/// The lines a larger card takes, its frame included.
+pub(crate) fn height(app: &App, agent: &UiAgent, look: Look) -> i32 {
+    2 + i32::try_from(said(app, agent, look).len()).unwrap_or(0)
 }
 
-fn blocks(app: &App, width: u16) -> Vec<(String, Vec<Line>)> {
-    let Some(on) = app.zoom.on.last().and_then(|id| app.agent(id)) else {
-        return Vec::new();
+pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
+    let agent = node.agent;
+    let status = app.status(agent);
+    let selected = Some(&agent.session_id) == app.selected.as_ref();
+    let size = |of: i32| u16::try_from(of).unwrap_or(0);
+    let (width, height) = (size(node.width), size(node.height));
+    let mut own = Buffer::empty(Rect::new(0, 0, width, height));
+    let whole = own.area;
+    let frame = if selected {
+        Frame::Focused
+    } else if status.waits_for_you() {
+        Frame::Waiting
+    } else {
+        Frame::Plain
     };
-    tree::subtree(app, on)
-        .into_iter()
-        .map(|agent| (agent.session_id.clone(), block(app, agent, width)))
-        .collect()
-}
-
-/// The lines each agent takes, a blank one between two.
-pub(crate) fn places(app: &App, width: u16) -> Vec<(String, Range<usize>)> {
-    let mut from = 0;
-    blocks(app, width)
-        .into_iter()
-        .map(|(id, lines)| {
-            let place = from..from + lines.len();
-            from = place.end + 1;
-            (id, place)
-        })
-        .collect()
-}
-
-/// Draws the zoom in `inside`, where [`App::zoom_step`] left it.
-pub(super) fn draw(app: &mut App, buffer: &mut Buffer, inside: Rect) {
-    let width = inside.width.saturating_sub(2);
-    let height = usize::from(inside.height);
-    let places = places(app, width);
-    let total = places.last().map_or(0, |(_, lines)| lines.end);
-    let mut top = app.zoom.top.min(total.saturating_sub(height));
-    // Agents above may have grown: the selected one stays on screen.
-    if let Some((_, lines)) = places
-        .iter()
-        .find(|(id, _)| Some(id) == app.selected.as_ref())
-        && (lines.end <= top || lines.start >= top + height)
-    {
-        top = lines.start.min(total.saturating_sub(height));
+    let name = App::name(agent);
+    aside(&mut own, whole, &name, frame);
+    if let Some(call) = app.call_of(agent, status) {
+        border(&mut own, call);
     }
-    app.zoom.top = top;
-    let mut hits = Vec::new();
-    for ((id, lines), (_, place)) in blocks(app, width).into_iter().zip(&places) {
-        for (line, at) in lines.into_iter().zip(place.clone()) {
-            let Some(row) = at.checked_sub(top).filter(|row| *row < height) else {
-                continue;
-            };
-            let y = inside.y + u16::try_from(row).unwrap_or(0);
-            if Some(&id) == app.selected.as_ref() {
-                put(buffer, inside.x, y, 1, "▎", fg(theme::LAVENDER));
-            }
-            let right = line.right.map_or(0, |(text, style)| {
-                let long = u16::try_from(text.width()).unwrap_or(0).min(width);
-                put(buffer, inside.right() - 1 - long, y, long, &text, style);
-                long + 1
-            });
-            let mut x = inside.x + 2;
-            let end = inside.right().saturating_sub(1 + right);
-            for (text, style) in line.left {
-                x = put(buffer, x, y, end.saturating_sub(x), &text, style);
-            }
-            hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
+    let room = width.saturating_sub(4);
+    if selected {
+        let title = format!(" {name} ");
+        put(&mut own, 2, 0, room, &title, bold(theme::LAVENDER));
+    }
+    for (y, line) in (1..height).zip(said(app, agent, node.look)) {
+        let right = line.right.map_or(0, |(text, style)| {
+            let long = size(i32::try_from(text.width()).unwrap_or(0)).min(room);
+            put(&mut own, width - 2 - long, y, long, &text, style);
+            long + 2
+        });
+        let mut x = 2;
+        if let Some((mark, style)) = line.mark {
+            put(&mut own, x, y, 1, mark, style);
+            x += 2;
         }
+        let end = (width - 2).saturating_sub(right);
+        let (text, style) = line.left;
+        put(&mut own, x, y, end.saturating_sub(x), &text, style);
     }
-    app.hits.extend(hits);
-    let edge = inside.right();
-    if top > 0 {
-        put(buffer, edge, inside.y, 1, "▴", bold(theme::LAVENDER));
-    }
-    if top + height < total {
-        let last = inside.bottom() - 1;
-        put(buffer, edge, last, 1, "▾", bold(theme::LAVENDER));
+    window.blit(buffer, &own, node.x, node.y);
+    if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {
+        let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
+        crate::select::map::framed(outer, inner.unwrap_or_default());
     }
 }

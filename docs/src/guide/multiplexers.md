@@ -16,6 +16,19 @@ same rank: in one of them, `p` or `shift+enter` also shows the agent there.
 Tried with Rex 0.1.0 (build 2181), tmux 3.8, tuios 0.12.1 and herdr
 0.8.2.
 
+## Copying with the mouse
+
+[Selecting a text](interface.md#the-mouse) works the same inside tmux, tuios and
+herdr, once their own mouse mode is on (`set -g mouse on` in tmux). On your own
+machine the text goes straight to the system's clipboard. Over SSH:
+
+- **tmux** 3.2 or later: volee hands the text to tmux (`tmux load-buffer -w`),
+  which keeps it in a buffer and passes it to your terminal. `set-clipboard` may
+  stay at its default.
+- **tuios** and **herdr** pass the request (OSC 52) to your terminal.
+
+The terminal must accept it: see [the table](interface.md#with-your-terminals-own-selection).
+
 ## In the multiplexer: `p` or `shift+enter`
 
 Both do the same thing, for the multiplexer volee runs in:

@@ -124,21 +124,28 @@ fn a_lead_is_not_zoomed_on_and_the_keys_say_where_they_act() {
 }
 
 #[test]
-fn a_zoom_shows_all_it_launched_and_scrolls_to_the_end_of_it() {
+fn a_zoom_lists_all_that_runs_counts_what_ended_and_scrolls_to_the_end() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("mission-search", big(), size);
         press(&mut app, "++");
         let mut seen = String::new();
-        for _ in 0..200 {
-            seen.push_str(&screen(&mut app, size));
-            key(&mut app, KeyCode::Down);
-        }
-        for (worker, launched) in [("index", 2), ("results-page", 4), ("typo-tolerance", 6)] {
-            for n in 0..launched {
-                let task = format!("part {n} of {worker}");
-                assert!(seen.contains(&task), "{size:?}: {task}");
+        for code in [KeyCode::Down, KeyCode::Right, KeyCode::Right] {
+            for _ in 0..40 {
+                seen.push_str(&screen(&mut app, size));
+                key(&mut app, code);
             }
         }
+        for (worker, runs) in [("index", 1), ("results-page", 2), ("typo-tolerance", 3)] {
+            for n in 0..runs {
+                let task = format!("part {} of", 2 * n);
+                assert!(seen.contains(&task), "{size:?}: {task} {worker}");
+            }
+            assert!(
+                seen.contains(&format!("✓ {runs} done")),
+                "{size:?}: {worker}"
+            );
+        }
+        assert!(!seen.contains("part 1 of"), "what ended is only counted");
         // And back up to the first line.
         for _ in 0..200 {
             screen(&mut app, size);
@@ -305,4 +312,31 @@ fn a_level_key_works_at_once_when_volee_opens() {
     press(&mut app, "+");
     assert_eq!(app.level(), Level::Cards);
     assert!(app.kept.detail.is_some());
+}
+
+#[test]
+fn the_overview_says_why_until_the_person_chooses() {
+    for (size, why) in [
+        (WIDE, "too wide as cards here: + shows the cards"),
+        ((100, 30), "too tall with details here: + shows them"),
+        ((80, 24), "too tall with details here: + shows them"),
+    ] {
+        let mut app = on("index", big(), size);
+        let count = crate::rows::tree(&app).len();
+        let line = format!("{count} agents, {why}");
+        assert!(screen(&mut app, size).contains(&line), "{size:?}");
+        // The key it names does what it says, and the line goes.
+        press(&mut app, "+");
+        assert_ne!(app.level(), Level::Overview, "{size:?}");
+        assert!(!screen(&mut app, size).contains(why), "{size:?}");
+        // The overview the person chose needs no reason.
+        press(&mut app, "-");
+        assert_eq!(app.level(), Level::Overview, "{size:?}");
+        assert!(!screen(&mut app, size).contains(why), "{size:?}");
+        // Given back to volee, which chooses again by itself.
+        press(&mut app, "0");
+        assert!(screen(&mut app, size).contains(&line), "{size:?}");
+    }
+    let mut fits = on("api-orders", snapshot(), WIDE);
+    assert!(!screen(&mut fits, WIDE).contains("too wide"));
 }

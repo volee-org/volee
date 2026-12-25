@@ -19,8 +19,11 @@
 // A key is `None` (not one of these), or taken, with or without an effect.
 #[allow(clippy::option_option, clippy::single_match_else)]
 pub mod act;
+pub mod again;
 pub mod app;
 mod asks;
+pub mod aviary;
+pub mod birds;
 mod can;
 mod chime;
 pub mod close;
@@ -30,6 +33,7 @@ mod end;
 mod gestures;
 mod hear;
 pub mod kept;
+mod layout;
 mod leader;
 pub mod link;
 
@@ -40,9 +44,12 @@ mod live;
 mod motion;
 mod picker;
 mod popup;
+mod prepare;
+pub mod release;
 mod rows;
 mod run;
 pub mod see;
+mod select;
 pub mod setup;
 pub mod stale;
 mod talk;
@@ -50,11 +57,15 @@ mod teach;
 pub mod terminal;
 pub mod theme;
 mod tree;
+mod write;
 mod zoom;
 
+mod confirm;
 #[cfg(test)]
 mod fixture;
 mod guard;
+#[cfg(test)]
+mod left_tests;
 #[cfg(test)]
 mod screen_tests;
 

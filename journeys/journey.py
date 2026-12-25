@@ -138,7 +138,7 @@ DROPPED_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ", "VOLEE_", "XDG_")
 # Key names a journey uses, and what tmux and Rex call them. Any other name, such as a
 # letter, is passed as it is.
 TMUX_KEYS = {"Backspace": "BSpace", "ctrl+c": "C-c", "ctrl+d": "C-d", "ctrl+q": "C-q",
-             "ctrl+u": "C-u", "ctrl+Space": "C-Space"}
+             "ctrl+u": "C-u", "ctrl+j": "C-j", "ctrl+Space": "C-Space"}
 REX_KEYS = {"Enter": "enter", "Escape": "escape", "Space": "space", "Tab": "tab",
             "Backspace": "backspace", "Up": "up", "Down": "down", "Left": "left",
             "Right": "right", "ctrl+Space": "ctrl+space"}
@@ -679,6 +679,8 @@ class Agent:
             content = (entry.get("message") or {}).get("content")
             for block in content if isinstance(content, list) else []:
                 if block.get("type") == "tool_use":
+                    if block.get("id") in by_id:
+                        continue  # The transcript can write one call twice.
                     call = {"name": block.get("name"), "input": block.get("input") or {},
                             "result": None, "error": False}
                     by_id[block.get("id")] = call
@@ -838,6 +840,9 @@ class Journey:
         # daemon (keyed by this path) never meet the person's.
         self.claude_config = os.path.join(self.home, ".claude")
         self.config_file = os.path.join(self.config_dir, "config.lua")
+        # What volee copied with the mouse, and the addresses it opened (see `config`).
+        self.copied = os.path.join(self.workdir, "copied")
+        self.opened = os.path.join(self.workdir, "opened")
         self.guard = Guard(fenced=fence.inside())
         self.guard.own = self.binary
         self.daemon_stopped_by = None
@@ -950,13 +955,20 @@ class Journey:
 
     def config(self, extra=""):
         """Writes the journey's config.lua: its own hook port, no notification, no
-        sound, no review on its own. `extra` is more Lua table entries, each ending in a
+        sound, no review on its own, and a clipboard and a browser of its own: files of the
+        run (`copied`, `opened`), never the person's. `extra` is more Lua table entries, each ending in a
         comma: a key it repeats wins."""
+        opener = os.path.join(self.workdir, "open-address")
+        write_text(opener, '#!/bin/sh\nprintf "%s\\n" "$@" >> {}\n'.format(shlex.quote(self.opened)))
+        os.chmod(opener, 0o700)
         write_text(self.config_file,
                    "return {{\n  hooks = {{ port = {} }},\n"
                    "  notifications = {{ enabled = false }},\n"
                    "  sound = {{ enabled = false }},\n"
-                   "  review = {{ auto = false }},\n{}}}\n".format(self.port, extra))
+                   "  review = {{ auto = false }},\n"
+                   "  mouse = {{ copy = {}, open = {} }},\n{}}}\n".format(
+                       self.port, json.dumps(shlex.join(["tee", self.copied])),
+                       json.dumps(shlex.join([opener])), extra))
 
     def scratch_repository(self, name):
         """A new git repository under the journey's directory, with one commit."""

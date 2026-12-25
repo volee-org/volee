@@ -1,0 +1,728 @@
+//! Who has a bird, what each key does, and that nothing moves or is said
+//! without a fact.
+
+use ratatui::Terminal as Screen;
+use ratatui::backend::TestBackend;
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::between::{AgentMessage, Delivery, Party};
+use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Drone, MissionCard, Snapshot, UiAgent};
+
+use super::*;
+use crate::act::Call;
+use crate::birds::State;
+use crate::fixture::{NOW, big, snapshot};
+use crate::talk::Page;
+
+const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (190, 50)];
+const FINE: Terminal = Terminal {
+    colors: true,
+    octants: true,
+};
+
+fn app(snapshot: Snapshot) -> App {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.aviary.terminal = FINE;
+    app.take(snapshot);
+    app.act.settings.animations = true;
+    press(&mut app, KeyCode::Char('b'));
+    app
+}
+
+fn press(app: &mut App, code: KeyCode) -> Option<Effect> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+fn draw_at(app: &mut App, (width, height): (u16, u16)) -> Buffer {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    crate::draw::draw(app, &mut buffer);
+    buffer
+}
+
+fn text(buffer: &Buffer) -> String {
+    let area = buffer.area;
+    (area.top()..area.bottom())
+        .map(|y| {
+            let line: String = (area.left()..area.right())
+                .map(|x| buffer[(x, y)].symbol())
+                .collect();
+            line + "\n"
+        })
+        .collect()
+}
+
+fn seen(app: &mut App, size: (u16, u16)) -> String {
+    text(&draw_at(app, size))
+}
+
+/// Draws for `ticks` tenths of a second.
+fn run(app: &mut App, ticks: i64) {
+    for _ in 0..ticks {
+        app.now += 100;
+        draw_at(app, (190, 50));
+    }
+}
+
+fn agent<'a>(snapshot: &'a mut Snapshot, id: &str) -> &'a mut UiAgent {
+    let found = snapshot.agents.iter_mut().find(|a| a.session_id == id);
+    found.expect("in the fixture")
+}
+
+/// The first worker of a mission in the fixture, and its coordinator.
+fn worker(snapshot: &Snapshot) -> (String, String) {
+    let is_chief = |id: &str| {
+        let above = snapshot.agents.iter().find(|a| a.session_id == id);
+        above.is_some_and(|a| a.place == volee_proto::ui::Place::Mission)
+    };
+    snapshot
+        .agents
+        .iter()
+        .filter(|a| a.alive)
+        .find_map(|a| {
+            let parent = a.parent.clone().filter(|p| is_chief(p))?;
+            Some((a.session_id.clone(), parent))
+        })
+        .expect("a worker under a mission")
+}
+
+fn state_of(app: &App, id: &str) -> State {
+    let flock = flock::of(app, &mut Slots::default());
+    let workers = flock.missions.iter().flat_map(|m| &m.workers);
+    workers
+        .map(|w| &w.member)
+        .chain(&flock.leads)
+        .find(|m| m.id == id)
+        .expect("a bird")
+        .state
+}
+
+fn page(messages: Vec<AgentMessage>) -> Page {
+    let mut page = Page::default();
+    page.said.messages = messages;
+    page
+}
+
+fn message(id: &str, from: &str, to: &str, text: &str, at: i64) -> AgentMessage {
+    let party = |id: &str| Party {
+        name: id.to_owned(),
+        session_id: Some(id.to_owned()),
+    };
+    AgentMessage {
+        id: id.to_owned(),
+        at,
+        from: party(from),
+        to: party(to),
+        text: text.to_owned(),
+        ..AgentMessage::default()
+    }
+}
+
+#[test]
+fn it_opens_on_its_key_only_and_leaves_no_clock_behind() {
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.aviary.terminal = FINE;
+    app.act.settings.animations = true;
+    app.take(snapshot());
+    assert!(!app.aviary.on);
+    press(&mut app, KeyCode::Char('b'));
+    assert!(seen(&mut app, (100, 30)).contains(" BIRDS "));
+    assert!(app.frame().is_some(), "somebody works in the fixture");
+    for back in [KeyCode::Esc, KeyCode::Char('q'), KeyCode::Char('b')] {
+        app.aviary.on = true;
+        draw_at(&mut app, (100, 30));
+        assert_eq!(press(&mut app, back), None);
+        assert!(!app.aviary.on && app.aviary.stage.is_none());
+        assert_eq!(app.next_read(), None, "nothing is asked for it any more");
+    }
+    assert!(!seen(&mut app, (100, 30)).contains(" BIRDS "));
+}
+
+#[test]
+fn every_agent_that_is_there_has_a_bird_and_a_name() {
+    for size in SIZES {
+        let mut app = app(big());
+        let screen = seen(&mut app, size);
+        let here: Vec<UiAgent> = app
+            .snapshot
+            .agents
+            .iter()
+            .filter(|a| app.perches(a))
+            .cloned()
+            .collect();
+        for a in here
+            .iter()
+            .filter(|a| a.place != volee_proto::ui::Place::Mission)
+        {
+            assert!(
+                app.hits.iter().any(|(_, id)| *id == a.session_id),
+                "{} at {size:?}\n{screen}",
+                a.session_id
+            );
+            if a.place != volee_proto::ui::Place::Lead {
+                let start: String = App::name(a).chars().take(3).collect();
+                assert!(screen.contains(&start), "{start} at {size:?}\n{screen}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_state_of_a_bird_is_the_status_the_other_views_say() {
+    let mut facts = snapshot();
+    let (id, _) = worker(&facts);
+    let set = |facts: &mut Snapshot, state: Option<AgentState>| {
+        facts.decisions.clear();
+        let a = agent(facts, &id);
+        (a.finished, a.merged_commit, a.changes, a.state) = (false, None, None, state);
+    };
+    set(&mut facts, Some(AgentState::Working));
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Working);
+    set(&mut facts, Some(AgentState::Failed));
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Blocked);
+    set(&mut facts, None);
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Awake);
+    let request = InputRequest::Question;
+    set(&mut facts, Some(AgentState::NeedsInput { request }));
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Waiting);
+    set(&mut facts, Some(AgentState::Idle));
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Resting);
+    agent(&mut facts, &id).finished = true;
+    let to_read = app(facts.clone()).counts().1;
+    assert_eq!(state_of(&app(facts.clone()), &id), State::Finished);
+    // Merged: it is no more to read, here as in the header.
+    let a = agent(&mut facts, &id);
+    a.finished = false;
+    a.merged_commit = Some("abc".to_owned());
+    a.changes = Some(Changes {
+        merged: true,
+        ..Changes::default()
+    });
+    let merged = app(facts);
+    assert_eq!(state_of(&merged, &id), State::Published);
+    assert_eq!(merged.counts().1, to_read - 1);
+}
+
+#[test]
+fn enter_opens_the_bird_the_arrows_chose_and_leaving_comes_back_to_it() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (190, 50));
+    app.selected = Some(worker(&app.snapshot).0);
+    let from = app.selected.clone();
+    press(&mut app, KeyCode::Up);
+    assert_ne!(app.selected, from);
+    let id = app.selected.clone().expect("a bird");
+    assert_eq!(
+        press(&mut app, KeyCode::Enter),
+        Some(Effect::View(id.clone()))
+    );
+    assert!(!app.birds_shown());
+    app.live = None;
+    assert!(seen(&mut app, (190, 50)).contains(" BIRDS "));
+    assert_eq!(app.selected, Some(id));
+}
+
+#[test]
+fn the_arrows_reach_every_bird() {
+    for size in SIZES {
+        let mut app = app(big());
+        draw_at(&mut app, size);
+        let all: HashSet<String> = app.hits.iter().map(|(_, id)| id.clone()).collect();
+        let mut reached = HashSet::new();
+        let mut next = vec![app.hits[0].1.clone()];
+        while let Some(id) = next.pop() {
+            if reached.insert(id.clone()) {
+                for code in [KeyCode::Up, KeyCode::Down, KeyCode::Left, KeyCode::Right] {
+                    app.selected = Some(id.clone());
+                    press(&mut app, code);
+                    next.extend(app.selected.clone());
+                }
+            }
+        }
+        assert_eq!(reached, all, "{size:?}");
+    }
+}
+
+#[test]
+fn a_question_is_said_and_its_key_answers_it_here() {
+    let mut facts = snapshot();
+    facts.decisions.clear();
+    let (id, _) = worker(&facts);
+    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    facts.decisions.push(DecisionCard {
+        id: "q1".to_owned(),
+        kind: DecisionKind::Question,
+        session_id: id.clone(),
+        tool_name: "AskUserQuestion".to_owned(),
+        summary: "Which color?".to_owned(),
+        tool_input: serde_json::Value::Null,
+        suggestions: Vec::new(),
+        questions: serde_json::json!([{"question": "Which color?", "options": [{"label": "blue"}]}]),
+        created_at: NOW,
+        ..serde_json::from_value(serde_json::json!({
+            "id": "", "kind": "question", "session_id": "", "tool_name": "", "summary": "",
+            "tool_input": null, "suggestions": [], "questions": null, "created_at": 0,
+            "expires_at": 0, "asked_by": null
+        }))
+        .expect("a card")
+    });
+    for size in SIZES {
+        let mut app = app(facts.clone());
+        let screen = seen(&mut app, size);
+        assert!(screen.contains("FOR YOU · f2"), "{screen}");
+        assert!(screen.contains("Which color?"), "{screen}");
+        app.now += 1_000;
+        press(&mut app, KeyCode::F(2));
+        assert!(app.asks.is_some());
+        assert!(seen(&mut app, size).contains("blue"));
+        press(&mut app, KeyCode::Esc);
+        assert!(app.asks.is_none() && app.aviary.on);
+        // A click on the badge does the same.
+        app.now += 1_000;
+        draw_at(&mut app, size);
+        let badge = app.watch.at.expect("the badge");
+        app.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: badge.x + 1,
+            row: badge.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.asks.is_some());
+    }
+}
+
+#[test]
+fn a_new_message_flies_once_and_an_old_one_never() {
+    let mut app = app(snapshot());
+    let (from, to) = worker(&app.snapshot);
+    app.talked(Ok(page(vec![message(
+        "old",
+        &from,
+        &to,
+        "Old.",
+        NOW - 60_000,
+    )])));
+    run(&mut app, 100);
+    let told = |app: &mut App, words: &str| {
+        (0..150).any(|_| {
+            app.now += 100;
+            seen(app, (190, 50)).contains(words)
+        })
+    };
+    assert!(!told(&mut app, "Old."));
+    let new = message("new", &from, &to, "\n Done \u{1b}[2J 完了.\nMore.", app.now);
+    let lost = AgentMessage {
+        state: Delivery::Failed,
+        ..message("lost", &to, &from, "Lost.", app.now)
+    };
+    app.talked(Ok(page(vec![new, lost])));
+    assert!(
+        told(&mut app, "Done [2J 完 了"),
+        "the first sentence, cleaned"
+    );
+    run(&mut app, 100);
+    assert!(!told(&mut app, "Done"), "only once");
+    assert!(!told(&mut app, "Lost."));
+}
+
+#[test]
+fn messages_are_read_while_it_is_shown_only() {
+    let mut app = app(snapshot());
+    app.talked(Ok(Page::default()));
+    app.now += 5_000;
+    app.talk_is_old();
+    assert!(matches!(
+        app.next_read(),
+        Some(Effect::Call(Call::Between(_)))
+    ));
+    app.talked(Ok(Page::default()));
+    app.now += 5_000;
+    app.talk_is_old();
+    let id = worker(&app.snapshot).0;
+    app.view_agent(id);
+    assert_eq!(app.next_read(), None, "an agent is in front");
+}
+
+#[test]
+fn a_mission_closed_while_it_is_open_flies_away() {
+    let mut facts = snapshot();
+    let (_, chief) = worker(&facts);
+    let name = agent(&mut facts, &chief)
+        .mission
+        .clone()
+        .unwrap_or(chief.clone());
+    agent(&mut facts, &chief).mission = Some(name.clone());
+    facts.missions = vec![MissionCard {
+        name: name.clone(),
+        ..MissionCard::default()
+    }];
+    let mut app = app(facts.clone());
+    draw_at(&mut app, (190, 50));
+    facts.missions[0].closed_on = Some("2026-12-24".to_owned());
+    facts.missions[0].summary = Some("Shipped to everybody.".to_owned());
+    facts
+        .agents
+        .retain(|a| a.session_id != chief && a.parent.as_ref() != Some(&chief));
+    app.take(facts);
+    let said = (0..60).any(|_| {
+        app.now += 100;
+        seen(&mut app, (190, 50)).contains("Shipped to")
+    });
+    assert!(said);
+    run(&mut app, 200);
+    assert!(
+        !app.aviary.stage.as_ref().expect("drawn").scene.is_lively() || !app.asked().is_empty()
+    );
+}
+
+#[test]
+fn with_no_animation_nothing_moves_and_the_picture_is_still_right() {
+    let mut app = app(snapshot());
+    app.act.settings.animations = false;
+    let before = draw_at(&mut app, (100, 30));
+    assert_eq!(app.frame(), None);
+    app.now += 60_000;
+    assert_eq!(before, draw_at(&mut app, (100, 30)));
+    let (from, to) = worker(&app.snapshot);
+    app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    assert_eq!(before, draw_at(&mut app, (100, 30)));
+}
+
+#[test]
+fn a_flock_of_any_shape_is_drawn_at_any_size() {
+    let mut shapes = vec![Snapshot::default(), snapshot(), big()];
+    let mut no_lead = snapshot();
+    no_lead
+        .agents
+        .retain(|a| a.place != volee_proto::ui::Place::Lead);
+    let mut alone = snapshot();
+    for a in &mut alone.agents {
+        (a.place, a.parent, a.mission) = (volee_proto::ui::Place::Own, None, None);
+    }
+    let mut many = big();
+    for n in 0..4 {
+        let copies: Vec<UiAgent> = big()
+            .agents
+            .into_iter()
+            .map(|mut a| {
+                a.session_id = format!("{}-{n}", a.session_id);
+                a.parent = a.parent.map(|p| format!("{p}-{n}"));
+                a.name = Some("検索\u{7}サービス".to_owned());
+                a
+            })
+            .collect();
+        many.agents.extend(copies);
+    }
+    shapes.extend([no_lead, alone, many]);
+    for shape in shapes {
+        for size in [
+            (30, 10),
+            (79, 24),
+            (80, 23),
+            (80, 24),
+            (100, 30),
+            (190, 50),
+            (300, 90),
+        ] {
+            for terminal in [FINE, Terminal::default()] {
+                let mut app = app(shape.clone());
+                app.aviary.terminal = terminal;
+                let screen = seen(&mut app, size);
+                assert!(screen.contains("BIRDS"), "{size:?}\n{screen}");
+                assert!(!screen.contains('\u{7}'));
+                for code in [KeyCode::Down, KeyCode::Right, KeyCode::Up] {
+                    press(&mut app, code);
+                    draw_at(&mut app, size);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_flight_survives_a_resize_and_the_end_of_its_agent() {
+    let mut app = app(snapshot());
+    let (from, to) = worker(&app.snapshot);
+    draw_at(&mut app, (190, 50));
+    app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    app.now += 500;
+    draw_at(&mut app, (190, 50));
+    for size in [(80, 24), (60, 20), (100, 30)] {
+        app.now += 200;
+        draw_at(&mut app, size);
+    }
+    let mut facts = app.snapshot.clone();
+    facts
+        .agents
+        .retain(|a| a.session_id != from && a.session_id != to);
+    app.take(facts);
+    run(&mut app, 50);
+}
+
+#[test]
+fn the_keys_change_the_feathers_and_the_pixels_and_both_are_kept() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let file = dir.path().join("tui.json");
+    std::fs::write(&file, r#"{"theme":"auto"}"#).expect("written");
+    let mut app = app(snapshot());
+    let first = draw_at(&mut app, (100, 30));
+    let Some(Effect::KeepBirds(taste)) = press(&mut app, KeyCode::Char('f')) else {
+        panic!("the feathers are kept");
+    };
+    assert_eq!(taste.plumage, Plumage::Pompon);
+    assert_ne!(first, draw_at(&mut app, (100, 30)));
+    let Some(Effect::KeepBirds(taste)) = press(&mut app, KeyCode::Char('x')) else {
+        panic!("the pixels are kept");
+    };
+    crate::theme::settings::save_birds(&file, taste).expect("written");
+    assert_eq!(crate::theme::settings::load_birds(&file), taste);
+    let theme = crate::theme::settings::load(&file).theme;
+    assert_eq!(theme.as_deref(), Some("auto"));
+}
+
+#[test]
+fn a_terminal_without_true_color_gets_words() {
+    let mut app = app(snapshot());
+    app.aviary.terminal = Terminal::default();
+    let screen = seen(&mut app, (100, 30));
+    assert!(
+        screen.contains("working") && !screen.contains('▄'),
+        "{screen}"
+    );
+    assert!(app.aviary.stage.is_none());
+    assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn what_the_terminal_gets_is_what_was_drawn() {
+    // A wide name must not shift the rest of its line.
+    let mut facts = snapshot();
+    let (id, _) = worker(&facts);
+    agent(&mut facts, &id).name = Some("検索サービス".to_owned());
+    let mut app = app(facts);
+    let mut screen = Screen::new(TestBackend::new(190, 50)).expect("a screen");
+    let drawn = draw_at(&mut app, (190, 50));
+    screen
+        .draw(|frame| frame.buffer_mut().clone_from(&drawn))
+        .expect("drawn");
+    assert!(text(screen.backend().buffer()).contains("検 索"));
+}
+
+#[test]
+fn names_come_before_what_was_launched() {
+    let mut facts = snapshot();
+    let (id, chief) = worker(&facts);
+    let one = Drone {
+        id: "d".to_owned(),
+        kind: "Explore".to_owned(),
+        started_at: NOW,
+        ..Drone::default()
+    };
+    let numbered = |n: usize| Drone {
+        id: n.to_string(),
+        ..one.clone()
+    };
+    facts
+        .agents
+        .retain(|a| a.session_id == id || a.session_id == chief);
+    let a = agent(&mut facts, &id);
+    a.name = Some("refunds-api".to_owned());
+    a.drones = (0..9).map(numbered).collect();
+    let mut app = app(facts);
+    app.selected = Some(id);
+    let screen = seen(&mut app, (100, 30));
+    let names = &screen[..screen.rfind(" BIRDS ").unwrap_or(0)];
+    assert!(names.contains("refunds-api"), "{screen}");
+    assert!(
+        screen.contains("9 launched"),
+        "the line says them all: {screen}"
+    );
+}
+
+fn film_of(app: &mut App) -> Reel {
+    let (from, to) = worker(&app.snapshot);
+    let actor = |id: &str, place| volee_proto::film::Actor {
+        session_id: id.to_owned(),
+        name: id.to_owned(),
+        place,
+        at_first: Some(What::Resting),
+        ..volee_proto::film::Actor::default()
+    };
+    let moment = |minutes: i64, what| volee_proto::film::Moment {
+        at: app.now - minutes * 60_000,
+        session_id: from.clone(),
+        what,
+    };
+    let words = "Which color?".to_owned();
+    let film = volee_proto::film::Film {
+        since: app.now - 60 * 60_000,
+        until: app.now,
+        actors: vec![
+            actor(&from, volee_proto::ui::Place::Worker),
+            actor(&to, volee_proto::ui::Place::Mission),
+        ],
+        moments: vec![
+            moment(50, What::Working),
+            moment(40, What::Waiting { words }),
+            moment(
+                20,
+                What::Message {
+                    id: "m1".to_owned(),
+                    to: to.clone(),
+                    words: "Done.".to_owned(),
+                },
+            ),
+        ],
+        days: 14,
+    };
+    Reel {
+        shifts: vec![0; 4],
+        film,
+    }
+}
+
+#[test]
+fn the_film_is_read_from_the_last_time_plays_and_gives_the_birds_back() {
+    let mut app = app(snapshot());
+    app.aviary.seen = Some(NOW - 7_200_000);
+    draw_at(&mut app, (100, 30));
+    let asked = press(&mut app, KeyCode::Char('r'));
+    assert_eq!(asked, Some(Effect::Call(Call::Film(NOW - 7_200_000))));
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    let mut screens = String::new();
+    for _ in 0..400 {
+        app.now += 100;
+        screens += &seen(&mut app, (100, 30));
+    }
+    assert!(screens.contains(" FILM ") && !screens.contains(" BIRDS "));
+    assert!(screens.contains("waited for you: Which color?"));
+    assert!(screens.contains("Done."));
+    assert!(screens.contains("the end"));
+    draw_at(&mut app, (100, 30));
+    assert_eq!(app.frame(), None, "over: nothing runs");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.aviary.on && seen(&mut app, (100, 30)).contains(" BIRDS "));
+}
+
+#[test]
+fn the_film_holds_goes_back_and_opens_its_moment() {
+    let mut app = app(snapshot());
+    let (from, to) = worker(&app.snapshot);
+    draw_at(&mut app, (100, 30));
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    draw_at(&mut app, (100, 30));
+    press(&mut app, KeyCode::Char(' '));
+    let held = draw_at(&mut app, (100, 30));
+    assert_eq!(app.frame(), None);
+    app.now += 5_000;
+    assert_eq!(held, draw_at(&mut app, (100, 30)));
+    press(&mut app, KeyCode::Right);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.overlay, Some(Overlay::Card));
+    assert_eq!(app.selected.as_ref(), Some(&from));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Right);
+    // The message is read by its id: the last ones may not have it.
+    let read = |app: &mut App, id: &str, read| {
+        let asked = press(app, KeyCode::Enter);
+        assert_eq!(asked, Some(Effect::Call(Call::Message("m1".to_owned()))));
+        app.reply(crate::act::Reply::Message(id.to_owned(), read));
+    };
+    read(&mut app, "m1", Ok(page(Vec::new())));
+    assert!(seen(&mut app, (100, 30)).contains("no longer has this message"));
+    let whole = message("m1", &from, &to, "Done.\nAll of it.", NOW);
+    read(&mut app, "m1", Ok(page(vec![whole])));
+    assert!(seen(&mut app, (100, 30)).contains("All of it."));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Left);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+}
+
+#[test]
+fn a_film_of_nothing_says_so_and_a_still_screen_does_not_play() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (100, 30));
+    app.filmed(Ok(Reel::default()));
+    let screen = seen(&mut app, (100, 30));
+    assert!(screen.contains("nothing happened the last day"), "{screen}");
+    let week = Effect::Call(Call::Film(NOW - 7 * 24 * 3_600_000));
+    assert_eq!(
+        press(&mut app, KeyCode::Char('+')),
+        Some(week),
+        "as it says"
+    );
+    app.act.settings.animations = false;
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    seen(&mut app, (100, 30));
+    assert_eq!(app.frame(), None);
+    press(&mut app, KeyCode::Right);
+    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+}
+
+#[test]
+fn the_last_time_is_kept_beside_the_view() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("state").join("view.json");
+    assert_eq!(super::seen(&view, NOW), None);
+    leave(&view, NOW).expect("written");
+    assert_eq!(super::seen(&view, NOW + 1), Some(NOW));
+}
+
+#[test]
+fn every_key_can_be_read_in_24_rows() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (80, 24));
+    press(&mut app, KeyCode::Char('?'));
+    let mut read = seen(&mut app, (80, 24));
+    assert!(!read.contains("a V in the sky") && read.contains("more keys"));
+    for _ in 0..40 {
+        press(&mut app, KeyCode::Down);
+    }
+    read = seen(&mut app, (80, 24));
+    assert!(read.contains("a V in the sky"), "{read}");
+}
+
+#[test]
+fn a_few_sessions_without_a_mission_have_their_whole_names_at_80x24() {
+    let mut machine = snapshot();
+    let mut one = machine.agents[0].clone();
+    one.place = volee_proto::ui::Place::Own;
+    (one.parent, one.mission) = (None, None);
+    machine.agents = (0..5)
+        .map(|n| {
+            let mut agent = one.clone();
+            agent.session_id = format!("s{n}");
+            agent.name = Some(format!("agent-{n:02}"));
+            agent
+        })
+        .collect();
+    machine.decisions.clear();
+    let mut app = app(machine);
+    let screen = seen(&mut app, (80, 24));
+    for n in 0..5 {
+        assert!(screen.contains(&format!("agent-{n:02}")), "{n}");
+    }
+}
+
+#[test]
+fn the_clock_of_the_film_never_leaves_the_bottom_line() {
+    let mut app = crate::demo::app("volee", NOW);
+    app.aviary.terminal = self::app(snapshot()).aviary.terminal;
+    draw_at(&mut app, (80, 24));
+    app.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::NONE));
+    draw_at(&mut app, (80, 24));
+    app.key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
+    for _ in 0..330 {
+        app.now += 100;
+        let screen = seen(&mut app, (80, 24));
+        let last = screen.lines().last().unwrap_or_default();
+        assert!(last.contains(" FILM "), "{last}");
+        assert!(last.contains('▶') || last.contains('‖'), "{last}");
+    }
+}

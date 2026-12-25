@@ -129,13 +129,15 @@ starts the new one. `volee daemon stop` returns once the daemon is gone. (Up to
 [this order](https://github.com/volee-org/volee/blob/main/RELEASING.md#install-while-agents-work).)
 A terminal window that was open during the update keeps
 the old code and says so on its second line (`STALE`): press `q` and run
-`volee` again.
+`volee` again. When the daemon is what is old, that line, and the commands the
+old daemon does not know, give `volee daemon stop && volee daemon start`: your
+agents keep running.
 
 ### Going back to an older version
 
-A newer volee may upgrade the database the first time it opens it (0.22.0
-and 0.23.0 do), and an older one then refuses to start: `the database schema is version
-11, newer than the version 10 this volee supports`. To be able to go back, copy
+A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0
+and 0.24.0 do), and an older one then refuses to start: `the database schema is version
+13, newer than the version 11 this volee supports`. To be able to go back, copy
 the state **before** you install, with the daemon stopped and the windows of
 volee closed:
 
@@ -147,10 +149,10 @@ cp -Rp ~/.config/volee ~/volee-config-before
 
 To go back, stop the daemon, put both folders back in place of the current
 ones, and run the installer of the version you want
-(`https://github.com/volee-org/volee/releases/download/v0.22.0/volee-cli-installer.sh`).
+(`https://github.com/volee-org/volee/releases/download/v0.23.1/volee-cli-installer.sh`).
 What volee recorded since the copy is lost; your agents, repositories and
 branches are not touched. An older volee also ignores a whole `config.lua` that
-has a key it does not know, such as `history` for 0.22.0.
+has a key it does not know, such as `prepare`, `disk` or `mouse` for 0.23.1.
 
 0.23.0 also erases hook events older than 14 days, a minute after its first
 start. To keep them, write `history = { days = 0 }` in `config.lua` before.

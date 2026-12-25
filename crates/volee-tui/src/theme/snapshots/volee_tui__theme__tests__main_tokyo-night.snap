@@ -21,7 +21,7 @@ expression: colored(&buffer)
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
 {414868/1a1b26}│                        │ {7dcfff/1a1b26}┃                                                                       ┃
-{414868/1a1b26}╰─ {787c99/1a1b26}? keys {414868/1a1b26}───────────────╯ {7dcfff/1a1b26}┗━ {787c99/1a1b26}+ zoom · - overview {7dcfff/1a1b26}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+{414868/1a1b26}╰─ {787c99/1a1b26}? keys {414868/1a1b26}───────────────╯ {7dcfff/1a1b26}┗━ {787c99/1a1b26}+ zoom · - overview {7dcfff/1a1b26}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {787c99/1a1b26}4 hidden · . show {7dcfff/1a1b26}━┛
 {f7768e/1a1b26}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {f7768e/1a1b26}│ {c0caf5/1a1b26}Bash  pytest tests/orders -q                                                                     {f7768e/1a1b26}│
 {f7768e/1a1b26}│       {787c99/1a1b26}Run the order tests                                                                        {f7768e/1a1b26}│
@@ -29,6 +29,6 @@ expression: colored(&buffer)
 {f7768e/1a1b26}│                                                                                                  │
 {f7768e/1a1b26}│                                                                                                  │
 {f7768e/1a1b26}│ {787c99/1a1b26}shop-api · feat/orders · worker of checkout                                                      {f7768e/1a1b26}│
-{f7768e/1a1b26}│ {7dcfff/1a1b26}↵ View    d Diff    L Link    o Open its card    / Filter                                        {f7768e/1a1b26}│
+{f7768e/1a1b26}│ {7dcfff/1a1b26}↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             {f7768e/1a1b26}│
 {f7768e/1a1b26}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {c0caf5/1a1b26} {c0caf5/7dcfff} {1a1b26/7dcfff}TREE {1a1b26/1a1b26}  {c0caf5/1a1b26}api-orders             {787c99/1a1b26}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

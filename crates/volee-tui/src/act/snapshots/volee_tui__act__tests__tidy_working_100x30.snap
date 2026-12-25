@@ -5,12 +5,12 @@ expression: screen(&mut app)
   VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ WORKTREES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃ shop                                                                  ┃
-│   ◆ lead-shop        ◉ │ ┃   first                                 can go: merged into main      ┃
-│                        │ ┃ ▸ done                                  working…                      ┃
-│ ▾ MISSIONS ─────────── │ ┃   next                                  can go: merged into main      ┃
-│   ◆ auth-refactor    ● │ ┃                                                                       ┃
+╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 3 can go ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃ ▾ no agent any more                                                   ┃
+│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
+│                        │ ┃   first                                 can go: merged into main      ┃
+│ ▾ MISSIONS ─────────── │ ┃ ▸ done                                  working…                      ┃
+│   ◆ auth-refactor    ● │ ┃   next                                  can go: merged into main      ┃
 │   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃

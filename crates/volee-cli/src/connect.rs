@@ -60,10 +60,7 @@ pub(crate) async fn connect_or_start() -> Result<Client> {
         Err(ClientError::Rpc(refusal))
             if matches!(
                 refusal.code,
-                rpc::PARSE_ERROR
-                    | rpc::INVALID_REQUEST
-                    | rpc::METHOD_NOT_FOUND
-                    | rpc::INVALID_PARAMS
+                rpc::PARSE_ERROR | rpc::INVALID_REQUEST | rpc::INVALID_PARAMS
             ) =>
         {
             bail!(

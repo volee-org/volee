@@ -24,14 +24,14 @@ from common import REST, Rest, launch, listed, new_lead, state
 def run(j):
     sandbox = j.sandbox.path
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
-    branch = "worktree-" + worker
+    branch = "mission/" + mission
     git = j.sandbox.git
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
-            '{} "Launch exactly one worker named {} in the repository {} with this task: run '
+            '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
             'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the '
             'file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m '
             '\'feat: add ok\'. Nothing else. '
@@ -125,7 +125,7 @@ def run(j):
     every = j.volee("mission", "ls", "--all")
     j.check("`volee mission ls --all` lists it, closed",
             mission in every.stdout and "CLOSED" in every.stdout, every.stdout[:300])
-    j.check("the worker's branch is kept, and nothing was merged",
+    j.check("the branch of the mission is kept, and nothing was merged",
             branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads").stdout.split()
             and git("rev-list", "--count", "main.." + branch).stdout.strip() == "1")
     again = j.volee("mission", "close", mission)

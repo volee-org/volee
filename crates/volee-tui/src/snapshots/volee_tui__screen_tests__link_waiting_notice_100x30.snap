@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃  It stays where it is and is not typed in.                                               ┃   ┃
 │   ┃                                                                                          ┃   ┃
 │   ┃  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ┃   ┃
-╰─ ?┃    From volee (said once): volee now follows this session as a lead. Nothing changes     ┃━━━┛
+╰─ ?┃    From volee (said once): volee now follows this session as a lead. Nothing changes     ┃w ━┛
 ╭─ ▸┃    for the work in progress.                                                             ┃n ─╮
 │ Wa┃  An AI without hooks: copy these words to it yourself.                                   ┃   │
 │   ┃                                                                                          ┃   │
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │   ┃  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
 │ sandbox · main · on its own · role not told yet: it goes with the session's next turn            │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   LINK   try-ratatui                                                                     esc close

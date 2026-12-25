@@ -17,19 +17,25 @@
 //!   start and answer in milliseconds.
 
 pub mod act;
+pub mod again;
 pub mod anomaly;
 pub mod between;
 pub mod blocking;
 pub mod client;
+pub mod disk;
+pub mod film;
+pub mod letters;
 pub mod methods;
 pub mod mission;
 pub mod notice;
 pub mod paths;
+pub mod prepare;
 pub mod questions;
 pub mod records;
 pub mod report;
 pub mod roles;
 pub mod rpc;
+pub mod trees;
 pub mod ui;
 
 pub use paths::command_name;

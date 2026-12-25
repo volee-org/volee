@@ -80,6 +80,7 @@ fn viewing(cards: Vec<DecisionCard>) -> App {
             rows: 22,
             cells: vec![cell; 80 * 22],
             cursor: Some((2, 20)),
+            ..volee_live::Frame::default()
         },
     ))));
     screen(&mut app, 100, 30);

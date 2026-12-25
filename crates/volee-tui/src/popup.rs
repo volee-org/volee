@@ -265,6 +265,11 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             fg(theme::DIM),
         )
     };
+    // It may cover the bottom line, where this is said otherwise.
+    let foot = match &app.note {
+        Some(note) if app.now < app.note_until => note.clone(),
+        _ => foot,
+    };
     let room = frame(buffer, at, &popup.title, &foot, style);
     popup.cursor = None;
     if let Some(screen) = &popup.frame {
@@ -357,6 +362,7 @@ mod tests {
             rows: size.rows,
             cells,
             cursor: Some((3, 1)),
+            ..volee_live::Frame::default()
         })))
     }
 

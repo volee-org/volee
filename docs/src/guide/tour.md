@@ -36,8 +36,8 @@ does everything on this page.
 ## <span class="step">2</span> Read the main screen
 
 <figure class="tour">
-  <img src="../images/tour/screen.gif" alt="volee demo: the five views, then a larger tree">
-  <figcaption>The five views (<kbd>1</kbd> to <kbd>5</kbd>), then <kbd>+</kbd> for larger cards.</figcaption>
+  <img src="../images/tour/screen.gif" alt="volee demo: the five views, then the levels of the Tree">
+  <figcaption>The five views (<kbd>1</kbd> to <kbd>5</kbd>), then <kbd>-</kbd> for the whole tree and <kbd>+</kbd> to go closer.</figcaption>
 </figure>
 
 The **rail** on the left lists your sessions by role: **leads**, **missions**

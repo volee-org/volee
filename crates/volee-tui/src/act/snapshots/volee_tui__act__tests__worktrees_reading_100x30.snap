@@ -1,0 +1,35 @@
+---
+source: crates/volee-tui/src/act/tests.rs
+assertion_line: 1057
+expression: screen(&mut app)
+---
+  VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ WORKTREES · 2 of 3 still being read ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ────────────── │ ┃ ▾ no agent any more                                                   ┃
+│   ◆ lead-shop        ◉ │ ┃   shop                                                                ┃
+│                        │ ┃ ▸ read                                  can go: merged into main      ┃
+│ ▾ MISSIONS ─────────── │ ┃   half                                  reading… can go: merged int…  ┃
+│   ◆ auth-refactor    ● │ ┃   named                                 it is still being read        ┃
+│   ◆ checkout         ◉ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
+│   ● nightly-deps     ● │ ┃                                                                       ┃
+│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃  /w/shop-read                                                         ┃
+│                        │ ┃  c remove   p prepare   C remove the 2 that can go                    ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
+│ 1 Tree, or 3 Messages, to decide                                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│ shop-api · feat/orders · worker of checkout                                                      │
+│ L Link    o Open its card    / Filter                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  WORKTREES   api-orders                 . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

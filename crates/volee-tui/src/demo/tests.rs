@@ -127,9 +127,11 @@ fn a_new_worker_appears_and_nothing_is_started() {
 fn the_views_and_their_actions_stay_inside() {
     let mut demo = demo();
     keys(&mut demo, "5");
+    assert!(screen(&mut demo, 100, 30).contains("1 can go"));
+    keys(&mut demo, "C");
     assert!(screen(&mut demo, 100, 30).contains("old-links"));
-    keys(&mut demo, "Gcy");
-    assert!(!screen(&mut demo, 100, 30).contains("old-links"));
+    keys(&mut demo, "y");
+    assert!(!screen(&mut demo, 100, 30).contains("can go"));
     keys(&mut demo, "41");
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
@@ -154,4 +156,46 @@ fn an_agent_is_ended_once_confirmed() {
 fn q_leaves() {
     let mut demo = demo();
     assert_eq!(press(&mut demo, KeyCode::Char('q')), Some(Effect::Quit));
+}
+
+#[test]
+fn what_prepares_an_invented_project_is_shown() {
+    let mut demo = demo();
+    keys(&mut demo, "5p");
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("bun install --frozen-lockfile"), "{shown}");
+    keys(&mut demo, "y");
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("demo: nothing runs"), "{shown}");
+}
+
+#[test]
+fn every_message_of_the_film_opens() {
+    let shift = i64::from(super::film::film(NOW).shifts[0]);
+    let clock = |at: i64| {
+        let minutes = (at / 1_000 + shift).rem_euclid(86_400) / 60;
+        format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    };
+    let mut demo = demo();
+    let said = super::scene::between(NOW).messages.into_iter();
+    let said = said.chain(super::film::messages(NOW));
+    let ids: Vec<String> = said.map(|m| m.id).collect();
+    let film = super::film::film(NOW).film.moments;
+    let mut opened = 0;
+    keys(&mut demo, "b");
+    for moment in film {
+        if let volee_proto::film::What::Message { id, .. } = moment.what {
+            assert!(ids.contains(&id));
+            demo.played(Some(Effect::Call(crate::act::Call::Message(id.clone()))));
+            let Mode::Message { when, .. } = &demo.act.mode else {
+                panic!("{id} does not open");
+            };
+            if id == "n3" {
+                assert!(when.ends_with(&clock(moment.at)), "{when}");
+            }
+            demo.act.mode = Mode::None;
+            opened += 1;
+        }
+    }
+    assert!(opened > 3);
 }

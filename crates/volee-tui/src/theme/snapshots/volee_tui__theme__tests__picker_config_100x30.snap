@@ -21,7 +21,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                      ┃ ▸ Nord ✓                                           ┃                      ┃
 │                      ┃   Dracula                                          ┃                      ┃
 │                      ┃                                                    ┃                      ┃
-╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃━━━━━━━━━━━━━━━━━━━━━━┛
+╰─ ? keys ─────────────┃ b  background: the terminal's · b if the text is   ┃━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-order┃ hard to read                                       ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ config.lua sets theme = "nord": it wins, ↵ will    ┃                      │
 │       Run the order t┃ not keep yours.                                    ┃                      │
@@ -29,6 +29,6 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

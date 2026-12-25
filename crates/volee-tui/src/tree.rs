@@ -50,18 +50,27 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
 /// nothing: they are shown side by side.
 fn alone(app: &App, agent: &UiAgent) -> bool {
     matches!(agent.place, Place::Own | Place::Worker)
+        && app.left_under(agent).is_none()
         && parent_of(app, agent).is_none()
         && children(app, agent).is_empty()
 }
 
 /// The roots on screen: the tree of the selection, or every session on its
-/// own when the selection is one of them.
+/// own when the selection is one of them, or all that a closed mission left.
 pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     let selected = app.selected_agent().filter(|a| app.shown(a));
     let Some(first) = selected.or_else(|| app.urgent().first().copied()) else {
         return Vec::new();
     };
     let root = root_of(app, first);
+    if let Some(mission) = app.left_under(root) {
+        let left = app.closed_missions();
+        let of = left.into_iter().find(|m| m.name == mission);
+        let mut agents = of.map_or_else(|| vec![root], |m| m.agents);
+        // One under another of them is drawn there.
+        agents.retain(|a| parent_of(app, a).is_none());
+        return agents;
+    }
     if !alone(app, root) {
         return vec![root];
     }

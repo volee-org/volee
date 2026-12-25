@@ -6,23 +6,23 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃▎ ● typo-tolerance  worker                                     working 10 min ┃
-┃▎   task      Builds the typo-tolerance of search                             ┃
-┃▎   now       working                                                         ┃
-┃▎   branch    shop-search · feat/typo-tolerance → main                        ┃
-┃▎   changes   +132 −18 ↑2                                                     ┃
-┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                      ┃
-┃▎   LAUNCHED · 3 running · 3 ended                                            ┃
-┃▎   ◇ Explore: reads part 0 of typo-tolerance                         ● 2 min ┃
-┃▎   ◇ Explore: reads part 2 of typo-tolerance                         ● 4 min ┃
-┃▎   ◇ Explore: reads part 4 of typo-tolerance                         ● 6 min ┃
-┃▎   ◇ Explore: reads part 1 of typo-tolerance                         ✓ 1 min ▾
+┃                              ◆ mission-search  ○                             ┃
+┃                                       │                                      ┃
+┃   ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
+┃   ┃ ● working · 10 min                                                   ┃   ┃
+┃   ┃ Builds the typo-tolerance of search                                  ┃   ┃
+┃   ┃ +132 −18 ↑2                                                          ┃   ┃
+┃   ┃ ◇ Explore: reads part 0 of typo-tolerance                      2 min ┃   ┃
+┃   ┃ ◇ Explore: reads part 2 of typo-tolerance                      4 min ┃   ┃
+┃   ┃ ◇ Explore: reads part 4 of typo-tolerance                      6 min ┃   ┃
+┃   ┃ ✓ 3 done                                                             ┃   ┃
+┃   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
 ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · typo-tolerance · working ─────────────────────────────── 10 min ─╮
 │ working                                                                      │
 │                                                                              │
 │                                                                              │
 │ shop-search · feat/typo-tolerance · worker of search                         │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   typo-tolerance             ↵ view   o open   ␣ menu   ? help   q quit

@@ -7,7 +7,7 @@ expression: excerpt
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃ ▸ ● try-ratatui                      on its own  ○ idle          ?    ┃
+│   ◆ lead-shop        ◉ │ ┃ ▸ ● try-ratatui                      on its own  ○ idle               ┃
 │    ┏━ try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
 │ ▾ M┃                                                                                        ┃    ┃
 │   ◆┃  about      Try ratatui widgets on a scratch project                                   ┃    ┃
@@ -21,7 +21,7 @@ expression: excerpt
 │    ┃  ctx        ?                                                                          ┃    ┃
 │    ┃  directory  /work/sandbox                                                              ┃    ┃
 │    ┃  process    48000                                                                      ┃    ┃
-╰─ ? ┃  session    try-ratatui                                                                ┃━━━━┛
+╰─ ? ┃  session    try-ratatui                                                                ┃ow ━┛
 ╭─ ▸ ┃                                                                                        ┃in ─╮
 │ Wai┃  Waits for its next instruction.                                                       ┃    │
 │    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
@@ -29,6 +29,6 @@ expression: excerpt
 │                                                                                                  │
 │                                                                                                  │
 │ sandbox · main · on its own                                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   try-ratatui                                                                     esc close

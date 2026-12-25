@@ -6,42 +6,42 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃▎ ◆ mission-search  mission                                                                               idle 9 min ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead-shop              ● │ ┃▎   task      Coordinates search                                                                                     ┃│                                    │
-│                              │ ┃▎   now       Waits for its next instruction.                                                                        ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃▎   branch    shop · main                                                                                            ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃                                                                                                                     ┃│ results-page  finished      6 min  │
-│▸  ◆ mission-search         ○ │ ┃  ● index  worker                                                                                      working 2 min ┃│   +172 −18 ↑2                      │
-│                              │ ┃    task      Builds the index of search                                                                             ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃    now       working                                                                                                ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃    branch    shop-search · feat/index → main                                                                        ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃    changes   +212 −18 ↑2                                                                                            ┃│                                    │
-│                              │ ┃    context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│                                    │
-│                              │ ┃    LAUNCHED · 1 running · 1 ended                                                                                   ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃    ◇ Explore: reads part 0 of index                                                                         ● 2 min ┃│                                    │
-╭─ mission · mission-search ───╮ ┃    ◇ Explore: reads part 1 of index                                                                         ✓ 1 min ┃│                                    │
+│ ▾ LEADS ──────────────────── │ ┃                                   ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                    ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ● │ ┃                                   ┃ ○ idle · 9 min                             ┃                                    ┃│                                    │
+│                              │ ┃                                   ┃ Coordinates search                         ┃                                    ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ┃│ push-notices  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃                   ┌──────────────────────────────────────┼──────────────────────────────────────┐                   ┃│   +172 −18 ↑2                      │
+│   ◆ mission-mobile         ○ │ ┃ ╭─ index ───────────────────────────╮  ╭─ results-page ────────────────────╮  ╭─ typo-tolerance ──────────────────╮ ┃│ results-page  finished      6 min  │
+│▸  ◆ mission-search         ○ │ ┃ │ ● working · 2 min                 │  │ ✓ finished · 6 min                │  │ ● working · 10 min                │ ┃│   +172 −18 ↑2                      │
+│                              │ ┃ │ Builds the index of search        │  │ Builds the results-page of search │  │ Builds the typo-tolerance of sea… │ ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃ │ +212 −18 ↑2                       │  │ +172 −18 ↑2                       │  │ +132 −18 ↑2                       │ ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃ │ ◇ reads part 0 of index     2 min │  │ ◇ reads part 0 of results…  2 min │  │ ◇ reads part 0 of typo-to…  2 min │ ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃ │ ✓ 1 done                          │  │ ◇ reads part 2 of results…  4 min │  │ ◇ reads part 2 of typo-to…  4 min │ ┃│                                    │
+│                              │ ┃ ╰───────────────────────────────────╯  │ ✓ 2 done                          │  │ ◇ reads part 4 of typo-to…  6 min │ ┃│                                    │
+│                              │ ┃                                        ╰───────────────────────────────────╯  │ ✓ 3 done                          │ ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                               ╰───────────────────────────────────╯ ┃│                                    │
+╭─ mission · mission-search ───╮ ┃                                                                                                                     ┃│                                    │
 │ repo     shop                │ ┃                                                                                                                     ┃│                                    │
-│ branch   main                │ ┃  ✓ results-page  worker                                                                              finished 6 min ┃│                                    │
-│ model    Opus 5.5            │ ┃    task      Builds the results-page of search                                                                      ┃│                                    │
-│ ctx      38%                 │ ┃    now       +172 −18 ↑2 in 4 files · 2 commits                                                                     ┃│                                    │
-│ state    ○ idle 9 min        │ ┃    branch    shop-web · feat/results-page → main                                                                    ┃│                                    │
-│ mission  search              │ ┃    context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│                                    │
-│ role     mission             │ ┃    LAUNCHED · 2 running · 2 ended                                                                                   ┃│                                    │
-│ where    a terminal          │ ┃    ◇ Explore: reads part 0 of results-page                                                                  ● 2 min ┃│                                    │
-│                              │ ┃    ◇ Explore: reads part 2 of results-page                                                                  ● 4 min ┃│                                    │
-│                              │ ┃    ◇ Explore: reads part 1 of results-page                                                                  ✓ 1 min ┃│                                    │
-│                              │ ┃    ◇ Explore: reads part 3 of results-page                                                                  ✓ 3 min ┃│                                    │
+│ branch   main                │ ┃                                                                                                                     ┃│                                    │
+│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
+│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
+│ state    ○ idle 9 min        │ ┃                                                                                                                     ┃│                                    │
+│ mission  search              │ ┃                                                                                                                     ┃│                                    │
+│ role     mission             │ ┃                                                                                                                     ┃│                                    │
+│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃  ● typo-tolerance  worker                                                                            working 10 min ┃│                                    │
-│                              │ ┃    task      Builds the typo-tolerance of search                                                                    ┃│                                    │
-│                              │ ┃    now       working                                                                                                ┃│                                    │
-│                              │ ┃    branch    shop-search · feat/typo-tolerance → main                                                               ┃│                                    │
-│                              │ ┃    changes   +132 −18 ↑2                                                                                            ┃│                                    │
-│                              │ ┃    context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│                                    │
-│                              │ ┃    LAUNCHED · 3 running · 3 ended                                                                                   ┃│                                    │
-│                              │ ┃    ◇ Explore: reads part 0 of typo-tolerance                                                                ● 2 min ┃│                                    │
-│                              │ ┃    ◇ Explore: reads part 2 of typo-tolerance                                                                ● 4 min ▾│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
 ╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
 ╭─ ▸ mission · mission-search · idle ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 9 min ─╮
 │ Waits for its next instruction.                                                                                                                                                            │
@@ -49,6 +49,6 @@ expression: "screen(&mut app, size)"
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop · main · mission                                                                                                                                                                      │
-│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                                                                                                                 │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   mission-search                                                                                                                ↵ view   o open   / filter   ␣ menu   ? help   q quit

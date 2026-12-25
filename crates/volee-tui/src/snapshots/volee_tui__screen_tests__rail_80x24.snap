@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃   ● nightly-deps             ● ┃                                   ● 30 min  ┃
 ┃   ○ try-ratatui              ○ ┃rders                              ✓ 3 min   ┃
 ┃                                ┃            worker      ✓ finished      38%  ┃
-┃                                ┃ed session, 3 old launches hidden · . show ━━┛
+┃                                ┃ ━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ┃                                ┃ion ──────────────────────────────── 12 min ─╮
 ┃                                ┃                                             │
 ┃                                ┃                                             │
 ┃                                ┃t terminal  o whole                          │
 ┃                                ┃of checkout                                  │
-┃                                ┃Open its card    / Filter                    │
+┃                                ┃ Link    o Open its card    / Filter         │
 ┗━ ? keys ━━━━━━━━━━━━━━━━━━━━━━━┛─────────────────────────────────────────────╯
   TREE   api-orders                                                  esc close

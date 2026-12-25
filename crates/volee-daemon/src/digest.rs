@@ -13,6 +13,7 @@
 //! has been idle for months still says what it said.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -75,6 +76,18 @@ pub(crate) struct Ended {
     /// The turn ended in an error, and which.
     pub(crate) error: Option<String>,
 }
+
+/// The end of a session's process.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Left {
+    pub(crate) at: i64,
+    /// Why, in Claude Code's words, such as `prompt_input_exit`.
+    pub(crate) reason: Option<String>,
+}
+
+/// How many ends are kept.
+const CUTS: usize = 8;
 
 /// A subagent asked for and not started yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,6 +163,18 @@ pub(crate) struct Digest {
     pub(crate) sent: Vec<Sent>,
     /// The last turn that ended.
     pub(crate) ended: Option<Ended>,
+    /// The `SessionEnd` it said, while it did not start again.
+    pub(crate) left: Option<Left>,
+    /// Whether an end of its last start would be in `left`: not in a summary
+    /// an older volee kept, which does not say it.
+    pub(crate) tells_ends: bool,
+    /// When its last ends that were not the person's word were, the newest
+    /// last: they still tell of the others that ended then once it runs again.
+    pub(crate) cuts: Vec<i64>,
+    /// Where its last start was.
+    pub(crate) started_in: Option<String>,
+    /// The effort of its last turn.
+    pub(crate) effort: Option<String>,
     /// The newest prompt or tool call: its number and time.
     pub(crate) active: Option<(i64, i64)>,
     /// The newest prompt of the session itself, not of a subagent.
@@ -183,6 +208,7 @@ impl Digest {
     pub(crate) fn take(&mut self, event: &HookEvent) {
         if self.events == 0 {
             self.worked_at = Some(BTreeSet::new());
+            self.tells_ends = true;
         }
         self.upto = event.seq;
         self.events += 1;
@@ -210,9 +236,32 @@ impl Digest {
         }
         // A subagent's hooks carry the session's id and its own.
         let main = payload.get("agent_id").is_none_or(Value::is_null);
+        if matches!(
+            event.event.as_str(),
+            "SessionStart" | "UserPromptSubmit" | "PreToolUse"
+        ) {
+            self.left = None;
+            self.tells_ends = true;
+        }
         match event.event.as_str() {
-            "SessionStart" => self.start(&payload),
+            "SessionStart" => {
+                // Woken by Claude Code's background service, a session of a
+                // worktree says that it starts in its repository.
+                let inside = self.started_in.as_deref().zip(event.cwd.as_deref());
+                let inside = inside.is_some_and(|(was, now)| Path::new(was).starts_with(now));
+                if !(inside && text(&payload, "source") == Some("resume")) {
+                    self.started_in.clone_from(&event.cwd);
+                }
+                self.start(&payload);
+            }
             "SessionEnd" => {
+                let reason = text(&payload, "reason").map(str::to_owned);
+                if !crate::again::on_purpose(reason.as_deref()) {
+                    self.cuts.push(at);
+                    let old = self.cuts.len().saturating_sub(CUTS);
+                    self.cuts.drain(..old);
+                }
+                self.left = Some(Left { at, reason });
                 for subagent in &mut self.subagents {
                     subagent.ended_at.get_or_insert(at);
                 }
@@ -449,6 +498,9 @@ impl Digest {
         }
         if !main {
             return;
+        }
+        if let Some(level) = payload.pointer("/effort/level").and_then(Value::as_str) {
+            self.effort = Some(level.to_owned());
         }
         let said = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_owned);
         self.ended = Some(Ended {

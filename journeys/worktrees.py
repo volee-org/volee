@@ -18,7 +18,7 @@ import shutil
 import time
 
 import journey as J
-from common import claude_line, listed, session_id, state
+from common import claude_line, listed, session_id, state, unfold
 
 
 def rows(ui):
@@ -27,7 +27,7 @@ def rows(ui):
     for line in ui.screen().splitlines():
         if "┃" in line:
             text = line.split("┃")[1].strip().lstrip("▸").strip()
-            if text.startswith("worktree-") or text.startswith("main "):
+            if text.startswith(("worktree-", "mission/")) or text.startswith("main "):
                 found.append(text)
     return found
 
@@ -42,13 +42,14 @@ def selected_line(ui):
     for line in ui.screen().splitlines():
         # Only the view, right of the rail's frame: the rail has its own cursor.
         view = line.split("┃", 1)[1] if "┃" in line else ""
-        if "▸" in view and "worktree-" in view:
+        if "▸" in view and ("worktree-" in view or "mission/" in view):
             return line
     return ""
 
 
 def select(ui, branch):
     """Moves the cursor to the row of `branch`."""
+    unfold(ui)
     ui.keys("g")
     for _ in range(8):
         if branch in selected_line(ui):
@@ -170,6 +171,8 @@ def run(j):
     # ---- the empty branch holds nothing: it can go -----------------------------------
     j.require("the empty worktree no longer says its agent is in it",
               ui.lacks(empty + " is in it", timeout=20))
+    # Nobody is in it any more: it went into the group of the old ones, folded.
+    unfold(ui)
     gone = ui.sees("worktree-" + empty + "  ", "can go", timeout=10)
     j.check("a worktree whose branch holds nothing the base lacks can go",
             gone and "no proof" not in selected_row(ui, "worktree-" + empty),

@@ -8,17 +8,17 @@ mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;
 
-use std::fmt::Write as _;
-
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{DecisionKind, Place, UiAgent};
+use volee_proto::letters::LetterState;
+use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
 use crate::can::Do;
+use crate::select::map;
 use crate::theme::{self, badge, bold, fg};
 
 /// Under this many columns the rail opens over the view.
@@ -39,6 +39,14 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.talk_hits.clear();
     app.still();
     app.act.whole = None;
+    map::clear();
+    // Under every panel: the lines of the header, the body, the last line.
+    if area.height > 4 {
+        for y in [0, 1, area.height - 1] {
+            map::bare(Rect::new(area.x, area.y + y, area.width, 1));
+        }
+        map::bare(Rect::new(area.x, area.y + 3, area.width, area.height - 4));
+    }
     let palette = app.look.palette();
     theme::activate(palette);
     screen(app, buffer);
@@ -70,6 +78,10 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
     }
     if app.live.is_some() {
         crate::live::draw::draw(app, buffer);
+        return;
+    }
+    if app.birds_shown() {
+        crate::aviary::draw(app, buffer);
         return;
     }
     top(app, buffer, area);
@@ -178,9 +190,12 @@ pub(crate) fn put(
         return x;
     }
     let width = width.min(area.right() - x);
+    let (text, joint) = map::unmarked(text);
     let fitted = fit(text, usize::from(width));
     buffer.set_stringn(x, y, &fitted, usize::from(width), style);
-    x + u16::try_from(fitted.width()).unwrap_or(width).min(width)
+    let end = x + u16::try_from(fitted.width()).unwrap_or(width).min(width);
+    map::wrote(end, y, text, width, joint);
+    end
 }
 
 /// `text` on one line of at most `width` columns, without control characters:
@@ -215,8 +230,16 @@ pub(crate) enum Frame {
     Waiting,
 }
 
-/// A box with a title in its top edge; returns the inside.
+/// A box with a title in its top edge, noted as a panel; returns the inside.
 pub(crate) fn boxed(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
+    let inside = aside(buffer, area, title, frame);
+    map::framed(area, inside);
+    inside
+}
+
+/// The same box on a buffer that is not the screen: whoever copies it there
+/// notes where it went.
+pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
     if area.width < 2 || area.height < 2 {
         return Rect::new(area.x, area.y, 0, 0);
     }
@@ -381,18 +404,7 @@ fn banner(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
 /// What waits for the person and what is finished and unread, first in the
 /// header; returns where it ends.
 fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
-    let waiting = app
-        .snapshot
-        .agents
-        .iter()
-        .filter(|a| a.alive && app.status(a).waits_for_you())
-        .count();
-    let to_read = app
-        .snapshot
-        .agents
-        .iter()
-        .filter(|a| app.own_status(a) == Status::Finished)
-        .count();
+    let (waiting, to_read) = app.counts();
     let mut x = area.x + 1;
     x = if waiting == 0 && to_read > 0 {
         put(
@@ -427,6 +439,10 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {to_read} to read");
         x = put(buffer, x, area.y, area.width, &words, fg(theme::GREEN));
     }
+    if let Some(free) = app.snapshot.disk_low {
+        let words = format!(" · only {free} GB free");
+        x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
+    }
     x
 }
 
@@ -444,13 +460,26 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         );
         return;
     }
+    let again = app.to_resume();
+    if again > 0 {
+        let mut band = format!("↺ {again} to resume");
+        if app.can_press(Do::Again).is_ok() {
+            band.push_str(" · A");
+        }
+        x = put(buffer, x + 3, area.y, area.width, &band, bold(theme::PEACH));
+    }
     // Outside the first start, the sessions nobody ranked are counted, with
     // the key that ranks them.
     let without = app.without_role().len();
     if without > 0 && !app.newcomer() {
         let mut band = format!("◇ {without} without a role");
+        let room = usize::from(area.right().saturating_sub(x + 3));
         if app.can_press(Do::Link).is_ok() {
-            let _ = write!(band, "  ·  {} links them", crate::gestures::LINK.label());
+            let links = format!("{band}  ·  {} links them", crate::gestures::LINK.label());
+            // Whole or not at all: next to the agents to resume, it is long.
+            if links.chars().count() <= room {
+                band = links;
+            }
         }
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }
@@ -460,7 +489,10 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         .flat_map(|a| &a.drones)
         .filter(|s| s.ended_at.is_none())
         .count();
-    let own = agents.iter().filter(|a| a.place == Place::Own).count();
+    let own = agents
+        .iter()
+        .filter(|a| a.place == Place::Own && app.left_under(a).is_none())
+        .count();
     let pull_requests = agents
         .iter()
         .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
@@ -503,10 +535,12 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
 
 /// The rail, and on a wide screen the panel of the selection under it.
 fn rail_and_side(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let closed = app.closed_missions().len();
-    let closed = match closed {
+    let closed = app.closed_missions();
+    let closed = match closed.len() {
         0 => 0,
-        n if app.closed_unfolded() => 1 + 2 * n,
+        n if app.closed_unfolded() => {
+            1 + 2 * n + closed.iter().map(|m| m.agents.len()).sum::<usize>()
+        }
         _ => 1,
     };
     let entries: usize = Section::ALL
@@ -599,13 +633,15 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let unfolded = app.closed_unfolded();
                 lines.push(Line::Closed(unfolded, closed.len()));
                 for mission in closed.iter().filter(|_| unfolded) {
-                    let day = mission.closed_on.as_deref().unwrap_or_default();
-                    lines.push(Line::Note(
-                        format!("{day} {}", mission.name),
-                        theme::TEXT.into(),
-                    ));
-                    let summary = mission.summary.clone().unwrap_or_default();
-                    lines.push(Line::Note(format!("  {summary}"), theme::DIM.into()));
+                    let day = mission.card.and_then(|m| m.closed_on.as_deref());
+                    let named = format!("{} {}", day.unwrap_or_default(), mission.name);
+                    lines.push(Line::Note(named.trim().to_owned(), theme::TEXT.into()));
+                    if let Some(card) = mission.card {
+                        let summary = card.summary.clone().unwrap_or_default();
+                        lines.push(Line::Note(format!("  {summary}"), theme::DIM.into()));
+                    }
+                    let agents = mission.agents.iter();
+                    lines.extend(agents.map(|a| Line::Left(a.session_id.clone())));
                 }
             }
         }
@@ -613,7 +649,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let at = lines
         .iter()
         .position(|l| match l {
-            Line::Agent(id) => Some(id) == app.selected.as_ref(),
+            Line::Agent(id) | Line::Left(id) => Some(id) == app.selected.as_ref(),
             Line::Closed(..) => app.selected.as_deref() == Some(CLOSED),
             _ => false,
         })
@@ -676,8 +712,12 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 for x in x + 1..inside.right().saturating_sub(1) {
                     buffer[(x, y)].set_symbol("─").set_style(fg(theme::FAINT));
                 }
+                let rule = inside.right().saturating_sub(x + 2);
+                map::mark(Rect::new(x + 1, y, rule, 1));
             }
-            Line::Agent(id) => {
+            Line::Agent(id) | Line::Left(id) => {
+                // Under its mission, two columns further.
+                let indent = if matches!(line, Line::Left(_)) { 2 } else { 0 };
                 let Some(agent) = app.agent(id) else {
                     continue;
                 };
@@ -695,7 +735,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 put(
                     buffer,
-                    inside.x + 3,
+                    inside.x + 3 + indent,
                     y,
                     1,
                     mark,
@@ -707,9 +747,9 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 );
                 put(
                     buffer,
-                    inside.x + 5,
+                    inside.x + 5 + indent,
                     y,
-                    inside.width.saturating_sub(8),
+                    inside.width.saturating_sub(8 + indent),
                     &App::name(agent),
                     name_style,
                 );
@@ -724,7 +764,12 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let waits = |state: Option<volee_proto::notice::NoticeState>| {
                     state == Some(volee_proto::notice::NoticeState::Waiting)
                 };
-                if waits(agent.role_notice.as_ref().map(|n| n.state))
+                let letter = agent.letter.as_ref();
+                let letter = letter.filter(|l| l.state != LetterState::Arrived);
+                if let Some(letter) = letter {
+                    let color = crate::write::color(letter);
+                    put(buffer, inside.right() - 4, y, 1, "✉", fg(color));
+                } else if waits(agent.role_notice.as_ref().map(|n| n.state))
                     || waits(agent.report.as_ref().map(|r| r.state))
                 {
                     put(buffer, inside.right() - 4, y, 1, "✉", fg(theme::YELLOW));
@@ -744,6 +789,8 @@ enum Line {
     Blank,
     Head(Section, bool, usize),
     Agent(String),
+    /// An agent a closed mission left, under that mission.
+    Left(String),
     /// The count of closed missions, and whether they are unfolded.
     Closed(bool, usize),
     Note(String, ratatui::style::Color),
@@ -796,7 +843,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 inside.x + 15,
                 y,
                 13,
-                &status.words(),
+                &app.words(agent, status),
                 fg(color(status)),
             );
             let since = agent.since.map(|at| age(app.now - at)).unwrap_or_default();
@@ -845,6 +892,13 @@ pub(crate) fn changes(agent: &UiAgent) -> String {
     let Some(changes) = agent.changes else {
         return String::new();
     };
+    // The numbers of the branch are the mission's, and shown there.
+    match agent.on_mission {
+        Some(OnMission::Delivered) if agent.alive => return "delivered, can end".to_owned(),
+        Some(OnMission::Shared) if changes.dirty => return "not committed".to_owned(),
+        Some(OnMission::Shared) => return String::new(),
+        _ => {}
+    }
     // Merged, it has nothing left against its base: say that, not that it
     // did nothing. A pull request merged by squash leaves commits ahead.
     let merged = changes
@@ -925,6 +979,15 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
         Place::Worker => "worker",
         Place::Own => "on its own",
     }
+}
+
+/// The same, for an agent of the list: the stopped coordinator of a closed
+/// mission has no record any more, and was still its coordinator.
+pub(crate) fn role_in(app: &App, agent: &UiAgent) -> &'static str {
+    if agent.place == Place::Own && app.left_by(agent).is_some() {
+        return "mission";
+    }
+    role(agent)
 }
 
 /// The status line while the setup is open.

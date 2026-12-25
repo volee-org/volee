@@ -6,9 +6,13 @@ use std::time::Duration;
 use serde_json::Value;
 use volee_proto::PROTOCOL_VERSION;
 use volee_proto::act;
+use volee_proto::again::{AgainClaim, AgainDone};
+use volee_proto::disk;
+use volee_proto::letters;
 use volee_proto::methods::{
     AgentsView, Empty, Method, Shutdown, Status, StatusInfo, StatusParams, ViewAgents, ViewParams,
 };
+use volee_proto::prepare;
 use volee_proto::questions::{Answers, Ask};
 use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut};
 use volee_proto::rpc::{self, RpcError};
@@ -19,6 +23,7 @@ use crate::error::DaemonError;
 use crate::server::Shared;
 
 /// Dispatches a request to its handler and returns the JSON result.
+#[allow(clippy::too_many_lines)] // One line per method.
 pub(crate) async fn dispatch(
     shared: &Arc<Shared>,
     peer: Option<u32>,
@@ -42,6 +47,22 @@ pub(crate) async fn dispatch(
         AgentPanes::NAME => respond(crate::ui::panes(shared, parse::<AgentPanes>(params)?).await),
         RecordsPut::NAME => {
             respond(crate::ui::put_record(shared, peer, parse::<RecordsPut>(params)?).await)
+        }
+        volee_proto::trees::MissionSeat::NAME => {
+            let record = parse::<volee_proto::trees::MissionSeat>(params)?;
+            respond(crate::trees::give_seat(shared, peer, record).await)
+        }
+        volee_proto::trees::MissionDeliver::NAME => {
+            let params = parse::<volee_proto::trees::MissionDeliver>(params)?;
+            respond(crate::trees::deliver(shared, peer, params).await)
+        }
+        volee_proto::trees::MissionRelease::NAME => {
+            let params = parse::<volee_proto::trees::MissionRelease>(params)?;
+            respond(crate::release::release(shared, peer, params).await)
+        }
+        volee_proto::trees::LiveLooking::NAME => {
+            let params = parse::<volee_proto::trees::LiveLooking>(params)?;
+            respond(Ok(crate::release::looking(shared, params)))
         }
         volee_proto::roles::RolesLink::NAME => respond(
             crate::ui::link_role(
@@ -79,7 +100,23 @@ pub(crate) async fn dispatch(
             respond(acts::review_request(shared, parse::<act::ReviewRequest>(params)?).await)
         }
         act::Merge::NAME => respond(acts::merge(shared, peer, parse::<act::Merge>(params)?).await),
-        act::Fix::NAME => respond(acts::fix(shared, parse::<act::Fix>(params)?).await),
+        act::Fix::NAME => respond(acts::fix(shared, peer, parse::<act::Fix>(params)?).await),
+        letters::LettersSend::NAME => respond(
+            crate::letters::send(shared, peer, parse::<letters::LettersSend>(params)?).await,
+        ),
+        letters::LettersList::NAME => {
+            respond(crate::letters::list(shared, parse::<letters::LettersList>(params)?).await)
+        }
+        letters::LettersTakeBack::NAME => respond(
+            crate::letters::take_back(shared, peer, parse::<letters::LettersTakeBack>(params)?)
+                .await,
+        ),
+        AgainClaim::NAME => {
+            respond(crate::again::claim(shared, peer, parse::<AgainClaim>(params)?).await)
+        }
+        AgainDone::NAME => {
+            respond(crate::again::done(shared, peer, parse::<AgainDone>(params)?).await)
+        }
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)
         }
@@ -97,9 +134,11 @@ pub(crate) async fn dispatch(
         volee_proto::between::Between::NAME => respond(
             crate::between::between(shared, parse::<volee_proto::between::Between>(params)?).await,
         ),
+        volee_proto::film::FilmRead::NAME => {
+            respond(crate::film::film(shared, parse::<volee_proto::film::FilmRead>(params)?).await)
+        }
         act::WorktreesList::NAME => {
-            parse::<act::WorktreesList>(params)?;
-            respond(acts::worktrees(shared).await)
+            respond(crate::worktrees::list(shared, parse::<act::WorktreesList>(params)?).await)
         }
         act::ProjectsList::NAME => {
             parse::<act::ProjectsList>(params)?;
@@ -113,6 +152,31 @@ pub(crate) async fn dispatch(
             shared,
             &parse::<act::ProjectsRestore>(params)?,
         )),
+        prepare::PrepareLook::NAME => {
+            respond(crate::prepare::look(shared, parse::<prepare::PrepareLook>(params)?).await)
+        }
+        prepare::PrepareChoose::NAME => respond(
+            crate::prepare::choose(shared, peer, parse::<prepare::PrepareChoose>(params)?).await,
+        ),
+        prepare::PrepareStart::NAME => {
+            respond(crate::prepare::start(shared, parse::<prepare::PrepareStart>(params)?).await)
+        }
+        prepare::PrepareState::NAME => {
+            respond(crate::prepare::state(shared, parse::<prepare::PrepareState>(params)?).await)
+        }
+        prepare::PrepareCancel::NAME => respond(
+            crate::prepare::cancel(shared, peer, parse::<prepare::PrepareCancel>(params)?).await,
+        ),
+        prepare::PrepareAbandon::NAME => respond(
+            crate::prepare::abandon(shared, peer, parse::<prepare::PrepareAbandon>(params)?).await,
+        ),
+        prepare::PrepareUnstarted::NAME => respond(
+            crate::prepare::unstarted(shared, parse::<prepare::PrepareUnstarted>(params)?).await,
+        ),
+        disk::DiskRead::NAME => respond(crate::disk::read(shared).await),
+        disk::DiskClean::NAME => {
+            respond(crate::disk::clean(shared, peer, parse::<disk::DiskClean>(params)?).await)
+        }
         act::WorktreesTidy::NAME => {
             respond(acts::tidy(shared, peer, parse::<act::WorktreesTidy>(params)?).await)
         }

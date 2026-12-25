@@ -412,31 +412,6 @@ fn a_detached_program_out_of_the_worktrees_of_the_mission_is_only_shown() {
 }
 
 #[test]
-fn a_table_that_was_not_read_is_not_an_empty_one() {
-    let own = std::process::id();
-    let row = Row {
-        pid: own,
-        ppid: 1,
-        age_s: 1,
-        since: "Sat Dec 20 10:11:12 2026".to_owned(),
-        start: "8765432".to_owned(),
-        path: "/bin/test".to_owned(),
-    };
-    let rows = || Some(vec![row.clone()]);
-    let cwds = || Ok(HashMap::from([(own, PathBuf::from("/w"))]));
-    assert_eq!(joined(rows(), cwds()).unwrap().len(), 1);
-    assert!(joined(None, cwds()).unwrap_err().contains("ps"));
-    assert!(joined(Some(Vec::new()), cwds()).is_err());
-    assert_eq!(joined(rows(), Err("late".to_owned())).unwrap_err(), "late");
-    // Not even this very process: lsof said nothing.
-    assert!(
-        joined(rows(), Ok(HashMap::new()))
-            .unwrap_err()
-            .contains("where")
-    );
-}
-
-#[test]
 fn a_start_that_ps_rounds_differently_is_the_same_program() {
     let seen = |since: &str, start: &str| Program {
         pid: 7,
@@ -460,85 +435,4 @@ fn the_service_of_claude_code_is_shared_whatever_its_name_is() {
         ..Program::default()
     };
     assert!(shared(&service));
-}
-
-fn row(path: &Path) -> WorktreeRow {
-    WorktreeRow {
-        path: path.to_owned(),
-        delivered: Some("merged into main".to_owned()),
-        ..WorktreeRow::default()
-    }
-}
-
-/// `sleep` in `dir`, once the system says where it works.
-fn sleeper(dir: &Path) -> Started {
-    let child = Command::new("sleep")
-        .arg("60")
-        .current_dir(dir)
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
-    let pid = child.id();
-    let started = Started(child);
-    let there = |p: &Program| p.pid == pid && p.cwd.is_some() && p.name == "sleep";
-    for _ in 0..50 {
-        if read_machine().unwrap().iter().any(there) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
-    started
-}
-
-/// The person's own shell in a worktree whose work landed: removing it would
-/// pull the floor from under that shell.
-#[test]
-fn a_worktree_where_a_program_runs_stays_and_says_which() {
-    let dir = tempfile::tempdir().unwrap();
-    let (busy, free) = (dir.path().join("busy"), dir.path().join("free"));
-    std::fs::create_dir_all(busy.join("src")).unwrap();
-    std::fs::create_dir(&free).unwrap();
-    let started = sleeper(&busy.join("src"));
-    let mut rows = [row(&busy), row(&free)];
-    keep_occupied(&mut rows, read_machine);
-    let why = format!("sleep (pid {}) runs in it", started.0.id());
-    assert_eq!(rows[0].kept_because.as_deref(), Some(why.as_str()));
-    assert_eq!(rows[1].kept_because, None);
-    assert_eq!(why_occupied(&busy, read_machine), Some(why));
-    assert_eq!(why_occupied(&free, read_machine), None);
-    drop(started);
-    assert_eq!(why_occupied(&busy, read_machine), None);
-}
-
-#[test]
-fn a_machine_that_does_not_answer_is_not_an_empty_one() {
-    let silent: ReadMachine = || Err("lsof: no answer".to_owned());
-    let dir = tempfile::tempdir().unwrap();
-    let why = why_occupied(dir.path(), silent).unwrap();
-    assert!(why.contains("could not read"), "{why}");
-    // The list does not make a reason up; the removal asks again.
-    let mut rows = [row(dir.path())];
-    keep_occupied(&mut rows, silent);
-    assert_eq!(rows[0].kept_because, None);
-}
-
-/// volee's own git reads a worktree from inside it, for an instant.
-#[test]
-fn a_program_that_only_passes_does_not_count() {
-    static LOOKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let passing: ReadMachine = || {
-        let look = LOOKS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let git = (look == 0).then(|| program(7, 1, Some("/")));
-        Ok(git.into_iter().collect())
-    };
-    assert_eq!(why_occupied(Path::new("/"), passing), None);
-    assert_eq!(LOOKS.load(std::sync::atomic::Ordering::SeqCst), 2);
-}
-
-#[test]
-fn claude_code_is_named_and_not_its_version() {
-    let mut claude = program(7, 1, None);
-    claude.name = "2.1.346".to_owned();
-    claude.path = "/home/me/.local/share/claude/versions/2.1.346".to_owned();
-    assert_eq!(occupant(&claude), "Claude Code (pid 7) runs in it");
 }

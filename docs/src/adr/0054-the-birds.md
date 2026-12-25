@@ -1,0 +1,92 @@
+# 0054. The birds are a screen of their own, and draw only facts
+
+- Status: Accepted
+- Date: 2026-12-24
+
+## Context
+
+The person asked for a view that is a pleasure to look at: every agent a small
+bird in a tree. A picture that moves all the time costs a processor and a
+terminal, it can hide what needs a decision, and it is tempting to make it
+livelier than the truth.
+
+## Decision
+
+**A screen, opened by a key, never by itself.** The other views stay sober. Once it
+is closed its scene is dropped, and no timer is left.
+
+**Only facts.** A status comes from the same function as in the other views, and
+so do the counts. A message flies because the daemon read it, once, if it is less than
+ten seconds old when first seen: older, it is in Messages. A mission leaves
+when its closing is recorded. An agent of which nothing is known sits still. Where
+the daemon records nothing, nothing is drawn: volee knows that a work is in its
+base, and not that a version was released, so an egg hatches at the merge.
+
+**The scene does not know the screen.** `birds/` holds the flock, the moves and the
+drawing, in steps of one column by half a row, and knows neither the daemon nor
+the terminal. `aviary/` gives it the facts and the keys.
+
+**Characters, not an image.** Pixels are octants or half blocks, so the
+picture goes through any multiplexer and over SSH, and text stays text. Octants only
+for a terminal known to draw them itself: nothing can be asked of one, and an empty
+box is worse than a big pixel. Without true color, or under 80x24, words.
+
+**Few frames.** Ten a second while a bird flies, calls or hatches, five
+otherwise, none when nothing can move. A still part of the picture costs nothing: only the
+cells that changed are written. Time that passed unseen is not played.
+
+**The film replays what is stored.** `film.read` gives the moments of a period, from the
+hook events, the messages, the journal and the closed missions, read when asked and stored
+nowhere else. The interface plays them on the same scene in 300 ticks, whatever the period; no
+gap takes more than about a twenty-fourth of it, and the clock shows the jump. The sky
+gets lighter in eight steps, because each one writes the whole screen again. A
+turn ended with a finished work only for the last one of an agent, when the
+work is still to read: the daemon does not record it for the earlier ones. The time a
+window was last closed is in `seen`, beside the view file.
+
+**An agent before what it launched.** When room is short the chicks leave first,
+then the birds shrink. What does not fit is counted on the bottom line.
+
+## What it costs
+
+Measured on 2026-12-24 with release builds (an M1 Max, a terminal of 190x50, three agents
+out of five at work, 20 seconds each), 0.23.1 before, this screen after:
+
+| Agents | Tree, before | Tree, after | Birds | Daemon, before and after |
+| --- | --- | --- | --- | --- |
+| 5 | 1.7 kB/s, 1.1 % of a core | 1.7 kB/s, 0.6 % | 7.3 kB/s, 0.5 % | 0.2 %, 0.2 % |
+| 15 | 4.1 kB/s, 0.5 % | 4.0 kB/s, 0.7 % | 22 kB/s, 0.7 % | 0.3 %, 0.4 % |
+| 30 | 6.2 kB/s, 0.6 % | 6.2 kB/s, 0.8 % | 47 kB/s, 1.0 % | 0.6 %, 0.7 % |
+
+At 80x24 the birds write 2, 6 and 13 kB/s. Closed, the screen costs nothing: the Tree is
+as before, and with everybody at rest not a byte is written in ten seconds. The film
+is the most expensive. The night of `volee demo`, ten birds, 34 seconds, on a terminal that
+draws octants (measured on 2026-12-25):
+
+| Terminal | On average | The busiest second | Of a core |
+| --- | --- | --- | --- |
+| 80x24 | 53 kB/s | 99 kB/s | 2.0 % |
+| 100x30 | 56 kB/s | 109 kB/s | 2.8 % |
+| 190x50 | 122 kB/s | 235 kB/s | 4.5 % |
+
+With half blocks it is a fifth less. A real night with more birds writes more. Once it
+ends, not a byte is written. For it the daemon reads a day in 12 ms out of 20,000 stored events, and a week in
+0.6 s out of 200,000.
+
+## Consequences
+
+- The badge and the window of the requests work over the tree as over an agent
+  ([ADR 0040](0040-requests-over-the-live-view.md)).
+- The messages between agents are read every few seconds while the screen is open
+  ([ADR 0044](0044-the-messages-between-agents.md)), and not otherwise.
+- `animations = false` applies here: each fact makes a new still picture.
+- A terminal that draws octants but is not on the list needs `x` once.
+
+## Alternatives considered
+
+- **Images in the terminal (Kitty, Sixel).** Finer, but lost in most multiplexers,
+  and a frame weighs far more.
+- **Birds in the Tree view.** The view where one decides would move all the
+  time.
+- **A tab beside the five others.** It would be one key away from being opened by
+  mistake, and it is not a way to work.

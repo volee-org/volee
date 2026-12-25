@@ -130,6 +130,14 @@ pub(crate) fn delivery(message: &AgentMessage) -> &'static str {
     }
 }
 
+/// The window of the message at `place`.
+fn whole(page: &Page, place: usize) -> Mode {
+    Mode::Message {
+        message: Box::new(page.said.messages[place].clone()),
+        when: format!("{} {}", page.day(place), page.time(place)),
+    }
+}
+
 impl App {
     /// Whether « Between agents » is on screen.
     pub(crate) fn talking(&self) -> bool {
@@ -163,7 +171,7 @@ impl App {
     /// The read to ask for now, if one is due: only while the tab is open,
     /// one at a time, and never two within two seconds.
     pub fn next_read(&mut self) -> Option<Effect> {
-        let due = self.talking()
+        let due = (self.talking() || self.birds_shown())
             && self.talk.stale
             && !self.talk.asked
             && self.now - self.talk.read_at >= PACE_MS;
@@ -178,7 +186,10 @@ impl App {
     /// Whether a read waits for its turn, so that the screen wakes for it.
     pub(crate) fn read_waits(&self) -> bool {
         // The demo answers at once: nothing waits there.
-        self.demo.is_none() && self.talking() && self.talk.stale && !self.talk.asked
+        self.demo.is_none()
+            && (self.talking() || self.birds_shown())
+            && self.talk.stale
+            && !self.talk.asked
     }
 
     /// The daemon answered.
@@ -228,13 +239,23 @@ impl App {
         };
         let at = self.talk_at();
         let row = places.iter().position(|p| Some(*p) == at).unwrap_or(0);
-        self.talk_choose(places[row.saturating_add_signed(by).min(last)]);
+        let to = places[row.saturating_add_signed(by).min(last)];
+        if let Some(id) = self.talk_id(to) {
+            self.talk_choose(id);
+        }
     }
 
-    /// Puts the cursor on the message at `place` of the page.
-    pub(crate) fn talk_choose(&mut self, place: usize) {
-        if let Some(page) = &self.talk.page {
-            self.talk.at = page.said.messages.get(place).map(|m| m.id.clone());
+    /// The message on the row `place`.
+    pub(crate) fn talk_id(&self, place: usize) -> Option<String> {
+        let message = self.talk.page.as_ref()?.said.messages.get(place)?;
+        Some(message.id.clone())
+    }
+
+    /// Puts the cursor on a message, if it is still there.
+    pub(crate) fn talk_choose(&mut self, id: String) {
+        let page = self.talk.page.as_ref();
+        if page.is_some_and(|page| page.said.messages.iter().any(|m| m.id == id)) {
+            self.talk.at = Some(id);
         }
     }
 
@@ -243,13 +264,29 @@ impl App {
         if let Some(place) = self.talk_at()
             && let Some(page) = &self.talk.page
         {
-            let message = page.said.messages[place].clone();
-            let when = format!("{} {}", page.day(place), page.time(place));
+            let mode = whole(page, place);
             self.act.scroll = 0;
-            self.act.mode = Mode::Message {
-                message: Box::new(message),
-                when,
-            };
+            self.act.mode = mode;
+        }
+    }
+
+    /// The message `id` that the film shows, read by itself: it may be older
+    /// than those of the tab.
+    pub(crate) fn message_read(&mut self, id: &str, read: Result<Page, String>) {
+        self.act.busy = None;
+        // The person went elsewhere meanwhile.
+        if !self.birds_shown() || self.act.mode != Mode::None {
+            return;
+        }
+        match read {
+            Ok(page) => match page.said.messages.iter().position(|m| m.id == id) {
+                Some(place) => {
+                    self.act.scroll = 0;
+                    self.act.mode = whole(&page, place);
+                }
+                None => self.say("volee no longer has this message".to_owned()),
+            },
+            Err(why) => self.say(why),
         }
     }
 }

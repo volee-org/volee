@@ -35,9 +35,32 @@ nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message, never with the question tool.
 
-A coordinator merges nothing. The finished work of each of its
-workers reaches you like any other (`m`, then `y`, see [Decisions and finished
-work](decisions.md)). You may also tell your lead to merge one, or to remove a
+### One branch for a mission
+
+A mission has one branch in each of its repositories, `mission/<name>`, with its
+worktree. It is the only one you read, review and merge: the finished work of a
+mission shows once per repository, on its coordinator, when everybody rests and everything is
+delivered (`m`, then `y`, see [Decisions and finished work](decisions.md)).
+
+- The first worker of a repository works right on that branch: each commit it
+  makes is there at once.
+- Each other worker gets a worktree beside it, on a branch that is only a means.
+  It commits in small tested pieces, starts again from the newest state of the
+  mission's branch, and types `volee deliver`. One delivery at a time, and never
+  a merge commit: who delivers second settles the conflict.
+- When two workers change the same file, volee tells both, once, at their next
+  step, before the conflict. Nobody is woken for it. **Its limit**: what a
+  shell command writes is seen when that command ends, and what you write there
+  yourself at the next step of an agent.
+- A worker that is done is released: its session ends, and its own worktree and
+  branch go, once volee proved that everything is in the mission's branch
+  ([`volee release`](cli.md#launching)). The coordinator does it; a worker that delivered and
+  rests says `delivered, can end` until then.
+
+A mission opened by a volee older than 0.24.0 goes on as it began, a branch per
+worker, until you close it.
+
+A coordinator merges nothing into your branches. You may also tell your lead to merge one, or to remove a
 worktree: it does with [`volee merge` and `volee tidy`](cli.md#launching), and
 volee refuses it what you would have to look at. A coordinator never closes its mission. You close it with
 `space a c`, or your lead does with `volee mission close` when you ask it to or
@@ -65,6 +88,10 @@ you named says who it works for.
 | `ended` | Its session ended. Hidden unless it belongs to an open mission, or `.` is on; finished work it left is still shown as `finished` |
 
 Once its work is merged, an agent shows `merged → <base> <commit>`.
+
+While its worktree is prepared, an agent has not started: its card says
+`preparing`, `needs your yes` or `did not start`
+([Preparing a project](interface.md#preparing-a-project)).
 
 ## Base
 
@@ -102,7 +129,7 @@ that proof, and the absence of a session is never one.
 
 Each of these writes one line, saying whether it was you or a rule: a
 permission you allowed, denied or left to the terminal, a question you
-answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not) and a
+answered or your lead answered for you, a merge (done or refused), a fix request (delivered or not), a message to an agent (arrived or not, never its words), a
 worktree removed, and a mission closed (by you, or by the agent you asked).
 Ending an agent, opening an editor and line comments write no line. It is the only place an automatic merge is
 visible.

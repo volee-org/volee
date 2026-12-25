@@ -25,13 +25,13 @@ def rail(ui):
 def run(j):
     sandbox = j.sandbox.path
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
-    done = os.path.join(sandbox, ".claude", "worktrees", worker, "trials", worker + ".txt")
+    done = os.path.join(sandbox, ".claude", "worktrees", mission, "trials", worker + ".txt")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
-            '{} "Launch exactly one worker named {} in the repository {} with this task: run '
+            '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
             'this Bash command: python3 -c \'import time; time.sleep(100)\' , then create the file trials/{}.txt containing ok, run git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
             ).format(j.binary, mission, worker, sandbox, worker, worker, sandbox)
@@ -56,8 +56,8 @@ def run(j):
     for name in (mission, worker):
         j.ids.append(agents[name]["session_id"])
     j._write_allowed()
-    j.check("the worker works in a worktree of its own named after it",
-            working["branch"] == "worktree-" + worker, working["branch"])
+    j.check("the worker works on the branch of the mission",
+            working["branch"] == "mission/" + mission, working["branch"])
     ui.keys("1")
     j.check("the Tree shows the three as cards, with the header counting them",
             ui.sees("leads 1", "missions 1", "workers 1")
@@ -101,8 +101,8 @@ def run(j):
     j.check("and it is idle, listed as such, a while after the worker finished",
             state(listed(j).get(mission)) in REST)
 
-    # ---- the person merges the worker's finished work from the screen, not the coordinator ----------
-    branch = "worktree-" + worker
+    # ---- the person merges the finished work of the mission, shown on its coordinator ----
+    branch = "mission/" + mission
     git = j.sandbox.git
     j.require("the worker committed on its branch", j.wait(
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 60, 2),
@@ -112,34 +112,42 @@ def run(j):
     ui.keys("3")
     ui.keys("/")
     ui.keys(*(["BSpace"] * 40))
-    ui.type(worker)
+    ui.type(mission)
     ui.keys("Enter")
     time.sleep(2)
     ui.keys("o")
-    j.require("o opens the worker's finished work", ui.sees("SUMMARY", "feat: add ok", timeout=60))
+    j.require("o opens the finished work of the mission on its coordinator", ui.sees("SUMMARY", "feat: add ok", timeout=60))
     ui.keys("m")
     j.require("m asks for a confirmation", ui.sees("merge " + branch + " into main?"))
     time.sleep(1)
     ui.keys("y")
     j.check("the card reads merged into main", ui.sees("merged → main", timeout=90))
-    j.check("git says the worker's tip is in main",
+    j.check("git says the tip of the mission is in main",
             git("merge-base", "--is-ancestor", tip, "main").returncode == 0)
     j.check("the coordinator was not asked for a report: it is still idle",
             state(listed(j).get(mission)) in REST)
     ui.show("merged from the screen")
     ui.keys("Escape", "Escape")
 
-    # ---- an agent ends: it stays, as ended, while the mission is open ----------
+    # ---- a worker that delivered everything ends: it leaves the list -----------
+    ui.keys("/")
+    ui.keys(*(["BSpace"] * 40))
+    ui.type(worker)
+    ui.keys("Enter")
+    time.sleep(1)
     ui.keys("Space", "a", "k")
     j.check("X asks before it ends the worker", ui.sees("end " + worker + "?", "y yes"))
     time.sleep(1)  # A decision key is ignored for half a second after a window opens.
     ui.keys("y")
-    j.check("the worker's session ends", j.wait(
-        lambda: not listed(j).get(worker, {}).get("alive", True), 60))
-    j.check("it stays listed by volee while the mission is open",
-            worker in listed(j) and listed(j)[worker]["mission"] == mission)
-    ui.keys("2")
-    j.check("the All view still shows it, as ended", ui.sees(worker, "ended", timeout=20))
+    j.check("the worker's session ends, and it leaves the list: it left nothing to deliver",
+            j.wait(lambda: worker not in listed(j), 60), listed(j).get(worker))
+    j.check("the worktree of the mission stays", os.path.isdir(os.path.dirname(os.path.dirname(done))))
+    j.check("the mission is still open", mission in j.volee("mission", "ls").stdout)
+    ui.keys("Escape", "2")
+    ui.keys("/")
+    ui.keys(*(["BSpace"] * 40))
+    ui.type(mission)
+    ui.keys("Enter")
     ui.show("the worker ended")
 
     # ---- x is accepted when nothing works --------------------------------------

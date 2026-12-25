@@ -21,7 +21,7 @@ expression: shown
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · docs-api · merged ────────────────────────────────────────────────────────── 26 min ─╮
 │ merged → main 7f1939b                                                                            │
 │ Waits for its next instruction.                                                                  │
@@ -29,6 +29,6 @@ expression: shown
 │                                                                                                  │
 │                                                                                                  │
 │ shop-docs · docs/orders · worker of checkout                                                     │
-│ ↵ View    L Link    o Open its card    / Filter                                                  │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   docs-api               . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

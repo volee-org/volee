@@ -41,7 +41,7 @@ hook that asked for it.
 The daemon never starts an agent, never holds a terminal and never types into
 one. An agent starts only when you ask, and the only keys volee ever relays are
 the ones you type in the [live view](guide/interface.md#the-live-view), while
-it is open. The only messages it sends are a fix request you ask for, and a
+it is open. The only messages it sends are those you write, a fix request included, and a
 short report to the agent above a worker that ends, fails or asks, which wakes
 it ([ADR 0030](adr/0030-reports-to-the-parent.md)). Nothing leaves your machine but what Claude Code, git and `gh`
 send themselves.

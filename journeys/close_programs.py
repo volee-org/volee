@@ -27,7 +27,7 @@ import time
 
 import journey as J
 from common import launch, listed, new_lead, pid_of, rest_for_good
-from worktrees import row_of, select
+from worktrees import row_of, select, unfold
 
 # Built here, because macOS hides the environment of Apple's own programs. It ends by
 # itself after fifteen minutes, whatever happens to the journey.
@@ -85,18 +85,20 @@ def _run(j, program, pids, shells):
     sandbox = j.sandbox.path
     git = j.sandbox.git
     lead, mission, worker = j.prefix + "-boss", j.prefix + "-m", j.prefix + "-mw"
-    branch = "worktree-" + worker
-    tree = os.path.join(sandbox, ".claude", "worktrees", worker)
+    branch = "mission/" + mission
+    tree = os.path.join(sandbox, ".claude", "worktrees", mission)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
+    # One file to run: a model can drop an argument of a longer command.
+    both = os.path.join(j.workdir, "start.sh")
+    J.write_text(both, "{0} {1} && {0} {2} /\n".format(program, pids["agent"], pids["service"]))
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
-            '{} "Launch exactly one worker named {} in the repository {} with this task: run '
-            'this Bash command: {} {} && {} {} / , then create the file trials/{}.txt containing ok, run '
+            '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
+            'this Bash command: sh {} , then create the file trials/{}.txt containing ok, run '
             'git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
-            ).format(j.binary, mission, worker, sandbox, program, pids["agent"],
-                     program, pids["service"], worker, worker, sandbox)
+            ).format(j.binary, mission, worker, sandbox, both, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
     launch(j, ui, lead)
 
@@ -161,7 +163,7 @@ def _run(j, program, pids, shells):
             bool(row(other)) and "pid {}".format(other) not in done.stdout, done.stdout[:1500])
     j.check("the shell in the worktree still runs", shell.poll() is None)
     j.check("its worktree is kept, and the report names the shell",
-            os.path.isdir(tree) and "Kept the worktree of " + worker in done.stdout
+            os.path.isdir(tree) and "Kept the worktree of " + mission in done.stdout
             and "sh (pid {}".format(shell.pid) in done.stdout, done.stdout[:1500])
     j.check("the lead still runs", pid_of(j, lead) is not None)
 
@@ -170,13 +172,13 @@ def _run(j, program, pids, shells):
     named = "sh (pid {}) runs in it".format(shell.pid)
     ui.keys("5")
     j.require("Worktrees lists its worktree, and names the shell that keeps it",
-              j.wait(lambda: named in row_of(ui, branch), 30), ui.screen()[:3000])
+              j.wait(lambda: unfold(ui) or named in row_of(ui, branch), 30), ui.screen()[:3000])
     ui.show("Worktrees, with the shell inside")
     j.require("the cursor goes to its row", select(ui, branch))
     ui.keys("c")
     j.check("`c` does not remove it, and names the shell",
             ui.sees("Not removed: " + named, timeout=10), ui.screen()[-900:])
-    refused = j.volee("tidy", worker)
+    refused = j.volee("tidy", mission)
     j.check("nor does `volee tidy`, for the same reason",
             refused.returncode != 0 and named in refused.stderr, refused.stdout + refused.stderr)
     j.check("the shell and the worktree are still there", shell.poll() is None and os.path.isdir(tree))
@@ -187,24 +189,24 @@ def _run(j, program, pids, shells):
     ui.keys("c")  # Refused by what was read before; that reads the list again.
     j.check("Worktrees then says that it can go",
             j.wait(lambda: "can go: merged into main" in row_of(ui, branch), 30), row_of(ui, branch))
-    ready = j.volee("tidy", worker, "--dry-run")
+    ready = j.volee("tidy", mission, "--dry-run")
     j.check("and `volee tidy --dry-run` that it would remove it",
             ready.returncode == 0 and os.path.isdir(tree), ready.stdout + ready.stderr)
     ui.keys("Escape", "1", ".")
     ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
-    j.require("`.` brings the worker back, and it is selected",
+    j.require("`.` brings back the worker that stands for what the mission left, and it is selected",
               ui.sees("▸ worker · " + worker), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
-              ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + worker, timeout=60),
+              ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),
               ui.screen()[:3000])
     ui.show("the window that takes up what stayed")
     time.sleep(1)  # Closing removes things: Enter waits for half a second after the window says what.
     ui.keys("Enter")
     j.check("it says that it is at work", ui.sees("closing the mission", timeout=5, every=0.1))
-    j.require("then what it did", ui.sees("Removed the worktree of: " + worker, timeout=90), ui.screen()[:3000])
+    j.require("then what it did", ui.sees("Removed the worktree of: " + mission, timeout=90), ui.screen()[:3000])
     ui.show("what the second close did")
     ui.keys("Escape")
     j.check("somebody else's program still runs after it", bool(row(other)))

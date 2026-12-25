@@ -21,7 +21,7 @@ expression: screen(&mut app)
 │  ┃  y allow once   n deny   r deny with a reason                                              ┃  ┃
 │  ┃  t answer in its terminal   ↵ view the agent   esc later                                   ┃  ┃
 │  ┃  The terminal shows its own dialog too: the first answer wins.                             ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
+╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DECIDE   api-orders                                                           esc later   ? help

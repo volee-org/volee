@@ -129,17 +129,21 @@ impl GitCli {
     }
 
     /// A query in `dir`.
-    fn git<'a>(&'a self, dir: &'a Path) -> Request<'a> {
+    pub(crate) fn git<'a>(&'a self, dir: &'a Path) -> Request<'a> {
         self.runner.request(dir, self.timeout)
     }
 
     /// A command in `dir` that writes to the repository.
-    fn write<'a>(&'a self, dir: &'a Path) -> Request<'a> {
+    pub(crate) fn write<'a>(&'a self, dir: &'a Path) -> Request<'a> {
         self.runner.request(dir, self.write_timeout)
     }
 
     /// The commit `revision` names, or `None` when it names none.
-    fn commit_of(&self, dir: &Path, revision: &str) -> Result<Option<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn commit_of(&self, dir: &Path, revision: &str) -> Result<Option<String>, GitError> {
         let completed = self
             .git(dir)
             .args(["rev-parse", "--verify", "--quiet", "--end-of-options"])
@@ -389,7 +393,12 @@ impl GitCli {
 
     /// The best common ancestor of two commits; `None` for unrelated
     /// histories.
-    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<Option<String>, GitError> {
+    pub(crate) fn merge_base(
+        &self,
+        dir: &Path,
+        one: &str,
+        two: &str,
+    ) -> Result<Option<String>, GitError> {
         let completed = self.git(dir).args(["merge-base", one, two]).run()?;
         match completed.code {
             Some(0) => completed.object_id().map(Some),
@@ -399,7 +408,12 @@ impl GitCli {
     }
 
     /// Whether `ancestor` is `descendant` or one of its ancestors.
-    fn is_ancestor(&self, dir: &Path, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
+    pub(crate) fn is_ancestor(
+        &self,
+        dir: &Path,
+        ancestor: &str,
+        descendant: &str,
+    ) -> Result<bool, GitError> {
         let completed = self
             .git(dir)
             .args(["merge-base", "--is-ancestor", ancestor, descendant])
@@ -425,7 +439,12 @@ impl GitCli {
         Ok(u32::try_from(unique).unwrap_or(u32::MAX))
     }
 
-    fn count_commits(&self, dir: &Path, tip: &str, exclude: Option<&str>) -> Result<u32, GitError> {
+    pub(crate) fn count_commits(
+        &self,
+        dir: &Path,
+        tip: &str,
+        exclude: Option<&str>,
+    ) -> Result<u32, GitError> {
         let mut request = self.git(dir).args(["rev-list", "--count", tip]);
         if let Some(exclude) = exclude {
             request = request.arg(format!("^{exclude}"));
@@ -528,7 +547,11 @@ impl GitCli {
     }
 
     /// The checked-out branch, `None` when `HEAD` is detached.
-    fn current_branch(&self, dir: &Path) -> Result<Option<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn current_branch(&self, dir: &Path) -> Result<Option<String>, GitError> {
         let completed = self
             .git(dir)
             .args(["symbolic-ref", "--quiet", "HEAD"])
@@ -564,7 +587,7 @@ impl GitCli {
         }
     }
 
-    fn check_branch_name(&self, repo: &Path, branch: &str) -> Result<(), GitError> {
+    pub(crate) fn check_branch_name(&self, repo: &Path, branch: &str) -> Result<(), GitError> {
         let invalid = || GitError::InvalidBranchName {
             name: branch.to_owned(),
         };

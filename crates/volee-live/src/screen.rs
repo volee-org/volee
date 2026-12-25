@@ -5,8 +5,8 @@ use alacritty_terminal::Term;
 use alacritty_terminal::event::{EventListener, VoidListener};
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line};
-use alacritty_terminal::term::Config;
 use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::{Color as Ansi, NamedColor, Processor, StdSyncHandler};
 
 /// A colour of a cell.
@@ -67,6 +67,10 @@ pub struct Frame {
     pub cells: Vec<Cell>,
     /// Where the cursor is, column then row, when the pane shows one.
     pub cursor: Option<(u16, u16)>,
+    /// Whether the program reads the mouse.
+    pub mouse: bool,
+    /// The rows the terminal itself went on from: their line did not end.
+    pub wrapped: Vec<u16>,
 }
 
 impl Frame {
@@ -129,7 +133,12 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         return Frame::default();
     }
     let mut cells = Vec::with_capacity(usize::from(columns) * usize::from(rows));
+    let mut wrapped = Vec::new();
     for row in 0..i32::from(rows) {
+        let last = &grid[Line(row)][Column(usize::from(columns) - 1)];
+        if last.flags.contains(Flags::WRAPLINE) && row + 1 < i32::from(rows) {
+            wrapped.extend(u16::try_from(row));
+        }
         for column in 0..usize::from(columns) {
             let cell = &grid[Line(row)][Column(column)];
             let flags = cell.flags;
@@ -172,6 +181,8 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         rows,
         cells,
         cursor,
+        mouse: term.mode().intersects(TermMode::MOUSE_MODE),
+        wrapped,
     }
 }
 
@@ -211,6 +222,15 @@ mod tests {
         assert_eq!(text(&frame, 0), "two     ");
         assert_eq!(text(&frame, 1), "three   ");
         assert_eq!(frame.cursor, None);
+    }
+
+    #[test]
+    fn a_line_the_terminal_wrapped_is_told_from_one_that_ended() {
+        let frame = render(b"abcdef\r\nghij\r\nk", 4, 4, Cursor::Hidden);
+        assert_eq!(text(&frame, 1), "ef  ");
+        assert_eq!(frame.wrapped, [0]);
+        assert!(!frame.mouse);
+        assert!(render(b"\x1b[?1000h", 4, 4, Cursor::Hidden).mouse);
     }
 
     #[test]

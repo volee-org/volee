@@ -114,6 +114,28 @@ worktree removals are recorded in the journal, as are decisions on permissions
 and questions; editor commands and line comments are not. git and the forge run on background threads, never on a request path
 that waits for them.
 
+## Messages to an agent
+
+`letters.rs` ([ADR 0051](../adr/0051-writing-to-an-agent.md)) carries what is
+written in volee for an agent. A message is a row of the database: it goes from
+`waiting` to `sent` before a byte leaves, then to `arrived` when the
+`UserPromptSubmit` hook or the transcript shows its mark in a turn, or to
+`not-arrived`. The loop looks when the snapshot changes, when a message is
+written, and every second while one is on its way. What to do is decided by pure
+functions (`step`, `doubt`, `may_write`).
+
+## Agents to resume
+
+`again.rs` ([ADR 0052](../adr/0052-resuming-the-agents-that-were-cut.md)) says
+which agents ended without the person asking for it. It joins the open launches
+and the links with the summary of each session's hooks (its `SessionEnd` and the
+reason, its last turn, its effort), what was ended through volee, and
+`alive.json`, where the daemon writes every 30 seconds that it runs: with the
+start time of the machine, that tells a shutdown. `end_of` and `held` decide,
+and are pure. The daemon starts none: `again.claim` gives one to a client of the
+person, under the lock that messages and reports take, and `again.done` ends
+that. The client starts it (`volee-tui/src/again.rs`).
+
 ## Reports to the parent
 
 `reports.rs` ([ADR 0030](../adr/0030-reports-to-the-parent.md)) reads each
@@ -136,6 +158,13 @@ journal.
 `messages.between`: the text of each `SendMessage`, read from the stored events
 only when it is asked for, with the reports above. A partial index
 finds them.
+
+## The film of the birds
+
+`film.rs` ([ADR 0054](../adr/0054-the-birds.md)) answers `film.read`: what happened
+since a moment, in order, with who was there. It goes through the stored events once,
+adds the messages of `between.rs`, the merges of the journal and the closed missions,
+and stores nothing.
 
 ## Who answers
 

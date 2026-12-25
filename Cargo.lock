@@ -1691,6 +1691,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_spanned"
+version = "1.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
 name = "sha1"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2019,6 +2028,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml"
+version = "1.2.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "1.1.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "toml_parser"
+version = "1.1.7+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
+dependencies = [
+ "winnow",
+]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
 name = "tower"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2204,7 +2252,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
 name = "volee-cli"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2224,6 +2272,7 @@ dependencies = [
  "volee-harness",
  "volee-mcp",
  "volee-mux",
+ "volee-prepare",
  "volee-proto",
  "volee-rules",
  "volee-setup",
@@ -2234,7 +2283,7 @@ dependencies = [
 
 [[package]]
 name = "volee-config"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2246,7 +2295,7 @@ dependencies = [
 
 [[package]]
 name = "volee-core"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2255,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "volee-daemon"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "axum",
  "serde",
@@ -2270,6 +2319,7 @@ dependencies = [
  "volee-git",
  "volee-harness",
  "volee-mux",
+ "volee-prepare",
  "volee-proto",
  "volee-rules",
  "volee-sound",
@@ -2278,7 +2328,7 @@ dependencies = [
 
 [[package]]
 name = "volee-git"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "rustix",
  "serde",
@@ -2291,7 +2341,7 @@ dependencies = [
 
 [[package]]
 name = "volee-harness"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "insta",
  "serde",
@@ -2304,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "volee-live"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "alacritty_terminal",
  "serde_json",
@@ -2316,7 +2366,7 @@ dependencies = [
 
 [[package]]
 name = "volee-mcp"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "rmcp",
  "schemars",
@@ -2331,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "volee-mux"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -2339,8 +2389,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "volee-prepare"
+version = "0.24.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "volee-proto"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2353,7 +2416,7 @@ dependencies = [
 
 [[package]]
 name = "volee-rules"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "mlua",
  "serde",
@@ -2363,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "volee-setup"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2377,7 +2440,7 @@ dependencies = [
 
 [[package]]
 name = "volee-sound"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -2388,7 +2451,7 @@ dependencies = [
 
 [[package]]
 name = "volee-store"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -2400,11 +2463,12 @@ dependencies = [
 
 [[package]]
 name = "volee-tui"
-version = "0.23.1"
+version = "0.24.0"
 dependencies = [
  "chrono",
  "insta",
  "ratatui",
+ "serde",
  "serde_json",
  "tempfile",
  "terminal-colorsaurus",
@@ -2680,6 +2744,12 @@ name = "windows_x86_64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+
+[[package]]
+name = "winnow"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
 name = "xterm-color"

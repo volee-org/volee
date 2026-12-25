@@ -82,6 +82,9 @@ impl Notifier {
 /// requests of the last snapshot. Before the first one, what was asked before
 /// the daemon `started` already called: a question of `ask_human` outlives it.
 pub(crate) fn is_news(seen: Option<&HashSet<String>>, card: &DecisionCard, started: i64) -> bool {
+    if crate::prepare::cards::is_quiet(card) {
+        return false;
+    }
     match seen {
         Some(seen) => !seen.contains(&card.id),
         None => card.created_at >= started,

@@ -42,13 +42,13 @@ expression: shown
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · docs-api · merged ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 26 min ─╮
 │ merged → main 7f1939b                                                                                                                                                                      │
 │ Waits for its next instruction.                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop-docs · docs/orders · worker of checkout                                                                                                                                               │
-│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                                                                                                                 │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   docs-api                                                                                                         . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

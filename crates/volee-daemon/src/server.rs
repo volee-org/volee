@@ -68,6 +68,14 @@ pub(crate) struct Shared {
     pub(crate) git: Option<Arc<dyn Git>>,
     /// The forge client, for the pull request of a finished change.
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
+    /// How the running programs are read.
+    pub(crate) programs: volee_mux::programs::ReadMachine,
+    /// What the interfaces show in their live views.
+    pub(crate) views: crate::release::Views,
+    /// The list of the worktrees, as far as it is read.
+    pub(crate) worktrees: crate::worktrees::Board,
+    /// What they weigh.
+    pub(crate) weights: Arc<crate::disk::Weights>,
     pub(crate) settings: volee_config::Config,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
@@ -78,6 +86,9 @@ pub(crate) struct Shared {
     /// The snapshot the terminal interface reads, set before the first
     /// connection when there is an agents view.
     pub(crate) ui: std::sync::OnceLock<Arc<crate::ui::Ui>>,
+    /// What prepares the new worktrees (ADR 0053), set before the first
+    /// connection when there is a database.
+    pub(crate) preparations: std::sync::OnceLock<Arc<crate::prepare::Preparations>>,
     /// What the socket's actions use, set when the hook
     /// server starts.
     pub(crate) services: std::sync::OnceLock<crate::services::Services>,
@@ -171,11 +182,16 @@ impl Daemon {
             harnesses: config.harnesses,
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
+            programs: config.evidence.programs,
+            views: crate::release::Views::default(),
+            worktrees: crate::worktrees::Board::default(),
+            weights: Arc::default(),
             settings: config.evidence.settings.clone(),
             delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
             fix: config.evidence.fix.clone(),
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
+            preparations: std::sync::OnceLock::new(),
             services: std::sync::OnceLock::new(),
             forge: std::sync::Mutex::new(None),
             shutdown,
@@ -204,6 +220,14 @@ impl Daemon {
             .hook_server
             .as_ref()
             .map(|hooks| crate::decisions::Decisions::new(hooks.hold));
+        open_preparations(
+            &shared,
+            config
+                .agents_view
+                .as_ref()
+                .map(|view| view.database.as_path()),
+            &stop,
+        );
         let ui = crate::ui::start(
             &shared,
             shared.agents.clone(),
@@ -276,6 +300,9 @@ impl Daemon {
         tracing::info!("volee daemon stopping");
         // For the work on other threads, when a signal stopped the daemon.
         shared.request_shutdown();
+        if let Some(all) = shared.preparations.get().cloned() {
+            let _ = tokio::task::spawn_blocking(move || all.shut_down()).await;
+        }
         connections.abort_all();
         for task in [
             feeding,
@@ -293,6 +320,28 @@ impl Daemon {
             task.abort();
         }
         Ok(())
+    }
+}
+
+/// Opens what prepares the new worktrees, in the database of the launches.
+fn open_preparations(shared: &Shared, database: Option<&Path>, stop: &watch::Receiver<bool>) {
+    let Some(database) = database else {
+        return;
+    };
+    match crate::prepare::Preparations::open(database, shared.settings.prepare.minutes) {
+        Ok(all) => {
+            let all = Arc::new(all);
+            let _ = shared.preparations.set(Arc::clone(&all));
+            let mut stop = stop.clone();
+            // Nothing else happens when an agent never comes.
+            tokio::spawn(async move {
+                let beat = crate::prepare::LOOKS;
+                while tokio::time::timeout(beat, stop.changed()).await.is_err() {
+                    all.not_shown(crate::acts::now_ms());
+                }
+            });
+        }
+        Err(error) => tracing::warn!(%error, "no worktree is prepared"),
     }
 }
 
@@ -462,6 +511,7 @@ async fn start_hook_server(
                     stop.clone(),
                 )));
                 spawn_reports(shared, found, &actions, &hook_config.database, stop);
+                found.post = spawn_post(shared, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
@@ -506,6 +556,27 @@ fn spawn_reports(
         },
         stop.clone(),
     ));
+}
+
+/// Starts what carries the messages written for agents (ADR 0051).
+fn spawn_post(
+    shared: &Arc<Shared>,
+    actions: &Arc<crate::actions::Actions>,
+    database: &Path,
+    stop: &watch::Receiver<bool>,
+) -> Option<Arc<crate::letters::Post>> {
+    let ui = Arc::clone(shared.ui.get()?);
+    match crate::letters::Post::open(database, Arc::clone(actions), ui) {
+        Ok(post) => {
+            let post = Arc::new(post);
+            tokio::spawn(crate::letters::watch(Arc::clone(&post), stop.clone()));
+            Some(post)
+        }
+        Err(error) => {
+            tracing::warn!(%error, "messages to agents are unavailable");
+            None
+        }
+    }
 }
 
 /// Asks the forge client whether it can be used, for `daemon status`. It may

@@ -12,6 +12,7 @@ mod errors;
 mod forge;
 mod hostile;
 mod merge;
+mod mission;
 mod origin;
 mod repo_info;
 mod worktrees;

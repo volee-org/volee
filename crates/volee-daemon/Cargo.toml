@@ -24,6 +24,7 @@ volee-core.workspace = true
 volee-git.workspace = true
 volee-harness.workspace = true
 volee-mux.workspace = true
+volee-prepare.workspace = true
 volee-proto.workspace = true
 volee-rules.workspace = true
 volee-sound.workspace = true

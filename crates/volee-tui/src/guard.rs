@@ -103,7 +103,11 @@ pub(crate) struct Guard {
 /// Whether both are the same list or text, on another row. The end of a filter
 /// leaves the list it chose in.
 fn same_place(old: &Surface, new: &Surface) -> bool {
-    let projects = |window: &Window| window.0 == discriminant(&Mode::Projects);
+    let again = Mode::Again {
+        on: None,
+        ask: Vec::new(),
+    };
+    let lists = [discriminant(&Mode::Projects), discriminant(&again)];
     match (old, new) {
         (Surface::Views(..), Surface::Views(..))
         | (Surface::Filter(_), Surface::Filter(_) | Surface::Views(..))
@@ -111,22 +115,33 @@ fn same_place(old: &Surface, new: &Surface) -> bool {
         | (Surface::Rail(_), Surface::Rail(_))
         | (Surface::Asks(None, _), Surface::Asks(None, _)) => true,
         (Surface::Setup(old, _), Surface::Setup(new, _)) => old == new,
-        (Surface::Window(was), Surface::Window(is)) => was == is || (projects(was) && projects(is)),
+        (Surface::Window(was), Surface::Window(is)) => {
+            was == is || (was.0 == is.0 && lists.contains(&is.0))
+        }
         (old, new) => old == new,
     }
 }
 
 impl App {
-    fn window(&self) -> Option<Window> {
+    pub(crate) fn window(&self) -> Option<Window> {
         let about = match &self.act.mode {
             Mode::None => return None,
             Mode::Request(id) | Mode::Reason { id, .. } => id.clone(),
             Mode::Work(session)
             | Mode::Merge { session, .. }
             | Mode::Fix { session, .. }
+            | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
+            Mode::TidyAll { go, .. } => format!("{go:?}"),
+            // The session under the cursor, whatever `on` says.
+            Mode::Again { on, ask } if ask.is_empty() => {
+                self.cut_under(on.as_deref()).unwrap_or_default().to_owned()
+            }
+            Mode::Again { ask, .. } => format!("again {ask:?}"),
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::CloseMission { name, .. } => name.clone(),
+            Mode::Prepare(open) => open.about(),
+            Mode::Clean(these) => format!("{these:?}"),
             Mode::Projects => {
                 let row = self.act.projects.projects.get(self.act.project_row);
                 row.map(|row| row.path.display().to_string())
@@ -164,11 +179,10 @@ impl App {
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
-                    let rows = &self.act.worktrees.rows;
-                    let row = rows
-                        .get(self.act.cursor)
-                        .filter(|_| self.view == View::Worktrees)
-                        .map(|row| row.path.display().to_string());
+                    let row = (self.view == View::Worktrees)
+                        .then(|| self.tree_place())
+                        .flatten()
+                        .map(|place| format!("{place:?}"));
                     Surface::Views(self.selected.clone(), row)
                 },
                 Surface::Window,
@@ -184,7 +198,11 @@ impl App {
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
-                    || matches!(self.act.mode, Mode::Fix { .. } | Mode::CloseMission { .. })
+                    || matches!(&self.act.mode, Mode::Prepare(open) if open.typing())
+                    || matches!(
+                        self.act.mode,
+                        Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Write { .. }
+                    )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,
         }
@@ -201,6 +219,8 @@ impl App {
 
     /// To call after it.
     pub(crate) fn arrived(&mut self, before: &Before) {
+        self.settle_again();
+        self.note_confirm();
         let after = self.surface();
         let depths = before.depth.as_ref().zip(self.depth());
         if depths.is_some_and(|(old, new)| *old != new) {
@@ -358,7 +378,7 @@ impl App {
             KeyCode::Tab
             | KeyCode::BackTab
             | KeyCode::Char(
-                'g' | 'G' | '/' | ' ' | '.' | 'P' | '0'..='5' | '+' | '-' | '=' | '_',
+                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0'..='5' | '+' | '-' | '=' | '_',
             ) => in_views,
             // It closed the window that went, if one did.
             KeyCode::Char('q') => held == Held::Row,

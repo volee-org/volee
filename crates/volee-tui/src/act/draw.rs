@@ -22,7 +22,7 @@ use crate::draw::{Frame, age, boxed, changes, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
-type Line = (String, Style);
+pub(crate) type Line = (String, Style);
 
 /// Text that came from an agent, as it really is: a character that would
 /// hide or reorder what is read is written out.
@@ -47,7 +47,7 @@ pub(crate) fn honest(text: &str) -> String {
     out
 }
 
-fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
+pub(crate) fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
     for paragraph in honest(text).lines() {
         // Indentation says something in a command: it stays.
         let rest = paragraph.trim_start_matches(' ');
@@ -63,7 +63,7 @@ fn wrapped(lines: &mut Vec<Line>, text: &str, width: usize, style: Style) {
     }
 }
 
-fn blank(lines: &mut Vec<Line>) {
+pub(crate) fn blank(lines: &mut Vec<Line>) {
     lines.push((String::new(), fg(theme::TEXT)));
 }
 
@@ -132,7 +132,7 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
 
 /// A window of `lines` with `footer` always in sight under them. Returns
 /// whether the last line is on screen.
-fn framed(
+pub(crate) fn framed(
     buffer: &mut Buffer,
     area: Rect,
     title: &str,
@@ -169,11 +169,11 @@ fn framed(
     (from >= max && rows > 0, from)
 }
 
-fn text_width(area: Rect) -> usize {
+pub(crate) fn text_width(area: Rect) -> usize {
     usize::from(area.width.saturating_sub(6).min(96).saturating_sub(6))
 }
 
-fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
+pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     let shown = format!("{text}▏");
     for line in shown.split('\n') {
         // The end of a long line is what is being typed: it wraps.
@@ -345,6 +345,36 @@ fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &
     framed(buffer, area, title, lines, &footer, from);
 }
 
+/// The message being written: what will come of it, what came of the last one.
+fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let agent = app.agent(session);
+    let fate = agent.map_or("volee no longer sees this session.", |agent| {
+        crate::write::fate(&app.snapshot, agent)
+    });
+    wrapped(&mut lines, fate, width, fg(theme::DIM));
+    if let Some(letter) = agent.and_then(|agent| agent.letter.as_ref()) {
+        let from = letter.from.as_ref();
+        let whose = from.map_or_else(|| "Your last message".to_owned(), |f| format!("From {f}"));
+        let first = honest(letter.text.lines().next().unwrap_or_default());
+        let known = format!("{whose}: {}", letter.words());
+        blank(&mut lines);
+        wrapped(&mut lines, &known, width, fg(crate::write::color(letter)));
+        let shown: String = first.chars().take(width.saturating_sub(4)).collect();
+        lines.push((format!("  {shown}"), fg(theme::DIM)));
+    }
+    blank(&mut lines);
+    typed_box(&mut lines, app.drafts.text(session), width);
+    let mut keys = "↵ send  ^j new line  ^u clear".to_owned();
+    if agent.and_then(crate::write::takeable).is_some() {
+        keys.push_str("  ^r last one back");
+    }
+    keys.push_str("  esc keep it");
+    let name = agent.map(App::name).unwrap_or_default();
+    small(buffer, area, &format!("write to {name}"), &lines, &keys);
+}
+
 /// The window over the screen, when this module has one open.
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
@@ -487,7 +517,17 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "↵ send   ^u clear   esc cancel",
             );
         }
-        Mode::Tidy { path, branch, .. } => {
+        Mode::Prepare(open) => crate::prepare::draw(app, buffer, area, &open),
+        Mode::Write { session, .. } => write_window(app, buffer, area, &session),
+        Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
+        Mode::Clean(these) => super::builds::ask(app, buffer, area, &these),
+        Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
+        Mode::Tidy {
+            path,
+            branch,
+            agreed,
+            ..
+        } => {
             let mut lines = Vec::new();
             wrapped(
                 &mut lines,
@@ -495,14 +535,18 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 width,
                 fg(theme::TEXT),
             );
-            wrapped(
-                &mut lines,
-                &format!(
-                    "Its work landed. The branch {branch} is kept; the daemon checks again first."
-                ),
-                width,
-                fg(theme::DIM),
-            );
+            let yours = agreed.is_some();
+            if let Some(proof) = agreed {
+                let said = format!(
+                    "volee did not note that it made this worktree, so it asks you. Its work \
+                     landed: {proof}."
+                );
+                wrapped(&mut lines, &said, width, fg(theme::YELLOW));
+            }
+            let landed = if yours { "" } else { "Its work landed. " };
+            let said =
+                format!("{landed}The branch {branch} is kept; the daemon checks again first.");
+            wrapped(&mut lines, &said, width, fg(theme::DIM));
             small(
                 buffer,
                 area,
@@ -770,7 +814,7 @@ pub(crate) fn takes_view(app: &App) -> bool {
     ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
 }
 
-fn frame_of(app: &App) -> Frame {
+pub(super) fn frame_of(app: &App) -> Frame {
     if app.zone == Zone::View {
         Frame::Focused
     } else {
@@ -789,7 +833,7 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             View::Messages if app.talk.on => between(app, buffer, area),
             View::Messages => messages(app, buffer, area),
             View::Journal => journal(app, buffer, area),
-            View::Worktrees => worktrees(app, buffer, area),
+            View::Worktrees => super::trees::view(app, buffer, area),
             View::Tree | View::All => {}
         },
     }
@@ -1381,124 +1425,6 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
     write_from(buffer, under, &whole, 0, 3);
 }
 
-fn worktrees(app: &App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(buffer, area, "WORKTREES", frame_of(app));
-    if inside.height < 5 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let list = &app.act.worktrees;
-    if list.rows.is_empty() {
-        let said = if app.act.worktrees_read {
-            list.errors
-                .first()
-                .map_or("No repository is known yet.", String::as_str)
-        } else {
-            "reading the worktrees…"
-        };
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1,
-            width,
-            said,
-            fg(theme::DIM),
-        );
-        return;
-    }
-    let mut rows: Vec<(Line, Option<usize>)> = Vec::new();
-    let mut repo = None;
-    for (at, row) in list.rows.iter().enumerate() {
-        if repo != Some(&row.repo) {
-            repo = Some(&row.repo);
-            rows.push(((honest(&row.repo_name), bold(theme::MAUVE)), None));
-        }
-        let mut state = String::new();
-        if row.ahead > 0 {
-            let _ = write!(state, "↑{} ", row.ahead);
-        }
-        if row.dirty {
-            state.push_str("dirty ");
-        }
-        if let Some(number) = row.pull_request {
-            let _ = write!(state, "PR #{number} ");
-        }
-        if !row.main && is_guess(row.base_source.as_deref()) {
-            let base = shown_base(row.base.as_deref(), row.base_source.as_deref());
-            let _ = write!(state, "into {base} ");
-        }
-        let removing = app.act.removing.as_ref() == Some(&row.path);
-        let (said, color) = match (&row.kept_because, &row.delivered) {
-            _ if removing => ("working…".to_owned(), theme::YELLOW),
-            (None, Some(proof)) => (format!("can go: {proof}"), theme::GREEN),
-            (Some(why), _) => (why.clone(), theme::DIM),
-            (None, None) => (String::new(), theme::DIM),
-        };
-        let branch = row
-            .branch
-            .clone()
-            .unwrap_or_else(|| "(detached)".to_owned());
-        let selected = at == app.act.cursor;
-        let style = if selected {
-            bold(theme::LAVENDER)
-        } else {
-            fg(color)
-        };
-        let mark = if selected { "▸" } else { " " };
-        rows.push((
-            (
-                format!("{mark} {:<24.24} {state:<12} {}", branch, honest(&said)),
-                style,
-            ),
-            Some(at),
-        ));
-    }
-    let visible = usize::from(inside.height - 3);
-    let cursor = rows
-        .iter()
-        .position(|row| row.1 == Some(app.act.cursor))
-        .unwrap_or(0);
-    let skip = (cursor + 1).saturating_sub(visible);
-    for (y, ((line, style), _)) in rows.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(y).unwrap_or(0);
-        put(buffer, inside.x + 1, y, width + 1, line, *style);
-    }
-    if let Some(row) = app.worktree() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.bottom() - 2,
-            width,
-            &row.path.display().to_string(),
-            fg(theme::DIM),
-        );
-    }
-    let keys = if app.on_a_list() {
-        app.key_line(
-            &[
-                ("d diff", Do::RowDiff),
-                ("e editor", Do::RowEdit),
-                (
-                    "c remove (it has the proof, the branch stays)",
-                    Do::RowRemove,
-                ),
-            ],
-            "   ",
-            width,
-        )
-    } else {
-        "tab goes to this list".to_owned()
-    };
-    put(
-        buffer,
-        inside.x + 2,
-        inside.bottom() - 1,
-        width,
-        app.act.busy.unwrap_or(&keys),
-        fg(theme::LAVENDER),
-    );
-}
-
 /// The mode, its color and its keys for the status line.
 pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
     let typing = app.act.form.as_ref().is_some_and(|f| f.typing.is_some());
@@ -1512,13 +1438,23 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Reason { .. } | Mode::Fix { .. } => {
             ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
         }
+        Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
+        Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
+        Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
-        Mode::Merge { .. } | Mode::Tidy { .. } | Mode::End { .. } | Mode::Ignore { .. } => {
-            ("CONFIRM", theme::YELLOW.into(), "y yes   esc no")
+        Mode::Again { ask, .. } if ask.is_empty() => {
+            ("RESUME", theme::LAVENDER.into(), "esc close")
         }
+        Mode::Again { .. }
+        | Mode::Merge { .. }
+        | Mode::Tidy { .. }
+        | Mode::TidyAll { .. }
+        | Mode::Clean(_)
+        | Mode::End { .. }
+        | Mode::Ignore { .. } => ("CONFIRM", theme::YELLOW.into(), "y yes   esc no"),
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),
     })

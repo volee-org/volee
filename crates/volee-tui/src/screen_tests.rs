@@ -20,7 +20,7 @@ fn new(command: &str) -> App {
     app
 }
 
-fn app() -> App {
+pub(crate) fn app() -> App {
     let mut app = new("volee-dev");
     app.now = NOW;
     app.inside = Some("rex");
@@ -28,7 +28,7 @@ fn app() -> App {
     app
 }
 
-fn screen(app: &mut App, width: u16, height: u16) -> String {
+pub(crate) fn screen(app: &mut App, width: u16, height: u16) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     draw(app, &mut buffer);
     (0..height)
@@ -1560,6 +1560,19 @@ fn an_old_window_says_so_at_the_three_sizes() {
             "{width}x{height}"
         );
         insta::assert_snapshot!(format!("stale_window_{width}x{height}"), shown);
+    }
+}
+
+#[test]
+fn an_old_daemon_is_told_apart_from_an_old_window_at_the_three_sizes() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.stale = crate::stale::compare("0.24.0", Some("0.23.1"), Some("0.24.0"));
+        let shown = screen(&mut app, width, height);
+        let line = shown.lines().find(|line| line.contains("STALE")).unwrap();
+        assert!(line.contains("daemon 0.23.1"), "{line}");
+        assert!(line.contains("daemon stop && volee daemon start"), "{line}");
+        assert!(!line.contains('…'), "{line}");
     }
 }
 

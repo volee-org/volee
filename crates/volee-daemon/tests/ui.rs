@@ -423,6 +423,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                 cwd: work.clone(),
                 left_by: None,
                 branch: None,
+                ..LaunchRecord::default()
             })
             .await
             .unwrap();
@@ -690,6 +691,7 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
             cwd: work.clone(),
             left_by: None,
             branch: None,
+            ..LaunchRecord::default()
         })
         .await
         .unwrap();

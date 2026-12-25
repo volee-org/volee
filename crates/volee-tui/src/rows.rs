@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use volee_proto::ui::{Place, UiAgent};
 
-use crate::app::App;
+use crate::app::{App, CLOSED};
 
 /// The heading of the sessions on their own, which folds and is selected as an
 /// agent is: no session id looks like this.
@@ -15,7 +15,7 @@ pub(crate) const OWN: &str = "\u{1}own";
 /// One row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Item {
-    /// The session, or [`OWN`].
+    /// The session, [`OWN`] or [`CLOSED`].
     pub(crate) id: String,
     pub(crate) depth: usize,
     /// Whether it is folded; `None` when it has nothing under it.
@@ -156,6 +156,30 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// What closed missions left, by mission, under a heading that is folded
+    /// until the person opens it.
+    fn add_closed(&mut self) {
+        let missions = self.app.closed_missions();
+        let agents: Vec<_> = missions.iter().flat_map(|m| &m.agents).copied().collect();
+        if agents.is_empty() {
+            return;
+        }
+        let folded = !self.app.closed_unfolded();
+        self.items.push(Item {
+            id: CLOSED.to_owned(),
+            depth: 0,
+            fold: Some(folded),
+            hidden: if folded { agents.len() } else { 0 },
+            waiting: 0,
+            context: self.kept.is_some(),
+        });
+        if !folded {
+            for agent in agents {
+                self.add(agent, 1);
+            }
+        }
+    }
+
     /// The sessions on their own, under their heading if `heading`.
     fn add_own(&mut self, own: &[&'a UiAgent], heading: bool) {
         if heading {
@@ -192,7 +216,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     let agents: Vec<&UiAgent> = walk
         .agents
         .iter()
-        .filter(|a| walk.keeps(a))
+        .filter(|a| walk.keeps(a) && app.left_under(a).is_none())
         .copied()
         .collect();
     let (own, trees): (Vec<&UiAgent>, Vec<&UiAgent>) = agents
@@ -242,6 +266,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
     {
         walk.add_own(&own, heading);
     }
+    walk.add_closed();
     walk.items
 }
 
@@ -272,7 +297,9 @@ impl App {
         else {
             return;
         };
-        if items[at].fold == Some(false) && self.filter.is_empty() {
+        if items[at].id == CLOSED {
+            self.open_closed(false);
+        } else if items[at].fold == Some(false) && self.filter.is_empty() {
             self.kept.folded.insert(items[at].id.clone());
         } else if let Some(parent) = items[..at]
             .iter()
@@ -289,7 +316,9 @@ impl App {
         if !self.filter.is_empty() {
             return;
         }
-        if let Some(on) = &self.selected {
+        if self.selected.as_deref() == Some(CLOSED) {
+            self.open_closed(true);
+        } else if let Some(on) = &self.selected {
             self.kept.folded.remove(on);
         }
     }

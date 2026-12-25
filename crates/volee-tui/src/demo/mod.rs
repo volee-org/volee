@@ -3,6 +3,7 @@
 //! changes the invented state in memory, and nothing else happens. No daemon,
 //! no Claude Code, no file, no quota, and nothing moves on its own.
 
+mod film;
 mod scene;
 
 #[cfg(test)]
@@ -14,6 +15,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, Decision, JournalLine, WorkView, WorktreeList, WorktreeRow};
+use volee_proto::letters::{Letter, LetterSent, LetterState};
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Call, Open, Reply};
@@ -30,6 +32,11 @@ pub(crate) struct Demo {
     journal: Vec<JournalLine>,
     works: BTreeMap<String, WorkView>,
     worktrees: Vec<WorktreeRow>,
+}
+
+#[cfg(test)]
+pub(crate) fn night(now: i64) -> crate::aviary::Reel {
+    film::film(now)
 }
 
 /// The demo interface, opened at `now`.
@@ -147,6 +154,10 @@ impl App {
                     None
                 }
                 Effect::Close(plan, summary) => self.closed(&plan, &summary),
+                Effect::Prepare(ask) => {
+                    self.prepares(ask);
+                    None
+                }
                 Effect::Open(open) => {
                     self.says(
                         "open",
@@ -158,11 +169,14 @@ impl App {
                     None
                 }
                 // The demo writes nothing: a theme tried here is not kept.
-                Effect::Relay(_)
+                // No invented agent was cut.
+                Effect::Again(..)
+                | Effect::Relay(_)
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
                 | Effect::Demo
                 | Effect::KeepLook(_)
+                | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)
                 | Effect::PlaySound { .. }
                 | Effect::Setup(_)
@@ -173,6 +187,26 @@ impl App {
         }
         self.arm();
         None
+    }
+
+    /// What would prepare an invented project. Nothing runs and nothing is kept.
+    fn prepares(&mut self, ask: crate::prepare::Ask) {
+        use crate::prepare::{Ask, Said};
+        let said = match ask {
+            Ask::Look(params) => Said::Seen(Box::new(scene::proposal(params.repo))),
+            Ask::Choose(params) if params.never => Said::Done(Acted {
+                ok: true,
+                message: "Never prepared (demo: nothing is kept).".to_owned(),
+            }),
+            Ask::Choose(_) => Said::Done(Acted {
+                ok: true,
+                message: "Each new worktree would get this before its agent (demo: nothing runs)."
+                    .to_owned(),
+            }),
+            // No invented agent waits for its worktree.
+            Ask::GoOn { .. } | Ask::Stop(_) | Ask::GiveUp(_) => return,
+        };
+        self.prepare_said(Ok(said));
     }
 
     fn says(&mut self, title: &str, lines: &[&str]) {
@@ -250,7 +284,7 @@ impl App {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo.
-            Call::Extend(_) | Call::Projects => None,
+            Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
             Call::Work(session) => {
                 let work = self.work(&session)?.clone();
                 self.reply(Reply::Work(Box::new(work)))
@@ -310,6 +344,28 @@ impl App {
                 "tell its role",
                 "Told on its socket (demo: nothing is sent).".to_owned(),
             ),
+            Call::Write(session, text, key) => {
+                let letter = Letter {
+                    id: self.now,
+                    session_id: session.clone(),
+                    text,
+                    state: LetterState::Arrived,
+                    created_at: self.now,
+                    via: Some("demo: nothing is sent".to_owned()),
+                    ..Letter::default()
+                };
+                let shown = letter.clone();
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.letter = Some(shown);
+                    }
+                });
+                let sent = LetterSent {
+                    letter: Some(letter),
+                    refused: None,
+                };
+                self.reply(Reply::Letter(session, key, Ok(sent))).or(moved)
+            }
             Call::Journal => {
                 let journal = self.demo.as_ref()?.journal.clone();
                 self.reply(Reply::Journal(journal))
@@ -319,17 +375,35 @@ impl App {
                 let shifts = Vec::new();
                 self.reply(Reply::Between(Ok(crate::talk::Page { said, shifts })))
             }
+            Call::Message(id) => {
+                let mut said = scene::between(self.now);
+                said.messages.extend(film::messages(self.now));
+                // On the clock of the film.
+                let shift = film::film(self.now).shifts[0];
+                let shifts = vec![shift; said.messages.len() + 1];
+                self.reply(Reply::Message(id, Ok(crate::talk::Page { said, shifts })))
+            }
+            Call::Film(_) => {
+                let reel = film::film(self.now);
+                self.reply(Reply::Film(Ok(reel)))
+            }
             Call::Worktrees => {
                 let rows = self.demo.as_ref()?.worktrees.clone();
                 self.reply(Reply::Worktrees(WorktreeList {
                     rows,
-                    errors: Vec::new(),
+                    ..WorktreeList::default()
                 }))
             }
+            Call::Disk => {
+                let rows = &self.demo.as_ref()?.worktrees;
+                let view = scene::disk(rows);
+                self.reply(Reply::Disk(view))
+            }
+            Call::Clean(_) => self.done("free room", "The demo removes nothing.".to_owned()),
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }
-            Call::Tidy(_, path) => {
+            Call::Tidy(_, path, _) => {
                 if let Some(demo) = &mut self.demo {
                     demo.worktrees.retain(|row| row.path != path);
                 }

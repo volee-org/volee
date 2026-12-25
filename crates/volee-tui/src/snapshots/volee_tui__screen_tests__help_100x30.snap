@@ -4,24 +4,24 @@ expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for ┏━ keys ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓missions 2
-───────────────┃                                                                    ┃───────────────
-╭─ RAIL ───────┃  EVERYWHERE                                                        ┃━━━━━━━━━━━━━━┓
-│ ▾ LEADS ─────┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃              ┃
-│   ◆ lead-shop┃    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ┃ts       38%  ┃
-│              ┃    ctrl+q       in the view: back to volee                         ┃ng       38%  ┃
-│ ▾ MISSIONS ──┃    f2           in the view: what waits for you, while its badge…  ┃ts       38%  ┃
-│   ◆ auth-refa┃    o            open: everything volee knows of the agent          ┃ssion    38%  ┃
-│   ◆ checkout ┃    1-5          Tree, All, Messages (← → its tabs), Journal, Wor…  ┃    ● 2 min   ┃
-│              ┃    tab esc      next zone, rail    ← →  fold (rail, All)           ┃    ● 4 min   ┃
-│ ▾ ON THEIR OW┃    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ┃    ● 5 min   ┃
-│   ● nightly-d┃    L            link a session to a lead or a mission              ┃    ● 30 min  ┃
+───────────────┃  EVERYWHERE                                                        ┃───────────────
+╭─ RAIL ───────┃    ↑↓←→ hjkl   move (along the links)   g G  first, last           ┃━━━━━━━━━━━━━━┓
+│ ▾ LEADS ─────┃    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ┃              ┃
+│   ◆ lead-shop┃    ctrl+q       in the view: back to volee                         ┃ts       38%  ┃
+│              ┃    f2           in the view: what waits for you (with its badge)   ┃ng       38%  ┃
+│ ▾ MISSIONS ──┃    o  b         open: all volee knows of the agent; b: the birds   ┃ts       38%  ┃
+│   ◆ auth-refa┃    1-5          Tree, All, Messages, Journal, Worktrees            ┃ssion    38%  ┃
+│   ◆ checkout ┃    tab esc      next zone, rail   ← →  fold, tabs of Messages      ┃    ● 2 min   ┃
+│              ┃    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ┃    ● 4 min   ┃
+│ ▾ ON THEIR OW┃    mouse        drag: copy a text   ctrl+click: open an address    ┃    ● 5 min   ┃
+│   ● nightly-d┃    w  L  A      write to the agent; link it; resume the cut ones   ┃    ● 30 min  ┃
 │   ○ try-ratat┃    Z  P  z      ignore a project, list projects, take back         ┃    ✓ 3 min   ┃
 │              ┃    space        the menu: agents, git, interface, search           ┃hed      38%  ┃
 │              ┃    ␣ a w        new worker (a m mission, a l lead)                 ┃ng       22%  ┃
 │              ┃    ␣ a c        close the mission of the agent selected            ┃              ┃
 │              ┃    ␣ a k        end the agent selected (asks first)                ┃              ┃
 │              ┃    ␣ u t        theme; u s: setup                                  ┃              ┃
-╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃━━━━━━━━━━━━━━┛
+╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃den · . show ━┛
 ╭─ ▸ worker · a┃  A PERMISSION OR A QUESTION                                        ┃───── 12 min ─╮
 │ Bash  pytest ┃    o            read the whole of it, answer it                    ┃              │
 │       Run the┃    y a n        allow once, always, deny                           ┃              │
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃  FINISHED WORK                                                     ┃              │
 │              ┃    o d r        read it, open the diff, ask for a review           ┃              │
 │ shop-api · fe┃    f m R        ask for a fix, merge, set the risk                 ┃              │
-│ ↵ View    d D┃  ↑↓ jk   more keys   esc closes                                    ┃              │
+│ ↵ View    w W┃  ↑↓ jk   more keys   esc closes                                    ┃              │
 ╰──────────────┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛──────────────╯
   TREE   api-orders                                                                      esc close

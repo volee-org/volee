@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │    ┃  esc close                                                                             ┃    ┃
 │    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
 │                                                                                                  │
@@ -29,6 +29,6 @@ expression: "screen(&mut app, 100, 30)"
 │                                                                                                  │
 │                                                                                                  │
 │ shop-docs · docs/orders · worker of checkout                                                     │
-│ d diff   o read the work   f ask for a fix   ↵ view                                              │
+│ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   SEE   docs-api                                                                         esc close

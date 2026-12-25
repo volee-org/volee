@@ -8,6 +8,7 @@ use volee_proto::act::{
     WorktreeRow,
 };
 use volee_proto::between::{AgentMessage, AgentMessages, Delivery, Party};
+use volee_proto::disk::{Build, DiskView, TreeWeight};
 use volee_proto::ui::{
     Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
     MissionCard, Place, Snapshot, Suggestion, UiAgent,
@@ -297,9 +298,12 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         now,
     );
     Snapshot {
+        looks_again: true,
+        again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
         lead_first: BTreeMap::new(),
+        disk_low: None,
         revision: 1,
         updated_at: Some(now),
         error: None,
@@ -423,6 +427,35 @@ pub(super) fn review() -> ReviewView {
                 .to_owned(),
         }],
         message: None,
+    }
+}
+
+/// What would prepare an invented project.
+pub(super) fn proposal(repo: std::path::PathBuf) -> volee_proto::prepare::Proposal {
+    let install = vec!["bun install --frozen-lockfile --ignore-scripts".to_owned()];
+    let names = |of: &[&str]| of.iter().map(|&name| name.to_owned()).collect();
+    volee_proto::prepare::Proposal {
+        name: repo
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        repo,
+        guessed: install.clone(),
+        commands: install,
+        settings: names(&["bun.lock", "package.json"]),
+        quiet: true,
+        full: Some(volee_proto::prepare::WithScripts {
+            commands: names(&["bun install --frozen-lockfile"]),
+            scripts: vec![volee_proto::prepare::ScriptLine {
+                file: "package.json".to_owned(),
+                name: "postinstall".to_owned(),
+                command: "bun scripts/generate-types.ts".to_owned(),
+            }],
+            settings: names(&["bun.lock", "package.json", "scripts/generate-types.ts"]),
+        }),
+        offered: vec![".env.local".to_owned()],
+        token: "demo".to_owned(),
+        ..volee_proto::prepare::Proposal::default()
     }
 }
 
@@ -563,7 +596,10 @@ fn worktree(
         agents: agent.into_iter().map(str::to_owned).collect(),
         delivered: delivered.map(str::to_owned),
         holds_ignored: false,
+        unread: false,
         unproven: None,
+        if_agreed: None,
+        mission: None,
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),
@@ -571,6 +607,29 @@ fn worktree(
             (_, _, Some(_)) => Some("an agent is in it".to_owned()),
             _ => Some("its work is not in main".to_owned()),
         },
+    }
+}
+
+/// What the worktrees of the demo weigh.
+pub(super) fn disk(rows: &[WorktreeRow]) -> DiskView {
+    let weight = |row: &WorktreeRow| {
+        let build = (!row.main).then(|| Build {
+            folder: "target".to_owned(),
+            bytes: 1_100_000_000 + 370_000_000 * u64::from(row.ahead),
+            capped: false,
+        });
+        TreeWeight {
+            path: row.path.clone(),
+            bytes: 90_000_000 + build.as_ref().map_or(0, |build| build.bytes),
+            capped: false,
+            builds: build.into_iter().collect(),
+        }
+    };
+    DiskView {
+        free: Some(212_000_000_000),
+        low: false,
+        trees: rows.iter().map(weight).collect(),
+        weighing: false,
     }
 }
 

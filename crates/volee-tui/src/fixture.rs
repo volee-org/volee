@@ -237,9 +237,12 @@ pub(crate) fn snapshot() -> Snapshot {
     let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
     ended.alive = false;
     Snapshot {
+        looks_again: true,
+        again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
         lead_first: std::collections::BTreeMap::new(),
+        disk_low: None,
         revision: 1,
         updated_at: Some(NOW),
         error: None,
@@ -355,5 +358,44 @@ pub(crate) fn big() -> Snapshot {
         let own = agent(name, Place::Own, None, "sandbox", "main", Idle, 52);
         machine.agents.push(own);
     }
+    machine
+}
+
+/// Four missions under a lead, one of them with no worker yet, and a worker
+/// of the lead itself: twelve agents.
+pub(crate) fn four_missions() -> Snapshot {
+    use AgentState::{Idle, Working};
+    let mut machine = big();
+    machine.agents.retain(|a| a.place != Place::Own);
+    machine
+        .agents
+        .retain(|a| !["taxes", "receipts", "push-notices"].contains(&a.session_id.as_str()));
+    let mut docs = agent(
+        "mission-docs",
+        Place::Mission,
+        Some("lead-shop"),
+        "shop",
+        "main",
+        Idle,
+        1,
+    );
+    docs.mission = Some("docs".to_owned());
+    described(&mut docs, "Rewrites the guide", DescribedBy::Model);
+    machine.agents.push(docs);
+    let mut fix = agent(
+        "fix-typo",
+        Place::Worker,
+        Some("lead-shop"),
+        "shop",
+        "fix/typo",
+        Working,
+        3,
+    );
+    described(
+        &mut fix,
+        "Fixes the title of the home page",
+        DescribedBy::Model,
+    );
+    machine.agents.push(fix);
     machine
 }

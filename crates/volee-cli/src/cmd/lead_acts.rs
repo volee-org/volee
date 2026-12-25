@@ -8,9 +8,11 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use volee_proto::act::{
-    AgentRef, Merge, MergeParams, TidyWorktree, WorkGet, WorktreeRow, WorktreesList, WorktreesTidy,
+    AgentRef, ListWorktrees, Merge, MergeParams, TidyWorktree, WorkGet, WorktreeRow, WorktreesList,
+    WorktreesTidy,
 };
 use volee_proto::methods::Empty;
+use volee_proto::trees::{DeliverParams, MissionDeliver};
 use volee_proto::ui::{UiAgent, UiSubscribe};
 use volee_tui::close::programs;
 
@@ -52,9 +54,12 @@ pub(crate) async fn merge(agent: String, dry_run: bool) -> Result<()> {
 
 pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
-    let list = client.call::<WorktreesList>(Empty {}).await?;
+    let list = client
+        .call::<WorktreesList>(ListWorktrees::default())
+        .await?;
     let row = named(&list.rows, &worktree)?;
-    // The daemon judges the rest, and does not look at programs.
+    // The daemon judges the rest, and looks at programs too: this one may be
+    // older than this command.
     if row.kept_because.is_none() {
         let path = row.path.clone();
         let why = tokio::task::spawn_blocking(move || {
@@ -77,6 +82,34 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     said(done.ok, &done.message)
 }
 
+/// `volee deliver`, typed by a worker of a mission (ADR 0050).
+pub(crate) async fn deliver() -> Result<()> {
+    let client = connect_or_start().await?;
+    let done = client
+        .call::<MissionDeliver>(DeliverParams { by: by() })
+        .await?;
+    said(done.ok, &done.message)
+}
+
+pub(crate) async fn release(worker: String, dry_run: bool) -> Result<()> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    // One that ended a while ago is in no list: the daemon knows its launch.
+    let session = if called(&snapshot.agents, &worker).is_empty() {
+        worker
+    } else {
+        session(&snapshot.agents, &worker)?
+    };
+    let reach = super::launch::reach(&crate::connect::paths()?);
+    let asked = volee_tui::release::Asked { by: by(), dry_run };
+    let lines =
+        tokio::task::spawn_blocking(move || volee_tui::release::release(&session, &asked, &reach))
+            .await?
+            .map_err(|why| anyhow::anyhow!("{}", printable(&why)))?;
+    println!("{}", printable(&lines.join("\n")));
+    Ok(())
+}
+
 fn said(ok: bool, message: &str) -> Result<()> {
     if !ok {
         bail!("{}", printable(message));
@@ -87,6 +120,18 @@ fn said(ok: bool, message: &str) -> Result<()> {
 
 /// The agent of that name or session id, else the only one whose id starts so.
 fn session(agents: &[UiAgent], who: &str) -> Result<String> {
+    match called(agents, who).as_slice() {
+        [one] => Ok(one.session_id.clone()),
+        [] => bail!("no listed agent is named or numbered {}", printable(who)),
+        many => bail!(
+            "{} agents are called {}: give the start of a session id",
+            many.len(),
+            printable(who)
+        ),
+    }
+}
+
+fn called<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
     let mut found: Vec<&UiAgent> = agents
         .iter()
         .filter(|a| a.session_id == who || a.name.as_deref() == Some(who))
@@ -97,15 +142,7 @@ fn session(agents: &[UiAgent], who: &str) -> Result<String> {
             .filter(|a| a.session_id.starts_with(who))
             .collect();
     }
-    match found.as_slice() {
-        [one] => Ok(one.session_id.clone()),
-        [] => bail!("no listed agent is named or numbered {}", printable(who)),
-        many => bail!(
-            "{} agents are called {}: give the start of a session id",
-            many.len(),
-            printable(who)
-        ),
-    }
+    found
 }
 
 /// The worktree at that path, else the only one whose folder or branch has

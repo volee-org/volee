@@ -9,8 +9,9 @@ use ratatui::layout::Rect;
 use volee_proto::ui::Place;
 
 use crate::app::{App, View};
-use crate::draw::{CARDS, cards, zoom};
+use crate::draw::CARDS;
 use crate::kept::Detail;
+use crate::layout::{self, Way};
 use crate::tree;
 
 /// What the Tree is drawn as.
@@ -31,7 +32,7 @@ pub(crate) struct Zoom {
     /// The agents zoomed on, one inside the other: the last is on screen.
     pub(crate) on: Vec<String>,
     /// The first line shown.
-    pub(crate) top: usize,
+    pub(crate) top: i32,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
     /// Until when `+` and `-` wait: the level just changed by itself, and they
@@ -60,13 +61,37 @@ impl App {
             && matches!(key.code, KeyCode::Char('+' | '=' | '-' | '_'))
     }
 
-    /// Where the lines of a zoom are drawn.
-    pub(crate) fn zoom_room(&self) -> (u16, usize) {
+    /// The columns and the lines the agents have, for the arrows: what the
+    /// frame, its margins and the line that says why leave.
+    fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
-        (
-            area.width.saturating_sub(4),
-            usize::from(area.height.saturating_sub(2)),
-        )
+        let taken = 2 + i32::from(self.why_overview().is_some());
+        (i32::from(area.width) - 4, i32::from(area.height) - taken)
+    }
+
+    /// The first line of a level that goes up and down: where it was left,
+    /// moved only as much as the selected agent needs to be on screen.
+    pub(crate) fn settle_top(&self, level: Level, width: i32, height: i32) -> i32 {
+        let plan = layout::plan(self, level, width);
+        let most = (plan.height - height).max(0);
+        let top = self.zoom.top.clamp(0, most);
+        let Some(node) = self.selected.as_deref().and_then(|id| plan.find(id)) else {
+            return top;
+        };
+        let (start, end) = (node.y, node.end());
+        let settled = if end - start > height {
+            // Too tall: anywhere inside it.
+            if end <= top || start >= top + height {
+                start
+            } else {
+                top
+            }
+        } else if start < top {
+            start
+        } else {
+            top.max(end - height)
+        };
+        settled.clamp(0, most)
     }
 
     /// What the Tree is drawn as now.
@@ -83,13 +108,31 @@ impl App {
         let fits = match detailed {
             _ if area.width == 0 => true,
             Level::Outline => tree::rows(self).len() <= usize::from(area.height.saturating_sub(2)),
-            _ => cards::width(self) <= i32::from(area.width) - 4,
+            _ => layout::cards_width(self) <= i32::from(area.width) - 4,
         };
         match self.kept.detail {
             Some(Detail::Overview) => Level::Overview,
             None if !fits => Level::Overview,
             _ => detailed,
         }
+    }
+
+    /// Why volee shows the overview by itself, and the key that shows more;
+    /// nothing once the person chose a level.
+    pub(crate) fn why_overview(&self) -> Option<String> {
+        if self.kept.detail.is_some() || self.level() != Level::Overview {
+            return None;
+        }
+        let agents = match crate::rows::tree(self).len() {
+            1 => "1 agent".to_owned(),
+            count => format!("{count} agents"),
+        };
+        // `level` gives up the cards for the width, the list for the height.
+        Some(if self.zoom.area.width < CARDS {
+            format!("{agents}, too tall with details here: + shows them")
+        } else {
+            format!("{agents}, too wide as cards here: + shows the cards")
+        })
     }
 
     /// `+` and `-`: whether there is more, or less, to show.
@@ -185,36 +228,36 @@ impl App {
         }
     }
 
-    /// A line down or up in a zoom: through what does not fit of the selected
-    /// agent, then to the next one.
-    pub(crate) fn zoom_step(&mut self, down: bool) {
-        let (width, height) = self.zoom_room();
-        let blocks = zoom::places(self, width);
-        let Some(at) = blocks
-            .iter()
-            .position(|(id, _)| Some(id) == self.selected.as_ref())
-        else {
+    /// An arrow in the overview or a zoom, or the wheel: through what does not
+    /// fit of the selected agent, then to the one that is there on screen.
+    pub(crate) fn walk(&mut self, way: Way) {
+        let level = self.level();
+        let (width, height) = self.room();
+        let top = self.settle_top(level, width, height);
+        let plan = layout::plan(self, level, width);
+        let Some(node) = self.selected.as_deref().and_then(|id| plan.find(id)) else {
+            self.selected = plan.nodes.first().map(|n| n.agent.session_id.clone());
             return;
         };
-        let lines = blocks[at].1.clone();
-        let top = self.zoom.top;
-        if down && lines.end > top + height {
-            self.zoom.top += 1;
-        } else if !down && lines.start < top {
-            self.zoom.top -= 1;
-        } else if let Some((id, lines)) = if down {
-            blocks.get(at + 1)
-        } else {
-            at.checked_sub(1).and_then(|at| blocks.get(at))
-        } {
-            self.selected = Some(id.clone());
-            let tall = lines.len() >= height;
-            self.zoom.top = match (down, tall) {
-                (true, true) => lines.start,
-                (true, false) => top.max(lines.end - height.min(lines.end)),
-                (false, true) => lines.end - height,
-                (false, false) => top.min(lines.start),
-            };
+        let (start, end) = (node.y, node.end());
+        let mut to = (top, None);
+        if way == Way::Down && end > top + height {
+            to.0 += 1;
+        } else if way == Way::Up && start < top {
+            to.0 -= 1;
+        } else if let Some(next) = plan.next(&node.agent.session_id, way) {
+            to.1 = Some(next.to_owned());
+            if let Some(next) = plan.find(next).filter(|n| n.end() - n.y > height) {
+                to.0 = if way == Way::Up {
+                    next.end() - height
+                } else {
+                    next.y
+                };
+            }
+        }
+        self.zoom.top = to.0;
+        if to.1.is_some() {
+            self.selected = to.1;
         }
     }
 }

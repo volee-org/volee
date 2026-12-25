@@ -1,5 +1,5 @@
 //! The indented list of agents: only the name moves with the depth, the
-//! columns stay. All and the overview of the Tree are this same table.
+//! columns stay.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -7,7 +7,9 @@ use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
-use super::{Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role, since};
+use super::{
+    Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role_in, since,
+};
 use crate::app::{App, Section, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
@@ -23,7 +25,6 @@ enum Column {
     Model,
     Context,
     Changes,
-    Launched,
     Where,
 }
 
@@ -38,7 +39,6 @@ impl Column {
             Self::Model => "MODEL",
             Self::Context => "CTX",
             Self::Changes => "CHANGES",
-            Self::Launched => "LAUNCHED",
             Self::Where => "WHERE",
         }
     }
@@ -48,28 +48,41 @@ impl Column {
         let text = fg(theme::TEXT);
         let status = app.status(agent);
         match self {
-            Self::Role => (role(agent).to_owned(), dim),
-            Self::State => (status.words(), fg(color(status))),
+            Self::Role => (role_in(app, agent).to_owned(), dim),
+            Self::State => {
+                let mut words = app.words(agent, status);
+                if words.width() > usize::from(width) {
+                    words = app.preparing_least(agent).unwrap_or(words);
+                }
+                (words, fg(color(status)))
+            }
             Self::Since => (since(app, agent), dim),
             Self::Repository => (place_of(agent), text),
             Self::Branch => (agent.branch.clone().unwrap_or_default(), text),
             Self::Model => (agent.model.clone().unwrap_or_default(), dim),
             Self::Context => (percent(agent), dim),
             Self::Changes => (changes_within(agent, width), text),
-            Self::Launched => launched(agent),
             Self::Where if agent.background => ("background".to_owned(), dim),
-            Self::Where => (agent.mission.clone().unwrap_or_default(), dim),
+            Self::Where => {
+                let mission = agent.mission.as_deref().or(app.left_by(agent));
+                (mission.unwrap_or_default().to_owned(), dim)
+            }
         }
     }
 }
 
-/// How many programs, commands and subagents it launched, and how many run.
-fn launched(agent: &UiAgent) -> (String, Style) {
-    let running = agent.drones.iter().filter(|d| d.ended_at.is_none()).count();
-    match (agent.drones.len(), running) {
-        (0, _) => (String::new(), fg(theme::DIM)),
-        (all, 0) => (all.to_string(), fg(theme::DIM)),
-        (all, running) => (format!("{all} · {running} run"), fg(theme::BLUE)),
+/// The width STATE needs to say its words whole, a column apart.
+fn state_width(app: &App, items: &[Item]) -> u16 {
+    let agents = items.iter().filter_map(|item| app.agent(&item.id));
+    let widest = agents.map(|agent| app.words(agent, app.status(agent)).width() + 1);
+    u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
+}
+
+/// Widens STATE to its words, with the room the others leave.
+fn widen_state(columns: &mut [(Column, u16)], needs: u16, room: u16) {
+    let free = room.saturating_sub(width(columns));
+    for state in columns.iter_mut().filter(|c| c.0 == Column::State) {
+        state.1 = needs.min(state.1 + free).max(state.1);
     }
 }
 
@@ -124,6 +137,8 @@ fn columns(app: &App, items: &[Item], room: u16) -> (u16, Vec<(Column, u16)>) {
             Column::State,
         ],
     );
+    let least = room.saturating_sub(wanted);
+    widen_state(&mut columns, state_width(app, items), least);
     (room.saturating_sub(width(&columns)).min(in_words), columns)
 }
 
@@ -144,10 +159,19 @@ fn drop_until(columns: &mut Vec<(Column, u16)>, room: u16, order: &[Column]) {
 /// The least the names take, marks included.
 const LEAST: u16 = 18;
 
+/// The words of a row that is no agent.
+fn heading(id: &str) -> &'static str {
+    if id == crate::app::CLOSED {
+        "CLOSED MISSIONS"
+    } else {
+        Section::Own.title()
+    }
+}
+
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
     let widest = items.iter().map(|item| {
-        let heading = || Section::Own.title().to_owned();
+        let heading = || heading(&item.id).to_owned();
         let name = app.agent(&item.id).map_or_else(heading, App::name);
         2 * item.depth + 4 + name.width() + fold(item).width() + 1
     });
@@ -231,7 +255,7 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
         } else {
             bold(theme::MAUVE)
         };
-        (Section::Own.title().to_owned(), style, 2)
+        (heading(&item.id).to_owned(), style, 2)
     };
     // What is hidden is said in words if they fit, and the name is cut first.
     let room = room.saturating_sub(at + 1);
@@ -350,25 +374,4 @@ pub(super) fn all(app: &mut App, buffer: &mut Buffer, area: Rect) {
             put(buffer, inside.x + 2, y, width, line, fg(theme::DIM));
         }
     }
-}
-
-/// The tree on screen, one line per agent and nothing sideways.
-pub(super) fn overview(app: &mut App, buffer: &mut Buffer, inside: Rect) {
-    let items = rows::tree(app);
-    let room = inside.width.saturating_sub(3);
-    let mut columns = vec![
-        (Column::State, 13),
-        (Column::Since, 8),
-        (Column::Changes, 15),
-        (Column::Launched, 11),
-    ];
-    let wanted = name_width(app, &items, fold_words).clamp(18, 56);
-    drop_until(&mut columns, room.saturating_sub(wanted), &[Column::Since]);
-    drop_until(
-        &mut columns,
-        room.saturating_sub(LEAST),
-        &[Column::Changes, Column::Launched, Column::State],
-    );
-    let name = room.saturating_sub(width(&columns)).min(wanted.max(32));
-    table(app, buffer, inside, &items, (name, &columns));
 }

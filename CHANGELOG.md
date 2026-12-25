@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.24.0] - 2026-12-25
+
+A mission now has one branch to read and merge, however many agents worked on it. You can write to an agent without opening its conversation, resume those that a restart cut, and have the packages installed before an agent starts. Text can be selected with the mouse. And `b` shows your agents as birds in a tree, with a short film of what they did while you were away.
+
+Upgrading:
+
+- **The database is upgraded the first time 0.24.0 opens it** (schema 11 to 13), and 0.23.1 then refuses to start on it. To be able to go back, stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the installation guide).
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **Nothing is installed in a new worktree until you agree**, project by project. In a project you never answered for, an agent starts at once, as before.
+- **A mission that is already open goes on as it began**, one branch per worker, until you close it.
+- **Some keys and gestures changed**:
+  - In the Tree, the arrows follow the drawing: `←` `→` go to the mission or the card beside, `↑` `↓` along a column.
+  - A double click copies a word and no longer opens the agent: `Enter` does. A click acts when the button is released.
+  - A confirmation (`y`, and `Enter`, `a` or `x` in the window of `A`) waits for half a second after its window opened. A list longer than its window is read to its end first: `G` goes there.
+  - New keys: `w` writes to the selected agent, `A` lists the agents to resume, `b` opens the birds. In Worktrees, `C` removes all that can go, `f` and `F` remove builds, `p` shows what prepares the project.
+
+### Added
+
+- **tui**: Read, review and merge a mission once per repository. Its workers share the branch `mission/<name>`, the finished work shows once, on the coordinator, and two workers who change the same file are told before the conflict
+- **cli**: Deliver a worker's commits into its mission with `volee deliver`, and end a worker that is done with `volee release`, only once volee proved that all it did is in the mission's branch
+- **tui**: Write to an agent, or to a mission, with `w`. A working agent reads it at its next step, a stopped one starts again, and volee says whether the message arrived, with the proof. Drafts are kept. From a shell: `volee tell`
+- **tui**: Resume the agents that a restart, a closed terminal or Claude Code itself ended, with `A` or `volee resume`: same conversation, directory and role. Nothing starts by itself, and volee asks about those you may have ended yourself
+- **tui**: Prepare each new worktree before its agent starts: volee finds the install command from the lock files, shows exactly what would run, and runs it once you agreed. It can copy local files you choose, never those of production nor keys. When a file it watches changes, the next agent waits for a new yes. Also with `volee prepare`
+- **tui**: See what is free on the disk and what each worktree weighs, and remove the builds of worktrees no agent is in (`f`, `F`). The top line warns under 20 GB (`disk.warn_below`)
+- **tui**: Select and copy text with the mouse in every panel and in an agent's screen, and open a web address with `ctrl`+click or `alt`+click
+- **tui**: Watch your agents as birds in a tree with `b`: they weave at work, sleep at rest, turn red when they wait for you, and carry each other's messages. `r` plays what happened since you were last here in half a minute
+- **tui**: Remove every worktree that can go in one yes with `C`, after volee named those that go and those that stay, each with the reason
+
+### Changed
+
+- **tui**: Keep the Tree a tree at every level: missions side by side under their lead when you zoom out, a mission and its workers on larger cards when you zoom in. The frame counts who is out of sight and who waits there, and a line says why volee chose the overview
+- **tui**: Show the worktrees at once, grouped by mission, and complete each row as it is read
+- **tui**: List what a closed mission left under `closed`, and no longer among the agents on their own
+- **daemon**: Stop listing as "to read" the work of an ended agent once its commits are in a merged pull request, even when the release moved or removed one of its files
+
+### Fixed
+
+- **tui**: Keep a word typed in the wrong place from opening a window with one letter and saying yes with the next
+- **tui**: Keep a click on the row that was under the button, even when the list moves
+- **tui**: Tell you to restart the daemon when it is the daemon that is old, not the window
+- **tui**: Say what quitting leaves undone while worktrees are being removed
+- **git**: Never follow a link out of the project when copying the files of `.worktreeinclude`
+- **mux**: Count a program that runs from a worktree as working in it, wherever it was started
+
+### Known limits
+
+- Preparing a worktree **does not run install scripts by default**, neither the project's nor its packages'. A package that needs its own (a native module) does not work until you add them with `i`. Adding them, or writing a command that runs the project's code, is to trust what your agents commit in it.
+- The list of files volee watches after your yes is **never complete**: it does not follow what a script calls in turn. ADR 0053 gives the whole list. The commands of bundler, composer and poetry are not guessed.
+- A preparation runs as you, without a sandbox. The one for uv needs a recent uv (tried with 0.10).
+- An agent that ran in a terminal tab is resumed in Claude Code's background. An agent killed with `kill -9` counts as cut, even when you did it.
+- Claude Code may hold a message for you in the agent's conversation. volee then says that nothing proves it arrived.
+- When two messages wait for the same agent, the second one says "waits" without the reason. Both arrive, in order.
+- A selection copies what is on screen: a shortened text is copied shortened, and a drag does not scroll.
+- The birds are drawn with finer pixels only in Ghostty 1.2 or later, outside a multiplexer; `x` changes that by hand.
+
 ## [0.23.1] - 2026-12-24
 
 See a whole team at once. The Tree zooms out to every agent under a lead and in to one agent with all it launched, and All shows who leads whom, with branches that fold. Work that was already released stops asking to be read.
@@ -881,6 +936,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.24.0]: https://github.com/volee-org/volee/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/volee-org/volee/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/volee-org/volee/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/volee-org/volee/compare/v0.21.0...v0.22.0

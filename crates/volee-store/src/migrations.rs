@@ -189,6 +189,46 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX hook_events_messages ON hook_events (seq)
         WHERE instr(payload, 'SendMessage') OR instr(payload, 'cross-session-message');
     ",
+    // 12: the messages written in volee for an agent (ADR 0051).
+    "
+    CREATE TABLE letters (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        key         TEXT    NOT NULL UNIQUE,
+        session_id  TEXT    NOT NULL,
+        name        TEXT    NOT NULL,
+        sender      TEXT,
+        sender_name TEXT,
+        text        TEXT    NOT NULL,
+        nonce       TEXT    NOT NULL,
+        state       TEXT    NOT NULL,
+        created_at  INTEGER NOT NULL,
+        sent_at     INTEGER,
+        settled_at  INTEGER,
+        via         TEXT,
+        why         TEXT
+    );
+    CREATE INDEX letters_state ON letters (state);
+    CREATE INDEX letters_session ON letters (session_id, id);
+    ",
+    // 13: what prepares the worktrees of a project, as the person agreed, and
+    // what became of each preparation (ADR 0053).
+    "
+    CREATE TABLE prepare_choices (
+        repo TEXT    PRIMARY KEY,
+        body TEXT    NOT NULL,
+        at   INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE preparations (
+        launch TEXT    PRIMARY KEY,
+        body   TEXT    NOT NULL,
+        at     INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE prepared_folders (
+        folder   TEXT    PRIMARY KEY,
+        identity TEXT    NOT NULL,
+        at       INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build understands.

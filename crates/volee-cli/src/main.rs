@@ -102,6 +102,23 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Move the branch of your mission to your last commit. For a worker that
+    /// has a worktree beside the mission's, typed from its own session: nobody
+    /// else delivers, and never into another branch. Refused, with what to
+    /// do, when somebody delivered before you or is changing the same file.
+    Deliver,
+    /// Say that a worker of a mission is done: its session ends and its own
+    /// worktree goes, with the branch volee made for it. Only when everything
+    /// it did is in the branch of the mission, it rests, it asks nothing and
+    /// nobody looks at it; else nothing is ended, and the reason is said. Its
+    /// coordinator, the lead above it or you.
+    Release {
+        /// The worker: its name, or the start of its session id.
+        worker: String,
+        /// Only say whether it could be, and what would go.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Answer the question an agent asked with its question tool, held in
     /// volee, as in the interface. An agent is refused, unless it is the lead
     /// above the one that asks and you let it (`lead = { answers = true }` in
@@ -116,6 +133,53 @@ enum Command {
         /// choice.
         #[arg(required = true)]
         answers: Vec<String>,
+    },
+    /// Write to an agent, or to a mission (its coordinator), without opening
+    /// its conversation, and say how far the message got. Nothing is typed in
+    /// its terminal: a draft of yours stays there. An agent that works reads
+    /// it at its next step, one that asks something once it is answered, and a
+    /// stopped one is started again with it. An agent that calls this writes
+    /// in its own name, and only to the agents under it.
+    Tell {
+        /// The agent: its name, or the start of its session id. A mission:
+        /// its name, or `mission:<name>`.
+        #[arg(required_unless_present_any = ["list", "take_back"])]
+        to: Option<String>,
+        /// The message; `-` reads it on the standard input.
+        #[arg(required_unless_present_any = ["list", "take_back"])]
+        message: Vec<String>,
+        /// How many seconds to wait for the proof that it arrived.
+        #[arg(long, default_value_t = 20)]
+        wait: u64,
+        /// List the last messages, and where each one is.
+        #[arg(long, conflicts_with_all = ["to", "take_back"])]
+        list: bool,
+        /// With --list: print JSON.
+        #[arg(long, requires = "list")]
+        json: bool,
+        /// Take back the message with this number, while volee still holds it.
+        #[arg(long, value_name = "NUMBER", conflicts_with = "to")]
+        take_back: Option<i64>,
+    },
+    /// Resume the agents a restart of the machine or a cut ended, each on its
+    /// own conversation, in its directory. Nothing resumes by itself: without
+    /// an agent, this lists them and says why each one ended. An agent you
+    /// ended, one of a closed mission and finished work that landed are not
+    /// there. Only you can call it, not an agent.
+    Resume {
+        /// The agent: its name, or the start of its session id.
+        #[arg(conflicts_with = "all")]
+        agent: Option<String>,
+        /// Resume all those that were cut for sure; it says how many, and
+        /// asks.
+        #[arg(long)]
+        all: bool,
+        /// With --all: do not ask.
+        #[arg(long, requires = "all")]
+        yes: bool,
+        /// Without an agent: print JSON.
+        #[arg(long, conflicts_with_all = ["all", "agent"])]
+        json: bool,
     },
     /// List the agents of the interface, the ones that need you first.
     Ls {
@@ -196,6 +260,14 @@ enum Command {
     /// this runs in, else in Claude Code's background.
     #[command(subcommand)]
     Launch(LaunchCommand),
+    /// What prepares each new worktree of a project before its agent: see it,
+    /// agree to it, and say what to do when it failed.
+    #[command(subcommand)]
+    Prepare(cmd::prepare::PrepareCommand),
+    /// Waits for the worktree of a launch, then starts its agent; volee starts
+    /// this itself.
+    #[command(hide = true)]
+    LaunchPrepared { launch: String },
     /// List the themes of the terminal interface, or choose one.
     #[command(subcommand)]
     Theme(ThemeCommand),
@@ -625,6 +697,8 @@ fn main() -> ExitCode {
         } => report(cmd::events::run(session, limit, json)),
         Command::Launch(command) => cmd::launch::run(command.into()),
         Command::Propose { command } => cmd::launch::propose(&command),
+        Command::Prepare(command) => report(cmd::prepare::run(command)),
+        Command::LaunchPrepared { launch } => report(cmd::prepare::wait(&launch)),
         Command::Theme(ThemeCommand::Ls) => report(cmd::theme::list()),
         Command::Theme(ThemeCommand::Set { name }) => report(cmd::theme::set(&name)),
         Command::Sound(SoundCommand::Status) => report(cmd::sound::status()),
@@ -674,11 +748,29 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::Release { worker, dry_run } => cmd::lead_acts::release(worker, dry_run).await,
+            Command::Deliver => cmd::lead_acts::deliver().await,
             Command::Answer {
                 agent,
                 question,
                 answers,
             } => cmd::answer::run(agent, question, answers).await,
+            Command::Tell {
+                list: true, json, ..
+            } => cmd::tell::list(json).await,
+            Command::Tell {
+                take_back: Some(id),
+                ..
+            } => cmd::tell::take_back(id).await,
+            Command::Tell {
+                to, message, wait, ..
+            } => cmd::tell::send(to.unwrap_or_default(), message, wait).await,
+            Command::Resume {
+                agent,
+                all,
+                yes,
+                json,
+            } => cmd::resume::run(agent, all, yes, json).await,
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {
@@ -723,6 +815,8 @@ fn async_main(command: Command) -> ExitCode {
             | Command::Doctor { .. }
             | Command::Launch(_)
             | Command::Propose { .. }
+            | Command::Prepare(_)
+            | Command::LaunchPrepared { .. }
             | Command::Theme(_)
             | Command::Sound(_)
             | Command::Events { .. } => {

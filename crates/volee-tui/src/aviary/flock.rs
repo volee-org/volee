@@ -1,0 +1,268 @@
+//! From a snapshot to the flock: who sits where, in which feathers.
+
+use std::collections::BTreeMap;
+
+use volee_proto::ui::{Place, UiAgent};
+
+use crate::app::{App, Status};
+use crate::birds::{Flock, Member, Mission, State, Worker};
+
+/// How many agents outside a mission share a branch.
+const TOGETHER: usize = 5;
+
+/// The place of each agent among its own, kept for as long as it is there: a
+/// bird does not change its feathers because another one came or left.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Slots(BTreeMap<String, Vec<Option<String>>>);
+
+impl Slots {
+    /// The place of each of `ids` in `group`; one that left frees its own.
+    fn of(&mut self, group: &str, ids: &[&str]) -> Vec<usize> {
+        let taken = self.0.entry(group.to_owned()).or_default();
+        for slot in taken.iter_mut() {
+            if slot.as_deref().is_some_and(|id| !ids.contains(&id)) {
+                *slot = None;
+            }
+        }
+        ids.iter()
+            .map(|id| {
+                let mine = |slot: &Option<String>| slot.as_deref() == Some(id);
+                if let Some(at) = taken.iter().position(mine) {
+                    return at;
+                }
+                let at = taken
+                    .iter()
+                    .position(Option::is_none)
+                    .unwrap_or(taken.len());
+                if at == taken.len() {
+                    taken.push(None);
+                }
+                taken[at] = Some((*id).to_owned());
+                at
+            })
+            .collect()
+    }
+}
+
+/// Somebody with a bird, before it has a place.
+#[derive(Clone, Debug)]
+pub(super) struct Perched {
+    pub(super) member: Member,
+    pub(super) place: Place,
+    /// The session above it.
+    pub(super) parent: Option<String>,
+    pub(super) mission: Option<String>,
+    pub(super) launched: Vec<Member>,
+}
+
+/// The branch an agent sits on.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Branch {
+    /// Under this coordinator.
+    Led(String),
+    /// Of this mission, whose coordinator is not there.
+    Left(String),
+    /// Outside a mission.
+    Own,
+}
+
+fn branch_of(birds: &BTreeMap<&str, &Perched>, bird: &Perched) -> Branch {
+    let mut above = bird;
+    // A loop in the records cannot hang the interface.
+    for _ in 0..8 {
+        let Some(parent) = above.parent.as_deref().and_then(|id| birds.get(id)) else {
+            break;
+        };
+        if parent.place == Place::Mission {
+            return Branch::Led(parent.member.id.clone());
+        }
+        above = parent;
+    }
+    match &bird.mission {
+        Some(mission) => Branch::Left(mission.clone()),
+        None => Branch::Own,
+    }
+}
+
+impl App {
+    /// Whether the agent has a bird: it is there, or it left something to read.
+    pub(crate) fn perches(&self, agent: &UiAgent) -> bool {
+        self.own_status(agent) != Status::Gone
+    }
+
+    fn bird_state(&self, agent: &UiAgent) -> State {
+        match self.own_status(agent) {
+            Status::Permission | Status::Question | Status::Waiting => State::Waiting,
+            Status::Failed => State::Blocked,
+            Status::Finished => State::Finished,
+            Status::Merged => State::Published,
+            Status::Working => State::Working,
+            // Nothing was said of it yet: it is not said to sleep.
+            _ if agent.state.is_none() => State::Awake,
+            _ => State::Resting,
+        }
+    }
+
+    fn perched(&self, agent: &UiAgent) -> Perched {
+        Perched {
+            member: Member {
+                id: agent.session_id.clone(),
+                name: Self::name(agent),
+                state: self.bird_state(agent),
+                commits: agent.changes.map_or(0, |c| c.ahead),
+            },
+            place: agent.place,
+            parent: agent.parent.clone(),
+            mission: agent.mission.clone(),
+            launched: self.chicks(agent),
+        }
+    }
+
+    fn chicks(&self, agent: &UiAgent) -> Vec<Member> {
+        crate::tree::drones(self, agent)
+            .into_iter()
+            .map(|i| &agent.drones[i])
+            .map(|drone| {
+                let running = drone.ended_at.is_none();
+                chick(&agent.session_id, &drone.id, &drone.kind, running)
+            })
+            .collect()
+    }
+}
+
+/// Something `session` launched.
+pub(super) fn chick(session: &str, id: &str, kind: &str, running: bool) -> Member {
+    Member {
+        id: format!("{session}/{id}"),
+        name: kind.to_owned(),
+        state: if running {
+            State::Working
+        } else {
+            State::Resting
+        },
+        commits: 0,
+    }
+}
+
+/// Everybody who has a bird now.
+pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
+    // Through a parent that is gone, a worker still finds its mission: the
+    // records say it by name.
+    let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
+    seated(agents.map(|a| app.perched(a)).collect(), slots)
+}
+
+/// The same birds, each on its branch.
+pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
+    birds.sort_by(|a, b| (&a.member.name, &a.member.id).cmp(&(&b.member.name, &b.member.id)));
+    let known: BTreeMap<&str, &Perched> = birds.iter().map(|b| (b.member.id.as_str(), b)).collect();
+    let mut leads = Vec::new();
+    let mut branches: BTreeMap<Branch, Vec<&Perched>> = BTreeMap::new();
+    for bird in &birds {
+        match bird.place {
+            Place::Lead => leads.push(bird.member.clone()),
+            Place::Mission => {
+                branches
+                    .entry(Branch::Led(bird.member.id.clone()))
+                    .or_default();
+            }
+            Place::Worker | Place::Own => {
+                branches
+                    .entry(branch_of(&known, bird))
+                    .or_default()
+                    .push(bird);
+            }
+        }
+    }
+    let led = branches.keys().filter(|b| **b != Branch::Own).count();
+    let mut seated: Vec<(String, Mission)> = Vec::new();
+    for (branch, birds) in branches {
+        let key = match &branch {
+            Branch::Led(id) | Branch::Left(id) => id.clone(),
+            Branch::Own => "\u{1}own".to_owned(),
+        };
+        let ids: Vec<&str> = birds.iter().map(|b| b.member.id.as_str()).collect();
+        let places = slots.of(&key, &ids);
+        let mut workers: Vec<Worker> = birds
+            .iter()
+            .zip(places)
+            .map(|(bird, slot)| Worker {
+                member: bird.member.clone(),
+                launched: bird.launched.clone(),
+                slot,
+            })
+            .collect();
+        workers.sort_by_key(|w| w.slot);
+        let chief = match &branch {
+            Branch::Led(id) => known.get(id.as_str()),
+            _ => None,
+        };
+        let name = match (&branch, chief) {
+            (_, Some(chief)) => chief.mission.as_ref().unwrap_or(&chief.member.name).clone(),
+            (Branch::Left(name), _) => name.clone(),
+            _ => String::new(),
+        };
+        let mission = |workers| Mission {
+            name: name.clone(),
+            coordinator: chief.map(|c| c.member.clone()),
+            launched: chief.map(|c| c.launched.clone()).unwrap_or_default(),
+            workers,
+            slot: 0,
+        };
+        if branch != Branch::Own {
+            seated.push((key, mission(workers)));
+            continue;
+        }
+        // Many sessions outside a mission would not hold on one branch. Where both
+        // sides of the trunk are free, they take both.
+        let mut groups: BTreeMap<usize, Vec<Worker>> = BTreeMap::new();
+        for worker in workers {
+            groups
+                .entry(group_of(worker.slot, led % 2 == 0))
+                .or_default()
+                .push(worker);
+        }
+        for (n, workers) in groups {
+            seated.push((format!("{key}{n}"), mission(workers)));
+        }
+    }
+    let keys: Vec<&str> = seated.iter().map(|(key, _)| key.as_str()).collect();
+    let places = slots.of("\u{1}branches", &keys);
+    let mut missions: Vec<Mission> = seated
+        .into_iter()
+        .zip(places)
+        .map(|((_, mission), slot)| Mission { slot, ..mission })
+        .collect();
+    missions.sort_by_key(|m| m.slot);
+    Flock { leads, missions }
+}
+
+/// The branch of a session outside a mission, among theirs.
+fn group_of(slot: usize, both_sides: bool) -> usize {
+    if both_sides {
+        slot / (2 * TOGETHER) * 2 + slot % 2
+    } else {
+        slot / TOGETHER
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions_on_their_own_use_both_sides_of_the_trunk_when_they_are_free() {
+        let groups = |both| -> Vec<_> { (0..12).map(|slot| group_of(slot, both)).collect() };
+        assert_eq!(groups(true), [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 2, 3]);
+        assert_eq!(groups(false), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2]);
+    }
+
+    #[test]
+    fn a_place_is_kept_until_it_is_left() {
+        let mut slots = Slots::default();
+        assert_eq!(slots.of("m", &["a", "b", "c"]), [0, 1, 2]);
+        assert_eq!(slots.of("m", &["c"]), [2]);
+        assert_eq!(slots.of("m", &["c", "d", "e", "f"]), [2, 0, 1, 3]);
+        assert_eq!(slots.of("n", &["c"]), [0]);
+    }
+}

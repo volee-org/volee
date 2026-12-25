@@ -23,150 +23,17 @@
 //! `SIGKILL`, with its pid and start time read again right before.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use volee_mux::exec;
-use volee_mux::process::{self, Row};
-use volee_proto::act::WorktreeRow;
+use volee_mux::process;
+pub use volee_mux::programs::{
+    Program, ReadMachine, named, parse_cwds, read_machine, survivors, why_occupied,
+};
 use volee_proto::records::LAUNCH_VARIABLE;
-
-/// A running program, as `ps` and `lsof` give it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Program {
-    /// Its process id.
-    pub pid: u32,
-    /// Its parent's process id.
-    pub ppid: u32,
-    /// The program's name.
-    pub name: String,
-    /// When it started, as `ps` writes it, for people.
-    pub since: String,
-    /// When it started, the same at every reading: with its pid, what tells it
-    /// apart from another program that reuses the pid.
-    pub start: String,
-    /// Its working directory, when known.
-    pub cwd: Option<PathBuf>,
-    /// The path of its program, as `ps` gives it.
-    pub path: String,
-    /// Its command line, when it was read.
-    pub command: String,
-    /// It is proven to be the mission's, and nothing says it may be somebody
-    /// else's: closing stops it.
-    pub proven: bool,
-    /// Why it still runs, when stopping it was tried.
-    pub failed: Option<String>,
-}
-
-impl Program {
-    /// The very same process, not another that reuses its pid.
-    pub(super) fn is(&self, other: &Self) -> bool {
-        self.pid == other.pid && self.start == other.start
-    }
-
-    /// One line, for people.
-    #[must_use]
-    pub fn line(&self) -> String {
-        let cwd = self
-            .cwd
-            .as_ref()
-            .map_or_else(String::new, |c| format!(", in {}", c.display()));
-        format!(
-            "{} (pid {}, since {}{cwd})",
-            self.name, self.pid, self.since
-        )
-    }
-}
-
-fn named(row: Row) -> Option<Program> {
-    let name = Path::new(row.path.split(" -").next().unwrap_or(&row.path))
-        .file_name()?
-        .to_string_lossy()
-        .into_owned();
-    Some(Program {
-        pid: row.pid,
-        ppid: row.ppid,
-        name,
-        since: row.since,
-        start: row.start,
-        path: row.path,
-        ..Program::default()
-    })
-}
-
-/// Parses `lsof -a -d cwd -Fpn`: a `p<pid>` line, then its `n<path>` line.
-#[must_use]
-pub fn parse_cwds(text: &str) -> HashMap<u32, PathBuf> {
-    let mut found = HashMap::new();
-    let mut pid = None;
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix('p') {
-            pid = rest.parse::<u32>().ok();
-        } else if let (Some(path), Some(pid)) = (line.strip_prefix('n'), pid) {
-            found.insert(pid, PathBuf::from(path));
-        }
-    }
-    found
-}
-
-/// What the machine runs now, with working directories.
-///
-/// # Errors
-///
-/// Why it could not be read, which is not the same as nothing running.
-pub fn read_machine() -> Result<Vec<Program>, String> {
-    joined(process::list(true), cwds())
-}
-
-/// Where each program works. On Linux the system says it, and `lsof` is often
-/// missing.
-#[cfg(target_os = "linux")]
-fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
-    let entries = std::fs::read_dir("/proc").map_err(|why| format!("/proc: {why}"))?;
-    Ok(entries
-        .flatten()
-        .filter_map(|entry| {
-            let pid = entry.file_name().to_str()?.parse().ok()?;
-            Some((pid, std::fs::read_link(entry.path().join("cwd")).ok()?))
-        })
-        .collect())
-}
-
-/// Where each program works.
-#[cfg(not(target_os = "linux"))]
-fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
-    // It gives up by itself on a mount that does not answer after fifteen
-    // seconds. Its exit code only says that something was not found.
-    const LSOF: Duration = Duration::from_secs(20);
-    let mut command = Command::new("lsof");
-    command.args(["-w", "-a", "-d", "cwd", "-Fpn"]);
-    exec::answer(command, "", LSOF).map(|said| parse_cwds(&said.out))
-}
-
-/// The programs `ps` listed, each with its directory.
-fn joined(
-    rows: Option<Vec<Row>>,
-    cwds: Result<HashMap<u32, PathBuf>, String>,
-) -> Result<Vec<Program>, String> {
-    let rows = rows
-        .filter(|rows| !rows.is_empty())
-        .ok_or("ps did not say which programs run")?;
-    let mut cwds = cwds?;
-    // This very process has one: without it, the rest is not to be believed.
-    if !cwds.contains_key(&std::process::id()) {
-        return Err("the system did not say where the programs work".to_owned());
-    }
-    let mut programs: Vec<Program> = rows.into_iter().filter_map(named).collect();
-    for program in &mut programs {
-        program.cwd = cwds.remove(&program.pid);
-    }
-    Ok(programs)
-}
-
-/// How the machine is read: [`read_machine`], but in tests.
-pub type ReadMachine = fn() -> Result<Vec<Program>, String>;
 
 /// The process ids of this process and of every ancestor: the caller and what
 /// runs it are never reported.
@@ -313,16 +180,6 @@ pub fn tied(
     found
 }
 
-/// Those of `before` that still run: same pid, same start time.
-#[must_use]
-pub fn survivors(before: &[Program], now: &[Program]) -> Vec<Program> {
-    before
-        .iter()
-        .filter(|old| now.iter().any(|p| p.is(old)))
-        .cloned()
-        .collect()
-}
-
 /// Reads the machine and says which programs are tied to the mission.
 ///
 /// # Errors
@@ -350,77 +207,6 @@ pub fn collect(ties: &Ties, machine: ReadMachine) -> Result<Vec<Program>, String
     }
     let skip = own_line(&machine);
     Ok(tied(&machine, &marks, &sessions, ties, &skip))
-}
-
-/// How long after the first look a program must still be there: volee's own
-/// git, reading a worktree, works in it for an instant.
-const STILL: Duration = Duration::from_millis(300);
-
-/// The programs that work inside one of `trees`, and stay there.
-fn working_in(trees: &[&Path], machine: ReadMachine) -> Result<Vec<Program>, String> {
-    // The system gives real paths.
-    let trees: Vec<PathBuf> = trees
-        .iter()
-        .map(|tree| tree.canonicalize().unwrap_or_else(|_| tree.to_path_buf()))
-        .collect();
-    let mut found = machine()?;
-    found.retain(|program| {
-        let cwd = program.cwd.as_deref();
-        cwd.is_some_and(|cwd| trees.iter().any(|tree| cwd.starts_with(tree)))
-    });
-    if !found.is_empty() {
-        thread::sleep(STILL);
-        found = survivors(&found, &machine()?);
-    }
-    Ok(found)
-}
-
-/// Says of each worktree of `rows` that could go when a program still works in
-/// it: removing it would pull the floor from under that program. When the
-/// machine cannot be read nothing is said here: [`why_occupied`] is asked
-/// again before anything is removed.
-pub(crate) fn keep_occupied(rows: &mut [WorktreeRow], machine: ReadMachine) {
-    let mut free: Vec<&mut WorktreeRow> = rows
-        .iter_mut()
-        .filter(|row| row.kept_because.is_none())
-        .collect();
-    if free.is_empty() {
-        return;
-    }
-    let trees: Vec<&Path> = free.iter().map(|row| row.path.as_path()).collect();
-    let Ok(programs) = working_in(&trees, machine) else {
-        return;
-    };
-    for row in &mut free {
-        let real = row.path.canonicalize();
-        let real = real.as_deref().unwrap_or(&row.path);
-        row.kept_because = programs
-            .iter()
-            .find(|p| p.cwd.as_deref().is_some_and(|cwd| cwd.starts_with(real)))
-            .map(occupant);
-    }
-}
-
-/// Why the worktree at `path` must stay for a program, read right before it
-/// would go. Programs that could not be read keep it too.
-#[must_use]
-pub fn why_occupied(path: &Path, machine: ReadMachine) -> Option<String> {
-    match working_in(&[path], machine) {
-        Ok(programs) => programs.first().map(occupant),
-        Err(why) => Some(format!(
-            "volee could not read which programs run in it: {why}"
-        )),
-    }
-}
-
-fn occupant(program: &Program) -> String {
-    // The name of its program is a version number.
-    let name = if program.path.contains("/claude/versions/") {
-        "Claude Code"
-    } else {
-        &program.name
-    };
-    format!("{name} (pid {}) runs in it", program.pid)
 }
 
 /// How long a program has to quit once it was told to.

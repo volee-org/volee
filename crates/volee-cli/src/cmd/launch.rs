@@ -181,7 +181,7 @@ pub(crate) fn start_lead(
     })
 }
 
-fn running() -> Result<volee_proto::ui::Snapshot> {
+pub(super) fn running() -> Result<volee_proto::ui::Snapshot> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -308,7 +308,7 @@ fn proposal_of(words: &[String]) -> Result<volee_setup::proposal::Proposal> {
     Ok(proposal)
 }
 
-fn adapters(setup: &Setup) -> Vec<Box<dyn volee_mux::Multiplexer>> {
+pub(super) fn adapters(setup: &Setup) -> Vec<Box<dyn volee_mux::Multiplexer>> {
     let home = PathBuf::from(setup.env.get("HOME").cloned().unwrap_or_default());
     volee_mux::detect(&home, &setup.env)
 }

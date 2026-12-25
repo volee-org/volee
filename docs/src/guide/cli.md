@@ -162,6 +162,37 @@ refused, unless that agent is the lead above the one that asks and you let it
 ([`lead.answers`](configuration.md#lead)). It never answers a permission, and a
 question that waits in its own terminal is answered there.
 
+```sh
+volee tell <agent> "<message>" [--wait <seconds>]
+volee tell mission:<name> "<message>"
+volee tell --list [--json]
+volee tell --take-back <number>
+```
+
+writes to an agent, or to the coordinator of a mission, without opening its
+conversation ([what happens to it](interface.md#writing-to-an-agent)). The
+command waits up to 20 seconds and says what is known: `arrived`, with the
+proof; `waits`, with the reason; or handed over without a proof yet. Its exit
+code is not zero when the message is refused or did not arrive. `-` as the
+message reads it on the standard input. `--list` says where the last messages
+are, `--take-back` withdraws one volee still holds.
+
+Typed by an agent, the message is signed by that agent, says that you did not
+write it, and goes only to the agents under it.
+
+```sh
+volee resume [--json]
+volee resume <agent>
+volee resume --all [--yes]
+```
+
+lists the agents that a restart or a cut ended, with the reason of each, and
+starts them again where they were
+([which ones, and how](interface.md#resuming-the-agents-that-were-cut)).
+`--all` takes only those volee is sure you did not end: it names them, says how
+many, and asks (`--yes` does not ask). Its exit code is not zero when one of them
+was not resumed. Refused when an agent types it.
+
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
 
@@ -180,12 +211,57 @@ ignores), with the key to do it yourself. The Journal names the lead
 ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
 ```sh
+volee deliver
+```
+
+is typed by a worker of a mission, in its own session: it moves the branch of the
+mission, `mission/<name>`, to the worker's last commit
+([One branch for a mission](concepts.md#one-branch-for-a-mission)). Nobody else
+delivers, and never into another branch. It is refused, changes nothing and says
+what to do when something is not committed, when somebody delivered before (`git
+rebase mission/<name>`, then again), or when the worker in the mission's worktree
+is changing the same file, or has a rebase, a merge or a staged change under way.
+
+```sh
+volee release <worker> [--dry-run]
+```
+
+says that a worker of a mission is done: its session ends, and its own worktree
+goes with the branch volee made for it. Its coordinator, the lead above it or you
+can ask for it. Nothing is ended, and the reason is said, when it works, asks
+something, has commits that are not in the mission's branch, something not
+committed or a message it did not get yet, when somebody looks at it in volee or
+with `claude attach`, or when a rule of [closing a
+mission](interface.md#closing-a-mission) would keep its worktree. volee cannot see that you are
+reading a terminal it did not open. The answer, and the Journal, say how to take
+its conversation up again. A worker of a mission opened before 0.24.0 is refused:
+it leaves when the mission is closed.
+
+```sh
 volee propose -- git push -u origin my-branch
 ```
 
 types the command at the prompt of a shell in a pane beside yours and **does
 not run it**: go to the pane and press Enter. The pane does not take the
 keyboard.
+
+## Preparing a project
+
+What runs in a new worktree before its agent
+([the interface](interface.md#preparing-a-project) shows the same):
+
+| Command | Effect |
+| --- | --- |
+| `volee prepare show [repo]` | What would prepare it, and what you chose. Runs nothing. |
+| `volee prepare show --agent <name>` | The same for the worktree of an agent that waits: what changed since you agreed. |
+| `volee prepare agree [repo] [--run <command>] [--copy <file>]` | Show it, with your own commands or with local files to copy, and the command that agrees to exactly that (it ends in `--shown <code>`). |
+| `volee prepare agree --run "bun install --frozen-lockfile"` | With the install scripts, which the commands volee finds do not run. `show` gives the exact words. |
+| `volee prepare agree --agent <name>` | The same for what changed for an agent that waits. |
+| `volee prepare never [repo]` | Never prepare it |
+| `volee prepare retry <name>`, `skip <name>` | An agent that did not start: try again, or start it without |
+| `volee prepare stop <name>`, `give-up <name>` | Stop a preparation, or give the agent up |
+
+`agree` and `never` are refused to an agent: only you answer for a project.
 
 ## Sound
 

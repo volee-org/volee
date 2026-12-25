@@ -17,12 +17,12 @@ expression: "text(&cells(&mut app, 80, 24))"
 ┃      │  ├─ ┃   Gruvbox Dark                                     ┃  ● 30 min  ┃
 ┃      │  ╰─ ┃   Gruvbox Light                                    ┃  ✓ 3 min   ┃
 ┃      ├─ ● d┃   Nord                                             ┃d      38%  ┃
-┗━ + zoom · -┃   Dracula                                          ┃ · . show ━━┛
+┗━ + zoom · -┃   Dracula                                          ┃n · . show ━┛
 ╭─ ▸ worker ·┃                                                    ┃─── 12 min ─╮
 │ Bash  pytes┃ b  background: the terminal's · b if the text is   ┃            │
 │       Run t┃ hard to read                                       ┃            │
 │ y allow onc┃ ↑↓ look   ↵ keep   esc back                        ┃            │
 │ shop-api · ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                         ↵ keep   esc back

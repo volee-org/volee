@@ -3,8 +3,11 @@
 //! the journal, tidy a worktree. State and keys only, no IO: what has to
 //! happen outside is an [`crate::app::Effect`].
 
+mod again;
+pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+pub(crate) mod trees;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -16,9 +19,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use volee_proto::act::{
     Acted, Decision, EditorParams, JournalLine, ReviewView, Settings, WorkView, WorktreeList,
-    WorktreeRow,
 };
+use volee_proto::letters::LetterSent;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
+
+pub(crate) use again::Named;
 
 use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
 use crate::can::Do;
@@ -57,14 +62,28 @@ pub enum Call {
     Journal,
     /// The last messages between agents.
     Between(u32),
+    /// One message between agents, by its id.
+    Message(String),
+    /// What happened since a moment, for the film of the birds.
+    Film(i64),
     /// The worktrees.
     Worktrees,
     /// Remove a delivered worktree.
-    Tidy(PathBuf, PathBuf),
+    Tidy(PathBuf, PathBuf, bool),
+    /// What the worktrees weigh, until they are all weighed.
+    Disk,
+    /// Removes these builds, one worktree after the other.
+    Clean(volee_proto::disk::CleanParams),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// Write to a session: the words, and the key of this message.
+    Write(String, String, String),
+    /// Leave a session ended: it is no longer proposed.
+    LeaveEnded(String),
+    /// Take back a message volee holds: the session, its number, its words.
+    TakeBack(String, i64, String),
     /// The projects, ignored and with sessions.
     Projects,
     /// Ignore the project of a directory.
@@ -102,6 +121,12 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// What came of preparing a worktree, or of reading what prepares it.
+    Prepare(Result<crate::prepare::Said, String>),
+    /// Whether volee holds a message: the session, its key, the answer.
+    Letter(String, String, Result<LetterSent, String>),
+    /// A message was taken back, or not: the session, its words.
+    LetterBack(String, String, Acted),
     /// Finished work.
     Work(Box<WorkView>),
     /// The read `m` asked for, which the merge confirmation is built from.
@@ -112,8 +137,14 @@ pub enum Reply {
     Journal(Vec<JournalLine>),
     /// The messages between agents, or why there are none.
     Between(Result<crate::talk::Page, String>),
+    /// The message of this id, alone on its page, or why it is not read.
+    Message(String, Result<crate::talk::Page, String>),
+    /// The film of the birds, or why there is none.
+    Film(Result<crate::aviary::Reel, String>),
     /// The worktrees.
     Worktrees(WorktreeList),
+    /// What the worktrees weigh, as far as it is known.
+    Disk(volee_proto::disk::DiskView),
     /// The projects.
     Projects(volee_proto::act::ProjectList),
     /// Editors and diff tool.
@@ -177,12 +208,28 @@ pub(crate) enum Mode {
     },
     /// The text of a fix request.
     Fix { session: String, text: String },
+    /// A message to an agent; its text is the draft of the session. `back` is
+    /// what was open.
+    Write { session: String, back: Box<Mode> },
+    /// What prepares a worktree, or the agent that waits for it.
+    Prepare(crate::prepare::Window),
     /// `y` removes the worktree.
     Tidy {
         repo: PathBuf,
         path: PathBuf,
         branch: String,
+        /// Why its work landed, when volee did not note that it made it.
+        agreed: Option<String>,
     },
+    /// `y` removes these worktrees; the others stay, with the reason.
+    TidyAll {
+        go: Vec<trees::Going>,
+        stay: Vec<(String, String)>,
+    },
+    /// The agents that can be resumed; `ask` are those a yes resumes.
+    Again { on: Option<String>, ask: Vec<Named> },
+    /// `y` removes the builds of these worktrees.
+    Clean(Vec<builds::Heavy>),
     /// `y` ignores the project; `back` returns to the projects window.
     Ignore {
         path: PathBuf,
@@ -284,12 +331,28 @@ pub struct Act {
     pub(crate) projects: volee_proto::act::ProjectList,
     /// The row of the projects window.
     pub(crate) project_row: usize,
+    /// The row of the window of `A`, for when the one it is on leaves.
+    pub(crate) again_row: usize,
     /// The worktrees are being read; `again` when what they depend on moved
     /// since that read was asked.
     reading: bool,
     again: bool,
+    /// The groups of worktrees the person folded or unfolded.
+    pub(crate) folds: BTreeMap<trees::Group, bool>,
+    /// The worktrees `C` removes, until the last one is judged.
+    pub(crate) tidying: Option<trees::Tidying>,
+    /// The builds `f` or `F` removes, one after the other.
+    pub(crate) cleaning: Option<builds::Cleaning>,
+    /// The person was told what quitting now leaves undone.
+    pub(crate) leaving: bool,
+    /// What is free and what the worktrees weigh.
+    pub(crate) disk: volee_proto::disk::DiskView,
+    /// It is being asked.
+    pub(crate) weighing: bool,
     /// The worktree being removed, until the daemon answers.
     pub(crate) removing: Option<PathBuf>,
+    /// Agents are being resumed.
+    pub(crate) resuming: bool,
     /// A worktree removed while a read was on its way, which may still list it.
     removed: Option<PathBuf>,
     /// The line of Messages the selection was on, and its place.
@@ -436,7 +499,7 @@ impl App {
         matches!(&self.act.armed, Some((armed, since)) if armed == id && self.now - since >= GUARD_MS)
     }
 
-    fn told(&mut self, title: &str, line: &str) {
+    pub(crate) fn told(&mut self, title: &str, line: &str) {
         self.hear(Report {
             title: title.to_owned(),
             lines: vec![line.to_owned()],
@@ -519,6 +582,9 @@ impl App {
             self.open_card(&id);
             return Some(None);
         }
+        if self.open_preparation(&selected) {
+            return Some(None);
+        }
         let agent = self.agent(&selected)?;
         if self.status(agent) != Status::Finished {
             return None;
@@ -528,6 +594,9 @@ impl App {
 
     /// Opens the held request `id`, whole.
     pub(crate) fn open_card(&mut self, id: &str) {
+        if self.open_prepare_card(id) {
+            return;
+        }
         let cards = &self.snapshot.decisions;
         let Some(kind) = cards.iter().find(|c| c.id == id).map(|c| c.kind) else {
             return;
@@ -695,10 +764,17 @@ impl App {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
         let text_mode = matches!(
             self.act.mode,
-            Mode::Reason { .. } | Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Gone { .. }
+            Mode::Reason { .. }
+                | Mode::Fix { .. }
+                | Mode::Write { .. }
+                | Mode::CloseMission { .. }
+                | Mode::Gone { .. }
         );
         if !typing && !text_mode {
             return None;
+        }
+        if let Some(done) = self.write_key(key) {
+            return Some(done);
         }
         let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
         match key.code {
@@ -730,6 +806,11 @@ impl App {
             | Mode::Fix { text, .. }
             | Mode::CloseMission { text, .. }
             | Mode::Gone { text, .. } => Some(text),
+            Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
+            Mode::Prepare(window) => match window {
+                crate::prepare::Window::Project(p) if p.typing => Some(&mut p.commands),
+                _ => None,
+            },
             _ => self.act.form.as_mut().and_then(|f| f.typing.as_mut()),
         }
     }
@@ -753,6 +834,7 @@ impl App {
         match self.act.mode.clone() {
             Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
+            Mode::Write { back, .. } => self.act.mode = *back,
             Mode::CloseMission { .. } => self.close(),
             // An `esc` meant for what was there does not throw the text away.
             Mode::Gone { since, back, .. } if self.now - since >= GUARD_MS => match back {
@@ -796,6 +878,7 @@ impl App {
                 self.sent("fix request", &text, &text);
                 Some(Effect::Call(Call::Fix(session, text)))
             }
+            Mode::Write { session, back } => self.send_letter(session, *back),
             Mode::CloseMission { name, text, plan } => {
                 // Not before the machine was looked at: the window says what
                 // closing does, and the person confirms that.
@@ -882,15 +965,14 @@ impl App {
         self.played(effect)
     }
 
-    /// The row of a list view under the cursor.
-    pub(crate) fn worktree(&self) -> Option<&WorktreeRow> {
-        self.act.worktrees.rows.get(self.act.cursor)
-    }
-
     fn worktree_key(&mut self, c: char) -> Option<Effect> {
         let what = match c {
             'd' => Do::RowDiff,
             'c' => Do::RowRemove,
+            'C' => Do::RowsRemove,
+            'p' => Do::RowPrepare,
+            'f' => Do::RowClean,
+            'F' => Do::RowsClean,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -903,23 +985,34 @@ impl App {
                 .then(|| self.read_worktrees())
                 .flatten();
         }
+        if c == 'C' {
+            self.ask_tidy_all();
+            return None;
+        }
+        if c == 'F' {
+            self.ask_clean(None);
+            return None;
+        }
         let row = self.worktree()?.clone();
         match c {
+            'f' => {
+                self.ask_clean(Some(&row.path));
+                None
+            }
             'd' => Some(Effect::Open(Open::Diff {
-                name: row.branch.clone().unwrap_or_else(|| {
-                    let folder = row.path.file_name().unwrap_or_default();
-                    folder.to_string_lossy().into_owned()
-                }),
+                name: trees::name_of(&row),
                 dir: row.path,
                 base: row.base?,
                 branch: None,
             })),
+            'p' => Some(self.open_project(row.repo, None)),
             'e' | 'E' => self.edit(None, Some(row.path), None, 1),
             'c' => {
                 self.act.mode = Mode::Tidy {
                     repo: row.repo,
                     path: row.path,
                     branch: row.branch.unwrap_or_default(),
+                    agreed: row.if_agreed,
                 };
                 None
             }
@@ -931,8 +1024,9 @@ impl App {
     /// the closed one that left it.
     pub(crate) fn selected_mission(&self) -> Option<&str> {
         let agent = self.selected_agent()?;
-        if let Some(left_by) = agent.left_by.as_deref()
+        if let Some(left_by) = self.left_by(agent)
             && volee_proto::mission::resumed(&self.snapshot, left_by)
+            && !volee_proto::mission::parts(&self.snapshot, left_by).is_empty()
         {
             return Some(left_by);
         }
@@ -1206,9 +1300,14 @@ impl App {
             'm' => Do::Merge,
             'e' | 'E' => Do::Edit,
             'R' => Do::Risk,
+            'w' => Do::Write,
             _ => return None,
         };
         Some(match self.can_press(what) {
+            Ok(()) if what == Do::Write => {
+                self.open_write();
+                None
+            }
             Ok(()) => self.work_key(c),
             Err(why) => {
                 self.say(why);
@@ -1222,7 +1321,7 @@ impl App {
     // One key per line, read from top to bottom.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        if let Some(done) = self.text_key(key) {
+        if let Some(done) = self.text_key(key).or_else(|| self.prepare_key(key)) {
             return Some(done);
         }
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
@@ -1233,7 +1332,12 @@ impl App {
         let code = key.code;
         let confirming = matches!(
             self.act.mode,
-            Mode::Merge { .. } | Mode::Tidy { .. } | Mode::Ignore { .. } | Mode::End { .. }
+            Mode::Merge { .. }
+                | Mode::Tidy { .. }
+                | Mode::TidyAll { .. }
+                | Mode::Clean(_)
+                | Mode::Ignore { .. }
+                | Mode::End { .. }
         );
         if offline && confirming && code == KeyCode::Char('y') {
             self.say(crate::can::UNREACHABLE.to_owned());
@@ -1252,13 +1356,48 @@ impl App {
                 }
                 return Some(None);
             }
-            Mode::Tidy { repo, path, .. } => {
+            Mode::Again { on, ask } => return Some(self.again_key(code, on, ask)),
+            Mode::TidyAll { go, .. } => {
+                match code {
+                    KeyCode::Char('y') if !offline => {
+                        self.act.mode = Mode::None;
+                        return Some(self.tidy_all(go));
+                    }
+                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.act.scroll = self.act.scroll.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.act.scroll = self.act.scroll.saturating_add(1);
+                    }
+                    KeyCode::Char('g') => self.act.scroll = 0,
+                    KeyCode::Char('G') => self.act.scroll = u16::MAX,
+                    _ => {}
+                }
+                return Some(None);
+            }
+            Mode::Clean(these) => {
+                match code {
+                    KeyCode::Char('y') if !offline => {
+                        self.act.mode = Mode::None;
+                        return Some(self.clean_all(these));
+                    }
+                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    code => {
+                        self.scrolled(code);
+                    }
+                }
+                return Some(None);
+            }
+            Mode::Tidy {
+                repo, path, agreed, ..
+            } => {
                 // The cursor stays on its row: only the window closes.
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::None;
                     self.act.busy = Some("working… removing the worktree");
                     self.act.removing = Some(path.clone());
-                    return Some(Some(Effect::Call(Call::Tidy(repo, path))));
+                    return Some(Some(Effect::Call(Call::Tidy(repo, path, agreed.is_some()))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
                     self.act.mode = Mode::None;
@@ -1445,6 +1584,8 @@ impl App {
             Mode::None
             | Mode::Reason { .. }
             | Mode::Fix { .. }
+            | Mode::Write { .. }
+            | Mode::Prepare(_)
             | Mode::CloseMission { .. }
             | Mode::Gone { .. } => {}
         }
@@ -1478,7 +1619,7 @@ impl App {
         if self.on_a_list() {
             let rows = match self.view {
                 View::Journal => self.act.journal.len(),
-                _ => self.act.worktrees.rows.len(),
+                _ => self.tree_stops().len(),
             };
             let last = rows.saturating_sub(1);
             let moved = match code {
@@ -1492,10 +1633,16 @@ impl App {
                 self.act.cursor = cursor.min(last);
                 return Some(None);
             }
-            if self.view == View::Worktrees
-                && let KeyCode::Char(c @ ('d' | 'c' | 'e' | 'E')) = code
-            {
-                return Some(self.worktree_key(c));
+            if self.view == View::Worktrees {
+                match code {
+                    KeyCode::Char(c @ ('d' | 'c' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
+                        return Some(self.worktree_key(c));
+                    }
+                    KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
+                    KeyCode::Right | KeyCode::Char('l') | KeyCode::Enter => self.fold_trees(false),
+                    _ => return self.other_key(code, offline),
+                }
+                return Some(None);
             }
         }
         self.other_key(code, offline)
@@ -1584,18 +1731,38 @@ impl App {
         refused: Option<String>,
     ) -> Option<Effect> {
         self.act.busy = None;
+        if title == "resume" {
+            self.act.resuming = false;
+        }
         if title == "tidy"
             && let Some(path) = self.act.removing.take()
             && acted.ok
         {
             // It leaves now, not when the list is next read.
+            let place = self.tree_place();
             self.act.worktrees.rows.retain(|row| row.path != path);
-            let bottom = self.act.worktrees.rows.len().saturating_sub(1);
             if self.view == View::Worktrees {
-                self.act.cursor = self.act.cursor.min(bottom);
+                self.back_to_place(place);
             }
             if self.act.reading {
                 self.act.removed = Some(path);
+            }
+        }
+        let mut acted = acted.clone();
+        if title == "tidy" && self.act.tidying.is_some() {
+            if let Some(next) = self.tidied_one(&acted) {
+                return Some(next);
+            }
+            if let Some(all) = self.tidied_all() {
+                acted = all;
+            }
+        }
+        if title == "free room" && self.act.cleaning.is_some() {
+            if let Some(next) = self.cleaned_one(&acted) {
+                return Some(next);
+            }
+            if let Some(all) = self.cleaned_all() {
+                acted = all;
             }
         }
         if !acted.ok || !acted.message.is_empty() {
@@ -1619,6 +1786,9 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Prepare(said) => self.prepare_said(said),
+            Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
+            Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {
                 title,
                 about,
@@ -1655,6 +1825,8 @@ impl App {
                 }
             }
             Reply::Between(read) => self.talked(read),
+            Reply::Message(id, read) => self.message_read(&id, read),
+            Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
                 if self.view == View::Journal {
@@ -1665,24 +1837,31 @@ impl App {
                 }
             }
             Reply::Worktrees(mut list) => {
-                self.act.reading = false;
-                if let Some(path) = self.act.removed.take() {
-                    list.rows.retain(|row| row.path != path);
+                self.act.reading = list.reading;
+                if let Some(path) = &self.act.removed {
+                    list.rows.retain(|row| &row.path != path);
                 }
-                let on = self.worktree().map(|row| row.path.clone());
+                if !list.reading {
+                    self.act.removed = None;
+                }
+                let place = self.tree_place();
+                let list_reads = list.reading;
                 self.act.worktrees = list;
-                self.act.worktrees_read = true;
+                self.act.worktrees_read |= !list_reads;
                 if self.view == View::Worktrees {
-                    // The same worktree, else the line that took its place.
-                    let rows = &self.act.worktrees.rows;
-                    self.act.cursor = rows
-                        .iter()
-                        .position(|row| Some(&row.path) == on.as_ref())
-                        .unwrap_or_else(|| self.act.cursor.min(rows.len().saturating_sub(1)));
+                    self.back_to_place(place);
+                }
+                if list_reads {
+                    return None;
                 }
                 if std::mem::take(&mut self.act.again) && self.view == View::Worktrees {
                     return self.read_worktrees();
                 }
+                return self.weigh();
+            }
+            Reply::Disk(view) => {
+                self.act.weighing = view.weighing;
+                self.act.disk = view;
             }
             Reply::Projects(list) => {
                 self.act.project_row = self
@@ -1696,7 +1875,15 @@ impl App {
                 self.act.busy = None;
                 self.act.removing = None;
                 self.act.reading = false;
+                self.act.weighing = false;
                 self.act.again = false;
+                // What was removed before that is said too.
+                let mut why = why.clone();
+                for done in [self.tidied_all(), self.cleaned_all()] {
+                    if let Some(all) = done.filter(|all| !all.message.is_empty()) {
+                        why = format!("{why}\n{}", all.message);
+                    }
+                }
                 self.told("the daemon", &why);
             }
         }

@@ -39,6 +39,7 @@ pub(crate) async fn run() -> Result<()> {
         // `gh` is optional: without it (or signed out), pull requests are
         // not looked up and `volee daemon status` says why.
         forge: Some(Arc::new(GhCli::new())),
+        programs: volee_mux::programs::read_machine,
         settings: settings(&paths),
         ui: ui_files(&paths),
         notifier: settings(&paths)

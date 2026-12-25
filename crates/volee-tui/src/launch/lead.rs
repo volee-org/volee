@@ -128,7 +128,8 @@ pub(super) fn brief(lead: &Lead) -> String {
          first: for example \"Tidy the safe ones now\", \"Show me each\", \"Leave it as it is\". \
          Your first turn ENDS with that question, asked with `ask_human` (or the AskUserQuestion \
          tool), never with a sentence: the list goes in the question, and a proposal or a \
-         question written in prose as your last message is a mistake. For every session you could place, say the role you would give it and why, in a few \
+         question written in prose as your last message is a mistake. Make no page, document or \
+         artifact of it, and publish nothing: what you found is the person's. For every session you could place, say the role you would give it and why, in a few \
          words, then link it once the person has said yes. A worktree whose work \
          landed goes with `{volee} tidy <worktree>`, once the person has said yes to it. Any \
          other removal is never done by you: propose it (`{volee} propose -- git worktree remove \

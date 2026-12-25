@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 use volee_core::delivery::{PrState, PullRequest};
@@ -13,14 +13,14 @@ use volee_proto::act::{
     Acted, AgentRef, AnswerParams, BranchFate, ChangedFile, DecideParams, Decision, EditorInfo,
     EditorParams, EditorRun, Extended, Finding, FixParams, IdParams, JournalLine, JournalPage,
     JournalParams, MergeParams, ReviewView, Risk, RiskParams, RunIn, Settings, Tidied,
-    TidyWorktree, WorkView, WorktreeList, WorktreeRow, short_id,
+    TidyWorktree, WorkView, WorktreeRow, short_id,
 };
 use volee_proto::methods::AgentCard;
 use volee_proto::mission::display_name;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_store::{JournalEntry, NewJournalEntry};
 
-use crate::actions::{Actions, By, Made};
+use crate::actions::{Actions, By, Made, MissionWorker};
 use crate::delegation::{self, Caller};
 use crate::error::DaemonError;
 use crate::questions::CARD_PREFIX;
@@ -29,7 +29,7 @@ use crate::server::Shared;
 use crate::services::Services;
 use crate::support::blocking;
 
-fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
+pub(crate) fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
     shared.services.get().cloned().ok_or_else(|| {
         DaemonError::Unavailable(format!(
             "this needs the hook server and Claude Code, see `{} daemon status`",
@@ -38,7 +38,7 @@ fn services(shared: &Arc<Shared>) -> Result<Services, DaemonError> {
     })
 }
 
-fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
+pub(crate) fn actions(shared: &Arc<Shared>) -> Result<Arc<Actions>, DaemonError> {
     services(shared)?.actions.ok_or_else(|| {
         DaemonError::Unavailable("the actions are unavailable (no database)".to_owned())
     })
@@ -432,7 +432,13 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
     let target = Target::of(agent);
     // The tip first, then everything at that tip: one consistent read.
     let tip = target.as_ref().and_then(Target::tip);
-    let work = crate::work::build(agent, services.projects.as_deref(), tip.as_deref());
+    let crew = services
+        .actions
+        .as_ref()
+        .map(|actions| actions.crew(&agent.session_id))
+        .unwrap_or_default();
+    let projects = services.projects.as_deref();
+    let work = crate::work::build(agent, &crew, projects, tip.as_deref());
     let risk = services
         .assessments
         .as_ref()
@@ -702,12 +708,47 @@ pub(crate) async fn merge(
 }
 
 /// `work.fix`.
-pub(crate) async fn fix(shared: &Arc<Shared>, params: FixParams) -> Result<Acted, DaemonError> {
-    let agent = agent(shared, &params.session_id).await?;
+pub(crate) async fn fix(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: FixParams,
+) -> Result<Acted, DaemonError> {
+    // It is signed as the person's own request: an agent never sends one.
+    let caller = caller_of(shared, peer, None).await.0;
+    if caller != Caller::Person {
+        tracing::warn!(?caller, "not the person, as far as volee can tell");
+        return Ok(acted(
+            false,
+            "refused: a fix request goes out in the person's name, and only they send one"
+                .to_owned(),
+        ));
+    }
+    let mut agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
+    let launches = crate::ui::launch_store(shared).ok();
+    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
     blocking(move || {
+        if actions.claimed(&agent.session_id) {
+            let why = "Fix request NOT delivered: it is being started or released right now";
+            return acted(false, why.to_owned());
+        }
+        let mut taken = crate::places::Taken::default();
+        if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {
+            let subject = crate::actions::subject_of(&agent);
+            let runs = || actions.runs(&subject);
+            match crate::places::take_back(launches, snapshot, &subject, runs) {
+                Ok(place) => taken = place,
+                Err(why) => return acted(false, format!("Fix request NOT delivered: {why}")),
+            }
+        }
+        if let Some(folder) = &taken.folder {
+            agent.cwd.clone_from(folder);
+        }
         let done = actions.ask_fix(&handle, &agent, &params.text);
+        if let Some(launches) = launches.filter(|_| !done.ok) {
+            taken.give_back(&launches);
+        }
         acted(done.ok, done.message)
     })
     .await
@@ -957,18 +998,22 @@ pub(crate) async fn journal(
 // ---- worktrees --------------------------------------------------------------
 
 /// What the worktree list needs besides git.
-struct Facts {
+pub(crate) struct Facts {
     /// The repositories: main checkouts, with the base the person set.
-    repos: BTreeMap<PathBuf, Option<String>>,
+    pub(crate) repos: BTreeMap<PathBuf, Option<String>>,
     /// Live sessions: their directory and name.
-    live: Vec<(PathBuf, String)>,
+    pub(crate) live: Vec<(PathBuf, String)>,
     /// Tips volee merged: they say into which base, not that it still has them.
-    merged: BTreeSet<String>,
+    pub(crate) merged: BTreeSet<String>,
     /// Branches the launches made.
-    made: Vec<Made>,
+    pub(crate) made: Vec<Made>,
+    /// The workers of the open missions.
+    pub(crate) missions: Vec<MissionWorker>,
+    /// The branches of the missions, and what each started from.
+    pub(crate) bases: crate::trees::Bases,
 }
 
-async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
+pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
     let services = services(shared)?;
     let view = services.agents.latest().await;
     let unseen = services.agents.unseen().await;
@@ -985,6 +1030,9 @@ async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
                 .repo
                 .as_ref()
                 .and_then(|repo| repo.worktree.clone())
+                // That of its mission is where a coordinator's work is, not
+                // where it lives.
+                .filter(|worktree| inside_dir(&agent.cwd, worktree))
                 .unwrap_or_else(|| agent.cwd.clone());
             live.push((
                 dir,
@@ -999,14 +1047,19 @@ async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         repos.insert(repo.path, repo.base);
     }
     let actions = actions(shared)?;
-    let (merged, made) = blocking(move || {
+    let (merged, made, missions, bases) = blocking(move || {
         let merged = actions
             .journal(2000)
             .into_iter()
             .filter(|entry| entry.ok && entry.kind == "merge")
             .map(|entry| entry.tip)
             .collect();
-        (merged, actions.made_branches())
+        (
+            merged,
+            actions.made_branches(),
+            actions.mission_workers(),
+            actions.bases(),
+        )
     })
     .await?;
     Ok(Facts {
@@ -1014,15 +1067,17 @@ async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
         live,
         merged,
         made,
+        missions,
+        bases,
     })
 }
 
-fn same(a: &Path, b: &Path) -> bool {
+pub(crate) fn same(a: &Path, b: &Path) -> bool {
     a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 /// Whether `path` is `dir` or inside it.
-fn inside_dir(path: &Path, dir: &Path) -> bool {
+pub(crate) fn inside_dir(path: &Path, dir: &Path) -> bool {
     path.starts_with(dir)
         || matches!((path.canonicalize(), dir.canonicalize()), (Ok(a), Ok(b)) if a.starts_with(&b))
 }
@@ -1087,196 +1142,14 @@ fn merged_by_commit(repo: &Path, base: &str, tip: &str) -> bool {
     })
 }
 
-/// How many worktrees are read at once: each asks git and the forge.
-const AT_ONCE: usize = 8;
-
-/// What the worktrees of one repository share.
-struct Repository<'a> {
-    root: &'a Path,
-    name: String,
-    configured: Option<&'a str>,
-    origin: Option<volee_git::RepoSlug>,
-    worktrees: &'a [volee_git::WorktreeInfo],
-    merged: &'a MergedProof<'a>,
-}
-
-/// The worktrees of every repository, or only the one at `only`, as git and
-/// the forge say.
-fn worktree_rows(
-    git: &dyn volee_git::Git,
-    forge: Option<&dyn volee_git::Forge>,
-    facts: &Facts,
-    only: Option<&Path>,
-) -> WorktreeList {
-    let mut list = WorktreeList::default();
-    let mut seen: Vec<PathBuf> = Vec::new();
-    for (root, configured) in &facts.repos {
-        if seen.iter().any(|done| same(done, root)) {
-            continue;
-        }
-        seen.push(root.clone());
-        let worktrees = match git.worktrees(root) {
-            Ok(worktrees) => worktrees,
-            Err(error) => {
-                list.errors.push(format!("{}: {error}", root.display()));
-                continue;
-            }
-        };
-        let wanted: Vec<(bool, &volee_git::WorktreeInfo)> = worktrees
-            .iter()
-            .enumerate()
-            .map(|(index, worktree)| (index == 0, worktree))
-            .filter(|(_, worktree)| !worktree.bare && worktree.path.is_dir())
-            .filter(|(_, worktree)| only.is_none_or(|only| same(only, &worktree.path)))
-            .collect();
-        if wanted.is_empty() {
-            continue;
-        }
-        // Asked once, and only for a worktree volee created whose work nothing
-        // else proves.
-        let merged = OnceLock::new();
-        let by_merged = |base: Option<&str>, tip: &str| {
-            let merged = merged.get_or_init(|| merged_pull_requests(forge, root));
-            held_by_merged(root, base, tip, merged)
-        };
-        let at = Repository {
-            root,
-            name: root
-                .file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-            configured: configured.as_deref(),
-            origin: git.origin(root).ok().flatten(),
-            worktrees: &worktrees,
-            merged: &by_merged,
-        };
-        for some in wanted.chunks(AT_ONCE) {
-            let read: Vec<_> = std::thread::scope(|scope| {
-                let readers: Vec<_> = some
-                    .iter()
-                    .map(|(main, worktree)| {
-                        let at = &at;
-                        scope.spawn(move || worktree_row(git, forge, facts, at, *main, worktree))
-                    })
-                    .collect();
-                readers
-                    .into_iter()
-                    .map(std::thread::ScopedJoinHandle::join)
-                    .collect()
-            });
-            for (read, (_, worktree)) in read.into_iter().zip(some) {
-                if let Ok((row, errors)) = read {
-                    list.rows.push(row);
-                    list.errors.extend(errors);
-                } else {
-                    let path = worktree.path.display();
-                    list.errors.push(format!("{path}: it could not be read"));
-                }
-            }
-        }
-    }
-    list
-}
-
-/// One worktree, with what could not be read of it.
-fn worktree_row(
-    git: &dyn volee_git::Git,
-    forge: Option<&dyn volee_git::Forge>,
-    facts: &Facts,
-    at: &Repository<'_>,
-    main: bool,
-    worktree: &volee_git::WorktreeInfo,
-) -> (WorktreeRow, Vec<String>) {
-    let root = at.root;
-    let mut errors = Vec::new();
-    let (found, compare) =
-        volee_git::base_and_comparison(git, root, worktree.branch.as_deref(), at.configured)
-            .unwrap_or_default();
-    let guessed = found
-        .as_ref()
-        .is_some_and(|found| found.source == volee_git::BaseSource::Guess);
-    let base_source = found.as_ref().map(|found| found.source.label().to_owned());
-    let base = found.map(|found| found.branch);
-    let mut row = WorktreeRow {
-        repo: root.to_owned(),
-        repo_name: at.name.clone(),
-        path: worktree.path.clone(),
-        branch: worktree.branch.clone(),
-        base: base.clone(),
-        base_source,
-        main,
-        ..WorktreeRow::default()
-    };
-    row.agents = agents_in(worktree, at.worktrees, facts);
-    let mut tip = worktree.head.clone();
-    if let (Some(branch), Some(base)) = (&worktree.branch, &compare) {
-        match git.delivery(
-            &worktree.path,
-            &volee_git::DeliveryQuery {
-                branch,
-                base,
-                unmerged_tip: None,
-            },
-        ) {
-            Ok(report) => {
-                row.ahead = report.delivery.commits;
-                row.dirty = report.delivery.dirty;
-                tip = report.delivery.tip.or(tip);
-            }
-            Err(error) => errors.push(format!("{}: {error}", worktree.path.display())),
-        }
-    }
-    if let (false, Some(tip), Some(branch), Some(base)) = (main, &tip, &worktree.branch, &base) {
-        let pull_request = pull_request_of(forge, at.origin.as_ref(), root, branch, tip);
-        row.pull_request = pull_request.as_ref().map(|pr| pr.number);
-        // A guessed base proves nothing about delivery.
-        let base = proving(Some(base), guessed, tip, facts);
-        row.delivered = delivery_proof(root, base, tip, pull_request.as_ref());
-        if row.delivered.is_none() {
-            let judged = worktree_is_ours(git, &row, worktree.head.as_deref(), facts)
-                .map_err(|why| why.map(str::to_owned))
-                .and_then(|()| (at.merged)(base, tip).map_err(Some));
-            match judged {
-                Ok(proof) => row.delivered = Some(proof),
-                Err(why) => row.unproven = why,
-            }
-        }
-    }
-    if let (true, Some(tip)) = (row.delivered.is_some(), &tip) {
-        row.branches = branch_fates(git, &row, tip, at.configured, facts, at.merged);
-    }
-    row.kept_because = row.why_kept(worktree.locked.as_deref(), &[]);
-    // Read only for a worktree that could otherwise go.
-    if row.kept_because.is_none() {
-        row.kept_because = would_lose(&row.path);
-        row.holds_ignored = row.kept_because.is_some();
-    }
-    (row, errors)
-}
-
 /// The proof, by a merged pull request, that a commit is in a base.
 type MergedProof<'a> = dyn Fn(Option<&str>, &str) -> Result<String, String> + Sync + 'a;
-
-/// The branch's own pull request: opened from it, at its tip.
-fn pull_request_of(
-    forge: Option<&dyn volee_git::Forge>,
-    origin: Option<&volee_git::RepoSlug>,
-    repo: &Path,
-    branch: &str,
-    tip: &str,
-) -> Option<PullRequest> {
-    let head = volee_git::BranchHead {
-        branch,
-        origin: Some(origin?),
-        tip,
-    };
-    forge?.pull_request(repo, &head).ok().flatten()
-}
 
 /// Whether the launch of its worker made this worktree, with its branch
 /// checked out at `head`: only then does a merged pull request that holds
 /// the work count (ADR 0035). `Err` says the doubt; it is empty when volee
 /// launched nobody there.
-fn worktree_is_ours(
+pub(crate) fn worktree_is_ours(
     git: &dyn volee_git::Git,
     row: &WorktreeRow,
     head: Option<&str>,
@@ -1307,6 +1180,16 @@ fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> 
         inside_dir(&made.cwd, repo)
             && path.ends_with(Path::new(".claude/worktrees").join(&made.worker))
     })
+}
+
+/// The open mission of the worker this worktree is for.
+pub(crate) fn mission_of(facts: &Facts, repo: &Path, path: &Path) -> Option<String> {
+    let mut workers = facts.missions.iter().rev();
+    let own = workers.find(|worker| {
+        path.ends_with(Path::new(".claude/worktrees").join(&worker.name))
+            && inside_dir(&worker.cwd, repo)
+    });
+    own.map(|worker| worker.mission.clone())
 }
 
 /// Whether the branch that has the name today is the one that launch made
@@ -1344,6 +1227,52 @@ pub(crate) fn held_by_merged(
     held_by_merged_within(repo, (base, &at), tip, merged, usize::MAX)
 }
 
+/// The same proof where the person has to agree, because volee has no record
+/// or not that base: in the base, else in the default branch of `origin`,
+/// which is where work ends. Replayed commits are not searched.
+pub(crate) fn held_anyway(
+    repo: &Path,
+    base: Option<&str>,
+    tip: &str,
+    merged: &Merged,
+) -> Result<String, String> {
+    let held = |base: &str| {
+        let at = format!("refs/remotes/origin/{base}");
+        held_by_merged_within(repo, (base, &at), tip, merged, 0)
+    };
+    let said = base.map(held);
+    if let Some(Ok(proof)) = said {
+        return Ok(proof);
+    }
+    let default = default_of_origin(repo).filter(|default| base != Some(default));
+    match (default, said) {
+        (Some(default), _) => held(&default),
+        (None, Some(said)) => said,
+        (None, None) => Err("its base is only a guess".to_owned()),
+    }
+}
+
+/// The default branch of `origin`, as git knows it here.
+pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
+    let args = ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"];
+    let (_, head) = ask_git(repo, &args).filter(|(code, _)| *code == Some(0))?;
+    Some(head.strip_prefix("refs/remotes/origin/")?.to_owned())
+}
+
+/// Whether none of these commits has `tip` in its history, asked at once.
+/// `false` also when git does not say.
+pub(crate) fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
+    let mut args = vec![
+        "rev-list",
+        "--max-count=1",
+        "--ignore-missing",
+        tip,
+        "--not",
+    ];
+    args.extend(heads);
+    ask_git(repo, &args).is_some_and(|(code, out)| code == Some(0) && !out.is_empty())
+}
+
 /// [`held_by_merged`], which searches only `replays` pull requests for
 /// replayed commits, the newest first, and judges its base by the commit `at`.
 pub(crate) fn held_by_merged_within(
@@ -1358,10 +1287,15 @@ pub(crate) fn held_by_merged_within(
         Ok::<_, String>(pulls.filter(|pr| pr.state == PrState::Merged))
     };
     let mut how = "held by";
-    let mut holding: Vec<&MergedPullRequest> = pulls()?
-        .filter(|pr| part_of_base(repo, &pr.head, tip))
-        .collect();
+    let heads: Vec<&str> = pulls()?.map(|pr| pr.head.as_str()).collect();
+    let mut holding: Vec<&MergedPullRequest> = if none_has(repo, &heads, tip) {
+        Vec::new()
+    } else {
+        let holds = |pr: &&MergedPullRequest| part_of_base(repo, &pr.head, tip);
+        pulls()?.filter(holds).collect()
+    };
     if holding.is_empty()
+        && replays > 0
         && let Some(own) = volee_git::Replay::of(repo, at, tip)
     {
         // Its commits may have been cherry-picked there instead.
@@ -1414,7 +1348,7 @@ pub(crate) fn held_by_merged_within(
 /// What closing a mission does with the branches of a worktree whose work is
 /// delivered: the one checked out at `tip`, and the one its launch made when
 /// the agent moved to another.
-fn branch_fates(
+pub(crate) fn branch_fates(
     git: &dyn volee_git::Git,
     row: &WorktreeRow,
     tip: &str,
@@ -1454,7 +1388,14 @@ fn branch_fates(
             .map_err(str::to_owned)
             .and_then(|()| {
                 let base = git
-                    .base_of(&row.repo, Some(&made.branch), configured)
+                    .base_of(
+                        &row.repo,
+                        Some(&made.branch),
+                        facts
+                            .bases
+                            .base_of(&row.repo, Some(&made.branch))
+                            .or(configured),
+                    )
                     .ok()
                     .flatten();
                 let guessed = base
@@ -1476,7 +1417,7 @@ fn branch_fates(
 }
 
 /// The names of the live agents that work in `worktree`.
-fn agents_in(
+pub(crate) fn agents_in(
     worktree: &volee_git::WorktreeInfo,
     worktrees: &[volee_git::WorktreeInfo],
     facts: &Facts,
@@ -1499,14 +1440,19 @@ fn agents_in(
 
 /// What git ignores in the worktree and nothing else keeps, in words: the
 /// rule closing a mission applies too (ADR 0028).
-fn would_lose(path: &Path) -> Option<String> {
+pub(crate) fn would_lose(path: &Path) -> Option<String> {
     volee_git::sensitive::inspect(path, None).lost_words()
 }
 
 /// The base that can prove something: a known one, or a guessed one volee
 /// merged this very `tip` into, on the person's word. The journal only says
 /// which base it is, never that the work is still there.
-fn proving<'a>(base: Option<&'a str>, guessed: bool, tip: &str, facts: &Facts) -> Option<&'a str> {
+pub(crate) fn proving<'a>(
+    base: Option<&'a str>,
+    guessed: bool,
+    tip: &str,
+    facts: &Facts,
+) -> Option<&'a str> {
     base.filter(|_| !guessed || facts.merged.contains(tip))
 }
 
@@ -1519,6 +1465,20 @@ pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> 
         // already has what merging it would add.
         adds_nothing_to(root, at, tip).then_some("its changes are already in")
     }
+}
+
+/// Where the commit `tip` is, of `branch` and what the remote has of it.
+pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> Option<String> {
+    [
+        (format!("refs/heads/{branch}"), branch.to_owned()),
+        (
+            format!("refs/remotes/origin/{branch}"),
+            format!("origin/{branch}"),
+        ),
+    ]
+    .into_iter()
+    .find(|(reference, _)| part_of_base(root, reference, tip))
+    .map(|(_, name)| name)
 }
 
 /// Why the work at `tip` counts as delivered, when it does.
@@ -1560,28 +1520,6 @@ pub(crate) fn delivery_proof(
                     .map(|base| format!("its changes are already in {base}"))
             })
     }
-}
-
-async fn read_worktrees(
-    shared: &Arc<Shared>,
-    only: Option<TidyWorktree>,
-) -> Result<WorktreeList, DaemonError> {
-    let mut facts = facts(shared).await?;
-    let git = crate::support::git(shared)?;
-    let forge = shared.forge_client.clone();
-    blocking(move || {
-        if let Some(only) = &only {
-            facts.repos.retain(|root, _| same(root, &only.repo));
-        }
-        let only = only.as_ref().map(|only| only.path.as_path());
-        worktree_rows(git.as_ref(), forge.as_deref(), &facts, only)
-    })
-    .await
-}
-
-/// `worktrees.list`.
-pub(crate) async fn worktrees(shared: &Arc<Shared>) -> Result<WorktreeList, DaemonError> {
-    read_worktrees(shared, None).await
 }
 
 const MERGES: &str = "merges finished work, and a lead only what is under it";
@@ -1638,11 +1576,12 @@ pub(crate) async fn tidy(
             Err(why) => return Ok(acted(false, &why)),
         };
         if let Some((id, name)) = &lead {
-            if params.lose_ignored || params.delete_branches {
+            if params.lose_ignored || params.not_noted || params.delete_branches {
                 return Ok(acted(
                     false,
-                    "refused: only the person agrees to lose files git ignores, and a branch \
-                     goes only when its mission is closed",
+                    "refused: only the person agrees to lose files git ignores, or that a \
+                     worktree volee did not note goes, and a branch goes only when its mission \
+                     is closed",
                 ));
             }
             if !worked_under(shared, &snapshot, id, &params).await? {
@@ -1666,7 +1605,7 @@ pub(crate) async fn tidy(
         };
         acted(false, &format!("Kept: {why}{key}"))
     };
-    let list = read_worktrees(shared, Some(params.clone())).await?;
+    let list = crate::worktrees::read(shared, Some(params.clone())).await?;
     let Some(row) = list
         .rows
         .into_iter()
@@ -1674,33 +1613,44 @@ pub(crate) async fn tidy(
     else {
         return Ok(acted(false, "this worktree is gone"));
     };
-    let agreed = params.lose_ignored && row.holds_ignored;
+    let agreed =
+        (params.lose_ignored && row.holds_ignored) || (params.not_noted && row.if_agreed.is_some());
     if let Some(why) = row.kept_because.as_ref().filter(|_| !agreed) {
         return Ok(kept(why));
     }
     let actions = actions(shared)?;
     let git = crate::support::git(shared)?;
+    let (programs, dry_run) = (shared.programs, params.dry_run);
+    let path = row.path.clone();
+    let landed = row.delivered.is_some();
     let by = lead
         .as_ref()
         .map_or_else(String::new, |name| format!("removed by agent {name}: "));
     let key = lead.map_or_else(String::new, |_| format!(". {TIDY_KEY}"));
-    blocking(move || {
+    let tidied = blocking(move || {
+        let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
+        let landed = landed.map(String::as_str).unwrap_or_default();
         // Reading every repository took a moment: a file may have come since.
         if !params.lose_ignored
             && let Some(why) = would_lose(&row.path)
         {
             return acted(false, &format!("Kept: {why}{key}"));
         }
+        // Whoever asks: the interface, a command or another client.
+        if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {
+            return acted(false, &format!("Kept: {why}{key}"));
+        }
         if params.dry_run {
+            let branch = row.branch.as_ref().map_or("", |_| "; its branch is kept");
             return acted(
                 true,
                 &format!(
-                    "Would remove the worktree {} ({}); its branch is kept",
-                    row.path.display(),
-                    row.delivered.as_deref().unwrap_or_default()
+                    "Would remove the worktree {} ({landed}){branch}",
+                    row.path.display()
                 ),
             );
         }
+        unlock(&row, programs);
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
             return acted(false, &format!("Kept: {error}{key}"));
         }
@@ -1708,9 +1658,9 @@ pub(crate) async fn tidy(
         let mut message = format!(
             "{by}Removed the worktree {} ({})",
             row.path.display(),
-            row.delivered.as_deref().unwrap_or_default()
+            landed
         );
-        if !params.delete_branches {
+        if !params.delete_branches && !branch.is_empty() {
             let _ = write!(message, "; the branch {branch} is kept");
         }
         actions.note(&NewJournalEntry {
@@ -1736,7 +1686,32 @@ pub(crate) async fn tidy(
             ..acted(true, &message)
         }
     })
-    .await
+    .await?;
+    if tidied.ok && !dry_run {
+        shared.worktrees.forget(&path);
+        if landed {
+            crate::trees::tidied(shared, path).await?;
+        }
+    }
+    Ok(tidied)
+}
+
+/// Takes off the lock Claude Code left on a worktree when its process is gone;
+/// any other lock stays, and git then refuses.
+fn unlock(row: &WorktreeRow, programs: volee_mux::programs::ReadMachine) {
+    let git = volee_git::GitCli::new();
+    let reason = volee_git::Git::worktrees(&git, &row.repo)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|worktree| same(&worktree.path, &row.path))
+        .and_then(|worktree| worktree.locked);
+    let left = reason
+        .as_deref()
+        .and_then(crate::worktrees::locked_by_claude)
+        .is_some_and(|pid| volee_mux::programs::Occupants::new(programs).gone(pid));
+    if left && let Err(error) = git.unlock_worktree(&row.repo, &row.path) {
+        tracing::warn!(%error, "cannot unlock a worktree Claude Code left");
+    }
 }
 
 /// Deletes a branch whose fate says so, at the commit it was judged at, and
@@ -1788,6 +1763,7 @@ fn now() -> i64 {
 #[cfg(test)]
 mod delivery_tests {
     use super::*;
+    use crate::worktrees::worktree_rows;
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let out = std::process::Command::new("git")
@@ -1821,6 +1797,8 @@ mod delivery_tests {
             live: Vec::default(),
             merged: BTreeSet::default(),
             made: Vec::default(),
+            missions: Vec::new(),
+            bases: crate::trees::Bases::default(),
         }
     }
 

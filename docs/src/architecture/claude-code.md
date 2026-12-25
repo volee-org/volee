@@ -10,7 +10,7 @@ format tolerantly. It never parses Claude Code's internal files
 | `claude agents --json` | Which sessions exist and their state | The agents |
 | Transcripts | What the agent was asked, planned, ran and said | The work screen |
 | `/code-review` | Findings on a branch | The review |
-| The session's messaging socket, or `claude --bg --resume` | A way to say something to a session | A fix request you ask for |
+| The session's messaging socket, or `claude --bg --resume` | A way to say something to a session | A fix request you ask for, a message you write ([ADR 0051](../adr/0051-writing-to-an-agent.md)), a report; with no text, by the client, an agent you resume ([ADR 0052](../adr/0052-resuming-the-agents-that-were-cut.md)) |
 
 ## Hooks
 

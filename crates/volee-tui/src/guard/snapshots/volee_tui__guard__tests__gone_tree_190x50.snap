@@ -42,13 +42,13 @@ expression: "sized(&mut app, width, height)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · web-checkout · working ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 3 min ─╮
 │ Edit: src/cart/CartPage.tsx                                                                                                                                                                │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop-web · feat/checkout · worker of checkout                                                                                                                                              │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   KEPT   web-checkout                                                                                                                                                              esc close

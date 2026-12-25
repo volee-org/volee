@@ -18,7 +18,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0010](0010-held-permissions-and-questions.md) | A permission or a question is held by its hook until the person decides |
 | [0011](0011-pre-review.md) | The pre-review is Claude Code's `/code-review`, run read-only, and an opinion |
 | [0012](0012-finished-work.md) | Finished work is read from git first and the transcript second |
-| [0013](0013-merge-and-fix-requests.md) | The daemon merges, and a fix request reaches the agent through Claude Code |
+| [0013](0013-merge-and-fix-requests.md) | The daemon merges, and a fix request reaches the agent through Claude Code (what volee sends superseded by 0051) |
 | [0014](0014-terminal-interface.md) | The interface is a terminal interface, a client of the daemon |
 | [0015](0015-launching-and-proposing.md) | The client launches agents and proposes commands |
 | [0016](0016-deciding-in-the-terminal.md) | Deciding in the terminal is guarded against accidents |
@@ -52,6 +52,16 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0045](0045-volee-lists-its-anomalies.md) | volee lists what is wrong by itself, when asked |
 | [0046](0046-all-is-a-tree-that-folds.md) | All is a tree that folds, and what is folded is remembered |
 | [0047](0047-the-tree-has-levels.md) | The Tree has levels, and what does not fit becomes an overview |
+| [0048](0048-volee-selects-text-itself.md) | volee selects text itself, panel by panel |
+| [0049](0049-worktrees-show-before-they-are-read.md) | The worktrees show before they are read, and what shows is no proof |
+| [0050](0050-one-branch-per-mission.md) | A mission has one branch per repository, and its workers deliver into it |
+| [0051](0051-writing-to-an-agent.md) | A message to an agent is stored first, handed over once, and proven |
+| [0052](0052-resuming-the-agents-that-were-cut.md) | The agents that were cut are resumed when the person says so |
+| [0053](0053-preparing-a-worktree.md) | A project is prepared before its agent, once the person agreed to exactly what runs |
+| [0054](0054-the-birds.md) | The birds are a screen of their own, and draw only facts |
+| [0055](0055-the-tree-is-a-tree-at-every-level.md) | The Tree is a tree at every level |
+| [0056](0056-what-a-closed-mission-left.md) | What a closed mission left is listed under it |
+| [0057](0057-a-yes-answers-what-was-read.md) | A yes answers what was read |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

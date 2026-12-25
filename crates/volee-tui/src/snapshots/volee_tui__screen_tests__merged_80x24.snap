@@ -17,12 +17,12 @@ expression: shown
 ┃      │  ├─ ▫ gate.sh                                               ● 30 min  ┃
 ┃      │  ╰─ ◇ run tests: pytest orders                              ✓ 3 min   ┃
 ┃ ▸    ├─ ● docs-api                          worker      ✓ merged        38%  ┃
-┗━ + zoom · - overview ━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+┗━ + zoom · - overview ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · docs-api · merged ────────────────────────────────────── 26 min ─╮
 │ merged → main 7f1939b                                                        │
 │ Waits for its next instruction.                                              │
 │                                                                              │
 │ shop-docs · docs/orders · worker of checkout                                 │
-│ ↵ View    L Link    o Open its card    / Filter                              │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   docs-api      . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit

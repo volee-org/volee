@@ -36,6 +36,13 @@ the command you type is not the one that was updated: `command -v volee` says
 which file runs, and `volee --version` its version. The window never restarts
 itself.
 
+When the line names the daemon instead, the window is fine and the daemon is
+from before the update. Run the command it shows, `volee daemon stop && volee
+daemon start`, in another terminal: your agents keep running, a permission or a
+question volee was holding is asked in its agent's terminal, and the window
+comes back by itself. A command that says "the daemon that runs is older than
+this volee" wants the same.
+
 ## `↵` does not open the agent's screen
 
 The [live view](interface.md#the-live-view) works for agents in Rex and tmux
@@ -45,6 +52,14 @@ otherwise: a session typed in a bare terminal tab opens once you press `←` on
 its empty prompt. A session that
 started before the hooks were installed is found by its process or guessed from
 its directory until its next turn brings the hooks.
+
+## `copied`, but there is nothing to paste
+
+- `copied (by the terminal)` or `copied (by tmux)`: volee asked your terminal to
+  copy, and a terminal never answers. Some refuse by default:
+  [the table](interface.md#with-your-terminals-own-selection) says which.
+- `not copied: ...` names the program that failed. [`mouse.copy`](configuration.md#mouse)
+  sets another one.
 
 ## There is no sound for a question
 
@@ -97,8 +112,9 @@ not the one you want ([set it](configuration.md#the-base-branch)).
 ## A worktree cannot be removed
 
 Worktrees says why: an agent is in it, it has uncommitted changes, it is locked,
-or nothing proves its work landed. volee does not force it; `git worktree
-remove` is yours to run.
+a program runs in it, git could not read it, or nothing proves its work landed.
+A dimmed row is still being read: the title says how many are left. volee does
+not force it; `git worktree remove` is yours to run.
 
 # Questions
 

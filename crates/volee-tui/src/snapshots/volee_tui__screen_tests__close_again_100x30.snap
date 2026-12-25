@@ -5,30 +5,30 @@ expression: "screen(&mut app, 100, 30)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 1  ·  workers 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+╭─ RAIL ─────────────────╮ ┏━ TREE · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ○ │ ┃   ● api-orders                       worker      ○ idle          38%  ┃
-│                        │ ┃   ● docs-api                         worker      ✓ finished      38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃   ● try-ratatui                      on its own  ○ idle          ?    ┃
-│   ◆ auth-refactor    ● │ ┃ ▸ ● web-checkout                     worker      ◌ ended         22%  ┃
-│   ▸ closed (1)         │ ┃   ● nightly-deps                     on its own  ● working       38%  ┃
+│   ◆ lead-shop        ○ │ ┃ ▸ ● web-checkout                     worker      ◌ ended         22%  ┃
 │                        │ ┃                                                                       ┃
-│ ▾┏━ tidy what checkout left? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  Would remove the worktree of: web-checkout.                                               ┃  ┃
+│ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
+│   ◆ auth-refactor    ● │ ┃                                                                       ┃
+│   ▾ closed (1)         │ ┃                                                                       ┃
+│     2026-12-23 checko… │ ┃                                                                       ┃
+│  ┏━ tidy what checkout left? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+│▸ ┃  Would remove the worktree of: web-checkout.                                               ┃  ┃
 │  ┃  Keeps the branch feat/checkout: volee has no record that it created it.                   ┃  ┃
-│  ┃  Would delete the local branch worktree-web-checkout: merged into main.                    ┃  ┃
+│ ▾┃  Would delete the local branch worktree-web-checkout: merged into main.                    ┃  ┃
 │  ┃                                                                                            ┃  ┃
-│▸ ┃  ↵ tidy   esc cancel                                                                       ┃  ┃
+│  ┃  ↵ tidy   esc cancel                                                                       ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · web-checkout · ended ──────────────────────────────────────────────────────── 3 min ─╮
 │ Its process ended.                                                                               │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-web · feat/checkout · worker                                                                │
-│ d Diff    L Link    o Open its card    space a c Close mission    / Filter                       │
+│ shop-web · feat/checkout · left by the mission checkout                                          │
+│ w Write    d Diff    L Link    o Open its card    space a c Close mission    / Filter            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   web-checkout                                                      ↵ close   esc cancel

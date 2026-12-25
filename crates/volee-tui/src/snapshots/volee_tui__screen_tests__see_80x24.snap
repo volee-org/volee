@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃┃                                                                            ┃┃
 ┃┃  esc close                                                                 ┃┃
 ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
-┗━ + zoom · - overview ━━━━━ 1 ended session, 3 old launches hidden · . show ━━┛
+┗━ + zoom · - overview ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │
 │ y allow once  n deny  r reason  t terminal  o whole                          │
 │ shop-api · feat/orders · worker of checkout                                  │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   SEE   api-orders                                                   esc close

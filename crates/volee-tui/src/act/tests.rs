@@ -15,7 +15,7 @@ use crate::draw::draw;
 use crate::end::Target as EndTarget;
 use crate::fixture::{NOW, snapshot};
 
-fn screen(app: &mut App) -> String {
+pub(crate) fn screen(app: &mut App) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, 100, 30));
     draw(app, &mut buffer);
     (0..30)
@@ -47,8 +47,15 @@ fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
     effect
 }
 
-fn keys(app: &mut App, typed: &str) -> Option<Effect> {
+pub(crate) fn keys(app: &mut App, typed: &str) -> Option<Effect> {
     typed.chars().fold(None, |_, c| key(app, KeyCode::Char(c)))
+}
+
+/// `y`, once its window was looked at for long enough.
+pub(crate) fn yes(app: &mut App) -> Option<Effect> {
+    app.by_itself(screen);
+    app.now += GUARD_MS;
+    key(app, KeyCode::Char('y'))
 }
 
 #[allow(clippy::unnecessary_wraps)] // Compared with what a key returns.
@@ -467,7 +474,7 @@ fn finished_work_is_read_then_merged_at_the_tip_that_was_read() {
     // Only `y` merges.
     assert_eq!(key(&mut app, KeyCode::Enter), None);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "b07d3e81c2".to_owned(),
@@ -585,6 +592,7 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     app.reply(Reply::Worktrees(WorktreeList {
         rows: vec![row("busy", Some("uncommitted changes")), row("done", None)],
         errors: vec![],
+        reading: false,
     }));
     screen(&mut app);
     // Refused, and read again: the reason may be gone the next time.
@@ -610,10 +618,11 @@ fn a_worktree_goes_only_with_proof_and_a_yes() {
     keys(&mut app, "kc");
     insta::assert_snapshot!("tidy_100x30", screen(&mut app));
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Tidy(
             "/w/shop".into(),
-            "/w/shop-done".into()
+            "/w/shop-done".into(),
+            false
         )))
     );
 }
@@ -697,6 +706,7 @@ fn worktree_list(names: &[&str]) -> Reply {
     Reply::Worktrees(WorktreeList {
         rows: names.iter().map(|name| worktree_row(name)).collect(),
         errors: vec![],
+        reading: false,
     })
 }
 
@@ -734,7 +744,7 @@ fn a_removal_says_it_works_and_the_row_leaves_when_it_is_done() {
     app.reply(worktree_list(&["first", "done", "next"]));
     screen(&mut app);
     keys(&mut app, "jc");
-    assert!(keys(&mut app, "y").is_some());
+    assert!(yes(&mut app).is_some());
     insta::assert_snapshot!("tidy_working_100x30", screen(&mut app));
     assert_eq!(keys(&mut app, "c"), None, "one removal at a time");
     app.reply(Reply::Acted {
@@ -803,8 +813,7 @@ fn ending_an_agent_is_looked_up_then_confirmed() {
     assert_eq!(app.act.mode, Mode::None);
     keys(&mut app, " ak");
     app.can_end(session.clone(), Ok(target.clone()));
-    app.now += GUARD_MS;
-    assert_eq!(keys(&mut app, "y"), Some(Effect::End(session, target)));
+    assert_eq!(yes(&mut app), Some(Effect::End(session, target)));
 }
 
 #[test]
@@ -844,7 +853,7 @@ fn an_older_read_of_the_work_never_replaces_a_newer_one() {
     fresh.read_at = 3_000;
     confirm(&mut app, fresh);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "c0ffee0003".to_owned(),
@@ -867,7 +876,7 @@ fn the_merge_confirmation_names_the_tip_read_at_m_not_the_one_on_screen() {
     fresh.read_at = 9_000;
     confirm(&mut app, fresh);
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Merge(
             "docs-api".to_owned(),
             "deadbeef02".to_owned(),
@@ -920,7 +929,7 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     assert_eq!(keys(&mut app, "n"), None);
     assert!(!screen(&mut app).contains("ignore the project"));
     keys(&mut app, "Z");
-    let sent = keys(&mut app, "y");
+    let sent = yes(&mut app);
     assert!(
         matches!(sent, Some(Effect::Call(Call::Ignore(_)))),
         "{sent:?}"
@@ -958,7 +967,7 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
     assert_eq!(keys(&mut app, "Z"), None);
     assert!(screen(&mut app).contains("ignore the project shop?"));
     assert_eq!(
-        keys(&mut app, "y"),
+        yes(&mut app),
         Some(Effect::Call(Call::Ignore("/w/shop".into())))
     );
     assert!(screen(&mut app).contains("projects"));
@@ -1022,4 +1031,180 @@ fn the_open_work_is_read_again_when_its_agent_moves_and_not_too_often() {
     assert_eq!(app.pace_ms(), Some(1000), "the screen wakes for it");
     app.now += 1;
     assert_eq!(app.next_work(), read);
+}
+
+#[test]
+fn the_worktrees_show_themselves_while_they_are_read() {
+    let step = |rows: Vec<WorktreeRow>, reading| {
+        Reply::Worktrees(WorktreeList {
+            rows,
+            reading,
+            ..WorktreeList::default()
+        })
+    };
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(step(Vec::new(), true));
+    assert!(screen(&mut app).contains("reading the worktrees…"));
+    let named = |name: &str| WorktreeRow {
+        delivered: None,
+        kept_because: Some("it is still being read".to_owned()),
+        unread: true,
+        ..worktree_row(name)
+    };
+    let half = WorktreeRow {
+        unread: true,
+        ..worktree_row("half")
+    };
+    app.reply(step(
+        vec![worktree_row("read"), half.clone(), named("named")],
+        true,
+    ));
+    insta::assert_snapshot!("worktrees_reading_100x30", screen(&mut app));
+    // A row nothing was read of is not removed, and is not asked for twice.
+    keys(&mut app, "jj");
+    assert_eq!(keys(&mut app, "c"), None);
+    let shown = screen(&mut app);
+    assert!(shown.contains("Not removed: it is still being read."));
+
+    // The cursor stays on its worktree. The key asked for another reading.
+    let read = ["read", "half", "named"].map(worktree_row).to_vec();
+    let again = Some(Effect::Call(Call::Worktrees));
+    assert_eq!(app.reply(step(read.clone(), false)), again);
+    let weigh = Some(Effect::Call(Call::Disk));
+    assert_eq!(
+        app.reply(step(read, false)),
+        weigh,
+        "weighed once the list is read"
+    );
+    let shown = screen(&mut app);
+    assert!(shown.contains("━ WORKTREES · 3 can go ━"), "{shown}");
+    assert!(shown.contains("▸ named"), "{shown}");
+}
+
+/// Rows of a mission, of nobody any more, and the main checkout.
+fn grouped() -> Reply {
+    let of = |name: &str, mission: Option<&str>| WorktreeRow {
+        mission: mission.map(str::to_owned),
+        ..worktree_row(name)
+    };
+    let kept = |row: WorktreeRow, why: &str| WorktreeRow {
+        delivered: None,
+        kept_because: Some(why.to_owned()),
+        ..row
+    };
+    let proof = "held by pull request #9, merged into main";
+    let main = WorktreeRow {
+        main: true,
+        ..kept(worktree_row("main"), "the main checkout")
+    };
+    let noted = WorktreeRow {
+        if_agreed: Some(proof.to_owned()),
+        ..kept(
+            of("before-records", None),
+            "held by pull request #9, merged into main, but volee did not note that it made this \
+             worktree: only the person removes it",
+        )
+    };
+    Reply::Worktrees(WorktreeList {
+        rows: vec![
+            main,
+            of("done", Some("checkout")),
+            kept(
+                of("writing", Some("checkout")),
+                "no proof that its work landed",
+            ),
+            of("last-year", None),
+            noted,
+            kept(of("lost", None), "uncommitted changes"),
+        ],
+        ..WorktreeList::default()
+    })
+}
+
+#[test]
+fn worktrees_are_grouped_by_mission_and_the_old_ones_are_folded() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    insta::assert_snapshot!("worktrees_grouped_100x30", screen(&mut app));
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("done"));
+    // The fold is a line of its own: no key of a worktree acts on it.
+    keys(&mut app, "jj");
+    assert!(app.worktree().is_none());
+    assert_eq!(keys(&mut app, "c"), None);
+    assert!(screen(&mut app).contains("No worktree is selected"));
+    key(&mut app, KeyCode::Right);
+    assert_eq!(app.worktree().unwrap().branch.as_deref(), Some("last-year"));
+    keys(&mut app, "j");
+    insta::assert_snapshot!("worktrees_unfolded_100x30", screen(&mut app));
+    // One volee did not note: asked for in as many words.
+    keys(&mut app, "c");
+    let shown = screen(&mut app);
+    assert!(shown.contains("volee did not note"), "{shown}");
+    let call = |name: &str, agreed| {
+        let path = format!("/w/shop-{name}").into();
+        Some(Effect::Call(Call::Tidy("/w/shop".into(), path, agreed)))
+    };
+    assert_eq!(yes(&mut app), call("before-records", true));
+    app.act.removing = None;
+    // Read again: the cursor stays, and folded, it goes to the fold.
+    app.reply(grouped());
+    let on = app.worktree().unwrap().branch.clone();
+    assert_eq!(on.as_deref(), Some("before-records"));
+    key(&mut app, KeyCode::Left);
+    app.reply(grouped());
+    assert!(app.worktree().is_none() && app.act.cursor == 2);
+}
+
+#[test]
+fn one_yes_removes_all_that_can_go_and_says_what_stayed() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    screen(&mut app);
+    keys(&mut app, "C");
+    insta::assert_snapshot!("tidy_all_100x30", screen(&mut app));
+    let acted = |ok, message: &str| Reply::Acted {
+        title: "tidy",
+        acted: Acted {
+            ok,
+            message: message.to_owned(),
+        },
+    };
+    let call = |name: &str, agreed| {
+        let path = format!("/w/shop-{name}").into();
+        Some(Effect::Call(Call::Tidy("/w/shop".into(), path, agreed)))
+    };
+    // One at a time, and only what the window named: never `writing`, `lost`
+    // or the main checkout.
+    assert_eq!(yes(&mut app), call("done", false));
+    assert!(screen(&mut app).contains("removing 1 of 3"));
+    keys(&mut app, "C");
+    assert!(matches!(app.act.mode, Mode::None), "one yes at a time");
+    let next = app.reply(acted(true, "Removed"));
+    assert_eq!(next, call("last-year", false));
+    let next = app.reply(acted(false, "Kept: uncommitted changes"));
+    assert_eq!(next, call("before-records", true));
+    let read = app.reply(acted(true, "Removed"));
+    assert_eq!(read, Some(Effect::Call(Call::Worktrees)));
+    let shown = screen(&mut app);
+    for said in ["Removed 2 worktrees", "Kept 1", "last-year: uncommitted"] {
+        assert!(shown.contains(said), "{said}: {shown}");
+    }
+    assert!(app.act.tidying.is_none());
+}
+
+#[test]
+fn a_daemon_that_stops_answering_ends_the_removals() {
+    let mut app = app();
+    keys(&mut app, "5");
+    app.reply(grouped());
+    screen(&mut app);
+    keys(&mut app, "C");
+    yes(&mut app);
+    app.reply(Reply::Failed("no answer".to_owned()));
+    let shown = screen(&mut app);
+    assert!(shown.contains("no answer") && shown.contains("2 not looked at"));
+    assert!(app.act.tidying.is_none() && app.act.removing.is_none());
 }

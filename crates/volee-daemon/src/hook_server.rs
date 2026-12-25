@@ -191,6 +191,9 @@ async fn hook(
     if let Some(agents) = &shared.agents {
         agents.nudge();
     }
+    if let Some(session) = &session {
+        compare(&shared, session, &name, payload);
+    }
     // A role the person gave, and the reports on the agents under this
     // session, wait for a turn of it: this hook answer carries them, once.
     // A subagent's hooks have the session's id too, but their answers go to
@@ -207,6 +210,7 @@ async fn hook(
     let context: Vec<String> = [
         role_notice(&shared, own, &name),
         child_reports(&shared, own, &name),
+        aside(&shared, own, &name),
     ]
     .into_iter()
     .flatten()
@@ -339,6 +343,41 @@ fn role_notice(shared: &Shared, session: Option<&str>, event: &str) -> Option<St
         });
     }
     text
+}
+
+/// Compares, once the hook is answered, what the workers of a mission change:
+/// the words wait for the next hooks.
+fn compare(shared: &Shared, session: &str, event: &str, payload: &str) {
+    let tool = serde_json::from_str::<serde_json::Value>(payload)
+        .ok()
+        .and_then(|value| Some(value.get("tool_name")?.as_str()?.to_owned()));
+    if !crate::overlap::may_have_written(event, tool.as_deref()) {
+        return;
+    }
+    let Some(dir) = shared.notices.as_deref().and_then(std::path::Path::parent) else {
+        return;
+    };
+    let (dir, session) = (dir.to_owned(), session.to_owned());
+    let (store, actions) = (Arc::clone(&shared.store), shared.actions.clone());
+    tokio::task::spawn_blocking(move || {
+        let seated = {
+            let store = store.lock().unwrap_or_else(PoisonError::into_inner);
+            crate::overlap::seated(&store)
+        };
+        let at = now_millis();
+        for said in crate::overlap::check(&seated, &dir, &session, at) {
+            if let Some(actions) = &actions {
+                said.note(actions, at);
+            }
+        }
+    });
+}
+
+/// What the mission has to say to `session` (ADR 0050).
+fn aside(shared: &Shared, session: Option<&str>, event: &str) -> Option<String> {
+    let file = shared.notices.as_ref()?;
+    let file = file.with_file_name(crate::asides::FILE);
+    crate::asides::take(&file, session?, event, now_millis())
 }
 
 /// The reports that wait for `session`, as a parent, when `event` may carry

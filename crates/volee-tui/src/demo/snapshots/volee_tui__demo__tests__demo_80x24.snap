@@ -23,6 +23,6 @@ expression: "screen(&mut demo, width, height)"
 │       Apply the refunds table to the local database                          │
 │ y allow once  a always  n deny  r reason  o whole                            │
 │ api · refunds-api · worker of refunds                                        │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                       y allow   n deny   ? help   q leave

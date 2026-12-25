@@ -12,7 +12,8 @@ transcripts, git); a terminal interface shows every agent, puts what needs a
 decision in front of you (permissions, questions, finished work) and does the
 actions (merge, fix request, editor). Rules and configuration are Lua. The
 daemon never starts an agent, holds a terminal or types into one; the client
-starts one only when the person, or a lead they started, asks (ADR 0015). The
+starts one only when the person, or a lead they started, asks (ADR 0015), and
+resumes one that was cut only when the person asks (ADR 0052). The
 one exception to typing and reading screens is the live view (ADR 0017).
 Read [docs/src/architecture/overview.md](docs/src/architecture/overview.md)
 before changing anything structural, and the decisions in
@@ -26,6 +27,7 @@ before changing anything structural, and the decisions in
 | `crates/volee-rules` | The sandboxed Lua engine (mlua), typed `Change` and `FinishedFacts`. Depends on no other volee crate. |
 | `crates/volee-config` | `config.lua`, and `repos.json`, the repository list volee owns |
 | `crates/volee-setup` | Read-only detection of the machine for the guided start (`setup --detect`): the AIs by their marks and history (ADR 0023), and `agents/`: the hooks of each agent's settings, one module per agent (ADR 0022) |
+| `crates/volee-prepare` | What prepares a new worktree (ADR 0053): the guess from the lock files, what the person's yes binds, one bounded command and its group, what is free and what folders weigh |
 | `crates/volee-sound` | The sound played when an agent needs the person: settings (`config.lua` over `sound.json`), system sounds, the player (ADR 0032) |
 | `crates/volee-store` | SQLite: hook events, journal, comments, reviews, records, caches |
 | `crates/volee-git` | git and the forge through your own `git` and `gh` |
@@ -86,8 +88,9 @@ CI, so do not use language or library features newer than it.
   person confirms it, by a signal or `claude stop`, never by typing (ADR 0020). A
   proposed command is typed in a pane of its own, not run, without the
   keyboard. A decision goes back to Claude Code through a hook response; the only
-  messages volee sends are a fix request the person asked for (ADR 0013) and a
-  report to the agent above a worker or a coordinator, which may wake it or
+  messages volee sends are what the person writes (a fix request, ADR 0013; a
+  message, stored first, handed over once and proven, ADR 0051), what an agent
+  writes to one under it, in its own name (ADR 0051), and a report to the agent above a worker or a coordinator, which may wake it or
   resume it (ADR 0030). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
@@ -106,6 +109,14 @@ CI, so do not use language or library features newer than it.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
+- A mission has one branch per repository (ADR 0050): the daemon makes
+  `mission/<name>` and its worktree, and moves it forward only, when a worker
+  of that mission delivers. A worker is ended by its coordinator only through
+  `volee release`, once everything it did is proven to be there.
+- The daemon runs commands in a new worktree only when the person agreed to
+  exactly them (ADR 0053). Anything new that changes what runs goes in what the
+  yes binds (`volee-prepare`). Never show, log or store the content of a settings
+  or local file. A build is removed only by the person, judged again right before.
 - The person merges and tidies, or a lead does when they ask it to, through
   the same daemon call and only for what is under it (ADR 0036).
 - Destructive operations need delivery evidence (ADR 0006). The only branch

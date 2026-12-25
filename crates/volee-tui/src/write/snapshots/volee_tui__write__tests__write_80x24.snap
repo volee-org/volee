@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/write/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 6 agents, too tall with details here: + shows them                           ┃
+┃  ┏━ write to web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
+┃  ┃  It works: it reads your message at its next step, without being       ┃  ┃
+┃  ┃  interrupted.                                                          ┃  ┃
+┃  ┃                                                                        ┃  ┃
+┃  ┃  Your last message: NOT arrived: its session ended                     ┃  ┃
+┃  ┃    Use the new client.                                                 ┃  ┃
+┃  ┃                                                                        ┃  ┃
+┃  ┃  │ Use the new client.Use the client of the new library, not the old   ┃  ┃
+┃  ┃  │ one.                                                                ┃  ┃
+┃  ┃  │ Then run the tests.▏                                                ┃  ┃
+┗━ ┃                                                                        ┃ ━┛
+╭─ ┃  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ┃ ─╮
+│ E┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│                                                                              │
+│                                                                              │
+│ ✉ NOT arrived: its session ended   shop-web · feat/checkout · worker of che… │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  INSERT   web-checkout                                   ↵ send   esc keep it

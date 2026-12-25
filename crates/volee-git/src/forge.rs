@@ -16,6 +16,12 @@ use crate::remote::RepoSlug;
 /// The fields `gh pr list --json` is asked for.
 const PR_FIELDS: &str = "number,url,state,isDraft,statusCheckRollup,headRefOid,baseRefName,headRepository,headRepositoryOwner";
 
+/// The fields for a whole list: without the checks, the costly part.
+const LISTED_FIELDS: &str = "number,url,state,isDraft,headRefOid,headRefName,baseRefName,headRepository,headRepositoryOwner";
+
+/// How many pull requests [`Forge::pull_requests`] reads in one call.
+pub const LISTED: usize = 500;
+
 /// How many pull requests named after the branch are read, most recent
 /// first, to find the one that is the branch's.
 const CANDIDATES: usize = 10;
@@ -53,6 +59,44 @@ pub struct MergedPullRequest {
     pub merge_commit: String,
 }
 
+/// The pull requests of a repository, read in one call: see
+/// [`Forge::pull_requests`].
+#[derive(Clone, Debug, Default)]
+pub struct PullRequests {
+    /// Each with the branch it came from and that branch's repository.
+    list: Vec<(String, RepoSlug, PullRequest)>,
+    /// The repository has no older one.
+    whole: bool,
+}
+
+impl PullRequests {
+    /// Those of a repository that never had one.
+    #[must_use]
+    pub fn none() -> Self {
+        Self {
+            list: Vec::new(),
+            whole: true,
+        }
+    }
+
+    /// The pull request of a branch, as [`Forge::pull_request`] says it but
+    /// for its checks. `None` when the list does not go back far enough to
+    /// say: the branch has to be asked about.
+    #[must_use]
+    pub fn of(&self, head: &BranchHead<'_>) -> Option<Option<PullRequest>> {
+        let origin = head.origin?;
+        let found = self.list.iter().find(|(branch, from, pr)| {
+            branch == head.branch
+                && origin.is(&from.owner, &from.name)
+                && pr.head.as_deref() == Some(head.tip)
+        });
+        match found {
+            Some((_, _, pr)) => Some(Some(pr.clone())),
+            None => self.whole.then_some(None),
+        }
+    }
+}
+
 /// Where the pull requests of a repository come from.
 ///
 /// Implementations reach the forge over the network: callers call them off
@@ -76,6 +120,14 @@ pub trait Forge: Send + Sync {
         repo: &Path,
         head: &BranchHead<'_>,
     ) -> Result<Option<PullRequest>, GitError>;
+
+    /// The pull requests opened last, whatever their state, at most
+    /// [`LISTED`], to look many branches up with one call. `None` from a
+    /// client that cannot list them: ask branch by branch.
+    fn pull_requests(&self, repo: &Path) -> Result<Option<PullRequests>, GitError> {
+        let _ = repo;
+        Ok(None)
+    }
 
     /// The pull requests merged last, whatever branch they came from, as the
     /// forge merged them: at most [`MERGED_READ`].
@@ -290,6 +342,16 @@ impl Forge for GhCli {
             .parse(|output| parse_pull_requests(output, head))
     }
 
+    fn pull_requests(&self, repo: &Path) -> Result<Option<PullRequests>, GitError> {
+        self.runner
+            .request(repo, self.timeout)
+            .args(["pr", "list", "--state", "all", "--json"])
+            .args([LISTED_FIELDS, "--limit"])
+            .arg(LISTED.to_string())
+            .parse(parse_listed)
+            .map(Some)
+    }
+
     fn merged(&self, repo: &Path) -> Result<Vec<MergedPullRequest>, GitError> {
         self.runner
             .request(repo, self.timeout)
@@ -400,6 +462,9 @@ struct GhPullRequest {
     /// The commit at the head of the pull request.
     #[serde(default)]
     head_ref_oid: Option<String>,
+    /// The branch it comes from.
+    #[serde(default)]
+    head_ref_name: Option<String>,
     /// The branch it goes into.
     #[serde(default)]
     base_ref_name: Option<String>,
@@ -426,6 +491,17 @@ impl GhPullRequest {
             _ => false,
         };
         from_origin && self.head_ref_oid.as_deref() == Some(head.tip)
+    }
+
+    fn read(self) -> Result<PullRequest, ParseError> {
+        Ok(PullRequest {
+            number: self.number,
+            state: pr_state(&self.state, self.is_draft)?,
+            checks: checks_state(self.status_check_rollup.as_deref().unwrap_or_default()),
+            url: self.url,
+            head: self.head_ref_oid,
+            base: self.base_ref_name,
+        })
     }
 }
 
@@ -478,14 +554,30 @@ fn parse_pull_requests(
     let Some(found) = list.into_iter().find(|candidate| candidate.is_from(head)) else {
         return Ok(None);
     };
-    Ok(Some(PullRequest {
-        number: found.number,
-        state: pr_state(&found.state, found.is_draft)?,
-        checks: checks_state(found.status_check_rollup.as_deref().unwrap_or_default()),
-        url: found.url,
-        head: found.head_ref_oid,
-        base: found.base_ref_name,
-    }))
+    found.read().map(Some)
+}
+
+/// Parses `gh pr list --json` with [`LISTED_FIELDS`]. One whose branch or
+/// repository is not said (a deleted fork) is no branch's, and is left out.
+fn parse_listed(output: &[u8]) -> Result<PullRequests, ParseError> {
+    let list: Vec<GhPullRequest> = serde_json::from_slice(output)
+        .map_err(|error| ParseError::new(format!("not a list of pull requests: {error}")))?;
+    let whole = list.len() < LISTED;
+    let mut found = Vec::new();
+    for mut pr in list {
+        if let (Some(branch), Some(owner), Some(repository)) = (
+            pr.head_ref_name.take(),
+            pr.head_repository_owner.take(),
+            pr.head_repository.take(),
+        ) {
+            let from = RepoSlug {
+                owner: owner.login,
+                name: repository.name,
+            };
+            found.push((branch, from, pr.read()?));
+        }
+    }
+    Ok(PullRequests { list: found, whole })
 }
 
 /// Parses the merged pull requests. One without its head, its base or its
@@ -635,6 +727,43 @@ mod tests {
             tip: TIP,
         };
         parse_pull_requests(output, &head)
+    }
+
+    #[test]
+    fn a_list_names_the_pull_request_of_a_branch_or_says_it_does_not_know() {
+        let one = |number: usize, branch: &str, tip: &str, owner: &str| {
+            format!(
+                r#"{{"number":{number},"url":"u","state":"MERGED","isDraft":false,"headRefOid":"{tip}","headRefName":"{branch}","baseRefName":"main","headRepository":{{"name":"volee"}},"headRepositoryOwner":{{"login":"{owner}"}}}}"#
+            )
+        };
+        let origin = RepoSlug {
+            owner: "volee-org".into(),
+            name: "volee".into(),
+        };
+        let head = BranchHead {
+            branch: "feat/x",
+            origin: Some(&origin),
+            tip: TIP,
+        };
+        let read = |list: &[String]| parse_listed(format!("[{}]", list.join(",")).as_bytes());
+        // A fork, another commit, another branch: none is this branch's.
+        let others = [
+            one(4, "feat/x", TIP, "someone"),
+            one(3, "feat/x", "0000", "volee-org"),
+            one(2, "feat/y", TIP, "volee-org"),
+        ];
+        assert_eq!(read(&others).unwrap().of(&head), Some(None));
+        let mut with = others.to_vec();
+        with.push(one(1, "feat/x", TIP, "volee-org"));
+        let found = read(&with).unwrap().of(&head).flatten().unwrap();
+        assert_eq!((found.number, found.state), (1, PrState::Merged));
+        assert_eq!(found.base.as_deref(), Some("main"));
+        // A full list may have left older ones out.
+        let full: Vec<String> = (0..LISTED)
+            .map(|n| one(n, "old", TIP, "volee-org"))
+            .collect();
+        assert_eq!(read(&full).unwrap().of(&head), None);
+        assert!(read(&["{}".to_owned()]).is_err());
     }
 
     /// The fields that say where a pull request comes from.

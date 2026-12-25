@@ -180,6 +180,21 @@ not through volee. Claude Code's own transcripts are not touched.
 This one is read as soon as the file changes, without restarting the daemon.
 Agents already running keep the instructions they started with.
 
+## prepare
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `minutes` | `15` | How long [preparing](interface.md#preparing-a-project) a worktree may take before volee stops it. |
+
+What prepares each project is not in `config.lua`: you agree to it in the interface
+or with `volee prepare`, and volee keeps your answer.
+
+## disk
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `warn_below` | `20` | The top line warns when fewer GB than this are free on a disk your repositories are on. `0` never warns. |
+
 ## notifications
 
 | Key | Default | Meaning |
@@ -269,6 +284,20 @@ used, then `nvim`. A repository's rules file cannot define editors.
 return { view = { back = "f12" } }
 ```
 
+## mouse
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `mouse.copy` | unset | The command that gets a [text selected with the mouse](interface.md#the-mouse) on its standard input. `"terminal"`: your terminal copies (OSC 52). Unset: `pbcopy`, `wl-copy`, `xclip` or `xsel`; over SSH, or with none of them, your terminal. |
+| `mouse.open` | unset | The command that gets a web address as its last argument. Unset: `open` on macOS, `xdg-open` elsewhere; over SSH the address is copied instead. |
+
+```lua
+return { mouse = { copy = "wl-copy --primary", open = "firefox --new-tab" } }
+```
+
+Both are split into words and run with no shell. A command that has not ended after
+three seconds is stopped, and volee says so.
+
 ## animations and theme
 
 | Key | Default | Meaning |
@@ -289,4 +318,6 @@ return { view = { back = "f12" } }
 ```
 
 `background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
-theme's own). volee writes this file and keeps what else it holds.
+theme's own). `birds` keeps the feathers and the pixels of [the birds](birds.md):
+`{ "feathers": "swallow", "pixels": "auto" }`. volee writes this file and keeps
+what else it holds.

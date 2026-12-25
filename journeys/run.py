@@ -22,12 +22,12 @@ import journey as J
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Each is journeys/<name>.py, with `-` written `_`. A new journey is added here.
-JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "close-by-lead", "close-frozen", "close-keeps-sensitive", "close-programs", "close-programs-bg", "finished-work", "upgrade-safety", "child-report", "lead-report", "lead-answers", "lead-acts",
+JOURNEYS = ["cli", "first-run", "permission", "question", "question-nomux", "connection-update", "stale-window", "older-daemon", "close-by-lead", "close-frozen", "close-keeps-sensitive", "close-programs", "close-programs-bg", "finished-work", "upgrade-safety", "child-report", "lead-report", "lead-answers", "lead-acts",
             "demo", "auto-review", "end-background", "narrow-and-hooks", "rex-paths", "end-agent", "screens", "live-view", "live-view-rex", "live-view-resize", "setup-screens",
             "themes-cli", "help-quality", "go-to-pane",
             "end-agent-rex", "themes-rex",
             "animations",
-            "agent-registry", "launch", "mission", "worktrees", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "between-agents", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "multiplexer-tmux", "multiplexer-tuios", "multiplexer-herdr", "typing-first", "command-hooks", "legacy-hooks", "ignore", "sound", "description", "drones", "requests-over-view", "all-tree", "tree-zoom", "sudden-changes"]
+            "agent-registry", "launch", "mission", "mission-branch", "worktrees", "prepare", "free-room", "many-worktrees", "closed-left", "permission-keys", "symlink-path", "mission-dialog", "end-lead", "duplicates", "between-agents", "setup-ai", "setup-tui-ai", "setup-read-refusal", "setup-read-refusal-nomux", "setup-end-nomux", "lead-first-turn", "lead-first-turn-nomux", "link-role", "link-role-nomux", "no-multiplexer", "no-multiplexer-rex", "multiplexer-tmux", "multiplexer-tuios", "multiplexer-herdr", "typing-first", "command-hooks", "legacy-hooks", "ignore", "sound", "description", "drones", "requests-over-view", "all-tree", "tree-zoom", "sudden-changes", "mouse-select", "mouse-multiplexers", "write-to-agent", "birds", "resume"]
 
 # What nobody can do without: volee starts and updates, a decision reaches the agent, work is
 # launched, seen, merged and closed, and an agent hears of the one under it.

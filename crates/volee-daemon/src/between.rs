@@ -29,7 +29,10 @@ pub(crate) async fn between(
     shared: &Arc<Shared>,
     params: BetweenParams,
 ) -> Result<AgentMessages, DaemonError> {
-    let limit = params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize;
+    let limit = match params.id {
+        Some(_) => usize::MAX,
+        None => params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT) as usize,
+    };
     let days = shared.settings.history.days;
     let since = if days == 0 {
         i64::MIN
@@ -60,7 +63,10 @@ pub(crate) async fn between(
             reports_file.map_or_else(Vec::new, |path| crate::reports::read(&path).reports);
         let hidden = hidden(&shared, &store, &people.launches);
         reports.retain(|r| !hidden(&r.child) && !hidden(&r.parent));
-        let (messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
+        let (mut messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
+        if let Some(id) = &params.id {
+            messages.retain(|message| message.id == *id);
+        }
         Ok::<_, StoreError>(AgentMessages {
             messages,
             more,
@@ -105,30 +111,34 @@ pub(crate) fn hidden<'a>(
 }
 
 /// Who the sessions are, those that are gone included.
-struct People<'a> {
+pub(crate) struct People<'a> {
     agents: &'a [UiAgent],
     /// The oldest first.
-    launches: Vec<LaunchRecord>,
+    pub(crate) launches: Vec<LaunchRecord>,
 }
 
 impl<'a> People<'a> {
-    fn new(snapshot: &'a Snapshot, stored: &[String]) -> Self {
+    pub(crate) fn new(snapshot: &'a Snapshot, stored: &[String]) -> Self {
         Self {
             agents: &snapshot.agents,
             launches: launches(stored),
         }
     }
 
-    fn listed(&self, session: &str) -> Option<&UiAgent> {
+    pub(crate) fn agents(&self) -> &'a [UiAgent] {
+        self.agents
+    }
+
+    pub(crate) fn listed(&self, session: &str) -> Option<&UiAgent> {
         self.agents.iter().find(|a| a.session_id == session)
     }
 
-    fn launched(&self, session: &str) -> Option<&LaunchRecord> {
+    pub(crate) fn launched(&self, session: &str) -> Option<&LaunchRecord> {
         let of = |l: &&LaunchRecord| l.session_id.as_deref() == Some(session);
         self.launches.iter().rev().find(of)
     }
 
-    fn party(&self, session: &str) -> Party {
+    pub(crate) fn party(&self, session: &str) -> Party {
         let name = self
             .listed(session)
             .map(display_name)

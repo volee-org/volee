@@ -19,6 +19,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
+use volee_proto::again::{Again, Start};
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role, RoleRecord, RoleSource};
@@ -35,6 +36,9 @@ use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
 use crate::notify::{Notifier, Told};
+use volee_proto::prepare::Preparation;
+
+use crate::prepare::Preparations;
 use crate::server::{Shared, response, send};
 use crate::transcript::{self, Meta};
 
@@ -135,6 +139,8 @@ struct Sources {
     processes: Mutex<(Option<std::time::Instant>, programs::Table)>,
     /// The programs each session's agent launched, running and ended.
     programs: Mutex<HashMap<String, Vec<Drone>>>,
+    /// When this machine and the daemon started and stopped (ADR 0052).
+    life: crate::again::Lifetime,
 }
 
 #[derive(Clone)]
@@ -145,6 +151,17 @@ struct CachedMeta {
 }
 
 impl Ui {
+    /// Something the snapshot shows moved outside the hooks: a message
+    /// (ADR 0051), an agent resumed or left ended (ADR 0052).
+    pub(crate) fn look_again(&self) {
+        self.launched.send_modify(|count| *count += 1);
+    }
+
+    /// The launches, as they are written now.
+    pub(crate) fn launch_store(&self) -> LaunchStore {
+        LaunchStore(Arc::clone(&self.sources))
+    }
+
     /// The newest snapshot.
     pub(crate) fn newest(&self) -> Option<Arc<Snapshot>> {
         self.latest.borrow().clone()
@@ -193,7 +210,22 @@ pub(crate) fn start(
             None
         }
     });
+    let state = files.roles_file.as_deref().and_then(Path::parent);
+    let life = state.map_or_else(Default::default, crate::again::Lifetime::start);
+    if let Some(dir) = state.map(Path::to_path_buf) {
+        let mut stop = stop.clone();
+        tokio::spawn(async move {
+            while tokio::time::timeout(crate::again::BEAT, stop.changed())
+                .await
+                .is_err()
+            {
+                life.beat(&dir);
+            }
+            life.beat(&dir);
+        });
+    }
     let sources = Arc::new(Sources {
+        life,
         files,
         store,
         digests: Arc::clone(agents.digests()),
@@ -265,7 +297,7 @@ async fn current(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // One loop.
 async fn feed(
     shared: Arc<Shared>,
     agents: Arc<Agents>,
@@ -283,6 +315,8 @@ async fn feed(
     let mut readings = Some(agents.subscribe());
     let mut hooks = Some(agents.subscribe_hooks());
     let mut held = decisions.as_ref().map(|decisions| decisions.subscribe());
+    let preparations = shared.preparations.get().cloned();
+    let mut preparing = preparations.as_ref().map(|all| all.subscribe());
     let mut launched = Some(records);
     let mut asked = Some(shared.questions.subscribe());
     let mut described = described;
@@ -300,6 +334,7 @@ async fn feed(
             &mut hooks,
             &mut held,
             &mut launched,
+            &mut preparing,
             &mut asked,
             &mut described,
         ]
@@ -325,9 +360,15 @@ async fn feed(
             .unwrap_or_default();
         let reader = Arc::clone(&sources);
         let watched = open.any();
-        let built =
-            tokio::task::spawn_blocking(move || reader.snapshot(&view, cards, settled, watched))
-                .await;
+        let all = preparations.clone();
+        let settings = Arc::clone(&shared);
+        let built = tokio::task::spawn_blocking(move || {
+            let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
+            let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
+            built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built
+        })
+        .await;
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
@@ -341,8 +382,10 @@ async fn feed(
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
+                        && a.again == b.again
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
+                        && a.disk_low == b.disk_low
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -372,6 +415,7 @@ async fn feed(
             () = changed(&mut hooks) => {}
             () = changed(&mut held) => {}
             () = changed(&mut launched) => {}
+            () = changed(&mut preparing) => {}
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
             () = until(rings_at) => {}
@@ -480,16 +524,93 @@ pub(crate) async fn put_record(
     peer: Option<u32>,
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
-    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-    let known = known_launch(shared, &record.id).await;
-    crate::delegation::may_put(&snapshot, &caller, &record, known.as_ref())
-        .map_err(DaemonError::InvalidParams)?;
-    let body = serde_json::to_string(&record)
-        .map_err(|error| DaemonError::Unavailable(error.to_string()))?;
-    write_records(shared, move |store, now| {
-        store.put_launch(&record.id, &body, now)
+    may_put_record(shared, peer, &record).await?;
+    let store = launch_store(shared)?;
+    let open = tokio::task::spawn_blocking(move || {
+        store.with(|store| crate::launches::told(store, record, crate::acts::now_ms()))
     })
     .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    if !open {
+        return Err(DaemonError::InvalidParams(
+            "this launch was closed meanwhile".to_owned(),
+        ));
+    }
+    launches_changed(shared);
+    Ok(Empty {})
+}
+
+/// Refuses the launch `record` to whoever may not make it.
+pub(crate) async fn may_put_record(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    record: &LaunchRecord,
+) -> Result<(), DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let known = known_launch(shared, &record.id).await;
+    crate::delegation::may_put(&snapshot, &caller, record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)
+}
+
+/// The launches in the database, for work that must not hold it meanwhile.
+pub(crate) struct LaunchStore(Arc<Sources>);
+
+impl LaunchStore {
+    fn with<T>(
+        &self,
+        work: impl FnOnce(&Store) -> Result<T, volee_store::StoreError>,
+    ) -> Result<T, String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        work(&store).map_err(|error| error.to_string())
+    }
+
+    /// The open launches, the oldest first.
+    pub(crate) fn open(&self) -> Result<Vec<LaunchRecord>, String> {
+        self.with(crate::launches::open)
+    }
+
+    /// Whether a message written to `session` did not reach it yet.
+    pub(crate) fn has_unread(&self, session: &str) -> Result<bool, String> {
+        use volee_store::LetterState::{Sent, Waiting};
+        let open = self.with(|store| store.open_letters(crate::acts::now_ms()))?;
+        Ok(open
+            .iter()
+            .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
+    }
+
+    /// Changes an open launch as it is now; `false` when it was closed.
+    pub(crate) fn rewrite(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut LaunchRecord),
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::rewrite(store, id, change))
+    }
+
+    /// Opens the launch of a worker, unless `coordinator` was closed.
+    pub(crate) fn join(
+        &self,
+        record: &LaunchRecord,
+        coordinator: Option<&str>,
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::join(store, record, coordinator, crate::acts::now_ms()))
+    }
+}
+
+const NO_RECORDS: &str = "this daemon keeps no record of launches";
+
+pub(crate) fn launch_store(shared: &Shared) -> Result<LaunchStore, DaemonError> {
+    let ui = shared.ui.get();
+    ui.map(|ui| ui.launch_store())
+        .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))
+}
+
+/// The interfaces read the launches again.
+pub(crate) fn launches_changed(shared: &Shared) {
+    if let Some(ui) = shared.ui.get() {
+        ui.launched.send_modify(|count| *count += 1);
+    }
 }
 
 /// `roles.link`: records the role of a session in `roles.json` and tells the
@@ -684,7 +805,7 @@ fn notify_role(
 }
 
 /// The open launch of that id.
-async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
+pub(crate) async fn known_launch(shared: &Arc<Shared>, id: &str) -> Option<LaunchRecord> {
     let sources = Arc::clone(&shared.ui.get()?.sources);
     let bodies = tokio::task::spawn_blocking(move || sources.store()?.open_launches().ok())
         .await
@@ -854,7 +975,24 @@ pub(crate) async fn close_mission(
     Ok(Empty {})
 }
 
-fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
+/// What starts `session` again, read now: `None` when it runs, or when
+/// nothing is left to start.
+pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<Start> {
+    let ui = Arc::clone(shared.ui.get()?);
+    let snapshot = ui.with_roles()?;
+    snapshot.updated_at?;
+    tokio::task::spawn_blocking(move || {
+        ui.sources
+            .again(&snapshot.agents, &snapshot.missions)
+            .into_iter()
+            .map(|(_, start)| start)
+            .find(|start| start.agent.session_id == session)
+    })
+    .await
+    .ok()?
+}
+
+pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 
@@ -879,6 +1017,10 @@ pub(crate) async fn ending(
     crate::reports::ending(path, params, snapshot)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
+    // What the person leaves ended is no longer to resume.
+    if let Some(ui) = shared.ui.get() {
+        ui.look_again();
+    }
     Ok(Empty {})
 }
 
@@ -1021,8 +1163,7 @@ async fn write_records(
     shared: &Arc<Shared>,
     write: impl FnOnce(&Store, i64) -> Result<(), volee_store::StoreError> + Send + 'static,
 ) -> Result<Empty, DaemonError> {
-    let unavailable =
-        || DaemonError::Unavailable("this daemon keeps no record of launches".to_owned());
+    let unavailable = || DaemonError::Unavailable(NO_RECORDS.to_owned());
     let ui = shared.ui.get().ok_or_else(unavailable)?;
     let sources = Arc::clone(&ui.sources);
     let now = SystemTime::now()
@@ -1036,6 +1177,29 @@ async fn write_records(
     .map_err(|error| DaemonError::Unavailable(error.to_string()))??;
     ui.launched.send_modify(|count| *count += 1);
     Ok(Empty {})
+}
+
+/// Adds the agents that did not start yet, and gives what they ask the person.
+/// The preparations of the launches that are over, or whose agent runs, are
+/// forgotten. `views` were read before `launches`: one that began since is in
+/// neither, and stays.
+fn prepared(
+    all: &Preparations,
+    views: &[Preparation],
+    launches: &[LaunchRecord],
+    agents: &mut Vec<UiAgent>,
+) -> Vec<DecisionCard> {
+    let (cards, started) = crate::prepare::cards::agents(views, launches, agents);
+    let over = |launch: &String| {
+        started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
+    };
+    if views.iter().any(|view| over(&view.launch)) {
+        // Seen when this was read: what started since is kept.
+        all.forget(|view| views.contains(view) && over(&view.launch));
+    }
+    let asks = crate::prepare::cards::requests(&cards);
+    agents.extend(cards);
+    asks
 }
 
 impl Sources {
@@ -1063,6 +1227,7 @@ impl Sources {
         decisions: Vec<DecisionCard>,
         settled: Vec<volee_proto::ui::Settled>,
         watched: bool,
+        preparations: Option<&Preparations>,
     ) -> Snapshot {
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
@@ -1078,6 +1243,8 @@ impl Sources {
                 }
             }
         }
+        // Before the launches: each preparation has its launch then.
+        let views = preparations.map_or_else(Vec::new, Preparations::views);
         let launches: Vec<LaunchRecord> = self
             .store()
             .and_then(|store| store.open_launches().ok())
@@ -1087,6 +1254,10 @@ impl Sources {
             .collect();
         let ended = self.ended(&launches, &agents);
         agents.extend(ended);
+        let mut decisions = decisions;
+        if let Some(all) = preparations {
+            decisions.extend(prepared(all, &views, &launches, &mut agents));
+        }
         for session in records::link(&launches, &mut agents) {
             if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
                 agent.role_source = Some(RoleSource::Launched);
@@ -1120,12 +1291,22 @@ impl Sources {
                     .map(|n| n.view(now));
             }
         }
+        if let Some(store) = self.store() {
+            crate::letters::show(&store, &mut agents, crate::acts::now_ms());
+        }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
                 agent.since = Some(held.created_at);
             }
         }
+        // Before the first listing, nobody knows who runs.
+        let again = if view.updated_at.is_some() && view.error.is_none() {
+            let rows = self.again(&agents, &missions);
+            rows.into_iter().map(|(row, _)| row).collect()
+        } else {
+            Vec::new()
+        };
         Snapshot {
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
@@ -1136,7 +1317,40 @@ impl Sources {
             settled,
             lead_answers: false,
             lead_first: BTreeMap::new(),
+            looks_again: true,
+            again,
+            disk_low: None,
         }
+    }
+
+    /// The agents that ended and can go on where they were (ADR 0052).
+    fn again(&self, agents: &[UiAgent], missions: &[MissionCard]) -> Vec<(Again, Start)> {
+        let Some(roles_file) = self.files.roles_file.as_deref() else {
+            return Vec::new();
+        };
+        let launches: Vec<LaunchRecord> = self
+            .store()
+            .and_then(|store| store.open_launches().ok())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|body| serde_json::from_str(body).ok())
+            .collect();
+        let reports = crate::reports::read(&roles_file.with_file_name(crate::reports::FILE));
+        crate::again::Scene {
+            launches: &launches,
+            roles: &roles::read(roles_file),
+            missions,
+            agents,
+            digest: &|session| self.digest(session),
+            ended: &|session, sign| reports.ended_by_person(session, sign),
+            conversation: &|session, cwd| {
+                let projects = self.files.projects.as_deref()?;
+                Some(transcript::locate(projects, cwd, session).is_some())
+            },
+            life: self.life,
+            now: crate::acts::now_ms(),
+        }
+        .again()
     }
 
     /// What each agent is for, as written (ADR 0033).
@@ -1490,5 +1704,29 @@ mod close_tests {
             close_message(Some("boss"), "Refunds work", "stopped api; kept db"),
             "closed by agent boss: Refunds work. stopped api; kept db"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The launches were read, then a launch came and its preparation began.
+    #[test]
+    fn a_preparation_that_begins_while_the_launches_are_read_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("db")).unwrap();
+        let one = Preparation {
+            launch: "l1".to_owned(),
+            ..Preparation::default()
+        };
+        let body = serde_json::json!({ "view": one }).to_string();
+        store.put_preparation("l1", &body, 1).unwrap();
+        let all = Preparations::open(&dir.path().join("db"), 1).unwrap();
+        prepared(&all, &[], &[], &mut Vec::new());
+        assert_eq!(all.views().len(), 1);
+        // Seen before, and its launch is over.
+        prepared(&all, &all.views(), &[], &mut Vec::new());
+        assert_eq!(all.views().len(), 0);
     }
 }

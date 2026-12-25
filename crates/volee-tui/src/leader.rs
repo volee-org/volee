@@ -23,6 +23,9 @@ pub(crate) enum Act {
     Link,
     Unlink,
     TellRole,
+    Write,
+    Again,
+    Prepare,
     CloseMission,
     EndAgent,
     /// One of the keys of the work screen: `d`, `r`, `f`, `m`, `e`, `E`.
@@ -32,6 +35,7 @@ pub(crate) enum Act {
     Theme,
     Sound,
     Demo,
+    Birds,
     Keys,
     Messages,
     Quit,
@@ -40,7 +44,10 @@ pub(crate) enum Act {
 impl Act {
     /// Whether it acts on the session selected.
     pub(crate) fn on_the_selection(self) -> bool {
-        !matches!(self.needs(), None | Some(Do::New | Do::Setup | Do::Demo))
+        !matches!(
+            self.needs(),
+            None | Some(Do::New | Do::Again | Do::Setup | Do::Demo)
+        )
     }
 
     /// The action [`App::can`] answers for; `None` for what can always be
@@ -51,6 +58,9 @@ impl Act {
             Self::Link => Do::Link,
             Self::Unlink => Do::Unlink,
             Self::TellRole => Do::TellRole,
+            Self::Write => Do::Write,
+            Self::Again => Do::Again,
+            Self::Prepare => Do::Prepare,
             Self::CloseMission => Do::CloseMission,
             Self::EndAgent => Do::EndAgent,
             Self::Work('r') => Do::Review,
@@ -61,7 +71,9 @@ impl Act {
             Self::Card => Do::Open,
             Self::Setup => Do::Setup,
             Self::Demo => Do::Demo,
-            Self::Theme | Self::Sound | Self::Keys | Self::Messages | Self::Quit => return None,
+            Self::Theme | Self::Sound | Self::Birds | Self::Keys | Self::Messages | Self::Quit => {
+                return None;
+            }
         })
     }
 }
@@ -137,6 +149,18 @@ const AGENTS: &[Entry] = &[
         "one goal, several repositories",
         Act::NewMission,
     ),
+    go(
+        's',
+        "write to it",
+        "without opening it, and followed (also w)",
+        Act::Write,
+    ),
+    go(
+        'r',
+        "resume…",
+        "those a restart or a cut ended (also A)",
+        Act::Again,
+    ),
     go('a', "link…", "put the selected one under a lead", Act::Link),
     go('u', "unlink", "back to: on its own", Act::Unlink),
     go(
@@ -144,6 +168,12 @@ const AGENTS: &[Entry] = &[
         "tell its role",
         "now, on its socket (your turn)",
         Act::TellRole,
+    ),
+    go(
+        'p',
+        "prepare",
+        "what runs in a new worktree first",
+        Act::Prepare,
     ),
     go(
         'c',
@@ -175,6 +205,12 @@ const INTERFACE: &[Entry] = &[
     go('s', "setup", "what volee found, repositories", Act::Setup),
     go('t', "theme", "pick a theme, see it as you move", Act::Theme),
     go('n', "sound", "which sound, how loud, hear it", Act::Sound),
+    go(
+        'b',
+        "birds",
+        "every agent a bird in a tree (also b)",
+        Act::Birds,
+    ),
     go('d', "demo", "the interface on invented agents", Act::Demo),
 ];
 

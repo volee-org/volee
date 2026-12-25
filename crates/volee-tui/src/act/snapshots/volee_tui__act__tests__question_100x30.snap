@@ -21,7 +21,7 @@ expression: screen(&mut app)
 │  ┃    2 [ ] CSV                                                                               ┃  ┃
 │  ┃    3 Other answer…                                                                         ┃  ┃
 │  ┃                                                                                            ┃  ┃
-╰─ ┃  space tick   ↵ send   t answer in its terminal   esc later                                ┃━━┛
+╰─ ┃  space tick   ↵ send   t answer in its terminal   esc later                                ┃ ━┛
 ╭─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ─╮
 │ Which format?                                                                                    │
 │   JSON  ·  CSV                                                                                   │
@@ -29,6 +29,6 @@ expression: screen(&mut app)
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                        │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ANSWER   api-orders                                                           esc later   ? help

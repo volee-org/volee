@@ -27,7 +27,10 @@ pub(crate) fn demo() -> ExitCode {
     crate::report(needs_a_terminal().and_then(|()| {
         let paths = paths()?;
         let (settings, theme) = (super::theme::file(&paths), super::theme::configured(&paths));
-        Ok(volee_tui::demo(&super::name(), settings, theme)?)
+        let mouse = volee_config::Config::load(&paths.config_file(), &super::repos::home())
+            .unwrap_or_default()
+            .mouse;
+        Ok(volee_tui::demo(&super::name(), settings, theme, mouse)?)
     }))
 }
 
@@ -53,6 +56,8 @@ fn open(setup: bool, finish: bool) -> Result<()> {
     drop(runtime.block_on(connect_or_start())?);
     drop(runtime);
     let command = super::name();
+    let config =
+        volee_config::Config::load(&paths.config_file(), &super::repos::home()).unwrap_or_default();
     volee_tui::run(&volee_tui::Options {
         socket: paths.socket.clone(),
         launching: super::launch::setup(&paths)?,
@@ -60,9 +65,8 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         theme: super::theme::configured(&paths),
         sound_file: paths.config_dir.join(volee_sound::FILE),
         view_file: paths.state_dir.join(volee_tui::kept::FILE),
-        sound: volee_config::Config::load(&paths.config_file(), &super::repos::home())
-            .unwrap_or_default()
-            .sound,
+        sound: config.sound,
+        mouse: config.mouse,
         host: Some(std::sync::Arc::new(super::setup_host::Host::new(
             paths,
             command.clone(),

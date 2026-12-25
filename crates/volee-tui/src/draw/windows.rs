@@ -4,8 +4,9 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role, since};
+use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role_in, since};
 use crate::app::{App, Overlay};
+use crate::select::map;
 use crate::theme::{self, bold, fg};
 use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
 
@@ -33,18 +34,23 @@ pub(crate) fn window(
     boxed(buffer, at, title, Frame::Focused)
 }
 
-/// `text` cut into lines of `width` columns, at spaces where possible.
+/// `text` cut into lines of `width` columns, at spaces where possible. A line
+/// that goes on ends with a mark of no width, for the selection.
 pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
+        // One of an agent's own would join what is not one line.
+        let paragraph = paragraph.trim_end_matches([map::SPACE, map::CUT]);
         let mut line = String::new();
         for word in paragraph.split(' ') {
             let mut word = word.to_owned();
             if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                line.push(map::SPACE);
                 lines.push(std::mem::take(&mut line));
             }
             while word.chars().count() > width && width > 0 {
-                let head: String = word.chars().take(width).collect();
+                let mut head: String = word.chars().take(width).collect();
+                head.push(map::CUT);
                 word = word.chars().skip(width).collect();
                 lines.push(head);
             }
@@ -75,8 +81,9 @@ fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::St
     }
 }
 
-pub(super) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
+pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     match app.overlay.clone() {
+        Some(Overlay::Help) if app.birds_shown() => birds_help(app, buffer, area),
         Some(Overlay::Help) => help(app, buffer, area),
         Some(Overlay::Card) => card(app, buffer, area),
         Some(Overlay::Rail) => {
@@ -142,6 +149,63 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
     write(buffer, inside, &lines);
 }
 
+/// The keys of the birds' screen.
+fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
+    let (head, text) = (bold(theme::MAUVE), fg(theme::TEXT));
+    let asks = format!(
+        "  {:<12} what waits for you, while its badge shows",
+        app.requests_key().to_string()
+    );
+    let lines: Vec<(String, ratatui::style::Style)> = [
+        ("KEYS", head),
+        ("  ↑↓←→ hjkl   choose a bird", text),
+        ("  ↵            open the agent here", text),
+        ("  p  ⇧↵        go to it in your multiplexer", text),
+        (asks.as_str(), text),
+        (
+            "  f            feathers: swallow, pompon, nightingale",
+            text,
+        ),
+        (
+            "  x            pixels: auto, octants, half blocks, words",
+            text,
+        ),
+        (
+            "  r            the film: what happened since you were last here",
+            text,
+        ),
+        ("  b  q  esc    back to the views", text),
+        ("THE FILM", head),
+        ("  space  0     pause, from the start", text),
+        ("  ←  →         the moment before, the next one", text),
+        (
+            "  ↵            open the message or the agent of the moment",
+            text,
+        ),
+        ("  +  -         a longer time, a shorter one", text),
+        ("WHAT A BIRD SAYS", head),
+        (
+            "  it weaves its nest       at work; a twig for each commit",
+            text,
+        ),
+        ("  it sleeps, z             at rest", text),
+        ("  red, it flaps            waits for you", text),
+        ("  its feathers on end      failed", text),
+        ("  an egg in the nest       finished, to read", text),
+        ("  a chick, half a shell    its work is in the base", text),
+        ("  a chick on the branch    something it launched", text),
+        (
+            "  an envelope              a message to another agent",
+            text,
+        ),
+        ("  a V in the sky           its mission was closed", text),
+    ]
+    .into_iter()
+    .map(|(line, style)| (line.to_owned(), style))
+    .collect();
+    keys(buffer, area, "birds", app.help_scroll, lines);
+}
+
 #[allow(clippy::too_many_lines)] // One list of lines.
 fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let scroll = app.help_scroll;
@@ -150,7 +214,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         app.back_key().to_string()
     );
     let asks = format!(
-        "  {:<12} in the view: what waits for you, while its badge shows",
+        "  {:<12} in the view: what waits for you (with its badge)",
         app.requests_key().to_string()
     );
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
@@ -170,7 +234,6 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
     let lines: Vec<(String, ratatui::style::Style)> = [
-        ("", text),
         ("EVERYWHERE", head),
         (
             "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
@@ -183,22 +246,29 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         (back.as_str(), text),
         (asks.as_str(), text),
         (
-            "  o            open: everything volee knows of the agent",
+            "  o  b         open: all volee knows of the agent; b: the birds",
             text,
         ),
         (
-            "  1-5          Tree, All, Messages (← → its tabs), Journal, Worktrees",
+            "  1-5          Tree, All, Messages, Journal, Worktrees",
             text,
         ),
         (
-            "  tab esc      next zone, rail    ← →  fold (rail, All)",
+            "  tab esc      next zone, rail   ← →  fold, tabs of Messages",
             text,
         ),
         (
             "  + - 0  . /   Tree: closer, whole, auto; show ended, filter",
             text,
         ),
-        ("  L            link a session to a lead or a mission", text),
+        (
+            "  mouse        drag: copy a text   ctrl+click: open an address",
+            text,
+        ),
+        (
+            "  w  L  A      write to the agent; link it; resume the cut ones",
+            text,
+        ),
         (
             "  Z  P  z      ignore a project, list projects, take back",
             text,
@@ -227,6 +297,14 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  f m R        ask for a fix, merge, set the risk", text),
         ("  e E          editor: the file, the worktree", text),
         (
+            "  c C          Worktrees: remove it, all that can go (← → fold)",
+            text,
+        ),
+        (
+            "  f F  p       Worktrees: free its builds, all; its setup",
+            text,
+        ),
+        (
             "No key decides in the first half second.         esc closes",
             fg(theme::DIM),
         ),
@@ -234,6 +312,17 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
+    keys(buffer, area, "keys", scroll, lines);
+}
+
+/// A window of keys, as tall as they need.
+fn keys(
+    buffer: &mut Buffer,
+    area: Rect,
+    title: &str,
+    scroll: usize,
+    lines: Vec<(String, ratatui::style::Style)>,
+) {
     // In a terminal too small for the whole list, it scrolls: the window
     // keeps its last line to say so.
     let room = usize::from(area.height.saturating_sub(4));
@@ -247,7 +336,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
         lines
     };
     let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, 70, height, "keys");
+    let inside = window(buffer, area, 70, height, title);
     write(buffer, inside, &lines);
 }
 
@@ -268,7 +357,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 .map(|d| d.text.clone())
                 .unwrap_or_default(),
         ),
-        ("role", role(agent).to_owned()),
+        ("role", role_in(app, agent).to_owned()),
         (
             "state",
             format!(

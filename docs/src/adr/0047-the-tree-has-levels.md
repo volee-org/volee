@@ -1,6 +1,7 @@
 # 0047. The Tree has levels, and what does not fit becomes an overview
 
-- Status: Accepted
+- Status: Accepted. What the overview and the zoom show is superseded by
+  [0055](0055-the-tree-is-a-tree-at-every-level.md); how a level is chosen and kept stands.
 - Date: 2026-12-24
 
 ## Context
@@ -30,7 +31,8 @@ agent launched, so nothing showed all of it.
 - The level is worked out from the tree and the size of the view, not from the last
   drawing: two keys typed at once go two levels.
 - A tree that grows past the width while it is read turns into lines by itself. The
-  title says `overview`, and `+` brings the cards back. Pressed in the half second
+  title says `overview`, the first line says why the cards are not shown, and `+` brings
+  them back; the line is not there when the person chose the overview. Pressed in the half second
   after volee changed the level by itself, `+` and `-` do nothing and save nothing. While
   volee opens, for one second, nothing is such a change.
 - The cards still scroll sideways when the person chose them.

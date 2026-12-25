@@ -6,21 +6,21 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃      NAME                        STATE        SINCE   CHANGES        LAUNCHED                                       ┃│ ◉ WAITING FOR YOU · 0              │
-│▸  ◆ lead-shop              ● │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃▸   ◆ lead-shop                   working      12 min                                                                ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃      ◆ mission-billing           idle         9 min                                                                 ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃        ● invoices                working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃        ● receipts                working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│ results-page  finished      6 min  │
-│   ◆ mission-search         ○ │ ┃        ✓ taxes                   finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│   +172 −18 ↑2                      │
-│                              │ ┃      ◆ mission-mobile            idle         9 min                                                                 ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃        ● offline-cart            working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃        ● onboarding              working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃        ✓ push-notices            finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│                                    │
-│                              │ ┃      ◆ mission-search            idle         9 min                                                                 ┃│                                    │
-│                              │ ┃        ● index                   working      2 min   +212 −18 ↑2    2 · 1 run                                      ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃        ✓ results-page            finished     6 min   +172 −18 ↑2    4 · 2 run                                      ┃│                                    │
-╭─ lead · lead-shop ───────────╮ ┃        ● typo-tolerance          working      10 min  +132 −18 ↑2    6 · 3 run                                      ┃│                                    │
+│ ▾ LEADS ──────────────────── │ ┃ 13 agents, too wide as cards here: + shows the cards                                                                ┃│ ◉ WAITING FOR YOU · 0              │
+│▸  ◆ lead-shop              ● │ ┃                                                   ▸◆ lead-shop  ●                                                   ┃│                                    │
+│                              │ ┃                                 ┌─────────────────────┬───┴────────────────────┐                                    ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃                       ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                           ┃│ push-notices  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃                         ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                               ┃│   +172 −18 ↑2                      │
+│   ◆ mission-mobile         ○ │ ┃                         ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                        ┃│ results-page  finished      6 min  │
+│   ◆ mission-search         ○ │ ┃                         └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                      ┃│   +172 −18 ↑2                      │
+│                              │ ┃                                                                                                                     ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃                                                                                                                     ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃                                                                                                                     ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ lead · lead-shop ───────────╮ ┃                                                                                                                     ┃│                                    │
 │ repo     shop                │ ┃                                                                                                                     ┃│                                    │
 │ branch   main                │ ┃                                                                                                                     ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
@@ -49,6 +49,6 @@ expression: "screen(&mut app, size)"
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop · main · lead                                                                                                                                                                         │
-│ ↵ View    L Link    o Open its card    / Filter                                                                                                                                            │
+│ ↵ View    w Write    L Link    o Open its card    / Filter                                                                                                                                 │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   lead-shop                                                                                                                     ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -6,19 +6,19 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · typo-tolerance · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃▎ ● typo-tolerance  worker                                                                            working 10 min ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead-shop              ● │ ┃▎   task      Builds the typo-tolerance of search                                                                    ┃│                                    │
-│                              │ ┃▎   now       working                                                                                                ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃▎   branch    shop-search · feat/typo-tolerance → main                                                               ┃│ push-notices  finished      6 min  │
-│   ◆ mission-billing        ○ │ ┃▎   changes   +132 −18 ↑2                                                                                            ┃│   +172 −18 ↑2                      │
-│   ◆ mission-mobile         ○ │ ┃▎   context   ▰▰▰▰▰▱▱▱▱▱▱▱ 38%  Opus 5.5                                                                             ┃│ results-page  finished      6 min  │
-│   ◆ mission-search         ○ │ ┃▎   LAUNCHED · 3 running · 3 ended                                                                                   ┃│   +172 −18 ↑2                      │
-│                              │ ┃▎   ◇ Explore: reads part 0 of typo-tolerance                                                                ● 2 min ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃▎   ◇ Explore: reads part 2 of typo-tolerance                                                                ● 4 min ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃▎   ◇ Explore: reads part 4 of typo-tolerance                                                                ● 6 min ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃▎   ◇ Explore: reads part 1 of typo-tolerance                                                                ✓ 1 min ┃│                                    │
-│                              │ ┃▎   ◇ Explore: reads part 3 of typo-tolerance                                                                ✓ 3 min ┃│                                    │
-│                              │ ┃▎   ◇ Explore: reads part 5 of typo-tolerance                                                                ✓ 5 min ┃│                                    │
+│ ▾ LEADS ──────────────────── │ ┃                                                 ◆ mission-search  ○                                                 ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ● │ ┃                                                          │                                                          ┃│                                    │
+│                              │ ┃                      ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                       ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃                      ┃ ● working · 10 min                                                   ┃                       ┃│ push-notices  finished      6 min  │
+│   ◆ mission-billing        ○ │ ┃                      ┃ Builds the typo-tolerance of search                                  ┃                       ┃│   +172 −18 ↑2                      │
+│   ◆ mission-mobile         ○ │ ┃                      ┃ +132 −18 ↑2                                                          ┃                       ┃│ results-page  finished      6 min  │
+│   ◆ mission-search         ○ │ ┃                      ┃ ◇ Explore: reads part 0 of typo-tolerance                      2 min ┃                       ┃│   +172 −18 ↑2                      │
+│                              │ ┃                      ┃ ◇ Explore: reads part 2 of typo-tolerance                      4 min ┃                       ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃                      ┃ ◇ Explore: reads part 4 of typo-tolerance                      6 min ┃                       ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃                      ┃ ✓ 3 done                                                             ┃                       ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                       ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
 ╭─ worker · typo-tolerance ────╮ ┃                                                                                                                     ┃│                                    │
 │ repo     shop-search         │ ┃                                                                                                                     ┃│                                    │
@@ -49,6 +49,6 @@ expression: "screen(&mut app, size)"
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │ shop-search · feat/typo-tolerance · worker of search                                                                                                                                       │
-│ ↵ View    d Diff    L Link    o Open its card    / Filter                                                                                                                                  │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   typo-tolerance                                                                                                                ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -103,11 +103,20 @@ impl App {
         })
     }
 
+    /// The session in front of the person on a screen that covers the views,
+    /// where the badge says what waits: an agent's, or none among the birds.
+    fn in_front(&self) -> Option<&str> {
+        match &self.live {
+            Some(view) => Some(&view.session),
+            None => self.aviary.on.then_some(""),
+        }
+    }
+
     /// The questions and permissions that wait for the person while they are
     /// in a view, the oldest first: not those of the agent in front of them,
     /// nor a question its lead has first (ADR 0031).
     pub(crate) fn asks_waiting(&self) -> Vec<Ask> {
-        let Some(view) = &self.live else {
+        let Some(front) = self.in_front() else {
             return Vec::new();
         };
         if self.setup.is_some() {
@@ -121,7 +130,7 @@ impl App {
             .snapshot
             .decisions
             .iter()
-            .filter(|card| card.session_id != view.session && !lead_has(&card.id))
+            .filter(|card| card.session_id != front && !lead_has(&card.id))
             .map(|card| Ask {
                 id: card.id.clone(),
                 session: card.session_id.clone(),
@@ -143,7 +152,7 @@ impl App {
         // Those volee does not hold are asked in the agent's own terminal.
         let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
             if !agent.alive
-                || agent.session_id == view.session
+                || agent.session_id == front
                 || self.decision(&agent.session_id).is_some()
                 || self.just_answered(&agent.session_id)
             {
@@ -175,7 +184,7 @@ impl App {
     /// Notes what arrived and what left since the last look. Called at each
     /// snapshot and each drawing.
     pub(crate) fn watch_asks(&mut self) {
-        if self.live.is_none() {
+        if self.in_front().is_none() {
             let closed = self.watch.closed;
             self.watch = Watch {
                 closed,
@@ -222,7 +231,7 @@ impl App {
 
     /// Whether the badge changes with time alone.
     pub(crate) fn asks_move(&self) -> bool {
-        self.live.is_some()
+        self.in_front().is_some()
             && (self.watch.news.is_some()
                 || !self.watch.answered.is_empty()
                 || self
@@ -451,7 +460,10 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         width,
         height,
     );
-    let to = app.live.as_ref().map_or("", |view| view.name.as_str());
+    let to = app
+        .live
+        .as_ref()
+        .map_or("the birds", |view| view.name.as_str());
     let foot = if waiting.is_empty() {
         format!("esc back to {to}")
     } else {

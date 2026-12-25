@@ -325,6 +325,10 @@ fn screen(app: &mut App, width: u16, height: u16) -> String {
 
 fn press(app: &mut App, keys: &[KeyCode]) -> Option<Effect> {
     keys.iter().fold(None, |_, key| {
+        // A yes comes once its question was looked at.
+        if *key == KeyCode::Char('y') {
+            app.now += crate::act::GUARD_MS;
+        }
         app.key(KeyEvent::new(*key, KeyModifiers::NONE))
     })
 }

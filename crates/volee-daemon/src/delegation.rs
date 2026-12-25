@@ -145,6 +145,7 @@ fn rings_at(
         || !reports.enabled
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
+        || card.id.starts_with(volee_proto::prepare::CARD_PREFIX)
     {
         return None;
     }

@@ -118,6 +118,18 @@ pub struct Snapshot {
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub lead_first: BTreeMap<String, i64>,
+    /// The daemon looks for the agents that ended: a daemon that does not know
+    /// how says nothing, and none in `again` proves nothing then.
+    #[serde(default)]
+    pub looks_again: bool,
+    /// The agents whose session ended and that the person can start again
+    /// where they were (ADR 0052).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub again: Vec<crate::again::Again>,
+    /// How many GB are free on the fullest disk a repository is on, when it is
+    /// fewer than the person wants (`disk.warn_below`, ADR 0053).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk_low: Option<u64>,
 }
 
 /// A held request that no longer waits.
@@ -255,6 +267,14 @@ pub struct UiAgent {
     /// whether it arrived (ADR 0030).
     #[serde(default)]
     pub report: Option<crate::report::ReportView>,
+    /// How its work reaches the branch of its mission, when that mission has
+    /// one (ADR 0050).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_mission: Option<OnMission>,
+    /// The newest message written to it in volee, and how far it got
+    /// (ADR 0051).
+    #[serde(default)]
+    pub letter: Option<crate::letters::Letter>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]
@@ -262,6 +282,10 @@ pub struct UiAgent {
     /// One short sentence on what the agent is for, when volee has one.
     #[serde(default)]
     pub description: Option<Description>,
+    /// Its worktree is being prepared, or could not be: it has not started yet
+    /// (ADR 0053).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preparation: Option<crate::prepare::Preparation>,
 }
 
 impl UiAgent {
@@ -320,6 +344,19 @@ pub struct Changes {
     pub merged: bool,
     /// The number of its pull request.
     pub pull_request: Option<u64>,
+}
+
+/// How the work of a worker reaches the branch of its mission (ADR 0050).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OnMission {
+    /// It works right on that branch: the numbers are the mission's.
+    Shared,
+    /// Everything it did is on that branch, and it rests: it can be ended.
+    Delivered,
+    /// It has something to deliver, or works.
+    #[serde(other)]
+    Beside,
 }
 
 /// What a drone is.

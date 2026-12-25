@@ -240,6 +240,36 @@ impl Tmux {
     }
 }
 
+/// Whether the row is written up to its last column, by anything but a rule.
+fn full(frame: &Frame, row: u16) -> bool {
+    frame
+        .row(row)
+        .last()
+        .is_some_and(|cell| !matches!(cell.text.as_str(), " " | "─" | "━" | "│" | "┃"))
+}
+
+/// The rows that go on under themselves, told from the pane's text with its
+/// wrapped lines joined (`capture-pane -J`).
+fn wrapped(frame: &Frame, joined: &str) -> Vec<u16> {
+    let mut wrapped = Vec::new();
+    let mut row = 0;
+    for line in joined.lines() {
+        let mut rest = line;
+        while row < frame.rows {
+            let shown: String = frame.row(row).iter().map(|c| c.text.as_str()).collect();
+            row += 1;
+            match rest.strip_prefix(shown.as_str()) {
+                Some(more) if !more.is_empty() && row < frame.rows => {
+                    wrapped.push(row - 1);
+                    rest = more;
+                }
+                _ => break,
+            }
+        }
+    }
+    wrapped
+}
+
 impl Backend for Tmux {
     fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
         let line = format!("display-message -p -t {} \"#{{pane_tty}}\"", self.pane);
@@ -276,7 +306,14 @@ impl Backend for Tmux {
         } else {
             Cursor::Hidden
         };
-        Ok(render(&screen, columns, rows, cursor))
+        let mut frame = render(&screen, columns, rows, cursor);
+        frame.mouse = self.mouse;
+        // Asked only when a line may go on: a second look at the pane.
+        if (0..rows).any(|row| full(&frame, row)) {
+            let joined = self.ask(&format!("capture-pane -p -J -t {}", self.pane))?;
+            frame.wrapped = wrapped(&frame, &String::from_utf8_lossy(&joined));
+        }
+        Ok(frame)
     }
 
     fn send(&mut self, input: &Input) -> Result<(), Fault> {
@@ -369,6 +406,14 @@ mod tests {
             ctrl,
             alt: false,
         }
+    }
+
+    #[test]
+    fn a_wrapped_line_is_told_from_two_full_ones() {
+        let frame = render(b"abcd\r\nefgh\r\nij\r\nabcd", 4, 5, Cursor::Hidden);
+        assert_eq!(wrapped(&frame, "abcd\nefghij\nabcd\n\n"), [1]);
+        assert_eq!(wrapped(&frame, "abcdefghij\nabcd\n"), [0, 1]);
+        assert_eq!(wrapped(&frame, "something else\n"), [0; 0]);
     }
 
     #[test]

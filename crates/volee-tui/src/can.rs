@@ -53,6 +53,14 @@ pub(crate) enum Do {
     RowEdit,
     /// `c` on a line of Worktrees.
     RowRemove,
+    /// `C` in Worktrees: all that can go.
+    RowsRemove,
+    /// `p` on a line of Worktrees: what prepares its project.
+    RowPrepare,
+    RowClean,
+    RowsClean,
+    /// The same, of the selected agent's project.
+    Prepare,
     /// `Z` on a line of the projects window.
     RowIgnore,
     /// `z` on a line of the projects window.
@@ -62,6 +70,10 @@ pub(crate) enum Do {
     Link,
     Unlink,
     TellRole,
+    /// `w`: a message, without opening the conversation.
+    Write,
+    /// `A`: start again those that were cut.
+    Again,
     CloseMission,
     EndAgent,
     /// `Z`: hide the project of the selection.
@@ -97,12 +109,22 @@ impl Do {
                 | Self::Merge
                 | Self::Edit
                 | Self::Ignore
+                | Self::Write
         )
     }
 
     /// Whether its key is one of the list of Worktrees.
     fn needs_a_worktree_in_front(self) -> bool {
-        matches!(self, Self::RowDiff | Self::RowEdit | Self::RowRemove)
+        matches!(
+            self,
+            Self::RowDiff
+                | Self::RowEdit
+                | Self::RowPrepare
+                | Self::RowClean
+                | Self::RowsClean
+                | Self::RowRemove
+                | Self::RowsRemove
+        )
     }
 }
 
@@ -137,6 +159,7 @@ impl App {
                 if let Some(agent) = self.acted_on()
                     && !agent.alive
                     && !agent.background
+                    && agent.preparation.is_none()
                 {
                     return no(format!(
                         "{} has ended: it has no screen.",
@@ -241,12 +264,31 @@ impl App {
                 self.worktree().ok_or("No worktree is selected.")?;
                 self.an_editor()
             }
+            Do::RowPrepare => {
+                self.worktree().ok_or("No worktree is selected.")?;
+                Ok(())
+            }
+            Do::Prepare => {
+                let agent = self.agent_here()?;
+                if agent.repo.is_none() {
+                    return no(format!("{} works in no git repository.", Self::name(agent)));
+                }
+                Ok(())
+            }
+            Do::RowClean => {
+                let row = self.worktree().ok_or("No worktree is selected.")?;
+                self.why_not_cleaned(row).map_or(Ok(()), no)
+            }
+            Do::RowsClean if self.heavy(None).is_empty() => {
+                no("No worktree without an agent has builds to remove.")
+            }
             Do::RowRemove => {
                 let row = self.worktree().ok_or("No worktree is selected.")?;
                 match &row.kept_because {
                     _ if self.act.removing.is_some() => {
                         no("One removal at a time: this one is not over.")
                     }
+                    Some(_) if row.if_agreed.is_some() => Ok(()),
                     Some(why) if row.holds_ignored => no(format!(
                         "Not removed: {why}. Move or delete them yourself first, then press c \
                          again."
@@ -254,6 +296,12 @@ impl App {
                     Some(why) => no(format!("Not removed: {why}.")),
                     None => Ok(()),
                 }
+            }
+            Do::RowsRemove if self.act.removing.is_some() => {
+                no("One removal at a time: this one is not over.")
+            }
+            Do::RowsRemove if self.can_go().is_empty() => {
+                no("No worktree can go: each line says why it stays.")
             }
             Do::RowIgnore | Do::RowRestore => {
                 let row = self.act.projects.projects.get(self.act.project_row);
@@ -283,6 +331,11 @@ impl App {
                     _ => no("No role waits to be told to this session."),
                 }
             }
+            Do::Again if !self.snapshot.looks_again => no(volee_proto::rpc::older_daemon()),
+            Do::Again if self.snapshot.again.is_empty() => {
+                no("Nothing to resume: no agent was cut.")
+            }
+            Do::Write => self.can_write(self.agent_here()?),
             Do::CloseMission => self
                 .closable()
                 .map(drop)
@@ -294,7 +347,7 @@ impl App {
                 }
                 Ok(())
             }
-            Do::Projects => Ok(()),
+            Do::Projects | Do::RowsRemove | Do::RowsClean | Do::Again => Ok(()),
             Do::Setup => match self.host {
                 Some(_) => Ok(()),
                 None => no("The setup is not available here."),
@@ -647,11 +700,13 @@ mod tests {
             Do::Terminal,
         ),
         ('L', &["L Link"], Do::Link),
+        ('w', &["w Write", "w write"], Do::Write),
         (
             'o',
             &["o Open its card", "o whole", "o answer here"],
             Do::Open,
         ),
+        ('A', &["A to resume"], Do::Again),
         ('p', &["p view in"], Do::There),
         ('.', &[". show"], Do::Hidden),
         ('/', &["/ Filter"], Do::Filter),
@@ -703,10 +758,11 @@ mod tests {
         everywhere(|app, place| {
             for (key, words, what) in SHOWN {
                 let mut app = app.clone();
-                // A list of worktrees has its own `d` and `e`.
+                // A list of worktrees has its own `d`, `e` and `f`.
                 let what = match key {
                     'd' if app.view == View::Worktrees => &Do::RowDiff,
                     'e' if app.view == View::Worktrees => &Do::RowEdit,
+                    'f' if app.view == View::Worktrees => &Do::RowClean,
                     // On a permission, `r` denies it with a reason.
                     'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
                     _ => what,

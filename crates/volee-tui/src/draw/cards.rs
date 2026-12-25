@@ -1,13 +1,19 @@
 //! The Tree view: cards joined by dotted links when there is room, the same
 //! tree as an indented outline otherwise.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
+use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{Frame, age, boxed, changes_within, color, glyph, percent, place_of, put, role, since};
+use super::{
+    Frame, age, aside, boxed, changes_within, color, glyph, percent, place_of, put, role_in, since,
+};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
+use crate::layout::{self, Look, Node, Point};
 use crate::motion::{EDGE_MS, FAST_FPS, PACKET_MS, Packet, REVEAL_MS, STEADY_FPS};
 use crate::theme::{self, bold, fg};
 use crate::tree::{self, Row};
@@ -23,7 +29,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let title = match roots.as_slice() {
         [root] => format!("TREE · {}", App::name(root)),
         [] => "TREE".to_owned(),
-        _ => "TREE · on their own".to_owned(),
+        [root, ..] => match app.left_under(root) {
+            Some(mission) => format!("TREE · left by {mission}"),
+            None => "TREE · on their own".to_owned(),
+        },
     };
     app.zoom.area = area;
     let level = app.level();
@@ -36,23 +45,34 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if inside.width < 10 || inside.height < 2 {
         return;
     }
-    match level {
-        Level::Overview => super::table::overview(app, buffer, inside),
+    let out = match level {
+        Level::Overview => {
+            let under = why(app, buffer, inside);
+            upright(app, buffer, under, level)
+        }
         Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
-        Level::Zoom => super::zoom::draw(app, buffer, inside),
-    }
+        Level::Zoom => upright(app, buffer, inside, level),
+    };
     let left = levels(app, buffer, area, level);
-    crate::demo::notes(app, buffer, inside);
-    let hidden = app.hidden();
     // A zoom hides nothing.
-    if hidden > 0 && level != Level::Zoom {
+    let hidden = if level == Level::Zoom {
+        0
+    } else {
+        app.hidden()
+    };
+    let brief = format!(" {hidden} hidden · . show ");
+    let brief_width = u16::try_from(brief.width()).unwrap_or(0);
+    let kept = if hidden > 0 { brief_width + 2 } else { 0 };
+    let left = left + edges(buffer, area, left, kept, out);
+    crate::demo::notes(app, buffer, inside);
+    if hidden > 0 {
         let words = app.hidden_words();
         let mut text = format!(" {words} hidden · . show ");
-        if area.width <= u16::try_from(text.len()).unwrap_or(0) + 4 {
-            text = format!(" {hidden} hidden · . show ");
+        if area.width <= u16::try_from(text.width()).unwrap_or(0) + 4 + left {
+            text = brief;
         }
-        let width = u16::try_from(text.len()).unwrap_or(0);
+        let width = u16::try_from(text.width()).unwrap_or(0);
         if area.width > width + 4 + left {
             put(
                 buffer,
@@ -63,6 +83,122 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::DIM),
             );
         }
+    }
+}
+
+/// The agents not whole on screen on one side, and how many of them wait for
+/// the person.
+#[derive(Clone, Copy, Default)]
+struct Gone {
+    agents: usize,
+    waits: usize,
+}
+
+impl Gone {
+    fn add(&mut self, app: &App, agent: &UiAgent) {
+        self.agents += 1;
+        self.waits += usize::from(app.status(agent).waits_for_you());
+    }
+
+    /// What the frame says of it, in the first words that fit in `room`.
+    fn words(self, mark: &str, room: u16) -> Option<String> {
+        let waits = match self.waits {
+            0 => String::new(),
+            n => format!(" · {}", Status::Waits(n).words()),
+        };
+        [" more", ""]
+            .iter()
+            .map(|more| format!(" {mark} {}{more}{waits} ", self.agents))
+            .find(|text| self.agents > 0 && text.width() <= usize::from(room))
+    }
+
+    fn style(self) -> ratatui::style::Style {
+        let color = if self.waits > 0 {
+            theme::RED
+        } else {
+            theme::LAVENDER
+        };
+        bold(color)
+    }
+}
+
+/// What a view leaves out of sight, each agent on one side.
+#[derive(Clone, Copy, Default)]
+struct Out {
+    above: Gone,
+    below: Gone,
+    left: Gone,
+    right: Gone,
+}
+
+impl Out {
+    /// The agents of `plan` not whole in a view of `width` by `height` whose
+    /// corner is at `left`, `top`.
+    fn of(app: &App, plan: &layout::Plan, corner: (i32, i32), view: (i32, i32)) -> Self {
+        let ((left, top), (width, height)) = (corner, view);
+        let mut out = Self::default();
+        for node in &plan.nodes {
+            let side = if node.x < left {
+                &mut out.left
+            } else if node.x + node.width > left + width {
+                &mut out.right
+            } else if node.y < top {
+                &mut out.above
+            } else if node.end() > top + height {
+                &mut out.below
+            } else {
+                continue;
+            };
+            side.add(app, node.agent);
+        }
+        out
+    }
+}
+
+/// How many agents are out of sight, on the edges of the frame; returns the
+/// width taken on the lower one, where `kept` is left free when it can be.
+fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
+    let long = |text: &str| u16::try_from(text.width()).unwrap_or(0);
+    // Over the end of a long title: the count matters more.
+    if let Some(text) = out.above.words("▴", area.width.saturating_sub(12)) {
+        let width = long(&text);
+        let x = area.right() - width - 2;
+        put(buffer, x, area.y, width, &text, out.above.style());
+    }
+    let mut taken = 0;
+    for (mark, gone) in [("▾", out.below), ("◂", out.left), ("▸", out.right)] {
+        let from = left + taken + 2;
+        let room = area.width.saturating_sub(from + 1);
+        let words = gone.words(mark, room.saturating_sub(kept));
+        let Some(text) = words.or_else(|| gone.words(mark, room)) else {
+            continue;
+        };
+        let (x, y, width) = (area.x + from, area.bottom() - 1, long(&text));
+        put(buffer, x, y, width, &text, gone.style());
+        taken += width + 1;
+    }
+    taken
+}
+
+/// Says on the first line why the cards are not shown, when volee chose so;
+/// returns what is left under it.
+fn why(app: &App, buffer: &mut Buffer, inside: Rect) -> Rect {
+    let words = app.why_overview().filter(|_| app.demo.is_none());
+    let Some(words) = words.filter(|_| inside.height > 4) else {
+        return inside;
+    };
+    put(
+        buffer,
+        inside.x + 1,
+        inside.y,
+        inside.width.saturating_sub(2),
+        &words,
+        fg(theme::YELLOW),
+    );
+    Rect {
+        y: inside.y + 1,
+        height: inside.height - 1,
+        ..inside
     }
 }
 
@@ -147,7 +283,7 @@ pub(super) fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static s
     if odd { idle } else { lit }
 }
 
-fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
+fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let rows = tree::rows(app);
     let visible = usize::from(inside.height.saturating_sub(1));
     let at = rows.iter().position(|r| r.id == app.selected).unwrap_or(0);
@@ -156,6 +292,11 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     let roomy = inside.width >= 66;
     let right = if roomy { 33 } else { 21 };
     let name_width = inside.width.saturating_sub(right + 3);
+    let out = Out {
+        above: gone(app, &rows[..skip]),
+        below: gone(app, rows.get(skip + visible..).unwrap_or_default()),
+        ..Out::default()
+    };
     let mut hits = Vec::new();
     for (line, row) in rows.iter().skip(skip).take(visible).enumerate() {
         let y = inside.y + 1 + u16::try_from(line).unwrap_or(0);
@@ -200,17 +341,22 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             );
             let mut at = column;
             if roomy {
-                put(buffer, at, y, 11, role(agent), fg(theme::DIM));
+                put(buffer, at, y, 11, role_in(app, agent), fg(theme::DIM));
                 at += 12;
             }
-            let text = format!("{} {}", glyph(app, status), status.words());
-            put(buffer, at, y, 16, &text, fg(color(status)));
+            // The same short words as the All view for a preparation.
+            let words = app.preparing_least(agent);
+            let words = words.unwrap_or_else(|| app.words(agent, status));
+            let text = format!("{} {words}", glyph(app, status));
+            put(buffer, at, y, 15, &text, fg(color(status)));
             put(
                 buffer,
                 inside.right().saturating_sub(5),
                 y,
                 4,
-                &percent(agent),
+                &agent
+                    .context_percent
+                    .map_or_else(String::new, |_| percent(agent)),
                 fg(theme::DIM),
             );
             hits.push((
@@ -234,6 +380,21 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
         }
     }
     app.hits.extend(hits);
+    out
+}
+
+/// The agents with a row, or a row of a subagent, among `rows`.
+fn gone(app: &App, rows: &[Row]) -> Gone {
+    let id = |row: &Row| {
+        let under = row.subagent.as_ref().map(|(id, _)| id.clone());
+        row.id.clone().or(under)
+    };
+    let ids: BTreeSet<String> = rows.iter().filter_map(id).collect();
+    let mut gone = Gone::default();
+    for agent in ids.iter().filter_map(|id| app.agent(id)) {
+        gone.add(app, agent);
+    }
+    gone
 }
 
 fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
@@ -243,24 +404,10 @@ fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
 
 // ---- cards -----------------------------------------------------------------
 
-const GAP: i32 = 2;
-/// Rows between a card and its children: the links.
-const LINK: i32 = 3;
 /// Drones listed under a card before "+N more".
 const SUBAGENTS: usize = 5;
 
-struct Node<'a> {
-    agent: &'a UiAgent,
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-    /// Lines of subagents under the card.
-    below: i32,
-    children: Vec<Node<'a>>,
-}
-
-fn card_size(agent: &UiAgent) -> (i32, i32) {
+pub(crate) fn size(agent: &UiAgent) -> (i32, i32) {
     match agent.place {
         Place::Lead => (44, 6),
         Place::Mission => (32, 5),
@@ -268,108 +415,27 @@ fn card_size(agent: &UiAgent) -> (i32, i32) {
     }
 }
 
-fn below(app: &App, agent: &UiAgent) -> i32 {
+pub(crate) fn below(app: &App, agent: &UiAgent) -> i32 {
     let n = tree::drones(app, agent).len() + usize::from(tree::folded(app, agent) > 0);
     i32::try_from(n.min(SUBAGENTS + 1)).unwrap_or(0)
 }
 
-/// The width the cards of the tree take, 0 when they wrap to any width.
-pub(crate) fn width(app: &App) -> i32 {
-    match tree::roots(app).as_slice() {
-        [root] => span(app, root, 0),
-        _ => 0,
-    }
-}
-
-/// The width of the subtree under `agent`.
-fn span(app: &App, agent: &UiAgent, depth: usize) -> i32 {
-    let own = card_size(agent).0;
-    if depth > 6 {
-        return own;
-    }
-    let children = tree::children(app, agent);
-    let wide: i32 = children
-        .iter()
-        .map(|c| span(app, c, depth + 1) + GAP)
-        .sum::<i32>()
-        - GAP;
-    own.max(wide)
-}
-
-fn place<'a>(app: &'a App, agent: &'a UiAgent, left: i32, y: i32, depth: usize) -> Node<'a> {
-    let (width, height) = card_size(agent);
-    let total = span(app, agent, depth);
-    let below = below(app, agent);
-    let mut node = Node {
-        agent,
-        x: left + (total - width) / 2,
-        y,
-        width,
-        height,
-        below,
-        children: Vec::new(),
-    };
-    if depth > 6 {
-        return node;
-    }
-    let children = tree::children(app, agent);
-    let wide: i32 = children
-        .iter()
-        .map(|c| span(app, c, depth + 1) + GAP)
-        .sum::<i32>()
-        - GAP;
-    let mut x = left + (total - wide) / 2;
-    let child_y = y + height + below + LINK;
-    for child in children {
-        node.children.push(place(app, child, x, child_y, depth + 1));
-        x += span(app, child, depth + 1) + GAP;
-    }
-    node
-}
-
-/// Sessions on their own, side by side in as many rows as needed.
-fn rows_of<'a>(app: &'a App, agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>> {
-    let mut nodes = Vec::new();
-    let (mut x, mut y, mut tallest) = (0, 0, 0);
-    for &agent in agents {
-        let (w, h) = card_size(agent);
-        if x > 0 && x + w > width {
-            x = 0;
-            y += tallest + 1;
-            tallest = 0;
-        }
-        let below = below(app, agent);
-        nodes.push(Node {
-            agent,
-            x,
-            y,
-            width: w,
-            height: h,
-            below,
-            children: Vec::new(),
-        });
-        x += w + GAP;
-        tallest = tallest.max(h + below);
-    }
-    nodes
-}
-
-fn flatten<'n, 'a>(node: &'n Node<'a>, into: &mut Vec<&'n Node<'a>>) {
-    into.push(node);
-    for child in &node.children {
-        flatten(child, into);
-    }
-}
-
 /// The part of the virtual canvas on screen.
-struct Window {
+pub(super) struct Window {
     area: Rect,
     left: i32,
     top: i32,
 }
 
 impl Window {
-    fn put(&self, buffer: &mut Buffer, x: i32, y: i32, symbol: &str, style: ratatui::style::Style) {
+    pub(super) fn put(
+        &self,
+        buffer: &mut Buffer,
+        x: i32,
+        y: i32,
+        symbol: &str,
+        style: ratatui::style::Style,
+    ) {
         let sx = x - self.left + i32::from(self.area.x);
         let sy = y - self.top + i32::from(self.area.y);
         if let (Ok(sx), Ok(sy)) = (u16::try_from(sx), u16::try_from(sy))
@@ -383,7 +449,7 @@ impl Window {
     }
 
     /// Copies what was drawn aside at `(x, y)` of the canvas.
-    fn blit(&self, buffer: &mut Buffer, from: &Buffer, x: i32, y: i32) {
+    pub(super) fn blit(&self, buffer: &mut Buffer, from: &Buffer, x: i32, y: i32) {
         let size = from.area;
         for row in 0..size.height {
             for column in 0..size.width {
@@ -399,7 +465,22 @@ impl Window {
         }
     }
 
-    fn on_screen(&self, x: i32, y: i32, width: i32, height: i32) -> Option<Rect> {
+    /// A cell of a link between two cards: a drawing, never copied.
+    fn link(
+        &self,
+        buffer: &mut Buffer,
+        x: i32,
+        y: i32,
+        symbol: &str,
+        style: ratatui::style::Style,
+    ) {
+        self.put(buffer, x, y, symbol, style);
+        if let Some(cell) = self.on_screen(x, y, 1, 1) {
+            crate::select::map::mark(cell);
+        }
+    }
+
+    pub(super) fn on_screen(&self, x: i32, y: i32, width: i32, height: i32) -> Option<Rect> {
         let left = (x - self.left + i32::from(self.area.x)).max(i32::from(self.area.x));
         let top = (y - self.top + i32::from(self.area.y)).max(i32::from(self.area.y));
         let right =
@@ -413,72 +494,86 @@ impl Window {
     }
 }
 
-type Point = (i32, i32);
-
-fn centre(node: &Node) -> i32 {
-    node.x + node.width / 2
-}
-
-/// The cells of the link from `parent` down to `child`, in that order.
-fn path(parent: &Node, child: &Node) -> Vec<Point> {
-    let (from, to) = (centre(parent), centre(child));
-    let bar = child.y - 2;
-    let mut points: Vec<Point> = (parent.y + parent.height + parent.below..=bar)
-        .map(|y| (from, y))
-        .collect();
-    let mut x = from;
-    while x != to {
-        x += (to - x).signum();
-        points.push((x, bar));
-    }
-    points.extend((bar + 1..child.y).map(|y| (to, y)));
-    points
-}
-
 /// The part of a new card's link grown so far, 0 to 1; `None` once it is whole.
 fn growth(app: &App, node: &Node) -> Option<i64> {
     app.age_of(&node.agent.session_id)
         .filter(|age| *age < EDGE_MS)
 }
 
-fn links(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
-    if node.children.is_empty() {
-        return;
-    }
+/// The links above every agent: dotted between cards, plain lines at the
+/// levels where they turn.
+fn links(app: &App, window: &Window, buffer: &mut Buffer, nodes: &[Node], dotted: bool) {
     let style = fg(theme::FAINT);
-    let grown: Vec<&Node> = node
-        .children
-        .iter()
-        .filter(|child| growth(app, child).is_none())
-        .collect();
-    let from = centre(node);
-    let bar = node.children[0].y - 2;
-    if !grown.is_empty() {
-        for y in node.y + node.height + node.below..bar {
-            window.put(buffer, from, y, "┊", style);
+    let whole = |node: &&Node| growth(app, node).is_none();
+    // Which sides of each cell the links leave by, and where they turn.
+    let mut cells: BTreeMap<Point, u8> = BTreeMap::new();
+    let mut turns: BTreeSet<Point> = BTreeSet::new();
+    for node in nodes.iter().filter(whole) {
+        let Some((&start, &end)) = node.via.first().zip(node.via.last()) else {
+            continue;
+        };
+        let mut points = vec![start];
+        points.extend(node.path());
+        points.push(end);
+        for at in points.windows(3) {
+            *cells.entry(at[1]).or_default() |= side(at[1], at[0]) | side(at[1], at[2]);
         }
-        let first = grown.iter().map(|n| centre(n)).min();
-        let last = grown.iter().map(|n| centre(n)).max();
-        for x in first.unwrap_or(from).min(from)..=last.unwrap_or(from).max(from) {
-            window.put(buffer, x, bar, "┈", style);
-        }
-        window.put(buffer, from, bar, "•", style);
-        for child in &grown {
-            window.put(buffer, centre(child), bar, "•", style);
-            window.put(buffer, centre(child), bar + 1, "┊", style);
-        }
+        turns.extend(&node.via[1..node.via.len() - 1]);
     }
-    for child in &node.children {
-        if let Some(age) = growth(app, child) {
-            grow(app, window, buffer, &path(node, child), age);
+    for (&(x, y), &sides) in &cells {
+        let symbol = match (dotted, sides) {
+            (true, _) if turns.contains(&(x, y)) => "•",
+            (true, sides) if sides & (LEFT | RIGHT) == 0 => "┊",
+            (true, _) => "┈",
+            (false, sides) => joint(sides),
+        };
+        window.link(buffer, x, y, symbol, style);
+    }
+    for node in nodes {
+        if let Some(age) = growth(app, node) {
+            grow(app, window, buffer, &node.path(), age);
         }
-        links(app, window, buffer, child);
     }
     // Dots run down to each agent at work, over the links of all of them.
-    for child in &grown {
-        if app.animates() && app.status(child.agent) == Status::Working {
-            flow(app, window, buffer, &path(node, child));
+    for node in nodes.iter().filter(whole) {
+        if app.animates() && app.status(node.agent) == Status::Working {
+            flow(app, window, buffer, &node.path());
         }
+    }
+}
+
+const UP: u8 = 1;
+const DOWN: u8 = 2;
+const LEFT: u8 = 4;
+const RIGHT: u8 = 8;
+
+/// The side of the cell `at` that `to`, beside it, is on.
+fn side(at: Point, to: Point) -> u8 {
+    match (to.0 - at.0, to.1 - at.1) {
+        (0, y) if y < 0 => UP,
+        (0, y) if y > 0 => DOWN,
+        (x, _) if x < 0 => LEFT,
+        (x, _) if x > 0 => RIGHT,
+        _ => 0,
+    }
+}
+
+/// The line that leaves a cell by these sides.
+fn joint(sides: u8) -> &'static str {
+    const UP_DOWN: u8 = UP | DOWN;
+    const ACROSS: u8 = LEFT | RIGHT;
+    match (sides & UP_DOWN, sides & ACROSS) {
+        (_, 0) => "│",
+        (0, _) => "─",
+        (UP, LEFT) => "┘",
+        (UP, RIGHT) => "└",
+        (UP, _) => "┴",
+        (DOWN, LEFT) => "┐",
+        (DOWN, RIGHT) => "┌",
+        (DOWN, _) => "┬",
+        (_, LEFT) => "┤",
+        (_, RIGHT) => "├",
+        _ => "┼",
     }
 }
 
@@ -492,7 +587,7 @@ fn grow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], age: 
         } else {
             ("•", theme::BLUE)
         };
-        window.put(buffer, x, y, symbol, fg(color));
+        window.link(buffer, x, y, symbol, fg(color));
     }
 }
 
@@ -508,8 +603,8 @@ fn flow(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point]) {
 }
 
 /// The cells a message crosses: up to the ancestor both ends share, then down.
-fn route(all: &[&Node], from: &str, to: &str) -> Option<Vec<Point>> {
-    let find = |id: &str| all.iter().copied().find(|n| n.agent.session_id == id);
+fn route(all: &[Node], from: &str, to: &str) -> Option<Vec<Point>> {
+    let find = |id: &str| all.iter().find(|n| n.agent.session_id == id);
     let chain = |id: &str| {
         let mut chain: Vec<&Node> = find(id).into_iter().collect();
         // A loop in the records cannot hang the interface.
@@ -536,10 +631,10 @@ fn route(all: &[&Node], from: &str, to: &str) -> Option<Vec<Point>> {
     down.truncate(end + 1);
     let mut points = Vec::new();
     for pair in up.windows(2) {
-        points.extend(path(pair[1], pair[0]).into_iter().rev());
+        points.extend(pair[0].path().into_iter().rev());
     }
     for pair in down.windows(2).rev() {
-        points.extend(path(pair[1], pair[0]));
+        points.extend(pair[0].path());
     }
     (!points.is_empty()).then_some(points)
 }
@@ -558,26 +653,17 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
         if let Some(&(x, y)) = head.checked_sub(tail).and_then(|at| points.get(at)) {
             let color = theme::mix(packet.said.color(), theme::BASE, fade);
             let style = if tail == 0 { bold(color) } else { fg(color) };
-            window.put(buffer, x, y, symbol, style);
+            window.link(buffer, x, y, symbol, style);
         }
     }
 }
 
-fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
+fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let view_width = i32::from(inside.width) - 2;
-    let roots = tree::roots(app);
-    let (nodes, canvas) = match roots.as_slice() {
-        [root] => (vec![place(app, root, 0, 0, 0)], span(app, root, 0)),
-        many => (rows_of(app, many, view_width), view_width),
-    };
-    let mut all = Vec::new();
-    for node in &nodes {
-        flatten(node, &mut all);
-    }
+    let plan = layout::cards(app, view_width);
+    let canvas = plan.width;
     // Centred when it fits; else scrolled so the selection is in view.
-    let selected = all
-        .iter()
-        .find(|n| Some(&n.agent.session_id) == app.selected.as_ref());
+    let selected = app.selected.as_deref().and_then(|id| plan.find(id));
     let left = if canvas <= view_width {
         -(view_width - canvas) / 2
     } else {
@@ -586,41 +672,9 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
         })
     };
     let height = i32::from(inside.height);
-    let top = selected.map_or(0, |n| (n.y + n.height + n.below - height).max(0).min(n.y));
-    let window = Window {
-        area: Rect::new(inside.x + 1, inside.y, inside.width - 2, inside.height),
-        left,
-        top,
-    };
-    if roots.len() == 1 {
-        for node in &nodes {
-            links(app, &window, buffer, node);
-        }
-        if app.animates() {
-            for message in &app.motion.packets {
-                if let Some(points) = route(&all, &message.from, &message.to) {
-                    packet(app, &window, buffer, &points, message);
-                }
-            }
-        }
-    }
-    let mut hits = Vec::new();
-    for node in &all {
-        // A new card waits for its link, then draws its border.
-        let root = roots.len() == 1 && node.agent.session_id == roots[0].session_id;
-        let wait = if roots.len() == 1 { EDGE_MS } else { 0 };
-        match app.age_of(&node.agent.session_id).map(|age| age - wait) {
-            Some(age) if !root && age < 0 => continue,
-            Some(age) if !root && age < REVEAL_MS => {
-                reveal(app, &window, buffer, node, age);
-                continue;
-            }
-            _ => card(app, &window, buffer, node),
-        }
-        if let Some(rect) = window.on_screen(node.x, node.y, node.width, node.height) {
-            hits.push((rect, node.agent.session_id.clone()));
-        }
-    }
+    let top = selected.map_or(0, |n| (n.end() - height).max(0).min(n.y));
+    let hits = drawn(app, buffer, &window(inside, left, top), &plan, true);
+    let out = Out::of(app, &plan, (left, top), (view_width, height));
     app.hits.extend(hits);
     // What is out of the window is said at its edge.
     let middle = inside.y + inside.height / 2;
@@ -637,6 +691,70 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             bold(theme::LAVENDER),
         );
     }
+    out
+}
+
+fn window(inside: Rect, left: i32, top: i32) -> Window {
+    Window {
+        area: Rect::new(inside.x + 1, inside.y, inside.width - 2, inside.height),
+        left,
+        top,
+    }
+}
+
+/// Draws the overview or a zoom, which only go up and down, where
+/// [`App::settle_top`] left them.
+fn upright(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> Out {
+    let (width, height) = (i32::from(inside.width) - 2, i32::from(inside.height));
+    let top = app.settle_top(level, width, height);
+    app.zoom.top = top;
+    let plan = layout::plan(app, level, width);
+    let hits = drawn(app, buffer, &window(inside, 0, top), &plan, false);
+    let out = Out::of(app, &plan, (0, top), (width, height));
+    app.hits.extend(hits);
+    out
+}
+
+/// Draws a plan, and returns where each agent went.
+fn drawn(
+    app: &App,
+    buffer: &mut Buffer,
+    window: &Window,
+    plan: &layout::Plan,
+    dotted: bool,
+) -> Vec<(Rect, String)> {
+    let nodes = &plan.nodes;
+    let linked = nodes.len() == 1 || nodes.iter().any(|n| !n.via.is_empty());
+    links(app, window, buffer, nodes, dotted);
+    if linked && app.animates() {
+        for message in &app.motion.packets {
+            if let Some(points) = route(nodes, &message.from, &message.to) {
+                packet(app, window, buffer, &points, message);
+            }
+        }
+    }
+    let mut hits = Vec::new();
+    for (at, node) in nodes.iter().enumerate() {
+        // A new card waits for its link, then draws its border.
+        let root = linked && at == 0;
+        let wait = if linked { EDGE_MS } else { 0 };
+        match app.age_of(&node.agent.session_id).map(|age| age - wait) {
+            Some(age) if !root && age < 0 => continue,
+            Some(age) if !root && age < REVEAL_MS && node.look != Look::Line => {
+                reveal(app, window, buffer, node, age);
+                continue;
+            }
+            _ => match node.look {
+                Look::Card => card(app, window, buffer, node),
+                Look::Line => super::zoom::line(app, window, buffer, node),
+                Look::Large | Look::Whole => super::zoom::card(app, window, buffer, node),
+            },
+        }
+        if let Some(rect) = window.on_screen(node.x, node.y, node.width, node.height) {
+            hits.push((rect, node.agent.session_id.clone()));
+        }
+    }
+    hits
 }
 
 /// The border of a new card drawing itself clockwise, bright at its head.
@@ -691,7 +809,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         _ => App::name(agent),
     };
     let whole = own.area;
-    let inside = boxed(&mut own, whole, &title, frame);
+    let inside = aside(&mut own, whole, &title, frame);
     if let Some(call) = app.call_of(agent, status) {
         border(&mut own, call);
     }
@@ -707,9 +825,12 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         Status::Waits(1) => "◉ 1 worker waits".to_owned(),
         Status::Waits(n) => format!("◉ {n} workers wait"),
         _ => {
-            let age = since(app, agent);
+            let age = match agent.preparation {
+                Some(_) => String::new(), // It counts by the second.
+                None => since(app, agent),
+            };
             if age.is_empty() {
-                format!("{} {}", glyph(app, status), status.words())
+                format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
                 format!("{} {} · {age}", glyph(app, status), status.words())
             }
@@ -748,11 +869,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             &agent.branch.clone().unwrap_or_else(|| place_of(agent)),
             fg(theme::TEXT),
         );
-        line(
-            &mut own,
-            agent.model.as_deref().unwrap_or("model ?"),
-            fg(theme::DIM),
-        );
+        // No model is known before the agent starts: what it waits for is.
+        let step = agent.preparation.as_ref().map(crate::prepare::step);
+        let model = step.as_deref().or(agent.model.as_deref());
+        line(&mut own, model.unwrap_or("model ?"), fg(theme::DIM));
         if app.animates() {
             // Live while the agent works, faded as soon as it stops.
             let curve = if status == Status::Working {
@@ -786,11 +906,15 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         );
     }
     window.blit(buffer, &own, node.x, node.y);
+    if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {
+        let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
+        crate::select::map::framed(outer, inner.unwrap_or_default());
+    }
     subagents_below(app, window, buffer, node);
 }
 
 /// Repaints the border of a card drawn aside, its title left as it is.
-fn border(own: &mut Buffer, color: ratatui::style::Color) {
+pub(super) fn border(own: &mut Buffer, color: ratatui::style::Color) {
     let area = own.area;
     for y in area.y..area.bottom() {
         for x in area.x..area.right() {

@@ -1,6 +1,7 @@
 # 0013. The daemon merges, and a fix request reaches the agent through Claude Code
 
-- Status: Accepted
+- Status: Accepted. What volee may send, and who may ask for it, is superseded by
+  [0051](0051-writing-to-an-agent.md).
 - Date: 2026-11-22
 
 ## Context

@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::notice::NoticeState;
+use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::report::ReportView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
@@ -318,6 +319,24 @@ fn role_of(agent: &UiAgent) -> String {
 /// `branch x: +184 −12, 2 commits ahead of main, uncommitted changes`.
 fn changes_of(agent: &UiAgent) -> Option<String> {
     let changes = agent.changes?;
+    // A worker beside the mission's worktree: only what is not delivered.
+    if let Some(branch) = agent
+        .branch
+        .as_ref()
+        .filter(|b| agent.base.as_ref() == Some(b))
+    {
+        let commits = match changes.ahead {
+            0 => format!("everything committed is delivered into {branch}"),
+            1 => format!("1 commit is not delivered into {branch}"),
+            n => format!("{n} commits are not delivered into {branch}"),
+        };
+        let dirty = if changes.dirty {
+            ", uncommitted changes"
+        } else {
+            ""
+        };
+        return Some(format!("{commits}{dirty}"));
+    }
     let branch = agent.branch.as_deref().unwrap_or("(detached)");
     let mut said = format!(
         "branch {branch}: +{} \u{2212}{} in {} files, {} commit{}",
@@ -470,6 +489,24 @@ pub(crate) fn events(
             text,
         };
         let who = role_of(child);
+        if let Some(view) = &child.preparation {
+            if view.phase.needs_the_person() && view.phase != Phase::Cancelled {
+                let said = crate::prepare::cards::words(view);
+                found.push(event(
+                    format!("prepare:{}:{}", view.launch, view.since),
+                    What::Failed,
+                    "did not start".to_owned(),
+                    format!(
+                        "{who} did not start: {said} The person sees it in For you, and only \
+                         they agree to what runs. `{program} prepare retry {name}` tries again \
+                         and `{program} prepare skip {name}` starts it without.",
+                        name = name_of(child),
+                    ),
+                ));
+            }
+            // It has no turn yet: nothing else to say of it.
+            continue;
+        }
         let last_words = stops
             .get(&child.session_id)
             // Those of the turn before, when this one was cut.
@@ -916,7 +953,7 @@ impl File {
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
     /// the last its hooks said.
-    fn ended_by_person(&self, session: &str, sign: Option<i64>) -> bool {
+    pub(crate) fn ended_by_person(&self, session: &str, sign: Option<i64>) -> bool {
         self.ended
             .get(session)
             .is_some_and(|at| sign.is_none_or(|sign| sign < at + ENDING_MS))

@@ -53,6 +53,11 @@ pub(crate) async fn keep_short(
                 Err(error) => tracing::warn!(%error, "cannot forget old reports, will retry"),
             }
         }
+        let messages = database.clone();
+        let forgotten = blocking(move || Store::open(&messages)?.forget_letters(before)).await;
+        if !matches!(forgotten, Ok(Ok(_))) {
+            tracing::warn!(?forgotten, "cannot forget old messages, will retry");
+        }
         let living = living(&agents).await;
         let digests = Arc::clone(agents.digests());
         let database = database.clone();
