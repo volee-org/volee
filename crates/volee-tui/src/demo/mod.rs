@@ -97,6 +97,9 @@ impl App {
         });
         if let Some(demo) = &mut self.demo {
             demo.worktrees.retain(|row| !gone.contains(&row.path));
+            for row in &mut demo.worktrees {
+                row.mission.take_if(|mission| *mission == plan.mission);
+            }
         }
         let report = plan.expected();
         let message = crate::close::Report {

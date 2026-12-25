@@ -599,7 +599,7 @@ fn worktree(
         unread: false,
         unproven: None,
         if_agreed: None,
-        mission: None,
+        mission: branch.starts_with("refunds-").then(|| "refunds".to_owned()),
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),

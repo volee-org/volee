@@ -73,6 +73,28 @@ fn it_opens_on_the_tree_and_on_the_permission() {
     assert_eq!(demo.selected.as_deref(), Some("refunds-api"));
 }
 
+/// The Worktrees say what the Tree says: `refunds` has two workers.
+#[test]
+fn the_worktrees_of_the_mission_are_under_it() {
+    let mut demo = demo();
+    keys(&mut demo, "5");
+    let shown = screen(&mut demo, 190, 50);
+    let at = |word: &str| {
+        shown
+            .find(word)
+            .unwrap_or_else(|| panic!("{word}: {shown}"))
+    };
+    assert!(at("▾ refunds") < at("▾ agents on their own"));
+    let groups = demo.tree_groups();
+    let of = |n: usize| {
+        let rows = groups[n].1.iter();
+        rows.map(|at| crate::act::trees::name_of(&demo.act.worktrees.rows[*at]))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(of(0), ["refunds-api", "refunds-web"]);
+    assert_eq!(of(1), ["docs-fix"]);
+}
+
 #[test]
 fn a_permission_is_allowed_and_the_agent_works_on() {
     let mut demo = demo();

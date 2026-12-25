@@ -161,6 +161,10 @@ def scenes(j, opened, label, back=None):
     ui.card("y allow once")
     ui.keys("5")
     check("5 lists the worktrees with what can go", ui.sees("WORKTREES · 1 can go", "no agent any more"))
+    lines = ui.screen().splitlines()
+    first = lambda words: next((n for n, line in enumerate(lines) if words in line), -1)
+    check("the worktrees of the mission are under it, not with the agents on their own",
+          0 <= first("▾ refunds") < first("agents on their own"), ui.screen()[-600:])
     ui.keys("C")
     check("C names what goes, and what stays with the reason",
           ui.sees("GOES", "old-links", "STAYS", "an agent is in it"))

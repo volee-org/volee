@@ -1802,6 +1802,54 @@ mod delivery_tests {
         }
     }
 
+    /// By what was launched, not by where its agent is now: a worker in another
+    /// repository than its coordinator, with a branch of its own or not.
+    #[test]
+    fn the_worktree_of_a_worker_is_of_its_mission_in_every_repository() {
+        use volee_proto::records::LaunchRecord;
+        use volee_proto::ui::Place;
+        let launch = |kind, name: &str, cwd: &str, mission: Option<&str>| LaunchRecord {
+            kind,
+            name: name.to_owned(),
+            cwd: cwd.into(),
+            mission: mission.map(str::to_owned),
+            ..LaunchRecord::default()
+        };
+        let mut coordinator = launch(Place::Mission, "refunds", "/w", Some("refunds"));
+        coordinator.trees = Some(vec![volee_proto::records::MissionTree {
+            repo: "/w/api".into(),
+            ..Default::default()
+        }]);
+        let mut left = launch(Place::Worker, "old", "/w/api", Some("refunds"));
+        left.left_by = Some("refunds".to_owned());
+        let mut facts = facts();
+        facts.missions = MissionWorker::all(vec![
+            coordinator,
+            launch(Place::Worker, "api-one", "/w/api", Some("refunds")),
+            launch(Place::Worker, "web-one", "/w/web/src", Some("refunds")),
+            launch(Place::Worker, "alone", "/w/web", None),
+            left,
+        ]);
+        let of = |repo: &str, name: &str| {
+            let repo = Path::new(repo);
+            mission_of(&facts, repo, &repo.join(".claude/worktrees").join(name))
+        };
+        for (repo, name) in [
+            ("/w/api", "refunds"),
+            ("/w/api", "api-one"),
+            ("/w/web", "web-one"),
+        ] {
+            assert_eq!(of(repo, name).as_deref(), Some("refunds"), "{name}");
+        }
+        for (repo, name) in [
+            ("/w/web", "alone"),
+            ("/w/api", "old"),
+            ("/w/web", "api-one"),
+        ] {
+            assert_eq!(of(repo, name), None, "{name}");
+        }
+    }
+
     #[test]
     fn an_empty_branch_is_part_of_its_base() {
         let dir = repo();
