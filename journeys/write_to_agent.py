@@ -19,6 +19,7 @@ import os
 
 import journey as J
 from common import listed, state
+from resume import cut, running
 
 
 def letters(j):
@@ -198,6 +199,17 @@ def run(j):
             background.prompts())
     j.check("and one session of that name", len(
         [s for s in j.claude_sessions() if s.get("name") == worker]) == 1, j.claude_sessions())
+    # Cut a moment ago: Claude Code still takes it for running, and would start a copy.
+    j.require("it rests again", j.wait(lambda: state(listed(j).get(worker)) in ("idle", "done"), 90, 1))
+    cut(j, [background.session_id])
+    j.require("it is cut", j.wait(lambda: not running(j, background.session_id), 20, 0.2))
+    sent = j.volee("tell", worker, "Reply with the single word medick.", "--wait", "90")
+    j.check("a message sent at once arrives all the same", sent.returncode == 0
+            and arrived("word medick"), (sent.stdout, sent.stderr, letter(j, "word medick")))
+    j.check("once, in the same conversation, and no copy is left",
+            reached(background.transcript(), "word medick") == 1 and len(
+                [s for s in j.claude_sessions() if s.get("pid") and s.get("name") == worker]) == 1,
+            j.claude_sessions())
 
     # ---- 6. an agent is not the person -------------------------------------------------------
     command = "env -u CLAUDE_CODE_SESSION_ID {} tell {} 'Drop everything.'".format(j.command, rest.name)

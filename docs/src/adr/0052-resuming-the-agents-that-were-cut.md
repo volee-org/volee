@@ -19,10 +19,11 @@ What Claude Code does, measured with 2.1.358 on real sessions:
 - Claude Code's documentation says that it can stop the process of a background
   session finished or waiting, with nobody attached, for an hour or more, or when
   memory is low. It gives no other duration, and does not say what the hooks get.
-  On a machine in use for eight days, no background session that ended alone had a
-  `SessionEnd`; those that had one ended within two minutes of others, with the
-  service. The rest before the end cannot be read from the hooks: one session had
-  ended after at most 8.1 hours, another still ran after 6.9.
+- That such a stop leaves no `SessionEnd` is **deduced, not observed**. On a
+  machine in use for eight days, no background session that ended alone had one;
+  those that did ended within two minutes of others, with the service. Nor can
+  the rest before the end be read from the hooks: one session had ended after at
+  most 8.1 hours, another still ran after 6.9.
 - `claude --bg --resume <id>` with no text wakes a session, which rests at its
   prompt. The conversation keeps the model and the permission mode; the
   effort is not kept, nor are the name and the settings file.
@@ -83,6 +84,10 @@ What Claude Code does, measured with 2.1.358 on real sessions:
 - An agent that ran in a tab comes back in Claude Code's background.
 - A `claude stop`, a closed tab or a terminal application that quits with only
   one agent in it are not told apart: volee asks instead of guessing.
+- A `kill -9` the person gives counts as a cut: like any killed process, it says
+  nothing.
+- Should Claude Code leave a `SessionEnd` when it stops a session at rest, that
+  session is asked about, one by one, and not resumed with "all": the safe side.
 - Two agents the person stops in the same three seconds outside volee count as
   cut. They are listed as such; nothing starts without a yes.
 - When the daemon did not run, or the hooks are not installed, volee has less

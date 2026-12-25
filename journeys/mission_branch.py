@@ -10,7 +10,7 @@ coordinator releases its workers: both leave the list, and the second's worktree
 The person reads the work on the coordinator, merges it and closes the mission by keyboard: no
 worktree and no branch is left. Before that, the coordinator and a third worker, at rest in the
 worktree of the mission, are cut and resumed there; the released ones are not proposed (ADR
-0052). Proved by git, the disk and the Journal, never by an agent's
+0052). A message starts a released one again only while nobody has its place. Proved by git, the disk and the Journal, never by an agent's
 words.
 
     python3 journeys/mission_branch.py
@@ -146,6 +146,20 @@ def run(j):
     j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "50")
     time.sleep(1)
 
+    # ---- a message to a released worker ----------------------------------------------------
+    sent = j.volee("tell", two, "Reply with the single word sorb.")
+    j.check("a message to the worker whose worktree is gone is refused", sent.returncode != 0
+            and "no longer exists" in sent.stdout + sent.stderr, sent.stdout + sent.stderr)
+    sent = j.volee("tell", one, "Reply with the single word sorb.", "--wait", "90")
+    j.check("the other is started again: nobody has its place", sent.returncode == 0
+            and len(running(j, found[one]["session_id"])) == 1, sent.stdout + sent.stderr)
+    j.require("it rests", j.wait(
+        lambda: state(listed(j).get(one)) in REST, 120, 1), listed(j).get(one))
+    j.check("on the branch of the mission", listed(j)[one].get("branch") == branch, listed(j)[one])
+    done = j.volee("release", one)
+    j.require("the person releases it again", done.returncode == 0 and j.wait(
+        lambda: one not in listed(j), 60), done.stdout + done.stderr)
+
     # ---- a cut, and the resume ------------------------------------------------------------
     three = j.prefix + "-three"
     done = j.volee("launch", "worker", sandbox, three, "Reply with the single word ready.",
@@ -153,6 +167,10 @@ def run(j):
     j.require("a third worker is launched", done.returncode == 0, done.stdout + done.stderr)
     j.require("it rests in the worktree of the mission", j.wait(
         lambda: state(listed(j).get(three)) in REST, 120, 1), listed(j).get(three))
+    sent = j.volee("tell", one, "Reply with the single word sorb.")
+    j.check("the released one is not started again beside it", sent.returncode != 0
+            and three + " works in its directory" in sent.stdout + sent.stderr
+            and not running(j, found[one]["session_id"]), sent.stdout + sent.stderr)
     met = {name: listed(j)[name]["session_id"] for name in (mission, three)}
     j.ids.append(met[three])
     j._write_allowed()

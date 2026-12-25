@@ -229,7 +229,7 @@ rests after all its workers did, its lead gets one too
 
 The report goes with the parent's next tool call while it works. When the
 parent rests, volee wakes it on its own socket, or resumes its session if
-Claude Code stopped it (it stops a background session that rested 8 hours):
+Claude Code stopped it (its documentation says that it can, after an hour or more of rest):
 at most once a minute per parent, with every report that waits. A permission is
 told but never wakes anyone: it is yours. The parent's panel has a `report`
 line (*report waits*, *report delivered (socket)*, *report NOT delivered
@@ -249,7 +249,7 @@ window says what will happen to the message:
 | works | is read at its next step; what it runs is not interrupted |
 | rests | starts a turn |
 | asks a permission or a question | waits in volee until you answer |
-| is stopped | starts it again, in the background, in the same conversation |
+| is stopped | starts it again, in the background, in the same conversation, after about five seconds |
 
 `enter` sends, `ctrl+j` (or `shift+enter`) starts a new line, `ctrl+u` clears,
 `esc` closes and **keeps the text**: each agent has its own draft, still there
@@ -277,14 +277,15 @@ went, without its words. From a shell: [`volee tell`](cli.md).
 ## Resuming the agents that were cut
 
 A restart of the machine, a closed terminal application or Claude Code itself
-(it stops background sessions at rest) can end agents in the
+(its documentation says that it can stop a background session after an hour or
+more of rest, or when memory is low) can end agents in the
 middle of their work. The header then says `↺ N to resume`, and `A` (or
 `space a r`) opens the list, with how each one ended and when. **Nothing starts
 by itself.**
 
 | Group | What it means |
 | --- | --- |
-| Cut | volee is sure that you did not end it: the machine stopped, it ended together with others, or it ended without a word (Claude Code stopped it, or its process was killed: `claude stop` and a closed tab leave a trace) |
+| Cut | volee is sure that you did not end it: the machine stopped, it ended together with others, or it ended without a word (Claude Code stopped it, or its process was killed: `claude stop` and a closed tab leave a trace). A `kill -9` of your own counts as a cut |
 | You choose | you may have ended it (`claude stop`, `ctrl+x` in `claude agents`, a closed tab), however long it had rested, or volee did not run then, or git does not say where its work is |
 | Cannot go on | its directory is gone, its conversation is not found, or another session of its name runs there |
 

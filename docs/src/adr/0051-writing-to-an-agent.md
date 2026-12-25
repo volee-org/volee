@@ -41,7 +41,10 @@ it saved.
   hours; a proof that comes late still wins.
 - **Handed over once.** The message is marked `sent` in the database before a
   byte leaves. A daemon that dies right after hands nothing over again: it only
-  looks for the proof. A stopped session is resumed in one attempt. A
+  looks for the proof. A stopped session is resumed once. Claude Code makes a
+  copy of one cut a few seconds ago ([0052](0052-resuming-the-agents-that-were-cut.md)):
+  volee waits five seconds first, stops a copy at once, and asks again, three
+  times at most, as the session itself had nothing. A
   released worker ([0050](0050-one-branch-per-mission.md)) is resumed only in a
   directory that is there and that no other worker has. It then has its place
   again, given under the lock that gives the places. To send

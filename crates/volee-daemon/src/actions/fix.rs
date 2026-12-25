@@ -281,8 +281,8 @@ pub(crate) struct Timing {
     pub(crate) socket_dir: PathBuf,
     pub(crate) confirm_within: Duration,
     pub(crate) poll: Duration,
-    /// The wait before each resume: Claude Code still holds a session for a
-    /// moment after it left the listing.
+    /// The wait before each resume: for about four seconds after a session was
+    /// cut, Claude Code takes it for running and starts a copy (ADR 0052).
     pub(crate) settle: Duration,
 }
 
@@ -292,7 +292,7 @@ impl Default for Timing {
             socket_dir: PathBuf::from(SOCKET_DIR),
             confirm_within: CONFIRM_WITHIN,
             poll: Duration::from_millis(250),
-            settle: Duration::from_secs(2),
+            settle: Duration::from_secs(5),
         }
     }
 }
@@ -499,27 +499,27 @@ pub(crate) enum Handed {
     Unsure(String),
 }
 
+/// How many times a stopped session is asked for, when Claude Code only makes
+/// copies of it.
+const HAND_ATTEMPTS: u32 = 4;
+
 /// Hands `text` over once: on the socket of a live session, by a resume of a
-/// stopped one, never a second attempt. Blocking. Liveness is read again
-/// here, as in [`deliver`].
+/// stopped one. Only a resume that made a copy, stopped at once, is tried
+/// again: the session itself had nothing. Blocking. Liveness is read again
+/// here, as in [`deliver`], and before each resume: Claude Code's service
+/// sometimes brings back by itself a session that was cut.
 pub(crate) fn hand(
     subject: &Subject,
     text: &str,
     timing: &Timing,
     resumer: &dyn Resumer,
 ) -> Handed {
-    let (alive, pid) = resumer.liveness(subject);
-    if alive {
-        let Some(pid) = pid else {
-            return Handed::Nothing(
-                "Claude Code lists no process id for the session, which still runs".to_owned(),
-            );
-        };
-        return match write_socket(pid, text, timing) {
-            Ok(()) => Handed::Written,
-            Err(NotWritten::Nothing(why)) => Handed::Nothing(why),
-            Err(NotWritten::Broken(why)) => Handed::Unsure(why),
-        };
+    let written = || {
+        let (alive, pid) = resumer.liveness(subject);
+        alive.then(|| write_to(pid, text, timing))
+    };
+    if let Some(handed) = written() {
+        return handed;
     }
     if !subject.cwd.is_dir() {
         return Handed::Nothing(format!(
@@ -527,27 +527,52 @@ pub(crate) fn hand(
             subject.cwd.display()
         ));
     }
-    std::thread::sleep(timing.settle);
-    match resumer.resume(&subject.session_id, &subject.cwd, text) {
-        Ok(()) => Handed::Resumed,
-        Err(ResumeFailure::Copied(id)) => {
-            let stopped = resumer.stop(&id);
-            tracing::warn!(copy = %id, ?stopped, "claude resumed a copy of the session");
-            Handed::Nothing(format!(
-                "Claude Code still held the session and only started a copy of it, {}",
-                match stopped {
-                    Ok(()) => format!("{id}, which was stopped at once"),
-                    Err(why) => format!("{id}, NOT stopped ({why}): run `claude stop {id}`"),
+    let mut copy = String::new();
+    for _ in 0..HAND_ATTEMPTS {
+        std::thread::sleep(timing.settle);
+        if let Some(handed) = written() {
+            return handed;
+        }
+        match resumer.resume(&subject.session_id, &subject.cwd, text) {
+            Ok(()) => return Handed::Resumed,
+            Err(ResumeFailure::Copied(id)) => {
+                let stopped = resumer.stop(&id);
+                tracing::warn!(copy = %id, ?stopped, "claude resumed a copy of the session");
+                if let Err(why) = stopped {
+                    // It has the text and runs: no other is started.
+                    return Handed::Nothing(format!(
+                        "Claude Code still held the session and only started a copy of it, {id}, \
+                         NOT stopped ({why}): run `claude stop {id}`"
+                    ));
                 }
-            ))
+                copy = id;
+            }
+            // The command may have failed once the session had started.
+            Err(ResumeFailure::Failed(said)) if resumer.liveness(subject).0 => {
+                return Handed::Unsure(format!("the session runs, but `claude` said: {said}"));
+            }
+            Err(ResumeFailure::Failed(said)) => {
+                return Handed::Nothing(format!("`claude --bg --resume` failed: {said}"));
+            }
         }
-        // The command may have failed once the session had started.
-        Err(ResumeFailure::Failed(said)) if resumer.liveness(subject).0 => {
-            Handed::Unsure(format!("the session runs, but `claude` said: {said}"))
-        }
-        Err(ResumeFailure::Failed(said)) => {
-            Handed::Nothing(format!("`claude --bg --resume` failed: {said}"))
-        }
+    }
+    Handed::Nothing(format!(
+        "Claude Code still held the session and only started copies of it, each stopped at \
+         once, the last one {copy}"
+    ))
+}
+
+/// Writes `text` on the socket of a running session.
+fn write_to(pid: Option<u32>, text: &str, timing: &Timing) -> Handed {
+    let Some(pid) = pid else {
+        return Handed::Nothing(
+            "Claude Code lists no process id for the session, which still runs".to_owned(),
+        );
+    };
+    match write_socket(pid, text, timing) {
+        Ok(()) => Handed::Written,
+        Err(NotWritten::Nothing(why)) => Handed::Nothing(why),
+        Err(NotWritten::Broken(why)) => Handed::Unsure(why),
     }
 }
 
@@ -1139,18 +1164,47 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_session_is_resumed_once_even_when_claude_code_makes_a_copy() {
+    fn a_text_for_a_session_just_cut_goes_past_the_copies_claude_code_makes() {
         let dir = tempfile::tempdir().unwrap();
         let stopped = subject(dir.path(), 1, false);
-        let copying = Script::new(vec![Err(ResumeFailure::Copied("ab12".into())), Ok(())]);
+        let copy = |id: &str| Err(ResumeFailure::Copied(id.into()));
+        let copying = Script::new(vec![copy("ab12"), copy("cd34"), Ok(())]);
+        let handed = hand(&stopped, "hello", &quick(dir.path()), &copying);
+        assert_eq!(handed, Handed::Resumed);
+        assert_eq!(*copying.stopped.lock().unwrap(), ["ab12", "cd34"]);
+        // Not for ever.
+        let copying = Script::new(vec![copy("a1"), copy("b2"), copy("c3"), copy("d4"), Ok(())]);
         let handed = hand(&stopped, "hello", &quick(dir.path()), &copying);
         assert!(
-            matches!(&handed, Handed::Nothing(why) if why.contains("ab12")),
+            matches!(&handed, Handed::Nothing(why) if why.contains("d4")),
             "{handed:?}"
         );
-        assert_eq!(copying.calls.lock().unwrap().len(), 1, "one attempt only");
-        let handed = hand(&stopped, "hello", &quick(dir.path()), &one_resume());
-        assert_eq!(handed, Handed::Resumed);
+        assert_eq!(copying.calls.lock().unwrap().len(), 4);
+    }
+
+    /// A session Claude Code's service brings back while volee waits.
+    struct Revived(Mutex<Vec<bool>>);
+    impl Resumer for Revived {
+        fn resume(&self, _: &str, _: &Path, _: &str) -> Result<(), ResumeFailure> {
+            panic!("a session that runs is never resumed");
+        }
+        fn stop(&self, _: &str) -> Result<(), String> {
+            panic!("nothing to stop");
+        }
+        fn liveness(&self, subject: &Subject) -> (bool, Option<u32>) {
+            (self.0.lock().unwrap().remove(0), subject.pid)
+        }
+    }
+
+    #[test]
+    fn a_session_that_came_back_while_volee_waited_is_written_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let lines = listen(dir.path(), 4402);
+        let cut = subject(dir.path(), 4402, false);
+        let resumer = Revived(Mutex::new(vec![false, true]));
+        let handed = hand(&cut, "hello", &quick(dir.path()), &resumer);
+        assert_eq!(handed, Handed::Written);
+        assert_eq!(received(&lines).len(), 1);
     }
 
     #[test]
