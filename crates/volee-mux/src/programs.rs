@@ -27,6 +27,9 @@ pub struct Program {
     pub start: String,
     /// Its working directory, when known.
     pub cwd: Option<PathBuf>,
+    /// The files of its code, real paths: its program and what it loaded, when
+    /// they were read.
+    pub code: Vec<PathBuf>,
     /// The path of its program, as `ps` gives it.
     pub path: String,
     /// Its command line, when it was read.
@@ -92,56 +95,93 @@ pub fn parse_cwds(text: &str) -> HashMap<u32, PathBuf> {
     found
 }
 
+/// Parses `lsof -a -d cwd,txt -Fpfn`: a `p<pid>` line, then for each file its
+/// `f<descriptor>` line and its `n<path>` line.
+fn parse_open(text: &str) -> Open {
+    let mut found = Open::new();
+    let (mut pid, mut code) = (None, false);
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix('p') {
+            pid = rest.parse::<u32>().ok();
+        } else if let Some(descriptor) = line.strip_prefix('f') {
+            code = descriptor == "txt";
+        } else if let (Some(path), Some(pid)) = (line.strip_prefix('n'), pid) {
+            let place: &mut Place = found.entry(pid).or_default();
+            if code {
+                place.code.push(PathBuf::from(path));
+            } else {
+                place.cwd = Some(PathBuf::from(path));
+            }
+        }
+    }
+    found
+}
+
+/// Where a program works, and the files of its code.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Place {
+    cwd: Option<PathBuf>,
+    code: Vec<PathBuf>,
+}
+
+type Open = HashMap<u32, Place>;
+
 /// What the machine runs now, with working directories.
 ///
 /// # Errors
 ///
 /// Why it could not be read, which is not the same as nothing running.
 pub fn read_machine() -> Result<Vec<Program>, String> {
-    joined(process::list(true), cwds())
+    joined(process::list(true), open_files())
 }
 
-/// Where each program works. On Linux the system says it, and `lsof` is often
-/// missing.
+/// Where each program works and from. On Linux the system says it, and `lsof` is
+/// often missing.
 #[cfg(target_os = "linux")]
-fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
+fn open_files() -> Result<Open, String> {
     let entries = std::fs::read_dir("/proc").map_err(|why| format!("/proc: {why}"))?;
     Ok(entries
         .flatten()
         .filter_map(|entry| {
             let pid = entry.file_name().to_str()?.parse().ok()?;
-            Some((pid, std::fs::read_link(entry.path().join("cwd")).ok()?))
+            let link = |name| std::fs::read_link(entry.path().join(name)).ok();
+            let place = Place {
+                cwd: link("cwd"),
+                code: link("exe").into_iter().collect(),
+            };
+            place.cwd.is_some().then_some((pid, place))
         })
         .collect())
 }
 
-/// Where each program works.
+/// Where each program works and from.
 #[cfg(not(target_os = "linux"))]
-fn cwds() -> Result<HashMap<u32, PathBuf>, String> {
+fn open_files() -> Result<Open, String> {
     // It gives up by itself on a mount that does not answer after fifteen
     // seconds. Its exit code only says that something was not found.
     const LSOF: Duration = Duration::from_secs(20);
     let mut command = Command::new("lsof");
-    command.args(["-w", "-a", "-d", "cwd", "-Fpn"]);
-    exec::answer(command, "", LSOF).map(|said| parse_cwds(&said.out))
+    command.args(["-w", "-a", "-d", "cwd,txt", "-Fpfn"]);
+    exec::answer(command, "", LSOF).map(|said| parse_open(&said.out))
 }
 
 /// The programs `ps` listed, each with its directory.
-fn joined(
-    rows: Option<Vec<Row>>,
-    cwds: Result<HashMap<u32, PathBuf>, String>,
-) -> Result<Vec<Program>, String> {
+fn joined(rows: Option<Vec<Row>>, open: Result<Open, String>) -> Result<Vec<Program>, String> {
     let rows = rows
         .filter(|rows| !rows.is_empty())
         .ok_or("ps did not say which programs run")?;
-    let mut cwds = cwds?;
+    let mut open = open?;
     // This very process has one: without it, the rest is not to be believed.
-    if !cwds.contains_key(&std::process::id()) {
+    if open
+        .get(&std::process::id())
+        .is_none_or(|own| own.cwd.is_none())
+    {
         return Err("the system did not say where the programs work".to_owned());
     }
     let mut programs: Vec<Program> = rows.into_iter().filter_map(named).collect();
     for program in &mut programs {
-        program.cwd = cwds.remove(&program.pid);
+        let place = open.remove(&program.pid).unwrap_or_default();
+        (program.cwd, program.code) = (place.cwd, place.code);
     }
     Ok(programs)
 }
@@ -201,15 +241,15 @@ fn occupant(program: &Program) -> String {
     format!("{name} (pid {}) runs in it", program.pid)
 }
 
-/// Whether the program works in `tree`, a real path. The git this very
-/// process runs to read a worktree does not count.
+/// Whether the program works in `tree`, a real path, or runs from it: a server
+/// built there and started from another folder. The git this very process runs
+/// to read a worktree does not count.
 fn works_in(program: &Program, tree: &Path) -> bool {
     let own_git = program.ppid == std::process::id() && program.name == "git";
     !own_git
-        && program
-            .cwd
-            .as_deref()
-            .is_some_and(|cwd| cwd.starts_with(tree))
+        && (program.cwd.iter())
+            .chain(&program.code)
+            .any(|path| path.starts_with(tree))
 }
 
 /// The programs in many worktrees, for a list: the machine is read twice at

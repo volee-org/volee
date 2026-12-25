@@ -35,7 +35,11 @@ fn a_table_that_was_not_read_is_not_an_empty_one() {
         path: "/bin/test".to_owned(),
     };
     let rows = || Some(vec![row.clone()]);
-    let cwds = || Ok(HashMap::from([(own, PathBuf::from("/w"))]));
+    let here = Place {
+        cwd: Some("/w".into()),
+        code: Vec::new(),
+    };
+    let cwds = || Ok(HashMap::from([(own, here.clone())]));
     assert_eq!(joined(rows(), cwds()).unwrap().len(), 1);
     assert!(joined(None, cwds()).unwrap_err().contains("ps"));
     assert!(joined(Some(Vec::new()), cwds()).is_err());
@@ -116,4 +120,32 @@ fn claude_code_is_named_and_not_its_version() {
     claude.name = "2.1.346".to_owned();
     claude.path = "/home/me/.local/share/claude/versions/2.1.346".to_owned();
     assert_eq!(occupant(&claude), "Claude Code (pid 7) runs in it");
+}
+
+/// A server built in the worktree and started from another folder.
+#[test]
+fn a_program_that_runs_from_a_worktree_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let tree = dir.path().join("tree");
+    std::fs::create_dir_all(tree.join("target")).unwrap();
+    let server = tree.join("target/server");
+    std::fs::copy("/bin/sleep", &server).unwrap();
+    let link = dir.path().join("server");
+    std::os::unix::fs::symlink(&server, &link).unwrap();
+    let child = Command::new(&link)
+        .arg("60")
+        .current_dir("/")
+        .spawn()
+        .unwrap();
+    let started = Started(child);
+    let mut why = None;
+    for _ in 0..50 {
+        why = why_occupied(&tree, read_machine);
+        if why.is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let pid = started.0.id();
+    assert!(why.is_some_and(|why| why.contains(&format!("pid {pid}"))));
 }
