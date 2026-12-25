@@ -88,7 +88,7 @@ pub use forge::{
 };
 pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
-pub use replay::{Replay, taken_back};
+pub use replay::{Replay, all_taken_back, taken_back};
 
 /// Everything volee asks of git.
 ///

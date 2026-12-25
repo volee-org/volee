@@ -1261,7 +1261,7 @@ pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
 
 /// Whether none of these commits has `tip` in its history, asked at once.
 /// `false` also when git does not say.
-fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
+pub(crate) fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
     let mut args = vec![
         "rev-list",
         "--max-count=1",

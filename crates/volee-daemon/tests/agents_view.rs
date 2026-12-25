@@ -1379,7 +1379,7 @@ async fn work_released_by_its_own_pull_request_is_not_to_read_whatever_its_base(
     commit_more(&daemon);
     assert!(settled_card(&daemon).await.finished_work);
 
-    // A pull request that went on after these commits is not theirs alone, and
+    // A pull request that went on after these commits released them too, though
     // their base does not have them.
     let daemon = released_alone(|daemon| {
         git(&daemon.worktree, &["switch", "--quiet", "-c", "further"]);
@@ -1388,7 +1388,9 @@ async fn work_released_by_its_own_pull_request_is_not_to_read_whatever_its_base(
         git(&daemon.worktree, &["switch", "--quiet", "feat/invoices"]);
         head
     });
-    assert!(settled_card(&daemon).await.finished_work);
+    let card = landed_card(&daemon).await;
+    assert_eq!(card.git.unwrap().merged_into.as_deref(), Some("main"));
+    assert!(!card.finished_work);
 }
 
 /// The sessions are listed before git is read, which can take seconds, and the

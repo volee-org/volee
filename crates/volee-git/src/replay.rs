@@ -95,6 +95,25 @@ impl Replay {
 /// again is not one taken back. `None` when git cannot say.
 #[must_use]
 pub fn taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool> {
+    let (own, undoing) = undone(repo, base, tip, head)?;
+    Some(own.iter().any(|file| !undoing.contains(file)))
+}
+
+/// Whether nothing of what the branch of `tip` did since it left `base` is
+/// left in `head`, which has that commit in its history: undoing the branch
+/// there would change nothing. A file moved or removed there is a change made
+/// on top of its work. `None` when git cannot say.
+#[must_use]
+pub fn all_taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool> {
+    let (_, undoing) = undone(repo, base, tip, head)?;
+    Some(undoing.is_empty())
+}
+
+type Files = HashSet<Vec<u8>>;
+
+/// The files the branch of `tip` changed since it left `base`, and those that
+/// undoing it in `head` would change.
+fn undone(repo: &Path, base: &str, tip: &str, head: &str) -> Option<(Files, Files)> {
     let fork = String::from_utf8(git(repo, &["merge-base", base, tip])?).ok()?;
     let fork = fork.trim();
     let undo = format!("--merge-base={tip}");
@@ -119,7 +138,7 @@ pub fn taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool
     // were in `head`.
     let mut said = undone.stdout.split(|b| *b == 0);
     let tree = std::str::from_utf8(said.next()?).ok()?;
-    let files = |from: &str, to: &str| -> Option<HashSet<Vec<u8>>> {
+    let files = |from: &str, to: &str| -> Option<Files> {
         let args = [
             "diff",
             "--name-only",
@@ -135,8 +154,8 @@ pub fn taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool
         Some(names.map(<[u8]>::to_vec).collect())
     };
     let mut undoing = files(head, tree)?;
-    undoing.extend(said.map(<[u8]>::to_vec));
-    Some(files(fork, tip)?.iter().any(|file| !undoing.contains(file)))
+    undoing.extend(said.filter(|name| !name.is_empty()).map(<[u8]>::to_vec));
+    Some((files(fork, tip)?, undoing))
 }
 
 /// What a commit changes.

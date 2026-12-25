@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
+use volee_core::delivery::PrState;
 use volee_git::{Forge, MergedPullRequest};
 
 use crate::acts::{self, Merged};
@@ -328,7 +329,8 @@ impl Search {
             }
         };
         if from == 0
-            && let Some(released) = released_alone(repo, tip, pulls)
+            && let Some(released) =
+                released_alone(repo, tip, pulls).or_else(|| released_inside(repo, tip, pulls))
         {
             return (Some(released), pulls.len());
         }
@@ -486,6 +488,35 @@ fn released_alone(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Optio
     })
 }
 
+/// The proof that these commits are in the history of a pull request merged into
+/// the default branch: a release that took the work of several agents. Files it
+/// moved or removed since do not matter, as long as something of the work is
+/// left in it. As [`released_alone`], enough to leave the list only: what goes
+/// with a worktree is judged by `acts`, which asks for more.
+fn released_inside(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Option<Proof> {
+    let default = acts::default_of_origin(repo)?;
+    let released = |pr: &&MergedPullRequest| pr.state == PrState::Merged && pr.base == default;
+    let pulls: Vec<_> = merged.iter().filter(released).collect();
+    let heads: Vec<&str> = pulls.iter().map(|pr| pr.head.as_str()).collect();
+    if acts::none_has(repo, &heads, tip) {
+        return None;
+    }
+    let [_, at] = commits_of(repo, &default)?;
+    let at = at?;
+    let pr = pulls.into_iter().find(|pr| {
+        // What the branch did is counted from the default branch before it.
+        let before = format!("{}^1", pr.merge_commit);
+        acts::part_of_base(repo, &pr.head, tip)
+            && acts::part_of_base(repo, &at, &pr.merge_commit)
+            && volee_git::all_taken_back(repo, &before, tip, &pr.head) == Some(false)
+    })?;
+    Some(Proof {
+        why: format!("inside pull request #{}, merged into {default}", pr.number),
+        into: default,
+        commits: [None, Some(at)],
+    })
+}
+
 /// The commits `branch` points at now, here and on `origin`. `None` when git
 /// does not say, which is not that there is no such branch.
 fn commits_of(repo: &Path, branch: &str) -> Option<Commits> {
@@ -603,7 +634,7 @@ mod tests {
     fn elsewhere(number: u64) -> MergedPullRequest {
         MergedPullRequest {
             number,
-            state: volee_core::delivery::PrState::Merged,
+            state: PrState::Merged,
             head: "a".repeat(40),
             base: "main".to_owned(),
             merge_commit: "b".repeat(40),
@@ -867,5 +898,86 @@ mod tests {
             bench.knows(Ok(pulls));
             assert_eq!(bench.search().1.is_some(), proven, "{newer} newer");
         }
+    }
+
+    /// A pull request of the branch `release`, made from `work` by `after` and
+    /// squashed into `into`; `main` then changes the file of `work` again, so
+    /// that only the pull request says anything. The base of `work` is an old
+    /// branch.
+    fn released_through(into: &str, after: &[&[&str]]) -> (Bench, MergedPullRequest) {
+        let mut bench = Bench::new();
+        bench.git(&["branch", "old-release"]);
+        bench.work.base = "old-release".to_owned();
+        bench.git(&["switch", "-q", "work"]);
+        std::fs::write(bench.work.repo.join("b"), "b\n").unwrap();
+        bench.git(&["add", "."]);
+        bench.git(&["commit", "-q", "-m", "more work"]);
+        bench.work.tip = bench.git(&["rev-parse", "HEAD"]);
+        bench.git(&["switch", "-q", "-c", "release"]);
+        std::fs::write(bench.work.repo.join("version"), "2\n").unwrap();
+        bench.git(&["add", "."]);
+        bench.git(&["commit", "-q", "-m", "version"]);
+        for args in after {
+            bench.git(args);
+        }
+        let head = bench.git(&["rev-parse", "HEAD"]);
+        if into != "main" {
+            bench.git(&["branch", into, "main"]);
+        }
+        bench.git(&["switch", "-q", into]);
+        bench.git(&["merge", "-q", "--squash", "release"]);
+        bench.git(&["commit", "-q", "-m", "Release (#1)"]);
+        let merge_commit = bench.git(&["rev-parse", "HEAD"]);
+        let remote = "refs/remotes/origin/main";
+        bench.git(&["update-ref", remote, "main"]);
+        bench.git(&["symbolic-ref", "refs/remotes/origin/HEAD", remote]);
+        let pull = MergedPullRequest {
+            head,
+            merge_commit,
+            base: into.to_owned(),
+            ..elsewhere(1)
+        };
+        (bench, pull)
+    }
+
+    #[test]
+    fn a_work_inside_a_release_leaves_the_list_whatever_its_base() {
+        let moved: &[&[&str]] = &[&["mv", "a", "c"], &["commit", "-q", "-m", "move"]];
+        let removed: &[&[&str]] = &[&["rm", "-q", "a"], &["commit", "-q", "-m", "remove"]];
+        for after in [&[][..], moved, removed] {
+            let (bench, pull) = released_through("main", after);
+            bench.knows(Ok(vec![elsewhere(2), pull.clone()]));
+            let proof = bench.search().1.unwrap();
+            assert_eq!(proof.into, "main", "{after:?}");
+            assert_eq!(
+                proof.why, "inside pull request #1, merged into main",
+                "{after:?}"
+            );
+            // Nothing becomes removable: that asks for more.
+            if !after.is_empty() {
+                let pulls = Ok(vec![pull]);
+                let (repo, tip) = (&bench.work.repo, &bench.work.tip);
+                assert!(acts::held_anyway(repo, Some("old-release"), tip, &pulls).is_err());
+                assert!(acts::held_by_merged(repo, Some("main"), tip, &pulls).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn a_work_put_back_whole_or_merged_elsewhere_stays_to_read() {
+        let undone: &[&[&str]] = &[
+            &["rm", "-q", "a", "b"],
+            &["commit", "-q", "-m", "undo the work"],
+        ];
+        for (into, after) in [("main", undone), ("next", &[][..])] {
+            let (bench, pull) = released_through(into, after);
+            bench.knows(Ok(vec![pull]));
+            assert_eq!(bench.search().1, None, "{into} {after:?}");
+        }
+        // Merged on the forge, not fetched here yet.
+        let (bench, pull) = released_through("main", &[]);
+        bench.git(&["update-ref", "refs/remotes/origin/main", "main~1"]);
+        bench.knows(Ok(vec![pull]));
+        assert_eq!(bench.search().1, None);
     }
 }
