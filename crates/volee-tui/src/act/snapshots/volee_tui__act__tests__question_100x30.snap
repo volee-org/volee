@@ -21,7 +21,7 @@ expression: screen(&mut app)
 │  ┃    2 [ ] CSV                                                                               ┃  ┃
 │  ┃    3 Other answer…                                                                         ┃  ┃
 │  ┃                                                                                            ┃  ┃
-╰─ ┃  space tick   ↵ send   t answer in its terminal   esc later                                ┃━━┛
+╰─ ┃  space tick   ↵ send   t answer in its terminal   esc later                                ┃ ━┛
 ╭─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ─╮
 │ Which format?                                                                                    │
 │   JSON  ·  CSV                                                                                   │

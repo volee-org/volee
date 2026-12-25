@@ -45,28 +45,34 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if inside.width < 10 || inside.height < 2 {
         return;
     }
-    let mut out = (0, 0);
-    match level {
+    let out = match level {
         Level::Overview => {
             let under = why(app, buffer, inside);
-            out = upright(app, buffer, under, level);
+            upright(app, buffer, under, level)
         }
         Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
-        Level::Zoom => out = upright(app, buffer, inside, level),
-    }
+        Level::Zoom => upright(app, buffer, inside, level),
+    };
     let left = levels(app, buffer, area, level);
-    let left = left + edges(buffer, area, left, &title, out);
-    crate::demo::notes(app, buffer, inside);
-    let hidden = app.hidden();
     // A zoom hides nothing.
-    if hidden > 0 && level != Level::Zoom {
+    let hidden = if level == Level::Zoom {
+        0
+    } else {
+        app.hidden()
+    };
+    let brief = format!(" {hidden} hidden · . show ");
+    let brief_width = u16::try_from(brief.width()).unwrap_or(0);
+    let kept = if hidden > 0 { brief_width + 2 } else { 0 };
+    let left = left + edges(buffer, area, left, kept, out);
+    crate::demo::notes(app, buffer, inside);
+    if hidden > 0 {
         let words = app.hidden_words();
         let mut text = format!(" {words} hidden · . show ");
-        if area.width <= u16::try_from(text.len()).unwrap_or(0) + 4 {
-            text = format!(" {hidden} hidden · . show ");
+        if area.width <= u16::try_from(text.width()).unwrap_or(0) + 4 + left {
+            text = brief;
         }
-        let width = u16::try_from(text.len()).unwrap_or(0);
+        let width = u16::try_from(text.width()).unwrap_or(0);
         if area.width > width + 4 + left {
             put(
                 buffer,
@@ -80,31 +86,98 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
-/// How many agents are above and below, on the edges of the frame; returns
-/// the width taken on the lower one.
-fn edges(buffer: &mut Buffer, area: Rect, left: u16, title: &str, out: (usize, usize)) -> u16 {
-    let long = |text: &str| u16::try_from(text.width()).unwrap_or(0);
-    let style = bold(theme::LAVENDER);
-    if let Some(text) = edge_words("▴", out.0) {
-        let width = long(&text);
-        if area.width > width + long(title) + 6 {
-            put(
-                buffer,
-                area.right() - width - 2,
-                area.y,
-                width,
-                &text,
-                style,
-            );
-        }
+/// The agents not whole on screen on one side, and how many of them wait for
+/// the person.
+#[derive(Clone, Copy, Default)]
+struct Gone {
+    agents: usize,
+    waits: usize,
+}
+
+impl Gone {
+    fn add(&mut self, app: &App, agent: &UiAgent) {
+        self.agents += 1;
+        self.waits += usize::from(app.status(agent).waits_for_you());
     }
-    let Some(text) = edge_words("▾", out.1) else {
-        return 0;
-    };
-    let width = long(&text);
-    let from = area.x + 2 + left;
-    put(buffer, from, area.bottom() - 1, width, &text, style);
-    width + 1
+
+    /// What the frame says of it, in the first words that fit in `room`.
+    fn words(self, mark: &str, room: u16) -> Option<String> {
+        let waits = match self.waits {
+            0 => String::new(),
+            n => format!(" · {}", Status::Waits(n).words()),
+        };
+        [" more", ""]
+            .iter()
+            .map(|more| format!(" {mark} {}{more}{waits} ", self.agents))
+            .find(|text| self.agents > 0 && text.width() <= usize::from(room))
+    }
+
+    fn style(self) -> ratatui::style::Style {
+        let color = if self.waits > 0 {
+            theme::RED
+        } else {
+            theme::LAVENDER
+        };
+        bold(color)
+    }
+}
+
+/// What a view leaves out of sight, each agent on one side.
+#[derive(Clone, Copy, Default)]
+struct Out {
+    above: Gone,
+    below: Gone,
+    left: Gone,
+    right: Gone,
+}
+
+impl Out {
+    /// The agents of `plan` not whole in a view of `width` by `height` whose
+    /// corner is at `left`, `top`.
+    fn of(app: &App, plan: &layout::Plan, corner: (i32, i32), view: (i32, i32)) -> Self {
+        let ((left, top), (width, height)) = (corner, view);
+        let mut out = Self::default();
+        for node in &plan.nodes {
+            let side = if node.x < left {
+                &mut out.left
+            } else if node.x + node.width > left + width {
+                &mut out.right
+            } else if node.y < top {
+                &mut out.above
+            } else if node.end() > top + height {
+                &mut out.below
+            } else {
+                continue;
+            };
+            side.add(app, node.agent);
+        }
+        out
+    }
+}
+
+/// How many agents are out of sight, on the edges of the frame; returns the
+/// width taken on the lower one, where `kept` is left free when it can be.
+fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
+    let long = |text: &str| u16::try_from(text.width()).unwrap_or(0);
+    // Over the end of a long title: the count matters more.
+    if let Some(text) = out.above.words("▴", area.width.saturating_sub(12)) {
+        let width = long(&text);
+        let x = area.right() - width - 2;
+        put(buffer, x, area.y, width, &text, out.above.style());
+    }
+    let mut taken = 0;
+    for (mark, gone) in [("▾", out.below), ("◂", out.left), ("▸", out.right)] {
+        let from = left + taken + 2;
+        let room = area.width.saturating_sub(from + 1);
+        let words = gone.words(mark, room.saturating_sub(kept));
+        let Some(text) = words.or_else(|| gone.words(mark, room)) else {
+            continue;
+        };
+        let (x, y, width) = (area.x + from, area.bottom() - 1, long(&text));
+        put(buffer, x, y, width, &text, gone.style());
+        taken += width + 1;
+    }
+    taken
 }
 
 /// Says on the first line why the cards are not shown, when volee chose so;
@@ -210,7 +283,7 @@ pub(super) fn subagent_mark(app: &App, drone: &Drone, line: usize) -> &'static s
     if odd { idle } else { lit }
 }
 
-fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
+fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let rows = tree::rows(app);
     let visible = usize::from(inside.height.saturating_sub(1));
     let at = rows.iter().position(|r| r.id == app.selected).unwrap_or(0);
@@ -219,6 +292,11 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     let roomy = inside.width >= 66;
     let right = if roomy { 33 } else { 21 };
     let name_width = inside.width.saturating_sub(right + 3);
+    let out = Out {
+        above: gone(app, &rows[..skip]),
+        below: gone(app, rows.get(skip + visible..).unwrap_or_default()),
+        ..Out::default()
+    };
     let mut hits = Vec::new();
     for (line, row) in rows.iter().skip(skip).take(visible).enumerate() {
         let y = inside.y + 1 + u16::try_from(line).unwrap_or(0);
@@ -266,14 +344,19 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
                 put(buffer, at, y, 11, role_in(app, agent), fg(theme::DIM));
                 at += 12;
             }
-            let text = format!("{} {}", glyph(app, status), app.words(agent, status));
-            put(buffer, at, y, 16, &text, fg(color(status)));
+            // The same short words as the All view for a preparation.
+            let words = app.preparing_least(agent);
+            let words = words.unwrap_or_else(|| app.words(agent, status));
+            let text = format!("{} {words}", glyph(app, status));
+            put(buffer, at, y, 15, &text, fg(color(status)));
             put(
                 buffer,
                 inside.right().saturating_sub(5),
                 y,
                 4,
-                &percent(agent),
+                &agent
+                    .context_percent
+                    .map_or_else(String::new, |_| percent(agent)),
                 fg(theme::DIM),
             );
             hits.push((
@@ -297,6 +380,21 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) {
         }
     }
     app.hits.extend(hits);
+    out
+}
+
+/// The agents with a row, or a row of a subagent, among `rows`.
+fn gone(app: &App, rows: &[Row]) -> Gone {
+    let id = |row: &Row| {
+        let under = row.subagent.as_ref().map(|(id, _)| id.clone());
+        row.id.clone().or(under)
+    };
+    let ids: BTreeSet<String> = rows.iter().filter_map(id).collect();
+    let mut gone = Gone::default();
+    for agent in ids.iter().filter_map(|id| app.agent(id)) {
+        gone.add(app, agent);
+    }
+    gone
 }
 
 fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
@@ -560,7 +658,7 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
     }
 }
 
-fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
+fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let view_width = i32::from(inside.width) - 2;
     let plan = layout::cards(app, view_width);
     let canvas = plan.width;
@@ -576,6 +674,7 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
     let height = i32::from(inside.height);
     let top = selected.map_or(0, |n| (n.end() - height).max(0).min(n.y));
     let hits = drawn(app, buffer, &window(inside, left, top), &plan, true);
+    let out = Out::of(app, &plan, (left, top), (view_width, height));
     app.hits.extend(hits);
     // What is out of the window is said at its edge.
     let middle = inside.y + inside.height / 2;
@@ -592,6 +691,7 @@ fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) {
             bold(theme::LAVENDER),
         );
     }
+    out
 }
 
 fn window(inside: Rect, left: i32, top: i32) -> Window {
@@ -603,23 +703,16 @@ fn window(inside: Rect, left: i32, top: i32) -> Window {
 }
 
 /// Draws the overview or a zoom, which only go up and down, where
-/// [`App::settle_top`] left them; returns how many agents are not
-/// whole on screen, above and below.
-fn upright(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> (usize, usize) {
+/// [`App::settle_top`] left them.
+fn upright(app: &mut App, buffer: &mut Buffer, inside: Rect, level: Level) -> Out {
     let (width, height) = (i32::from(inside.width) - 2, i32::from(inside.height));
     let top = app.settle_top(level, width, height);
     app.zoom.top = top;
     let plan = layout::plan(app, level, width);
     let hits = drawn(app, buffer, &window(inside, 0, top), &plan, false);
-    let out = |gone: &dyn Fn(&Node) -> bool| plan.nodes.iter().filter(|n| gone(n)).count();
-    let above = out(&|n| n.y < top);
-    let below = out(&|n| n.end() > top + height);
+    let out = Out::of(app, &plan, (0, top), (width, height));
     app.hits.extend(hits);
-    (above, below)
-}
-
-fn edge_words(mark: &str, count: usize) -> Option<String> {
-    (count > 0).then(|| format!(" {mark} {count} more "))
+    out
 }
 
 /// Draws a plan, and returns where each agent went.

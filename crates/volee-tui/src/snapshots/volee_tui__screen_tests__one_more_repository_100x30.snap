@@ -21,7 +21,7 @@ expression: shown
 │   ┃    their effort ‹ medium ›                                                               ┃   ┃
 │   ┃    [x] remember the repositories added by their path                                     ┃   ┃
 │   ┃                                                                                          ┃   ┃
-╰─ ?┃  WILL RUN  opens here, in volee: a Claude background session                             ┃━━━┛
+╰─ ?┃  WILL RUN  opens here, in volee: a Claude background session                             ┃w ━┛
 ╭─ ▸┃    '' --bg --name name --model sonnet --effort medium --append-system-prompt-file        ┃n ─╮
 │ Ba┃    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ┃   │
 │   ┃    -- '…'                                                                                ┃   │

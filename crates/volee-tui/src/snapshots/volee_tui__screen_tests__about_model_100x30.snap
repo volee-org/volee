@@ -21,7 +21,7 @@ expression: by_model
 │    ┃  model      Opus 5.5                                                                   ┃    ┃
 │    ┃  ctx        22%                                                                        ┃    ┃
 │    ┃  directory  /work/shop-web                                                             ┃    ┃
-╰─ ? ┃  process    48000                                                                      ┃━━━━┛
+╰─ ? ┃  process    48000                                                                      ┃ow ━┛
 ╭─ ▸ ┃  session    web-checkout                                                               ┃in ─╮
 │ Edi┃                                                                                        ┃    │
 │    ┃  Edit: src/cart/CartPage.tsx                                                           ┃    │

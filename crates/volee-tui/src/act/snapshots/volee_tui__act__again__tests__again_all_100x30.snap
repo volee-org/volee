@@ -21,7 +21,7 @@ expression: screen(&mut app)
 │  ┃                                                                                            ┃  ┃
 │  ┃  y resume 2   esc back                                                                     ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────── <1 m ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

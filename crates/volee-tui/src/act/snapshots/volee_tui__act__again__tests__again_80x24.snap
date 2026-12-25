@@ -17,7 +17,7 @@ expression: "small(&mut app, 80, 24)"
 ┃  ┃      you or its terminal ended it, 2 h ago                             ┃  ┃
 ┃  ┃                                                                        ┃  ┃
 ┃  ┃  CANNOT GO ON                                                          ┃  ┃
-┗━ ┃    worker old · refunds                                                ┃━━┛
+┗━ ┃    worker old · refunds                                                ┃ ━┛
 ╭─ ┃      cannot be resumed: its conversation is not found, 2 h ago         ┃ ─╮
 │ B┃                                                                        ┃  │
 │  ┃  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ┃  │

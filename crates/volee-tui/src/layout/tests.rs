@@ -326,3 +326,44 @@ fn four_missions_at_the_three_sizes() {
         insta::assert_snapshot!(format!("four_worker_{name}"), screen(&mut app, size));
     }
 }
+
+/// The frame of the Tree, its two edges.
+fn frame(app: &mut App, size: (u16, u16)) -> (String, String) {
+    let shown = screen(app, size);
+    let of = |y: u16| -> String {
+        let line = shown.lines().nth(usize::from(y)).unwrap();
+        let from = usize::from(app.zoom.area.x);
+        line.chars().skip(from).collect()
+    };
+    let tree = app.zoom.area;
+    (of(tree.y), of(tree.bottom() - 1))
+}
+
+#[test]
+fn every_level_counts_who_is_out_of_sight_and_who_waits_there() {
+    let mut machine = crowd(four_missions(), 60);
+    for agent in &mut machine.agents {
+        if agent.session_id.starts_with("more-") {
+            agent.state = Some(volee_core::AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Question,
+            });
+        }
+    }
+    for size in SIZES {
+        for keys in ["-", "+", "++"] {
+            let mut app = on("mission-search", machine.clone());
+            screen(&mut app, size);
+            press(&mut app, keys);
+            let (above, below) = frame(&mut app, size);
+            let edges = format!("{above}{below}");
+            assert!(edges.contains(" wait"), "{size:?} {keys:?}\n{edges}");
+            assert!(edges.contains(['▾', '▸', '◂', '▴']), "{edges}");
+            let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+            crate::draw::draw(&mut app, &mut buffer);
+            let y = app.zoom.area.bottom() - 1;
+            let marks = (0..size.0).map(|x| &buffer[(x, y)]);
+            let mut marks = marks.filter(|c| ["▾", "◂", "▸"].contains(&c.symbol()));
+            assert!(marks.all(|c| c.fg == theme_color(crate::theme::RED)));
+        }
+    }
+}

@@ -17,7 +17,7 @@ expression: shown
 ┃  ┃  │ Use the new client.Use the client of the new library, not the old   ┃  ┃
 ┃  ┃  │ one.                                                                ┃  ┃
 ┃  ┃  │ Then run the tests.▏                                                ┃  ┃
-┗━ ┃                                                                        ┃━━┛
+┗━ ┃                                                                        ┃ ━┛
 ╭─ ┃  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ┃ ─╮
 │ E┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │                                                                              │

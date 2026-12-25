@@ -5,7 +5,7 @@ expression: by_model
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
 ────────────────────────────────────────────────────────────────────────────────
-┏━ TR┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━┓
+┏━ TR┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓re ━┓
 ┃    ┃                                                                    ┃    ┃
 ┃   ├┃  about      Rebuilds the checkout page                             ┃8%  ┃
 ┃   ╰┃  role       worker                                                 ┃8%  ┃
@@ -17,7 +17,7 @@ expression: by_model
 ┃    ┃  changes    +96 −4 ↑1                                              ┃n   ┃
 ┃    ┃  model      Opus 5.5                                               ┃8%  ┃
 ┃ ▸  ┃  ctx        22%                                                    ┃2%  ┃
-┗━ + ┃  directory  /work/shop-web                                         ┃w ━━┛
+┗━ + ┃  directory  /work/shop-web                                         ┃ow ━┛
 ╭─ ▸ ┃  process    48000                                                  ┃in ─╮
 │ Edi┃  session    web-checkout                                           ┃    │
 │    ┃                                                                    ┃    │

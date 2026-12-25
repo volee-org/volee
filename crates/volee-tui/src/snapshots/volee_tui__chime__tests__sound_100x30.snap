@@ -21,7 +21,7 @@ expression: screen(&mut app)
 │                  ┃                                                            ┃                  ┃
 │                  ┃ The daemon plays it, whether or not this window is open.   ┃                  ┃
 │                  ┃ ↑↓ line   ←→ change   ␣ on/off   p hear it                 ┃                  ┃
-╰─ ? keys ─────────┃ ↵ keep   esc back                                          ┃━━━━━━━━━━━━━━━━━━┛
+╰─ ? keys ─────────┃ ↵ keep   esc back                                          ┃ hidden · . show ━┛
 ╭─ ▸ worker · api-o┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

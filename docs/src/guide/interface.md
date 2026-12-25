@@ -146,7 +146,8 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
   volee choose again.
 - In the overview and in a zoom, the arrows follow the drawing: `←` and `→` to the mission or the card beside, `↑` and
   `↓` along a column, then through what does not fit. Agents that are out of sight,
-  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below.
+  or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below, `◂` and `▸`
+  beside. It turns red when some of them wait for you: `▾ 31 more · 1 waits`.
 
 A lead is not zoomed on: the overview is its whole. For a list with every detail on one
 line per agent, see [All](#all-as-a-tree).

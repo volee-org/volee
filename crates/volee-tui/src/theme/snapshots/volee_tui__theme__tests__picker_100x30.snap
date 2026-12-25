@@ -21,7 +21,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                      ┃   Gruvbox Light                                    ┃                      ┃
 │                      ┃   Nord                                             ┃                      ┃
 │                      ┃   Dracula                                          ┃                      ┃
-╰─ ? keys ─────────────┃                                                    ┃━━━━━━━━━━━━━━━━━━━━━━┛
+╰─ ? keys ─────────────┃                                                    ┃━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-order┃ b  background: the terminal's · b if the text is   ┃───────────── 12 min ─╮
 │ Bash  pytest tests/or┃ hard to read                                       ┃                      │
 │       Run the order t┃ ↑↓ look   ↵ keep   esc back                        ┃                      │

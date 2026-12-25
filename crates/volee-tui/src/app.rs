@@ -1565,7 +1565,9 @@ impl App {
             .cleaning
             .as_ref()
             .map_or(0, crate::act::builds::Cleaning::left);
-        let left: Vec<String> = [of(tidying, "remove"), of(cleaning, "free of its builds")]
+        let whose = if cleaning == 1 { "its" } else { "their" };
+        let builds = format!("free of {whose} builds");
+        let left: Vec<String> = [of(tidying, "remove"), of(cleaning, &builds)]
             .into_iter()
             .flatten()
             .collect();

@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │              ┃    ␣ a c        close the mission of the agent selected            ┃              ┃
 │              ┃    ␣ a k        end the agent selected (asks first)                ┃              ┃
 │              ┃    ␣ u t        theme; u s: setup                                  ┃              ┃
-╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃━━━━━━━━━━━━━━┛
+╰─ ? keys ─────┃    q  ctrl+c    quit (the daemon keeps running)                    ┃den · . show ━┛
 ╭─ ▸ worker · a┃  A PERMISSION OR A QUESTION                                        ┃───── 12 min ─╮
 │ Bash  pytest ┃    o            read the whole of it, answer it                    ┃              │
 │       Run the┃    y a n        allow once, always, deny                           ┃              │

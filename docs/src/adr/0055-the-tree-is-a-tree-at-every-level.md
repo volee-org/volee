@@ -25,7 +25,8 @@ the zoom too detailed, and lost the tree both when going out and when going in.
   corners of its link. The drawing, the messages that travel, the arrows, the wheel and the
   scrolling read that same plan, so they cannot disagree.
 - **What is out of sight is said.** The frame counts the agents above and below, those cut
-  by the edge included.
+  by the edge included, and says in red how many of them wait for the person; the cards and
+  the outline that replaces them on a small screen do the same.
 
 How a level is chosen, kept and protected from a key typed too early stays as in ADR 0047.
 

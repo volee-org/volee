@@ -123,6 +123,16 @@ fn quitting_in_the_middle_says_what_it_leaves() {
             shown.contains("1 worktree still to free of its builds"),
             "{shown}"
         );
+        let mut two = app.clone();
+        let left = &mut two.act.cleaning.as_mut().unwrap().left;
+        left.push_back(left[0].clone());
+        two.key(KeyEvent::from(KeyCode::Esc));
+        assert_eq!(press(&mut two), None);
+        let shown = screen(&mut two, 100, 30);
+        assert!(
+            shown.contains("2 worktrees still to free of their builds"),
+            "{shown}"
+        );
         // Another key stays, and the next quit says it again.
         app.key(KeyEvent::from(KeyCode::Esc));
         assert_eq!(press(&mut app), None);

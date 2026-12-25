@@ -21,7 +21,7 @@ expression: "screen(&mut app, 100, 30)"
 │  ┃  ↵ tidy   esc cancel                                                                       ┃  ┃
 │  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
 │   ○ try-ratatui      ○ │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━ 1 ended session hidden · . show ━━┛
+╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · web-checkout · ended ──────────────────────────────────────────────────────── 3 min ─╮
 │ Its process ended.                                                                               │
 │                                                                                                  │

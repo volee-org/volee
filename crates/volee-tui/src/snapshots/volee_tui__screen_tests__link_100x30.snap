@@ -7,7 +7,7 @@ expression: "screen(&mut app, width, height)"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃ ▸ ● try-ratatui                      on its own  ○ idle          ?    ┃
+│   ◆ lead-shop        ◉ │ ┃ ▸ ● try-ratatui                      on its own  ○ idle               ┃
 │   ┏━ link · try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓%  ┃
 │ ▾ ┃  Claude Code · a terminal · on its own, not linked                                       ┃   ┃
 │   ┃                                                                                          ┃   ┃
@@ -21,7 +21,7 @@ expression: "screen(&mut app, width, height)"
 │   ┃                                                                                          ┃   ┃
 │   ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃   ┃
 │   ┃  It stays where it is and is not typed in.                                               ┃   ┃
-╰─ ?┃                                                                                          ┃━━━┛
+╰─ ?┃                                                                                          ┃w ━┛
 ╭─ ▸┃                                                                                          ┃n ─╮
 │ Wa┃  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ┃   │
 │   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │

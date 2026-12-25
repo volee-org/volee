@@ -17,7 +17,7 @@ expression: excerpt
 ┃    ┃  model      ?                                                      ┃    ┃
 ┃    ┃  ctx        ?                                                      ┃    ┃
 ┃    ┃  directory  /work/sandbox                                          ┃    ┃
-┗━ + ┃  process    48000                                                  ┃w ━━┛
+┗━ + ┃  process    48000                                                  ┃ow ━┛
 ╭─ ▸ ┃  session    try-ratatui                                            ┃in ─╮
 │ Wai┃                                                                    ┃    │
 │    ┃  Waits for its next instruction.                                   ┃    │

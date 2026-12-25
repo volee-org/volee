@@ -85,7 +85,25 @@ fn the_card_says_what_runs_and_since_when() {
     for (width, height) in [(80, 24), (100, 30)] {
         let shown = screen(&mut app, width, height);
         assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
-        assert!(shown.contains("preparing 12 s"), "{shown}");
+        assert!(shown.contains("prep 12 s"), "{shown}");
+    }
+}
+
+#[test]
+fn the_state_of_a_preparation_is_whole_in_a_narrow_tree() {
+    for (phase, words) in [
+        (Phase::Asks, "your yes?"),
+        (Phase::Running, "prep 12 s"),
+        (Phase::Failed, "no start"),
+        (Phase::Queued, "queued"),
+    ] {
+        let mut app = app(phase);
+        for (width, height) in [(60, 20), (80, 24), (100, 30)] {
+            let shown = screen(&mut app, width, height);
+            let row = shown.lines().find(|l| l.contains("▸ ● fix")).unwrap();
+            let (_, state) = row.split_once(words).expect(row);
+            assert!(state.starts_with("  "), "{row}");
+        }
     }
 }
 
