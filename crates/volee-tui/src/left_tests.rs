@@ -234,6 +234,29 @@ fn the_coordinator_of_a_closed_mission_goes_with_what_it_left() {
     }
 }
 
+/// A lead that stopped is listed as long as somebody it asked for is: it
+/// would hold the worker for ever, and the worker would hold it.
+#[test]
+fn a_stopped_lead_does_not_hold_what_a_closed_mission_left() {
+    let mut app = with(|s| {
+        worker(s).parent = Some("lead-shop".to_owned());
+        let lead = s.agents.iter_mut().find(|a| a.session_id == "lead-shop");
+        let lead = lead.unwrap();
+        (lead.alive, lead.kept) = (false, true);
+        lead.state = Some(AgentState::Stopped);
+    });
+    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
+    assert_eq!(all(&app).iter().filter(|id| *id == LEFT).count(), 0);
+    let lead = app.agent("lead-shop").unwrap();
+    let under = crate::tree::children(&app, lead);
+    assert!(under.iter().all(|a| a.session_id != LEFT));
+    app.selected = Some(LEFT.to_owned());
+    let roots = crate::tree::roots(&app);
+    assert_eq!(roots.len(), 1);
+    assert_eq!(roots[0].session_id, LEFT);
+    assert_eq!(all(&app)[all(&app).len() - 2..], ["CLOSED", LEFT]);
+}
+
 #[test]
 fn work_to_read_still_waits_for_the_person() {
     let mut app = with(|s| worker(s).finished = true);

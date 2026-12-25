@@ -16,9 +16,14 @@ fn left(record: &LaunchRecord) -> bool {
 
 /// The open records that must still be shown once their session ended: those
 /// of a mission, those a closed one left, and those of who asked for one or for
-/// a worker (its worker reports to it, and that brings it back).
+/// a worker (its worker reports to it, and that brings it back). One that a
+/// closed mission left has nothing more to report: it keeps nobody.
 pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchRecord> {
-    let asked: BTreeSet<&str> = records.iter().filter_map(|r| r.parent.as_deref()).collect();
+    let asked: BTreeSet<&str> = records
+        .iter()
+        .filter(|record| record.left_by.is_none())
+        .filter_map(|record| record.parent.as_deref())
+        .collect();
     records
         .iter()
         .filter(|record| !left(record))
@@ -275,6 +280,20 @@ mod tests {
         agents[0].changes = Some(changes(false));
         keep(&records, &mut agents, &|_| true);
         assert!(!agents[0].kept);
+    }
+
+    #[test]
+    fn what_a_closed_mission_left_does_not_keep_its_stopped_lead() {
+        let mut left = record(Place::Worker, "cart", Some("w"));
+        left.left_by = Some("refunds".into());
+        left.parent = Some("l".into());
+        let mut records = [record(Place::Lead, "boss", Some("l")), left];
+        let names = |records: &[LaunchRecord]| -> Vec<String> {
+            lasting(records).map(|r| r.name.clone()).collect()
+        };
+        assert_eq!(names(&records), ["cart"]);
+        records[1].left_by = None;
+        assert_eq!(names(&records), ["boss"]);
     }
 
     #[test]

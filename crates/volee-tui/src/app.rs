@@ -758,7 +758,8 @@ impl App {
     }
 
     /// The closed mission an agent is listed under, not on its own: it stopped,
-    /// that mission left it, and nobody else listed is above or under it (ADR 0056).
+    /// that mission left it, and nobody else that runs is above it, nor is anybody listed under it
+    /// (ADR 0056).
     pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<&'a str> {
         let left_by = self.left_by(agent)?;
         // Another one that the same mission left goes there too.
@@ -768,9 +769,18 @@ impl App {
         (!agent.alive
             && matches!(agent.place, Place::Worker | Place::Own)
             && !self.own_status(agent).waits_for_you()
-            && !above.is_some_and(other)
+            && !above.is_some_and(|a| a.alive && other(a))
             && !self.snapshot.agents.iter().any(holds))
         .then_some(left_by)
+    }
+
+    /// Whether `child` is drawn under `parent`, which its record names: what a
+    /// closed mission left is under that mission instead.
+    pub(crate) fn hangs(&self, child: &UiAgent, parent: &UiAgent) -> bool {
+        child.parent.as_deref() == Some(&parent.session_id)
+            && self
+                .left_under(child)
+                .is_none_or(|mission| self.left_by(parent) == Some(mission))
     }
 
     /// The closed mission that left an agent. Closing takes the record of its

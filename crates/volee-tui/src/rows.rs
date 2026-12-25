@@ -31,7 +31,7 @@ pub(crate) struct Item {
 /// The agent above `agent`, whatever the filter.
 fn above<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
     app.agent(agent.parent.as_deref()?)
-        .filter(|p| app.listed(p))
+        .filter(|p| app.listed(p) && app.hangs(agent, p))
 }
 
 /// Every agent above `session`, the nearest first.
@@ -110,7 +110,7 @@ impl<'a> Walk<'a> {
     fn under(&self, agent: &UiAgent) -> Vec<&'a UiAgent> {
         self.agents
             .iter()
-            .filter(|a| a.parent.as_deref() == Some(&agent.session_id))
+            .filter(|a| self.app.hangs(a, agent))
             .filter(|a| self.keeps(a) && !self.placed.contains(a.session_id.as_str()))
             .copied()
             .collect()
@@ -225,10 +225,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
         .filter(|a| above(app, a).is_none())
         .partition(|a| {
             matches!(a.place, Place::Own | Place::Worker)
-                && !walk
-                    .agents
-                    .iter()
-                    .any(|b| b.parent.as_deref() == Some(&a.session_id))
+                && !walk.agents.iter().any(|b| app.hangs(b, a))
         });
     // In a loop of the records nobody is on top: its lead is, or its most
     // urgent. Nobody is ever left out.

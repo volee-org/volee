@@ -18,7 +18,8 @@ pub(crate) struct Row {
 }
 
 pub(crate) fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
-    app.agent(agent.parent.as_deref()?).filter(|p| app.shown(p))
+    app.agent(agent.parent.as_deref()?)
+        .filter(|p| app.shown(p) && app.hangs(agent, p))
 }
 
 /// The top of the tree `agent` is in.
@@ -40,7 +41,7 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| a.parent.as_deref() == Some(&agent.session_id) && app.shown(a))
+        .filter(|a| app.hangs(a, agent) && app.shown(a))
         .collect();
     children.sort_by_key(|a| (a.place, App::name(a), a.session_id.clone()));
     children
