@@ -1032,6 +1032,46 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
     assert_eq!(occupied(&other, &[left_sleep()]), None);
 }
 
+/// Its services outlive one agent, and serve the others.
+#[test]
+fn nobody_is_told_to_kill_claude_code() {
+    let of = |name: &str, path: &str, command: &str| Program {
+        name: name.to_owned(),
+        path: path.to_owned(),
+        command: command.to_owned(),
+        ..left_sleep()
+    };
+    let plan = Plan {
+        mission: "m".to_owned(),
+        programs: vec![
+            of("claude bg-spare", "claude", "claude bg-spare --bg-spare"),
+            of("claude", "/x/claude", "claude bg-pty-host"),
+            of("2.1.358", "/s/claude/versions/2.1.358", "2.1.358 daemon"),
+            of("2.1.358", "2.1.358", "2.1.358 daemon"),
+            of("node", "node", "node /x/@anthropic-ai/claude-code/cli.js"),
+            of(
+                "node",
+                "node",
+                "node --max-old-space-size=8192 --enable-source-maps \
+                 /x/@anthropic-ai/claude-code/cli.js",
+            ),
+        ],
+        ..Plan::default()
+    };
+    for dry_run in [true, false] {
+        let report = Report {
+            dry_run,
+            ..plan.expected()
+        };
+        let lines = report.lines().join("\n");
+        assert!(
+            !lines.contains("kill") && !lines.contains("claude"),
+            "{lines}"
+        );
+        assert_eq!(report.json()["left"], serde_json::json!([]));
+    }
+}
+
 #[test]
 fn the_dry_run_lists_what_seems_left_without_stopping_it() {
     let plan = Plan {
@@ -1138,7 +1178,7 @@ fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
     fs::create_dir(&tree).unwrap();
     let ask = |path: &Path| {
         let wait = Duration::from_millis(200);
-        match tidy_one(&tidy_of(path), "m", &reach, &|_| {}, wait) {
+        match tidy_one(&tidy_of(path), ("m", None), &reach, &|_| {}, wait) {
             Outcome::Unknown(note) => note.why,
             other => panic!("nobody knows: {other:?}"),
         }
@@ -1168,7 +1208,7 @@ fn a_daemon_that_does_not_say_what_it_did_is_not_said_to_have_kept() {
     let mut reach = reach.clone();
     reach.socket = dir.path().join("nobody.sock");
     assert!(matches!(
-        tidy_one(&tidy_of(&tree), "m", &reach, &|_| {}, SLOW),
+        tidy_one(&tidy_of(&tree), ("m", None), &reach, &|_| {}, SLOW),
         Outcome::Kept(_)
     ));
 }

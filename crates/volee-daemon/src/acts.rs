@@ -1554,6 +1554,57 @@ async fn worked_under(
     )
 }
 
+/// Whether the caller may remove this worktree because `mission` is closed, or
+/// its worker released: by the rule of each (ADRs 0028 and 0050), and only a
+/// worktree of that mission. The inner error is the refusal.
+async fn may_tidy_after(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    asked: &TidyWorktree,
+    mission: &str,
+) -> Result<Result<(), String>, DaemonError> {
+    if asked.not_noted {
+        return Ok(Err(
+            "refused: closing a mission removes only what is proven to have landed. The person \
+             agrees to the rest worktree by worktree"
+                .to_owned(),
+        ));
+    }
+    let (caller, snapshot) = caller_of(shared, peer, asked.by.clone()).await;
+    let store = crate::ui::launch_store(shared)?;
+    let launches = blocking(move || store.open()).await?;
+    let launches = launches.map_err(DaemonError::Unavailable)?;
+    let released = launches.iter().rev().find(|record| {
+        let seat = record.seat.as_ref().filter(|seat| seat.own);
+        record.mission.as_deref() == Some(mission)
+            && record.done_at.is_some()
+            && seat.is_some_and(|seat| same(&seat.folder, &asked.path))
+    });
+    let closes = delegation::may_close(&snapshot, &caller, mission);
+    let allowed = match released {
+        Some(record) => closes.or_else(|_| crate::release::may(&snapshot, &caller, record, false)),
+        None => closes,
+    };
+    if let Err(why) = allowed {
+        return Ok(Err(why));
+    }
+    let its = mission_of(&facts(shared).await?, &asked.repo, &asked.path);
+    let works_there = |agent: &&volee_proto::ui::UiAgent| {
+        !agent.place_guessed && inside_dir(agent.folder(), &asked.path)
+    };
+    if its.as_deref() == Some(mission)
+        || released.is_some()
+        || volee_proto::mission::parts(&snapshot, mission)
+            .iter()
+            .any(works_there)
+    {
+        return Ok(Ok(()));
+    }
+    Ok(Err(format!(
+        "refused: nothing says that this worktree is of the mission {mission}. {TIDY_KEY}"
+    )))
+}
+
 /// `worktrees.tidy`: judged again from git right before it is removed, never
 /// forced. Its branches stay, unless `delete_branches` asks for those volee
 /// created and whose content is proven in the base (ADR 0035).
@@ -1568,8 +1619,10 @@ pub(crate) async fn tidy(
         message: message.to_owned(),
         branches: Vec::new(),
     };
-    // Closing a mission has its own rule, already passed (ADR 0028).
-    let lead = if params.closing.is_some() {
+    let lead = if let Some(mission) = &params.closing {
+        if let Err(why) = may_tidy_after(shared, peer, &params, mission).await? {
+            return Ok(acted(false, &why));
+        }
         None
     } else {
         let (caller, snapshot) = caller_of(shared, peer, params.by.clone()).await;

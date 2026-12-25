@@ -614,7 +614,7 @@ impl Report {
             && self.untouched.is_empty()
             && self.decided.is_empty()
             && self.ended.is_empty()
-            && self.left.is_empty();
+            && self.seem_left().next().is_none();
         let mut lines = vec![match (self.resumed, nothing) {
             (true, true) => format!(
                 "The mission {} is already closed, and it left nothing to tidy.",
@@ -707,6 +707,13 @@ impl Report {
         lines.join("\n")
     }
 
+    /// The programs to tell of. Claude Code's own serve every session and end by
+    /// themselves: nobody left them, and nobody should be told to kill them.
+    /// What keeps a worktree is said with that worktree.
+    fn seem_left(&self) -> impl Iterator<Item = &Program> {
+        self.left.iter().filter(|p| !programs::claude_code(p))
+    }
+
     /// What is said of the programs: stopped, or still running and why.
     fn program_lines(&self) -> Vec<String> {
         let mut lines = Vec::new();
@@ -718,7 +725,7 @@ impl Report {
                 format!("Stopped a program the mission had left: {line}.")
             });
         }
-        for program in &self.left {
+        for program in self.seem_left() {
             let line = program.line();
             if let Some(why) = &program.failed {
                 lines.push(format!("Still running: {line}: {why}."));
@@ -808,7 +815,7 @@ impl Report {
             "stopped": self.stopped,
             "frozen": self.frozen,
             "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
-            "left": self.left.iter().map(program).collect::<Vec<_>>(),
+            "left": self.seem_left().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
                 "name": t.name, "branch": t.branch, "path": t.path,
                 "branches": t.branches.iter().map(|b| json!({
@@ -933,14 +940,14 @@ pub(crate) fn end_one(plan: &Plan, report: &mut Report, reach: &Reach) -> Result
 }
 
 /// Removes the one worktree of `plan`, judged again by the daemon.
-pub(crate) fn tidy_the_one(plan: &Plan, report: &mut Report, reach: &Reach) {
+pub(crate) fn tidy_the_one(plan: &Plan, by: Option<&str>, report: &mut Report, reach: &Reach) {
     report.tidied.clear();
     for tidy in &plan.tidy {
         if let Some(note) = occupied(tidy, &report.left) {
             report.kept.push(note);
             continue;
         }
-        match tidy_one(tidy, &plan.mission, reach, &|_| {}, SLOW) {
+        match tidy_one(tidy, (&plan.mission, by), reach, &|_| {}, SLOW) {
             Outcome::Removed(done) => report.tidied.push(done),
             Outcome::Kept(note) => report.kept.push(note),
             Outcome::Unknown(note) => report.unknown.push(note),
@@ -1140,6 +1147,7 @@ pub fn run(
         }
     };
     report.left.clone_from(&left);
+    let by = closing.by.as_deref();
     for tidy in &plan.tidy {
         if let Some(why) = &blind {
             report.kept.push(tidy.stays(unread(why)));
@@ -1149,7 +1157,7 @@ pub fn run(
             report.kept.push(note);
             continue;
         }
-        match tidy_one(tidy, &plan.mission, reach, say, SLOW) {
+        match tidy_one(tidy, (&plan.mission, by), reach, say, SLOW) {
             Outcome::Removed(done) => report.tidied.push(done),
             Outcome::Kept(note) => report.kept.push(note),
             Outcome::Unknown(note) => report.unknown.push(note),
@@ -1235,7 +1243,7 @@ enum Outcome {
 /// Asks the daemon to remove one worktree, and waits at most `wait` each time.
 fn tidy_one(
     tidy: &Tidy,
-    mission: &str,
+    (mission, by): (&str, Option<&str>),
     reach: &Reach,
     say: &(dyn Fn(&str) + Sync),
     wait: Duration,
@@ -1246,6 +1254,7 @@ fn tidy_one(
         lose_ignored: tidy.consented,
         delete_branches: true,
         closing: Some(mission.to_owned()),
+        by: by.map(str::to_owned),
         ..TidyWorktree::default()
     };
     // Read again right before: what is in a worktree may have changed since

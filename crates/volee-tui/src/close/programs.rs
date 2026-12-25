@@ -77,15 +77,29 @@ pub struct Ties {
 /// servers of the multiplexers and the terminals, where a person may have
 /// opened a shell since. What looks like one is counted in.
 fn shared(program: &Program) -> bool {
-    const NAMES: [&str; 14] = [
-        "claude", "volee", "tmux", "rex", "herdr", "zellij", "tuios", "screen", "dtach", "abduco",
-        "wezterm", "kitty", "ghostty", "terminal",
+    const NAMES: [&str; 13] = [
+        "volee", "tmux", "rex", "herdr", "zellij", "tuios", "screen", "dtach", "abduco", "wezterm",
+        "kitty", "ghostty", "terminal",
     ];
     let name = program.name.to_lowercase();
-    // The name of Claude Code can be its version, or `node`.
-    NAMES
-        .iter()
-        .any(|shared| name.trim_start_matches('-').starts_with(shared))
+    claude_code(program)
+        || NAMES
+            .iter()
+            .any(|shared| name.trim_start_matches('-').starts_with(shared))
+}
+
+/// Whether this is Claude Code itself: a session, or one of the services it
+/// keeps for all of them. Its name can be its version, or `node`.
+pub(super) fn claude_code(program: &Program) -> bool {
+    let name = program.name.to_lowercase();
+    // `2.1.358`
+    let version = name.split('.').count() == 3
+        && name
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()));
+    name.starts_with("claude")
+        || version
+        || program.command.contains("/@anthropic-ai/claude-code/")
         || program.path.contains("/claude/versions/")
         || program.command.split_whitespace().take(3).any(|word| {
             word.contains("claude-code")

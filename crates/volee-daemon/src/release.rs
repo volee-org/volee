@@ -49,7 +49,7 @@ pub(crate) fn looking(shared: &Shared, params: Looking) -> Empty {
 /// coordinator of its mission, or the lead above it.
 /// With `taken`, it is not delivered: whoever leads the mission answers for it,
 /// and a lead further up does not.
-fn may(
+pub(crate) fn may(
     snapshot: &Snapshot,
     caller: &Caller,
     record: &LaunchRecord,

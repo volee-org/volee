@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use volee_git::Git;
 use volee_proto::act::{Aside, SetAside, TidyWorktree, WorktreeRow};
-use volee_proto::ui::{Snapshot, TakenOver, UiAgent};
+use volee_proto::ui::{TakenOver, UiAgent};
 use volee_store::NewJournalEntry;
 
 use crate::acts;
@@ -24,6 +24,7 @@ fn no(why: impl std::fmt::Display) -> Aside {
 
 /// Without a tip, says what would be set aside; with the one that was read,
 /// does it, judged again from git right before.
+#[allow(clippy::too_many_lines)] // One story, told in order.
 pub(crate) async fn set_aside(
     shared: &Arc<Shared>,
     peer: Option<u32>,
@@ -42,10 +43,18 @@ pub(crate) async fn set_aside(
     let Some((repo, path)) = found else {
         return Ok(no("this folder is in no worktree any more"));
     };
-    let taken_over = match who_took_it(shared, &snapshot, &path, params.taken_by.as_deref()).await?
-    {
-        Ok(known) => known,
+    let said = match taker(params.taken_by.as_deref()) {
+        Ok(said) => said,
         Err(why) => return Ok(no(why)),
+    };
+    let whose: Vec<&UiAgent> = snapshot
+        .agents
+        .iter()
+        .filter(|agent| !agent.place_guessed && acts::inside_dir(agent.folder(), &path))
+        .collect();
+    let taken_over = match said.clone() {
+        Some(by) => Some(TakenOver { by, noted: true }),
+        None => whose.iter().find_map(|agent| agent.taken_over.clone()),
     };
     let only = TidyWorktree {
         repo: repo.clone(),
@@ -122,6 +131,9 @@ pub(crate) async fn set_aside(
     .await?;
     if done.ok && !done.message.is_empty() {
         shared.worktrees.forget(&removed);
+        if let Some(by) = said {
+            note_taker(shared, &whose, by).await?;
+        }
         if let Some(ui) = shared.ui.get() {
             ui.look_again();
         }
@@ -129,40 +141,23 @@ pub(crate) async fn set_aside(
     Ok(done)
 }
 
-/// Who went on with the work of `path`: as `said`, and it is then noted, even
-/// when the worktree has to stay; else as it is known already. The inner error
-/// says why a name is not one.
-async fn who_took_it(
+/// Notes who went on with the work of these agents, once it was set aside.
+async fn note_taker(
     shared: &Arc<Shared>,
-    snapshot: &Snapshot,
-    path: &Path,
-    said: Option<&str>,
-) -> Result<Result<Option<TakenOver>, String>, DaemonError> {
-    let by = match taker(said) {
-        Ok(by) => by,
-        Err(why) => return Ok(Err(why)),
-    };
-    let whose: Vec<&UiAgent> = snapshot
-        .agents
-        .iter()
-        .filter(|agent| acts::inside_dir(agent.folder(), path))
-        .collect();
-    let Some(by) = by else {
-        let known = whose.iter().find_map(|agent| agent.taken_over.clone());
-        return Ok(Ok(known));
-    };
+    whose: &[&UiAgent],
+    by: String,
+) -> Result<(), DaemonError> {
     let store = crate::ui::launch_store(shared)?;
     let launches: Vec<String> = whose.iter().filter_map(|a| a.launch.clone()).collect();
-    let name = by.clone();
     let write = move || {
         launches.iter().try_for_each(|id| {
-            let noted = store.rewrite(id, |record| record.taken_by = Some(name.clone()));
+            let noted = store.rewrite(id, |record| record.taken_by = Some(by.clone()));
             noted.map(drop)
         })
     };
     blocking(write).await?.map_err(DaemonError::Unavailable)?;
     crate::ui::launches_changed(shared);
-    Ok(Ok(Some(TakenOver { by, noted: true })))
+    Ok(())
 }
 
 /// The name of who went on with a work, as it was given: one short line.

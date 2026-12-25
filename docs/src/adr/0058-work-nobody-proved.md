@@ -30,16 +30,24 @@ a mission closed by an older volee, which kept no word of it.
   commits is in the history of the other branch, or a commit there has the same author,
   the same author date and the same subject. One commit missing, and nothing is deduced. The
   mark means "taken over", never "identical".
+- **A take-over is deduced only while the content is there:** at the head of the branch that
+  has it, or in the default branch right after the last merge. Each file the work changed is as
+  it left it, or half of the lines it added are there, and so for the lines of each of its
+  commits. A copy undone since, or a commit that only looks the same, took nothing over. In
+  doubt, the worker stays listed.
 - **Taken over by merged pull requests is landed**, when the default branch of `origin` has
-  each merge: the worker leaves the lists, as with 0056. A branch that has the commits and
-  undid them did not take them over.
+  each merge: the worker leaves the lists, as with 0056.
 - **A deduction deletes no branch.** It removes a worktree only on the person's yes,
-  never when a lead closes a mission or tidies.
+  never when a mission is closed or a lead tidies. The daemon checks, for each worktree a close
+  removes, who asks and that it is of that mission.
+- **Nothing is removed on a guessed folder.** An agent works where volee put it, else where its
+  session started. The folder of its last command (after a `cd`) proves nothing: closing a
+  mission keeps that worktree, and says so.
 - **Setting aside is the person's alone.** The daemon checks who calls. It refuses
   uncommitted changes, files git ignores that nothing else holds, an agent or a program
   inside, an open mission, and a branch that moved since it was read. The worktree goes
   without force and the branch always stays; the Journal keeps the commit and the command that
-  brings it back.
+  brings it back. Who took the work over is noted once it is set aside, never by a refusal.
 - **The window that closes a mission asks, worker by worker.** Without an answer the work
   stays, under the closed mission. A decision is carried out once the mission is
   closed, and the daemon judges each again.
@@ -47,10 +55,6 @@ a mission closed by an older volee, which kept no word of it.
   better is known, computed in the background, and decides nothing.
 - **A stopped worker with no mission, whose lead is no longer listed, is folded under the
   name of that lead.**
-- **The Journal says which mission left a worker of an older volee.** Its close line names
-  those it kept. It is noted on the launch only when a single mission names it, the
-  worker was launched before that close, and no other session has its name. Else it stays
-  as it was.
 - **What a closed mission left is not proposed to resume** ([0052](0052-resuming-the-agents-that-were-cut.md)),
   whatever an earlier launch of the same session says.
 
@@ -59,6 +63,8 @@ a mission closed by an older volee, which kept no word of it.
 - A worktree nobody wants takes one gesture, and nothing is lost: its branch is there.
 - A work rewritten by its taker (another author, another subject) is not deduced. Somebody says
   it, or the person sets it aside.
+- A worker that a mission closed by an older volee left stays where that volee put it. The person
+  ends it or sets its work aside.
 - A noted take-over is a word, not a proof: it never makes work count as landed.
 - A lead that starts a new conversation has a new session: its stopped workers go under its
   former name.
@@ -66,6 +72,9 @@ a mission closed by an older volee, which kept no word of it.
 
 ## Alternatives considered
 
+- **Find in the Journal which mission left a worker of an older volee,** by the names its close
+  line gives: a name is not an agent. Another one that has it, in another repository, was
+  taken for it, and the next close stopped it.
 - **Compare the content only** (`git patch-id`, the merged tree): already done for what
   landed (ADR 0006). It says nothing once the taker changed a line.
 - **A threshold on the lines found** ("90% is in main"): it calls work landed that is not.

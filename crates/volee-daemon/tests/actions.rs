@@ -1638,10 +1638,16 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    // What only asks, or is refused, notes nothing.
+    assert!(ask(None, Some("three")).await.unwrap().ok);
+    let main = rev(&crew.daemon.repo, "main");
+    assert!(!ask(Some(main), Some("three")).await.unwrap().ok);
+    let store = Store::open(&Paths::rooted(crew.daemon.root.join("volee")).database()).unwrap();
+    let noted = store.all_launches().unwrap();
+    assert!(!noted.concat().contains("taken_by"), "{noted:?}");
     let tip = rev(&crew.daemon.repo, "worktree-two");
     let done = ask(Some(tip), Some("three")).await.unwrap();
     assert!(done.ok && !crew.second.exists(), "{done:?}");
-    let store = Store::open(&Paths::rooted(crew.daemon.root.join("volee")).database()).unwrap();
     let noted = store.all_launches().unwrap();
     assert!(
         noted
@@ -2597,4 +2603,62 @@ async fn a_session_being_released_is_nobody_elses() {
             .starts_with("its session ended, but one is not released: "),
         "{said:?}"
     );
+}
+
+/// Closing has its own rule: it is checked for each worktree, whoever asks and
+/// whatever they say (ADRs 0028 and 0050).
+#[tokio::test]
+async fn closing_a_mission_removes_only_what_is_its_own_and_proven() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    // Nothing of its own, so it could go: nobody's of the mission.
+    let mine = crew.daemon.root.join("mine");
+    let folder = mine.to_str().unwrap();
+    git(
+        &crew.daemon.repo,
+        &["worktree", "add", "-q", "-b", "mine", folder, "main"],
+    );
+    crew.list(&["s-coord", "s-one"]);
+    let tidy = async |path: &Path, by: Option<&str>, not_noted: bool| {
+        let params = TidyWorktree {
+            repo: crew.daemon.repo.clone(),
+            path: path.to_owned(),
+            closing: Some("refunds".to_owned()),
+            by: by.map(str::to_owned),
+            not_noted,
+            ..TidyWorktree::default()
+        };
+        crew.client.call::<WorktreesTidy>(params).await.unwrap()
+    };
+    for (path, by, not_noted, why) in [
+        (&crew.second, Some("made-up"), false, "refused: "),
+        (&crew.second, Some("s-one"), false, "refused: "),
+        // Before it is released, its coordinator closes nothing.
+        (&crew.second, Some("s-coord"), false, "refused: "),
+        (&crew.second, None, true, "refused: closing a mission"),
+        (&mine, None, false, "refused: nothing says"),
+    ] {
+        let said = tidy(path, by, not_noted).await;
+        assert!(
+            !said.ok && said.message.starts_with(why),
+            "{by:?}: {said:?}"
+        );
+        assert!(path.exists(), "{by:?}");
+    }
+    // Once released, its coordinator puts its worktree away.
+    for _ in 0..TRIES {
+        if crew.release("s-two", ReleaseStep::Done).await.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut said = tidy(&crew.second, Some("s-coord"), false).await;
+    for _ in 0..TRIES {
+        if said.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        said = tidy(&crew.second, Some("s-coord"), false).await;
+    }
+    assert!(said.ok && !crew.second.exists(), "{said:?}");
 }

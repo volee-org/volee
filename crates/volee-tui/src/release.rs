@@ -177,7 +177,7 @@ pub fn release(session: &str, asked: &Asked, reach: &Reach) -> Result<Vec<String
         return Err(format!("{name} is not released: {why}"));
     }
     step(reach, session, ReleaseStep::Done, asked)?;
-    close::tidy_the_one(&plan, &mut report, reach);
+    close::tidy_the_one(&plan, asked.by.as_deref(), &mut report, reach);
     let _ = step(reach, session, ReleaseStep::Tidied, asked);
     let mut lines = said(&record, session, &report);
     if let Some(taker) = &asked.taken_by {
@@ -222,7 +222,7 @@ fn tidy_after(record: &LaunchRecord, reach: &Reach) -> Option<Vec<String>> {
     };
     let mut report = plan.expected();
     report.dry_run = false;
-    close::tidy_the_one(&plan, &mut report, reach);
+    close::tidy_the_one(&plan, None, &mut report, reach);
     Some(report.lines().into_iter().skip(1).collect())
 }
 
