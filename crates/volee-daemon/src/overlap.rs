@@ -23,9 +23,10 @@ const WRITERS: [&str; 5] = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"
 const NAMED: usize = 8;
 
 /// One look at a time, and who waits for one: a second look of the same
-/// session, started before the first began, would find the same.
+/// session, started before the first began, would find the same. A session is
+/// known with the directory its words wait in.
 static ONE: Mutex<()> = Mutex::new(());
-static WAITING: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+static WAITING: Mutex<BTreeSet<(PathBuf, String)>> = Mutex::new(BTreeSet::new());
 
 /// Whether a hook may mean that files changed.
 pub(crate) fn may_have_written(event: &str, tool: Option<&str>) -> bool {
@@ -216,10 +217,11 @@ pub(crate) fn seated(store: &Store) -> Vec<LaunchRecord> {
 /// Looks at what the worker of `session` changes, and tells it and the others.
 /// `dir` is where the words wait. The lines for the Journal.
 pub(crate) fn check(launches: &[LaunchRecord], dir: &Path, session: &str, at: i64) -> Vec<Said> {
+    let one = (dir.to_owned(), session.to_owned());
     if !WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(session.to_owned())
+        .insert(one.clone())
     {
         return Vec::new();
     }
@@ -227,7 +229,7 @@ pub(crate) fn check(launches: &[LaunchRecord], dir: &Path, session: &str, at: i6
     WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .remove(session);
+        .remove(&one);
     let path = dir.join(FILE);
     let before = read(&path);
     let mut told = before.clone();
@@ -409,6 +411,18 @@ mod tests {
         }
         assert!(check(&launches, dir.path(), "s-two", 1).is_empty());
         fs::write(second.join("a.rs"), "other\n").unwrap();
+        assert_eq!(check(&launches, dir.path(), "s-two", 1).len(), 1);
+    }
+
+    /// The same session name elsewhere is another one: the tests of this module
+    /// run together in one process.
+    #[test]
+    fn a_look_that_waits_elsewhere_holds_nobody_here() {
+        let (dir, launches, first, second) = world();
+        fs::write(first.join("a.rs"), "one\n").unwrap();
+        fs::write(second.join("a.rs"), "two\n").unwrap();
+        let elsewhere = (PathBuf::from("/elsewhere"), "s-two".to_owned());
+        WAITING.lock().unwrap().insert(elsewhere);
         assert_eq!(check(&launches, dir.path(), "s-two", 1).len(), 1);
     }
 
