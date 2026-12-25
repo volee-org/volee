@@ -31,7 +31,8 @@ a mission closed by an older volee, which kept no word of it.
   the same author date and the same subject. One commit missing, and nothing is deduced. The
   mark means "taken over", never "identical".
 - **A take-over is deduced only while the content is there:** at the head of the branch that
-  has it, or in the default branch right after the last merge. Each file the work changed is as
+  has it, or in the default branch right after the last merge. A branch with the very commits
+  in its history has it, unless it undid all of them. For a copy, each file the work changed is as
   it left it, or half of the lines it added are there, and so for the lines of each of its
   commits. A copy undone since, or a commit that only looks the same, took nothing over. In
   doubt, the worker stays listed.
@@ -42,7 +43,10 @@ a mission closed by an older volee, which kept no word of it.
   removes, who asks and that it is of that mission.
 - **Nothing is removed on a guessed folder.** An agent works where volee put it, else where its
   session started. The folder of its last command (after a `cd`) proves nothing: closing a
-  mission keeps that worktree, and says so.
+  mission keeps that worktree, and says so. So it does when the session was started again in
+  another worktree: either may be its own.
+- **What a stopped agent left is read where it works,** by the same rule, not where its last
+  command ran. When that is only a guess, it is still listed and proposed.
 - **Setting aside is the person's alone.** The daemon checks who calls. It refuses
   uncommitted changes, files git ignores that nothing else holds, an agent or a program
   inside, an open mission, and a branch that moved since it was read. The worktree goes
@@ -65,6 +69,9 @@ a mission closed by an older volee, which kept no word of it.
   it, or the person sets it aside.
 - A worker that a mission closed by an older volee left stays where that volee put it. The person
   ends it or sets its work aside.
+- Two rare copies are still taken for a take-over although they were undone: one whose commit only
+  removed lines, and one that only changed the mode of a file. No added line tells, so the rest
+  of the work decides. Nothing is deleted on it.
 - A noted take-over is a word, not a proof: it never makes work count as landed.
 - A lead that starts a new conversation has a new session: its stopped workers go under its
   former name.

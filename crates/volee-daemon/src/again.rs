@@ -391,7 +391,11 @@ impl Scene<'_> {
             .changes
             .is_some_and(|c| (c.ahead, c.files, c.dirty) == (0, 0, false));
         let working = digest.active.map_or(0, |(_, at)| at);
-        let asks = |words: &str| words.trim_end().ends_with('?');
+        // Said before the last words too: "Which one? I wait."
+        let asks = |words: &str| {
+            let last = words.trim_end().rsplit("\n\n").next();
+            last.is_none_or(|last| last.trim().is_empty() || last.contains(['?', '？']))
+        };
         let ended = digest.ended.as_ref().is_some_and(|turn| {
             turn.at >= working
                 && turn.at >= digest.prompted.unwrap_or(0)
@@ -401,6 +405,7 @@ impl Scene<'_> {
         });
         let runs = digest.drones().iter().any(|drone| drone.ended_at.is_none());
         empty
+            && only_there(agent, digest)
             && seat.is_none_or(|seat| !seat.own)
             && ended
             && !runs
@@ -414,7 +419,8 @@ impl Scene<'_> {
         // Its work is merged and nothing is left in its worktree. A worker on
         // the branch of its mission is of use until somebody says it is done.
         let landed = seen
-            .filter(|_| seat.is_none())
+            .filter(|agent| seat.is_none() && agent.worked_in.is_none())
+            .filter(|_| !crate::agents_view::started_elsewhere(digest))
             .and_then(|agent| agent.changes)
             .is_some_and(|changes| changes.merged && !changes.dirty);
         if known.place == Place::Worker && landed {
@@ -494,6 +500,21 @@ impl Scene<'_> {
         };
         Some((start, self.nothing_left(known, digest, seen)))
     }
+}
+
+/// Whether the changes of `agent` were read where it works, and it was in no
+/// other worktree, where it may have left some.
+fn only_there(agent: &UiAgent, digest: &Digest) -> bool {
+    let root = crate::agents_view::git_root;
+    let there = root(agent.folder());
+    let places = digest
+        .worked_at
+        .as_ref()
+        .filter(|places| !places.is_empty());
+    agent.worked_in.is_none()
+        && !agent.place_guessed
+        && there.is_some()
+        && places.is_some_and(|all| all.iter().all(|place| root(Path::new(place)) == there))
 }
 
 fn person_only(caller: &Caller) -> Result<(), String> {

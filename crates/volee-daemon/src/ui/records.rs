@@ -49,7 +49,9 @@ pub(super) fn keep(
     let kept: BTreeSet<String> = lasting(records)
         .filter_map(|record| Some((record, agent_of(record, agents)?)))
         .filter(|(record, agent)| {
-            let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty);
+            let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
+                // Read elsewhere, they say nothing of its work.
+                && agent.worked_in.is_none();
             record.left_by.is_none() || (in_worktree(agent) && !landed)
         })
         .map(|(_, agent)| agent.session_id.clone())

@@ -344,7 +344,7 @@ pub fn plan(
                 plan.kept.push(Note {
                     name,
                     branch: row.branch.clone(),
-                    why: "only its last command says that it works there, so it may be somebody \
+                    why: "volee is not sure that it works there, so it may be somebody \
                           else's. Worktrees is where to remove it"
                         .to_owned(),
                     ..Note::default()

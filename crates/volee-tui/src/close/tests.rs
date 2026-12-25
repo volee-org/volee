@@ -285,7 +285,7 @@ fn a_worktree_where_only_the_last_command_was_is_never_removed() {
         "{found:?}"
     );
     assert_eq!(found.kept.len(), 1);
-    assert!(found.kept[0].why.contains("last command"), "{found:?}");
+    assert!(found.kept[0].why.contains("not sure"), "{found:?}");
     assert!(found.kept[0].open.is_none());
     assert_eq!(found.under_lead, ["w1"]);
     // Nobody asks about what a coordinator looked at.

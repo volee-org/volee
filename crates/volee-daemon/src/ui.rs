@@ -1265,9 +1265,15 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
+        for agent in &mut agents {
+            let (folder, sure) = self.place_of(&launches, agent);
+            agent.worked_in = (folder != agent.cwd).then_some(folder);
+            agent.place_guessed = !sure;
+        }
         records::keep(&launches, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
-            crate::agents_view::git_root(&agent.cwd).is_some_and(|top| top.join(".git").is_file())
+            crate::agents_view::git_root(agent.folder())
+                .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
         self.add_programs(&mut agents, watched);
@@ -1294,11 +1300,6 @@ impl Sources {
             }
         }
         self.former_leads(&launches, &mut agents);
-        for agent in &mut agents {
-            let (folder, sure) = self.place_of(&launches, agent);
-            agent.worked_in = (folder != agent.cwd).then_some(folder);
-            agent.place_guessed = !sure;
-        }
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.
         agents.retain(|agent| {
@@ -1513,28 +1514,12 @@ impl Sources {
     }
 
     /// Where an agent works: the worktree it was given or started in. Its last
-    /// hook may name any other folder. `false`: it started in one checkout and
-    /// is in another, and only that hook says so.
+    /// hook may name any other folder. `false`: that is a guess.
     fn place_of(&self, launches: &[LaunchRecord], agent: &UiAgent) -> (PathBuf, bool) {
         let of = |record: &&LaunchRecord| record.session_id.as_ref() == Some(&agent.session_id);
         let seat = launches.iter().rfind(of).and_then(|r| r.seat.as_ref());
-        if let Some(seat) = seat {
-            return (seat.folder.clone(), true);
-        }
-        let started = self.digest(&agent.session_id).started_in.clone();
-        let Some(started) = started.map(PathBuf::from) else {
-            return (agent.cwd.clone(), false);
-        };
-        // A session may start in its repository and go into a worktree by itself.
-        let root = crate::agents_view::git_root;
-        let went_in = agent.cwd != started
-            && agent.cwd.starts_with(&started)
-            && root(&agent.cwd).is_some_and(|now| root(&started) != Some(now));
-        if went_in {
-            (agent.cwd.clone(), false)
-        } else {
-            (started, true)
-        }
+        let digest = self.digest(&agent.session_id);
+        crate::agents_view::place(seat.map(|s| s.folder.as_path()), &digest, &agent.cwd)
     }
 
     /// The agents of an open mission whose session Claude Code no longer

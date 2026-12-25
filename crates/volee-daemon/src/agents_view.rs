@@ -462,19 +462,23 @@ fn cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<Agent
             !crate::review::is_review_session(session.name.as_deref())
                 && !crate::describe::is_description_session(session.name.as_deref())
         })
-        .map(|session| card(&where_it_worked(session, sources), sources, memory))
+        .map(|session| {
+            let session = where_it_worked(session, sources, &memory.bases);
+            card(&session, sources, memory)
+        })
         .collect()
 }
 
 /// An ended session with the directory it worked in. Claude Code (2.1.357)
 /// lists a background session that ended in the directory it was launched
 /// from, the main checkout, even when it worked in a worktree: read there,
-/// its branch is the base and its finished work cannot be seen or merged. Its
-/// last hook names the right one, taken only while it exists and belongs to
-/// the same project.
+/// its branch is the base and its finished work cannot be seen or merged. The
+/// worktree it was given or started in is the right one; without one, its last
+/// hook names it, taken only while it exists and belongs to the same project.
 fn where_it_worked<'a>(
     session: &'a ListedSession,
     sources: &Sources,
+    bases: &Bases,
 ) -> std::borrow::Cow<'a, ListedSession> {
     use std::borrow::Cow;
     if session.alive {
@@ -485,7 +489,7 @@ fn where_it_worked<'a>(
         let worktree = (!worked.is_dir()).then(|| worktree_of(&worked, &session.cwd));
         worktree.flatten().unwrap_or(worked)
     });
-    match worked {
+    match own_worktree(&session.key.id, sources, bases).or(worked) {
         Some(cwd)
             if cwd != session.cwd
                 && cwd.is_dir()
@@ -497,6 +501,52 @@ fn where_it_worked<'a>(
         }
         _ => Cow::Borrowed(session),
     }
+}
+
+/// Where a session works: the folder it was given, else the one it started in.
+/// `last`, where its last hook was, may be any other folder. `false`: that is a
+/// guess, and work may be elsewhere.
+pub(crate) fn place(seat: Option<&Path>, digest: &Digest, last: &Path) -> (PathBuf, bool) {
+    if let Some(seat) = seat {
+        return (seat.to_owned(), true);
+    }
+    let Some(started) = digest.started_in.as_deref().map(PathBuf::from) else {
+        return (last.to_owned(), false);
+    };
+    if started_elsewhere(digest) {
+        return (started, false);
+    }
+    // A session may start in its repository and go into a worktree by itself.
+    let went_in = last != started
+        && last.starts_with(&started)
+        && git_root(last).is_some_and(|now| git_root(&started) != Some(now));
+    if went_in {
+        (last.to_owned(), false)
+    } else {
+        (started, true)
+    }
+}
+
+/// Whether the session was started again in another worktree than at first.
+pub(crate) fn started_elsewhere(digest: &Digest) -> bool {
+    let started = digest
+        .first_started_in
+        .as_ref()
+        .zip(digest.started_in.as_ref());
+    started.is_some_and(|(first, now)| {
+        first != now && git_root(Path::new(first)) != git_root(Path::new(now))
+    })
+}
+
+/// The worktree the session was given, or started in, when that is sure and it
+/// is still there. Not the main checkout: work is seldom left there.
+fn own_worktree(session: &str, sources: &Sources, bases: &Bases) -> Option<PathBuf> {
+    let digest = sources.digest(session).unwrap_or_default();
+    let seat = bases.seat_of(session).map(|seat| seat.folder.as_path());
+    let last = digest.worked_in.clone().unwrap_or_default();
+    let (folder, sure) = place(seat, &digest, Path::new(&last));
+    let linked = || git_root(&folder).is_some_and(|top| top.join(".git").is_file());
+    (sure && folder.is_dir() && linked()).then_some(folder)
 }
 
 /// Where the session worked, by its hooks.
@@ -581,10 +631,9 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
         if !over {
             continue;
         }
-        let cwd = last
-            .as_ref()
-            .and_then(|event| event.cwd.as_ref())
-            .map_or_else(|| record.cwd.clone(), PathBuf::from);
+        let last = last.as_ref().and_then(|event| event.cwd.as_ref());
+        let cwd = own_worktree(&id, sources, &memory.bases)
+            .unwrap_or_else(|| last.map_or_else(|| record.cwd.clone(), PathBuf::from));
         // Without its directory there is nothing left to read.
         if !cwd.is_dir() {
             continue;

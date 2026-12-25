@@ -1716,6 +1716,80 @@ async fn the_folder_of_the_last_hook_is_not_where_a_session_works() {
     }
 }
 
+/// A worker that left a commit and ran its last command elsewhere is listed and
+/// proposed with that commit. Only one with nothing left is started by its name.
+#[tokio::test]
+async fn what_a_stopped_worker_left_is_read_where_it_works() {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let cases = ["s-left", "s-moved", "s-idle"];
+    let tree = |id: &str| crew.daemon.root.join(id);
+    for id in cases {
+        let (folder, branch) = (tree(id), format!("worktree-{id}"));
+        let folder_text = folder.to_str().unwrap();
+        git(
+            repo,
+            &["worktree", "add", "-q", "-b", &branch, folder_text, "main"],
+        );
+        let record = of_mission(&crew.daemon, Place::Worker, id, id);
+        crew.client.call::<RecordsPut>(record).await.unwrap();
+    }
+    let other = crew.daemon.root.join("other");
+    let folder = other.to_str().unwrap();
+    git(
+        repo,
+        &["worktree", "add", "-q", "-b", "other", folder, "main"],
+    );
+    for id in ["s-left", "s-moved"] {
+        std::fs::write(tree(id).join("left.rs"), "1\n").unwrap();
+        git(&tree(id), &["add", "."]);
+        git(&tree(id), &["commit", "-qm", "left"]);
+    }
+    let hook = async |id: &str, name: &str, dir: &Path| {
+        let body = json!({"hook_event_name": name, "session_id": id, "cwd": dir,
+            "source": "resume", "last_assistant_message": "Done."});
+        let path = format!("/hooks/{name}");
+        request(crew.daemon.addr, "POST", &path, Some(&body)).await;
+    };
+    for id in cases {
+        hook(id, "SessionStart", &tree(id)).await;
+        hook(id, "UserPromptSubmit", &tree(id)).await;
+    }
+    hook("s-moved", "SessionStart", &other).await;
+    hook("s-left", "Stop", repo).await;
+    hook("s-moved", "Stop", &other).await;
+    hook("s-idle", "Stop", &tree("s-idle")).await;
+    let ended = |id: &str| ListedSession {
+        alive: false,
+        pid: None,
+        ..listed(id, repo, pid())
+    };
+    crew.daemon.harness.set(cases.map(ended).into());
+    let has =
+        |rows: &[volee_proto::again::Again], id: &str| rows.iter().any(|r| r.session_id == id);
+    let mut seen = snapshot(&crew.daemon.socket).await;
+    for _ in 0..TRIES {
+        if cases
+            .iter()
+            .all(|id| has(&seen.again, id) || has(&seen.rested, id))
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        seen = snapshot(&crew.daemon.socket).await;
+    }
+    assert!(has(&seen.again, "s-left"), "{seen:?}");
+    assert!(has(&seen.again, "s-moved"), "{seen:?}");
+    assert!(has(&seen.rested, "s-idle"), "{seen:?}");
+    let agent = |id: &str| seen.agents.iter().find(|a| a.session_id == id).unwrap();
+    let left = agent("s-left");
+    assert_eq!(left.folder(), tree("s-left"));
+    assert_eq!(left.changes.unwrap().ahead, 1);
+    // It started again elsewhere: which one is its own is a guess.
+    let moved = agent("s-moved");
+    assert_eq!((moved.folder(), moved.place_guessed), (&*other, true));
+}
+
 /// What the list keeps from an earlier reading is shown, and proves nothing.
 #[tokio::test]
 async fn a_kept_list_is_no_evidence_for_a_removal() {

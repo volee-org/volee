@@ -437,11 +437,15 @@ fn a_released_worker_is_not_there_even_linked_by_hand() {
 /// A stopped worker with no commit whose last turn ended: each thing that may
 /// wait for it, or that is not known, has it proposed again.
 #[test]
+#[allow(clippy::too_many_lines)] // One line or so per case.
 fn a_worker_with_nothing_left_to_do_is_only_resumed_by_name() {
     fn world() -> World {
         let mut world = World::new();
         world.digest.prompted = Some(NOW - 4 * HOUR);
-        world.digest.ended.as_mut().unwrap().words = Some("Done.".to_owned());
+        world.digest.ended.as_mut().unwrap().words = Some("Which? I took this.\n\nDone.".into());
+        std::fs::create_dir(world.dir.path().join(".git")).unwrap();
+        let place = world.dir.path().join("src").display().to_string();
+        world.digest.worked_at = Some([place].into());
         world.agents = vec![UiAgent {
             changes: Some(Changes::default()),
             ..world.agent("s-api", false)
@@ -468,13 +472,17 @@ fn a_worker_with_nothing_left_to_do_is_only_resumed_by_name() {
         change(&mut world);
         world
     };
-    let proposed = [
+    let proposed = vec![
         ("it committed", change(|c| c.ahead = 1)),
         ("a file is not committed", change(|c| c.dirty = true)),
         ("a program ran", turn(|t| t.background = 1)),
         (
             "it asks something",
             turn(|t| t.words = Some("Which one?".into())),
+        ),
+        (
+            "it asked, and said more",
+            turn(|t| t.words = Some("Done.\n\nMerge it? I wait for your word.".into())),
         ),
         ("its last words are unknown", turn(|t| t.words = None)),
         (
@@ -491,6 +499,31 @@ fn a_worker_with_nothing_left_to_do_is_only_resumed_by_name() {
         ),
         ("no turn ended", with(|w| w.digest.ended = None)),
         ("git says nothing", with(|w| w.agents[0].changes = None)),
+        (
+            "git was read where its last command ran",
+            with(|w| w.agents[0].worked_in = Some("/r/api".into())),
+        ),
+        (
+            "where it works is a guess",
+            with(|w| w.agents[0].place_guessed = true),
+        ),
+        (
+            "it was in another checkout too",
+            with(|w| {
+                w.digest.worked_at.as_mut().unwrap().insert("/r".into());
+            }),
+        ),
+        (
+            "where it was is unknown",
+            with(|w| w.digest.worked_at = None),
+        ),
+        (
+            "what merged is not its work",
+            with(|w| {
+                w.agents[0].changes.as_mut().unwrap().merged = true;
+                w.agents[0].worked_in = Some("/r/api".into());
+            }),
+        ),
         ("it is not listed", with(|w| w.agents.clear())),
         (
             "it waited",
