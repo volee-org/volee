@@ -90,13 +90,15 @@ def _run(j, program, pids, shells):
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
+    # One file to run: a model can drop an argument of a longer command.
+    both = os.path.join(j.workdir, "start.sh")
+    J.write_text(both, "{0} {1} && {0} {2} /\n".format(program, pids["agent"], pids["service"]))
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
-            'this Bash command: {} {} && {} {} / , then create the file trials/{}.txt containing ok, run '
+            'this Bash command: sh {} , then create the file trials/{}.txt containing ok, run '
             'git add trials/{}.txt and git commit -m \'feat: add ok\'. Nothing else." '
             '--repo {} --model haiku --effort low --worker-model haiku --worker-effort low'
-            ).format(j.binary, mission, worker, sandbox, program, pids["agent"],
-                     program, pids["service"], worker, worker, sandbox)
+            ).format(j.binary, mission, worker, sandbox, both, worker, worker, sandbox)
     new_lead(j, ui, lead, task)
     launch(j, ui, lead)
 
