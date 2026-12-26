@@ -282,7 +282,11 @@ impl GitCli {
 
     /// The files that differ from the commit `from` in `worktree`: committed
     /// since, not committed, or untracked and not ignored.
-    fn changed_since(&self, worktree: &Path, from: &str) -> Result<BTreeSet<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn changed_since(&self, worktree: &Path, from: &str) -> Result<BTreeSet<String>, GitError> {
         let changed = self
             .git(worktree)
             .args([

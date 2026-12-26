@@ -103,6 +103,10 @@ pub(crate) fn who<'a>(
         .filter_map(|launch| Some((launch, agent_of(snapshot, launch)?)))
         .filter(|(_, agent)| agent.state != Some(AgentState::Lost))
         .collect();
+    // One that starts now is not listed yet: it has the mission's folder.
+    let starting = crew(mission, launches)
+        .into_iter()
+        .find(|launch| agent_of(snapshot, launch).is_none() && does_one(mission, launch));
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
@@ -120,7 +124,10 @@ pub(crate) fn who<'a>(
         (Some((launch, _)), _) => Who::Free(launch),
         (None, Some(_)) if now => Who::New("it cannot wait".to_owned()),
         (None, Some((launch, _))) => Who::Busy(launch),
-        (None, None) => Who::New(why),
+        (None, None) => match starting.filter(|_| !now) {
+            Some(launch) => Who::Busy(launch),
+            None => Who::New(why),
+        },
     }
 }
 
@@ -130,6 +137,14 @@ pub(crate) fn task(mission: &LaunchRecord, action: &Action) -> String {
     let mut text = said(action);
     let done = |a: &&Action| a.state == Step::Done;
     if action.release {
+        if let Some(version) = &mission.version {
+            let _ = write!(
+                text,
+                "\n\nThe version is {}, and its tag {}.",
+                version.number,
+                version.tag()
+            );
+        }
         let _ = write!(
             text,
             "\n\nWhat was done in this version, as the base of its changelog:"

@@ -1,10 +1,20 @@
-//! The version a mission prepares (ADR 0061).
+//! The version a mission prepares, and `mission.fix` (ADR 0061): what is wrong in
+//! a repository goes in its next version.
 
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use volee_git::{Git as _, GitCli};
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::Place;
-use volee_proto::work::{Step, Version, frozen};
+use volee_proto::ui::{Place, Snapshot};
+use volee_proto::work::{Action, Answer, FixParams, Origin, Step, Version, frozen, name_from};
 
-use super::acts::{Did, Here, rewritten};
+use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
+use super::next::{self, Who};
+use super::{add, may_lead, new, number, record_of};
+use crate::delegation::{Caller, lead_above};
+use crate::error::DaemonError;
+use crate::server::Shared;
 
 /// `1.2.3`, with or without its `v`, as numbers.
 pub(crate) fn parse(number: &str) -> Option<[u64; 3]> {
@@ -25,7 +35,7 @@ pub(crate) fn written([major, minor, patch]: [u64; 3]) -> String {
 /// The other open missions that prepare a version of the same repository.
 pub(super) fn others<'a>(
     mission: Option<&'a str>,
-    repo: &'a std::path::Path,
+    repo: &'a Path,
     launches: &'a [LaunchRecord],
 ) -> impl Iterator<Item = (&'a LaunchRecord, &'a Version)> {
     launches
@@ -69,6 +79,10 @@ pub(super) fn renumber(here: &Here, mission: &LaunchRecord, number: &str) -> Res
     rewritten(here, mission, |record| {
         if let Some(version) = &mut record.version {
             version.number.clone_from(&wanted);
+            version.tagged_at = None;
+        }
+        for action in record.actions.iter_mut().filter(|a| a.release) {
+            action.goal = release_goal(&wanted);
         }
     })?;
     let mut did = Did::done(
@@ -78,4 +92,341 @@ pub(super) fn renumber(here: &Here, mission: &LaunchRecord, number: &str) -> Res
     );
     did.noted = Some(format!("{name}: {}", did.answer.message));
     Ok(did)
+}
+
+/// What the agent of a release reads, under its goal.
+const RELEASE: &str = "Release this version as this repository says it is done (its release \
+                       guide, or what its instructions say): the numbers, the changelog, the \
+                       checks. A push, a tag, a publication or an installation needs the \
+                       person's own yes, given to you.";
+
+fn release_goal(number: &str) -> String {
+    format!("Release {number}")
+}
+
+/// A repository, as `volee fix` reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Repository {
+    /// Its main checkout.
+    path: PathBuf,
+    /// How the person calls it, or its folder.
+    name: String,
+    /// Its latest tag, when that is a version and its versions are missions.
+    latest: Option<String>,
+}
+
+impl Repository {
+    fn read(config: &volee_config::Config, git: &GitCli, dir: &Path) -> Result<Self, String> {
+        let info = git.repo_info(dir).map_err(|error| error.to_string())?;
+        let info = info.ok_or_else(|| format!("{} is not a git repository", dir.display()))?;
+        let repos = config.current_repos();
+        let known = volee_config::repo_at(&repos, &info.main_checkout);
+        let versions = known.is_none_or(|(_, repo)| repo.versions != Some(false));
+        let latest = if versions {
+            latest(
+                &git.newest_tags(&info.main_checkout)
+                    .map_err(|e| e.to_string())?,
+            )
+        } else {
+            None
+        };
+        Ok(Self {
+            name: known.map_or(info.name, |(name, _)| name.to_owned()),
+            path: info.main_checkout,
+            latest,
+        })
+    }
+}
+
+/// The latest tag, when it is a version. Of several made in the same second, the
+/// highest one.
+fn latest(tags: &[(String, i64)]) -> Option<String> {
+    let newest = tags.first()?.1;
+    tags.iter()
+        .take_while(|(_, at)| *at == newest)
+        .filter_map(|(name, _)| Some((parse(name)?, name)))
+        .max()
+        .map(|(_, name)| name.clone())
+}
+
+/// `mission.fix`.
+pub(crate) async fn fix(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: FixParams,
+) -> Result<Answer, DaemonError> {
+    let config = shared.settings.clone();
+    let says = params.by.clone();
+    alone(shared, peer, says, move |here| {
+        let git = GitCli::new();
+        let repo = Repository::read(&config, &git, &params.repo)?;
+        put(here, &git, &repo, params)
+    })
+    .await
+}
+
+/// Adds what is wrong to the open mission of the next version, or opens it.
+/// Whoever asks gets no right there: it starts at most the first agent.
+fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Result<Did, String> {
+    let text = words(&params.words, &here.by, "what is wrong")?;
+    let names = (params.model, params.effort);
+    let latest = repo.latest.as_deref().and_then(parse);
+    let mut being_released = None;
+    if let Some(latest) = latest {
+        let mut waiting = Vec::new();
+        for (mission, version) in others(None, &repo.path, here.launches) {
+            match parse(&version.number).filter(|number| *number > latest) {
+                Some(number) if frozen(&mission.actions) => being_released = Some(number),
+                Some(number) if version.tagged_at.is_none() => waiting.push((number, mission)),
+                _ => {}
+            }
+        }
+        if let Some((_, mission)) = waiting.into_iter().min_by_key(|(number, _)| *number) {
+            return joins(here, mission, &text, names, being_released);
+        }
+    }
+    let version = latest.map(|latest| Version {
+        repo: repo.path.clone(),
+        number: written(next_patch(latest, repo, here.launches)),
+        v: repo
+            .latest
+            .as_deref()
+            .is_some_and(|tag| tag.starts_with('v')),
+        ..Version::default()
+    });
+    opens(here, git, repo, &text, names, version, being_released)
+}
+
+/// The patch after the latest version, and after those being prepared.
+fn next_patch(latest: [u64; 3], repo: &Repository, launches: &[LaunchRecord]) -> [u64; 3] {
+    let prepared = others(None, &repo.path, launches).filter_map(|(_, v)| parse(&v.number));
+    let [major, minor, patch] = prepared.fold(latest, Ord::max);
+    [major, minor, patch + 1]
+}
+
+/// Why it does not go in the version somebody may expect.
+fn because(being_released: Option<[u64; 3]>) -> String {
+    being_released.map_or_else(String::new, |number| {
+        format!(
+            " The release of {} started: this goes in the version after it.",
+            written(number)
+        )
+    })
+}
+
+fn joins(
+    here: &Here,
+    mission: &LaunchRecord,
+    text: &str,
+    names: (Option<String>, Option<String>),
+    being_released: Option<[u64; 3]>,
+) -> Result<Did, String> {
+    // Read before: two agents are not started for the same mission.
+    let on_its_way = waits_for_one(here, mission);
+    let mut id = 0;
+    let after = rewritten(here, mission, |record| {
+        id = add(record, text, Origin::Asked, here.by.clone(), here.now);
+        named(record, id, names);
+    })?;
+    let mut did = said(here, &after, id, false, "asked");
+    let name = after.mission.as_deref().unwrap_or_default();
+    let leads = may_lead(
+        here.snapshot,
+        here.caller,
+        &after,
+        false,
+        "starts work in it",
+    )
+    .is_ok();
+    if did.answer.launch.is_some() && (on_its_way || !leads) {
+        did.answer.launch = None;
+        did.answer.message = if on_its_way {
+            format!("action {id} is asked: the agent this mission waits for does it next")
+        } else {
+            format!(
+                "action {id} is asked. It waits for an agent, which the person or the lead above \
+                 the mission starts"
+            )
+        };
+    }
+    did.answer.message = format!(
+        "in the mission {name}: {}.{}",
+        did.answer.message,
+        because(being_released)
+    );
+    did.noted = Some(did.answer.message.clone());
+    Ok(did)
+}
+
+/// Whether something asked there waits for a new agent already.
+fn waits_for_one(here: &Here, mission: &LaunchRecord) -> bool {
+    mission.actions.iter().any(|a| {
+        next::is_wanted(a)
+            && matches!(
+                next::who(here.snapshot, mission, a, here.launches, false),
+                Who::New(_)
+            )
+    })
+}
+
+fn opens(
+    here: &Here,
+    git: &GitCli,
+    repo: &Repository,
+    text: &str,
+    names: (Option<String>, Option<String>),
+    version: Option<Version>,
+    being_released: Option<[u64; 3]>,
+) -> Result<Did, String> {
+    let wanted = match &version {
+        Some(version) => format!("{}-{}", plain(&repo.name), version.number),
+        None => name_from(text),
+    };
+    let name = free(here, git, repo, &wanted)?;
+    let goal = match &version {
+        Some(_) => format!("The next version of {}", repo.name),
+        None => text.to_owned(),
+    };
+    let parent = above(here.snapshot, here.caller);
+    let id = format!("mission-{name}-{}", here.now);
+    let mut mission = new(id, &name, &goal, &repo.path, parent);
+    let first = add(&mut mission, text, Origin::Asked, here.by.clone(), here.now);
+    named(&mut mission, first, names);
+    if let Some(version) = version {
+        let id = number(&mission.actions);
+        mission.actions.push(Action {
+            id,
+            goal: release_goal(&version.number),
+            words: Some(RELEASE.to_owned()),
+            origin: Origin::Proposed,
+            by: here.by.clone(),
+            at: here.now,
+            release: true,
+            ..Action::default()
+        });
+        mission.version = Some(version);
+    }
+    if !here.store.join(&mission, None, None)? {
+        return Err("the mission could not be opened: try again".to_owned());
+    }
+    let mut did = Did::done(
+        &name,
+        Some(first),
+        format!(
+            "the mission {name} is opened, with one agent for this.{}",
+            because(being_released)
+        ),
+    );
+    did.answer.opened = true;
+    if let Some(action) = mission.actions.first() {
+        did.answer.launch = Some(Box::new(new_agent(here, &mission, action)));
+    }
+    Ok(did)
+}
+
+/// The lead that asks, or the one above who asks: the mission goes under it.
+/// Nobody: under the person.
+fn above(snapshot: &Snapshot, caller: &Caller) -> Option<String> {
+    let Caller::Agent(id) = caller else {
+        return None;
+    };
+    let its = |a: &&volee_proto::ui::UiAgent| a.session_id == *id && a.place == Place::Lead;
+    let itself = snapshot.agents.iter().find(its);
+    itself
+        .or_else(|| lead_above(snapshot, id))
+        .map(|lead| lead.session_id.clone())
+}
+
+/// `name` as the start of the name of a mission, which is also a branch and a
+/// folder.
+fn plain(name: &str) -> String {
+    let kept: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .take(25)
+        .collect();
+    let kept = kept.trim_start_matches(['-', '.']).replace("..", ".");
+    if kept.is_empty() {
+        "version".to_owned()
+    } else {
+        kept
+    }
+}
+
+/// `wanted`, or with a number: no open mission has it, and what a closed one
+/// left (its branch, its folder) is never taken over.
+fn free(here: &Here, git: &GitCli, repo: &Repository, wanted: &str) -> Result<String, String> {
+    for more in 1..100 {
+        let name = if more == 1 {
+            wanted.to_owned()
+        } else {
+            format!("{wanted}-{more}")
+        };
+        let folder = repo.path.join(".claude/worktrees").join(&name);
+        if record_of(here.launches, &name).is_none()
+            && !folder.exists()
+            && git
+                .branch_tip(&repo.path, &format!("mission/{name}"))
+                .map_err(|error| error.to_string())?
+                .is_none()
+        {
+            return Ok(name);
+        }
+    }
+    Err(format!("too many missions are called {wanted}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_three_numbers_are_a_version() {
+        assert_eq!(parse("v1.20.3"), Some([1, 20, 3]));
+        assert_eq!(parse("1.2.3"), Some([1, 2, 3]));
+        for not in [
+            "1.2",
+            "v1.2.3-rc1",
+            "1.2.3.4",
+            "release-3",
+            "1..3",
+            "+1.2.3",
+            "",
+        ] {
+            assert_eq!(parse(not), None, "{not}");
+        }
+    }
+
+    #[test]
+    fn the_latest_tag_says_whether_a_repository_has_versions() {
+        let tags = |all: &[(&str, i64)]| -> Vec<(String, i64)> {
+            all.iter()
+                .map(|(name, at)| ((*name).to_owned(), *at))
+                .collect()
+        };
+        let of = |all: &[(&str, i64)]| latest(&tags(all));
+        assert_eq!(
+            of(&[("v1.3.0", 9), ("v1.2.9", 5)]).as_deref(),
+            Some("v1.3.0")
+        );
+        assert_eq!(
+            of(&[("1.9.0", 9), ("stable", 9), ("1.10.0", 9)]).as_deref(),
+            Some("1.10.0")
+        );
+        assert_eq!(of(&[("deployed", 9), ("v1.2.9", 5)]), None);
+        assert_eq!(of(&[]), None);
+    }
+
+    #[test]
+    fn the_name_of_a_repository_makes_a_branch_and_a_folder() {
+        assert_eq!(plain("volee"), "volee");
+        assert_eq!(plain("My shop..front"), "My-shop.front");
+        assert_eq!(plain("..."), "version");
+    }
 }

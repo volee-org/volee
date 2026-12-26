@@ -78,6 +78,7 @@ mod held;
 mod hidden;
 mod mission;
 mod parse;
+mod refs;
 mod remote;
 mod replay;
 pub mod sensitive;

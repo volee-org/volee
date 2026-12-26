@@ -136,6 +136,25 @@ enum Command {
         #[arg(long, value_name = "ACTION")]
         action: Option<String>,
     },
+    /// Say what is wrong in a repository, for its next version: it goes in the open
+    /// mission of that version, or opens it with one agent. In a repository whose
+    /// latest tag is no version, it opens a mission named after its subject.
+    /// Any agent may type it, from another repository too: it gives it no other
+    /// right there. It is not a fix request, which sends the author of a finished
+    /// work back to it (`f` in the interface).
+    Fix {
+        /// The repository: its name in the configuration, or a path.
+        repo: String,
+        /// What is wrong, in words that are enough alone.
+        words: String,
+        /// The model of the agent that does it, when it starts one; chosen from the
+        /// words without it.
+        #[arg(long)]
+        model: Option<String>,
+        /// Its effort, the same way.
+        #[arg(long)]
+        effort: Option<String>,
+    },
     /// Say that a worker of a mission is done: its session ends and its own
     /// worktree goes, with the branch volee made for it. Only when everything
     /// it did is in the branch of the mission, it rests, it asks nothing and
@@ -911,6 +930,12 @@ fn async_main(command: Command) -> ExitCode {
                 taken_by,
             } => cmd::lead_acts::release(worker, dry_run, taken_by).await,
             Command::Deliver => cmd::lead_acts::deliver().await,
+            Command::Fix {
+                repo,
+                words,
+                model,
+                effort,
+            } => cmd::work::fix(repo, words, model, effort).await,
             Command::Done {
                 result,
                 next,

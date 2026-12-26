@@ -101,6 +101,8 @@ pub(crate) struct Command {
     /// Whether it looks like a test run.
     pub(crate) is_test: bool,
     pub(crate) outcome: Outcome,
+    /// When its result came, in milliseconds since the Unix epoch.
+    pub(crate) ended_at: Option<i64>,
 }
 
 /// What the transcript says of the work.
@@ -488,6 +490,7 @@ enum Event {
         id: String,
         is_error: bool,
         text: String,
+        at: Option<i64>,
     },
 }
 
@@ -572,6 +575,7 @@ fn collect_user(
                             id,
                             is_error: block.get("is_error").and_then(Value::as_bool) == Some(true),
                             text: result_text(block.get("content")),
+                            at,
                         });
                     }
                     Some("text") => {
@@ -708,10 +712,16 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
     let window = &events[start..];
 
     let mut transcript = Transcript::default();
-    let mut results: HashMap<&str, (bool, &str)> = HashMap::new();
+    let mut results: HashMap<&str, Answered<'_>> = HashMap::new();
     for event in window {
-        if let Event::ToolResult { id, is_error, text } = event {
-            results.insert(id, (*is_error, text));
+        if let Event::ToolResult {
+            id,
+            is_error,
+            text,
+            at,
+        } = event
+        {
+            results.insert(id, (*is_error, text, *at));
         }
     }
 
@@ -748,7 +758,7 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                             .or_else(|| str_of(input, "content"))
                             .or_else(|| str_of(input, "description"));
                         if let Some(text) = subject {
-                            let made = results.get(id.as_str()).map(|(_, t)| *t);
+                            let made = results.get(id.as_str()).map(|(_, t, _)| *t);
                             let task_id = made
                                 .and_then(task_number)
                                 .unwrap_or_else(|| (tasks.len() + 1).to_string());
@@ -858,10 +868,13 @@ fn final_text(window: &[Event]) -> Option<String> {
     Some(parts.join("\n\n").trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-fn command_of(command: &str, result: Option<(bool, &str)>) -> Command {
+/// The result of a tool: whether it is an error, its text and when it came.
+type Answered<'a> = (bool, &'a str, Option<i64>);
+
+fn command_of(command: &str, result: Option<Answered<'_>>) -> Command {
     let outcome = match result {
         None => Outcome::Unknown,
-        Some((is_error, text)) => {
+        Some((is_error, text, _)) => {
             if is_error || exit_code(text).is_some_and(|code| code != 0) {
                 Outcome::Failed
             } else {
@@ -872,6 +885,7 @@ fn command_of(command: &str, result: Option<(bool, &str)>) -> Command {
     Command {
         is_test: looks_like_test(command),
         outcome,
+        ended_at: result.and_then(|(_, _, at)| at),
     }
 }
 

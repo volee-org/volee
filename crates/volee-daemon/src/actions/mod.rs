@@ -675,6 +675,11 @@ impl Actions {
         claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
     }
 
+    /// Where the transcripts are.
+    pub(crate) fn projects(&self) -> Option<&Path> {
+        self.projects.as_deref()
+    }
+
     /// Keeps `session` for a client that starts it again (ADR 0052).
     pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
         self.handing.claim(session, false)

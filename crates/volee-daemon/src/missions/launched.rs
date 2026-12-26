@@ -33,7 +33,7 @@ pub(crate) fn opened(
         ));
     }
     let task = worker.task.as_deref().unwrap_or(&name);
-    let id = format!("mission-{}", worker.id);
+    let id = super::opened_by(&worker.id);
     let mission = new(id.clone(), &name, task, &worker.cwd, worker.parent.clone());
     if !store.join(&mission, None, None)? {
         return Err("the mission could not be opened: try again".to_owned());
@@ -80,7 +80,7 @@ pub(crate) fn joined<'a>(
         !action.release
             && action.origin == Origin::Asked
             && action.by == asker(snapshot, caller)
-            && mission.actions.iter().filter(|a| !a.release).count() == 1
+            && mission.actions.iter().find(|a| !a.release) == Some(action)
             && !launches.iter().any(its)
     });
     if !is_new && !opens && (mission.no_session || named.is_some()) {

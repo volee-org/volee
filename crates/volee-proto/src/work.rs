@@ -387,8 +387,6 @@ impl Method for MissionFix {
 pub struct FixParams {
     /// The repository.
     pub repo: PathBuf,
-    /// How the person calls it.
-    pub repo_name: String,
     /// What is wrong.
     pub words: String,
     /// The model the caller names, when it names one.
@@ -471,7 +469,7 @@ pub enum Change {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         before: Option<u32>,
     },
-    /// Changes the number of the version, or gives the mission one.
+    /// Changes the number of the version the mission prepares.
     Version {
         /// `0.26.0`.
         number: String,

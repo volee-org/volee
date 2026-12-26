@@ -3,6 +3,7 @@
 //! the records is in [`launched`].
 
 mod acts;
+mod facts;
 mod keep;
 mod launched;
 mod next;
@@ -16,10 +17,12 @@ use volee_proto::ui::Place;
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
 pub(crate) use acts::{act, done};
+pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{given_up, joined, not_started, opened, started};
 pub(crate) use next::effort_of;
 pub(crate) use rights::{asker, may_lead};
+pub(crate) use version::fix;
 
 /// The open launch that makes `mission`, whether an agent coordinates it or
 /// not.
@@ -109,14 +112,20 @@ pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
     }
 }
 
+/// The id of the mission the launch of a worker opens.
+pub(crate) fn opened_by(launch: &str) -> String {
+    format!("mission-{launch}")
+}
+
 /// Whether a mission is only the start of the agent of `launch`, which never
-/// came: nothing else was asked of it and no other agent is, or was, in it.
+/// came: nothing else was asked of it and no other agent is, or was, in it. Not
+/// one `volee fix` opened: what somebody asked there is not lost.
 pub(crate) fn is_only(record: &LaunchRecord, launch: &str, launches: &[LaunchRecord]) -> bool {
     let others = launches
         .iter()
         .any(|l| l.id != record.id && l.id != launch && l.mission == record.mission);
     let asked = record.actions.iter().filter(|a| !a.release).count();
-    record.no_session && !others && asked <= 1
+    record.id == opened_by(launch) && !others && asked <= 1
 }
 
 #[cfg(test)]

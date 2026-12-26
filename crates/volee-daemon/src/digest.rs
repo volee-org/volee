@@ -188,6 +188,8 @@ pub(crate) struct Digest {
     pub(crate) first_request: Option<String>,
     /// Its newest request long enough to be a brief.
     pub(crate) brief: Option<String>,
+    /// It asked to edit a file, itself or a subagent of it.
+    pub(crate) edits: bool,
     prompts: u32,
     calls: Vec<Call>,
     subagents: Vec<Subagent>,
@@ -398,6 +400,7 @@ impl Digest {
             );
         }
         match (tool, input) {
+            ("Edit" | "MultiEdit" | "Write" | "NotebookEdit", _) => self.edits = true,
             ("Agent" | "Task", Some(input)) => {
                 if let Some(task) = text(input, "description") {
                     make_room(&mut self.calls);

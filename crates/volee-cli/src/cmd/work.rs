@@ -5,8 +5,8 @@
 use anyhow::{Context, Result, bail};
 use volee_proto::ui::MissionCard;
 use volee_proto::work::{
-    ActParams, Action, ActionRef, Answer, Change, DoneParams, MissionAct, MissionDone, NewAgent,
-    Origin, Step,
+    ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
+    MissionFix, NewAgent, Origin, Step,
 };
 
 use super::lead_acts::by;
@@ -36,6 +36,26 @@ pub(crate) async fn done(result: String, next: Vec<String>, action: Option<Strin
         by: by(),
     };
     said(client.call::<MissionDone>(params).await?).await
+}
+
+pub(crate) async fn fix(
+    repo: String,
+    words: String,
+    model: Option<String>,
+    effort: Option<String>,
+) -> Result<()> {
+    let setup = super::launch::setup(&crate::connect::paths()?)?;
+    let found =
+        volee_tui::launch::repo_named(&setup, &repo, &setup.here).map_err(anyhow::Error::msg)?;
+    let client = connect_or_start().await?;
+    let params = FixParams {
+        repo: found.path,
+        words,
+        model,
+        effort,
+        by: by(),
+    };
+    said(client.call::<MissionFix>(params).await?).await
 }
 
 pub(crate) async fn act(mission: String, what: Change) -> Result<()> {

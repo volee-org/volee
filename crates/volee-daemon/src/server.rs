@@ -574,6 +574,16 @@ fn spawn_post(
         Ok(post) => {
             let post = Arc::new(post);
             tokio::spawn(crate::letters::watch(Arc::clone(&post), stop.clone()));
+            tokio::spawn(crate::missions::look(
+                crate::missions::Looker::new(
+                    ui.launch_store(),
+                    Arc::clone(&found.agents),
+                    database.to_path_buf(),
+                    actions.projects().map(Path::to_path_buf),
+                ),
+                Arc::clone(&ui),
+                stop.clone(),
+            ));
             tokio::spawn(crate::missions::watch(
                 crate::missions::Keeper {
                     store: ui.launch_store(),
