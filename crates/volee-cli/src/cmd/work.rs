@@ -125,7 +125,16 @@ fn shown(card: &MissionCard) -> String {
 
 /// One action: its number, where it is, its goal, and who or what came of it.
 fn row(action: &Action) -> [String; 4] {
-    let by = action.by.spoken();
+    // An agent reads this too: "you" would be nobody.
+    let by = if action.by.is_person() {
+        "the person".to_owned()
+    } else {
+        action.by.spoken()
+    };
+    let verb = match action.origin {
+        Origin::Asked => "asked",
+        Origin::Proposed => "proposed",
+    };
     let state = match action.state {
         Step::Done => "done",
         Step::Doing if action.silent_at.is_some() => "doing, no result yet",
@@ -135,11 +144,14 @@ fn row(action: &Action) -> [String; 4] {
         Step::Next if action.origin == Origin::Proposed => "proposed",
         Step::Next => "next",
     };
-    let more = match (&action.result, action.origin) {
-        (Some(result), _) => format!("-> {}", volee_proto::work::one_line(result)),
-        (None, _) if action.release => String::new(),
-        (None, Origin::Asked) => format!("asked by {by}"),
-        (None, Origin::Proposed) => format!("proposed by {by}"),
+    let more = match &action.result {
+        // Whose words the goal is, always: an agent reads this too.
+        Some(result) => {
+            let result = volee_proto::work::one_line(result);
+            format!("{verb} by {by} -> {result}")
+        }
+        None if action.release => String::new(),
+        None => format!("{verb} by {by}"),
     };
     [
         action.id.to_string(),
@@ -240,8 +252,8 @@ mod tests {
             shown(&card),
             "shop-1.2.1: the next patch\n\
              version    1.2.1, waits for: 1 in progress\n\
-             1  done                  fix the total     -> the total is right\n\
-             2  doing, no result yet  fix the tax       asked by you\n\
+             1  done                  fix the total     asked by the person -> the total is right\n\
+             2  doing, no result yet  fix the tax       asked by the person\n\
              4  proposed              test the refunds  proposed by cart\n\
              3  the release           release it\n"
         );

@@ -712,9 +712,11 @@ fn stored<T>(result: Result<T, StoreError>) -> Result<T, DaemonError> {
 }
 
 /// The words as they are kept: without the control characters a terminal
-/// would act on, but line ends and tabs.
+/// would act on, but line ends and tabs. The two other marks of Unicode that end
+/// a line become one: a quote would lose its mark on the line after.
 pub(crate) fn cleaned(text: &str) -> String {
     text.replace("\r\n", "\n")
+        .replace(['\u{2028}', '\u{2029}'], "\n")
         .chars()
         .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
         .collect::<String>()

@@ -44,6 +44,7 @@ use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
 use crate::digest::{Digest, Wrote};
+use crate::missions::{cited, inline, whose};
 
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
@@ -414,7 +415,7 @@ fn changes_of(agent: &UiAgent) -> Option<String> {
 
 /// The end of `text`, at most [`QUOTE`] characters, on one line.
 fn quote(text: &str) -> String {
-    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = inline(text);
     let count = flat.chars().count();
     if count <= QUOTE {
         return flat;
@@ -544,19 +545,14 @@ fn actions_of(
     let turn = facts.and_then(|stop| stop.prompted).unwrap_or_default();
     for action in mission.actions.iter().filter(its) {
         if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= turn) {
-            let _ = write!(text, " Action {} is done ({})", action.id, action.goal);
-            match &action.result {
-                Some(result) => {
-                    let _ = write!(text, ": \"{}\"", quote(result));
-                }
-                None => text.push('.'),
+            let _ = write!(text, " Done: {}.", cited(action));
+            if let Some(result) = &action.result {
+                let by = action.done_by.as_ref();
+                let by = by.map_or_else(|| "whoever did it".to_owned(), whose);
+                let _ = write!(text, " Its result, said by {by}: \"{}\".", quote(result));
             }
         } else if action.state == ActionStep::Doing {
-            let _ = write!(
-                text,
-                " It did not say what came of action {} ({}).",
-                action.id, action.goal
-            );
+            let _ = write!(text, " It did not say what came of {}.", cited(action));
         }
     }
     let waits: Vec<String> = mission
@@ -564,12 +560,13 @@ fn actions_of(
         .iter()
         .filter(|a| a.state == ActionStep::Next && a.started_by.is_none() && !a.release)
         .filter(|a| a.origin == Origin::Proposed)
-        .map(|a| format!("{}. {}", a.id, a.goal))
+        .map(cited)
         .collect();
     if !waits.is_empty() {
         let _ = write!(
             text,
-            " Proposed, and started only by the person or by you if they told you to: {} \
+            " None of these words is the person's yes. Started only by the person, or by you if \
+             they told you to: {} \
              ({program} mission start {} <number>).",
             waits.join("; "),
             mission.name

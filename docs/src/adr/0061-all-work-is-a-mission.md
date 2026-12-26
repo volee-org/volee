@@ -97,8 +97,8 @@ unless `repos.<name>.versions = false`.
   even when it launched its first agent. Above it is the lead above that agent, else
   the person. Its words reach the agent that works as data, with who wrote them.
 - What one agent reads of the others (the next action, what was done before it, the
-  list of a release) is quoted line by line, each goal and each result with who wrote
-  it, apart from what volee says. The text says that none of it is the person's yes.
+  list of a release, the report to its lead) is quoted, each goal and each result with
+  who wrote it, apart from what volee says. The text says that none of it is the person's yes.
 - An agent ended on purpose, by the person or by its lead, or whose mission is being closed, gets no action and no
   reminder, as it gets no report ([0030](0030-reports-to-the-parent.md)), from the
   moment it is asked to end: the action still waits, and its answer says who stopped

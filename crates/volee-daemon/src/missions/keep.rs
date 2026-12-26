@@ -287,7 +287,7 @@ pub(crate) fn wait_for_an_agent(
         .iter()
         .filter(|a| next::is_wanted(a))
         .filter_map(|a| match next::who(snapshot, mission, a, launches, false) {
-            Who::New(why) => Some(format!("action {} ({}): {why}", a.id, a.goal)),
+            Who::New(why) => Some(format!("{}: {why}", next::cited(a))),
             Who::Free(_) | Who::Busy(_) => None,
         })
         .collect()

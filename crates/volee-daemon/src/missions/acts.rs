@@ -194,9 +194,9 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
     }
     Err(format!(
         "not noted: you had several actions here, say which one it is. The one in progress is \
-         {id}, {goal}: volee done \"<what came of it>\" --action {name}/{id}",
+         {cited}: volee done \"<what came of it>\" --action {name}/{id}",
         id = doing.id,
-        goal = doing.goal,
+        cited = next::cited(doing),
         name = name_of(mission)
     ))
 }
@@ -458,12 +458,12 @@ fn start(
             .actions
             .iter()
             .filter(left)
-            .map(|a| format!("{} ({})", a.id, a.goal))
+            .map(next::cited)
             .collect();
         if !left.is_empty() {
             return Err(format!(
-                "the release waits for what is asked: action {}. Let it end, or drop it",
-                left.join(", action ")
+                "the release waits for what is asked: {}. Let it end, or drop it",
+                left.join("; ")
             ));
         }
     } else if frozen(&mission.actions) {
