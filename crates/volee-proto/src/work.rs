@@ -15,8 +15,8 @@ pub const GOAL: usize = 120;
 /// One thing asked of a mission.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Action {
-    /// Its number in the mission, from 1. It never changes and is never given
-    /// again; the order is the one of the list.
+    /// Its number in the mission, from 1. It does not change when the order does:
+    /// the order is the one of the list.
     pub id: u32,
     /// What is wanted, in one line.
     pub goal: String,
@@ -152,6 +152,13 @@ pub struct Version {
     /// `unknown`. `None`: it saw none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tests: Option<String>,
+    /// When that run ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tests_at: Option<i64>,
+    /// When the branch of the mission last changed: a commit or a delivery.
+    /// Tests that ran before it say nothing of what is there now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed_at: Option<i64>,
     /// When its tag was seen on `origin`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tagged_at: Option<i64>,
@@ -174,7 +181,7 @@ pub fn frozen(actions: &[Action]) -> bool {
 /// What a version still waits for before its release, one line each; empty when
 /// it is ready. What an agent proposed holds nothing back.
 #[must_use]
-pub fn waits_for(actions: &[Action], tests: Option<&str>) -> Vec<String> {
+pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
     let count = |state: Step| {
         let of = |a: &&Action| !a.release && a.state == state && a.origin == Origin::Asked;
         actions.iter().filter(of).count()
@@ -191,7 +198,14 @@ pub fn waits_for(actions: &[Action], tests: Option<&str>) -> Vec<String> {
     if count(Step::Next) > 0 {
         waits.push(format!("{} asked and not started", count(Step::Next)));
     }
-    match tests {
+    // A run whose time is not known is not known to be after the change.
+    let before = version
+        .changed_at
+        .is_some_and(|changed| version.tests_at.is_none_or(|at| at < changed));
+    match version.tests.as_deref() {
+        Some("passed") if before => {
+            waits.push("no test run seen since the last change".to_owned());
+        }
         Some("passed") => {}
         None => waits.push("no test run seen".to_owned()),
         Some("failed") => waits.push("the last tests failed".to_owned()),
@@ -249,7 +263,7 @@ pub struct VersionCard {
 
 impl VersionCard {
     /// Whether its release may start: nothing asked waits, nothing is in
-    /// progress, and the last tests volee saw passed.
+    /// progress, and the last tests volee saw passed since the last change.
     #[must_use]
     pub fn ready(&self) -> bool {
         self.waits_for.is_empty() && !self.frozen
@@ -466,18 +480,45 @@ mod tests {
                 ..action(3, Origin::Proposed, Step::Next)
             },
         ];
-        assert_eq!(waits_for(&actions, Some("passed")), Vec::<String>::new());
-        assert_eq!(waits_for(&actions, None), ["no test run seen"]);
+        let tests = |tests: Option<&str>| Version {
+            tests: tests.map(str::to_owned),
+            tests_at: tests.map(|_| 20),
+            changed_at: Some(10),
+            ..Version::default()
+        };
         assert_eq!(
-            waits_for(&actions, Some("failed")),
+            waits_for(&actions, &tests(Some("passed"))),
+            Vec::<String>::new()
+        );
+        assert_eq!(waits_for(&actions, &tests(None)), ["no test run seen"]);
+        assert_eq!(
+            waits_for(&actions, &tests(Some("failed"))),
             ["the last tests failed"]
         );
         actions[1].state = Step::Doing;
         actions.push(action(4, Origin::Asked, Step::Next));
         assert_eq!(
-            waits_for(&actions, Some("passed")),
+            waits_for(&actions, &tests(Some("passed"))),
             ["1 in progress", "1 asked and not started"]
         );
+    }
+
+    #[test]
+    fn tests_that_ran_before_the_last_change_prove_nothing_of_it() {
+        let at = |tests_at, changed_at| Version {
+            tests: Some("passed".to_owned()),
+            tests_at,
+            changed_at,
+            ..Version::default()
+        };
+        let stale = ["no test run seen since the last change"];
+        assert_eq!(waits_for(&[], &at(Some(20), Some(21))), stale);
+        assert_eq!(waits_for(&[], &at(None, Some(21))), stale);
+        assert_eq!(
+            waits_for(&[], &at(Some(22), Some(21))),
+            Vec::<String>::new()
+        );
+        assert_eq!(waits_for(&[], &at(Some(22), None)), Vec::<String>::new());
     }
 
     #[test]

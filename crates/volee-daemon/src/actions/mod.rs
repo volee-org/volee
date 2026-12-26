@@ -345,7 +345,7 @@ impl Actions {
         let missions = bases.trees().map(|(record, tree)| Made {
             cwd: tree.repo.clone(),
             worker: record.name.clone(),
-            session: record.session_id.clone().unwrap_or_default(),
+            session: bases.shown_on(record, tree).unwrap_or_default().to_owned(),
             asked_by: record.parent.clone(),
             branch: tree.branch.clone(),
             within: (tree.absent_at / 1000)..=(tree.made_at / 1000),

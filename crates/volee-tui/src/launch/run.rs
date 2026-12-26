@@ -130,13 +130,13 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     let mut plan = plan.clone();
     plan.record.branch = new_branch(&plan.record);
     // Before the session starts, so that its first hook finds it linked.
-    if plan.record.kind == volee_proto::ui::Place::Worker && plan.record.mission.is_some() {
+    if plan.record.kind == volee_proto::ui::Place::Worker {
         match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
             Ok(record) => plan.record = record,
             Err(error) => {
                 // Without an answer in time, it may have been given since.
                 close(setup, &plan.record.id);
-                return failed(format!("no place in the mission: {error}"));
+                return failed(format!("not launched: {error}"));
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {

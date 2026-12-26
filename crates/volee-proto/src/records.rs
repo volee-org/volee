@@ -34,6 +34,11 @@ pub struct LaunchRecord {
     pub objective: Option<String>,
     /// The session that asked for it.
     pub parent: Option<String>,
+    /// The session that launched it, when it is not under it: an agent that
+    /// asked for something in the mission of another (ADR 0061). It may only say
+    /// which session came, or that none did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_by: Option<String>,
     /// The task it was given when it was launched, when it was given one.
     #[serde(default)]
     pub task: Option<String>,

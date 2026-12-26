@@ -15,6 +15,7 @@ use volee_store::{NewJournalEntry, Store};
 use crate::asides::{self, Aside};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
+use crate::missions;
 use crate::server::Shared;
 use crate::support::blocking;
 
@@ -167,12 +168,32 @@ impl Bases {
         self.trees.iter().map(|(record, tree)| (record, tree))
     }
 
-    /// The trees of the open mission led by `session`.
+    /// The trees of the open missions whose work is shown on `session`.
     pub(crate) fn led_by(&self, session: &str) -> Vec<&MissionTree> {
         self.trees()
-            .filter(|(record, _)| record.session_id.as_deref() == Some(session))
+            .filter(|(record, tree)| self.shown_on(record, tree) == Some(session))
             .map(|(_, tree)| tree)
             .collect()
+    }
+
+    /// The session the work of a mission is shown on: its coordinator. Without
+    /// one (ADR 0061), the agent in the worktree of the mission, else the last
+    /// one it had there.
+    pub(crate) fn shown_on<'a>(
+        &'a self,
+        record: &'a LaunchRecord,
+        tree: &MissionTree,
+    ) -> Option<&'a str> {
+        if !record.no_session {
+            return record.session_id.as_deref();
+        }
+        self.workers
+            .iter()
+            .filter(|(worker, seat)| {
+                worker.mission == record.mission && seat.mission_folder == tree.folder
+            })
+            .max_by_key(|(worker, seat)| (worker.done_at.is_none(), !seat.own, seat.given_at))
+            .and_then(|(worker, _)| worker.session_id.as_deref())
     }
 
     /// The workers that work, or may, on the branch of `tree`.
@@ -248,6 +269,8 @@ fn seat(
     };
     let repo = match git.repo_info(&record.cwd) {
         Ok(Some(info)) => info.main_checkout,
+        // Work outside of git has no branch, and no place to be given.
+        Ok(None) if coordinator.no_session => return Ok((record, None)),
         Ok(None) => {
             return Err(format!(
                 "{} is not in a git repository",
@@ -455,6 +478,37 @@ fn unmake(git: &GitCli, tree: &MissionTree) {
     }
 }
 
+/// Takes back every branch of a mission whose only agent never came. `false`:
+/// something is there that is nobody's to remove, and the mission stays.
+pub(crate) fn take_back(mission: &LaunchRecord, machine: volee_mux::programs::ReadMachine) -> bool {
+    let git = GitCli::new();
+    let trees = || mission.trees.iter().flatten();
+    let gone = |tree: &MissionTree| {
+        git.branch_tip(&tree.repo, &tree.branch)
+            .is_ok_and(|tip| tip.is_none())
+            && tree.folder.symlink_metadata().is_err()
+    };
+    let untouched = |tree: &MissionTree| {
+        let there = tree.folder.is_dir();
+        git.branch_tip(&tree.repo, &tree.branch)
+            .is_ok_and(|tip| tip.as_ref() == Some(&tree.start))
+            && (!there
+                || volee_mux::programs::why_occupied(&tree.folder, machine).is_none()
+                    && on_branch(&git, &tree.folder, &tree.branch).is_ok_and(|on| on))
+    };
+    if !trees().all(|tree| gone(tree) || untouched(tree)) {
+        return false;
+    }
+    for tree in trees().filter(|tree| !gone(tree)) {
+        if tree.folder.is_dir() {
+            unmake(&git, tree);
+        } else if let Err(error) = git.delete_branch(&tree.repo, &tree.branch, &tree.start) {
+            tracing::warn!(%error, branch = tree.branch, "the branch of a mission stays");
+        }
+    }
+    trees().all(gone)
+}
+
 /// Takes up the branch noted as `tree`, which nobody saw made: only one that
 /// is still where it started, with no worktree or its own, clean.
 fn take_up(git: &GitCli, tree: &MissionTree) -> Result<bool, volee_git::GitError> {
@@ -479,6 +533,7 @@ pub(crate) async fn give_seat(
     mut record: LaunchRecord,
 ) -> Result<LaunchRecord, DaemonError> {
     crate::ui::may_put_record(shared, peer, &record).await?;
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     // What only the daemon says.
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
@@ -496,33 +551,57 @@ pub(crate) async fn give_seat(
         if store.is_written(&record.id, peer)? {
             return Err("refused: this launch has its place already".to_owned());
         }
-        let launches = store.open()?;
-        let of = record.mission.clone();
-        let coordinator = of.and_then(|name| mission(&launches, &name));
-        let given = seat(
-            record,
-            &launches,
-            &Around {
-                git: &GitCli::new(),
-                base: &|repo| {
-                    let repos = config.current_repos();
-                    volee_config::repo_at(&repos, repo)?.1.base.clone()
-                },
-                lived_in: &|folder| live.iter().any(|dir| crate::acts::same(dir, folder)),
-                note: &|id, tree, there| {
-                    let open = store.rewrite(id, |record| noted(record, tree, there))?;
-                    open.then_some(()).ok_or_else(|| CLOSED.to_owned())
-                },
-            },
-        )?;
-        let (given, made) = given;
-        if !store.join(&given, coordinator.map(|record| record.id.as_str()), peer)? {
-            if let Some(tree) = made {
-                unmake(&GitCli::new(), &tree);
-            }
-            return Err(CLOSED.to_owned());
+        let mut launches = store.open()?;
+        let opened = missions::opened(&store, &launches, &mut record)?;
+        if opened.is_some() {
+            launches = store.open()?;
         }
-        Ok((given, made))
+        let given = (|| {
+            let is_new = opened.is_some();
+            let of = missions::joined(&snapshot, &caller, &launches, &mut record, is_new)?;
+            let asked = record.action;
+            let given = seat(
+                record,
+                &launches,
+                &Around {
+                    git: &GitCli::new(),
+                    base: &|repo| {
+                        let repos = config.current_repos();
+                        volee_config::repo_at(&repos, repo)?.1.base.clone()
+                    },
+                    lived_in: &|folder| live.iter().any(|dir| crate::acts::same(dir, folder)),
+                    note: &|id, tree, there| {
+                        let open = store.rewrite(id, |record| noted(record, tree, there))?;
+                        open.then_some(()).ok_or_else(|| CLOSED.to_owned())
+                    },
+                },
+            )?;
+            let (mut given, made) = given;
+            let by = missions::asker(&snapshot, &caller);
+            if let Some(of) = of {
+                // Its number is known before it is written: nobody else adds one.
+                let mut as_noted = of.clone();
+                given.action = Some(missions::started(&mut as_noted, &given, by.clone(), now()));
+            }
+            if !store.join(&given, of.map(|record| record.id.as_str()), peer)? {
+                if let Some(tree) = made {
+                    unmake(&GitCli::new(), &tree);
+                }
+                return Err(CLOSED.to_owned());
+            }
+            if let Some(of) = of {
+                let mut begun = given.clone();
+                begun.action = asked;
+                store.rewrite(&of.id, |record| {
+                    missions::started(record, &begun, by, now());
+                })?;
+            }
+            Ok((given, made))
+        })();
+        if let (Err(_), Some(id)) = (&given, &opened) {
+            store.close(id)?;
+        }
+        given
     })
     .await?
     .map_err(DaemonError::InvalidParams)?;

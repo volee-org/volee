@@ -6,12 +6,34 @@ use std::collections::{BTreeMap, BTreeSet};
 use volee_core::AgentState;
 use volee_proto::records::{LaunchRecord, Seat};
 use volee_proto::ui::{MissionCard, OnMission, Place, TakenOver, UiAgent};
+use volee_proto::work::{Action, Step, TreeCard, VersionCard, frozen, waits_for};
+
+impl super::LaunchStore {
+    /// Closes an open launch.
+    pub(crate) fn close(&self, id: &str) -> Result<(), String> {
+        let now = crate::acts::now_ms();
+        self.with(|store| store.close_launch(id, now).map(|_| ()))
+    }
+}
 
 /// Whether a worker is done and left nothing: released, its worktree gone
 /// (ADR 0050).
 fn left(record: &LaunchRecord) -> bool {
     let folder = record.seat.as_ref().filter(|seat| seat.own);
     record.done_at.is_some() && folder.is_none_or(|seat| !seat.folder.is_dir())
+}
+
+/// Whether nobody else is left to show the work of its mission: one that has no
+/// coordinator (ADR 0061) keeps the last agent it had until it is closed.
+fn is_last(record: &LaunchRecord, records: &[LaunchRecord]) -> bool {
+    let of_it = |r: &&LaunchRecord| r.mission.is_some() && r.mission == record.mission;
+    let last = |r: &LaunchRecord| (r.done_at.is_none(), r.seat.as_ref().map(|s| s.given_at));
+    records.iter().filter(of_it).any(|r| r.no_session)
+        && records
+            .iter()
+            .filter(of_it)
+            .filter(|r| r.kind == Place::Worker && r.id != record.id)
+            .all(|r| last(r) < last(record))
 }
 
 /// The open records that must still be shown once their session ended: those
@@ -26,7 +48,7 @@ pub(super) fn lasting(records: &[LaunchRecord]) -> impl Iterator<Item = &LaunchR
         .collect();
     records
         .iter()
-        .filter(|record| !left(record))
+        .filter(|record| !left(record) || is_last(record, records))
         .filter(move |record| {
             record.mission.is_some()
                 || record.left_by.is_some()
@@ -63,23 +85,48 @@ pub(super) fn keep(
 
 /// The missions the open records make, by name.
 pub(super) fn open_missions(records: &[LaunchRecord]) -> Vec<MissionCard> {
-    let mut missions: BTreeMap<&str, Option<String>> = BTreeMap::new();
+    let mut missions: BTreeMap<&str, MissionCard> = BTreeMap::new();
     for record in records {
-        if let Some(name) = &record.mission {
-            let objective = missions.entry(name).or_default();
-            if record.objective.is_some() {
-                objective.clone_from(&record.objective);
-            }
+        let Some(name) = &record.mission else {
+            continue;
+        };
+        let card = missions.entry(name).or_insert_with(|| MissionCard {
+            name: name.clone(),
+            ..MissionCard::default()
+        });
+        if record.objective.is_some() {
+            card.objective.clone_from(&record.objective);
+        }
+        if record.kind == Place::Mission {
+            describe(record, card);
         }
     }
-    missions
-        .into_iter()
-        .map(|(name, objective)| MissionCard {
-            name: name.to_owned(),
-            objective,
-            ..MissionCard::default()
+    missions.into_values().collect()
+}
+
+/// What the launch of a mission says of it (ADR 0061).
+fn describe(record: &LaunchRecord, card: &mut MissionCard) {
+    card.launch = Some(record.id.clone());
+    card.parent.clone_from(&record.parent);
+    card.no_session = record.no_session;
+    card.actions.clone_from(&record.actions);
+    card.version = record.version.as_ref().map(|version| VersionCard {
+        frozen: frozen(&record.actions),
+        waits_for: waits_for(&record.actions, version),
+        version: version.clone(),
+    });
+    card.trees = record
+        .trees
+        .iter()
+        .flatten()
+        .filter(|tree| tree.made_at != 0)
+        .map(|tree| TreeCard {
+            repo: tree.repo.clone(),
+            branch: tree.branch.clone(),
+            folder: tree.folder.clone(),
+            shown: tree.used_at.is_some(),
         })
-        .collect()
+        .collect();
 }
 
 /// The listed agent of a record: by session id when volee knows it, else the
@@ -106,6 +153,13 @@ fn on_mission(seat: &Seat, agent: &UiAgent) -> OnMission {
     }
 }
 
+/// The number of the action the agent of `record` does now.
+fn doing(records: &[LaunchRecord], record: &LaunchRecord) -> Option<u32> {
+    let mission = crate::missions::record_of(records, record.mission.as_deref()?)?;
+    let its = |a: &&Action| a.state == Step::Doing && a.agent.as_ref() == Some(&record.id);
+    mission.actions.iter().find(its).map(|a| a.id)
+}
+
 /// Sets the place, the mission, its objective and the parent of each agent
 /// volee launched. `records` are the open ones, the oldest first: a later
 /// one wins.
@@ -127,6 +181,11 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
                 });
             }
             agent.launch = Some(record.id.clone());
+            agent.wrote = record.wrote_at.is_some();
+            agent.action = doing(records, record);
+            agent.before_missions = record.kind == Place::Worker
+                && record.mission.is_none()
+                && record.left_by.is_none();
             // The branch of its own is only how it delivers: the work is on the
             // mission's.
             if let Some(seat) = record.seat.as_ref().filter(|seat| seat.own) {
@@ -313,6 +372,8 @@ mod tests {
             [MissionCard {
                 name: "refunds".into(),
                 objective: Some("Refunds".into()),
+                launch: Some("refunds".into()),
+                parent: Some("l".into()),
                 ..MissionCard::default()
             }]
         );

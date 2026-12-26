@@ -2496,7 +2496,12 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
         ..of_mission(&daemon, Place::Worker, "more", "s-more")
     };
     let given = client.call::<MissionSeat>(more.clone()).await.unwrap();
-    assert_eq!(given, more, "launched as before");
+    // Its task is an action of the mission, and nothing else changes.
+    let noted = LaunchRecord {
+        action: Some(1),
+        ..more
+    };
+    assert_eq!(given, noted, "launched as before");
     // Its workers leave when it is closed, as before.
     let refused = client
         .call::<MissionRelease>(ReleaseParams {

@@ -81,9 +81,9 @@ pub(crate) async fn dispatch(
         RecordsEnding::NAME => {
             respond(crate::ui::ending(shared, peer, parse::<RecordsEnding>(params)?).await)
         }
-        RecordsClose::NAME => {
-            respond(crate::ui::close_record(shared, peer, parse::<RecordsClose>(params)?).await)
-        }
+        RecordsClose::NAME => respond(
+            crate::missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await,
+        ),
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
         }

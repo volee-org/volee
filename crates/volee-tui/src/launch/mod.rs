@@ -235,29 +235,33 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
                     repo.name
                 ));
             }
+            if request.mission.is_none() {
+                // It opens a mission of its own (ADR 0061).
+                return no_room(request, busy, name);
+            }
             repo.path
                 .join(".claude/worktrees")
                 .join(name)
                 .exists()
                 .then(|| format!("worktree {name} already exists in {}", repo.name))
         }
-        Kind::Mission => busy
-            .missions
-            .iter()
-            .any(|m| m == name)
-            .then(|| format!("mission {name} is already open"))
-            .or_else(|| {
-                request
-                    .repos
-                    .iter()
-                    .find_map(|repo| branch_there(repo, name))
-            }),
+        Kind::Mission => no_room(request, busy, name),
         Kind::Lead => busy
             .agents
             .iter()
             .any(|a| a.place == Place::Lead && a.name == name)
             .then(|| format!("lead {name} is already running")),
     }
+}
+
+/// Why there is no room for a mission of this name.
+fn no_room(request: &Request, busy: &Busy, name: &str) -> Option<String> {
+    let open = busy.missions.iter().any(|m| m == name);
+    open.then(|| format!("mission {name} is already open"))
+        .or_else(|| {
+            let mut repos = request.repos.iter();
+            repos.find_map(|repo| branch_there(repo, name))
+        })
 }
 
 /// Why `repo` has no room for the branch of a mission of this name (ADR 0050):

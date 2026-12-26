@@ -221,7 +221,8 @@ pub(crate) fn may_write(
     })
 }
 
-/// The agent `to` names: an agent, or a mission, which is its coordinator.
+/// The agent `to` names: an agent, or a mission, which is its coordinator or,
+/// without one, its only agent (ADR 0061).
 pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAgent, String> {
     let to = to.trim();
     let (mission, only) = match to.strip_prefix("mission:") {
@@ -233,11 +234,28 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         if mission_closed(snapshot, Some(mission)) {
             return Err(format!("the mission {mission} is closed"));
         }
-        snapshot
+        let mut of_it = snapshot
             .agents
             .iter()
-            .find(|a| a.place == Place::Mission && a.mission.as_deref() == Some(mission))
-            .ok_or_else(|| format!("the mission {mission} has no coordinator volee can see"))
+            .filter(|a| a.mission.as_deref() == Some(mission));
+        if let Some(coordinator) = of_it.clone().find(|a| a.place == Place::Mission) {
+            return Ok(coordinator);
+        }
+        // Without one, its only agent; those that were released are gone.
+        let agents: Vec<&UiAgent> = of_it.clone().filter(|a| a.place == Place::Worker).collect();
+        let at_work: Vec<&UiAgent> = agents.iter().filter(|a| a.alive).copied().collect();
+        match (agents.as_slice(), at_work.as_slice()) {
+            ([only], _) | (_, [only]) => Ok(only),
+            ([], _) => Err(format!("the mission {mission} has no agent volee can see")),
+            _ => Err(format!(
+                "the mission {mission} has no coordinator, and several agents. Name one: {}",
+                of_it
+                    .by_ref()
+                    .map(display_name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        }
     };
     if only {
         return if known {

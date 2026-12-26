@@ -33,6 +33,7 @@ mod ignored;
 mod landed;
 mod launches;
 mod letters;
+mod missions;
 mod notices;
 mod notify;
 mod overlap;

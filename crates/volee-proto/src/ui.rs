@@ -171,6 +171,9 @@ pub struct MissionCard {
     /// Its branch in each repository.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trees: Vec<crate::work::TreeCard>,
+    /// The launch it is written on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch: Option<String>,
     /// The session of the lead that asked for it; `None` for the person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,

@@ -64,8 +64,9 @@ unless `repos.<name>.versions = false`.
   wait and opens the list again. Its task holds what was done, as the base of the
   changelog.
 - **Ready** means that nothing asked waits, nothing is in progress, and the last
-  tests volee saw passed. Seeing no test is said, and is not a pass. What was
-  proposed holds nothing back.
+  tests volee saw passed, after the last commit or delivery on the branch of the
+  mission. Seeing no test, or none since that change, is said, and is not a pass.
+  What was proposed holds nothing back.
 - Once the tag of the version is on `origin`, volee says that the mission can be
   closed. It closes nothing itself ([0028](0028-closing-a-mission-tidies.md)).
 

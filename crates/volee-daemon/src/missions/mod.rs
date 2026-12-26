@@ -1,0 +1,116 @@
+//! What a mission has to do (ADR 0061): its list of actions, kept on its launch
+//! record. Pure: who may change it is in [`rights`], and what reads and writes
+//! the records is in [`launched`].
+
+mod launched;
+mod rights;
+
+use std::path::Path;
+
+use volee_proto::records::LaunchRecord;
+use volee_proto::ui::Place;
+use volee_proto::work::{Action, Asker, Origin, Step, one_line};
+
+pub(crate) use launched::{given_up, joined, not_started, opened, started};
+pub(crate) use rights::{asker, may_lead};
+
+/// The open launch that makes `mission`, whether an agent coordinates it or
+/// not.
+pub(crate) fn record_of<'a>(
+    launches: &'a [LaunchRecord],
+    mission: &str,
+) -> Option<&'a LaunchRecord> {
+    launches
+        .iter()
+        .rev()
+        .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
+}
+
+/// A mission nobody coordinates in a session of its own: whoever asked for it
+/// does. Its session is its own id, so that a volee that does not know
+/// `no_session` takes no agent of the same name for its coordinator.
+pub(crate) fn new(
+    id: String,
+    name: &str,
+    objective: &str,
+    cwd: &Path,
+    parent: Option<String>,
+) -> LaunchRecord {
+    LaunchRecord {
+        session_id: Some(id.clone()),
+        id,
+        kind: Place::Mission,
+        name: name.to_owned(),
+        mission: Some(name.to_owned()),
+        objective: Some(one_line(objective)),
+        parent,
+        task: Some(objective.trim().to_owned()),
+        cwd: cwd.to_owned(),
+        trees: Some(Vec::new()),
+        no_session: true,
+        ..LaunchRecord::default()
+    }
+}
+
+/// The next number.
+fn number(actions: &[Action]) -> u32 {
+    actions.iter().map(|a| a.id).max().unwrap_or(0) + 1
+}
+
+/// Adds an action that waits, before the release if there is one, and returns
+/// its number.
+pub(crate) fn add(
+    record: &mut LaunchRecord,
+    words: &str,
+    origin: Origin,
+    by: Asker,
+    at: i64,
+) -> u32 {
+    let goal = one_line(words);
+    let id = number(&record.actions);
+    let action = Action {
+        id,
+        words: (words.trim() != goal).then(|| words.trim().to_owned()),
+        goal,
+        origin,
+        by,
+        at,
+        ..Action::default()
+    };
+    let last = record.actions.iter().position(|a| a.release);
+    let place = last.unwrap_or(record.actions.len());
+    record.actions.insert(place, action);
+    id
+}
+
+/// Notes that the agent of `launch` does the action `id` from now on.
+pub(crate) fn begin(record: &mut LaunchRecord, id: u32, launch: &str, by: Asker, at: i64) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.state = Step::Doing;
+        action.agent = Some(launch.to_owned());
+        (action.started_by, action.started_at) = (Some(by), Some(at));
+        (action.reminded_at, action.silent_at) = (None, None);
+    }
+}
+
+/// Puts back what the agent of `launch` was started for: it never came.
+pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
+    let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state == Step::Doing;
+    for action in record.actions.iter_mut().filter(its) {
+        action.state = Step::Next;
+        (action.agent, action.started_by, action.started_at) = (None, None, None);
+    }
+}
+
+/// Whether a mission is only the start of the agent of `launch`, which never
+/// came: nothing else was asked of it and no other agent is, or was, in it.
+pub(crate) fn is_only(record: &LaunchRecord, launch: &str, launches: &[LaunchRecord]) -> bool {
+    let others = launches
+        .iter()
+        .any(|l| l.id != record.id && l.id != launch && l.mission == record.mission);
+    let asked = record.actions.iter().filter(|a| !a.release).count();
+    record.no_session && !others && asked <= 1
+}
+
+#[cfg(test)]
+mod tests;

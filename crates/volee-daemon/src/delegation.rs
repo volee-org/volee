@@ -376,13 +376,13 @@ pub(crate) struct Past {
 /// already: its launch names a session volee does not list. Never one of the
 /// person or of another.
 fn launched(snapshot: &Snapshot, caller: &Caller, launch: &LaunchRecord) -> bool {
+    let by = launch.launched_by.as_ref().or(launch.parent.as_ref());
     match caller {
         Caller::Person => true,
-        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
-        Caller::Unknown(_) => launch
-            .parent
-            .as_ref()
-            .is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id)),
+        Caller::Agent(id) => by == Some(id),
+        Caller::Unknown(_) => {
+            by.is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id))
+        }
     }
 }
 
@@ -625,6 +625,14 @@ fn of_its_own(
     let Some(lead) = acting_lead(snapshot, caller, what)? else {
         return Ok(());
     };
+    // One nobody coordinates may have no agent any more: it is still under the
+    // lead who asked for it.
+    let mut asked = snapshot.missions.iter().filter(|m| m.closed_on.is_none());
+    let asked = asked
+        .find(|m| mission == Some(m.name.as_str()))
+        .and_then(|m| m.parent.as_deref())
+        .and_then(|id| snapshot.agents.iter().find(|a| a.session_id == id))
+        .filter(|a| a.place == Place::Lead);
     // Those a first close left behind are taken up by a second one.
     let of_it = |a: &UiAgent| {
         mission.is_some() && (a.mission.as_deref() == mission || a.left_by.as_deref() == mission)
@@ -634,6 +642,7 @@ fn of_its_own(
     if let Some(other) = members
         .iter()
         .filter_map(|a| lead_above(snapshot, &a.session_id))
+        .chain(asked)
         .find(|above| above.alive && above.session_id != lead.session_id)
     {
         return Err(format!(

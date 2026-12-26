@@ -1049,15 +1049,17 @@ pub(crate) async fn abandon(
     )
     .await?;
     all.forget(|view| view.launch == params.launch);
-    let name = record.name;
-    blocking(move || {
+    let name = record.name.clone();
+    let said = blocking(move || {
         let what = match remove_unused(&job, &copies, machine) {
             Ok(()) => "its worktree was empty of work and is removed".to_owned(),
             Err(why) => format!("its worktree stays: {why}"),
         };
         acted(true, format!("{name} is given up; {what}."))
     })
-    .await
+    .await?;
+    crate::missions::given_up(shared, record).await?;
+    Ok(said)
 }
 
 /// Removes the worktree a preparation made, when nothing in it is anybody's
