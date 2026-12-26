@@ -24,8 +24,12 @@ an older branch, and the release had renamed one of their files.
 - **So is the stopped coordinator of that mission.** Closing takes its record
   back, and its session stays in the worktree of the mission: the branch
   `mission/<name>` says whose it is. This is for the list only.
-- **Never one that runs, waits for the person, or whose lead is listed.** Work
-  that is finished and unread stays in what is to read.
+- **Never one that runs or waits for the person.** Work that is finished and
+  unread stays in what is to read.
+- **The lead that asked for the mission does not hold it** (changed in 0.24.3).
+  Closing puts what it leaves under that lead. While it lived, the first rule
+  ("nor whose lead is listed") kept every such worker as a card of the lead, for
+  good, beside its open missions.
 - **Folded is not lost**: the selection, the filter, `.` and `space a c` find it,
   and the selection never goes out of sight.
 - **Work inside a pull request merged into the default branch is not to read any

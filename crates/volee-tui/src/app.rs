@@ -805,13 +805,15 @@ impl App {
     }
 
     /// What an agent is listed under, not on its own: it stopped, a closed
-    /// mission or a lead that is gone left it, and nobody else that runs is
-    /// above it, nor is anybody listed under it (ADR 0056).
+    /// mission or a lead that is gone left it, and nobody is listed under it
+    /// (ADR 0056). Closing a mission puts what it leaves under the lead that
+    /// asked for it: that lead, at work on something else, does not hold it.
     pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<Left<'a>> {
         let from = self.left_from(agent)?;
         // Another one that the same mission left goes there too.
         let other = |a: &UiAgent| self.listed(a) && self.left_from(a) != Some(from);
         let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        let above = above.filter(|a| a.place != Place::Lead);
         let holds = |a: &UiAgent| a.parent.as_deref() == Some(&agent.session_id) && other(a);
         (!agent.alive
             && matches!(agent.place, Place::Worker | Place::Own)
