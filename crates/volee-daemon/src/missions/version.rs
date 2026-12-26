@@ -11,7 +11,7 @@ use volee_proto::work::{Action, Answer, FixParams, Origin, Step, Version, frozen
 
 use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
 use super::next::{self, Who};
-use super::{add, may_lead, new, number, record_of};
+use super::{add, may_lead, new, not_closing, number, record_of};
 use crate::delegation::{Caller, lead_above};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -221,6 +221,7 @@ fn joins(
     names: (Option<String>, Option<String>),
     being_released: Option<[u64; 3]>,
 ) -> Result<Did, String> {
+    not_closing(here.store, mission.mission.as_deref().unwrap_or_default())?;
     // Read before: two agents are not started for the same mission.
     let on_its_way = waits_for_one(here, mission);
     let mut id = 0;

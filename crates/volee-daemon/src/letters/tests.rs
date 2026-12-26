@@ -75,6 +75,23 @@ fn an_agent_at_work_at_rest_failed_or_stopped_gets_it_now() {
 }
 
 #[test]
+fn what_the_person_ended_is_opened_again_by_a_message_of_theirs_only() {
+    let mut snapshot = scene(AgentState::Stopped);
+    let mut from_the_lead = letter(LetterState::Waiting, 0);
+    from_the_lead.sender = Some(("s-lead".to_owned(), "boss".to_owned()));
+    assert_eq!(step(&snapshot, &from_the_lead, NOW), Step::Hand);
+    snapshot.agents[2].ended = Some(Ended::ByThePerson);
+    assert!(matches!(
+        step(&snapshot, &from_the_lead, NOW),
+        Step::Hold(_)
+    ));
+    assert_eq!(waiting(&snapshot), Step::Hand);
+    // While its mission is being closed, nobody's.
+    snapshot.agents[2].ended = Some(Ended::WithItsMission);
+    assert!(matches!(waiting(&snapshot), Step::Hold(_)));
+}
+
+#[test]
 fn nothing_goes_while_the_agent_asks_whatever_it_asks() {
     for request in [
         InputRequest::Question,

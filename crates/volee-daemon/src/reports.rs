@@ -37,7 +37,9 @@ use volee_proto::notice::NoticeState;
 use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::report::ReportView;
-use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::ui::{
+    DecisionCard, DecisionKind, Ended as LeftEnded, MissionCard, Place, Snapshot, UiAgent,
+};
 use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
@@ -980,11 +982,46 @@ impl File {
 
     /// Whether its mission is being closed: nobody reads it now.
     fn held(&self, report: &Report, now: i64) -> bool {
-        self.closing.values().any(|closing| {
-            now < closing.until
-                && (closing.sessions.contains(&report.parent)
-                    || closing.sessions.contains(&report.child))
-        })
+        self.closes(&report.parent, now) || self.closes(&report.child, now)
+    }
+
+    /// Whether the mission of `session` is being closed.
+    fn closes(&self, session: &str, now: i64) -> bool {
+        let mut open = self.closing.values().filter(|c| now < c.until);
+        open.any(|closing| closing.sessions.contains(session))
+    }
+
+    /// Whether `mission` is being closed.
+    pub(crate) fn is_closing(&self, mission: &str, now: i64) -> bool {
+        self.closing.get(mission).is_some_and(|c| now < c.until)
+    }
+
+    /// Why nothing but the person starts `session` again: the one rule of the
+    /// reports, the messages and the actions.
+    pub(crate) fn left_ended(
+        &self,
+        session: &str,
+        alive: bool,
+        sign: impl Fn(&str) -> Option<i64>,
+        now: i64,
+    ) -> Option<LeftEnded> {
+        if self.closes(session, now) {
+            return Some(LeftEnded::WithItsMission);
+        }
+        let known = !alive && self.ended.contains_key(session);
+        (known && self.ended_by_person(session, sign(session))).then_some(LeftEnded::ByThePerson)
+    }
+
+    /// Says it on each agent.
+    pub(crate) fn mark_ended(
+        &self,
+        agents: &mut [UiAgent],
+        sign: impl Fn(&str) -> Option<i64>,
+        now: i64,
+    ) {
+        for agent in agents {
+            agent.ended = self.left_ended(&agent.session_id, agent.alive, &sign, now);
+        }
     }
 
     /// Whether it can be handed over now.
@@ -2011,7 +2048,8 @@ fn subject_of(
     sign: Option<i64>,
 ) -> Option<(crate::actions::fix::Subject, Parent, bool)> {
     let stopped = || {
-        if file.ended_by_person(parent, sign) {
+        let left = file.left_ended(parent, false, |_| sign, now_ms());
+        if left == Some(LeftEnded::ByThePerson) {
             Parent::Ended {
                 up: lead_of(snapshot, parent).is_some(),
             }

@@ -6,7 +6,10 @@
   [0050](0050-one-branch-per-mission.md) (a mission needs no coordinator in a session
   of its own), [0051](0051-writing-to-an-agent.md) (the next action reaches an
   agent as a letter) and [0058](0058-work-nobody-proved.md) (setting
-  aside the work of a mission that is only that).
+  aside the work of a mission that is only that). Keeps the rules of
+  [0006](0006-delivery-evidence.md) (nothing is removed without
+  proof) and of [0030](0030-reports-to-the-parent.md) (what the person ended stays
+  ended), and applies them to actions.
 - Date: 2026-12-26
 
 ## Context
@@ -86,6 +89,12 @@ unless `repos.<name>.versions = false`.
 - What one agent reads of the others (the next action, what was done before it, the
   list of a release) is quoted line by line, each goal and each result with who wrote
   it, apart from what volee says. The text says that none of it is the person's yes.
+- An agent the person ended, or whose mission is being closed, gets no action and no
+  reminder, as it gets no report ([0030](0030-reports-to-the-parent.md)): the action
+  still waits, and its answer says that the agent was stopped. A new agent does it,
+  or the person opens the first one again.
+- Nothing new goes in a mission while it is being closed: what is asked then is
+  refused, with why.
 - Whoever's words opened a mission nobody coordinates launches its first agent, and
   only that one. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.

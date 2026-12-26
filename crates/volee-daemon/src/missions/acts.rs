@@ -13,7 +13,7 @@ use volee_proto::work::{
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
-use super::{add, asker, may_lead, record_of};
+use super::{add, asker, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -294,7 +294,10 @@ fn find<'a>(
 }
 
 fn open<'a>(here: &Here<'a>, mission: &str) -> Result<&'a LaunchRecord, String> {
-    record_of(here.launches, mission).ok_or_else(|| format!("no open mission is called {mission}"))
+    let record = record_of(here.launches, mission);
+    let record = record.ok_or_else(|| format!("no open mission is called {mission}"))?;
+    not_closing(here.store, mission)?;
+    Ok(record)
 }
 
 /// `mission.act`.

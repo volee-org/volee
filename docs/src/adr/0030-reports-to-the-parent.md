@@ -85,7 +85,9 @@ and chose to have volee wake the parent.
   coordinator's to its lead. A lead has nobody above it, so its reports wait
   for it, a day at most. A session that stopped another way, by Claude Code
   itself or by `claude stop` in a terminal, is resumed as before: volee cannot
-  tell that the person meant it.
+  tell that the person meant it. The same rule, at one place in the code, holds for
+  the messages of agents ([0051](0051-writing-to-an-agent.md)) and for actions
+  ([0061](0061-all-work-is-a-mission.md)).
 - **Nobody is woken about a mission being closed.** Whoever closes it tells the
   daemon before stopping the first agent (`records.ending`) and when it is over,
   done or failed. The daemon takes this only from the person, or from a lead

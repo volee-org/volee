@@ -28,10 +28,12 @@ use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
 use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
-use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
+use volee_proto::records::{
+    CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
+};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::MissionSeat;
-use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
+use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
     MissionDone, MissionFix, NewAgent, Origin, Step,
@@ -84,7 +86,7 @@ impl World {
             pid,
         });
         let listed = sessions.iter().map(|s| ListedSession {
-            alive: true,
+            alive: s.state != AgentState::Stopped,
             name: Some(s.id.clone()),
             pid: Some(s.pid),
             ..ListedSession::new(SessionKey::claude(&s.id), &s.dir, s.state.clone())
@@ -1219,4 +1221,76 @@ async fn a_launch_does_not_start_a_release() {
     };
     let said = world.seat(release).await.unwrap_err();
     assert!(said.contains("the release did not start"), "{said}");
+}
+
+/// A version whose one agent did its action, then stopped as `ending` says.
+async fn stopped(ending: EndingParams) -> (World, u32) {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let first = world.fix("The total is wrong").await.launch.unwrap();
+    let agent = world.process.id();
+    let given = world.follow(*first, "a", agent).await.unwrap();
+    let stranger = common::a_process();
+    world.launched("elsewhere", None, stranger).await;
+    let said = world.done("Right", &[], Some(("shop-1.2.1", 1))).await;
+    assert!(said.ok, "{said:?}");
+    world.client.call::<RecordsEnding>(ending).await.unwrap();
+    let folder = given.seat.unwrap().folder;
+    world.list("a", &folder, AgentState::Stopped, agent);
+    (world, stranger)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_the_person_ended_is_not_started_again_by_an_agent() {
+    let (world, stranger) = stopped(EndingParams::ends("a")).await;
+    let is = |a: &UiAgent| a.session_id == "a" && a.ended == Some(Ended::ByThePerson);
+    world.snapshot(|s| s.agents.iter().any(is)).await;
+    let name = "shop-1.2.1";
+    {
+        let _by = common::run_by(stranger);
+        let said = world.fix("The tax is wrong too").await;
+        assert!(said.ok && said.launch.is_none(), "{said:?}");
+        assert!(said.message.contains("waits for an agent"), "{said:?}");
+    }
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let card = world.mission(name, |m| m.actions.len() == 3).await;
+    assert_eq!(step(&card, 3), Some(Step::Next));
+    assert_eq!(world.store.newest_letters(0).unwrap().len(), 0);
+    // The person may choose a new one.
+    let said = world.act(name, begin(3)).await;
+    assert!(said.launch.is_some(), "{said:?}");
+    assert!(said.message.contains("a new agent does it"), "{said:?}");
+    assert!(said.message.contains("was stopped"), "{said:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn nothing_new_goes_in_a_mission_being_closed() {
+    let name = "shop-1.2.1";
+    let ending = EndingParams {
+        mission: Some(name.to_owned()),
+        ..EndingParams::ends("a")
+    };
+    let (world, stranger) = stopped(ending).await;
+    let is = |a: &UiAgent| a.session_id == "a" && a.ended == Some(Ended::WithItsMission);
+    world.snapshot(|s| s.agents.iter().any(is)).await;
+    let closing = "is being closed";
+    {
+        let _by = common::run_by(stranger);
+        let said = world.fix("The tax is wrong too").await;
+        assert!(!said.ok && said.message.contains(closing), "{said:?}");
+    }
+    let said = world.act(name, ask("The tax too")).await;
+    assert!(!said.ok && said.message.contains(closing), "{said:?}");
+    let joins = LaunchRecord {
+        mission: Some(name.to_owned()),
+        ..world.worker("more")
+    };
+    assert!(world.seat(joins).await.unwrap_err().contains(closing));
+    // It could not be closed: it goes on.
+    let kept = EndingParams {
+        mission: Some(name.to_owned()),
+        ..EndingParams::kept("a")
+    };
+    world.client.call::<RecordsEnding>(kept).await.unwrap();
+    assert!(world.act(name, ask("The tax too")).await.ok);
 }

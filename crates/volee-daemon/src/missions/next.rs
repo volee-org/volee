@@ -110,6 +110,13 @@ pub(crate) fn who<'a>(
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
+        if agent.ended.is_some() {
+            why = format!(
+                "{} was stopped, and only the person opens it again",
+                launch.name
+            );
+            continue;
+        }
         match other(action, launch, agent) {
             Some(names) => why = names,
             None => fit.push((launch, agent)),

@@ -16,6 +16,8 @@ use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
+use crate::ui::LaunchStore;
+
 pub(crate) use acts::{act, done};
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
@@ -34,6 +36,16 @@ pub(crate) fn record_of<'a>(
         .iter()
         .rev()
         .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
+}
+
+/// Nothing new goes in a mission while it is being closed.
+pub(crate) fn not_closing(store: &LaunchStore, mission: &str) -> Result<(), String> {
+    if store.is_closing(mission) {
+        return Err(format!(
+            "the mission {mission} is being closed: ask again once that is over"
+        ));
+    }
+    Ok(())
 }
 
 /// A mission nobody coordinates in a session of its own: whoever asked for it

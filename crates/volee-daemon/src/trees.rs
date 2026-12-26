@@ -551,6 +551,9 @@ pub(crate) async fn give_seat(
         if store.is_written(&record.id, peer)? {
             return Err("refused: this launch has its place already".to_owned());
         }
+        if let Some(mission) = &record.mission {
+            missions::not_closing(&store, mission)?;
+        }
         let mut launches = store.open()?;
         let opened = missions::opened(&store, &launches, &mut record)?;
         if opened.is_some() {

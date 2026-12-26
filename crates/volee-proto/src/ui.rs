@@ -341,6 +341,9 @@ pub struct UiAgent {
     /// (ADR 0051).
     #[serde(default)]
     pub letter: Option<crate::letters::Letter>,
+    /// Nothing but the person starts it again or gives it work, and why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]
@@ -386,6 +389,16 @@ impl UiAgent {
             .iter()
             .any(|d| d.source == DroneSource::Subagent && d.ended_at.is_none())
     }
+}
+
+/// Why an agent is left as it is (ADR 0030).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Ended {
+    /// The person ended it in volee, and did not open it again.
+    ByThePerson,
+    /// Its mission is being closed.
+    WithItsMission,
 }
 
 /// What an agent is for, in a line, and where that line comes from.

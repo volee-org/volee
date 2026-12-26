@@ -10,6 +10,8 @@
 //!   draft stays in the prompt while the message starts a turn.
 //! - A session that asks something (a permission, a question, a dialog) gets
 //!   nothing until it is answered.
+//! - What the person ended is started again by a message of theirs only, and
+//!   nothing by a message while its mission is being closed (ADR 0030).
 //! - It arrived when Claude Code's `UserPromptSubmit` hook shows it, which
 //!   fires at rest and in the middle of a turn, or when the transcript shows it
 //!   in a turn. An agent that turns to work proves nothing.
@@ -28,7 +30,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::Acted;
 use volee_proto::letters::{self, Letter, LetterRef, LetterSent, ListLetters, SendLetter};
 use volee_proto::mission::display_name;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_store::{LetterState, NewJournalEntry, NewLetter, Store, StoreError, StoredLetter};
 
 use crate::actions::Actions;
@@ -130,6 +132,18 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
     // answer, may be over: a dialog may be open since.
     if snapshot.error.is_some() || snapshot.updated_at.is_none() {
         return Step::Hold("Claude Code does not list its sessions now".to_owned());
+    }
+    match agent.ended {
+        Some(Ended::WithItsMission) => {
+            return Step::Hold("its mission is being closed".to_owned());
+        }
+        // A message of theirs opens it again.
+        Some(Ended::ByThePerson) if letter.sender.is_some() => {
+            return Step::Hold(
+                "the person ended it, and it gets this once they open it again".to_owned(),
+            );
+        }
+        _ => {}
     }
     if let Some(what) = asks(snapshot, agent) {
         return Step::Hold(format!("{what}, and gets your message once that is over"));

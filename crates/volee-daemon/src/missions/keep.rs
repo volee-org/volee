@@ -55,6 +55,13 @@ fn needs(
         if !mission.no_session {
             // Who coordinates starts it.
             let to = mission.session_id.clone();
+            let left = |to: &String| {
+                let mut agents = snapshot.agents.iter();
+                agents.any(|a| a.session_id == *to && a.ended.is_some())
+            };
+            if to.as_ref().is_some_and(left) {
+                continue;
+            }
             let own = to.is_none() || action.by.session == to;
             if let Some(to) = to.filter(|_| !own && action.started_by.is_none()) {
                 found.push((action.id, Need::Tell(to)));
@@ -100,7 +107,9 @@ fn of_one_done(
     }
     match action.reminded_at {
         // Not one that was stopped: that would start it again.
-        None if agent.alive => Some(Need::Remind(agent.session_id.clone())),
+        None if agent.alive && agent.ended.is_none() => {
+            Some(Need::Remind(agent.session_id.clone()))
+        }
         _ => silent(ended),
     }
 }

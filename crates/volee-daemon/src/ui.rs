@@ -195,6 +195,7 @@ impl Ui {
         if let Some(path) = self.sources.files.roles_file.as_deref() {
             let now = Arc::make_mut(&mut snapshot);
             roles::apply(&roles::read(path), &mut now.agents, &mut now.missions);
+            self.sources.mark_ended(&mut now.agents);
         }
         Some(snapshot)
     }
@@ -657,6 +658,12 @@ impl LaunchStore {
                     .is_none_or(|(id, _)| id != crate::letters::REMINDER)
             })
             .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
+    }
+
+    /// Whether `mission` is being closed: nothing new goes in it.
+    pub(crate) fn is_closing(&self, mission: &str) -> bool {
+        let reports = self.0.reports();
+        reports.is_some_and(|file| file.is_closing(mission, crate::acts::now_ms()))
     }
 
     /// Changes an open launch as it is now; `false` when it was closed.
@@ -1322,6 +1329,22 @@ impl Sources {
         self.digest(session).pane.clone()
     }
 
+    /// What the reports know of the sessions the person ended, and of the
+    /// missions being closed.
+    fn reports(&self) -> Option<crate::reports::File> {
+        let roles = self.files.roles_file.as_deref()?;
+        let path = roles.with_file_name(crate::reports::FILE);
+        Some(crate::reports::read(&path))
+    }
+
+    /// Says which agents are left ended.
+    fn mark_ended(&self, agents: &mut [UiAgent]) {
+        if let Some(reports) = self.reports() {
+            let sign = |session: &str| crate::reports::stop_facts(&self.digest(session)).sign();
+            reports.mark_ended(agents, sign, crate::acts::now_ms());
+        }
+    }
+
     /// What the hook events of `session` say.
     fn digest(&self, session: &str) -> Arc<Digest> {
         self.store()
@@ -1399,6 +1422,7 @@ impl Sources {
             for agent in &mut agents {
                 agent.report = reports.view(&agent.session_id, now);
             }
+            self.mark_ended(&mut agents);
             for agent in &mut agents {
                 agent.role_notice = notices
                     .iter()
