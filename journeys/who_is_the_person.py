@@ -70,6 +70,22 @@ def run(j):
     ui.sees("1 Tree")
     writes(ui, "under script")
 
+    # The terminal of a multiplexer that an agent started keeps the name of its session.
+    named = ["env", "CLAUDE_CODE_SESSION_ID=" + lead.session_id]
+    ui = j.window(named + [j.command])
+    ui.sees("1 Tree")
+    writes(ui, "a terminal an agent opened")
+    shell = j.window(named + ["sh"])
+    told = "tell {} from-a-named-shell".format(rest.name)
+    shell.type(j.command + " " + told, pause=1)
+    shell.keys("Enter")
+    j.check("a command typed there is refused, with the one to type", shell.sees(
+        "env -u CLAUDE_CODE_SESSION_ID", timeout=30), shell.screen()[-1500:])
+    shell.type("env -u CLAUDE_CODE_SESSION_ID " + j.command + " " + told, pause=1)
+    shell.keys("Enter")
+    kept = wrote("from-a-named-shell")
+    j.check("which writes as the person", kept and not kept.get("from"), shell.screen()[-1500:])
+
     # ---- the multiplexers ----------------------------------------------------------------
     for kind in (muxkit.Tmux, muxkit.Tuios, muxkit.Herdr):
         mux = kind(j)
@@ -98,6 +114,25 @@ def run(j):
         "in a terminal of yours", "tell {} typed-with-a-bang".format(lead.name), timeout=30),
         rest.pane.screen()[-1500:])
     j.check("and nothing was written", not wrote("typed-with-a-bang", 1))
+
+    # ---- an agent with no role launches ----------------------------------------------------
+    def bang(command):
+        rest.pane.keys("!")
+        rest.pane.type(j.command + " " + command, pause=1)
+        rest.pane.keys("Enter")
+
+    top, hand = j.prefix + "-top", j.prefix + "-hand"
+    j.require("it rests", j.wait(rest.resting, 90, 1))
+    bang("launch lead " + top)
+    j.check("not a lead", rest.pane.sees("launches another lead", "launch lead " + top, timeout=60),
+            rest.pane.screen()[-1500:])
+    j.require("it rests again", j.wait(rest.resting, 90, 1))
+    bang("launch worker {} {} 'Reply ready.' --model haiku --effort low".format(j.sandbox.path, hand))
+    j.require("a worker, which volee lists", j.wait(lambda: hand in listed(j), 90, 1),
+              rest.pane.screen()[-1500:])
+    j.ids.append(listed(j)[hand]["session_id"])
+    j.check("under its launcher, and no lead came", listed(j)[hand]["place"] == "worker"
+            and top not in listed(j), listed(j)[hand])
 
     # ---- a lead, in each process it has ----------------------------------------------------
     j.require("the person makes a lead", j.volee("link", lead.name, "lead").returncode == 0)
