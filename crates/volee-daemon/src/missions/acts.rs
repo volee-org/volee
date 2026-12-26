@@ -383,6 +383,12 @@ fn ask(
     let after = rewritten(here, mission, |record| {
         id = add(record, &text, Origin::Asked, here.by.clone(), here.now);
         name(record, id, named);
+        // Who coordinates asks for what is to be done: it says it once.
+        let asks = here.by.session.as_ref();
+        let own = !record.no_session && asks.is_some() && asks == record.session_id.as_ref();
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == id && own) {
+            action.started_by = Some(here.by.clone());
+        }
     })?;
     Ok(said(here, &after, id, now, "asked"))
 }
@@ -448,16 +454,9 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
     };
     let led = !mission.no_session && action.started_by.is_none();
     if led {
-        let own = here.by.session.is_some() && here.by.session == mission.session_id;
-        let rest = if own {
-            format!(
-                "start it with `{} mission start {name} {id}`",
-                crate::reports::program()
-            )
-        } else {
-            "the coordinator of the mission is told, and starts it".to_owned()
-        };
-        return Did::done(&name, Some(id), format!("action {id} is {what}: {rest}"));
+        let message =
+            format!("action {id} is {what}: the coordinator of the mission is told, and starts it");
+        return Did::done(&name, Some(id), message);
     }
     match next::who(here.snapshot, mission, action, here.launches, now) {
         Who::Free(launch) => Did::done(

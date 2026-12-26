@@ -207,7 +207,8 @@ pub(crate) fn letter(mission: &LaunchRecord, action: &Action, program: &str) -> 
         "From volee: action {} of your mission \"{}\" is yours now.{who}\n\n{words}\n\nWhen it is \
          done, say so: {program} done \"<what came of it>\", with --next \"<goal>\" for each step \
          you propose after it.",
-        action.id, mission.name
+        action.id,
+        name_of(mission)
     )
 }
 
@@ -218,7 +219,9 @@ pub(crate) fn reminder(mission: &LaunchRecord, action: &Action, program: &str) -
          {}. If it is done, say so: {program} done \"<what came of it>\", with --next \"<goal>\" \
          for each step you propose after it. If it is not, go on. If you wait for somebody, say \
          for what and end your turn.",
-        action.id, mission.name, action.goal
+        action.id,
+        name_of(mission),
+        action.goal
     )
 }
 
@@ -235,8 +238,13 @@ pub(crate) fn asked(mission: &LaunchRecord, action: &Action, program: &str) -> S
          start: {program} mission start {name} {id}.",
         said(action),
         id = action.id,
-        name = mission.name
+        name = name_of(mission)
     )
+}
+
+/// The name of a mission, which its coordinator may not have.
+fn name_of(mission: &LaunchRecord) -> &str {
+    mission.mission.as_deref().unwrap_or(&mission.name)
 }
 
 #[cfg(test)]

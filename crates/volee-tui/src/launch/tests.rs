@@ -18,6 +18,7 @@ fn setup() -> Setup {
         ],
         socket: "/state/volee.sock".into(),
         here: "/code".into(),
+        models: ("opus".into(), "haiku".into()),
         env: [
             ("PATH", "/usr/bin"),
             ("VOLEE_STATE_DIR", "/state"),
@@ -31,7 +32,6 @@ fn setup() -> Setup {
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .into(),
-        models: ("opus".into(), "haiku".into()),
         ..Setup::default()
     }
 }
@@ -142,6 +142,13 @@ fn a_worker_is_told_whom_it_reports_to_and_where_it_asks() {
         .unwrap()
         .1;
     assert!(brief.contains("launched by the person"), "{brief}");
+    // The mission it opens has its name, and it says when its action is done.
+    assert!(
+        brief.contains("the worker \"cart\" of the mission \"cart\""),
+        "{brief}"
+    );
+    assert!(brief.contains("'/opt/v 2/volee' done \""), "{brief}");
+    assert!(brief.contains("never start it yourself"), "{brief}");
 }
 
 #[test]
@@ -282,12 +289,23 @@ fn a_lead_may_start_without_a_task() {
         );
     }
     assert!(
-        brief.contains(
-            "launch worker <repository> <name> \"<task>\" --model <model> --effort <effort>\n"
-        ),
+        brief.contains("launch worker <repository> <name> \"<task>\"\n"),
         "{brief}"
     );
-    assert!(brief.contains("Choose the model for each"), "{brief}");
+    // volee chooses, and the lead says which.
+    assert!(
+        brief.contains("- writes code: opus, medium effort"),
+        "{brief}"
+    );
+    assert!(brief.contains("mechanical work: haiku, low"), "{brief}");
+    // Everything is a mission, and what is proposed waits for the person.
+    for said in [
+        "fix <repository> \"<what is wrong>\"\n",
+        "mission ask <name> ",
+        "started only by the person, or by you when the person told you to lead that mission",
+    ] {
+        assert!(brief.contains(said), "{said}: {brief}");
+    }
 }
 
 #[test]
@@ -304,15 +322,15 @@ fn a_lead_passes_on_the_model_the_person_chose_for_workers() {
         .brief
         .unwrap()
         .1;
+    assert!(brief.contains("\"<task>\" --model haiku\n"), "{brief}");
     assert!(
-        brief.contains("\"<task>\" --model haiku --effort <effort>\n"),
+        brief.contains("--repo <repository> --worker-model haiku\n"),
         "{brief}"
     );
     assert!(
-        brief.contains("--worker-model haiku --worker-effort <effort>\n"),
+        brief.contains("The person chose the model haiku"),
         "{brief}"
     );
-    assert!(brief.contains("Choose the effort for each"), "{brief}");
 }
 
 #[test]

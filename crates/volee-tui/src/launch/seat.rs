@@ -33,7 +33,6 @@ pub(super) fn seat_words(seat: &Seat, volee: &str) -> String {
          - Keep to the files your task gives you. Before you change one that another worker is \
          changing, tell them by message (SendMessage) and agree on who does it. volee warns both \
          of you when it sees the same file changed on two sides.\n\
-         - Settle a conflict with the other worker; if it lasts, your coordinator decides. Never \
-         ask the person about it.\n"
+         - Settle a conflict with the other worker; if it lasts, the agent above you decides.\n"
     )
 }

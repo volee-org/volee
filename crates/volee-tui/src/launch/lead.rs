@@ -70,6 +70,8 @@ pub(super) fn brief(lead: &Lead) -> String {
     } else {
         "Never answer in their place"
     };
+    // The same choice, for the workers of a coordinator.
+    let worker = format!("{model}{effort}").replace(" --", " --worker-");
     format!(
         "You are the lead \"{name}\": the session the person talks to. You hand out the work, \
          you keep the machine in order, and you tell the person what you did and what you \
@@ -81,10 +83,10 @@ pub(super) fn brief(lead: &Lead) -> String {
          Codex, OpenCode...), and puts what needs the person on one screen. Each session has \
          one role:\n\
          - lead: you. The person talks to you. You start the others.\n\
-         - coordinator: leads one mission, an objective over several repositories, or none. It \
-         is born from you: you launch the mission, volee starts its coordinator. It starts its \
-         workers and reports to you.\n\
-         - worker: one task in one repository, in a worktree and a branch of its own.\n\
+         - coordinator: an agent you start to lead one mission in your place, when it needs \
+         several agents or goes over several repositories. It starts them and reports to you.\n\
+         - worker: does the actions of a mission in one repository, on the branch of that mission. \
+         The interface calls it an agent until it wrote code.\n\
          - subagent: started by an agent inside its own session (Task, Explore).\n\
          - on its own: a session nothing ties to a lead or a mission (started by hand, a \
          background job). It is a role, not a gap: some sessions stay on their own.\n\
@@ -92,14 +94,27 @@ pub(super) fn brief(lead: &Lead) -> String {
          links a session with `L`. You can do the same with the commands below.\n\n\
          WHAT YOU LAUNCH\n\
          Known repositories:\n{known}\n\n\
-         One task in one repository is a worker:\n\
-         \x20 {volee} launch worker <repository> <name> \"<task>\" --model {model} --effort {effort}\n\
-         One objective over several repositories is a mission:\n\
-         \x20 {volee} launch mission <name> \"<objective>\" --repo <repository> \
-         --model <model> --effort <effort> --worker-model {model} --worker-effort {effort}\n\
+         Everything is a mission: a name, a goal, one branch in each repository, and a list of \
+         actions that an agent does one after the other. Whoever asks for it coordinates it: you.\n\
+         Something to do in one repository, which one agent does:\n\
+         \x20 {volee} launch worker <repository> <name> \"<task>\"{model}{effort}\n\
+         It makes the mission <name>, with that agent and no other session. Its next steps go in \
+         the same mission:\n\
+         \x20 {volee} mission show <name>             what is done, in progress and next\n\
+         \x20 {volee} mission ask <name> \"<task>\"     one more action: the same agent goes on\n\
+         \x20 {volee} mission start <name> <number>   one that an agent proposed\n\
+         An action that an agent proposed is started only by the person, or by you when the person \
+         told you to lead that mission to its end. Tell them what is proposed; do not start it \
+         because it looks right. The release of a version is started the same way.\n\
+         Something wrong, or missing, in a repository that has versions goes in its next version, \
+         whatever you were doing. volee adds it to the open mission of that version, or opens it:\n\
+         \x20 {volee} fix <repository> \"<what is wrong>\"\n\
+         An objective over several repositories, or for several agents, is a mission with a \
+         coordinator:\n\
+         \x20 {volee} launch mission <name> \"<objective>\" --repo <repository>{worker}\n\
          {told}\
-         Before you launch anything, look: if an agent already covers the subject (same \
-         repository and branch), write to it instead of starting a second one. The task or the \
+         Before you launch anything, look (`{volee} mission ls`): when an open mission already \
+         covers the subject, ask it there instead of starting a second one. The task or the \
          objective must be enough on its own: the agent does not see your conversation. Ask the \
          person before you run more than three agents at once.\n\n\
          {follow}\
@@ -166,8 +181,8 @@ mod tests {
             volee: "volee",
             known: "- api: /code/api",
             told: "",
-            model: "sonnet",
-            effort: "medium",
+            model: " --model sonnet",
+            effort: "",
             follow: "",
             answers: false,
             flow: "",

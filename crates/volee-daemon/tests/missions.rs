@@ -26,7 +26,7 @@ use volee_harness::Harness;
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
-use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose};
+use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::MissionSeat;
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiSubscribe};
@@ -905,4 +905,41 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     let card = slowly(&|m| m.version.as_ref().unwrap().released()).await;
     assert_eq!(waits(&card), ["no test run seen since the last change"]);
     assert_eq!(card.closed_on, None, "volee closes nothing by itself");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_starts_what_others_ask_and_what_it_asks_itself() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let coordinator = world.process.id();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        parent: Some("boss".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    {
+        let _by = common::run_by(boss);
+        world.client.call::<RecordsPut>(put).await.unwrap();
+    }
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    let is = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == "coord" && a.place == Place::Mission)
+    };
+    world.snapshot(is).await;
+    // Somebody else asks: it is told, and nobody is launched.
+    let asked = world.act("refunds", ask("Refund the tax")).await;
+    assert!(asked.ok && asked.launch.is_none(), "{asked:?}");
+    let line = world.heard("one more thing in your mission").await;
+    assert!(line.contains("mission start refunds 1"), "{line}");
+    let _by = common::run_by(coordinator);
+    let started = world.act("refunds", begin(1)).await;
+    assert!(started.launch.is_some(), "{started:?}");
+    let own = world.act("refunds", ask("Refund the total")).await;
+    let agent = own.launch.unwrap();
+    assert_eq!(agent.record.parent.as_deref(), Some("coord"));
+    assert_eq!(agent.record.name, "refunds-2");
 }
