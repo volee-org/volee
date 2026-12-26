@@ -337,6 +337,11 @@ pub(crate) fn agent_text(from: &str, words: &str, nonce: &str) -> String {
     )
 }
 
+/// The text an agent receives from volee itself: it says so in its first words.
+pub(crate) fn volee_text(words: &str, nonce: &str) -> String {
+    format!("{}\n\n{MARK}{nonce})", words.trim())
+}
+
 /// Whether `c` shows nothing on a screen: Unicode's format characters and what
 /// joins or varies the character before it.
 fn is_unseen(c: char) -> bool {

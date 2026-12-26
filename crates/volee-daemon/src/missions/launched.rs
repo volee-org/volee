@@ -5,7 +5,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_proto::records::{CloseParams, LaunchRecord};
 use volee_proto::ui::{Place, Snapshot};
-use volee_proto::work::{Origin, Step};
+use volee_proto::work::{Origin, Step, frozen};
 
 use super::{add, asker, begin, is_only, may_lead, new, put_back, record_of};
 use crate::delegation::Caller;
@@ -72,6 +72,9 @@ pub(crate) fn joined<'a>(
             Some(action)
         }
     };
+    if named.is_none() && frozen(&mission.actions) {
+        return Err(super::acts::CLOSED_LIST.to_owned());
+    }
     // Whoever's words opened a mission starts its first agent, and only that.
     let opens = named.is_some_and(|action| {
         !action.release

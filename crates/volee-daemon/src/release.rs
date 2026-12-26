@@ -106,7 +106,7 @@ fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
 
 /// Why what it did would be lost, from its folder.
 /// With `taken`, somebody went on with its commits, and its branch keeps them.
-fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
+pub(crate) fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
     if !seat.folder.is_dir() {
         return Ok(());
     }

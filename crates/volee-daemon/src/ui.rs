@@ -657,6 +657,11 @@ impl LaunchStore {
         let open = self.with(|store| store.open_letters(crate::acts::now_ms()))?;
         Ok(open
             .iter()
+            .filter(|l| {
+                l.sender
+                    .as_ref()
+                    .is_none_or(|(id, _)| id != crate::letters::REMINDER)
+            })
             .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
     }
 

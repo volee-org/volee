@@ -2,8 +2,12 @@
 //! record. Pure: who may change it is in [`rights`], and what reads and writes
 //! the records is in [`launched`].
 
+mod acts;
+mod keep;
 mod launched;
+mod next;
 mod rights;
+mod version;
 
 use std::path::Path;
 
@@ -11,6 +15,8 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::Place;
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
+pub(crate) use acts::{act, done};
+pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{given_up, joined, not_started, opened, started};
 pub(crate) use rights::{asker, may_lead};
 

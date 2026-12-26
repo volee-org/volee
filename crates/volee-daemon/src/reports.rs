@@ -37,7 +37,8 @@ use volee_proto::notice::NoticeState;
 use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::report::ReportView;
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+use volee_proto::ui::{DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
 use crate::digest::{Digest, Wrote};
@@ -429,6 +430,103 @@ const fn busy(state: Option<&AgentState>) -> bool {
     )
 }
 
+/// Whether `agent` ended its turn, and nothing follows it: a subagent or a task
+/// may, for a moment, and a task left running for longer.
+pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> bool {
+    if facts.is_some_and(|stop| stop.cut(now).is_some()) {
+        // A session with no process is told as dead by the reports.
+        return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
+    }
+    let ended = facts.and_then(|stop| stop.at).or(agent.since);
+    let over = facts.map_or(agent.stopped_last, |stop| {
+        stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
+    });
+    let tasks = facts.map_or(0, |stop| stop.background_tasks);
+    at_rest(agent.state.as_ref())
+        && over
+        && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
+}
+
+/// The open mission of `agent`.
+fn mission_of<'a>(snapshot: &'a Snapshot, agent: &UiAgent) -> Option<&'a MissionCard> {
+    let name = agent.mission.as_ref()?;
+    let mut open = snapshot.missions.iter().filter(|m| m.closed_on.is_none());
+    open.find(|m| &m.name == name)
+}
+
+/// Whether `child` ended its turn without a result for its action, and volee is
+/// about to remind it (ADR 0061): the turn after that is the one to report.
+fn is_reminded_first(
+    snapshot: &Snapshot,
+    child: &UiAgent,
+    facts: Option<&StopFacts>,
+    now: i64,
+) -> bool {
+    let Some(ended) = facts.and_then(|stop| stop.at).filter(|_| child.alive) else {
+        return false;
+    };
+    let tasks = facts.map_or(0, |stop| stop.background_tasks);
+    let settles = if tasks == 0 { SETTLE_MS } else { TASKS_MS };
+    let waits = |a: &Action| {
+        a.state == ActionStep::Doing
+            && a.agent.is_some()
+            && a.agent == child.launch
+            && a.reminded_at.is_none()
+            && a.started_at.is_some_and(|at| at < ended)
+    };
+    now - ended < settles + DEAD_MS
+        && mission_of(snapshot, child).is_some_and(|m| m.actions.iter().any(waits))
+}
+
+/// What the actions of the mission say of the turn `child` ended.
+fn actions_of(
+    snapshot: &Snapshot,
+    child: &UiAgent,
+    facts: Option<&StopFacts>,
+    program: &str,
+) -> String {
+    let Some(mission) = mission_of(snapshot, child) else {
+        return String::new();
+    };
+    let mut text = String::new();
+    let its = |a: &&Action| a.agent.is_some() && a.agent == child.launch;
+    let turn = facts.and_then(|stop| stop.prompted).unwrap_or_default();
+    for action in mission.actions.iter().filter(its) {
+        if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= turn) {
+            let _ = write!(text, " Action {} is done ({})", action.id, action.goal);
+            match &action.result {
+                Some(result) => {
+                    let _ = write!(text, ": \"{}\"", quote(result));
+                }
+                None => text.push('.'),
+            }
+        } else if action.state == ActionStep::Doing {
+            let _ = write!(
+                text,
+                " It did not say what came of action {} ({}).",
+                action.id, action.goal
+            );
+        }
+    }
+    let waits: Vec<String> = mission
+        .actions
+        .iter()
+        .filter(|a| a.state == ActionStep::Next && a.started_by.is_none() && !a.release)
+        .filter(|a| a.origin == Origin::Proposed)
+        .map(|a| format!("{}. {}", a.id, a.goal))
+        .collect();
+    if !waits.is_empty() {
+        let _ = write!(
+            text,
+            " Proposed, and started only by the person or by you if they told you to: {} \
+             ({program} mission start {} <number>).",
+            waits.join("; "),
+            mission.name
+        );
+    }
+    text
+}
+
 /// What volee can say to a parent, given everything it sees. `stops` holds
 /// the last `Stop` of the sessions that rest; `launched` names the missions a
 /// worker was launched for, listed yet or not; `lead_answers` is the person's
@@ -694,21 +792,7 @@ pub(crate) fn events(
             });
         }
         // A worker that ended its turn.
-        let settled = |agent: &UiAgent| {
-            let facts = stops.get(&agent.session_id);
-            if facts.is_some_and(|stop| stop.cut(now).is_some()) {
-                // A session with no process is told as dead, above.
-                return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
-            }
-            let ended = facts.and_then(|stop| stop.at).or(agent.since);
-            let over = facts.map_or(agent.stopped_last, |stop| {
-                stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
-            });
-            let tasks = facts.map_or(0, |stop| stop.background_tasks);
-            at_rest(agent.state.as_ref())
-                && over
-                && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
-        };
+        let settled = |agent: &UiAgent| settled(agent, stops.get(&agent.session_id), now);
         // A turn that ended in an error whose process is gone too.
         if settled(child)
             && let Some(error) = facts
@@ -723,7 +807,10 @@ pub(crate) fn events(
             ));
             continue;
         }
-        if child.place == Place::Worker && settled(child) {
+        if child.place == Place::Worker
+            && settled(child)
+            && !is_reminded_first(snapshot, child, facts, now)
+        {
             let mut text = format!("The {who} ended its turn and rests");
             match changes_of(child) {
                 Some(changes) => {
@@ -743,6 +830,7 @@ pub(crate) fn events(
             if let Some(words) = &last_words {
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
+            text.push_str(&actions_of(snapshot, child, facts, program));
             found.push(event(
                 format!("e:{}:{}", child.session_id, turn_of(child)),
                 What::Ended,
@@ -1454,7 +1542,7 @@ pub(crate) fn program() -> String {
 }
 
 /// What the hooks of a session say of its last turn.
-fn stop_facts(digest: &Digest) -> StopFacts {
+pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
     let ended = digest.ended.clone();
     let after = ended.as_ref().map(|ended| ended.seq);
     let facts = StopFacts {
@@ -1705,7 +1793,7 @@ fn round(
             },
         });
     }
-    let (whole, stops, with_workers) = {
+    let (whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
             .open_launches()
@@ -1733,13 +1821,29 @@ fn round(
             })
             .collect();
         let with_workers: HashSet<String> = launches
-            .into_iter()
+            .iter()
             .filter(|r| r.kind == Place::Worker)
-            .filter_map(|r| r.mission)
+            .filter_map(|r| r.mission.clone())
             .collect();
-        (whole, stops, with_workers)
+        (whole, stops, with_workers, launches)
     };
-    let found = events(&whole, &stops, &with_workers, lead_answers, program, now);
+    let mut found = events(&whole, &stops, &with_workers, lead_answers, program, now);
+    for event in found.iter_mut().filter(|e| e.what == What::Ended) {
+        let mut agents = whole.agents.iter();
+        let child = agents.find(|a| a.session_id == event.child);
+        let Some(mission) = child.and_then(|a| a.mission.as_deref()) else {
+            continue;
+        };
+        let waits = crate::missions::wait_for_an_agent(&whole, &launches, mission);
+        if !waits.is_empty() {
+            let _ = write!(
+                event.text,
+                " Waiting for a new agent, which volee does not start alone: {} ({program} mission \
+                 start {mission} <number>).",
+                waits.join("; ")
+            );
+        }
+    }
     // A stopped parent that a wake resumed shows a turn, or its report goes
     // again; one that works will read it.
     let signs: HashMap<String, i64> = whole

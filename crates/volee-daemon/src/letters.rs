@@ -57,6 +57,12 @@ const HOOK_FIRST_MS: i64 = 3_000;
 const SOON: Duration = Duration::from_secs(1);
 const LATER: Duration = Duration::from_secs(10);
 
+/// Who writes what volee itself says: no session has this id.
+pub(crate) const VOLEE: &str = "volee";
+/// Who writes a reminder of volee's, which holds nobody back: an agent may be
+/// released without having read it, and none is started again for it.
+pub(crate) const REMINDER: &str = "volee-reminder";
+
 /// What proves that a message arrived.
 const BY_HOOK: &str = "its prompt hook";
 const BY_TRANSCRIPT: &str = "its transcript";
@@ -349,6 +355,23 @@ impl Post {
         })
     }
 
+    /// Leaves a message of volee's own, which goes as the others do: once.
+    /// Whether it was not there yet.
+    pub(crate) fn leave(&self, letter: NewLetter) -> Result<bool, String> {
+        let at = letter.at;
+        let new = NewLetter {
+            nonce: self.actions.nonce(),
+            ..letter
+        };
+        let kept = self.store().put_letter(&new).map_err(|e| e.to_string())?;
+        if kept.nonce != new.nonce || kept.created_at != at {
+            return Ok(false);
+        }
+        self.knock.notify_one();
+        self.ui.look_again();
+        Ok(true)
+    }
+
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -449,6 +472,12 @@ impl Post {
             pid: agent.pid,
             alive: agent.alive,
         };
+        let is_reminder = letter.sender.as_ref().is_some_and(|(id, _)| id == REMINDER);
+        // Nobody is started again to be reminded.
+        if is_reminder && !self.actions.runs(&subject) {
+            self.lost(letter, "its session is stopped")?;
+            return Ok(Carried::Next);
+        }
         let runs = || self.actions.runs(&subject);
         let taken = match places::take_back(&launches, &snapshot, &subject, runs) {
             Ok(taken) => taken,
@@ -460,23 +489,7 @@ impl Post {
         if let Some(folder) = &taken.folder {
             subject.cwd.clone_from(folder);
         }
-        let text = match &letter.sender {
-            None => fix::message_text(&letter.text, &letter.nonce),
-            Some((session, name)) => {
-                let place = snapshot.agents.iter().find(|a| a.session_id == *session);
-                let role = place.map_or("agent", |a| match a.place {
-                    Place::Lead => "lead",
-                    Place::Mission => "coordinator",
-                    Place::Worker => "worker",
-                    Place::Own => "agent",
-                });
-                fix::agent_text(
-                    &format!("the {role} \"{name}\""),
-                    &letter.text,
-                    &letter.nonce,
-                )
-            }
-        };
+        let text = words_of(&snapshot, letter);
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
         let handed = self.actions.hand(&subject, &text, || {
@@ -602,6 +615,26 @@ impl Post {
     }
 }
 
+/// The text the agent reads, which says who writes to it.
+fn words_of(snapshot: &Snapshot, letter: &StoredLetter) -> String {
+    let (session, name) = match &letter.sender {
+        None => return fix::message_text(&letter.text, &letter.nonce),
+        Some((session, _)) if session == VOLEE || session == REMINDER => {
+            return fix::volee_text(&letter.text, &letter.nonce);
+        }
+        Some(sender) => sender,
+    };
+    let place = snapshot.agents.iter().find(|a| a.session_id == *session);
+    let role = place.map_or("agent", |a| match a.place {
+        Place::Lead => "lead",
+        Place::Mission => "coordinator",
+        Place::Worker => "worker",
+        Place::Own => "agent",
+    });
+    let from = format!("the {role} \"{name}\"");
+    fix::agent_text(&from, &letter.text, &letter.nonce)
+}
+
 /// What became of one message that was to be handed over. Those of a session
 /// go in order.
 enum Carried {
@@ -656,7 +689,7 @@ fn stored<T>(result: Result<T, StoreError>) -> Result<T, DaemonError> {
 
 /// The words as they are kept: without the control characters a terminal
 /// would act on, but line ends and tabs.
-fn cleaned(text: &str) -> String {
+pub(crate) fn cleaned(text: &str) -> String {
     text.replace("\r\n", "\n")
         .chars()
         .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))

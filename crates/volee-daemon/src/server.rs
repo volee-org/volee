@@ -514,7 +514,7 @@ async fn start_hook_server(
                     stop.clone(),
                 )));
                 spawn_reports(shared, found, &actions, &hook_config.database, stop);
-                found.post = spawn_post(shared, &actions, &hook_config.database, stop);
+                found.post = spawn_post(shared, found, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
             }
             Err(error) => tracing::warn!(%error, "the actions on finished changes are unavailable"),
@@ -564,15 +564,27 @@ fn spawn_reports(
 /// Starts what carries the messages written for agents (ADR 0051).
 fn spawn_post(
     shared: &Arc<Shared>,
+    found: &crate::services::Services,
     actions: &Arc<crate::actions::Actions>,
     database: &Path,
     stop: &watch::Receiver<bool>,
 ) -> Option<Arc<crate::letters::Post>> {
     let ui = Arc::clone(shared.ui.get()?);
-    match crate::letters::Post::open(database, Arc::clone(actions), ui) {
+    match crate::letters::Post::open(database, Arc::clone(actions), Arc::clone(&ui)) {
         Ok(post) => {
             let post = Arc::new(post);
             tokio::spawn(crate::letters::watch(Arc::clone(&post), stop.clone()));
+            tokio::spawn(crate::missions::watch(
+                crate::missions::Keeper {
+                    store: ui.launch_store(),
+                    post: Arc::clone(&post),
+                    agents: Arc::clone(&found.agents),
+                    database: database.to_path_buf(),
+                    ui,
+                    program: crate::reports::program(),
+                },
+                stop.clone(),
+            ));
             Some(post)
         }
         Err(error) => {

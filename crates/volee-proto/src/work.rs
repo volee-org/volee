@@ -40,7 +40,8 @@ pub struct Action {
     /// The effort it names, the same way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
-    /// Who started it. What was asked starts by itself when the agent is free:
+    /// Who started it, from the moment they did: one that waits for its agent
+    /// has it already. What was asked starts by itself when the agent is free:
     /// then it is who asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_by: Option<Asker>,
@@ -172,10 +173,12 @@ impl Version {
     }
 }
 
-/// Whether the list of the actions of a version is closed: its release started.
+/// Whether the list of the actions of a version is closed: somebody started its
+/// release, whether its agent has it yet or not.
 #[must_use]
 pub fn frozen(actions: &[Action]) -> bool {
-    actions.iter().any(|a| a.release && a.state != Step::Next)
+    let started = |a: &Action| a.state != Step::Next || a.started_by.is_some();
+    actions.iter().any(|a| a.release && started(a))
 }
 
 /// What a version still waits for before its release, one line each; empty when
@@ -183,7 +186,8 @@ pub fn frozen(actions: &[Action]) -> bool {
 #[must_use]
 pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
     let count = |state: Step| {
-        let of = |a: &&Action| !a.release && a.state == state && a.origin == Origin::Asked;
+        let wanted = |a: &Action| a.origin == Origin::Asked || a.started_by.is_some();
+        let of = |a: &&Action| !a.release && a.state == state && wanted(a);
         actions.iter().filter(of).count()
     };
     // A proposed one that somebody started is work like the others.
@@ -235,17 +239,25 @@ pub fn one_line(words: &str) -> String {
 
 /// Words that say nothing of the subject, in English and in French.
 const EMPTY: &[&str] = &[
-    "a", "an", "the", "of", "to", "in", "on", "at", "for", "and", "or", "with", "when", "that",
-    "is", "are", "it", "its", "my", "our", "le", "la", "les", "un", "une", "des", "du", "de", "d",
-    "l", "s", "n", "c", "qu", "que", "qui", "et", "ou", "au", "aux", "en", "dans", "pour", "avec",
-    "quand", "est", "sont", "ce", "se", "ses", "son", "sa",
+    "a", "an", "the", "of", "to", "in", "on", "at", "for", "and", "or", "with", "that", "is",
+    "are", "it", "its", "my", "our", "this", "do", "does", "why", "how", "what", "where", "when",
+    "which", "le", "la", "les", "un", "une", "des", "du", "de", "d", "l", "s", "n", "c", "qu",
+    "que", "qui", "et", "ou", "au", "aux", "en", "dans", "pour", "avec", "est", "sont", "ce", "se",
+    "ses", "son", "sa", "pourquoi", "comment", "quoi", "quel", "quelle", "quand",
 ];
 
 /// A name for a mission or an agent, from the words of what is asked: up to
-/// four of them, in lower case, without accents. `work` when they hold none.
+/// four of the first sentence, in lower case, without accents. `work` when it
+/// holds none.
 #[must_use]
 pub fn name_from(words: &str) -> String {
-    let bare: String = one_line(words)
+    let line = one_line(words);
+    let ends = |at: usize, c: char| {
+        let next = line[at + c.len_utf8()..].chars().next();
+        matches!(c, '?' | '!' | ';') || c == '.' && next.is_none_or(char::is_whitespace)
+    };
+    let end = line.char_indices().find(|(at, c)| ends(*at, *c));
+    let bare: String = line[..end.map_or(line.len(), |(at, _)| at)]
         .chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {
@@ -592,7 +604,12 @@ mod tests {
             ("Fix the cart that loses its items", "fix-cart-loses-items"),
             ("Écarte l'aperçu à l'arrêt", "ecarte-apercu-arret"),
             ("  \n?!", "work"),
-            ("../../etc; rm -rf ~", "etc-rm-rf"),
+            ("../../etc; rm -rf ~", "etc"),
+            (
+                "Why is the checkout slow? Look at the cart.",
+                "checkout-slow",
+            ),
+            ("Pourquoi v1.2 est lente. Regarde", "v1-2-lente"),
             ("日本語", "work"),
         ] {
             assert_eq!(name_from(words), name, "{words}");
