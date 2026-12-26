@@ -1338,6 +1338,41 @@ fn a_close_whose_program_is_gone_is_over() {
     assert!(!read(&path).is_closing("refunds", now));
 }
 
+/// Ctrl+C before the agent is stopped: it works on, and is not said to be ended.
+#[test]
+fn an_order_whose_program_is_gone_is_forgotten_when_the_agent_runs_on() {
+    let client = |pid| Client {
+        pid,
+        start: "then".to_owned(),
+    };
+    let mut coord = agent("coord", Place::Mission, Some("lead"), AgentState::Idle);
+    coord.pid = Some(7);
+    let tree = snapshot(vec![coord]);
+    let by = Ender {
+        client: Some(client(3)),
+        agent: None,
+    };
+    let after = |running: &[u32], wait: i64| {
+        let mut file = File::default();
+        file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
+        file.let_go(|pid| running.contains(&pid).then(|| client(pid)), wait);
+        file.left_ended("coord", Some(7), |_| None, wait).is_some()
+    };
+    // It may have heard of it right before: it has the time to quit.
+    assert!(after(&[7], ENDING_MS - 1));
+    assert!(!after(&[7], ENDING_MS));
+    // Whoever ends it is still at it.
+    assert!(after(&[3, 7], ENDING_MS));
+    // It ended: it is not started again.
+    let mut file = File::default();
+    file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
+    file.let_go(|_| None, ENDING_MS);
+    assert!(
+        file.left_ended("coord", None, |_| None, ENDING_MS)
+            .is_some()
+    );
+}
+
 #[test]
 fn an_agent_is_left_ended_from_the_word_until_it_is_opened_again() {
     let mut coord = agent("coord", Place::Mission, Some("lead"), AgentState::Idle);

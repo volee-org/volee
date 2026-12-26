@@ -119,7 +119,8 @@ unless `repos.<name>.versions = false`.
   no result whose work is all committed and in the base lost nothing: the close only
   says so.
 - Nothing new goes in a mission while it is being closed: what is asked then is
-  refused, with why. A close whose program is gone is over at once.
+  refused, with why. A close whose program is gone is over at once, and an agent it
+  was to stop, which still runs 15 seconds later, is not said to be ended.
 - Closing a mission drops what was asked, or chosen, and is not done, so it names each
   of those actions and is refused before anything is stopped when it does not. It is
   refused too while an agent is being launched there. Setting a work aside leaves its

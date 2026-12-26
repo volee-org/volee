@@ -322,6 +322,8 @@ async fn start() -> World {
                         hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", &line);
                     let mut stream = std::net::TcpStream::connect(addr).unwrap();
                     stream.write_all(message.as_bytes()).unwrap();
+                    // As a hook does: a request nobody waits for may be dropped.
+                    let _ = std::io::Read::read_to_end(&mut stream, &mut Vec::new());
                 }
                 heard.lock().unwrap().push(line);
             }
@@ -2277,4 +2279,22 @@ async fn a_work_in_the_base_closes_without_a_word() {
         .await;
     assert_eq!(card.actions[0].state, Step::Doing);
     close().await.unwrap();
+}
+
+/// It was asked to end and still runs: its folder is not given to another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_did_not_stop_yet_keeps_its_folder() {
+    let world = start().await;
+    let agent = world.process.id();
+    let given = world.launched("cart", None, agent).await;
+    let ends = EndingParams::ends("cart");
+    world.client.call::<RecordsEnding>(ends).await.unwrap();
+    let ended = |a: &UiAgent| a.session_id == "cart" && a.ended.is_some();
+    world.snapshot(|s| s.agents.iter().any(ended)).await;
+    let asked = world.act("cart", ask("More")).await;
+    let launch = asked.launch.expect("a new agent");
+    assert_eq!(launch.release_first, None);
+    let more = world.follow(*launch, "b", common::a_process()).await;
+    let folder = more.unwrap().seat.unwrap().folder;
+    assert_ne!(folder, given.seat.unwrap().folder);
 }

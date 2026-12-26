@@ -116,6 +116,9 @@ pub(crate) fn who<'a>(
         if let Some(ended) = &agent.ended {
             let name = &launch.name;
             why = match ended {
+                Ended::ByThePerson | Ended::ByAnAgent { .. } if agent.alive => {
+                    format!("{name} is being stopped")
+                }
                 Ended::ByAnAgent { name: by, .. } => {
                     format!("{by} stopped {name}, and only they or the person open it again")
                 }

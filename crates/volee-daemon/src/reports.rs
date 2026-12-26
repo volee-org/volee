@@ -252,6 +252,9 @@ pub(crate) struct Order {
     /// The agent that ended it; the person when empty.
     #[serde(default)]
     pub(crate) by: Option<(String, String)>,
+    /// The program that ends it: once it is gone, nobody does any more.
+    #[serde(default)]
+    pub(crate) client: Option<Client>,
 }
 
 /// The file.
@@ -1120,6 +1123,7 @@ impl File {
                 let order = Order {
                     pid: its.and_then(|a| a.pid),
                     by: by.agent.clone(),
+                    client: by.client.clone(),
                 };
                 self.ended.insert(session.clone(), now);
                 self.orders.insert(session.clone(), order);
@@ -1130,12 +1134,35 @@ impl File {
         }
     }
 
+    /// Whether something waits for a program that ends sessions.
+    fn waits_for_a_client(&self, now: i64) -> bool {
+        let late = |at: &i64| (*at + ENDING_MS..*at + QUITS_MS).contains(&now);
+        self.closing
+            .values()
+            .any(|closing| closing.client.is_some())
+            || self.orders.iter().any(|(session, order)| {
+                order.client.is_some() && self.ended.get(session).is_some_and(late)
+            })
+    }
+
     /// Forgets the closes whose program is gone, stopped before it could say
-    /// that it is over.
-    fn let_go(&mut self, now_is: impl Fn(u32) -> Option<Client>) {
-        self.closing.retain(|_, closing| {
-            let client = closing.client.as_ref();
-            client.is_none_or(|client| now_is(client.pid).as_ref() == Some(client))
+    /// that it is over, and its orders to agents that did not end in the time
+    /// one takes: they never heard of it.
+    fn let_go(&mut self, now_is: impl Fn(u32) -> Option<Client>, now: i64) {
+        let gone = |client: &Client| now_is(client.pid).as_ref() != Some(client);
+        self.closing
+            .retain(|_, closing| !closing.client.as_ref().is_some_and(gone));
+        let ended = &mut self.ended;
+        self.orders.retain(|session, order| {
+            let runs = order.pid.is_some_and(|pid| now_is(pid).is_some());
+            let late = |at: &i64| (*at + ENDING_MS..*at + QUITS_MS).contains(&now);
+            let forgotten = runs
+                && ended.get(session).is_some_and(late)
+                && order.client.as_ref().is_some_and(gone);
+            if forgotten {
+                ended.remove(session);
+            }
+            !forgotten
         });
     }
 
@@ -1579,20 +1606,19 @@ fn read_file(path: &Path) -> File {
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
+    let now = now_ms();
     // The programs are read only while something is being closed.
-    if file
-        .closing
-        .values()
-        .any(|closing| closing.client.is_some())
+    if file.waits_for_a_client(now)
         && let Some(rows) = volee_mux::process::list(false)
     {
-        file.let_go(|pid| {
+        let now_is = |pid| {
             let row = rows.iter().find(|row| row.pid == pid)?;
             Some(Client {
                 pid,
                 start: row.start.clone(),
             })
-        });
+        };
+        file.let_go(now_is, now);
     }
     file
 }
