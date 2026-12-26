@@ -1254,25 +1254,20 @@ pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
 }
 
 /// Which of these commits, whole ids, have `tip` in their history, asked at
-/// once: there can be a hundred for each worktree. `None` when git does not
-/// say, which is not that none has.
-pub(crate) fn that_have(repo: &Path, heads: &[&str], tip: &str) -> Option<HashSet<String>> {
+/// once: there can be a hundred for each worktree. When git does not say, each
+/// is asked about alone.
+pub(crate) fn that_have(repo: &Path, heads: &[&str], tip: &str) -> HashSet<String> {
     let mut args = vec!["rev-list", "--ancestry-path", "--ignore-missing"];
     args.extend(heads);
     args.extend(["--not", tip]);
-    let (code, after) = ask_git(repo, &args)?;
-    if code != Some(0) {
-        return None;
-    }
-    let after: HashSet<&str> = after.lines().collect();
-    let has = |head: &&&str| **head == tip || after.contains(**head);
-    Some(
-        heads
-            .iter()
-            .filter(has)
-            .map(|&head| head.to_owned())
-            .collect(),
-    )
+    let after = ask_git(repo, &args).filter(|(code, _)| *code == Some(0));
+    let after: Option<HashSet<&str>> = after.as_ref().map(|(_, out)| out.lines().collect());
+    let has = |head: &&&str| match &after {
+        Some(after) => **head == tip || after.contains(**head),
+        None => part_of_base(repo, head, tip),
+    };
+    let have = heads.iter().filter(has);
+    have.map(|&head| head.to_owned()).collect()
 }
 
 /// [`held_by_merged`], which searches only `replays` pull requests for
@@ -1290,7 +1285,7 @@ pub(crate) fn held_by_merged_within(
     };
     let mut how = "held by";
     let heads: Vec<&str> = pulls()?.map(|pr| pr.head.as_str()).collect();
-    let have = that_have(repo, &heads, tip).unwrap_or_default();
+    let have = that_have(repo, &heads, tip);
     let holds = |pr: &&MergedPullRequest| have.contains(&pr.head);
     let mut holding: Vec<&MergedPullRequest> = pulls()?.filter(holds).collect();
     if holding.is_empty()
@@ -2082,7 +2077,7 @@ mod delivery_tests {
         let merged = git(&root, &["rev-parse", "HEAD"]);
         let missing = "a".repeat(40);
         let heads = [&before, &tip, &after, &other, &merged, &missing].map(String::as_str);
-        let have = that_have(&root, &heads, &tip).unwrap();
+        let have = that_have(&root, &heads, &tip);
         assert_eq!(
             have,
             HashSet::from([&tip, &after, &merged].map(Clone::clone))
@@ -2090,7 +2085,12 @@ mod delivery_tests {
         for head in heads {
             assert_eq!(have.contains(head), part_of_base(&root, head, &tip));
         }
-        assert_eq!(that_have(&root, &heads, &missing), None);
+        // Git refuses a name that is no commit: each is asked about alone.
+        let odd = ["no-such-commit", &merged];
+        assert_eq!(
+            that_have(&root, &odd, &tip),
+            HashSet::from([merged.clone()])
+        );
     }
 
     /// A branch of two commits, replayed on `release`, on which `then` goes

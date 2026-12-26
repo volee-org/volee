@@ -557,7 +557,10 @@ fn released_inside(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Opti
     let released = |pr: &&MergedPullRequest| pr.state == PrState::Merged && pr.base == default;
     let pulls: Vec<_> = merged.iter().filter(released).collect();
     let heads: Vec<&str> = pulls.iter().map(|pr| pr.head.as_str()).collect();
-    let have = acts::that_have(repo, &heads, tip).filter(|have| !have.is_empty())?;
+    let have = acts::that_have(repo, &heads, tip);
+    if have.is_empty() {
+        return None;
+    }
     let [_, at] = commits_of(repo, &default)?;
     let at = at?;
     let pr = pulls.into_iter().find(|pr| {
@@ -1055,7 +1058,9 @@ mod tests {
     #[test]
     fn replayed_commits_are_searched_in_the_newest_pull_requests_only() {
         for (newer, proven) in [(29, true), (30, false)] {
-            let bench = Bench::new();
+            let mut bench = Bench::new();
+            // Not the production deadline: only what is searched is judged here.
+            bench.time = Duration::from_secs(600);
             bench.git(&["switch", "-q", "-c", "release", "main"]);
             std::fs::write(bench.work.repo.join("b"), "b\n").unwrap();
             bench.git(&["add", "."]);
