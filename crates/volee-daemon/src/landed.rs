@@ -690,7 +690,7 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
             !undid(repo, &from, tip, at)
         } else {
             let content = content.get_or_insert_with(|| carried.content(tip));
-            content.as_mut().is_some_and(|content| content.is_in(at))
+            content.as_ref().is_some_and(|content| content.is_in(at))
         }
     };
     let whole = |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && still(at);
@@ -1246,6 +1246,62 @@ mod tests {
             assert_eq!(taken_by_merged(repo, Some("main"), tip, &[pull]), None);
             assert_eq!(taken_by_branch(repo, Some("main"), tip), None, "{undone}");
         }
+    }
+
+    /// `main` took the release the work started from as one commit, and the next
+    /// release wrote one of its files again.
+    #[test]
+    fn a_work_started_from_a_release_leaves_the_list_with_the_next_one() {
+        let mut bench = Bench::new();
+        let commit = |bench: &Bench, files: &[(&str, &str)], message: &str| {
+            for (file, text) in files {
+                std::fs::write(bench.work.repo.join(file), text).unwrap();
+            }
+            bench.git(&["add", "-A"]);
+            bench.git(&["commit", "-q", "-m", message]);
+        };
+        bench.git(&["switch", "-q", "-c", "old-release", "main"]);
+        let theirs = [("theirs", "a line\n"), ("version", "version one\n")];
+        commit(&bench, &theirs, "theirs");
+        bench.git(&["switch", "-q", "-C", "work"]);
+        let mine = [
+            ("mine", "a line of work\nand another\n"),
+            ("version", "version two\n"),
+        ];
+        commit(&bench, &mine, "mine");
+        bench.work.tip = bench.git(&["rev-parse", "HEAD"]);
+        bench.work.base = "old-release".to_owned();
+        bench.git(&["switch", "-q", "main"]);
+        bench.git(&["merge", "-q", "--squash", "old-release"]);
+        bench.git(&["commit", "-q", "-m", "Release (#1)"]);
+        bench.git(&["switch", "-q", "-c", "release"]);
+        bench.git(&["cherry-pick", "work"]);
+        let next = [
+            ("theirs", "written again\n"),
+            ("version", "version three\n"),
+        ];
+        commit(&bench, &next, "version");
+        let head = bench.git(&["rev-parse", "HEAD"]);
+        bench.git(&["switch", "-q", "main"]);
+        bench.git(&["merge", "-q", "--squash", "release"]);
+        bench.git(&["commit", "-q", "-m", "Release (#2)"]);
+        let merge_commit = bench.git(&["rev-parse", "HEAD"]);
+        let remote = "refs/remotes/origin/main";
+        bench.git(&["update-ref", remote, "main"]);
+        bench.git(&["symbolic-ref", "refs/remotes/origin/HEAD", remote]);
+        let pull = MergedPullRequest {
+            head,
+            merge_commit,
+            ..elsewhere(2)
+        };
+        bench.knows(Ok(vec![pull.clone()]));
+        assert_eq!(
+            bench.search().1.unwrap().why(),
+            "taken over by pull request #2, merged into main"
+        );
+        // No branch is deleted on it.
+        let (repo, tip) = (&bench.work.repo, &bench.work.tip);
+        assert!(acts::held_by_merged(repo, Some("old-release"), tip, &Ok(vec![pull])).is_err());
     }
 
     /// Nothing says that it landed: who went on with it, and how much of it is

@@ -32,10 +32,15 @@ a mission closed by an older volee, which kept no word of it.
   mark means "taken over", never "identical".
 - **A take-over is deduced only while the content is there:** at the head of the branch that
   has it, or in the default branch right after the last merge. A branch with the very commits
-  in its history has it, unless it undid all of them. For a copy, each file the work changed is as
-  it left it, or half of the lines it added are there, and so for the lines of each of its
-  commits. A copy undone since, or a commit that only looks the same, took nothing over. In
-  doubt, the worker stays listed.
+  in its history has it, unless it undid all of them. For a copy, each commit of the work is
+  judged on its own; one that is not there, and nothing is deduced. A commit is not there when
+  fewer than half of the lines it added are; when half of the lines it removed are back in their
+  file; or when all its files are as they were before it, unless what it wrote in a new file is
+  now in another one. A commit with no line to look for (a mode, an image) must have left its
+  files as they are, or their mode. Only what the work itself kept is looked for, counted from
+  the last of its bases it left: a release that `main` took as one commit is not of the work. No
+  file is judged alone: whoever takes a large work over writes some of its files again. In doubt,
+  the worker stays listed.
 - **Taken over by merged pull requests is landed**, when the default branch of `origin` has
   each merge: the worker leaves the lists, as with 0056.
 - **A deduction deletes no branch.** It removes a worktree only on the person's yes,
@@ -69,9 +74,10 @@ a mission closed by an older volee, which kept no word of it.
   it, or the person sets it aside.
 - A worker that a mission closed by an older volee left stays where that volee put it. The person
   ends it or sets its work aside.
-- Two rare copies are still taken for a take-over although they were undone: one whose commit only
-  removed lines, and one that only changed the mode of a file. No added line tells, so the rest
-  of the work decides. Nothing is deleted on it.
+- A copy of which only a part of one commit was undone (an image, in a commit that also has text) is
+  still taken for a take-over. Nothing is deleted on it.
+- A small commit written again on the way (a version number) is not found, and the worker stays
+  listed.
 - A noted take-over is a word, not a proof: it never makes work count as landed.
 - A lead that starts a new conversation has a new session: its stopped workers go under its
   former name.

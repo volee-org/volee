@@ -21,9 +21,6 @@ const OWN_MAX: usize = 500;
 /// not: this is cheap.
 const THEIRS_MAX: usize = 5_000;
 
-/// With more files changed since, a work is not looked for.
-const FILES_MAX: usize = 200;
-
 /// A longer diff is not counted, in bytes.
 const DIFF_MAX: usize = 32 * 1024 * 1024;
 
@@ -43,8 +40,10 @@ struct Commit {
 #[derive(Clone, Debug)]
 pub struct Carried {
     repo: PathBuf,
-    /// Where it left its bases.
+    /// Where it left all its bases.
     fork: String,
+    /// Where it left the last of them: what is its own is counted from there.
+    start: String,
     own: Vec<Commit>,
 }
 
@@ -61,10 +60,10 @@ impl Carried {
         }
         let mut fork = vec!["merge-base", "--octopus", tip];
         fork.extend(bases);
-        let fork = String::from_utf8(git(repo, &fork)?).ok()?;
         Some(Self {
             repo: repo.to_owned(),
-            fork: fork.trim().to_owned(),
+            fork: word(repo, &fork)?,
+            start: start_of(repo, bases, tip)?,
             own,
         })
     }
@@ -100,25 +99,41 @@ impl Carried {
     /// when nothing is left of it, which cannot be found.
     #[must_use]
     pub fn content(&self, tip: &str) -> Option<Content> {
-        let files = names(&self.repo, &self.fork, tip)?;
+        let files: HashSet<Vec<u8>> = differ(&self.repo, &self.start, tip)?.into_keys().collect();
         if files.is_empty() {
             return None;
         }
-        let kept: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tip, None)?
-            .into_iter()
-            .collect();
-        // Another commit with the mark of a small one hides among the rest.
-        let mut commits = added_by_each(&self.repo, &self.own)?;
-        for lines in &mut commits {
-            lines.retain(|line| kept.contains(line));
+        let kept: HashSet<Vec<u8>> = added(&self.repo, &self.start, tip)?.into_iter().collect();
+        let tree = states(&self.repo, tip)?;
+        let mut commits = changes(&self.repo, &self.own)?;
+        let patch = patch_of_each(&self.repo, &self.own)?;
+        for edit in edits(&patch) {
+            // One header for each commit comes before its edits.
+            let commit = commits.get_mut(edit.commit.checked_sub(1)?)?;
+            let kept = kept.contains(edit.line);
+            if edit.added {
+                commit.rewritten |= !kept;
+                if kept {
+                    commit.added.push(edit.line.to_vec());
+                }
+            } else if !commit.merge && !kept {
+                let line = (edit.file.to_vec(), edit.line.to_vec());
+                commit.removed.push(line);
+            }
+        }
+        for commit in &mut commits {
+            // What the work itself took back is not looked for.
+            commit
+                .files
+                .retain(|file| tree.get(&file.path) != file.before.as_ref());
         }
         Some(Content {
             repo: self.repo.clone(),
-            fork: self.fork.clone(),
+            start: self.start.clone(),
             tip: tip.to_owned(),
             files,
+            tree,
             commits,
-            lines: HashMap::new(),
         })
     }
 
@@ -158,60 +173,130 @@ impl Carried {
     }
 }
 
+/// The mode and the object of a file.
+type State = String;
+
+/// A file that a commit changed.
+#[derive(Clone, Debug)]
+struct Changed {
+    path: Vec<u8>,
+    /// `None` when there was no such file.
+    before: Option<State>,
+    after: Option<State>,
+}
+
+/// What one commit of a work did, as far as the work kept it.
+#[derive(Clone, Debug, Default)]
+struct Own {
+    /// A merge brings the work of others: only its lines are looked for.
+    merge: bool,
+    files: Vec<Changed>,
+    /// The lines it added.
+    added: Vec<Vec<u8>>,
+    /// The lines it removed, with their file as the patch names it.
+    removed: Vec<(Vec<u8>, Vec<u8>)>,
+    /// Whether the work wrote again some of the lines it added.
+    rewritten: bool,
+}
+
 /// What a work changed.
 #[derive(Clone, Debug)]
 pub struct Content {
     repo: PathBuf,
-    fork: String,
+    start: String,
     tip: String,
-    files: HashSet<String>,
-    /// The lines each of its commits added, among those the work itself kept.
-    commits: Vec<Vec<Vec<u8>>>,
-    /// The lines it added to a file, once they were asked for.
-    lines: HashMap<String, Vec<Vec<u8>>>,
+    files: HashSet<Vec<u8>>,
+    /// Every file, as the work left it.
+    tree: HashMap<Vec<u8>, State>,
+    commits: Vec<Own>,
+}
+
+/// Another commit, seen from a work.
+struct Seen<'a> {
+    tree: &'a HashMap<Vec<u8>, State>,
+    /// The files that are not as the work left them.
+    since: HashMap<Vec<u8>, Option<State>>,
+    /// The lines it has and that were not there when the work started.
+    lines: HashSet<Vec<u8>>,
+    /// The lines each file has and that the work did not leave there.
+    back: HashSet<(Vec<u8>, Vec<u8>)>,
 }
 
 impl Content {
-    /// Whether `tree`, a commit, still has the work: each file it changed is
-    /// there as it left it, or with half of the lines it added; and so are the
-    /// lines of each of its commits. `false` in doubt: git does not say, or a
-    /// file changed since has no line to look for.
+    /// Whether `tree`, a commit, still has the work: each of its commits is
+    /// there. One file says nothing, whoever took the work over may have
+    /// written it again. `false` in doubt: git does not say, or nothing tells
+    /// whether a commit is there.
     #[must_use]
-    pub fn is_in(&mut self, tree: &str) -> bool {
+    pub fn is_in(&self, tree: &str) -> bool {
         self.found_in(tree).unwrap_or(false)
     }
 
-    fn found_in(&mut self, tree: &str) -> Option<bool> {
-        let since = names(&self.repo, &self.tip, tree)?;
-        let differ: Vec<&String> = self.files.intersection(&since).collect();
+    fn found_in(&self, tree: &str) -> Option<bool> {
+        let since = differ(&self.repo, &self.tip, tree)?;
         // Each file and so each commit is as it was left.
-        if differ.is_empty() {
+        if !self.files.iter().any(|file| since.contains_key(file)) {
             return Some(true);
         }
-        if differ.len() > FILES_MAX {
-            return None;
-        }
-        let there: HashSet<Vec<u8>> = added(&self.repo, &self.fork, tree, None)?
-            .into_iter()
+        let lines = added(&self.repo, &self.start, tree)?.into_iter().collect();
+        let patch = patch_between(&self.repo, &self.tip, tree)?;
+        let back = edits(&patch)
+            .filter(|edit| edit.added)
+            .map(|edit| (edit.file.to_vec(), edit.line.to_vec()))
             .collect();
-        let half = |lines: &[Vec<u8>]| {
-            let found = lines.iter().filter(|line| there.contains(*line)).count();
-            found * 2 >= lines.len()
+        let seen = Seen {
+            tree: &self.tree,
+            since,
+            lines,
+            back,
         };
-        if !self.commits.iter().all(|lines| half(lines)) {
-            return Some(false);
+        Some(self.commits.iter().all(|commit| commit.is_in(&seen)))
+    }
+}
+
+impl Seen<'_> {
+    fn state(&self, path: &[u8]) -> Option<&State> {
+        match self.since.get(path) {
+            Some(state) => state.as_ref(),
+            None => self.tree.get(path),
         }
-        for file in differ {
-            if !self.lines.contains_key(file) {
-                let lines = added(&self.repo, &self.fork, &self.tip, Some(file))?;
-                self.lines.insert(file.clone(), lines);
-            }
-            let lines = &self.lines[file];
-            if lines.is_empty() || !half(lines) {
-                return Some(false);
-            }
+    }
+}
+
+impl Own {
+    fn is_in(&self, seen: &Seen) -> bool {
+        let found = self.added.iter().filter(|line| seen.lines.contains(*line));
+        if found.count() * 2 < self.added.len() {
+            return false;
         }
-        Some(true)
+        if self.merge || self.files.is_empty() {
+            return true;
+        }
+        // All its files are as they were before it: it was undone, unless what
+        // it wrote in a new file is in another one now.
+        let moved = !self.added.is_empty() && self.files.iter().any(|file| file.before.is_none());
+        let undone = |file: &Changed| seen.state(&file.path) == file.before.as_ref();
+        if !moved && self.files.iter().all(undone) {
+            return false;
+        }
+        // Half of what it removed is back.
+        let back = self.removed.iter().filter(|line| seen.back.contains(*line));
+        if !self.removed.is_empty() && back.count() * 2 >= self.removed.len() {
+            return false;
+        }
+        if !self.added.is_empty() || !self.removed.is_empty() {
+            return true;
+        }
+        // No line tells: each file must, by its mode or as a whole.
+        self.files.iter().all(|file| {
+            let now = seen.state(&file.path);
+            let mode =
+                |state: Option<&State>| state.and_then(|s| s.split(' ').next().map(str::to_owned));
+            let as_left = now == seen.tree.get(&file.path) || now == file.after.as_ref();
+            let (before, after) = (mode(file.before.as_ref()), mode(file.after.as_ref()));
+            let changed_mode = before.is_some() && after.is_some() && before != after;
+            as_left || self.rewritten || (changed_mode && mode(now) == after)
+        })
     }
 }
 
@@ -224,85 +309,224 @@ impl Content {
 pub fn lines_in(repo: &Path, base: &str, tip: &str, into: &str) -> Option<u8> {
     let fork = String::from_utf8(git(repo, &["merge-base", base, tip])?).ok()?;
     let fork = fork.trim();
-    let own = added(repo, fork, tip, None)?;
+    let own = added(repo, fork, tip)?;
     if own.is_empty() {
         return None;
     }
-    let theirs: HashSet<Vec<u8>> = added(repo, fork, into, None)?.into_iter().collect();
+    let theirs: HashSet<Vec<u8>> = added(repo, fork, into)?.into_iter().collect();
     let found = own.iter().filter(|line| theirs.contains(*line)).count();
     u8::try_from(found * 100 / own.len()).ok()
 }
 
-/// The files that differ between two commits.
-fn names(repo: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
-    let args = [
-        "diff",
-        "--name-only",
-        "-z",
-        "--no-renames",
-        "--ignore-submodules=none",
-        "--end-of-options",
-        from,
-        to,
-        "--",
-    ];
-    let out = String::from_utf8(git(repo, &args)?).ok()?;
-    let names = out.split('\0').filter(|name| !name.is_empty());
-    Some(names.map(str::to_owned).collect())
+/// Where `tip` left its bases last: work that started from a release which is
+/// not in the default branch does not count what that release did.
+fn start_of(repo: &Path, bases: &[&str], tip: &str) -> Option<String> {
+    let left = |base: &&str| word(repo, &["merge-base", base, tip]);
+    let left = bases.iter().map(left).collect::<Option<Vec<_>>>()?;
+    let mut last = vec!["merge-base", "--independent"];
+    last.extend(left.iter().map(String::as_str));
+    word(repo, &last)
 }
 
-/// The lines `to` has more than `from`, in one `file` or all, without the space
-/// around them. Short ones say nothing and are left out.
-fn added(repo: &Path, from: &str, to: &str, file: Option<&str>) -> Option<Vec<Vec<u8>>> {
-    let only = file.map(|file| format!(":(top,literal){file}"));
+/// The first line git answers.
+fn word(repo: &Path, args: &[&str]) -> Option<String> {
+    let out = String::from_utf8(git(repo, args)?).ok()?;
+    out.lines().next().map(|line| line.trim().to_owned())
+}
+
+/// The files that differ between two commits, as they are in the second.
+fn differ(repo: &Path, from: &str, to: &str) -> Option<HashMap<Vec<u8>, Option<State>>> {
+    let mut args = vec!["diff"];
+    args.extend(RAW);
+    args.extend(["--end-of-options", from, to, "--"]);
+    let out = git(repo, &args)?;
+    let mut files = HashMap::new();
+    let mut parts = out.split(|b| *b == 0);
+    while let Some(part) = parts.next() {
+        if !part.is_empty() {
+            let file = changed(part, parts.next()?)?;
+            files.insert(file.path, file.after);
+        }
+    }
+    Some(files)
+}
+
+/// Every file of a commit.
+fn states(repo: &Path, commit: &str) -> Option<HashMap<Vec<u8>, State>> {
+    let args = ["ls-tree", "-r", "-z", "--full-tree", commit];
+    let out = git(repo, &args)?;
+    let files = out.split(|b| *b == 0).filter(|entry| !entry.is_empty());
+    files
+        .map(|entry| {
+            let tab = entry.iter().position(|b| *b == b'\t')?;
+            let mut words = std::str::from_utf8(&entry[..tab]).ok()?.split(' ');
+            let (mode, _, id) = (words.next()?, words.next()?, words.next()?);
+            Some((entry[tab + 1..].to_vec(), format!("{mode} {id}")))
+        })
+        .collect()
+}
+
+/// What each of `own` changed in the files, without its lines.
+fn changes(repo: &Path, own: &[Commit]) -> Option<Vec<Own>> {
+    let mut args = vec!["log", "--no-walk=unsorted", "--no-diff-merges", "--root"];
+    args.extend(["--no-show-signature", "--no-notes", "--format=%H %P"]);
+    args.extend(RAW);
+    args.extend(own.iter().map(|commit| commit.id.as_str()));
+    args.push("--");
+    let out = git(repo, &args)?;
+    let mut all: Vec<Own> = Vec::with_capacity(own.len());
+    let mut parts = out.split(|b| *b == 0);
+    while let Some(part) = parts.next() {
+        let part = part.trim_ascii_start();
+        if part.starts_with(b":") {
+            let file = changed(part, parts.next()?)?;
+            all.last_mut()?.files.push(file);
+        } else if !part.is_empty() {
+            let parents = part.split(|b| *b == b' ').skip(1);
+            all.push(Own {
+                merge: parents.count() > 1,
+                ..Own::default()
+            });
+        }
+    }
+    (all.len() == own.len()).then_some(all)
+}
+
+/// One file of a raw diff.
+fn changed(entry: &[u8], path: &[u8]) -> Option<Changed> {
+    let entry = std::str::from_utf8(entry).ok()?.strip_prefix(':')?;
+    let mut words = entry.split(' ');
+    let (from, to) = (words.next()?, words.next()?);
+    let (before, after) = (words.next()?, words.next()?);
+    let state = |mode: &str, id: &str| (mode != "000000").then(|| format!("{mode} {id}"));
+    Some(Changed {
+        path: path.to_vec(),
+        before: state(from, before),
+        after: state(to, after),
+    })
+}
+
+/// The lines `to` has more than `from`, without the space around them. Short
+/// ones say nothing and are left out.
+fn added(repo: &Path, from: &str, to: &str) -> Option<Vec<Vec<u8>>> {
+    let out = patch_between(repo, from, to)?;
+    let lines = edits(&out).filter(|edit| edit.added);
+    Some(lines.map(|edit| edit.line.to_vec()).collect())
+}
+
+fn patch_between(repo: &Path, from: &str, to: &str) -> Option<Vec<u8>> {
     let mut args = vec!["diff"];
     args.extend(PATCH);
     args.extend(["--end-of-options", from, to, "--"]);
-    args.extend(only.as_deref());
-    let out = patch(repo, &args)?;
-    Some(out.split(|b| *b == b'\n').filter_map(plus).collect())
+    patch(repo, &args)
 }
 
-/// The lines each of `own` added to its first parent, as [`added`] says them.
-fn added_by_each(repo: &Path, own: &[Commit]) -> Option<Vec<Vec<Vec<u8>>>> {
+/// What each of `own` changed since its first parent, after a line that starts
+/// with a zero.
+fn patch_of_each(repo: &Path, own: &[Commit]) -> Option<Vec<u8>> {
     let mut args = vec![
         "log",
         "--no-walk=unsorted",
         "--diff-merges=first-parent",
+        "--root",
         "-p",
     ];
     args.extend(["--no-show-signature", "--no-notes", "--format=%x00%H"]);
     args.extend(PATCH);
     args.extend(own.iter().map(|commit| commit.id.as_str()));
     args.push("--");
-    let out = patch(repo, &args)?;
-    let mut all: Vec<Vec<Vec<u8>>> = Vec::with_capacity(own.len());
-    for line in out.split(|b| *b == b'\n') {
-        // No line of a patch starts with a zero.
-        if line.starts_with(&[0]) {
-            all.push(Vec::new());
-        } else if let (Some(lines), Some(line)) = (all.last_mut(), plus(line)) {
-            lines.push(line);
-        }
-    }
-    (all.len() == own.len()).then_some(all)
+    patch(repo, &args)
 }
 
 /// How a patch is asked for, whatever the person's settings are.
-const PATCH: [&str; 6] = [
+const PATCH: [&str; 9] = [
     "--unified=0",
+    "--inter-hunk-context=0",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
     "--no-renames",
     "--ignore-submodules=all",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
 ];
 
-/// The line this line of a patch adds.
-fn plus(line: &[u8]) -> Option<Vec<u8>> {
-    let line = line.strip_prefix(b"+")?;
-    let line = (!line.starts_with(b"++ ")).then(|| line.trim_ascii())?;
-    (line.len() > 3).then(|| line.to_vec())
+/// How the files that changed are asked for.
+const RAW: [&str; 5] = [
+    "--raw",
+    "--no-abbrev",
+    "-z",
+    "--no-renames",
+    "--ignore-submodules=none",
+];
+
+/// A line that a patch adds or removes.
+struct Edit<'a> {
+    /// How many commits were announced before it.
+    commit: usize,
+    /// The file, as patches name it: a rare name is quoted, always the same way.
+    file: &'a [u8],
+    added: bool,
+    /// Without the space around it.
+    line: &'a [u8],
+}
+
+/// The lines of a patch without context, but for the short ones.
+fn edits(patch: &[u8]) -> impl Iterator<Item = Edit<'_>> {
+    let mut commit = 0;
+    let (mut from, mut to): (&[u8], &[u8]) = (b"", b"");
+    // What is left of the hunk: a line of it may look like a header.
+    let (mut less, mut more) = (0_usize, 0_usize);
+    patch.split(|b| *b == b'\n').filter_map(move |line| {
+        let (added, line) = match line.split_first()? {
+            (b'-', rest) if less > 0 => {
+                less -= 1;
+                (false, rest)
+            }
+            (b'+', rest) if more > 0 => {
+                more -= 1;
+                (true, rest)
+            }
+            (0, _) => {
+                commit += 1;
+                return None;
+            }
+            _ => {
+                if let Some(name) = line.strip_prefix(b"--- ") {
+                    from = unprefixed(name, b"a/");
+                } else if let Some(name) = line.strip_prefix(b"+++ ") {
+                    to = unprefixed(name, b"b/");
+                } else if let Some(sizes) = line.strip_prefix(b"@@ -") {
+                    (less, more) = hunk(sizes).unwrap_or_default();
+                }
+                return None;
+            }
+        };
+        let line = line.trim_ascii();
+        (line.len() > 3).then_some(Edit {
+            commit,
+            file: if added { to } else { from },
+            added,
+            line,
+        })
+    })
+}
+
+/// The name of a file in the header of a patch, the same on both sides.
+fn unprefixed<'a>(name: &'a [u8], prefix: &[u8]) -> &'a [u8] {
+    let quoted = name.strip_prefix(b"\"").unwrap_or(name);
+    quoted.strip_prefix(prefix).unwrap_or(name)
+}
+
+/// How many lines a hunk removes and adds, from `1,2 +3,4 @@`.
+fn hunk(sizes: &[u8]) -> Option<(usize, usize)> {
+    let mut words = sizes.split(|b| *b == b' ');
+    let mut size = || {
+        let word = std::str::from_utf8(words.next()?).ok()?;
+        word.split_once(',')
+            .map_or(Some(1), |(_, size)| size.parse().ok())
+    };
+    Some((size()?, size()?))
 }
 
 fn patch(repo: &Path, args: &[&str]) -> Option<Vec<u8>> {
@@ -442,7 +666,7 @@ mod tests {
             let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
             (
                 carried.by(&[tree]).is_some(),
-                carried.content("work").is_some_and(|mut c| c.is_in(tree)),
+                carried.content("work").is_some_and(|c| c.is_in(tree)),
             )
         };
         assert!(is_in("work").1);
@@ -486,11 +710,154 @@ mod tests {
         bench.commit("other", "another line\n", "feat: other", 40);
         let is_in = || {
             let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
-            carried.content("work").is_some_and(|mut c| c.is_in("next"))
+            carried.content("work").is_some_and(|c| c.is_in("next"))
         };
         assert!(is_in());
         bench.commit("start", "start\n", "revert: put it back", 41);
         assert!(!is_in());
+    }
+
+    impl Bench {
+        fn write(&self, file: &str, text: &str) {
+            std::fs::write(self.0.path().join(file), text).unwrap();
+        }
+
+        fn save(&self, subject: &str) {
+            self.git(&["add", "-A"]);
+            self.git(&["commit", "-q", "-m", subject]);
+        }
+
+        /// Whether `tree` has the work of `work`, whose commits it carried.
+        fn has(&self, bases: &[&str], tree: &str) -> bool {
+            let carried = Carried::of(self.0.path(), bases, "work").unwrap();
+            assert!(carried.by(&[tree]).is_some(), "it looks carried");
+            carried.content("work").is_some_and(|c| c.is_in(tree))
+        }
+
+        /// `work` with a file of ten lines, then `change` in another commit;
+        /// and `next`, which carried both.
+        fn carried_after(change: impl Fn(&Self)) -> Self {
+            let bench = Self::new();
+            bench.commit("before", &ten("old"), "chore: before", 5);
+            bench.git(&["switch", "-q", "-C", "work", "main"]);
+            bench.commit("f", &ten("new"), "feat: f", 6);
+            change(&bench);
+            bench.git(&["add", "-A"]);
+            bench.run(&["commit", "-q", "-m", "fix: change"], 7);
+            bench.git(&["switch", "-q", "-c", "next", "main"]);
+            bench.git(&["cherry-pick", "work~1", "work"]);
+            bench
+        }
+    }
+
+    type Change<'a> = &'a dyn Fn(&Bench);
+
+    fn ten(word: &str) -> String {
+        use std::fmt::Write as _;
+        (0..10).fold(String::new(), |mut text, n| {
+            writeln!(text, "a {word} line {n}").unwrap();
+            text
+        })
+    }
+
+    /// One file written again, or left out, says nothing of the commits.
+    #[test]
+    fn a_large_work_is_there_though_one_of_its_files_is_not() {
+        let bench = Bench::carried_after(|bench| {
+            bench.write("g", &ten("more"));
+            bench.write("setting", "version one\n");
+            bench.write("cache", "\0\u{1}\u{2}");
+        });
+        assert!(bench.has(&["main"], "next"));
+        bench.write("setting", "version two\n");
+        bench.git(&["rm", "-q", "-f", "cache"]);
+        bench.save("chore: release");
+        assert!(bench.has(&["main"], "next"));
+        // Not when a whole commit is gone.
+        bench.git(&["rm", "-q", "-f", "g", "setting"]);
+        bench.save("revert: change");
+        assert!(!bench.has(&["main"], "next"));
+    }
+
+    /// `main` took the release as one commit: its files are not of the work.
+    #[test]
+    fn what_a_work_started_from_is_not_counted_as_its_own() {
+        let bench = Bench::new();
+        bench.git(&["switch", "-q", "-c", "release"]);
+        bench.commit("theirs", &ten("released"), "feat: theirs", 5);
+        bench.write("start", "started again\n");
+        bench.save("feat: start again");
+        bench.git(&["switch", "-q", "-C", "work"]);
+        bench.commit("mine", &ten("own"), "feat: mine", 6);
+        // One line, that the release has too.
+        bench.commit("small", "a released line 3\n", "feat: small", 7);
+        bench.git(&["switch", "-q", "main"]);
+        bench.git(&["merge", "-q", "--squash", "release"]);
+        bench.save("Release (#1)");
+        bench.write("theirs", "all of it went\n");
+        bench.write("start", "and again\n");
+        bench.save("feat: go on");
+        bench.git(&["switch", "-q", "-c", "next"]);
+        bench.git(&["cherry-pick", "work~1", "work"]);
+        assert!(bench.has(&["release", "main"], "next"));
+        // The line of the release does not stand for that of the work.
+        bench.git(&["revert", "--no-edit", "HEAD"]);
+        bench.write("theirs", &ten("released"));
+        bench.save("feat: theirs is back");
+        assert!(!bench.has(&["release", "main"], "next"));
+    }
+
+    /// No added line says that these are gone: a removal, a mode, an image.
+    #[test]
+    fn a_commit_that_added_no_line_and_was_undone_took_nothing_over() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let less = |word: &str| ten(word).replace(&format!("a {word} line 3\n"), "");
+        let executable = |bench: &Bench, file: &str| {
+            let path = bench.0.path().join(file);
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        let changes: [(&str, Change); 7] = [
+            ("lines of its own", &|bench| bench.write("f", &less("new"))),
+            ("lines of others", &|bench| {
+                bench.write("before", &less("old"));
+            }),
+            ("a mode of its own", &|bench| executable(bench, "f")),
+            ("a mode", &|bench| executable(bench, "before")),
+            ("an image", &|bench| {
+                bench.write("image", "\0\u{1}\u{2}");
+            }),
+            ("a file", &|bench| {
+                std::fs::remove_file(bench.0.path().join("start")).unwrap();
+            }),
+            ("a short line", &|bench| bench.write("short", "1\n")),
+        ];
+        for (what, change) in changes {
+            let bench = Bench::carried_after(change);
+            assert!(bench.has(&["main"], "next"), "{what}");
+            bench.commit("other", "another line\n", "feat: other", 40);
+            assert!(bench.has(&["main"], "next"), "{what}, and more");
+            // Its file went on, where that still says something.
+            if !["an image", "a file", "a short line"].contains(&what) {
+                for file in ["f", "before"] {
+                    let text = std::fs::read_to_string(bench.0.path().join(file)).unwrap();
+                    bench.write(file, &format!("{text}and it goes on\n"));
+                }
+                bench.save("feat: go on");
+                assert!(bench.has(&["main"], "next"), "{what}, and its file went on");
+            }
+            bench.git(&["revert", "--no-edit", ":/fix: change"]);
+            assert!(!bench.has(&["main"], "next"), "{what}, undone");
+        }
+    }
+
+    /// What the work itself wrote again, or took back, is not looked for.
+    #[test]
+    fn a_commit_that_the_work_went_over_again_is_not_missed() {
+        let bench = Bench::carried_after(|bench| bench.write("f", &ten("last")));
+        assert!(bench.has(&["main"], "next"));
+        bench.write("f", &format!("{}and more\n", ten("last")));
+        bench.save("feat: go on");
+        assert!(bench.has(&["main"], "next"));
     }
 
     #[test]
