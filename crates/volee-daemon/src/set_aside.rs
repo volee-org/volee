@@ -156,10 +156,6 @@ pub(crate) async fn set_aside(
             return no(format!("{branch} moved since you read it: look again"));
         }
         acts::unlock(&row, programs);
-        if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
-            return no(error);
-        }
-        aside.ok = true;
         let taken = aside.taken_over.as_ref();
         let taken = taken.map_or_else(String::new, |taken| format!(", {}", taken.words()));
         let who = by
@@ -171,16 +167,26 @@ pub(crate) async fn set_aside(
             row.path.display(),
             aside.back
         );
-        actions.note(&NewJournalEntry {
-            at: acts::now_ms(),
-            repo: &row.repo.to_string_lossy(),
-            branch: &branch,
-            tip: &tip,
-            kind: "aside",
-            ok: true,
-            automatic: by.is_some(),
-            message: &aside.message,
-        });
+        let note = |ok: bool, message: &str| {
+            actions.note(&NewJournalEntry {
+                at: acts::now_ms(),
+                repo: &row.repo.to_string_lossy(),
+                branch: &branch,
+                tip: &tip,
+                kind: "aside",
+                ok,
+                automatic: by.is_some(),
+                message,
+            });
+        };
+        // Said first: a daemon that stops in between leaves the way back.
+        note(true, &aside.message);
+        if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
+            let why = format!("{who}Not set aside after all, the worktree stays: {error}");
+            note(false, &why);
+            return no(error);
+        }
+        aside.ok = true;
         aside
     })
     .await?;
