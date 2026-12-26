@@ -80,9 +80,11 @@ instead.
   itself: only you, or the lead above the mission, start it. That closes the list,
   and what is found later goes in the version after. Drop it, and the list opens
   again.
-- **Ready** means that nothing asked waits, nothing is in progress, and the last
-  tests volee saw passed, later than the last change. When it saw none, it says
-  so. What agents proposed holds nothing back.
+- **Ready** means that nothing asked waits, nothing is in progress, the work is
+  committed on the branch of the mission, and the last tests volee saw there
+  passed, started after the last change. When it saw none, or cannot tell how
+  they ended (`cargo test | tail` ends well whatever the tests do), it says so.
+  What agents proposed holds nothing back.
 - The number may change until the release (`volee mission version`). The name of
   the mission and its branch stay.
 - Once the tag is on `origin`, volee says that the mission can be closed. You

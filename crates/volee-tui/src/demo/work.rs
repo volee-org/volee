@@ -187,6 +187,7 @@ pub(super) fn missions(now: i64) -> Vec<(MissionCard, UiAgent)> {
         tests: Some("passed".to_owned()),
         tests_at: Some(now - 12 * MINUTE),
         changed_at: Some(now - 14 * MINUTE),
+        loose: false,
         tagged_at: None,
     };
     web.version = Some(VersionCard {

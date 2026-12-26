@@ -38,12 +38,15 @@ enum Fact {
     Version(Version),
 }
 
-/// The last test run of a session, once its turn ended.
+/// The last test run of a session in one folder, once its turn ended.
 #[derive(Default)]
 struct Read {
     ended: Option<crate::digest::Ended>,
-    tests: Option<(&'static str, i64)>,
+    tests: Option<Tested>,
 }
+
+/// How tests ended, and when they started.
+type Tested = (&'static str, i64);
 
 /// What the watch reads with, and what it read.
 pub(crate) struct Looker {
@@ -88,9 +91,14 @@ impl Looker {
         let store = volee_store::Store::open(&self.database).map_err(|e| e.to_string())?;
         let mut found: Vec<(String, Fact)> = Vec::new();
         for mission in missions {
+            // Its coordinator runs tests too.
+            let of = |l: &&LaunchRecord| {
+                l.mission == mission.mission && (l.kind == Place::Worker || l.id == mission.id)
+            };
             let team: Vec<(&LaunchRecord, Arc<Digest>)> = launches
                 .iter()
-                .filter(|l| l.kind == Place::Worker && l.mission == mission.mission)
+                .filter(of)
+                .filter(|l| !l.no_session)
                 .filter_map(|l| {
                     let session = l.session_id.as_deref()?;
                     Some((l, self.agents.digests().of(&store, session)))
@@ -161,10 +169,11 @@ impl Looker {
         let mut seen = version.clone();
         if used {
             seen.changed_at = changed_at(&self.git, tree)?;
+            seen.loose = !self.git.uncommitted(&tree.folder)?.is_empty();
         }
         let runs = team
             .iter()
-            .filter_map(|(launch, digest)| self.tests(launch, digest));
+            .filter_map(|(launch, digest)| self.tests(launch, digest, &tree.folder));
         // An agent that is not there any more does not take its run away.
         if let Some((outcome, at)) = runs.max_by_key(|(_, at)| *at)
             && version.tests_at.is_none_or(|known| at >= known)
@@ -189,9 +198,9 @@ impl Looker {
         Ok(seen)
     }
 
-    /// The last test run of an agent that has a result. Its transcript is read
-    /// again only when a turn ended since.
-    fn tests(&mut self, launch: &LaunchRecord, digest: &Digest) -> Option<(&'static str, i64)> {
+    /// The last test run of an agent on what `tree` holds. Its transcript is
+    /// read again only when a turn ended since.
+    fn tests(&mut self, launch: &LaunchRecord, digest: &Digest, tree: &Path) -> Option<Tested> {
         let session = launch.session_id.as_deref()?;
         let known = self.read.entry(session.to_owned()).or_default();
         if known.ended == digest.ended {
@@ -201,17 +210,33 @@ impl Looker {
         let file = transcript::locate(self.projects.as_deref()?, folder, session)?;
         let read = transcript::read(&file, Some(0)).ok()?;
         known.ended.clone_from(&digest.ended);
-        known.tests = read.commands.iter().rev().find_map(|run| {
-            let at = run.ended_at.filter(|_| run.is_test)?;
-            let outcome = match run.outcome {
-                Outcome::Ok => "passed",
-                Outcome::Failed => "failed",
-                Outcome::Unknown => "unknown",
-            };
-            Some((outcome, at))
-        });
+        known.tests = last_run(&read.commands, tree);
         known.tests
     }
+}
+
+/// The last run on what is in the folder `tree`. One in another folder says
+/// nothing of it; one volee cannot place may be about it, and is not known.
+fn last_run(commands: &[transcript::Command], tree: &Path) -> Option<Tested> {
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let tree = real(tree);
+    commands
+        .iter()
+        .rev()
+        .filter(|run| run.is_test)
+        .find_map(|run| {
+            let there = run
+                .folder
+                .as_deref()
+                .map(|folder| real(folder).starts_with(&tree));
+            let outcome = match (there, run.outcome) {
+                (Some(false), _) => return None,
+                (Some(true), Outcome::Ok) => "passed",
+                (Some(true), Outcome::Failed) => "failed",
+                (None, _) | (_, Outcome::Unknown) => "unknown",
+            };
+            Some((outcome, run.started_at?))
+        })
 }
 
 /// Whether the branch of `tree` has a commit or a change.
@@ -338,6 +363,72 @@ mod tests {
         let kept = record.version.unwrap();
         assert_eq!((kept.number.as_str(), kept.tagged_at), ("1.3.0", None));
         assert_eq!(kept.tests.as_deref(), Some("passed"));
+    }
+
+    /// What an agent ran, one command a second from the first one.
+    fn ran(commands: &[(&str, &Path, &str)]) -> Vec<transcript::Command> {
+        let mut text = String::new();
+        for (n, (command, cwd, result)) in commands.iter().enumerate() {
+            let used = serde_json::json!({"type": "assistant", "cwd": cwd,
+                "timestamp": format!("1970-01-01T00:00:{n:02}Z"),
+                "message": {"content": [{"type": "tool_use", "id": n.to_string(),
+                "name": "Bash", "input": {"command": command}}]}});
+            let answered = serde_json::json!({"type": "user", "timestamp": "2099-01-01T00:00:00Z",
+                "message": {"content": [{"type": "tool_result", "tool_use_id": n.to_string(),
+                "content": result, "is_error": result.starts_with("Exit code")}]}});
+            text.extend([
+                used.to_string(),
+                "\n".to_owned(),
+                answered.to_string(),
+                "\n".to_owned(),
+            ]);
+        }
+        transcript::read_str(&text, Some(0)).commands
+    }
+
+    #[test]
+    fn only_tests_on_what_the_mission_holds_say_something_of_it() {
+        let (tree, own) = (Path::new("/w/shop-1.2.1"), Path::new("/w/api"));
+        let last = |commands: &[(&str, &Path, &str)]| last_run(&ran(commands), tree);
+        let failed = "Exit code 101\nfailed";
+        assert_eq!(last(&[("cargo test", tree, "ok")]), Some(("passed", 0)));
+        assert_eq!(
+            last(&[("cd api && cargo test", tree, "ok")]),
+            Some(("passed", 0))
+        );
+        // Tests that failed, then a command with their name in it.
+        let commit = r#"git add tests/a.rs && git commit -m "Fix the test""#;
+        assert_eq!(
+            last(&[("cargo test", tree, failed), (commit, tree, "ok")]),
+            Some(("failed", 0))
+        );
+        // The exit code is the one of `tail`.
+        let piped = "test result: FAILED. 3 passed; 1 failed";
+        assert_eq!(
+            last(&[
+                ("cargo test", tree, "ok"),
+                ("cargo test | tail -5", tree, piped)
+            ]),
+            Some(("unknown", 1000))
+        );
+        // In the worktree of an agent, on what it did not deliver.
+        assert_eq!(last(&[("cargo test", own, "ok")]), None);
+        assert_eq!(
+            last(&[("cargo test", tree, failed), ("cargo test", own, "ok")]),
+            Some(("failed", 0))
+        );
+        assert_eq!(
+            last(&[("cd $D && cargo test", tree, "ok")]),
+            Some(("unknown", 0))
+        );
+        assert_eq!(
+            last(&[(
+                "cargo test",
+                tree,
+                "Command running in background with ID: b1"
+            )]),
+            Some(("unknown", 0))
+        );
     }
 
     #[test]

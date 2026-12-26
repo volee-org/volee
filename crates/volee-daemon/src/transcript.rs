@@ -98,11 +98,14 @@ pub(crate) enum Outcome {
 /// A shell command the agent ran.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Command {
-    /// Whether it looks like a test run.
+    /// Whether it ran tests: [`Self::outcome`] is theirs then, and `Unknown`
+    /// when the exit code of the command does not tell it.
     pub(crate) is_test: bool,
     pub(crate) outcome: Outcome,
-    /// When its result came, in milliseconds since the Unix epoch.
-    pub(crate) ended_at: Option<i64>,
+    /// When it was started, in milliseconds since the Unix epoch.
+    pub(crate) started_at: Option<i64>,
+    /// The folder its tests ran in, when that is known.
+    pub(crate) folder: Option<PathBuf>,
 }
 
 /// What the transcript says of the work.
@@ -483,6 +486,11 @@ enum Event {
         id: String,
         name: String,
         command: Option<String>,
+        /// When, and in which folder.
+        at: Option<i64>,
+        cwd: Option<PathBuf>,
+        /// Its result does not say how it ended.
+        in_background: bool,
         /// Kept only for the tools that carry the plan.
         input: Option<Value>,
     },
@@ -545,7 +553,8 @@ fn collect(value: &Value, events: &mut Vec<Event>) -> bool {
     if kind == "user" {
         collect_user(value, content, at, events)
     } else {
-        collect_assistant(content, events)
+        let cwd = value.get("cwd").and_then(Value::as_str).map(Path::new);
+        collect_assistant(content, at, cwd, events)
     }
 }
 
@@ -598,7 +607,12 @@ fn collect_user(
     }
 }
 
-fn collect_assistant(content: Option<&Value>, events: &mut Vec<Event>) -> bool {
+fn collect_assistant(
+    content: Option<&Value>,
+    at: Option<i64>,
+    cwd: Option<&Path>,
+    events: &mut Vec<Event>,
+) -> bool {
     let Some(Value::Array(blocks)) = content else {
         // A bare string is an assistant line too.
         if let Some(Value::String(text)) = content {
@@ -628,6 +642,12 @@ fn collect_assistant(content: Option<&Value>, events: &mut Vec<Event>) -> bool {
                 events.push(Event::ToolUse {
                     id: str_of(block, "id").unwrap_or_default(),
                     command: input.and_then(|i| str_of(i, "command")),
+                    at,
+                    cwd: cwd.map(Path::to_owned),
+                    in_background: input
+                        .and_then(|i| i.get("run_in_background"))
+                        .and_then(Value::as_bool)
+                        == Some(true),
                     input: input.filter(|_| carries_plan).cloned(),
                     name,
                 });
@@ -739,12 +759,17 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                 name,
                 command,
                 input,
+                at,
+                cwd,
+                in_background,
             } => match name.as_str() {
                 "Bash" => {
                     if let Some(command) = command {
+                        let result = results.get(id.as_str()).copied();
+                        let result = result.filter(|_| !in_background);
                         transcript
                             .commands
-                            .push(command_of(command, results.get(id.as_str()).copied()));
+                            .push(command_of(command, *at, cwd.as_deref(), result));
                     }
                 }
                 "TodoWrite" => {
@@ -871,21 +896,41 @@ fn final_text(window: &[Event]) -> Option<String> {
 /// The result of a tool: whether it is an error, its text and when it came.
 type Answered<'a> = (bool, &'a str, Option<i64>);
 
-fn command_of(command: &str, result: Option<Answered<'_>>) -> Command {
+fn command_of(
+    command: &str,
+    started_at: Option<i64>,
+    cwd: Option<&Path>,
+    result: Option<Answered<'_>>,
+) -> Command {
+    let tests = crate::test_run::of(command);
+    let told = |passed: bool| match &tests {
+        Some(tests) if passed => tests.tells_pass,
+        Some(tests) => tests.tells_failure,
+        None => true,
+    };
     let outcome = match result {
-        None => Outcome::Unknown,
+        // Sent to the background while it ran.
+        Some((_, text, _)) if text.starts_with("Command running in background") => Outcome::Unknown,
         Some((is_error, text, _)) => {
-            if is_error || exit_code(text).is_some_and(|code| code != 0) {
-                Outcome::Failed
-            } else {
-                Outcome::Ok
+            let code = exit_code(text).filter(|code| *code != 0);
+            match is_error || code.is_some() {
+                // Tests that were refused, or cut, did not fail.
+                true if told(false) && (tests.is_none() || code.is_some()) => Outcome::Failed,
+                false if told(true) => Outcome::Ok,
+                _ => Outcome::Unknown,
             }
         }
+        None => Outcome::Unknown,
     };
+    let folder = tests.as_ref().and_then(|tests| match &tests.folder {
+        crate::test_run::Folder::At(to) => Some(cwd?.join(to)),
+        crate::test_run::Folder::Unknown => None,
+    });
     Command {
-        is_test: looks_like_test(command),
+        is_test: tests.is_some(),
         outcome,
-        ended_at: result.and_then(|(_, _, at)| at),
+        started_at,
+        folder,
     }
 }
 
@@ -894,16 +939,6 @@ fn exit_code(text: &str) -> Option<i32> {
     let rest = text.trim_start().strip_prefix("Exit code ")?;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     digits.parse().ok()
-}
-
-/// Whether a shell command looks like a test run.
-fn looks_like_test(command: &str) -> bool {
-    let lower = command.to_ascii_lowercase();
-    const WORDS: [&str; 12] = [
-        "test", "pytest", "nextest", "vitest", "jest", "mocha", "rspec", "phpunit", "go vet",
-        "tsc", "clippy", "eslint",
-    ];
-    WORDS.iter().any(|word| lower.contains(word))
 }
 
 fn todo_steps(input: &Value) -> Option<Vec<Step>> {
@@ -1111,7 +1146,10 @@ mod tests {
         let t = read_str(REAL, Some(0));
         let tests: Vec<&Command> = t.commands.iter().filter(|c| c.is_test).collect();
         assert!(!tests.is_empty(), "a bun test run is a test");
-        assert!(t.commands.iter().all(|c| c.outcome != Outcome::Unknown));
+        // `bun ...; echo "exit=$?"`: the line ends well whatever they did.
+        assert!(tests.iter().all(|c| c.outcome == Outcome::Unknown));
+        let mut others = t.commands.iter().filter(|c| !c.is_test);
+        assert!(others.all(|c| c.outcome != Outcome::Unknown));
         let summary = t.summary.expect("a final summary");
         assert!(summary.len() > 20);
     }

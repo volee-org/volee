@@ -67,10 +67,13 @@ unless `repos.<name>.versions = false`.
   list, and a later `volee fix` opens the next version. Dropping it puts it back to
   wait and opens the list again. Its task holds what was done, as the base of the
   changelog.
-- **Ready** means that nothing asked waits, nothing is in progress, and the last
-  tests volee saw passed, after the last commit or delivery on the branch of the
-  mission. Seeing no test, or none since that change, is said, and is not a pass.
-  What was proposed holds nothing back.
+- **Ready** means that nothing asked waits, nothing is in progress, the branch of the
+  mission has something and everything there is committed, and the last tests volee saw
+  passed on it. A run counts when its command names a program that runs tests, when it
+  started after the last change, and in the worktree of the mission. Its result is the
+  exit code: behind a pipe, before another command or in the background, that is not
+  the one of the tests. No run seen, none since the last change, or a result volee
+  cannot tell is said so, and is never a pass. What was proposed holds nothing back.
 - Once the tag of the version is on `origin`, volee says that the mission can be
   closed. It closes nothing itself ([0028](0028-closing-a-mission-tidies.md)).
 

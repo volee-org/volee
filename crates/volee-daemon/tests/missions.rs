@@ -708,7 +708,10 @@ async fn a_release_never_starts_by_itself() {
     let card = world.mission(name, ready).await;
     assert_eq!(step(&card, 2), Some(Step::Next));
     assert!(!card.version.as_ref().unwrap().frozen);
-    assert_eq!(card.version.unwrap().waits_for, ["no test run seen"]);
+    assert_eq!(
+        card.version.unwrap().waits_for,
+        ["nothing on its branch yet"]
+    );
     assert_eq!(world.said.lock().unwrap().len(), 0, "nothing was handed");
     // The number may change until then; the name stays.
     let number = Change::Version {
@@ -866,15 +869,22 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
             world.mission(name, |_| true).await
         );
     };
+    // Nothing on its branch: there is nothing to release.
+    let first = world.mission(name, |m| !waits(m).is_empty()).await;
+    assert!(waits(&first).contains(&"nothing on its branch yet".to_owned()));
     std::fs::write(folder.join("total.rs"), "1\n").unwrap();
     assert!(world.done("Right", &[], Some((name, 1))).await.ok);
+    slowly(&|m| waits(m) == ["changes nobody committed", "no test run seen"]).await;
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "total"]);
     let dir = world.projects.join("any");
     std::fs::create_dir_all(&dir).unwrap();
     // Tests that ran after the change, in the transcript of its agent.
     let lines = [
-        serde_json::json!({"type": "assistant", "message": {"content": [{"type": "tool_use",
+        serde_json::json!({"type": "assistant", "timestamp": "2099-01-01T00:00:00Z",
+            "cwd": folder, "message": {"content": [{"type": "tool_use",
             "id": "t", "name": "Bash", "input": {"command": "cargo test"}}]}}),
-        serde_json::json!({"type": "user", "timestamp": "2099-01-01T00:00:00Z",
+        serde_json::json!({"type": "user", "timestamp": "2099-01-01T00:09:00Z",
             "message": {"content": [{"type": "tool_result", "tool_use_id": "t",
             "content": "ok", "is_error": false}]}}),
     ];
@@ -893,6 +903,8 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     let later = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(4_100_000_000);
     let file = std::fs::File::create(folder.join("tax.rs")).unwrap();
     file.set_modified(later).unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "tax"]);
     let origin = world.repo.with_file_name("origin.git");
     git(
         &world.repo,

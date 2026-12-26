@@ -153,13 +153,17 @@ pub struct Version {
     /// `unknown`. `None`: it saw none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tests: Option<String>,
-    /// When that run ended.
+    /// When that run started: what changed meanwhile is after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tests_at: Option<i64>,
     /// When the branch of the mission last changed: a commit or a delivery.
     /// Tests that ran before it say nothing of what is there now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed_at: Option<i64>,
+    /// Its worktree has changes nobody committed: they are not in what a
+    /// release takes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub loose: bool,
     /// When its tag was seen on `origin`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tagged_at: Option<i64>,
@@ -202,10 +206,16 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
     if count(Step::Next) > 0 {
         waits.push(format!("{} asked and not started", count(Step::Next)));
     }
+    if version.loose {
+        waits.push("changes nobody committed".to_owned());
+    }
+    // There is nothing to test either.
+    let Some(changed) = version.changed_at else {
+        waits.push("nothing on its branch yet".to_owned());
+        return waits;
+    };
     // A run whose time is not known is not known to be after the change.
-    let before = version
-        .changed_at
-        .is_some_and(|changed| version.tests_at.is_none_or(|at| at < changed));
+    let before = version.tests_at.is_none_or(|at| at <= changed);
     match version.tests.as_deref() {
         Some("passed") if before => {
             waits.push("no test run seen since the last change".to_owned());
@@ -573,7 +583,24 @@ mod tests {
             waits_for(&[], &at(Some(22), Some(21))),
             Vec::<String>::new()
         );
-        assert_eq!(waits_for(&[], &at(Some(22), None)), Vec::<String>::new());
+        // Something that changes while they run is after them.
+        assert_eq!(waits_for(&[], &at(Some(21), Some(21))), stale);
+    }
+
+    #[test]
+    fn a_version_needs_something_committed_on_its_branch() {
+        let passed = Version {
+            tests: Some("passed".to_owned()),
+            tests_at: Some(5),
+            ..Version::default()
+        };
+        assert_eq!(waits_for(&[], &passed), ["nothing on its branch yet"]);
+        let loose = Version {
+            changed_at: Some(4),
+            loose: true,
+            ..passed
+        };
+        assert_eq!(waits_for(&[], &loose), ["changes nobody committed"]);
     }
 
     #[test]

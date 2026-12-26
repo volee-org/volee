@@ -50,6 +50,7 @@ mod server;
 mod services;
 mod set_aside;
 mod support;
+mod test_run;
 mod transcript;
 mod trees;
 mod ui;

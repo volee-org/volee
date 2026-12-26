@@ -577,6 +577,7 @@ pub(crate) fn missions() -> Snapshot {
         tests: Some("passed".to_owned()),
         tests_at: Some(minutes(6)),
         changed_at: Some(minutes(9)),
+        loose: false,
         tagged_at: None,
     };
     version.version = Some(VersionCard {
