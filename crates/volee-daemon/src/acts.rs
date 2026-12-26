@@ -1724,6 +1724,12 @@ pub(crate) async fn tidy(
                 ),
             );
         }
+        // Nothing names the commit of a worktree on no branch but the worktree.
+        let at = match (&row.branch, volee_git::GitCli::new().head(&row.path)) {
+            (Some(_), _) => None,
+            (None, Ok(Some(at))) => Some(at),
+            (None, _) => return acted(false, &format!("Kept: its commit could not be read{key}")),
+        };
         unlock(&row, programs);
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
             return acted(false, &format!("Kept: {error}{key}"));
@@ -1737,11 +1743,14 @@ pub(crate) async fn tidy(
         if !params.delete_branches && !branch.is_empty() {
             let _ = write!(message, "; the branch {branch} is kept");
         }
+        if let Some(at) = &at {
+            let _ = write!(message, "; it was at the commit {at}");
+        }
         actions.note(&NewJournalEntry {
             at: now(),
             repo: &row.repo.to_string_lossy(),
             branch: &branch,
-            tip: "",
+            tip: at.as_deref().unwrap_or_default(),
             kind: "tidy",
             ok: true,
             automatic: !by.is_empty(),

@@ -723,7 +723,9 @@ again. Nothing is forced and the branch is kept.
 
 The worktree of a worker is judged by the branch it delivers into, the
 mission's. A worktree on no branch can go when its commit is in the base or in
-the branch of a mission. A lock Claude Code left when its session died no longer
+the branch of a mission. When only a branch of `origin` had it at the last fetch,
+the row says which and the worktree stays: that branch may be gone since. The
+Journal keeps the commit of one that was removed. A lock Claude Code left when its session died no longer
 keeps one; any other lock does.
 
 `C` asks once for all of them. The window names those that go, with the proof,

@@ -514,7 +514,7 @@ impl Reading<'_> {
     }
 
     /// Why nothing is lost with a worktree on no branch: its commit is in the
-    /// base, in the branch of a mission, or in a branch that is published.
+    /// base, or in the branch of a mission.
     fn held_detached(&self, root: &Path, base: Option<&str>, tip: &str) -> Option<String> {
         let missions = self.facts.bases.trees();
         let missions = missions.filter(|(_, tree)| tree.repo == root);
@@ -523,11 +523,22 @@ impl Reading<'_> {
             .find_map(|branch| {
                 acts::has_commit(root, branch, tip).map(|at| format!("its commit is in {at}"))
             })
-            .or_else(|| {
-                let at = volee_git::GitCli::new().published_in(root, tip);
-                let at = at.map_err(|error| tracing::debug!(%error, "cannot read the branches"));
-                Some(format!("its commit is published in {}", at.ok()??))
-            })
+    }
+
+    /// Where the commit of a worktree on no branch was at the last fetch, when
+    /// that is all that keeps it. No proof: the branch may be gone from `origin`,
+    /// or pushed over, and the next fetch forgets it. The person looks.
+    fn once_published(row: &WorktreeRow, locked: Option<&str>, tip: &str) -> Option<String> {
+        let proven = WorktreeRow {
+            delivered: Some(String::new()),
+            ..row.clone()
+        };
+        if row.delivered.is_some() || proven.why_kept(locked, &[]).is_some() {
+            return None;
+        }
+        let at = volee_git::GitCli::new().published_in(&row.repo, tip);
+        let at = at.map_err(|error| tracing::debug!(%error, "cannot read the branches"));
+        Some(format!("its commit was in {} at the last fetch", at.ok()??))
     }
 
     /// The rows of a repository, with what is known without reading them.
@@ -695,6 +706,11 @@ impl Reading<'_> {
             });
         }
         self.judge(&mut row, self.lock_of(worktree));
+        if let (false, None, Some(tip)) = (row.main, branch, &worktree.head)
+            && let Some(why) = Self::once_published(&row, self.lock_of(worktree), tip)
+        {
+            row.kept_because = Some(why);
+        }
         // In the middle of a rebase the commit it is at says nothing of the work.
         if let Some(what) = under_way {
             row.delivered = None;
