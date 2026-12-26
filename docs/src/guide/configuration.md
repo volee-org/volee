@@ -309,6 +309,7 @@ three seconds is stopped, and volee says so.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `animations` | `true` | Cards that unfold, messages that travel, a border that pulses for you, a spinner on a working agent. They run only while something moves. `false`: a still screen. |
+| `birds_after` | `5` | Minutes without a key or the mouse before the [birds](birds.md) show by themselves: `1`, `5`, `10`, `30` or `"never"`. It wins over the choice made in the interface, which is kept in `tui.json`. |
 | `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `space u t`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
 
 ## agents

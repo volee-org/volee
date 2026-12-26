@@ -127,6 +127,11 @@ return {
   -- run only while something moves. false = a still screen, no frame clock.
   -- animations = true,
 
+  -- After how many minutes without a key or the mouse the birds show by
+  -- themselves: 1, 5, 10, 30 or "never". Set here, it wins over the choice made
+  -- in the interface.
+  -- birds_after = 5,
+
   -- The theme of the terminal interface (see `volee theme ls`). Set here, it
   -- wins over the one chosen with `space u t` in the interface.
   -- theme = "auto",
