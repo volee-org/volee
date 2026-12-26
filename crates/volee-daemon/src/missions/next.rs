@@ -56,21 +56,28 @@ pub(crate) fn is_launching(action: &Action, now: i64) -> bool {
 
 /// The value of `--effort` in the options of a launch.
 pub(crate) fn effort_of(launch: &LaunchRecord) -> Option<&str> {
-    let at = launch.options.iter().position(|word| word == "--effort")?;
+    option_of(launch, "--effort")
+}
+
+fn option_of<'a>(launch: &'a LaunchRecord, option: &str) -> Option<&'a str> {
+    let at = launch.options.iter().position(|word| word == option)?;
     launch.options.get(at + 1).map(String::as_str)
 }
 
-/// What the action names that the agent does not have. What volee does not
-/// know of the agent never replaces it.
+/// What the action names that the agent does not have, as far as volee knows:
+/// one whose model or effort is not known is not taken for the one named.
 fn other(action: &Action, launch: &LaunchRecord, agent: &UiAgent) -> Option<String> {
     let named = |word: &Option<String>| word.clone().filter(|word| word != "default");
+    // Not read yet right after its launch, which named it.
+    let has = agent.model.clone();
+    let has = has.or_else(|| option_of(launch, "--model").map(model_label));
+    let has = has.map(|has| has.to_lowercase());
     let model = named(&action.model).filter(|model| {
         let wanted = model_label(model).to_lowercase();
-        let has = agent.model.as_deref().map(str::to_lowercase);
-        has.is_some_and(|has| has != wanted && has.split(' ').next() != Some(wanted.as_str()))
+        !has.as_deref()
+            .is_some_and(|has| has == wanted || has.split(' ').next() == Some(wanted.as_str()))
     });
-    let effort =
-        named(&action.effort).filter(|e| effort_of(launch).is_some_and(|has| has != e.as_str()));
+    let effort = named(&action.effort).filter(|e| effort_of(launch) != Some(e.as_str()));
     match (model, effort) {
         (Some(model), _) => Some(format!("it names the model {model}")),
         (None, Some(effort)) => Some(format!("it names the effort {effort}")),
@@ -476,11 +483,19 @@ mod tests {
             let found = who(&rests, &m, &other, &crew, false);
             assert!(matches!(found, Who::New(_)), "{other:?} {found:?}");
         }
-        // What volee does not know of the agent never replaces it.
+        // What volee does not know of the agent is not what the action names.
         let mut unknown = rests.clone();
         unknown.agents[0].model = None;
         let haiku = named(Some("haiku"), None);
-        assert_eq!(who(&unknown, &m, &haiku, &crew, false), free);
+        let found = who(&unknown, &m, &haiku, &crew, false);
+        assert!(matches!(found, Who::New(_)), "{found:?}");
+        assert_eq!(who(&unknown, &m, &named(None, None), &crew, false), free);
+        let mut launched = launch("api", false);
+        let options = ["--model", "haiku"].map(str::to_owned);
+        launched.options.extend(options);
+        let crew = [launched];
+        let found = who(&unknown, &m, &haiku, &crew, false);
+        assert_eq!(found, Who::Free(&crew[0]));
     }
 
     #[test]

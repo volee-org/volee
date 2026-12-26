@@ -44,8 +44,8 @@ worker for it, and their branches met at the merge.
    with is seen. When that does not come, it is still `next`, says why, and the lead is
    told: volee hands nothing over twice by itself, since the agent may have it.
    Somebody starts it again.
-5. **The same agent goes on**, unless the action names another model or effort than
-   its own, or cannot wait. A choice volee made from the words of a request never
+5. **The same agent goes on**, unless the action names a model or an effort that volee
+   does not know to be its own, or cannot wait. A choice volee made from the words of a request never
    replaces an agent. The model never changes inside a session. A new agent gets the
    previous result in its task, and the previous one, when it rests with everything
    delivered, is released first, so that the new one works in the worktree of the
@@ -77,23 +77,17 @@ unless `repos.<name>.versions = false`.
 - **Nothing holds the release back** when nothing asked waits, nothing is in progress,
   the branch of the mission has something, everything there is committed, and the last
   tests did not fail. What was proposed holds nothing back.
-- **Ready** means that and more: volee saw all the tests pass on what is there. Only one
-  thing changes what it knows of them: a command that runs the whole suite, from a closed
-  list of commands and options, that ended in the foreground, at the root of the
-  worktree of the mission, or of another one that holds the very same commit. A part of
-  the suite that fails is a failure, and one that passes says nothing. Any other form (a
-  pipe, a variable, a script of the project) says nothing either. A failure holds the
-  release back until the files change or the whole suite passes; volee names the command.
-- When the tests are not known, the release may still start, once whoever starts it
-  read that (`--untested`, or the confirmation of the window).
+- **Ready** means that and more: volee saw all the tests pass on that very commit. Only a
+  command that runs the whole suite, from a closed list, ended in the foreground at the
+  root of a worktree, says so. A part that fails is a failure; a part that passes, or any
+  other form, says nothing. A failure holds until the files change or the whole suite
+  passes. When the tests are not known, the release starts once whoever starts it read
+  that (`--untested`, or the confirmation of the window).
 - **A version is said to be released only when its release started here, and its tag came
-  after.** Once that tag is on `origin` (or here, with no `origin`), its list is closed,
-  and volee says that the mission can be closed. It closes nothing itself
-  ([0028](0028-closing-a-mission-tidies.md)). A release that stopped after its tag starts
-  again.
-- **volee does not say whose any other tag is**, made by hand, elsewhere or from a squash:
-  "v1.2.1 is out, and this mission did not release it here: close it, or take 1.2.2". The
-  list stays open, and only the release of that number does not start.
+  after**, on `origin` when there is one. Then its list is closed, and volee says that the
+  mission can be closed. It closes nothing itself
+  ([0028](0028-closing-a-mission-tidies.md)). volee does not say whose any other tag of
+  that number is: the list stays open, and the release waits for another number.
 
 ### Who may do what
 
@@ -110,56 +104,40 @@ unless `repos.<name>.versions = false`.
 - What one agent reads of the others (the next action, what was done before it, the
   list of a release, the report to its lead) is quoted, each goal and each result with
   who wrote it, apart from what volee says. The text says that none of it is the person's yes.
-- An agent ended on purpose, by the person or by its lead, or whose mission is being closed, gets no action and no
-  reminder, as it gets no report ([0030](0030-reports-to-the-parent.md)), from the
-  moment it is asked to end: the action still waits, and its answer says who stopped
-  the agent. A new agent does it, or whoever ended the first one, or the person, opens
-  it again.
-- Nothing new goes in a mission while it is being closed: what is asked then is
-  refused, with why. A close whose program is gone is over at once, and an agent it
-  was to stop, which still runs 15 seconds later, is not said to be ended.
+- An agent ended on purpose, or whose mission is being closed, gets no action and no
+  reminder, as it gets no report ([0030](0030-reports-to-the-parent.md)). A new agent
+  does what waits, or whoever ended the first one, or the person, opens it again.
+- Nothing new goes in a mission while it is being closed. A close whose program is gone
+  is over.
 - Closing a mission names what was asked, or chosen, and has no result, and waits for
   one word about all of it (`--undone`, or Enter in the window). volee does not say what
-  became of that work. The close is refused, before anything is stopped, when it does not
-  name one of them, or when an agent is there, or on its way, that whoever closes did not
-  see: close it again. Setting a work aside leaves its mission open when something chosen
-  still waits.
-- An agent is started only in a mission that is open: a name with no mission is
-  refused, whoever asks, with the missions that are open there. A name that an agent
-  still bears from an earlier mission is not free either. The mission a worker opens
-  takes the name of its repository too (`api-fix`) when another repository has
-  something of that name, and volee says so.
+  became of that work. The close is refused, before anything is stopped, when an action
+  or an agent is there that whoever closes did not see: close it again.
+- An agent is started only in a mission that is open, and two open missions never have
+  the same name. The mission a worker opens takes the name of its repository too
+  (`api-fix`) when another repository has something of that name.
 - A lead links an agent into a mission, or out of one, only where it may start one.
-  The person links any ([0025](0025-roles-and-the-space-menu.md)), and only they
-  link one to a mission that is not there. A link counts only for the mission it
-  was made for: one that is older than the mission of that name says nothing.
+  The person links any ([0025](0025-roles-and-the-space-menu.md)). A link counts only
+  for the mission it was made for, not for a later one of that name.
 - A script with no terminal (cron, launchd) may open a mission, and then adds nothing
   to it: volee cannot tell it from an agent
   ([0059](0059-in-doubt-it-is-not-the-person.md)). Earlier it could add a worker.
-- Whoever asked for something in a mission nobody coordinates launches its first agent,
-  and only that one: when the client of the first one died, the next `volee fix` launches
-  it, two minutes later. Nothing else starts an agent in a mission, coordinated or not, by
-  its record either.
+- Whoever asks for something with `volee fix` launches the first agent of a mission
+  nobody coordinates, and only that one.
 - The agent placed in the worktree of the mission may bring the published base
-  (`origin/<base>`) into its branch, on this machine, with `git merge` and never by a
-  rebase, which would copy the commits of the base there. Pushing, publishing, merging towards the base and deleting
-  a branch need the person's own yes: a coordinator does it on that yes, a worker only
-  for the release action it was given.
-- Once the release started, nothing else starts in that version, and a launch never
-  starts a release: `volee mission start` does, which looks at what still waits.
+  (`origin/<base>`) into its branch, with `git merge`, never by a rebase, which would copy
+  its commits there. Pushing, publishing, merging towards the base and deleting a branch
+  need the person's own yes: a coordinator does it on that yes, a worker only for the
+  release action it was given.
 - **A branch is finished work, to read and to merge, once nothing asked waits or is in
   progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
   The branch of a version is there to read, and only its release merges it.
 - `volee fix` writes to an agent, so it is refused to whoever volee cannot tell, with
   what to do, as in [0051](0051-writing-to-an-agent.md).
-- Two open missions never have the same name: the second one is refused.
-- **A request sent twice is done once.** It has a key, as a letter of
-  [0051](0051-writing-to-an-agent.md): the one of a launch is its id. When the daemon
-  stops before it answers, the client starts it again and sends the same request once
-  more. The same words typed twice are two requests.
-- A launch is written whole, the agent with its action. What a daemon that stopped
-  halfway leaves, a mission with no agent and an untouched branch, holds no name: the
-  next launch takes its place, and volee clears it after two minutes.
+- **A request sent twice is done once**: it has a key, and a client that had no answer
+  sends it again. The same words typed twice are two requests. An action whose agent is
+  being launched is not started again before two minutes: then that launch is taken for
+  dead, and what it left goes.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client
@@ -177,10 +155,9 @@ does not change. The `session_id` of such a record is its own id, which no sessi
 has: an earlier volee, which looks for the agent of a record by name when it has no
 session, does not take the agent of the same name for a coordinator.
 
-An earlier volee opens the database and shows these missions. It keeps their agents,
-branches and worktrees. It does not know their actions, and a record it writes again
-loses them: so does the record of a mission when it makes a branch in one more
-repository, or notes a session. What was in the list is still in the Journal.
+An earlier volee opens the database, shows these missions and keeps their agents,
+branches and worktrees. A record it writes again loses its actions, which are still in
+the Journal.
 
 ## Consequences
 
