@@ -521,7 +521,9 @@ impl App {
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
+        let missions = self.missions_zoomed();
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.follow_missions(missions);
         self.connection = Connection::Online;
         self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.

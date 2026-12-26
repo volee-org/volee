@@ -137,13 +137,15 @@ fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAg
     }
 }
 
-/// Whether a worker has something left to deliver.
-fn on_mission(seat: &Seat, agent: &UiAgent) -> OnMission {
+/// Whether a worker has something left to deliver. Only one that somebody
+/// coordinates can be ended once it has not (ADR 0050): the branch of a mission
+/// is in no base yet.
+fn on_mission(seat: &Seat, agent: &UiAgent, coordinated: bool) -> OnMission {
     let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
     let delivered = agent
         .changes
         .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
-    match (rests && delivered, seat.own) {
+    match (coordinated && rests && delivered, seat.own) {
         (true, _) => OnMission::Delivered,
         (false, true) => OnMission::Beside,
         (false, false) => OnMission::Shared,
@@ -190,7 +192,11 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
                 agent.branch = Some(seat.branch.clone());
                 agent.base = Some(seat.branch.clone());
             }
-            agent.on_mission = record.seat.as_ref().map(|seat| on_mission(seat, agent));
+            agent.on_mission = record.seat.as_ref().map(|seat| {
+                let mission = record.mission.as_deref();
+                let mission = mission.and_then(|m| crate::missions::record_of(records, m));
+                on_mission(seat, agent, mission.is_none_or(|m| !m.no_session))
+            });
             agent.parent = None;
         }
     }
@@ -423,5 +429,34 @@ mod tests {
         let mut agents = vec![agent("a", "cart", "/work")];
         link(&[record(Place::Worker, "cart", Some("gone"))], &mut agents);
         assert_eq!(agents[0].place, Place::Own);
+    }
+
+    #[test]
+    fn only_a_coordinated_worker_is_said_to_be_done_with_its_mission() {
+        for (no_session, said) in [(true, OnMission::Shared), (false, OnMission::Delivered)] {
+            let mut agents = vec![agent("w", "cart", "/work/.claude/worktrees/cart")];
+            agents[0].state = Some(AgentState::Idle);
+            agents[0].changes = Some(volee_proto::ui::Changes {
+                ahead: 1,
+                ..Default::default()
+            });
+            let records = [
+                LaunchRecord {
+                    mission: Some("cart".to_owned()),
+                    no_session,
+                    ..record(Place::Mission, "mission", None)
+                },
+                LaunchRecord {
+                    mission: Some("cart".to_owned()),
+                    seat: Some(Seat {
+                        branch: "mission/cart".to_owned(),
+                        ..Seat::default()
+                    }),
+                    ..record(Place::Worker, "cart", Some("w"))
+                },
+            ];
+            link(&records, &mut agents);
+            assert_eq!(agents[0].on_mission, Some(said), "{no_session}");
+        }
     }
 }

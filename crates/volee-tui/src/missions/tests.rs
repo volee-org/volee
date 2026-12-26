@@ -124,7 +124,7 @@ fn a_result_is_to_read_until_it_is_read_and_again_for_the_next_one() {
     let mut app = app("login-times");
     let status = |app: &App| app.status(app.agent("login-times").expect("listed"));
     assert_eq!(status(&app), Status::Result);
-    app.result_is_read("login-times");
+    app.result_is_read("login-times", 1);
     assert_eq!(status(&app), Status::Idle);
     let mut later = missions();
     later.missions[1].actions[1] = {
@@ -604,4 +604,255 @@ fn what_was_said_of_a_mission_goes_with_the_selection() {
     app.selected = Some("checkout-slow".to_owned());
     press(&mut app, "+");
     assert_eq!(app.note, None);
+}
+
+#[test]
+fn a_result_cut_at_its_first_line_says_so() {
+    let mut app = zoomed("login-times");
+    change(&mut app, |m| {
+        m.missions[1].actions[0].result =
+            Some("The totals are right.\nExcept with a discount: 3 of 10 are wrong.".to_owned());
+    });
+    let shown = screen(&mut app, 190, 50);
+    let line = shown
+        .lines()
+        .find(|l| l.contains("The totals are right.") && l.contains("┃"));
+    assert!(
+        line.expect("its first line").contains("… (o)"),
+        "nothing says there is more"
+    );
+}
+
+#[test]
+fn reading_an_old_result_leaves_the_new_one_to_read() {
+    let mut app = zoomed("checkout-slow");
+    change(&mut app, |m| {
+        for (at, action) in m.missions[0].actions.iter_mut().enumerate().take(2) {
+            action.state = volee_proto::work::Step::Done;
+            action.result = Some(format!("result {}", at + 1));
+            action.done_at = Some(NOW - 1000 + i64::try_from(at).unwrap());
+        }
+    });
+    let unread = |app: &App| {
+        app.result_to_read(app.card("checkout-slow").unwrap())
+            .map(|a| a.id)
+    };
+    assert_eq!(unread(&app), Some(2));
+    app.open_result("checkout-slow", 1);
+    assert_eq!(unread(&app), Some(2), "only the first was opened");
+}
+
+#[test]
+fn what_no_digit_starts_is_still_said() {
+    let mut app = app("login-times");
+    change(&mut app, |m| {
+        let one = m.missions[1].actions[1].clone();
+        for id in 20..32 {
+            let mut more = one.clone();
+            (more.id, more.goal) = (id, format!("proposal number {id}"));
+            m.missions[1].actions.push(more);
+        }
+    });
+    key(&mut app, KeyCode::Char('o'));
+    let shown = screen(&mut app, 190, 50);
+    assert!(
+        shown.contains("proposal number 31") || shown.contains("more"),
+        "left out in silence"
+    );
+}
+
+#[test]
+fn a_mission_whose_work_is_not_in_main_is_not_delivered() {
+    for (width, height) in SIZES {
+        let mut app = zoomed("checkout-slow");
+        change(&mut app, |m| {
+            let agent = m
+                .agents
+                .iter_mut()
+                .find(|a| a.session_id == "checkout-slow")
+                .unwrap();
+            agent.on_mission = Some(volee_proto::ui::OnMission::Delivered);
+        });
+        let shown = screen(&mut app, width, height);
+        assert!(!shown.contains("delivered"), "{width}");
+    }
+}
+
+#[test]
+fn a_model_can_be_chosen_when_that_of_the_agent_is_not_known() {
+    let mut app = app("login-times");
+    change(&mut app, |m| {
+        let agent = m
+            .agents
+            .iter_mut()
+            .find(|a| a.session_id == "login-times")
+            .unwrap();
+        agent.model = None;
+    });
+    key(&mut app, KeyCode::Char('o'));
+    press(&mut app, "e");
+    key(&mut app, KeyCode::Right);
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("‹ haiku ›"), "the arrow did nothing");
+}
+
+#[test]
+fn two_keys_start_an_action_once() {
+    let mut app = zoomed("login-times");
+    press(&mut app, "j");
+    let first = key(&mut app, KeyCode::Char('s'));
+    let second = key(&mut app, KeyCode::Char('s'));
+    assert!(first.is_some() && second.is_none(), "asked twice");
+}
+
+#[test]
+fn the_zoom_stays_on_the_mission_when_another_agent_goes_on() {
+    let mut app = zoomed("login-times");
+    assert!(app.sheet().is_some());
+    change(&mut app, |m| {
+        let at = m
+            .agents
+            .iter()
+            .position(|a| a.session_id == "login-times")
+            .unwrap();
+        let mut next = m.agents[at].clone();
+        m.agents[at].alive = false;
+        next.session_id = "login-times-2".to_owned();
+        next.name = Some("login-times-2".to_owned());
+        next.launch = Some("launch-2".to_owned());
+        m.agents.push(next);
+    });
+    assert!(app.sheet().is_some(), "the actions left the screen");
+}
+
+#[test]
+fn the_band_counts_the_missions_listed() {
+    let mut app = app("login-times");
+    let band = |app: &mut App| {
+        let shown = screen(app, 190, 50);
+        shown
+            .lines()
+            .find(|l| l.contains("missions "))
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
+    let before = band(&mut app);
+    change(&mut app, |m| {
+        m.agents
+            .iter_mut()
+            .find(|a| a.session_id == "login-times")
+            .unwrap()
+            .alive = false;
+    });
+    assert_eq!(app.section(Section::Missions).len(), 4);
+    assert_eq!(band(&mut app), before, "still listed, no longer counted");
+}
+
+#[test]
+fn who_does_it_never_changes_under_the_enter_of_an_ask() {
+    let mut app = zoomed("checkout-slow");
+    press(&mut app, "n");
+    press(&mut app, "Fix the names");
+    app.now += 2_000;
+    app.by_itself(|app| {
+        let mut m = missions();
+        m.agents
+            .iter_mut()
+            .find(|a| a.session_id == "checkout-slow")
+            .unwrap()
+            .alive = false;
+        app.take(m)
+    });
+    let after = screen(&mut app, 100, 30);
+    assert!(after.contains("new agent"), "{after}");
+    let sent = key(&mut app, KeyCode::Enter);
+    assert!(sent.is_none(), "read as the same agent, sent for a new one");
+}
+#[test]
+fn nothing_goes_while_a_request_is_on_its_way() {
+    let mut app = zoomed("login-times");
+    press(&mut app, "j");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('s')) else {
+        panic!("asked");
+    };
+    press(&mut app, "n");
+    press(&mut app, "Fix the names");
+    assert_eq!(key(&mut app, KeyCode::Enter), None, "one at a time");
+    assert!(matches!(&app.act.mode, Mode::Ask(ask) if ask.text == "Fix the names"));
+    app.act.mode = Mode::None;
+    let done = Answer {
+        ok: true,
+        message: "action 2 is started: login-times gets it now".to_owned(),
+        action: Some(volee_proto::work::ActionRef {
+            id: 2,
+            ..Default::default()
+        }),
+        ..Answer::default()
+    };
+    app.change_answered(&asked, done);
+    let said = |app: &mut App| screen(app, 190, 50).contains("gets it now");
+    key(&mut app, KeyCode::Null);
+    assert!(said(&mut app));
+    // Before the daemon sent the mission again.
+    let mut again = app.clone();
+    assert_eq!(key(&mut again, KeyCode::Char('s')), None, "it is started");
+    change(&mut app, |m| {
+        let action = &mut m.missions[1].actions[1];
+        action.state = volee_proto::work::Step::Doing;
+        action.started_by = Some(volee_proto::work::Asker::person());
+    });
+    key(&mut app, KeyCode::Null);
+    assert!(!said(&mut app), "its agent has it");
+}
+
+#[test]
+fn an_action_never_reads_default() {
+    let mut app = zoomed("checkout-slow");
+    change(&mut app, |m| {
+        let mut agents = m.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == "checkout-slow");
+        let agent = agent.expect("there");
+        (agent.model, agent.effort) = (None, None);
+    });
+    press(&mut app, "n");
+    press(&mut app, "Fix the names");
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("‹ as it is ›") && !shown.contains("default"),
+        "{shown}"
+    );
+    // Only the effort is chosen: the model volee takes is said, and sent.
+    key(&mut app, KeyCode::Tab);
+    key(&mut app, KeyCode::Tab);
+    key(&mut app, KeyCode::Right);
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("new agent · opus low"), "{shown}");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("asked");
+    };
+    let Change::Ask { model, effort, .. } = asked.what else {
+        panic!("{:?}", asked.what);
+    };
+    assert_eq!(
+        (model.as_deref(), effort.as_deref()),
+        (Some("opus"), Some("low"))
+    );
+}
+
+#[test]
+fn one_that_hands_its_work_over_says_where_it_is() {
+    let mut app = app("checkout-slow");
+    change(&mut app, |m| {
+        let mut agents = m.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == "checkout-slow");
+        let agent = agent.expect("there");
+        agent.branch = Some("mission/checkout-slow".to_owned());
+        agent.base.clone_from(&agent.branch);
+        agent.on_mission = Some(volee_proto::ui::OnMission::Delivered);
+        agent.changes = Some(volee_proto::ui::Changes::default());
+        agent.wrote = true;
+    });
+    let agent = app.agent("checkout-slow").expect("there");
+    assert_eq!(app.work_of(agent, 40), "in mission/checkout-slow");
 }

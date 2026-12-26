@@ -21,13 +21,13 @@ expression: shown
 │ repo     volee               │ ┃                                                                                                                     ┃│                                    │
 │ branch   mission/volee-0.25.1│ ┃                                                                                                                     ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
-│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ✓ to read 12 min    │ ┃             ╔═ release 0.25.1? ════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
-│ mission  volee-0.25.1        │ ┃             ║                                                                                              ║        ┃│                                    │
-│ role     mission             │ ┃             ║  Tests not known: no run seen.                                                               ║        ┃│                                    │
-│ changes  +84 −12 ↑2          │ ┃             ║                                                                                              ║        ┃│                                    │
-│ where    a terminal          │ ┃             ║  This freezes the list: a later fix opens the next version. The agent prepares the release,  ║        ┃│                                    │
-│                              │ ┃             ║  and asks you before it pushes.                                                              ║        ┃│                                    │
+│ ctx      38%                 │ ┃             ╔═ release 0.25.1? ════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ state    ✓ to read 12 min    │ ┃             ║                                                                                              ║        ┃│                                    │
+│ mission  volee-0.25.1        │ ┃             ║  Tests not known: no run seen.                                                               ║        ┃│                                    │
+│ role     mission             │ ┃             ║                                                                                              ║        ┃│                                    │
+│ changes  +84 −12 ↑2          │ ┃             ║  This freezes the list: a later fix opens the next version. The agent prepares the release,  ║        ┃│                                    │
+│ where    a terminal          │ ┃             ║  and asks you before it pushes.                                                              ║        ┃│                                    │
+│                              │ ┃             ║  same agent · opus medium                                                                    ║        ┃│                                    │
 │                              │ ┃             ║                                                                                              ║        ┃│                                    │
 │                              │ ┃             ║  y release   esc wait                                                                        ║        ┃│                                    │
 │                              │ ┃             ║                                                                                              ║        ┃│                                    │

@@ -520,10 +520,10 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }
     let leads = agents.iter().filter(|a| a.place == Place::Lead).count();
-    // One with several agents and no coordinator has no session of its own.
-    let shown = |a: &&UiAgent| a.alive || crate::missions::facts::is_node(a);
-    let listed = app.snapshot.agents.iter().filter(shown);
-    let missions = listed.filter(|a| app.is_mission(a)).count();
+    // Those the rail lists, whether their agents still run or not.
+    let missions = app.snapshot.agents.iter().filter(|a| app.listed(a));
+    let missions = missions.filter(|a| app.section_of(a) == Some(Section::Missions));
+    let missions = missions.count();
     let worker = |a: &&&UiAgent| a.place == Place::Worker && app.mission_shown(a).is_none();
     let workers = agents.iter().filter(worker).count();
     let subagents = agents

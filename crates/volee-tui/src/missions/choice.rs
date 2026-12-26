@@ -7,9 +7,19 @@ use volee_core::choice::{Choice, Tier};
 /// The efforts, the lightest first: `←` always costs less.
 pub(crate) const EFFORTS: [&str; 5] = ["low", "medium", "high", "max", "default"];
 
-/// The models to choose among, the lightest first, with the two the settings
-/// name; `default` is what Claude Code would take.
+/// The efforts of an action: volee always names one, so none is `default`.
+pub(crate) const NAMED_EFFORTS: [&str; 4] = ["low", "medium", "high", "max"];
+
+/// The models to choose among for a launch, the lightest first, with the two the
+/// settings name; `default` is what Claude Code would take.
 pub(crate) fn models(best: &str, light: &str) -> Vec<String> {
+    let mut models = named_models(best, light);
+    models.push("default".to_owned());
+    models
+}
+
+/// The same for an action, whose model volee always names.
+pub(crate) fn named_models(best: &str, light: &str) -> Vec<String> {
     let mut models: Vec<String> = ["haiku", "sonnet", "opus"].map(str::to_owned).into();
     if !light.is_empty() && !models.iter().any(|m| m == light) {
         models.insert(0, light.to_owned());
@@ -17,7 +27,6 @@ pub(crate) fn models(best: &str, light: &str) -> Vec<String> {
     if !best.is_empty() && !models.iter().any(|m| m == best) {
         models.push(best.to_owned());
     }
-    models.push("default".to_owned());
     models
 }
 
@@ -75,6 +84,12 @@ mod tests {
         ] {
             assert_eq!(name_from(words), name, "{words}");
         }
+    }
+
+    #[test]
+    fn nothing_is_left_to_default_for_an_action() {
+        assert_eq!(EFFORTS[..4], NAMED_EFFORTS);
+        assert_eq!(named_models("", ""), ["haiku", "sonnet", "opus"]);
     }
 
     #[test]

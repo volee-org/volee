@@ -9,11 +9,11 @@ expression: shown
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  +84 −12 ↑2                              volee → main  ┃
 ┃                                                                    ↓ 5 more  ┃
-┃    ✓ 1  A triple click copies the word                 asked by lead, 03:00  ┃
 ┃  ╔═ release 0.25.1? ══════════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  This freezes the list: a later fix opens the next version. The agent  ║  ┃
 ┃  ║  prepares the release, and asks you before it pushes.                  ║  ┃
+┃  ║  same agent · opus medium                                              ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  y release   esc wait                                                  ║  ┃
 ┃  ║                                                                        ║  ┃

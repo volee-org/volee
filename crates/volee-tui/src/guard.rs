@@ -133,7 +133,7 @@ impl App {
             | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
             Mode::Next(next) => self.next_about(next),
-            Mode::Ask(ask) => ask.mission.clone(),
+            Mode::Ask(ask) => self.ask_about(ask),
             Mode::Release(mission) => self.release_about(mission),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
             // The session under the cursor, whatever `on` says.

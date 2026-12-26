@@ -574,8 +574,11 @@ called a worker.
 | `○` | was asked. It starts by itself when the agent is free |
 | `?` | was proposed by an agent. It waits for you, or for the lead above |
 
+A result cut short ends with `…`, and `(o)` on the action under the cursor. The changes are those of
+the branch of the mission, and stay until it is merged, whichever agent goes on.
+
 `↑` `↓` choose one. `s` starts the one under the cursor, `o` opens its whole result, `n` asks for
-one more, `↵` views the agent. While an agent asks for a permission, `n` and `y` answer it first.
+one more, `↵` views the agent. One request goes at a time: a key pressed twice asks once. While an agent asks for a permission, `n` and `y` answer it first.
 
 ### The end of an action
 
@@ -591,7 +594,10 @@ c  Close the mission                  nothing was written, nothing is lost
 
 Up to three steps are always on screen: a long result is cut first, and `j` reads on.
 A digit starts the line it is on, as it reads, and only when it is on screen. The same agent goes on, unless your words
-call for another model; `e` changes the model and the effort of a line before you start it.
+call for another model; `e` changes the model and the effort of a line before you start it. The
+model and the effort of a new agent are always said, and are those it gets. `as it is` means that
+volee does not know what the agent there runs with: name one, and a new agent does the action.
+Nine steps have a digit; a line says how many more are proposed, and `+` shows them all.
 When the list changes under your fingers, the keys wait half a second. `w` writes to the agent,
 and `d`, `r`, `m` are there when it wrote something. `c` closes at once when the branch has no
 commit and no change and nothing would be left behind; otherwise it goes through
@@ -601,7 +607,7 @@ commit and no change and nothing would be left behind; otherwise it goes through
 
 A mission that prepares a version shows it: `volee 0.25.1`. Its zoom says who asked for each fix,
 and what it still waits for: `not ready: 1 in progress, 1 asked and not started`. Once it is
-ready, `1` offers the release and `y` starts it: the list is closed then, a later fix goes to
+ready, `1` offers the release, says who does it with which model, and `y` starts it: the list is closed then, a later fix goes to
 the next version, and the agent asks you before it pushes. `ready` is only for tests volee saw
 pass. When it saw no run since the last change, the zoom says `tests not known` and why, `1` still
 offers the release, and the window says it again before `y`. Tests that failed hold the release,

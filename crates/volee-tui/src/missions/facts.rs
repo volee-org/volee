@@ -21,7 +21,13 @@ fn stands_alone(card: &MissionCard) -> bool {
     card.no_session && card.closed_on.is_none()
 }
 
-fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
+/// Whether it works on a branch beside that of its mission, and hands its work
+/// over there: that branch is then what its own is compared with.
+fn on_its_own(agent: &UiAgent) -> bool {
+    agent.branch.is_some() && agent.branch == agent.base
+}
+
+pub(super) fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
     agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
 }
 
@@ -33,9 +39,11 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
         let team = snapshot.agents.iter().filter(|a| works_for(a, card));
         let started = |a: &Action| a.state == Step::Doing || a.on_its_way();
         let started = card.actions.iter().any(started);
-        // Its agent is starting: it is there in a moment.
+        // Its first agent is starting: it is there in a moment. When another one
+        // goes on, the mission stays where it was meanwhile.
+        let first = !card.actions.iter().any(|a| a.state == Step::Done);
         if match team.count() {
-            0 => card.actions.is_empty() || started,
+            0 => card.actions.is_empty() || started && first,
             1 => true,
             _ => false,
         } {
@@ -149,6 +157,13 @@ impl App {
         one.then_some(card)
     }
 
+    /// The line that is this mission now: another agent may have taken over, or
+    /// several work for it.
+    pub(crate) fn line_of(&self, mission: &str) -> Option<&UiAgent> {
+        let mut agents = self.snapshot.agents.iter();
+        agents.find(|a| self.mission_shown(a).is_some_and(|c| c.name == mission))
+    }
+
     /// Whether it was all of an open mission, wrote something, stopped, and has
     /// nobody that runs above it: the daemon judges the rest.
     pub(crate) fn left_whole(&self, agent: &UiAgent) -> bool {
@@ -194,7 +209,49 @@ impl App {
         if agent.branch.is_some() && self.branch_of(agent).is_none() {
             return String::new();
         }
-        crate::draw::changes_within(agent, width)
+        self.work_of(agent, width)
+    }
+
+    /// The same, wherever it is. In a mission nobody coordinates, nobody ends an
+    /// agent because it handed its work over, and its work is in no base yet:
+    /// the numbers of the mission are said where the mission is.
+    pub(crate) fn work_of(&self, agent: &UiAgent, width: u16) -> String {
+        let Some(card) = self.mission_of(agent) else {
+            return crate::draw::changes_within(agent, width);
+        };
+        if is_node(agent) || self.mission_shown(agent).is_some() && !on_its_own(agent) {
+            let line = agent;
+            return self.work_on(card).map_or_else(String::new, |agent| {
+                let on_mission = None;
+                let agent = UiAgent {
+                    on_mission,
+                    ..agent.clone()
+                };
+                let said = crate::draw::changes_within(&agent, width);
+                // A line above its agents says only what there is.
+                if is_node(line) && said == "no commit" {
+                    return String::new();
+                }
+                said
+            });
+        }
+        let clean = |c: volee_proto::ui::Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
+        match &agent.branch {
+            Some(branch)
+                if on_its_own(agent) && agent.wrote && agent.changes.is_some_and(clean) =>
+            {
+                format!("in {branch}")
+            }
+            _ => crate::draw::changes_within(agent, width),
+        }
+    }
+
+    /// The agent that works, or worked, right on the branch of the mission: its
+    /// numbers are those of the mission.
+    pub(crate) fn work_on(&self, card: &MissionCard) -> Option<&UiAgent> {
+        let on = |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some();
+        let team = self.snapshot.agents.iter().filter(on);
+        team.max_by_key(|a| (a.alive, a.since))
     }
 
     /// `2 done · 1 doing · 1 next` for the line of a mission.
@@ -216,11 +273,19 @@ impl App {
         newest_result(card).filter(|action| action.done_at.unwrap_or(0) > read)
     }
 
-    /// The person opened what came of the mission.
-    pub(crate) fn result_is_read(&mut self, mission: &str) {
-        let card = self.snapshot.missions.iter().find(|c| c.name == mission);
-        let done = card.and_then(|c| Some((key(c).to_owned(), newest_result(c)?.done_at?)));
-        self.kept.read.extend(done);
+    /// The person opened what came of an action. A newer one stays to read, and
+    /// an older one opened again changes nothing. Whether it was the newest.
+    pub(crate) fn result_is_read(&mut self, mission: &str, id: u32) -> bool {
+        let cards = &self.snapshot.missions;
+        let Some(card) = cards.iter().find(|c| c.name == mission) else {
+            return false;
+        };
+        let done = card.actions.iter().find(|a| a.id == id);
+        if let Some(at) = done.and_then(|a| a.done_at) {
+            let read = self.kept.read.entry(key(card).to_owned()).or_insert(at);
+            *read = at.max(*read);
+        }
+        newest_result(card).is_none_or(|a| a.id == id)
     }
 
     /// Whether what came of its mission is to read on the line of this agent.
@@ -252,7 +317,7 @@ impl App {
     pub(crate) fn left_to_read(&self, agent: &UiAgent) -> String {
         let card = self.mission_of(agent).filter(|_| !agent.finished);
         let result = card.and_then(|card| self.result_to_read(card));
-        result.map_or_else(|| crate::draw::changes(agent), |a| a.goal.clone())
+        result.map_or_else(|| self.work_of(agent, u16::MAX), |a| a.goal.clone())
     }
 
     /// What the agents of a mission do, for the line above them: it has no

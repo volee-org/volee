@@ -6,11 +6,11 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr as _;
 use volee_proto::ui::{MissionCard, Place, UiAgent};
-use volee_proto::work::{Action, Asker, Origin, Step, VersionCard};
+use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 
 use super::facts::{is_node, title_of};
+use crate::act::Mode;
 use crate::act::draw::{honest, wrapped};
-use crate::act::{Call, Mode};
 use crate::app::{App, Effect, View};
 use crate::can::Do;
 use crate::draw::{age, fit, put};
@@ -320,21 +320,14 @@ impl App {
         let card = self.card(mission)?;
         let action = card.actions.iter().find(|a| a.id == id)?;
         let (model, effort) = self.doer_of(card, action, chosen).named();
-        self.act.busy = Some("starting the action…");
-        Some(Effect::Call(Call::Act(Box::new(
-            volee_proto::work::ActParams {
-                mission: mission.to_owned(),
-                what: volee_proto::work::Change::Start {
-                    id,
-                    model,
-                    effort,
-                    now: false,
-                    untested: false,
-                },
-                by: None,
-                key: String::new(),
-            },
-        ))))
+        let what = Change::Start {
+            id,
+            model,
+            effort,
+            now: false,
+            untested: false,
+        };
+        self.act_on(mission, what, "starting the action…")
     }
 
     pub(crate) fn card(&self, mission: &str) -> Option<&MissionCard> {
@@ -385,7 +378,8 @@ impl App {
             }
         }
         let worker = self.hand_of(card).filter(|_| is_node(agent));
-        let of = worker.unwrap_or(agent);
+        // Another one beside it only hands its work over there.
+        let of = self.work_on(card).or(worker).unwrap_or(agent);
         let tree = card.trees.first();
         let branch = tree.filter(|tree| tree.shown).map(|tree| {
             let changes = self.changes_of(of, 26);
@@ -511,7 +505,9 @@ impl App {
             && action.origin == Origin::Proposed
         {
             let by = by.spoken();
-            let waits = if action.state == Step::Next && action.agent.is_none() {
+            // Another one is in progress: said only while it is what it waits for.
+            let busy = listed(card).any(|a| a.state == Step::Doing);
+            let waits = if action.state == Step::Next && action.missed.is_none() && busy {
                 ", once its agent is free"
             } else {
                 ""
@@ -525,16 +521,24 @@ impl App {
             Step::Done => {
                 // Its beginning, on two lines at most: `o` has the rest.
                 let result = action.result.as_deref().unwrap_or("no result");
-                let result = honest(result.trim().lines().next().unwrap_or_default());
+                let mut said = result.lines().filter(|line| !line.trim().is_empty());
+                let result = honest(said.next().unwrap_or_default().trim());
                 let mut words = Vec::new();
                 wrapped(&mut words, &result, under, fg(theme::TEXT));
-                let more = words.len() > 2;
+                let more = words.len() > 2 || said.next().is_some();
                 words.truncate(2);
+                let end = words.len().saturating_sub(1);
+                // The key is that of the action under the cursor.
+                let sign = if here { " … (o)" } else { " …" };
                 for (at, (text, style)) in words.into_iter().enumerate() {
                     // A row of its own: the mark of a wrapped line would be written out.
                     let text = text.trim_end_matches(crate::select::map::SPACE);
-                    let cut = if at == 1 && more { " …" } else { "" };
-                    say(&format!("{text}{cut}"), style);
+                    if at == end && more {
+                        let text = fit(text, under.saturating_sub(sign.width()));
+                        say(&format!("{}{sign}", text.trim_end()), style);
+                    } else {
+                        say(text, style);
+                    }
                 }
             }
             Step::Doing if action.silent_at.is_some() => {

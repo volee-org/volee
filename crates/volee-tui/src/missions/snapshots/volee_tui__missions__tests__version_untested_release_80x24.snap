@@ -8,13 +8,13 @@ expression: shown
 ┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
 ┃  mission/volee-0.25.1  +84 −12 ↑2                              volee → main  ┃
-┃                                                                    ↓ 5 more  ┃
 ┃  ╔═ release 0.25.1? ══════════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  Tests not known: no run seen.                                         ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  This freezes the list: a later fix opens the next version. The agent  ║  ┃
 ┃  ║  prepares the release, and asks you before it pushes.                  ║  ┃
+┃  ║  same agent · opus medium                                              ║  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  y release   esc wait                                                  ║  ┃
 ┗━ ║                                                                        ║━━┛

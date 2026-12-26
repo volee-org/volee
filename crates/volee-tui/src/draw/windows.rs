@@ -12,7 +12,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role_in, since};
+use super::{Frame, age, boxed, panel, percent, place_of, put, rail, role_in, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -568,7 +568,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             "base",
             crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
         ),
-        ("changes", changes(agent)),
+        ("changes", app.work_of(agent, u16::MAX)),
         (
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),

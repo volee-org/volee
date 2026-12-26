@@ -215,6 +215,31 @@ impl App {
             .collect()
     }
 
+    /// The missions zoomed on, and the line each one is.
+    pub(crate) fn missions_zoomed(&self) -> Vec<(String, String)> {
+        let on = self.zoom.on.iter().filter_map(|id| {
+            let card = self.mission_shown(self.agent(id)?)?;
+            Some((card.name.clone(), id.clone()))
+        });
+        on.collect()
+    }
+
+    /// Stays on them when another agent went on with one: its line is now that
+    /// agent's, or one above both.
+    pub(crate) fn follow_missions(&mut self, missions: Vec<(String, String)>) {
+        for (mission, was) in missions {
+            let Some(now) = self.line_of(&mission).map(|a| a.session_id.clone()) else {
+                continue;
+            };
+            for id in self.zoom.on.iter_mut().filter(|id| **id == was) {
+                id.clone_from(&now);
+            }
+            if self.selected.as_ref() == Some(&was) {
+                self.selected = Some(now);
+            }
+        }
+    }
+
     /// Leaves a zoom that has not the selection any more.
     pub(crate) fn settle_zoom(&mut self) {
         while let Some(on) = self.zoom.on.last() {

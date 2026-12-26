@@ -64,12 +64,13 @@ pub(crate) type Named = (String, String);
 
 impl App {
     /// The agent that goes on with a mission: the one at work, else the one that
-    /// did the last action. None once it ended.
+    /// did the last action, else any that is there. None once it ended.
     pub(crate) fn hand_of(&self, card: &MissionCard) -> Option<&UiAgent> {
+        let there = |a: &UiAgent| a.alive && a.ended.is_none();
         let launch = |agent: &Option<String>| {
             let launch = agent.as_ref()?;
             let mut all = self.snapshot.agents.iter();
-            all.find(|a| a.launch.as_ref() == Some(launch) && a.alive)
+            all.find(|a| a.launch.as_ref() == Some(launch) && there(a))
         };
         let done = || {
             let done = card.actions.iter().filter(|a| a.state == Step::Done);
@@ -79,12 +80,23 @@ impl App {
         doing
             .and_then(|a| launch(&a.agent))
             .or_else(|| done().and_then(|a| launch(&a.agent)))
+            .or_else(|| {
+                let mut all = self.snapshot.agents.iter();
+                all.find(|a| there(a) && card.no_session && super::facts::works_for(a, card))
+            })
     }
 
     /// Who would do what `words` ask in this mission: with `named`, what the
     /// person chose or the action names. Another agent is proposed only when the
     /// words were recognised: in doubt, the one there goes on.
-    pub(crate) fn doer(&self, card: &MissionCard, words: &str, named: Option<&Named>) -> Doer {
+    /// `by_hand`: the person named them on this screen.
+    pub(crate) fn doer(
+        &self,
+        card: &MissionCard,
+        words: &str,
+        named: Option<&Named>,
+        by_hand: bool,
+    ) -> Doer {
         let hand = self.hand_of(card);
         let known = |name: &str| Some(name.to_owned()).filter(|n| !n.is_empty() && n != "default");
         let own = hand.map(|agent| Doer {
@@ -93,6 +105,10 @@ impl App {
             effort: agent.effort.clone(),
             why: None,
         });
+        let choice = choose(words);
+        let (best, light) = &self.launching.models;
+        let model = Some(choice::model(&choice, best, light).to_owned());
+        let effort = Some(choice.effort.to_owned());
         let other_model = |model: Option<&String>| {
             let own = own.as_ref().and_then(|own| own.model.as_ref());
             matches!((own, model), (Some(own), Some(model)) if *own != family(model))
@@ -101,23 +117,28 @@ impl App {
             let own = own.as_ref().and_then(|own| own.effort.as_ref());
             matches!((own, effort), (Some(own), Some(effort)) if own != effort)
         };
-        if let Some((model, effort)) = named {
-            let (model, effort) = (known(model), known(effort));
-            let new = own.is_none() || other_model(model.as_ref()) || other_effort(effort.as_ref());
+        if let Some((named_model, named_effort)) = named {
+            let (named_model, named_effort) = (known(named_model), known(named_effort));
+            // What the person names is never what they were not told it is.
+            let unknown = |own: Option<&Option<String>>, named: &Option<String>| {
+                by_hand && named.is_some() && own.is_some_and(Option::is_none)
+            };
+            let new = own.is_none()
+                || other_model(named_model.as_ref())
+                || other_effort(named_effort.as_ref())
+                || unknown(own.as_ref().map(|own| &own.model), &named_model)
+                || unknown(own.as_ref().map(|own| &own.effort), &named_effort);
             return match own {
                 Some(own) if !new => own,
+                // What is not named is what volee chooses, and it is said.
                 _ => Doer {
-                    new,
-                    model,
-                    effort,
+                    new: true,
+                    model: named_model.or(model),
+                    effort: named_effort.or(effort),
                     why: None,
                 },
             };
         }
-        let choice = choose(words);
-        let (best, light) = &self.launching.models;
-        let model = Some(choice::model(&choice, best, light).to_owned());
-        let effort = Some(choice.effort.to_owned());
         let deeper = choice.effort == "max" && other_effort(effort.as_ref());
         match own {
             Some(own) if !choice.recognised || !(other_model(model.as_ref()) || deeper) => own,
@@ -142,7 +163,19 @@ impl App {
             (or(&action.model), or(&action.effort))
         });
         let words = action.words.as_deref().unwrap_or(&action.goal);
-        self.doer(card, words, chosen.or(named.as_ref()))
+        self.doer(card, words, chosen.or(named.as_ref()), chosen.is_some())
+    }
+
+    /// Who does the release of a version: the agent there, whatever the words of
+    /// the release would choose, else the one volee chooses for it.
+    pub(crate) fn releaser(&self, card: &MissionCard, release: &Action) -> Doer {
+        let there = self.hand_of(card).map(|agent| Doer {
+            new: false,
+            model: agent.model.as_deref().map(family),
+            effort: agent.effort.clone(),
+            why: None,
+        });
+        there.unwrap_or_else(|| self.doer(card, &release.goal, None, false))
     }
 
     /// What the agent of an action that started runs on.

@@ -355,6 +355,10 @@ pub struct Act {
     pub(crate) at_once: Option<String>,
     /// The mission the last word is about, and that word.
     pub(crate) said_of: Option<(String, String)>,
+    /// The action it is about.
+    pub(crate) said_at: Option<u32>,
+    /// A change to a mission was asked, and its answer did not come yet.
+    pub(crate) asking: bool,
     /// Its agent moved since it was read.
     pub(crate) work_moved: bool,
     /// When it was last read again for that.

@@ -7,7 +7,7 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
-use super::{Frame, boxed, changes, color, percent, place_named, place_of, put, role_in, since};
+use super::{Frame, boxed, color, percent, place_named, place_of, put, role_in, since};
 use crate::act;
 use crate::app::{App, Status};
 use crate::can::Do;
@@ -151,7 +151,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 lines.push((
                     format!(
                         "{} in {} files · {} commits{pr}",
-                        changes(agent),
+                        app.work_of(agent, u16::MAX),
                         found.files,
                         found.ahead
                     ),
@@ -171,8 +171,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             if let Some(action) = action {
                 lines.push((format!("✓ {}", action.goal), theme::GREEN.into()));
                 let said = action.result.as_deref().unwrap_or_default().lines();
-                let said = said.filter(|line| !line.trim().is_empty()).take(3);
-                lines.extend(said.map(|line| (line.to_owned(), theme::TEXT.into())));
+                let mut said = said.filter(|line| !line.trim().is_empty());
+                let first = said.by_ref().take(3);
+                lines.extend(first.map(|line| (line.to_owned(), theme::TEXT.into())));
+                if said.next().is_some() {
+                    lines.push((MORE.to_owned(), theme::DIM.into()));
+                }
             }
         }
         Status::Idle | Status::Merged if crate::missions::facts::is_node(agent) => {
@@ -180,7 +184,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
         }
         Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
-                lines.push((changes(agent), theme::GREEN.into()));
+                lines.push((app.work_of(agent, u16::MAX), theme::GREEN.into()));
             }
             lines.push((
                 "Waits for its next instruction.".to_owned(),
@@ -203,6 +207,9 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
     }
     lines
 }
+
+/// Said under what is cut.
+const MORE: &str = "… (o opens the whole of it)";
 
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
@@ -424,7 +431,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         .map(|held| held.id.clone());
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
-        lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM.into()));
+        lines.push((MORE.to_owned(), theme::DIM.into()));
     }
     for (index, (line, line_color)) in lines.iter().enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(0);

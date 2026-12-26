@@ -5,9 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_proto::ui::MissionCard;
-use volee_proto::work::{ActParams, Action, Change, Step};
+use volee_proto::work::{ActParams, Action, Asker, Change, Step};
 
-use super::choice::{EFFORTS, models};
+use super::choice::{NAMED_EFFORTS, named_models};
 use super::doer::{Doer, Named, is_offered};
 use super::facts::title_of;
 use crate::act::draw::{Line, blank, small, text_width, typed_box, wrapped};
@@ -55,20 +55,32 @@ impl Next {
     }
 }
 
-/// The one after `now` in `all`, or before.
+/// What a field says of a model or an effort nobody knows: that of the agent
+/// there, which goes on with it.
+const UNKNOWN: &str = "as it is";
+
+/// The one after `now` in `all`, or before; from what is not in the list, its
+/// first or its last.
 fn turned(all: &[String], now: &str, right: bool) -> String {
-    let at = all.iter().position(|one| one == now).unwrap_or(0);
-    let step = if right { 1 } else { all.len() - 1 };
-    all.get((at + step) % all.len().max(1))
-        .cloned()
-        .unwrap_or_default()
+    let at = match (all.iter().position(|one| one == now), right) {
+        (Some(at), true) => at + 1,
+        (Some(at), false) => at + all.len() - 1,
+        (None, true) => 0,
+        (None, false) => all.len() - 1,
+    };
+    all.get(at % all.len().max(1)).cloned().unwrap_or_default()
 }
 
-/// The actions of `card` a digit starts, in their order.
-fn offers(card: &MissionCard) -> Vec<&Action> {
+/// All that is proposed in `card` and can start, in its order.
+fn proposed(card: &MissionCard) -> impl Iterator<Item = &Action> {
     let frozen = card.version.as_ref().is_some_and(|v| v.frozen);
-    let offered = card.actions.iter().filter(|a| !frozen && is_offered(a));
-    offered.take(OFFERS).collect()
+    let offered = card.actions.iter();
+    offered.filter(move |a| !frozen && is_offered(a))
+}
+
+/// The actions of `card` a digit starts.
+fn offers(card: &MissionCard) -> Vec<&Action> {
+    proposed(card).take(OFFERS).collect()
 }
 
 impl App {
@@ -116,8 +128,8 @@ impl App {
         };
         let finished = self.agent(&session).map(|a| self.own_status(a)) == Some(Status::Finished);
         self.close();
-        self.result_is_read(mission);
-        if finished {
+        let newest = self.result_is_read(mission, id);
+        if finished && newest {
             self.mark_read(&session);
         }
         self.act.mode = Mode::Next(Next {
@@ -209,9 +221,9 @@ impl App {
             self.say(format!("Line {c} is not on screen: j goes down to it."));
             return None;
         }
-        let effect = self.start_action(&next.mission, *id, next.chosen(*id));
+        let effect = self.start_action(&next.mission, *id, next.chosen(*id))?;
         self.close();
-        effect
+        Some(effect)
     }
 
     /// The model or the effort of a line, turned once.
@@ -223,13 +235,14 @@ impl App {
     }
 
     fn turned(&self, doer: &Doer, effort: bool, right: bool) -> Named {
-        let or = |name: &Option<String>| name.clone().unwrap_or_else(|| "default".to_owned());
+        // One that is not known is not named.
+        let or = |name: &Option<String>| name.clone().unwrap_or_default();
         let (mut model, mut level) = (or(&doer.model), or(&doer.effort));
         if effort {
-            level = turned(&EFFORTS.map(str::to_owned), &level, right);
+            level = turned(&NAMED_EFFORTS.map(str::to_owned), &level, right);
         } else {
             let (best, light) = &self.launching.models;
-            model = turned(&models(best, light), &model, right);
+            model = turned(&named_models(best, light), &model, right);
         }
         (model, level)
     }
@@ -260,7 +273,38 @@ impl App {
 
     fn asked_doer(&self, ask: &Ask) -> Option<Doer> {
         let card = self.card(&ask.mission)?;
-        Some(self.doer(card, &ask.text, ask.named.as_ref()))
+        let by_hand = ask.named.is_some();
+        Some(self.doer(card, &ask.text, ask.named.as_ref(), by_hand))
+    }
+
+    /// What the words of one more action are about: with who would do it, so that
+    /// no key asks for what is not what was read.
+    pub(crate) fn ask_about(&self, ask: &Ask) -> String {
+        let doer = self.asked_doer(ask).filter(|_| !ask.number);
+        let doer = doer.map(|doer| doer.words());
+        format!("{} {doer:?}", ask.mission)
+    }
+
+    /// Asks the daemon to change a mission, one request at a time: what is typed
+    /// twice is asked once.
+    pub(super) fn act_on(
+        &mut self,
+        mission: &str,
+        what: Change,
+        busy: &'static str,
+    ) -> Option<Effect> {
+        if self.act.asking {
+            self.say("Your last request is on its way: its answer comes first.".to_owned());
+            return None;
+        }
+        self.act.asking = true;
+        self.act.busy = Some(busy);
+        Some(Effect::Call(Call::Act(Box::new(ActParams {
+            mission: mission.to_owned(),
+            what,
+            by: None,
+            key: String::new(),
+        }))))
     }
 
     /// A key of the words being typed.
@@ -317,14 +361,10 @@ impl App {
                 now: false,
             }
         };
+        // Refused, the words stay where they are.
+        let effect = self.act_on(&ask.mission, what, "asking…")?;
         self.act.mode = Mode::None;
-        self.act.busy = Some("asking…");
-        Some(Effect::Call(Call::Act(Box::new(ActParams {
-            mission: ask.mission.clone(),
-            what,
-            by: None,
-            key: String::new(),
-        }))))
+        Some(effect)
     }
 
     /// What was said of a mission goes once another one is selected.
@@ -333,7 +373,11 @@ impl App {
             return;
         };
         let there = self.selected_agent().and_then(|a| a.mission.as_ref()) == Some(mission);
-        if there && self.note.as_ref() == Some(words) {
+        // `it gets it now` is over once it has it.
+        let card = self.snapshot.missions.iter().find(|c| &c.name == mission);
+        let of = card.and_then(|c| c.actions.iter().find(|a| Some(a.id) == self.act.said_at));
+        let waits = of.is_none_or(|a| a.state == Step::Next && a.missed.is_none());
+        if there && waits && self.note.as_ref() == Some(words) {
             return;
         }
         if self.note.as_ref() == Some(words) {
@@ -349,7 +393,19 @@ impl App {
         answer: volee_proto::work::Answer,
     ) -> Option<Effect> {
         self.act.busy = None;
+        self.act.asking = false;
         if answer.ok {
+            // It is started, whatever is read before the daemon says so.
+            if let Change::Start { id, .. } = asked.what {
+                let mut cards = self.snapshot.missions.iter_mut();
+                let card = cards.find(|card| card.name == asked.mission);
+                let action = card.and_then(|c| c.actions.iter_mut().find(|a| a.id == id));
+                if let Some(action) = action.filter(|a| a.state == Step::Next) {
+                    action.missed = None;
+                    action.started_by.get_or_insert_with(Asker::person);
+                }
+            }
+            self.act.said_at = answer.action.as_ref().map(|action| action.id);
             self.mention(answer.message.clone());
             self.act.said_of = Some((asked.mission.clone(), answer.message));
             return answer.launch.map(Effect::ForAction);
@@ -376,7 +432,10 @@ impl App {
     pub(crate) fn release_about(&self, mission: &str) -> String {
         let version = self.card(mission).and_then(|card| card.version.as_ref());
         let facts = version.map(|v| (&v.version.number, &v.waits_for, &v.tests_unknown, v.frozen));
-        format!("{mission} {facts:?}")
+        let card = self.card(mission);
+        let release = card.and_then(|c| Some((c, super::sheet::release_of(c)?)));
+        let doer = release.map(|(card, release)| self.releaser(card, release).words());
+        format!("{mission} {facts:?} {doer:?}")
     }
 
     pub(crate) fn release_key(&mut self, code: KeyCode, mission: &str) -> Option<Effect> {
@@ -393,19 +452,14 @@ impl App {
                 let id = super::sheet::release_of(card)?.id;
                 // What the window just said: a change of it holds the keys.
                 let untested = card.version.as_ref()?.tests_unknown.is_some();
-                self.act.busy = Some("starting the release…");
-                return Some(Effect::Call(Call::Act(Box::new(ActParams {
-                    mission: mission.to_owned(),
-                    what: Change::Start {
-                        id,
-                        model: None,
-                        effort: None,
-                        now: false,
-                        untested,
-                    },
-                    by: None,
-                    key: String::new(),
-                }))));
+                let what = Change::Start {
+                    id,
+                    model: None,
+                    effort: None,
+                    now: false,
+                    untested,
+                };
+                return self.act_on(mission, what, "starting the release…");
             }
             _ => {}
         }
@@ -449,6 +503,7 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
     match (tree, agent) {
         (None, _) => wrapped(&mut lines, "Nothing was changed.", width, fg(theme::DIM)),
         (Some(tree), agent) => {
+            let agent = app.work_on(&card).or(agent);
             let changes = agent.map_or_else(String::new, |a| app.changes_of(a, 40));
             let said = format!("{}  {changes}", tree.branch);
             wrapped(&mut lines, said.trim_end(), width, fg(theme::LAVENDER));
@@ -545,7 +600,7 @@ fn what_next(
         .zip(&doers)
         .map(|(action, doer)| match next.edit {
             Some((id, effort)) if id == action.id => {
-                let or = |name: &Option<String>| name.clone().unwrap_or("default".to_owned());
+                let or = |name: &Option<String>| name.clone().unwrap_or(UNKNOWN.to_owned());
                 let field = |on: bool, value: String| {
                     if on {
                         format!("‹ {value} ›")
@@ -597,6 +652,12 @@ fn what_next(
             lines.push((format!("   {said}"), fg(theme::DIM)));
         }
         ends.push(lines.len());
+    }
+    // No digit is left for them: the zoom starts any of them.
+    let more = proposed(card).count().saturating_sub(offers.len());
+    if more > 0 {
+        let said = format!("?  {more} more proposed: esc, then + shows them all");
+        lines.push((said, fg(theme::YELLOW)));
     }
     // What was asked starts without a key.
     let waits = card
@@ -700,7 +761,7 @@ pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
         } else {
             fg(theme::TEXT)
         };
-        let value = value.as_deref().unwrap_or("default");
+        let value = value.as_deref().unwrap_or(UNKNOWN);
         lines.push((format!("{mark} {label:<8}‹ {value} ›"), style));
     }
     blank(&mut lines);
@@ -740,6 +801,12 @@ pub(crate) fn draw_release(app: &App, buffer: &mut Buffer, area: Rect, mission: 
     let said = "This freezes the list: a later fix opens the next version. The agent prepares \
                 the release, and asks you before it pushes.";
     wrapped(&mut lines, said, width, fg(theme::TEXT));
+    let card = app.card(mission);
+    let release = card.and_then(|c| Some((c, super::sheet::release_of(c)?)));
+    if let Some((card, release)) = release {
+        let doer = app.releaser(card, release).words();
+        wrapped(&mut lines, &doer, width, fg(theme::DIM));
+    }
     let title = format!("release {}?", version.version.number);
     small(buffer, area, &title, &lines, "y release   esc wait");
 }

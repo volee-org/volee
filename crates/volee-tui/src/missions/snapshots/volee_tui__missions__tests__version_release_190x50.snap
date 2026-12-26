@@ -22,11 +22,11 @@ expression: shown
 │ branch   mission/volee-0.25.1│ ┃                                                                                                                     ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
 │ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
-│ state    ✓ to read 12 min    │ ┃                                                                                                                     ┃│                                    │
-│ mission  volee-0.25.1        │ ┃             ╔═ release 0.25.1? ════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
-│ role     mission             │ ┃             ║                                                                                              ║        ┃│                                    │
-│ changes  +84 −12 ↑2          │ ┃             ║  This freezes the list: a later fix opens the next version. The agent prepares the release,  ║        ┃│                                    │
-│ where    a terminal          │ ┃             ║  and asks you before it pushes.                                                              ║        ┃│                                    │
+│ state    ✓ to read 12 min    │ ┃             ╔═ release 0.25.1? ════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ mission  volee-0.25.1        │ ┃             ║                                                                                              ║        ┃│                                    │
+│ role     mission             │ ┃             ║  This freezes the list: a later fix opens the next version. The agent prepares the release,  ║        ┃│                                    │
+│ changes  +84 −12 ↑2          │ ┃             ║  and asks you before it pushes.                                                              ║        ┃│                                    │
+│ where    a terminal          │ ┃             ║  same agent · opus medium                                                                    ║        ┃│                                    │
 │                              │ ┃             ║                                                                                              ║        ┃│                                    │
 │                              │ ┃             ║  y release   esc wait                                                                        ║        ┃│                                    │
 │                              │ ┃             ║                                                                                              ║        ┃│                                    │
