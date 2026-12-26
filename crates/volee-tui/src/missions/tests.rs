@@ -5,6 +5,7 @@ use crate::act::{Call, Mode};
 use crate::app::{App, Effect, Section, Status, View};
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
+use volee_proto::ui::MissionCard;
 use volee_proto::work::{Answer, Change};
 
 const SIZES: [(u16, u16); 3] = [(190, 50), (100, 30), (80, 24)];
@@ -153,6 +154,11 @@ fn change(app: &mut App, change: impl FnOnce(&mut volee_proto::ui::Snapshot)) {
 
 /// The version is ready, or its tag is out.
 fn version(app: &mut App, tagged: bool) {
+    version_with(app, tagged, |_| {});
+}
+
+/// The same, with something more to say of its mission.
+fn version_with(app: &mut App, tagged: bool, more: impl FnOnce(&mut MissionCard)) {
     change(app, |machine| {
         let card = &mut machine.missions[2];
         for action in card.actions.iter_mut().filter(|a| !a.release) {
@@ -163,6 +169,7 @@ fn version(app: &mut App, tagged: bool) {
         let version = card.version.as_mut().expect("a version");
         version.waits_for.clear();
         version.version.tagged_at = tagged.then_some(NOW);
+        more(card);
         machine.agents[3].state = Some(volee_core::AgentState::Idle);
     });
 }
@@ -178,6 +185,51 @@ fn the_zoom_on_a_mission_is_its_actions() {
     // What volee says of who would do it is what is sent.
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("same agent · opus medium"), "{shown}");
+}
+
+#[test]
+fn an_action_its_agent_did_not_get_says_why_and_starts_again() {
+    let mut app = zoomed("checkout-slow");
+    let third = |app: &mut App, missed: Option<&str>| {
+        change(app, |machine| {
+            let action = &mut machine.missions[0].actions[2];
+            action.started_by = Some(volee_proto::work::Asker::person());
+            action.agent = Some("launch-checkout-slow".to_owned());
+            action.missed = missed.map(str::to_owned);
+        });
+    };
+    third(&mut app, None);
+    press(&mut app, "j");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("on its way to its agent"), "{shown}");
+    assert!(!shown.contains("s start"), "{shown}");
+    press(&mut app, "s");
+    assert_eq!(app.act.mode, Mode::None, "it is on its way");
+    third(&mut app, Some("its session ended"));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("not received: its session ended"), "{shown}");
+    assert!(shown.contains("s start"), "{shown}");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('s')) else {
+        panic!("it starts again")
+    };
+    assert!(
+        matches!(asked.what, Change::Start { id: 3, .. }),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn a_release_no_agent_got_starts_again() {
+    let mut app = zoomed("jumps");
+    version_with(&mut app, false, |card| {
+        let release = card.actions.iter_mut().find(|a| a.release).expect("one");
+        release.started_by = Some(volee_proto::work::Asker::person());
+        release.missed = Some("its session ended".to_owned());
+        card.version.as_mut().expect("a version").frozen = true;
+    });
+    look(&mut app, "version_missed");
+    press(&mut app, "1y");
+    assert_eq!(app.act.busy, Some("starting the release…"));
 }
 
 #[test]

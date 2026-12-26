@@ -69,9 +69,20 @@ fn listed(card: &MissionCard) -> impl DoubleEndedIterator<Item = &Action> {
     card.actions.iter().filter(|a| !a.release)
 }
 
+/// The release that was started and that no agent got: it can start again.
+fn missed_release(card: &MissionCard) -> Option<&Action> {
+    release_of(card).filter(|a| a.state == Step::Next && a.missed.is_some())
+}
+
 pub(crate) fn release_of(card: &MissionCard) -> Option<&Action> {
     card.version.as_ref()?;
     card.actions.iter().find(|a| a.release)
+}
+
+/// Why the agent of an action did not get it, for its line.
+fn not_received(action: &Action) -> String {
+    let why = action.missed.as_deref().unwrap_or_default();
+    format!("not received: {why}")
 }
 
 /// Whether something asked is not done: the release does not start before.
@@ -185,7 +196,14 @@ impl App {
             Do::NewAction => closed.map_or(Ok(()), Err),
             Do::StartAction => {
                 let action = self.action_here().ok_or("No action is selected.")?;
-                match (action.state, &action.started_by) {
+                // One that its agent did not get is started again.
+                match (
+                    action.state,
+                    action
+                        .started_by
+                        .as_ref()
+                        .filter(|_| action.missed.is_none()),
+                ) {
                     (Step::Done, _) => Err(format!("{} is done already.", action.id)),
                     (Step::Doing, _) => Err(format!("{} is in progress already.", action.id)),
                     (Step::Next, Some(_)) => Err(format!(
@@ -215,7 +233,7 @@ impl App {
                 if release_of(card).is_none() {
                     return Err("This version has no release to start.".to_owned());
                 }
-                match closed {
+                match closed.filter(|_| missed_release(card).is_none()) {
                     Some(why) => Err(why),
                     // Tests that did not pass are said before the person confirms.
                     None if work_left(card) => Err(format!(
@@ -493,7 +511,7 @@ impl App {
             && action.origin == Origin::Proposed
         {
             let by = by.spoken();
-            let waits = if action.state == Step::Next {
+            let waits = if action.state == Step::Next && action.agent.is_none() {
                 ", once its agent is free"
             } else {
                 ""
@@ -527,6 +545,12 @@ impl App {
                 if let Some(doing) = doing {
                     say(doing, fg(theme::DIM));
                 }
+            }
+            Step::Next if action.missed.is_some() => {
+                say(&not_received(action), fg(theme::YELLOW));
+            }
+            Step::Next if action.on_its_way() => {
+                say("on its way to its agent", fg(theme::DIM));
             }
             Step::Next if here && action.started_by.is_none() => {
                 say(&self.doer_of(card, action, None).words(), fg(theme::DIM));
@@ -595,6 +619,15 @@ impl App {
         if version.released() {
             let out = format!("{title} is out: y closes the mission");
             return vec![row(out, bold(theme::GREEN))];
+        }
+        if let Some(release) = missed_release(card) {
+            let said = format!("{title}: its release was {}", not_received(release));
+            let mut lines = Vec::new();
+            wrapped(&mut lines, &said, room, fg(theme::YELLOW));
+            let lines = lines.into_iter().map(|(text, style)| row(text, style));
+            let mut rows: Vec<Row> = lines.collect();
+            choice(&mut rows, "1", "Start it again", "");
+            return rows;
         }
         if version.frozen {
             let state = release_of(card).map_or(Step::Doing, |a| a.state);
