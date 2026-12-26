@@ -50,7 +50,7 @@ rank before the size or the name does. At each size of birds the plan is asked
 whether everybody holds, with the trunk in the middle, then aside when a mission needs a long
 bough, and the biggest size wins. Sessions with nobody above sit on plain boughs, last.
 
-**Only who is there.** A lead, and whoever is of an open mission, keeps its bird once its session
+**Only who is there.** A lead with work under it, and whoever is of an open mission, keeps its bird once its session
 ended, asleep: Claude Code stops a background session that rested for hours, and the work goes on
 without it. It is one rule with the Tree, asked in one place, so the two never disagree (since 0.24.3;
 before, a quiet night emptied the top of the tree). The film says the same, until the mission is

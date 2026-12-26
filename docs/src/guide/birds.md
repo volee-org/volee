@@ -30,7 +30,7 @@ the birds do not have to shrink for it. A mission without its coordinator has it
 empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
 
-A lead, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
+A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
 stops a session that rested for some hours, and the mission is still there. Any other session that
 ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
 
