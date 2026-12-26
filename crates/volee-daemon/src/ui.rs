@@ -1357,7 +1357,12 @@ impl Sources {
             .iter()
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
-        let ended = self.ended(&launches, &agents);
+        // Who stays once its session ended: the links of the person count too.
+        let known = self.files.roles_file.as_deref().map_or_else(
+            || launches.clone(),
+            |path| roles::over(&roles::read(path), &launches),
+        );
+        let ended = self.ended(&known, &agents);
         agents.extend(ended);
         let mut decisions = decisions;
         if let Some(all) = preparations {
@@ -1373,7 +1378,7 @@ impl Sources {
             agent.worked_in = (folder != agent.cwd).then_some(folder);
             agent.place_guessed = !sure;
         }
-        records::keep(&launches, &mut agents, &|agent| {
+        records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
             crate::agents_view::git_root(agent.folder())
                 .is_some_and(|top| top.join(".git").is_file())
@@ -1677,6 +1682,7 @@ impl Sources {
                     record
                         .cwd
                         .file_name()
+                        .or_else(|| cwd.file_name())
                         .map(|n| n.to_string_lossy().into_owned())
                 }),
                 branch: known.and_then(|seen| seen.branch.clone()),

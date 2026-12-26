@@ -10,7 +10,7 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Drone, MissionCard, S
 use super::*;
 use crate::act::Call;
 use crate::birds::State;
-use crate::fixture::{NOW, big, snapshot};
+use crate::fixture::{NOW, big, four_missions, snapshot};
 use crate::talk::Page;
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (190, 50)];
@@ -220,6 +220,79 @@ fn who_ended_outside_a_mission_has_no_bird_and_all_still_lists_it() {
                 .filter(|a| app.perches(a))
                 .count();
             assert_eq!(listed, perched + app.grounded());
+        }
+    }
+}
+
+/// After a quiet night Claude Code stopped every background session: a lead, the coordinators of
+/// four open missions, one of them with nobody under it, and their workers.
+fn after_a_quiet_night() -> Snapshot {
+    let mut facts = four_missions();
+    for a in &mut facts.agents {
+        (a.alive, a.finished, a.kept) = (false, false, true);
+        a.state = Some(AgentState::Stopped);
+        a.drones.clear();
+    }
+    facts
+}
+
+#[test]
+fn a_lead_and_an_open_mission_keep_their_birds_when_their_sessions_ended() {
+    let mut facts = after_a_quiet_night();
+    // A closed mission left one, still under the lead: it is on no branch.
+    let mut left = facts.agents[1].clone();
+    left.session_id = "left".to_owned();
+    left.name = Some("left".to_owned());
+    (left.place, left.mission) = (Place::Worker, None);
+    left.left_by = Some("an-old-mission".to_owned());
+    facts.agents.push(left);
+    let stays = |a: &&UiAgent| a.place == Place::Lead || a.mission.is_some();
+    let ids = facts.agents.iter().filter(stays);
+    let ids: Vec<String> = ids.map(|a| a.session_id.clone()).collect();
+    assert!(ids.len() > 9);
+    for size in [(80, 24), (100, 30), (190, 50), (79, 24)] {
+        let mut app = app(facts.clone());
+        let screen = seen(&mut app, size);
+        for id in &ids {
+            assert!(app.hits.iter().any(|(_, hit)| hit == id), "{id}\n{screen}");
+        }
+        assert!(app.hits.iter().all(|(_, hit)| hit != "left"), "{screen}");
+    }
+    let flock = flock::of(&app(facts.clone()), &mut Slots::default());
+    assert_eq!(flock.leads.len(), 1, "the top of the tree is not empty");
+    assert_eq!(flock.leads[0].state, State::Resting);
+    let missions = facts.agents.iter().filter(|a| a.place == Place::Mission);
+    assert_eq!(flock.missions.len(), missions.count());
+    for mission in &flock.missions {
+        let chief = mission.coordinator.as_ref().expect("its coordinator");
+        assert_eq!(chief.state, State::Resting);
+    }
+}
+
+/// One rule for both: a lead or somebody of a mission is on the two screens, or on none.
+#[test]
+fn the_tree_and_the_birds_never_disagree_on_a_lead_nor_a_mission() {
+    for facts in [snapshot(), big(), four_missions(), after_a_quiet_night()] {
+        // Each of them ended in turn, still listed or not.
+        for n in 0..facts.agents.len() {
+            for kept in [true, false] {
+                let mut facts = facts.clone();
+                let one = &mut facts.agents[n];
+                (one.alive, one.finished, one.kept) = (false, false, kept);
+                one.state = Some(AgentState::Stopped);
+                let mut app = app(facts);
+                for agent in app.snapshot.agents.clone() {
+                    if agent.place != Place::Lead && agent.mission.is_none() {
+                        continue;
+                    }
+                    app.selected = Some(agent.session_id.clone());
+                    let rows = crate::tree::rows(&app);
+                    let shown = rows
+                        .iter()
+                        .any(|r| r.id.as_ref() == Some(&agent.session_id));
+                    assert_eq!(shown, app.perches(&agent), "{}", agent.session_id);
+                }
+            }
         }
     }
 }

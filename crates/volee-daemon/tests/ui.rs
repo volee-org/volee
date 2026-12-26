@@ -952,9 +952,15 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
         ))
         .await
         .unwrap();
-    harness.set(vec![listed("s-alpha", "alpha"), listed("s-beta", "beta")]);
+    // Their sessions end, the lead's too: all three keep their place.
+    harness.set(vec![listed("s-beta", "beta")]);
     let gone = until(&mut updates, |s| {
-        s.agents.iter().all(|a| a.session_id != "s-gamma")
+        let stays = |id: &str| {
+            let agent = s.agents.iter().find(|a| a.session_id == id);
+            agent.is_some_and(|a| a.kept && !a.alive)
+        };
+        stays("s-gamma")
+            && stays("s-alpha")
             && s.agents
                 .iter()
                 .any(|a| a.mission.as_deref() == Some("payouts"))
@@ -962,6 +968,14 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
     .await;
     let open = gone.missions.iter().find(|m| m.name == "payouts");
     assert_eq!(open.unwrap().closed_on, None);
+    // The lead is back: what a closed mission left would not keep it.
+    harness.set(vec![listed("s-alpha", "alpha"), listed("s-beta", "beta")]);
+    until(&mut updates, |s| {
+        s.agents
+            .iter()
+            .any(|a| a.session_id == "s-alpha" && a.alive)
+    })
+    .await;
     client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "payouts".into(),

@@ -298,6 +298,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
     let mut selection = Select::default();
+    let copies = clipboard(&options.mouse, &env, &sender);
     let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
     let mut here_queue: Option<Here> = None;
@@ -328,7 +329,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             if let Message::Input(Event::Mouse(mouse)) = &message {
                 front(&mut demo, &mut app).pressed(*mouse);
             }
-            let hand = |act| hand(act, &options.mouse, &env, &sender);
+            let hand = |act| hand(act, &copies, &options.mouse, &env, &sender);
             let Some(message) = selected(&mut selection, message, app_now, hand) else {
                 let _ = go_on.send(());
                 continue;
@@ -741,24 +742,53 @@ fn selected(
     }
 }
 
+type Env = std::collections::BTreeMap<String, String>;
+
+/// Copies one text after another, off the loop: a triple click copies its
+/// word, then its line, and what stays in the clipboard is the last.
+fn clipboard(
+    settings: &volee_config::MouseSettings,
+    env: &Env,
+    sender: &Sender<Message>,
+) -> Sender<String> {
+    let (settings, env, sender) = (settings.clone(), env.clone(), sender.clone());
+    let (copies, texts) = mpsc::channel::<String>();
+    thread::spawn(move || {
+        for text in texts {
+            let done = select::desk::copy(&settings, &env, &text);
+            if sender.send(Message::Handed(done)).is_err() {
+                return;
+            }
+        }
+    });
+    copies
+}
+
 /// Gives a selection to the clipboard or an address to the browser, off the
 /// loop.
 fn hand(
     act: Act,
+    copies: &Sender<String>,
     settings: &volee_config::MouseSettings,
-    env: &std::collections::BTreeMap<String, String>,
+    env: &Env,
     sender: &Sender<Message>,
 ) {
     let (settings, env, sender) = (settings.clone(), env.clone(), sender.clone());
-    thread::spawn(move || {
-        let done = match act {
-            Act::Copy(text) => select::desk::copy(&settings, &env, &text),
-            Act::Open(address) => select::desk::open(&settings, &env, &address),
-            Act::Say(why) => select::desk::Done::Said(why.to_owned()),
-            Act::Kept | Act::Pass(_) => return,
-        };
-        let _ = sender.send(Message::Handed(done));
-    });
+    match act {
+        Act::Copy(text) => {
+            let _ = copies.send(text);
+        }
+        Act::Open(address) => {
+            thread::spawn(move || {
+                let done = select::desk::open(&settings, &env, &address);
+                let _ = sender.send(Message::Handed(done));
+            });
+        }
+        Act::Say(why) => {
+            let _ = sender.send(Message::Handed(select::desk::Done::Said(why.to_owned())));
+        }
+        Act::Kept | Act::Pass(_) => {}
+    }
 }
 
 /// Says what became of it. The sequence for the terminal is written here, by
@@ -1800,6 +1830,31 @@ mod tests {
 
     /// Asked right before the removal: the list may be minutes old. No daemon
     /// is there to ask, and none is.
+    /// The first copy is the slow one, as `pbcopy` is at times.
+    #[test]
+    fn the_last_copy_is_the_one_that_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let (program, kept) = (dir.path().join("copy.sh"), dir.path().join("kept"));
+        let script = "text=$(cat); [ \"$text\" = word ] && sleep 0.3; printf %s \"$text\" > \"$1\"";
+        std::fs::write(&program, script).unwrap();
+        let settings = volee_config::MouseSettings {
+            copy: Some(format!("sh '{}' '{}'", program.display(), kept.display())),
+            ..volee_config::MouseSettings::default()
+        };
+        let (sender, receiver) = mpsc::channel();
+        let env = Env::new();
+        let copies = clipboard(&settings, &env, &sender);
+        for text in ["word", "the whole line"] {
+            let act = Act::Copy(text.to_owned());
+            hand(act, &copies, &settings, &env, &sender);
+        }
+        for _ in 0..2 {
+            let done = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert!(matches!(done, Message::Handed(select::desk::Done::Said(s)) if s == "copied"));
+        }
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), "the whole line");
+    }
+
     #[test]
     fn a_worktree_where_a_program_runs_is_not_removed() {
         let dir = tempfile::tempdir().unwrap();

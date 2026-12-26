@@ -615,8 +615,8 @@ that mission left is looked at, by the same rules.
 Closed missions fold into a `closed (N)` line under **Missions**: `↵` on it, or
 `.`, lists them with their day and line. A stopped worker whose work is not proven
 to have landed is listed there, with the stopped coordinator, under the mission that left it, and in **All**
-under **Closed missions**: `/` finds it too. It is never there while it runs, or
-while its lead is listed. It goes once its work is in the base, or in a pull
+under **Closed missions**: `/` finds it too. It is never there while it runs. The
+lead that asked for the mission does not hold it. It goes once its work is in the base, or in a pull
 request merged into the default branch.
 
 A stopped worker launched with no mission, whose lead is no longer listed, is there

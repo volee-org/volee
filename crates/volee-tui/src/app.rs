@@ -743,6 +743,15 @@ impl App {
         self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
     }
 
+    /// Whether the agent keeps its place, running or not: a lead, or somebody of
+    /// an open mission, for as long as it is listed. The Tree and the birds ask
+    /// the same question, so they never disagree on who is there.
+    pub(crate) fn has_a_place(&self, agent: &UiAgent) -> bool {
+        self.listed(agent)
+            && self.left_under(agent).is_none()
+            && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
+    }
+
     /// The closed missions that match the filter, the newest first, then those
     /// only an agent they left names, which the daemon no longer sends.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {
@@ -805,13 +814,15 @@ impl App {
     }
 
     /// What an agent is listed under, not on its own: it stopped, a closed
-    /// mission or a lead that is gone left it, and nobody else that runs is
-    /// above it, nor is anybody listed under it (ADR 0056).
+    /// mission or a lead that is gone left it, and nobody is listed under it
+    /// (ADR 0056). Closing a mission puts what it leaves under the lead that
+    /// asked for it: that lead, at work on something else, does not hold it.
     pub(crate) fn left_under<'a>(&self, agent: &'a UiAgent) -> Option<Left<'a>> {
         let from = self.left_from(agent)?;
         // Another one that the same mission left goes there too.
         let other = |a: &UiAgent| self.listed(a) && self.left_from(a) != Some(from);
         let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        let above = above.filter(|a| a.place != Place::Lead);
         let holds = |a: &UiAgent| a.parent.as_deref() == Some(&agent.session_id) && other(a);
         (!agent.alive
             && matches!(agent.place, Place::Worker | Place::Own)
