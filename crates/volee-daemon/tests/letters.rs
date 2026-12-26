@@ -52,6 +52,8 @@ struct Running {
     harness: Arc<FakeHarness>,
     /// The process that stands for the agent.
     process: std::process::Child,
+    /// The process of the lead.
+    lead: u32,
     /// The lines the agent's socket got.
     lines: Arc<Mutex<Vec<String>>>,
     _dir: tempfile::TempDir,
@@ -85,7 +87,10 @@ impl Running {
             ..ListedSession::new(SessionKey::claude(id), &self.work, state)
         };
         self.harness.set(vec![
-            session("s-lead", "boss", AgentState::Idle),
+            ListedSession {
+                pid: Some(self.lead),
+                ..session("s-lead", "boss", AgentState::Idle)
+            },
             ListedSession {
                 alive,
                 pid: alive.then(|| self.process.id()),
@@ -257,6 +262,7 @@ async fn start(state: AgentState, before: impl FnOnce(&Store)) -> Running {
             projects: Some(projects.clone()),
             confirm_within: Some(Duration::from_millis(200)),
         },
+        callers: common::typed,
         ..EvidenceSources::default()
     };
     evidence.settings.review.enabled = false;
@@ -290,6 +296,7 @@ async fn start(state: AgentState, before: impl FnOnce(&Store)) -> Running {
         projects,
         harness,
         process,
+        lead: common::a_process(),
         lines,
         _dir: dir,
     };
@@ -507,7 +514,12 @@ async fn an_agent_never_writes_as_the_person() {
         assert!(answer.letter.is_none(), "{by}");
         assert!(answer.refused.unwrap().starts_with("refused"), "{by}");
     }
-    let from_lead = running.send("k1", Some("s-lead")).await.letter.unwrap();
+    // Naming the lead is not being it.
+    let named = running.send("k0", Some("s-lead")).await;
+    assert!(named.refused.unwrap().contains("session does not run it"));
+    let boss = common::run_by(running.lead);
+    let from_lead = running.send("k1", None).await.letter.unwrap();
+    drop(boss);
     assert_eq!(from_lead.from.as_deref(), Some("boss"));
     running.letter(sent).await;
     let words = words(&running.handed()[0]);

@@ -38,7 +38,8 @@ refused a yes it could not check.
   commands run elsewhere. The interface's own way to decide
   (`decisions.decide`) is closed to agents altogether. When the running
   programs cannot be read, nobody knows who calls: it is refused, not taken
-  for the person.
+  for the person. What makes a caller the person is in
+  [0059](0059-in-doubt-it-is-not-the-person.md).
 - **A role cannot be taken to get the right.** Only
   the person and a lead change a role, with the setting on or off since
   [0036](0036-the-lead-merges-and-tidies-on-request.md) (`volee link`), and a lead never takes a

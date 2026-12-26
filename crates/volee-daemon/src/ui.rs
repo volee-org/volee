@@ -1034,7 +1034,7 @@ pub(crate) async fn ending(
     let snapshot = shared
         .ui
         .get()
-        .and_then(|ui| ui.newest())
+        .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
     crate::reports::ending(path, params, snapshot)
         .await

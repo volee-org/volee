@@ -209,6 +209,7 @@ async fn start_with(
                 roles_file: Some(paths.state_dir.join("roles.json")),
                 ..UiFiles::default()
             },
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -1120,9 +1121,10 @@ async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
     })
     .await;
     let tip = read_work(&daemon).await.tip.unwrap();
+    let runs = common::a_process();
     let boss = ListedSession {
         alive: true,
-        pid: Some(pid()),
+        pid: Some(runs),
         name: Some("boss".to_owned()),
         ..ListedSession::new(SessionKey::claude(BOSS), &daemon.root, AgentState::Idle)
     };
@@ -1155,6 +1157,7 @@ async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
             (Role::Alone, "boss is no lead"),
         ] {
             link(role).await.unwrap();
+            let _boss = common::run_by(runs);
             let done = client
                 .call::<Merge>(MergeParams {
                     session_id: ID.to_owned(),
@@ -1191,32 +1194,37 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
         ..ListedSession::new(SessionKey::claude(id), cwd, AgentState::Done)
     };
     let client = client(&daemon.socket).await;
+    let runs = common::a_process();
     let boss = ListedSession {
         alive: true,
-        pid: Some(pid()),
+        pid: Some(runs),
         ..listed(BOSS, "boss", &daemon.root)
     };
     daemon
         .harness
         .set(vec![listed(ID, "billing", &daemon.worktree), boss]);
-    let merge = |by: &str, dry_run: bool| {
-        client.call::<Merge>(MergeParams {
+    let merge = async |by: &str, dry_run: bool| {
+        let _boss = (by == BOSS).then(|| common::run_by(runs));
+        let params = MergeParams {
             session_id: ID.to_owned(),
             tip: tip.clone(),
             base: Some("main".to_owned()),
             by: Some(by.to_owned()),
             dry_run,
-        })
+        };
+        client.call::<Merge>(params).await
     };
-    let tidy = |by: &str, dry_run: bool, lose_ignored: bool| {
-        client.call::<WorktreesTidy>(TidyWorktree {
+    let tidy = async |by: &str, dry_run: bool, lose_ignored: bool| {
+        let _boss = (by == BOSS).then(|| common::run_by(runs));
+        let params = TidyWorktree {
             repo: daemon.repo.clone(),
             path: daemon.worktree.clone(),
             lose_ignored,
             by: Some(by.to_owned()),
             dry_run,
             ..TidyWorktree::default()
-        })
+        };
+        client.call::<WorktreesTidy>(params).await
     };
     let link = async |session: &str, role: Role| {
         for _ in 0..TRIES {
@@ -1478,7 +1486,7 @@ async fn the_person_sets_aside_work_nothing_proves() {
     // No agent does it, not even one that is not listed.
     kept(
         ask(Some(&tip), Some("nobody")).await.unwrap(),
-        "nothing was set aside",
+        "only the person sets work aside",
     );
     // Not what the person read.
     let old = rev(&daemon.repo, "main");

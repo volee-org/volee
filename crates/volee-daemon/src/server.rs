@@ -70,6 +70,8 @@ pub(crate) struct Shared {
     pub(crate) forge_client: Option<Arc<dyn volee_git::Forge>>,
     /// How the running programs are read.
     pub(crate) programs: volee_mux::programs::ReadMachine,
+    /// How a caller's process and its ancestors are read.
+    pub(crate) callers: volee_mux::process::ReadLine,
     /// What the interfaces show in their live views.
     pub(crate) views: crate::release::Views,
     /// The list of the worktrees, as far as it is read.
@@ -183,6 +185,7 @@ impl Daemon {
             git: config.evidence.git.clone(),
             forge_client: config.evidence.forge.clone(),
             programs: config.evidence.programs,
+            callers: config.evidence.callers,
             views: crate::release::Views::default(),
             worktrees: crate::worktrees::Board::default(),
             weights: Arc::default(),

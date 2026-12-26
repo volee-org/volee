@@ -130,20 +130,12 @@ pub(crate) async fn caller_of(
         .get()
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
+    let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || {
-            use volee_mux::process::{Processes as _, Ps, lineage};
-            // Empty when `ps` did not answer: once more, then nobody knows.
-            let read = || Some(Ps.parents()).filter(|parents| !parents.is_empty());
-            read()
-                .or_else(read)
-                .map(|parents| lineage(&parents, &[pid]))
-        })
-        .await
-        .unwrap_or_default(),
+        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
         None => None,
     };
-    let caller = delegation::caller(&snapshot, line.as_deref(), says.as_deref());
+    let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
     (caller, snapshot)
 }
 
@@ -634,8 +626,14 @@ pub(crate) async fn review_request(
 /// `work.set_risk`.
 pub(crate) async fn set_risk(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: RiskParams,
 ) -> Result<Acted, DaemonError> {
+    // A rule may merge by itself what is of low risk.
+    let caller = caller_of(shared, peer, None).await.0;
+    if let Err(why) = delegation::person_only(&caller, "changes the risk of a work") {
+        return Ok(acted(false, why));
+    }
     let level = match params.level.as_deref() {
         None => None,
         Some("low") => Some(volee_rules::Risk::Low),
@@ -715,19 +713,15 @@ pub(crate) async fn fix(
 ) -> Result<Acted, DaemonError> {
     // It is signed as the person's own request: an agent never sends one.
     let caller = caller_of(shared, peer, None).await.0;
-    if caller != Caller::Person {
-        tracing::warn!(?caller, "not the person, as far as volee can tell");
-        return Ok(acted(
-            false,
-            "refused: a fix request goes out in the person's name, and only they send one"
-                .to_owned(),
-        ));
+    let what = "sends a fix request, which goes out in their name";
+    if let Err(why) = delegation::person_only(&caller, what) {
+        return Ok(acted(false, why));
     }
     let mut agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
-    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     blocking(move || {
         if actions.claimed(&agent.session_id) {
             let why = "Fix request NOT delivered: it is being started or released right now";

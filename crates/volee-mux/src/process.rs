@@ -256,6 +256,158 @@ pub fn lineage<S: BuildHasher>(parents: &HashMap<u32, u32, S>, starts: &[u32]) -
     line
 }
 
+/// The programs of the AIs that run commands, by the name they are started by.
+/// Exact, so that a desktop application (`Claude`), whose terminal a person
+/// types in, is not one of them.
+const AGENTS: &[&str] = &[
+    "claude",
+    "codex",
+    "gemini",
+    "cursor-agent",
+    "opencode",
+    "aider",
+    "copilot",
+    "qwen",
+    "grok",
+    "amp",
+    "crush",
+    "goose",
+];
+/// Where Claude Code keeps its programs, which may be called by their version.
+const CLAUDE_CODE: &[&str] = &["/share/claude/versions/", "/@anthropic-ai/claude-code/"];
+
+/// Whether a program is an AI that runs commands: by its path, or by its
+/// command line, whose first word it may have chosen and whose second is the
+/// script of an interpreter.
+fn is_agent(path: &str, command: &str) -> bool {
+    let named = |word: &str| {
+        let base = word.rsplit('/').next().unwrap_or(word);
+        let stem = [".js", ".mjs", ".cjs", ".py"]
+            .iter()
+            .find_map(|end| base.strip_suffix(end))
+            .unwrap_or(base);
+        AGENTS.contains(&stem) || CLAUDE_CODE.iter().any(|at| word.contains(at))
+    };
+    let mut words = command.split_whitespace();
+    let program = words.next().unwrap_or_default();
+    let base = |word: &str| word.rsplit('/').next().unwrap_or(word).to_owned();
+    let interprets = [path, program].iter().any(|word| {
+        let base = base(word).to_lowercase();
+        ["node", "bun", "deno", "python", "ruby"]
+            .iter()
+            .any(|name| base.starts_with(name))
+    });
+    let mut script = || words.find(|word| !word.starts_with('-'));
+    named(path) || named(program) || interprets && script().is_some_and(named)
+}
+
+/// A process and what runs it, as this machine shows them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Line {
+    /// The process, then its ancestors, the nearest first, without pid 1.
+    pub pids: Vec<u32>,
+    /// One of them is an AI that runs commands.
+    pub agent: bool,
+    /// The process has a controlling terminal: somebody's shell, a pane, an
+    /// interface. What an agent runs with a tool has none.
+    pub terminal: bool,
+    /// It came by ssh, whose commands have no terminal.
+    pub ssh: bool,
+}
+
+impl Line {
+    /// The line of `pid` alone, in a terminal: what a person types in.
+    #[must_use]
+    pub fn typed(pid: u32) -> Self {
+        Self {
+            pids: vec![pid],
+            terminal: true,
+            ..Self::default()
+        }
+    }
+}
+
+/// Reads the line of a process.
+pub type ReadLine = fn(u32) -> Option<Line>;
+
+/// The line of `pid`. `None` when `ps` did not answer, or no longer lists it:
+/// nobody knows who that was.
+#[must_use]
+pub fn line_of(pid: u32) -> Option<Line> {
+    let read = |columns: &str, only: &str| {
+        let mut command = ps();
+        if only.is_empty() {
+            command.args(["-axo", columns]);
+        } else {
+            command.args(["-ww", "-o", columns, "-p", only]);
+        }
+        exec::run(command, "", TIMEOUT).ok()
+    };
+    let table = || read("pid=,ppid=", "").filter(|out| !out.trim().is_empty());
+    let mut out = table().or_else(table)?;
+    // An ancestor that ended while `ps` wrote: read once more, its child has
+    // another parent by now. One still missing is another user's, which some
+    // systems hide.
+    let cut = |out: &str| {
+        let parents = parse(out);
+        lineage(&parents, &[pid])
+            .iter()
+            .any(|one| !parents.contains_key(one))
+    };
+    if cut(&out) {
+        out = table()?;
+    }
+    let pids = lineage(&parse(&out), &[pid]);
+    let only: Vec<String> = pids.iter().map(u32::to_string).collect();
+    let only = only.join(",");
+    // Each takes tens of milliseconds, and somebody waits: at the same time.
+    let (paths, commands) = std::thread::scope(|scope| {
+        let commands = scope.spawn(|| read("pid=,command=", &only));
+        (read("pid=,tty=,comm=", &only), commands.join().ok())
+    });
+    line_from(pid, &out, &paths?, &commands??)
+}
+
+/// The line of `pid`, from what `ps` wrote: the parents of all programs, then
+/// the terminals and paths, and the commands, of those of the line.
+fn line_from(pid: u32, table: &str, paths: &str, commands: &str) -> Option<Line> {
+    let parents = parse(table);
+    if !parents.contains_key(&pid) {
+        return None;
+    }
+    let texts = |out: &str| -> HashMap<u32, String> {
+        out.lines()
+            .filter_map(|line| {
+                let (pid, text) = line.trim().split_once(' ')?;
+                Some((pid.parse().ok()?, text.trim().to_owned()))
+            })
+            .collect()
+    };
+    let (seen, commands) = (texts(paths), texts(commands));
+    // It ended since.
+    let (tty, _) = seen.get(&pid)?.split_once(' ')?;
+    let terminal = !matches!(tty, "?" | "??" | "-");
+    let pids = lineage(&parents, &[pid]);
+    let of = |all: &HashMap<u32, String>, pid: &u32| all.get(pid).cloned().unwrap_or_default();
+    let path = |pid: &u32| {
+        of(&seen, pid)
+            .split_once(' ')
+            .map_or_else(String::new, |(_, path)| path.trim().to_owned())
+    };
+    Some(Line {
+        agent: pids
+            .iter()
+            .any(|pid| is_agent(&path(pid), &of(&commands, pid))),
+        // `sshd: jeff@notty` in its command line, `sshd-session` in its path.
+        ssh: pids.iter().any(|pid| {
+            let path = path(pid);
+            path.rsplit('/').next().unwrap_or(&path).starts_with("sshd")
+        }),
+        terminal,
+        pids,
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -373,6 +525,88 @@ pub(crate) mod tests {
         );
         assert_eq!(read[&11].1, [None, None]);
         assert_eq!(read[&12].1, [None, None]);
+    }
+
+    #[test]
+    fn an_ai_is_known_by_its_program_whatever_runs_it() {
+        for (path, command) in [
+            ("claude", "claude bg-spare --bg-spare /tmp/x.sock"),
+            ("/Users/me/.local/bin/claude", "2.1.358"),
+            ("/h/.local/share/claude/versions/2.1.358", "worker"),
+            (
+                "node",
+                "node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js -p x",
+            ),
+            (
+                "/opt/homebrew/bin/node",
+                "node --no-warnings /opt/homebrew/bin/codex exec",
+            ),
+            ("python3.12", "/usr/bin/python3 /h/.local/bin/aider --yes"),
+            ("/opt/homebrew/bin/opencode", "opencode run x"),
+            (
+                "node",
+                "node /usr/lib/node_modules/@google/gemini-cli/bundle/gemini.js",
+            ),
+        ] {
+            assert!(is_agent(path, command), "{path} {command}");
+        }
+        for (path, command) in [
+            ("-zsh", "-zsh"),
+            ("vim", "vim notes/claude"),
+            ("/bin/sh", "sh -c claude-notes"),
+            ("/usr/bin/python3", "python3 /work/journeys/run.py claude"),
+            (
+                "/Applications/Claude.app/Contents/MacOS/Claude",
+                "/Applications/Claude.app/Contents/MacOS/Claude",
+            ),
+            ("volee", "volee"),
+            ("node", "node server.js --agent claude"),
+            // A folder of that name is no program.
+            ("/bin/zsh", "/bin/zsh -l /Users/me/claude"),
+            ("/Users/me/claude/versions/bin/tool", "tool"),
+            ("/Users/me/claude-code/tool", "/Users/me/claude-code/tool"),
+            ("/usr/bin/python3", "python3 /Users/me/claude/notes.py"),
+            ("less", "less /h/.local/share/claude/versions/2.1.358"),
+        ] {
+            assert!(!is_agent(path, command), "{path} {command}");
+        }
+    }
+
+    #[test]
+    fn the_line_of_a_caller_is_read_with_its_terminal() {
+        // Measured on macOS with Claude Code 2.1.358 and tmux.
+        let table = "1 0\n10 1\n20 10\n30 20\n31 30\n40 10\n41 40\n50 1\n";
+        let seen = "10 ??      tmux\n20 ttys025 claude\n30 ??      /bin/zsh\n31 ??  volee\n\
+                    40 ttys030 sh\n41 ttys030 volee\n50 ??      volee\n";
+        let commands =
+            "10 tmux\n20 claude\n30 /bin/zsh -c x\n31 volee\n40 sh\n41 volee\n50 volee\n";
+        let read = |pid| line_from(pid, table, seen, commands);
+        let tool = read(31).unwrap();
+        assert_eq!(tool.pids, [31, 30, 20, 10]);
+        assert!(tool.agent && !tool.terminal && !tool.ssh);
+        let shell = read(41).unwrap();
+        assert!(!shell.agent && shell.terminal);
+        // Detached, with its ancestors gone.
+        let alone = read(50).unwrap();
+        assert!(!alone.agent && !alone.terminal);
+        // It ended before it was looked at.
+        assert_eq!(read(99), None);
+
+        // By ssh, on Linux: with a terminal, then `ssh machine volee ...`.
+        let table = "1 0\n5 1\n6 5\n7 6\n8 7\n9 5\n11 9\n";
+        let seen = "5 ? sshd\n6 ? sshd-session\n7 pts/1 bash\n8 pts/1 volee\n\
+                    9 ? sshd-session\n11 ? volee\n";
+        let read = |pid| line_from(pid, table, seen, "").unwrap();
+        assert!(read(8).terminal && read(8).ssh);
+        assert!(!read(11).terminal && read(11).ssh && !read(11).agent);
+    }
+
+    #[test]
+    fn the_line_of_this_very_program_is_read() {
+        let line = line_of(std::process::id()).unwrap();
+        assert_eq!(line.pids[0], std::process::id());
+        assert!(line.pids.len() > 1);
+        assert_eq!(line_of(u32::MAX - 1), None);
     }
 
     #[test]

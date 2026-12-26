@@ -92,7 +92,9 @@ pub(crate) async fn dispatch(
         }
         act::Extend::NAME => respond(acts::extend(shared, &parse::<act::Extend>(params)?)),
         act::WorkGet::NAME => respond(acts::work(shared, parse::<act::WorkGet>(params)?).await),
-        act::SetRisk::NAME => respond(acts::set_risk(shared, parse::<act::SetRisk>(params)?).await),
+        act::SetRisk::NAME => {
+            respond(acts::set_risk(shared, peer, parse::<act::SetRisk>(params)?).await)
+        }
         act::ReviewGet::NAME => {
             respond(acts::review_get(shared, parse::<act::ReviewGet>(params)?).await)
         }
@@ -145,13 +147,21 @@ pub(crate) async fn dispatch(
             respond(crate::project_acts::projects(shared).await)
         }
         act::ProjectsIgnore::NAME => respond(
-            crate::project_acts::ignore_project(shared, parse::<act::ProjectsIgnore>(params)?)
-                .await,
+            crate::project_acts::ignore_project(
+                shared,
+                peer,
+                parse::<act::ProjectsIgnore>(params)?,
+            )
+            .await,
         ),
-        act::ProjectsRestore::NAME => respond(crate::project_acts::restore_project(
-            shared,
-            &parse::<act::ProjectsRestore>(params)?,
-        )),
+        act::ProjectsRestore::NAME => respond(
+            crate::project_acts::restore_project(
+                shared,
+                peer,
+                &parse::<act::ProjectsRestore>(params)?,
+            )
+            .await,
+        ),
         prepare::PrepareLook::NAME => {
             respond(crate::prepare::look(shared, parse::<prepare::PrepareLook>(params)?).await)
         }

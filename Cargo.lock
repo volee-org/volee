@@ -2376,6 +2376,7 @@ dependencies = [
  "tokio",
  "volee-core",
  "volee-daemon",
+ "volee-mux",
  "volee-proto",
 ]
 

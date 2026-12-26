@@ -17,6 +17,9 @@ pub struct EvidenceSources {
     /// How the running programs are read, to keep a worktree one works in
     /// (the default sees none).
     pub programs: volee_mux::programs::ReadMachine,
+    /// How the process of a caller and what runs it are read (ADR 0059). The
+    /// default is the machine's: only a test says who calls.
+    pub callers: volee_mux::process::ReadLine,
     /// The person's configuration: the names and base branches of the
     /// repositories it lists.
     pub settings: volee_config::Config,
@@ -44,6 +47,7 @@ impl Default for EvidenceSources {
             git: None,
             forge: None,
             programs: || Ok(Vec::new()),
+            callers: volee_mux::process::line_of,
             settings,
             fix: crate::actions::FixSources::default(),
             ui: crate::ui::UiFiles::default(),

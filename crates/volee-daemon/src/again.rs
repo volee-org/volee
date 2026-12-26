@@ -518,18 +518,10 @@ fn only_there(agent: &UiAgent, digest: &Digest) -> bool {
 }
 
 fn person_only(caller: &Caller) -> Result<(), String> {
-    match caller {
-        Caller::Person => Ok(()),
-        Caller::Agent(_) => Err(
-            "only the person starts an agent again: ask them to run it, or to press A in volee"
-                .to_owned(),
-        ),
-        Caller::Unknown => Err(
-            "volee cannot tell who asks, and only the person starts an agent again: run it from \
-             your own shell"
-                .to_owned(),
-        ),
-    }
+    crate::delegation::person_only(
+        caller,
+        "starts an agent again: ask them to run it in their own shell, or to press A in volee",
+    )
 }
 
 /// `again.claim`.
@@ -544,7 +536,6 @@ pub(crate) async fn claim(
     };
     let (caller, _) = caller_of(shared, peer, params.by).await;
     if let Err(why) = person_only(&caller) {
-        tracing::warn!(?caller, "a resume was refused");
         return Ok(refused(why));
     }
     let actions = actions(shared)?;

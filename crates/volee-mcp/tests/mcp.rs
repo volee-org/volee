@@ -44,7 +44,10 @@ async fn a_question_is_answered_by_the_person_and_read_once() {
             clock: Arc::new(ManualClock::at(10)),
             harnesses: Vec::new(),
             harness: None,
-            evidence: EvidenceSources::default(),
+            evidence: EvidenceSources {
+                callers: |pid| Some(volee_mux::process::Line::typed(pid)),
+                ..EvidenceSources::default()
+            },
             hook_server: None,
             agents_view: None,
         },

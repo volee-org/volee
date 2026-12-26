@@ -27,7 +27,7 @@ use volee_daemon::{
 use volee_harness::Harness;
 use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
-    JournalParams, ProjectsIgnore,
+    JournalParams, ProjectsIgnore, RiskParams, SetRisk,
 };
 use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
@@ -158,6 +158,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
             projects: Some(root.join("projects")),
             confirm_within: Some(Duration::from_secs(20)),
         },
+        callers: common::typed,
         ..EvidenceSources::default()
     };
     evidence.settings.reports.wake = wake;
@@ -1141,11 +1142,31 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
         path: running.work.clone(),
         reason: None,
     };
+    // An agent hides no project from the person, and lowers no risk.
+    let ignore = async || running.client.call::<ProjectsIgnore>(ignored.clone()).await;
+    let refused = ignore().await.unwrap();
+    assert!(!refused.ok && refused.message.contains("only the person"));
+    let risk = RiskParams {
+        session_id: "s-api".to_owned(),
+        level: Some("low".to_owned()),
+    };
+    let risk = running.client.call::<SetRisk>(risk).await.unwrap();
+    assert!(!risk.ok && risk.message.contains("only the person"));
+    // The same call, once no session is this process: the person's.
+    let alone = |id, name| ListedSession {
+        pid: None,
+        ..listed(&running.work, id, name, AgentState::Working)
+    };
+    let sessions = [("s-lead", "boss"), ("s-coord", "refunds"), ("s-api", "api")];
     running
-        .client
-        .call::<ProjectsIgnore>(ignored)
-        .await
-        .unwrap();
+        .harness
+        .set(sessions.map(|(id, name)| alone(id, name)).to_vec());
+    let mut tries = 0;
+    while !ignore().await.unwrap().ok {
+        tries += 1;
+        assert!(tries < TRIES);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert_eq!(told().await, 0);
     assert_eq!(wrong().await, 0);
 }

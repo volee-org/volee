@@ -22,7 +22,6 @@ use volee_proto::disk::{Build, CleanParams, DiskView, TreeWeight};
 use volee_store::NewJournalEntry;
 
 use crate::acts::{self, Facts};
-use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
 use crate::support::blocking;
@@ -253,12 +252,8 @@ pub(crate) async fn clean(
     params: CleanParams,
 ) -> Result<Acted, DaemonError> {
     let caller = acts::caller_of(shared, peer, None).await.0;
-    if caller != Caller::Person {
-        tracing::warn!(?caller, "not the person, as far as volee can tell");
-        return Ok(Acted {
-            ok: false,
-            message: "refused: only the person removes builds, in volee".to_owned(),
-        });
+    if let Err(message) = crate::delegation::person_only(&caller, "removes builds, in volee") {
+        return Ok(Acted { ok: false, message });
     }
     let actions = acts::actions(shared)?;
     let facts = acts::facts(shared).await?;

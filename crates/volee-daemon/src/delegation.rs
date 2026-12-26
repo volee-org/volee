@@ -5,7 +5,9 @@
 //! Who calls is read from the machine, not from what the caller says: the
 //! process at the other end of the socket, and its ancestors, against the
 //! processes of the agents volee lists. What it says of itself
-//! (`CLAUDE_CODE_SESSION_ID`) only counts when no ancestor is an agent.
+//! (`CLAUDE_CODE_SESSION_ID`) only counts when no ancestor is an agent. The
+//! person is known by what the machine shows too, a terminal and no agent
+//! above; in doubt, it is not them (ADR 0059).
 //! Everything that decides is pure.
 
 use std::collections::BTreeMap;
@@ -14,6 +16,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
 use volee_core::state::AgentState;
+use volee_mux::process::Line;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
 use volee_proto::records::{EndingParams, LaunchRecord};
@@ -79,33 +82,95 @@ pub(crate) enum Caller {
     Person,
     /// The agent with this session id.
     Agent(String),
-    /// Something that says it is an agent volee does not list, or whose
-    /// processes could not be read: it may be an agent, so it is not taken
-    /// for the person.
-    Unknown,
+    /// It may be an agent, so it is not taken for the person.
+    Unknown(Doubt),
 }
 
-/// Reads the caller from `line`, its process and its ancestors, the nearest
-/// first, and from the session it `says` it is.
-/// `line` is `None` when it could not be read.
-pub(crate) fn caller(snapshot: &Snapshot, line: Option<&[u32]>, says: Option<&str>) -> Caller {
+/// Why volee cannot tell who calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Doubt {
+    /// Its processes could not be read, or it ended before they were.
+    Unread,
+    /// It is an agent that volee does not list, or says it is.
+    Unlisted,
+    /// Nothing says it is an agent, and it has no terminal: what an agent runs
+    /// in the background, once its parents are gone, looks just so.
+    NoTerminal,
+    /// It says it is a lead, and no process of that lead runs it. The id of a
+    /// session is no secret.
+    Unproven,
+}
+
+impl std::fmt::Display for Doubt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Unread => "the running programs could not be read. Try again",
+            Self::Unlisted => {
+                "this comes from an agent it does not list. One just started, or resumed, is \
+                 listed in a few seconds: wait, then try again"
+            }
+            Self::NoTerminal => {
+                "this comes from a program with no terminal, as what an agent runs. The person \
+                 runs it in a terminal of theirs"
+            }
+            Self::Unproven => {
+                "this says it is a lead, and that lead's session does not run it. The lead runs \
+                 the command itself, and does not detach it"
+            }
+        })
+    }
+}
+
+/// Reads the caller from its `line`, `None` when it could not be read, and
+/// from the session it `says` it is.
+pub(crate) fn caller(snapshot: &Snapshot, line: Option<&Line>, says: Option<&str>) -> Caller {
     let running = |pid: &u32| {
         snapshot
             .agents
             .iter()
             .find(|agent| agent.alive && agent.pid == Some(*pid))
     };
-    if let Some(agent) = line.into_iter().flatten().find_map(running) {
+    let mut pids = line.into_iter().flat_map(|line| &line.pids);
+    if let Some(agent) = pids.find_map(running) {
         return Caller::Agent(agent.session_id.clone());
     }
-    match says {
-        None if line.is_none() => Caller::Unknown,
-        None => Caller::Person,
-        Some(id) if snapshot.agents.iter().any(|a| a.session_id == id) => {
-            Caller::Agent(id.to_owned())
-        }
-        Some(_) => Caller::Unknown,
+    let unlisted = line.is_some_and(|line| line.agent);
+    if let Some(id) = says {
+        let known = snapshot.agents.iter().find(|a| a.session_id == id);
+        return match known {
+            // An agent runs this, and the one it names runs elsewhere. A lead
+            // just resumed is here too, until it is listed again.
+            Some(agent)
+                if unlisted
+                    && (agent.place == Place::Lead || agent.alive && agent.pid.is_some()) =>
+            {
+                Caller::Unknown(Doubt::Unlisted)
+            }
+            // The rights of a lead are the person's: a word does not give them.
+            Some(agent) if agent.place == Place::Lead => Caller::Unknown(Doubt::Unproven),
+            Some(agent) => Caller::Agent(agent.session_id.clone()),
+            None => Caller::Unknown(Doubt::Unlisted),
+        };
     }
+    match line {
+        None => Caller::Unknown(Doubt::Unread),
+        Some(_) if unlisted => Caller::Unknown(Doubt::Unlisted),
+        Some(line) if line.terminal || line.ssh => Caller::Person,
+        Some(_) => Caller::Unknown(Doubt::NoTerminal),
+    }
+}
+
+/// Refuses to anyone else what only the person does. `what` is the act.
+pub(crate) fn person_only(caller: &Caller, what: &str) -> Result<(), String> {
+    let why = match caller {
+        Caller::Person => return Ok(()),
+        Caller::Agent(_) => format!("refused: only the person {what}"),
+        Caller::Unknown(doubt) => {
+            format!("refused: only the person {what}, and volee cannot tell who asks: {doubt}")
+        }
+    };
+    tracing::warn!(?caller, "not the person, as far as volee can tell");
+    Err(why)
 }
 
 /// The agents above `session`, the nearest first.
@@ -205,12 +270,11 @@ pub(crate) fn may_answer<'a>(
 ) -> Result<Option<&'a UiAgent>, String> {
     let id = match caller {
         Caller::Person => return Ok(None),
-        Caller::Unknown => {
-            return Err(
-                "refused: this command comes from an agent volee does not list, and only the \
-                 person, or the lead above the agent that asks, answers its question"
-                    .to_owned(),
-            );
+        Caller::Unknown(doubt) => {
+            return Err(format!(
+                "refused: only the person, or the lead above the agent that asks, answers its \
+                 question, and volee cannot tell who asks: {doubt}"
+            ));
         }
         Caller::Agent(id) => id,
     };
@@ -253,12 +317,11 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     let id = match caller {
         Caller::Person => return Ok(()),
         Caller::Agent(id) => id,
-        Caller::Unknown => {
-            return Err(
-                "refused: volee cannot tell who asks, and only the person or a lead changes a \
-                 role. An agent just started is not listed yet: try again in a few seconds"
-                    .to_owned(),
-            );
+        Caller::Unknown(doubt) => {
+            return Err(format!(
+                "refused: only the person or a lead changes a role, and volee cannot tell who \
+                 asks: {doubt}"
+            ));
         }
     };
     let is_lead = |a: &&UiAgent| a.session_id == *id && a.place == Place::Lead;
@@ -274,21 +337,27 @@ pub(crate) fn may_link(snapshot: &Snapshot, caller: &Caller, session: &str) -> R
     }
 }
 
+/// Whether `agent` runs under the name of `launch`, where it was launched.
+fn is_called(agent: &UiAgent, launch: &LaunchRecord) -> bool {
+    agent.alive && agent.name.as_ref() == Some(&launch.name) && agent.cwd.starts_with(&launch.cwd)
+}
+
 /// The listed session a launch is of: by its id or, without one, by its name
 /// where it was launched. The name of one that ended is free again.
 fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
     snapshot.agents.iter().find(|a| {
-        launch.session_id.as_ref().map_or_else(
-            || a.alive && a.name.as_ref() == Some(&launch.name) && a.cwd.starts_with(&launch.cwd),
-            |id| a.session_id == *id,
-        )
+        launch
+            .session_id
+            .as_ref()
+            .map_or_else(|| is_called(a, launch), |id| a.session_id == *id)
     })
 }
 
 /// Whether `caller` may write this launch, `known` being what was written
-/// under its id. Launching is anyone's: the record comes before the session,
-/// then names it. Giving a role to a session that is there, or another role
-/// to a launch, is [`may_link`]'s.
+/// under its id. Launching is anyone's, an agent just started included: the
+/// record comes before the session, then names it. Giving a role to a session
+/// that is there, or another role to a launch, is [`may_link`]'s. A lead has
+/// rights of its own: whoever volee cannot tell launches none.
 pub(crate) fn may_put(
     snapshot: &Snapshot,
     caller: &Caller,
@@ -298,18 +367,26 @@ pub(crate) fn may_put(
     if *caller == Caller::Person {
         return Ok(());
     }
+    if let Caller::Unknown(doubt) = caller
+        && launch.kind == Place::Lead
+    {
+        return Err(format!(
+            "refused: only the person, or an agent volee lists, launches a lead, and volee cannot \
+             tell who asks: {doubt}"
+        ));
+    }
     if let Some(known) = known {
         let role = |l: &LaunchRecord| (l.kind, l.mission.clone(), l.parent.clone(), l.name.clone());
         let same = known.session_id.is_none() || known.session_id == launch.session_id;
         // The session it names is the new one: not who asks, nor one with a
-        // place of its own.
+        // place of its own, nor one of another name or elsewhere.
         let new = snapshot
             .agents
             .iter()
             .filter(|a| Some(&a.session_id) == launch.session_id.as_ref())
             .all(|a| {
                 *caller != Caller::Agent(a.session_id.clone())
-                    && (a.place == launch.kind || a.place == Place::Own)
+                    && (a.place == launch.kind || a.place == Place::Own && is_called(a, launch))
             });
         if same && new && role(known) == role(launch) {
             return Ok(());
@@ -341,8 +418,12 @@ pub(crate) fn may_forget(
     let launched = match caller {
         Caller::Person => return Ok(()),
         Caller::Agent(id) => launch.parent.as_ref() == Some(id),
-        // An agent that just started may launch already.
-        Caller::Unknown => true,
+        // An agent that just started may launch already: its launch names a
+        // session volee does not list. Never one of the person or of another.
+        Caller::Unknown(_) => launch
+            .parent
+            .as_ref()
+            .is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id)),
     };
     if session.is_none() && launched {
         return Ok(());
@@ -355,36 +436,20 @@ pub(crate) fn may_forget(
 /// Whether `caller` may set aside work nothing proves (ADR 0058): the person
 /// only. Opening it to a lead is this function's to decide, and nobody else's.
 pub(crate) fn may_set_aside(caller: &Caller) -> Result<(), String> {
-    match caller {
-        Caller::Person => Ok(()),
-        Caller::Agent(_) => Err("refused: only the person sets work aside. They do it in \
-                                 volee, with `s` in their Worktrees view"
-            .to_owned()),
-        Caller::Unknown => Err(
-            "nothing was set aside: volee could not tell whether the person \
-                                asks (the running programs could not be read). Try again"
-                .to_owned(),
-        ),
-    }
+    person_only(
+        caller,
+        "sets work aside, in volee, with `s` in their Worktrees view",
+    )
 }
 
 /// Whether `caller` may decide for the person with the interface's own call:
 /// a permission, or a question without the check of its role that
 /// `decisions.answer` makes.
 pub(crate) fn may_decide(caller: &Caller) -> Result<(), String> {
-    match caller {
-        Caller::Person => Ok(()),
-        Caller::Agent(_) => Err(
-            "refused: only the person decides here. A lead they let answer \
-                                 for them answers a question with `volee answer`"
-                .to_owned(),
-        ),
-        Caller::Unknown => Err(
-            "nothing was decided: volee could not tell whether the person \
-                                asks (the running programs could not be read). Try again"
-                .to_owned(),
-        ),
-    }
+    person_only(
+        caller,
+        "decides here. A lead they let answer for them answers a question with `volee answer`",
+    )
 }
 
 /// The lead that `caller` is, when it asks to do in the person's place what
@@ -397,10 +462,10 @@ pub(crate) fn acting_lead<'a>(
 ) -> Result<Option<&'a UiAgent>, String> {
     let id = match caller {
         Caller::Person => return Ok(None),
-        Caller::Unknown => {
+        Caller::Unknown(doubt) => {
             return Err(format!(
-                "refused: this command comes from an agent volee does not list, and only the \
-                 person, or a lead they asked, {what}"
+                "refused: only the person, or a lead they asked, {what}, and volee cannot tell \
+                 who asks: {doubt}"
             ));
         }
         Caller::Agent(id) => id,
@@ -528,11 +593,16 @@ mod tests {
             for caller in [by("other"), by("coord"), by("api"), by("solo")] {
                 assert!(may_end(&tree, &caller, asked).is_err(), "{caller:?}");
             }
-            assert!(may_end(&tree, &Caller::Unknown, asked).is_err());
+            assert!(may_end(&tree, &Caller::Unknown(Doubt::Unlisted), asked).is_err());
         }
         assert_eq!(may_close(&tree, &Caller::Person, "refunds"), Ok(()));
         assert_eq!(may_close(&tree, &by("boss"), "refunds"), Ok(()));
-        for caller in [by("other"), by("coord"), by("api"), Caller::Unknown] {
+        for caller in [
+            by("other"),
+            by("coord"),
+            by("api"),
+            Caller::Unknown(Doubt::Unlisted),
+        ] {
             let refused = may_close(&tree, &caller, "refunds").unwrap_err();
             assert!(refused.contains("refused"), "{refused}");
         }
@@ -561,7 +631,12 @@ mod tests {
         };
         let new = launch("l1", Place::Worker, None);
         // `volee launch`: before the session, then with its id once listed.
-        for caller in [by("coord"), by("boss"), Caller::Unknown, Caller::Person] {
+        for caller in [
+            by("coord"),
+            by("boss"),
+            Caller::Unknown(Doubt::Unlisted),
+            Caller::Person,
+        ] {
             assert_eq!(may_put(&tree, &caller, &new, None), Ok(()));
         }
         let started = launch("l1", Place::Worker, Some("api"));
@@ -570,7 +645,7 @@ mod tests {
         for session in ["coord", "api"] {
             let lead = launch("l2", Place::Lead, Some(session));
             assert!(may_put(&tree, &by("coord"), &lead, None).is_err());
-            assert!(may_put(&tree, &Caller::Unknown, &lead, None).is_err());
+            assert!(may_put(&tree, &Caller::Unknown(Doubt::Unlisted), &lead, None).is_err());
             assert_eq!(may_put(&tree, &Caller::Person, &lead, None), Ok(()));
         }
         // By its name, or over what was launched.
@@ -705,7 +780,7 @@ mod tests {
             let why = may_answer(&tree, &by(who), "api", true).expect_err(who);
             assert!(why.contains(said) && why.contains("the-boss"), "{why}");
         }
-        assert!(may_answer(&tree, &Caller::Unknown, "api", true).is_err());
+        assert!(may_answer(&tree, &Caller::Unknown(Doubt::Unlisted), "api", true).is_err());
         let off = may_answer(&tree, &by("boss"), "api", false).expect_err("off");
         assert!(off.contains(LINE) && off.contains("For you"), "{off}");
         // A lead does not answer its own question.
@@ -728,34 +803,127 @@ mod tests {
         }
         let why = may_link(&tree, &by("other"), "api").expect_err("another's");
         assert!(why.contains("the-boss"), "{why}");
-        assert!(may_link(&tree, &Caller::Unknown, "api").is_err());
+        assert!(may_link(&tree, &Caller::Unknown(Doubt::Unlisted), "api").is_err());
+    }
+
+    /// A caller in a terminal, run by `pids`.
+    fn typed(pids: &[u32]) -> Line {
+        Line {
+            pids: pids.to_vec(),
+            ..Line::typed(0)
+        }
     }
 
     #[test]
     fn the_process_says_who_calls_before_what_it_says() {
         let tree = tree();
+        let who = |line: Option<&Line>, says: Option<&str>| caller(&tree, line, says);
         // A worker's command that claims to be the lead.
-        assert_eq!(
-            caller(&tree, Some(&[99, 98, 30, 5]), Some("boss")),
-            by("api")
-        );
+        assert_eq!(who(Some(&typed(&[99, 98, 30, 5])), Some("boss")), by("api"));
         // And one that hides what it is.
-        assert_eq!(caller(&tree, Some(&[99, 30]), None), by("api"));
-        assert_eq!(caller(&tree, Some(&[99, 98]), Some("boss")), by("boss"));
+        assert_eq!(who(Some(&typed(&[99, 30])), None), by("api"));
+        // The rights of a lead are for its own session, not for who names it.
         assert_eq!(
-            caller(&tree, Some(&[99, 98]), Some("nobody")),
-            Caller::Unknown
+            who(Some(&typed(&[99, 98])), Some("boss")),
+            Caller::Unknown(Doubt::Unproven)
         );
-        assert_eq!(caller(&tree, Some(&[99, 98]), None), Caller::Person);
+        let mut runs = tree.clone();
+        runs.agents[0].pid = Some(98);
+        assert_eq!(
+            caller(&runs, Some(&typed(&[99, 98])), Some("boss")),
+            by("boss")
+        );
+        // Resumed: the same session, whose new process is not listed yet.
+        runs.agents[0].alive = false;
+        let resumed = Line {
+            agent: true,
+            ..typed(&[99, 97])
+        };
+        let doubt = caller(&runs, Some(&resumed), Some("boss"));
+        assert_eq!(doubt, Caller::Unknown(Doubt::Unlisted));
+        let why = acting_lead(&runs, &doubt, "merges").unwrap_err();
+        assert!(why.contains("wait, then try again"), "{why}");
+        assert_eq!(
+            who(Some(&typed(&[99, 98])), Some("nobody")),
+            Caller::Unknown(Doubt::Unlisted)
+        );
+        assert_eq!(who(Some(&typed(&[99, 98])), None), Caller::Person);
         // Nothing says who runs it: not the person for all that.
-        assert_eq!(caller(&tree, None, None), Caller::Unknown);
-        assert_eq!(caller(&tree, None, Some("api")), by("api"));
-        assert!(may_decide(&Caller::Unknown).is_err() && may_decide(&by("boss")).is_err());
+        assert_eq!(who(None, None), Caller::Unknown(Doubt::Unread));
+        assert_eq!(who(None, Some("api")), by("api"));
+        assert!(may_decide(&Caller::Unknown(Doubt::Unread)).is_err());
+        assert!(may_decide(&by("boss")).is_err());
         assert_eq!(may_decide(&Caller::Person), Ok(()));
         // The process of a session that ended may be another program's now.
-        let mut ended = tree;
+        let mut ended = tree.clone();
         ended.agents[2].alive = false;
-        assert_eq!(caller(&ended, Some(&[30]), None), Caller::Person);
+        assert_eq!(caller(&ended, Some(&typed(&[30])), None), Caller::Person);
+    }
+
+    #[test]
+    fn in_doubt_it_is_not_the_person() {
+        let tree = tree();
+        let who = |line: &Line, says: Option<&str>| caller(&tree, Some(line), says);
+        // An agent that just started, not listed yet: with a terminal or not,
+        // whatever it says or hides.
+        for terminal in [true, false] {
+            let agent = Line {
+                agent: true,
+                terminal,
+                ..typed(&[99, 98])
+            };
+            for says in [None, Some("nobody"), Some("boss")] {
+                assert_eq!(who(&agent, says), Caller::Unknown(Doubt::Unlisted));
+            }
+        }
+        // What an agent left in the background, once its parents are gone.
+        let detached = Line {
+            terminal: false,
+            ..typed(&[99])
+        };
+        assert_eq!(who(&detached, None), Caller::Unknown(Doubt::NoTerminal));
+        // It says whose it is: it has the rights of that one, no more.
+        assert_eq!(who(&detached, Some("api")), by("api"));
+        // The person, by ssh: `ssh machine volee tell ...` has no terminal.
+        let ssh = Line {
+            ssh: true,
+            ..detached
+        };
+        assert_eq!(who(&ssh, None), Caller::Person);
+    }
+
+    #[test]
+    fn who_volee_cannot_tell_makes_no_lead_and_takes_back_only_what_nobody_listed_launched() {
+        let tree = tree();
+        let unknown = Caller::Unknown(Doubt::NoTerminal);
+        let launch = |kind: Place, session: Option<&str>, parent: Option<&str>| LaunchRecord {
+            id: "l1".to_owned(),
+            kind,
+            name: "new".to_owned(),
+            session_id: session.map(str::to_owned),
+            parent: parent.map(str::to_owned),
+            cwd: "/shop".into(),
+            ..LaunchRecord::default()
+        };
+        assert!(may_put(&tree, &unknown, &launch(Place::Lead, None, None), None).is_err());
+        let first = launch(Place::Worker, None, Some("just-started"));
+        assert_eq!(may_put(&tree, &unknown, &first, None), Ok(()));
+        // Its worker is not a session that was there already.
+        let taken = launch(Place::Worker, Some("solo"), Some("just-started"));
+        for caller in [&unknown, &by("coord")] {
+            assert!(may_put(&tree, caller, &taken, Some(&first)).is_err());
+        }
+        // The one that came is.
+        let mut came = tree.clone();
+        came.agents[4].name = Some("new".to_owned());
+        came.agents[4].cwd = "/shop/.claude/worktrees/new".into();
+        assert_eq!(may_put(&came, &unknown, &taken, Some(&first)), Ok(()));
+
+        assert_eq!(may_forget(&tree, &unknown, &first), Ok(()));
+        for parent in [None, Some("boss")] {
+            let other = launch(Place::Worker, None, parent);
+            assert!(may_forget(&tree, &unknown, &other).is_err(), "{parent:?}");
+        }
     }
 
     #[test]
@@ -775,7 +943,7 @@ mod tests {
                 assert!(done.unwrap_err().contains("Only the person"), "{id}");
             }
         }
-        assert!(act(&Caller::Unknown).is_err());
+        assert!(act(&Caller::Unknown(Doubt::Unlisted)).is_err());
         assert!(act(&Caller::Agent("gone".to_owned())).is_err());
         // What is listed is where the tree puts it, whoever launched it.
         for found in &snapshot.agents {

@@ -21,6 +21,39 @@ use volee_proto::ui::{Snapshot, UiSubscribe};
 /// that passes never waits longer than it has to.
 pub(crate) const TRIES: usize = 1200;
 
+/// The agents whose processes run this one now. Of all the tests of this
+/// program: each daemon knows only the numbers its own test listed.
+static RUN_BY: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+/// Says that whoever calls the daemon is at a terminal: the person, unless a
+/// test lists this process as an agent's, or [`run_by`] one.
+#[allow(clippy::unnecessary_wraps)] // What the daemon takes.
+pub(crate) fn typed(pid: u32) -> Option<volee_mux::process::Line> {
+    let mut line = volee_mux::process::Line::typed(pid);
+    line.pids.extend(RUN_BY.lock().unwrap().iter());
+    Some(line)
+}
+
+/// The number of a process no machine has, and no other test.
+pub(crate) fn a_process() -> u32 {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(5_000_000);
+    LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// While it is kept, what calls the daemon is run by the process `pid`.
+pub(crate) fn run_by(pid: u32) -> RunBy {
+    RUN_BY.lock().unwrap().push(pid);
+    RunBy(pid)
+}
+
+pub(crate) struct RunBy(u32);
+
+impl Drop for RunBy {
+    fn drop(&mut self) {
+        RUN_BY.lock().unwrap().retain(|pid| *pid != self.0);
+    }
+}
+
 /// A harness whose listing the test sets.
 #[derive(Debug, Default)]
 pub(crate) struct FakeHarness {

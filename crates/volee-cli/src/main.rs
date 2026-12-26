@@ -846,9 +846,29 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
                 _ => format!("{error:#}"),
             };
             eprintln!("{name}: {}", text::printable(&said));
+            if std::env::var_os("CLAUDECODE").is_some()
+                && let Some(hint) = in_a_terminal(&said, &name, std::env::args().skip(1))
+            {
+                eprintln!("{hint}");
+            }
             ExitCode::FAILURE
         }
     }
+}
+
+/// What the person does when they typed a command of theirs with `!` in Claude
+/// Code, where it is the agent's (ADR 0059): the same one, in a terminal.
+fn in_a_terminal(said: &str, name: &str, args: impl Iterator<Item = String>) -> Option<String> {
+    if !said.contains("refused:") || !said.to_lowercase().contains("the person") {
+        return None;
+    }
+    let mut words = vec![name.to_owned()];
+    words.extend(args.map(|arg| volee_mux::shell::quote(&arg)));
+    Some(format!(
+        "In Claude Code this command is the agent's, also typed with `!`. If you are the person, \
+         run it in a terminal of yours:\n  {}",
+        text::printable(&words.join(" "))
+    ))
 }
 
 /// Writes the completion script of `shell` for every command and option.
@@ -866,6 +886,24 @@ fn completions(shell: clap_complete::Shell, out: &mut dyn std::io::Write) -> std
 mod tests {
     use super::{Cli, Command, cli};
     use clap::{CommandFactory, Parser};
+
+    #[test]
+    fn a_refusal_inside_claude_code_gives_the_command_for_a_terminal() {
+        use crate::in_a_terminal;
+
+        let args = || {
+            ["answer", "api", "it's blue"]
+                .map(str::to_owned)
+                .into_iter()
+        };
+        let said = "refused: api is not under you. The person writes to any agent";
+        let hint = in_a_terminal(said, "volee", args()).unwrap();
+        assert!(hint.ends_with(r"volee answer api 'it'\''s blue'"), "{hint}");
+        assert_eq!(
+            in_a_terminal("no agent is called api", "volee", args()),
+            None
+        );
+    }
 
     #[test]
     fn cli_definition_is_valid() {

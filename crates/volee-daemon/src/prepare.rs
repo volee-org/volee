@@ -28,7 +28,6 @@ use volee_proto::prepare::{
 use volee_proto::records::LaunchRecord;
 use volee_store::Store;
 
-use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
 use crate::support::blocking;
@@ -834,13 +833,10 @@ pub(crate) async fn choose(
 ) -> Result<Acted, DaemonError> {
     let all = preparations(shared)?;
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
-    if caller != Caller::Person {
-        tracing::warn!(?caller, "not the person, as far as volee can tell");
-        return Ok(acted(
-            false,
-            "refused: only the person says what prepares a project, in volee or with `volee \
-             prepare` in a terminal of theirs",
-        ));
+    let what = "says what prepares a project, in volee or with `volee prepare` in a terminal of \
+                theirs";
+    if let Err(why) = crate::delegation::person_only(&caller, what) {
+        return Ok(acted(false, why));
     }
     blocking(move || agree(&all, params))
         .await?

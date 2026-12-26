@@ -63,6 +63,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {

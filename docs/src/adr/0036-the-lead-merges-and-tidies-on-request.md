@@ -22,7 +22,8 @@ none of volee's checks.
   tidied worktree leaves its branch, as with the key.
 - **Only a lead, for what is under it.** The daemon reads who calls from the
   process at the other end of the socket
-  ([0031](0031-the-lead-answers-for-the-person.md)). The person passes. A
+  ([0031](0031-the-lead-answers-for-the-person.md),
+  [0059](0059-in-doubt-it-is-not-the-person.md)). The person passes. A
   lead passes for an agent under it, at any depth, and for a worktree where
   one of them works or worked, or that volee made for one. A worker, a
   coordinator, a session on its own, another lead and an agent volee does not

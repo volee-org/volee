@@ -87,6 +87,7 @@
   - [0056. What a closed mission left is listed under it](adr/0056-what-a-closed-mission-left.md)
   - [0057. A yes answers what was read](adr/0057-a-yes-answers-what-was-read.md)
   - [0058. What becomes of work nobody proved is said, not guessed](adr/0058-work-nobody-proved.md)
+  - [0059. In doubt, it is not the person](adr/0059-in-doubt-it-is-not-the-person.md)
   - [Template](adr/template.md)
 
 # Project
