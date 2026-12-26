@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  search-cart · Search inside the cart                  asked by lead, 07:40  ┃
+┃  mission/search-cart                                        shop-api → main  ┃
+┃                                                                    ↓ 1 more  ┃
+┃  ▸ ● 1  Index the cart lines                           opus medium   20 min  ┃
+┃  n new action   esc back                                                     ┃
+┃                              ▸◆ search-cart  ●                               ┃
+┃                   ┌───────────────────┴──────────────────┐                   ┃
+┃ ╭─ box ─────────────────────────────╮  ╭─ index ───────────────────────────╮ ┃
+┃ │ ○ idle · 3 min                    │  │ ● working · 20 min                │ ┃
+┃ │ shop-web                          │  │ shop-api                          │ ┃
+┃ │ no commit                         │  │ no commit                         │ ┃
+┗━ esc back · 0 auto ━━ ▾ 2 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · search-cart · working ──────────────────────────────────────────╮
+│ working                                                                      │
+│ Mission: Search inside the cart                                              │
+│ 2 doing                                                                      │
+│ shop-api · 2 agents                                                          │
+│ / Filter                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   search-cart                                  ␣ menu   ? help   q quit

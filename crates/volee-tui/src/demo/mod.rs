@@ -153,8 +153,7 @@ impl App {
                         inspect: &inspect,
                     };
                     let found = crate::close::plan(&self.snapshot, &mission, None, &machine, &[]);
-                    self.can_close(&mission, found);
-                    None
+                    self.can_close(&mission, found)
                 }
                 Effect::Close(plan, summary) => self.closed(&plan, &summary),
                 Effect::Prepare(ask) => {
@@ -174,6 +173,7 @@ impl App {
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)
+                | Effect::ForAction(_)
                 | Effect::Relay(_)
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
@@ -403,6 +403,7 @@ impl App {
                 self.reply(Reply::Disk(view))
             }
             Call::Clean(_) => self.done("free room", "The demo removes nothing.".to_owned()),
+            Call::Act(_) => self.done("mission", "Nothing is asked in the demo.".to_owned()),
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

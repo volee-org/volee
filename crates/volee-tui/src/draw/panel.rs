@@ -335,13 +335,21 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         ];
         app.key_line(&keys, "   ", width)
     } else {
+        // `o` opens what came of an action before the card.
+        let result = app.selected_agent().is_some_and(|a| app.has_result(a))
+            || app.can(Do::ReadResult).is_ok();
+        let open = if result {
+            "o Whole result"
+        } else {
+            "o Open its card"
+        };
         let keys = [
             ("↵ View", Do::View),
             there,
             ("w Write", Do::Write),
             ("d Diff", Do::Diff),
             ("L Link", Do::Link),
-            ("o Open its card", Do::Open),
+            (open, Do::Open),
             ("space a c Close mission", Do::CloseMission),
             ("space a z Set aside", Do::SetAside),
             ("/ Filter", Do::Filter),

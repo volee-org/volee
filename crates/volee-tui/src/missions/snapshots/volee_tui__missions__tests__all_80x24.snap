@@ -23,6 +23,6 @@ expression: shown
 │ Mission: Why is the checkout slow?                                           │
 │ 1 done · 1 doing · 1 next                                                    │
 │ shop-api · mission/checkout-slow · one worker                                │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
+│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   checkout-slow               ↵ view   o open   ␣ menu   ? help   q quit

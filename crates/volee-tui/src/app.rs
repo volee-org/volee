@@ -311,6 +311,8 @@ pub enum Effect {
     Relay(volee_live::Input),
     /// Start this agent.
     Launch(Box<launch::Request>),
+    /// Start the agent an action of a mission needs.
+    ForAction(Box<volee_proto::work::NewAgent>),
     /// Look whether this session can be ended, before asking to confirm.
     CheckEnd(String),
     /// End this session, as confirmed.

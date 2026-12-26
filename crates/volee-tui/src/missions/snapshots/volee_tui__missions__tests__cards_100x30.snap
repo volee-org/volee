@@ -29,6 +29,6 @@ expression: shown
 │ Mission: How long does a login last?                                                             │
 │                                                                                                  │
 │ shop-web · one agent                                                                             │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter            │
+│ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   login-times                         ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -1,9 +1,11 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::facts::is_node;
-use crate::app::{App, Section, Status, View};
+use crate::act::{Call, Mode};
+use crate::app::{App, Effect, Section, Status, View};
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
+use volee_proto::work::{Answer, Change};
 
 const SIZES: [(u16, u16); 3] = [(190, 50), (100, 30), (80, 24)];
 
@@ -132,4 +134,257 @@ fn a_result_is_to_read_until_it_is_read_and_again_for_the_next_one() {
     };
     app.take(later);
     assert_eq!(status(&app), Status::Result);
+}
+
+// ---- the zoom ---------------------------------------------------------------
+
+fn zoomed(on: &str) -> App {
+    let mut app = app(on);
+    app.zoom.on = vec![on.to_owned()];
+    app
+}
+
+fn change(app: &mut App, change: impl FnOnce(&mut volee_proto::ui::Snapshot)) {
+    let mut machine = missions();
+    change(&mut machine);
+    app.take(machine);
+    app.now += crate::act::GUARD_MS;
+}
+
+/// The version is ready, or its tag is out.
+fn version(app: &mut App, tagged: bool) {
+    change(app, |machine| {
+        let card = &mut machine.missions[2];
+        for action in card.actions.iter_mut().filter(|a| !a.release) {
+            action.state = volee_proto::work::Step::Done;
+            action.result = Some("Fixed, with a test.".to_owned());
+            action.done_at = Some(NOW - 600_000);
+        }
+        let version = card.version.as_mut().expect("a version");
+        version.waits_for.clear();
+        version.version.tagged_at = tagged.then_some(NOW);
+        machine.agents[3].state = Some(volee_core::AgentState::Idle);
+    });
+}
+
+#[test]
+fn the_zoom_on_a_mission_is_its_actions() {
+    let mut app = zoomed("checkout-slow");
+    look(&mut app, "zoom");
+    press(&mut app, "j");
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("▸ ○ 3"), "{shown}");
+    assert!(shown.contains("s start"), "{shown}");
+    // What volee says of who would do it is what is sent.
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("same agent · opus medium"), "{shown}");
+}
+
+#[test]
+fn a_mission_with_several_agents_keeps_their_cards_under_its_actions() {
+    let mut app = app("index");
+    let node = node_id(&app);
+    app.selected = Some(node.clone());
+    app.zoom.on = vec![node.clone()];
+    look(&mut app, "zoom_several");
+    press(&mut app, "jj");
+    assert_ne!(
+        app.selected,
+        Some(node.clone()),
+        "past the actions, its agents"
+    );
+    press(&mut app, "k");
+    assert_eq!(app.selected, Some(node));
+}
+
+#[test]
+fn a_version_says_what_it_waits_for_then_offers_its_release() {
+    let mut app = zoomed("jumps");
+    look(&mut app, "version");
+    // A digit pressed by habit says why, and nothing starts.
+    press(&mut app, "1");
+    assert_eq!(app.act.mode, Mode::None);
+    let why = format!("{:?} {:?}", app.note, app.overlay);
+    assert!(why.contains("1 in progress"), "{why}");
+    app.overlay = None;
+    app.note = None;
+    version(&mut app, false);
+    look(&mut app, "version_ready");
+    press(&mut app, "1");
+    look(&mut app, "version_release");
+    let started = key(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Call(Call::Act(asked))) = started else {
+        panic!("{started:?}")
+    };
+    assert!(
+        matches!(asked.what, Change::Start { id: 4, .. }),
+        "{asked:?}"
+    );
+    version(&mut app, true);
+    look(&mut app, "version_out");
+    let closes = key(&mut app, KeyCode::Char('y'));
+    assert_eq!(closes, Some(Effect::PlanClose("volee-0.25.1".to_owned())));
+}
+
+#[test]
+fn the_yes_to_a_release_does_not_answer_a_list_that_changed() {
+    let mut app = zoomed("jumps");
+    version(&mut app, false);
+    press(&mut app, "1");
+    app.by_itself(|app| app.take(missions()));
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None, "held");
+    app.now += 4_000;
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None, "refused");
+    let why = format!("{:?} {:?}", app.note, app.overlay);
+    assert!(why.contains("not ready"), "{why}");
+}
+
+// ---- the end of an action ---------------------------------------------------
+
+fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+#[test]
+fn the_end_of_an_action_offers_what_comes_next() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    look(&mut app, "result");
+    assert_eq!(app.kept.read.len(), 1, "it is read");
+    // Another agent is proposed for what the words recognise only.
+    let shown = screen(&mut app, 190, 50);
+    assert!(shown.contains("new agent · haiku low"), "{shown}");
+    // What is shown is what is sent.
+    let mut other = app.clone();
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut other, KeyCode::Char('3')) else {
+        panic!("nothing started")
+    };
+    assert_eq!(
+        asked.what,
+        Change::Start {
+            id: 4,
+            model: Some("haiku".to_owned()),
+            effort: Some("low".to_owned()),
+            now: false,
+        }
+    );
+    // The same agent is named nothing.
+    let mut other = app.clone();
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut other, KeyCode::Char('2')) else {
+        panic!("nothing started")
+    };
+    assert!(matches!(
+        asked.what,
+        Change::Start {
+            id: 3,
+            model: None,
+            effort: None,
+            ..
+        }
+    ));
+    // Changed by hand, it is another agent.
+    press(&mut app, "e");
+    key(&mut app, KeyCode::Tab);
+    key(&mut app, KeyCode::Right);
+    look(&mut app, "result_edit");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Char('1')) else {
+        panic!("nothing started")
+    };
+    let Change::Start {
+        id: 2,
+        model: Some(model),
+        effort: Some(effort),
+        ..
+    } = &asked.what
+    else {
+        panic!("{asked:?}")
+    };
+    assert_eq!((model.as_str(), effort.as_str()), ("opus", "high"));
+}
+
+#[test]
+fn a_digit_never_starts_what_just_took_its_line() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    app.by_itself(|app| {
+        let mut machine = missions();
+        machine.missions[1].actions.remove(1);
+        app.take(machine)
+    });
+    assert_eq!(key(&mut app, KeyCode::Char('1')), None);
+    assert!(app.dropped_words().is_some());
+}
+
+#[test]
+fn a_mission_that_wrote_nothing_closes_at_once_and_only_then() {
+    let mut app = app("login-times");
+    key(&mut app, KeyCode::Char('o'));
+    let mission = "login-times".to_owned();
+    assert_eq!(
+        key(&mut app, KeyCode::Char('c')),
+        Some(Effect::PlanClose(mission.clone()))
+    );
+    let plan = crate::close::Plan {
+        mission: mission.clone(),
+        ..crate::close::Plan::default()
+    };
+    // Something would stay: the window says it first.
+    let mut other = app.clone();
+    let kept = crate::close::Plan {
+        untouched: vec![crate::close::Note::default()],
+        ..plan.clone()
+    };
+    assert_eq!(other.can_close(&mission, Ok(kept)), None);
+    assert!(matches!(other.act.mode, Mode::CloseMission { .. }));
+    // Something was written meanwhile.
+    let mut other = app.clone();
+    change(&mut other, |machine| {
+        machine.missions[1].trees[0].shown = true;
+    });
+    assert_eq!(other.can_close(&mission, Ok(plan.clone())), None);
+    assert!(matches!(
+        app.can_close(&mission, Ok(plan)),
+        Some(Effect::Close(..))
+    ));
+}
+
+#[test]
+fn one_more_action_is_asked_with_who_would_do_it() {
+    let mut app = zoomed("checkout-slow");
+    press(&mut app, "n");
+    app.paste("Rename the two config files");
+    look(&mut app, "ask");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    let Change::Ask { words, model, .. } = &asked.what else {
+        panic!("{asked:?}")
+    };
+    assert_eq!(words, "Rename the two config files");
+    assert_eq!(model.as_deref(), Some("haiku"));
+    // Refused, the words are given back.
+    let refused = Answer {
+        message: "the list is closed".to_owned(),
+        ..Answer::default()
+    };
+    app.reply(crate::act::Reply::Changed(asked, Box::new(refused)));
+    assert!(screen(&mut app, 100, 30).contains("Rename the two config files"));
+}
+
+#[test]
+fn the_number_of_a_version_is_changed_from_its_zoom() {
+    let mut app = zoomed("jumps");
+    press(&mut app, "v");
+    key(&mut app, KeyCode::Backspace);
+    press(&mut app, "2");
+    look(&mut app, "number");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(
+        asked.what,
+        Change::Version {
+            number: "0.25.2".to_owned()
+        }
+    );
 }

@@ -196,10 +196,6 @@ impl App {
     }
 
     /// The person opened what came of the mission.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the screen that opens it comes next")
-    )]
     pub(crate) fn result_is_read(&mut self, mission: &str) {
         let card = self.snapshot.missions.iter().find(|c| c.name == mission);
         let done = card.and_then(|c| Some((key(c).to_owned(), newest_result(c)?.done_at?)));

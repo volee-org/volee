@@ -94,6 +94,18 @@ pub(crate) enum Do {
     ZoomIn,
     ZoomOut,
     ZoomAuto,
+    /// `n` in the zoom on a mission: one more action.
+    NewAction,
+    /// `s` there: the action under the cursor.
+    StartAction,
+    /// `o` there: all that came of it.
+    ReadResult,
+    /// `v` there: the number of the version.
+    Number,
+    /// `1` there: the release of the version.
+    Release,
+    /// `y` there: closes the mission of a version that is out.
+    CloseReleased,
 }
 
 impl Do {
@@ -155,6 +167,7 @@ impl App {
                 | Do::ZoomIn
                 | Do::ZoomOut
                 | Do::ZoomAuto
+                | Do::ReadResult
         );
         if offline && !local {
             return no(UNREACHABLE);
@@ -397,6 +410,12 @@ impl App {
                 }
                 Ok(())
             }
+            Do::NewAction
+            | Do::StartAction
+            | Do::ReadResult
+            | Do::Number
+            | Do::Release
+            | Do::CloseReleased => self.can_on_actions(what),
             Do::ZoomIn => self.can_zoom(true),
             Do::ZoomOut => self.can_zoom(false),
             Do::ZoomAuto => self.can_zoom_auto(),
@@ -489,6 +508,7 @@ impl App {
             None if matches!(self.act.mode, Mode::Request(_)) => {
                 self.agent(&self.request()?.session_id)
             }
+            None if let Mode::Next(next) = &self.act.mode => self.agent(&next.session),
             None => self.selected_agent(),
         }
     }

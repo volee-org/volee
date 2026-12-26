@@ -51,6 +51,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
+        Level::Zoom if app.sheet().is_some() => match app.draw_sheet(buffer, inside) {
+            Some(under) => upright(app, buffer, under, level),
+            None => Out::default(),
+        },
         Level::Zoom => upright(app, buffer, inside, level),
     };
     let left = levels(app, buffer, area, level);
@@ -236,7 +240,7 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
     width + 2
 }
 
-pub(super) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
+pub(crate) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
     let what = drone.task.clone().map_or_else(
         || drone.kind.clone(),
         |task| format!("{}: {task}", drone.kind),

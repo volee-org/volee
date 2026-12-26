@@ -92,6 +92,8 @@ pub enum Call {
     Ignore(PathBuf),
     /// Take an ignored project back.
     Restore(PathBuf),
+    /// Change what a mission has to do.
+    Act(Box<volee_proto::work::ActParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -153,6 +155,11 @@ pub enum Reply {
     Projects(volee_proto::act::ProjectList),
     /// Editors and diff tool.
     Settings(Settings),
+    /// What came of a change to a mission.
+    Changed(
+        Box<volee_proto::work::ActParams>,
+        Box<volee_proto::work::Answer>,
+    ),
     /// A call failed.
     Failed(String),
 }
@@ -201,6 +208,12 @@ pub(crate) enum Mode {
         /// The finished work to go back to.
         back: Option<String>,
     },
+    /// What came of an action and what can come next, in the view area.
+    Next(crate::missions::window::Next),
+    /// The words of one more action, or the number of a version.
+    Ask(crate::missions::window::Ask),
+    /// `y` starts the release of the version this mission prepares.
+    Release(String),
     /// The finished work of a session, in the view area.
     Work(String),
     /// `y` merges.
@@ -285,6 +298,17 @@ pub(crate) struct Kept {
     cursor: usize,
 }
 
+/// Whether closing as planned stops agents at rest and removes worktrees, and
+/// nothing stays, is given up or needs a word of the person.
+fn loses_nothing(plan: &crate::close::Plan) -> bool {
+    plan.kept.is_empty()
+        && plan.untouched.is_empty()
+        && plan.frozen.is_empty()
+        && !plan.resumed
+        && !plan.tidy.iter().any(|tidy| tidy.consented)
+        && !plan.programs.iter().any(|program| !program.proven)
+}
+
 impl Act {
     /// Puts aside what the keys act on.
     pub(crate) fn put_aside(&mut self) -> Kept {
@@ -326,6 +350,8 @@ pub struct Act {
     pub(crate) sent: Vec<Sent>,
     /// When the window that closes a mission said what closing does.
     pub(crate) planned_at: i64,
+    /// The mission that closes without a window when nothing would be lost.
+    pub(crate) at_once: Option<String>,
     /// Its agent moved since it was read.
     pub(crate) work_moved: bool,
     /// When it was last read again for that.
@@ -520,7 +546,7 @@ impl App {
         }
     }
 
-    fn close(&mut self) {
+    pub(crate) fn close(&mut self) {
         self.act.mode = Mode::None;
         self.act.form = None;
         self.act.scroll = 0;
@@ -588,7 +614,7 @@ impl App {
             self.open_card(&id);
             return Some(None);
         }
-        if self.open_preparation(&selected) {
+        if self.open_preparation(&selected) || self.open_action() || self.open_newest_result() {
             return Some(None);
         }
         let agent = self.agent(&selected)?;
@@ -823,6 +849,7 @@ impl App {
             | Mode::Fix { text, .. }
             | Mode::CloseMission { text, .. }
             | Mode::Gone { text, .. } => Some(text),
+            Mode::Ask(ask) => Some(&mut ask.text),
             Mode::Write { session, .. } => Some(self.drafts.text_mut(session)),
             Mode::Prepare(window) => match window {
                 crate::prepare::Window::Project(p) if p.typing => Some(&mut p.commands),
@@ -1107,7 +1134,26 @@ impl App {
 
     /// `space a c`: close the mission of the selection.
     pub(crate) fn close_key(&mut self) -> Option<Effect> {
-        let name = match self.closable() {
+        let found = self.closable();
+        self.close_found(found, false)
+    }
+
+    /// Closes `mission`: `at_once`, without a window, when what the machine says
+    /// then is that nothing would be lost or left.
+    pub(crate) fn close_named(&mut self, mission: &str, at_once: bool) -> Option<Effect> {
+        let found = match volee_proto::mission::refusal(&self.snapshot, mission, true) {
+            Some(lines) => Err((Some(mission.to_owned()), lines)),
+            None => Ok(mission.to_owned()),
+        };
+        self.close_found(found, at_once)
+    }
+
+    fn close_found(
+        &mut self,
+        found: Result<String, (Option<String>, Vec<String>)>,
+        at_once: bool,
+    ) -> Option<Effect> {
+        let name = match found {
             Ok(name) => name,
             // One line per agent in the way: a window holds them all.
             Err((Some(mission), lines)) => {
@@ -1131,6 +1177,7 @@ impl App {
             .unwrap_or_default()
             .to_owned();
         self.close();
+        self.act.at_once = at_once.then(|| name.clone());
         self.act.mode = Mode::CloseMission {
             name: name.clone(),
             text,
@@ -1144,14 +1191,25 @@ impl App {
         &mut self,
         mission: &str,
         found: Result<crate::close::Plan, Vec<String>>,
-    ) {
+    ) -> Option<Effect> {
+        let at_once = self.act.at_once.take_if(|name| name == mission).is_some();
+        let written = self
+            .card(mission)
+            .is_none_or(|card| card.trees.iter().any(|tree| tree.shown));
         let Mode::CloseMission { name, plan, text } = &mut self.act.mode else {
-            return;
+            return None;
         };
         if name != mission {
-            return;
+            return None;
         }
         match found {
+            Ok(found) if at_once && !written && loses_nothing(&found) => {
+                let text = std::mem::take(text);
+                self.close();
+                self.act.busy = Some("closing the mission, tidying what is done…");
+                self.sent("close", mission, &text);
+                return Some(Effect::Close(Box::new(found), text));
+            }
             Ok(found) => {
                 *plan = Some(Box::new(found));
                 self.act.planned_at = self.now;
@@ -1169,6 +1227,7 @@ impl App {
                 }
             }
         }
+        None
     }
 
     /// `X`: end the selected agent. Where it runs is looked up first; the
@@ -1367,7 +1426,11 @@ impl App {
     // One key per line, read from top to bottom.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        if let Some(done) = self.text_key(key).or_else(|| self.prepare_key(key)) {
+        if let Some(done) = self
+            .ask_key(key)
+            .or_else(|| self.text_key(key))
+            .or_else(|| self.prepare_key(key))
+        {
             return Some(done);
         }
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
@@ -1385,6 +1448,7 @@ impl App {
                 | Mode::Clean(_)
                 | Mode::Ignore { .. }
                 | Mode::End { .. }
+                | Mode::Release(_)
         );
         if offline && confirming && code == KeyCode::Char('y') {
             self.say(crate::can::UNREACHABLE.to_owned());
@@ -1402,6 +1466,20 @@ impl App {
                     self.act.mode = Mode::Work(session);
                 }
                 return Some(None);
+            }
+            Mode::Release(mission) => return Some(self.release_key(code, &mission)),
+            Mode::Next(next) => {
+                if offline && matches!(code, KeyCode::Char('1'..='9' | 'c')) {
+                    self.say(crate::can::UNREACHABLE.to_owned());
+                    return Some(None);
+                }
+                if let Some(done) = self.next_key(code, next) {
+                    return Some(done);
+                }
+                let KeyCode::Char(c) = code else {
+                    return Some(None);
+                };
+                return self.agent_key(c);
             }
             Mode::Again { on, ask } => return Some(self.again_key(code, on, ask)),
             Mode::TidyAll { go, .. } => {
@@ -1650,6 +1728,7 @@ impl App {
             | Mode::Fix { .. }
             | Mode::Write { .. }
             | Mode::Prepare(_)
+            | Mode::Ask(_)
             | Mode::CloseMission { .. }
             | Mode::Gone { .. } => {}
         }
@@ -1714,6 +1793,11 @@ impl App {
 
     /// The keys of an agent that no list took.
     fn other_key(&mut self, code: KeyCode, offline: bool) -> Option<Option<Effect>> {
+        if let KeyCode::Char(c) = code
+            && let Some(done) = self.sheet_key(c)
+        {
+            return Some(done);
+        }
         match code {
             KeyCode::Char('o') if !offline && !self.on_a_list() => self.open_selected(),
             KeyCode::Char('Z') => {
@@ -1936,6 +2020,7 @@ impl App {
                 self.act.projects = list;
             }
             Reply::Settings(settings) => self.act.settings = settings,
+            Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.act.removing = None;

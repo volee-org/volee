@@ -191,6 +191,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut app = App::new(&options.command);
     let adapters = volee_mux::detect(&home, &env);
     app.inside = volee_mux::current(&adapters, &env).map(volee_mux::Multiplexer::name);
+    app.zoom.sheet.shift = shift(now());
     app.launching = Setup {
         socket: options.socket.clone(),
         env: env.clone(),
@@ -459,6 +460,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 Some(Effect::Launch(request)) => {
                     start(&app, *request, &home, &sender);
+                }
+                Some(Effect::ForAction(agent)) => {
+                    start_for_action(&app, *agent, &home, &sender);
                 }
                 Some(Effect::Prepare(ask)) => {
                     let (setup, sender) = (app.launching.clone(), sender.clone());
@@ -866,10 +870,7 @@ fn received(
             app.can_end(session, found);
             None
         }
-        Message::CanClose(mission, found) => {
-            app.can_close(&mission, *found);
-            None
-        }
+        Message::CanClose(mission, found) => app.can_close(&mission, *found),
         Message::Saw(report) => {
             app.hear(report);
             None
@@ -998,6 +999,21 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::Film(since) => {
                 let read = crate::aviary::read_film(&socket, since, slow);
                 let _ = sender.send(Message::Reply(Box::new(Reply::Film(read))));
+                return;
+            }
+            Call::Act(asked) => {
+                let said = blocking::call::<volee_proto::work::MissionAct>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                // Refused or unreachable: the words are given back.
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::Changed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
@@ -1568,6 +1584,22 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             Some(attach) => sender.send(Message::Opened(Box::new(attach))),
             None => sender.send(Message::Launched(request.name, report, unsent)),
         };
+    });
+}
+
+/// Launches the agent an action of a mission needs, off the loop.
+fn start_for_action(
+    app: &App,
+    agent: volee_proto::work::NewAgent,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (setup, home, sender) = (app.launching.clone(), home.to_owned(), sender.clone());
+    thread::spawn(move || {
+        let adapters = volee_mux::detect(&home, &setup.env);
+        let done = launch::for_action(&agent, &setup, &adapters, launch::Where::Background);
+        // It does not open: the person is at the mission, not at the agent.
+        let _ = sender.send(Message::Launched(agent.record.name, done.report, None));
     });
 }
 

@@ -476,6 +476,7 @@ fn hand(name: &str, card: &MissionCard, repo: &str, state: AgentState, since: i6
     agent.cwd.clone_from(&card.trees[0].folder);
     agent.wrote = card.trees[0].shown;
     agent.kept = true;
+    agent.effort = Some("medium".to_owned());
     agent.changes = Some(Changes::default());
     agent
 }

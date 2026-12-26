@@ -478,7 +478,9 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     };
     // On few lines, the room is for the workers of a mission.
     let short = (1..SHORT).contains(&app.zoom.area.height);
-    let look = if short && look == Look::Large && zoom::running(on) == 0 {
+    // Its actions are above, with what it launched.
+    let listed = app.sheet().is_some();
+    let look = if listed || short && look == Look::Large && zoom::running(on) == 0 {
         Look::Line
     } else {
         look

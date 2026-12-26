@@ -23,6 +23,6 @@ expression: shown
 │ Thirty days, renewed at each visit.                                          │
 │ … (o opens the whole of it)                                                  │
 │ shop-web · one agent                                                         │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    │
+│ ↵ View    w Write    L Link    o Whole result    space a c Close mission     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   login-times                ↵ view   o open   ␣ menu   ? help   q quit

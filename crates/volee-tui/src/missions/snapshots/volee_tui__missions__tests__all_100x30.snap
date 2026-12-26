@@ -29,6 +29,6 @@ expression: shown
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · mission/checkout-slow · one worker                                                    │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
+│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                              │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   checkout-slow                        ↵ view   o open   / filter   ␣ menu   ? help   q quit

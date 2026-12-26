@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ ▸ login-times · 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  ✓ How long does a login last?                                               ┃
+┃                                                                              ┃
+┃  Thirty days, renewed at each visit.                                         ┃
+┃                                                                              ┃
+┃  The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing     ┃
+┃  shortens it when the password changes: a stolen cookie lives until it runs  ┃
+┃  out.                                                                        ┃
+┃                                                                              ┃
+┃  Nothing was changed.                                                        ┃
+┃  ↓ 10 more lines (j)                                                         ┃
+┃  j what comes next   e model and effort   w write to it   esc later          ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · login-times · idle ───────────────────────────────────── 6 min ─╮
+│ Waits for its next instruction.                                              │
+│ Mission: How long does a login last?                                         │
+│                                                                              │
+│ shop-web · one agent                                                         │
+│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  RESULT   login-times                                      esc later   ? help

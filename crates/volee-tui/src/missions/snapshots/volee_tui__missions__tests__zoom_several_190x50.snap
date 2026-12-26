@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃  search-cart · Search inside the cart                                                         asked by lead, 07:40  ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead                   ○ │ ┃  mission/search-cart                                                                               shop-api → main  ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃  ▸ ● 1  Index the cart lines                                                                  opus medium   20 min  ┃│ login-times   to read       6 min  │
+│   ◆ checkout-slow          ● │ ┃    ● 2  Draw the search box                                                                   opus medium   18 min  ┃│   How long does a login last?      │
+│   ◆ volee 0.25.1           ● │ ┃  n new action   esc back                                                                                            ┃│                                    │
+│   ◆ login-times            ○ │ ┃                                                 ▸◆ search-cart  ●                                                   ┃│                                    │
+│▸  ◆ search-cart            ● │ ┃                                  ┌───────────────────────┴───────────────────────┐                                  ┃│                                    │
+│                              │ ┃           ╭─ box ──────────────────────────────────────╮  ╭─ index ────────────────────────────────────╮            ┃│                                    │
+│                              │ ┃           │ ○ idle · 3 min                             │  │ ● working · 20 min                         │            ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃           │ shop-web                                   │  │ shop-api                                   │            ┃│                                    │
+╭─ mission · search-cart ──────╮ ┃           │ no commit                                  │  │ no commit                                  │            ┃│                                    │
+│ repo     shop-api            │ ┃           ╰────────────────────────────────────────────╯  ╰────────────────────────────────────────────╯            ┃│                                    │
+│ model    ?                   │ ┃                                                                                                                     ┃│                                    │
+│ ctx      ?                   │ ┃                                                                                                                     ┃│                                    │
+│ state    ● working           │ ┃                                                                                                                     ┃│                                    │
+│ mission  search-cart         │ ┃                                                                                                                     ┃│                                    │
+│ role     mission             │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ mission · search-cart · working ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ working                                                                                                                                                                                    │
+│ Mission: Search inside the cart                                                                                                                                                            │
+│ 2 doing                                                                                                                                                                                    │
+│                                                                                                                                                                                            │
+│ shop-api · 2 agents                                                                                                                                                                        │
+│ / Filter                                                                                                                                                                                   │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   search-cart                                                                                                                                     / filter   ␣ menu   ? help   q quit

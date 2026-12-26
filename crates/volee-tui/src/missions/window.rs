@@ -1,0 +1,686 @@
+//! What came of an action, whole, and what can come next; the yes that
+//! releases a version; and the words of one more action.
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use volee_proto::ui::MissionCard;
+use volee_proto::work::{ActParams, Action, Change, Step};
+
+use super::choice::{EFFORTS, models};
+use super::doer::{Doer, Named, is_offered};
+use super::facts::title_of;
+use crate::act::draw::{Line, blank, small, text_width, typed_box, wrapped};
+use crate::act::{Call, Mode};
+use crate::app::{App, Effect, Status};
+use crate::can::Do;
+use crate::draw::{Frame, boxed, put};
+use crate::theme::{self, bold, fg};
+
+/// What is offered with a digit, at most.
+const OFFERS: usize = 9;
+
+/// An action that ended, and what an agent proposes next.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Next {
+    pub(crate) mission: String,
+    /// The agent the letters act on.
+    pub(crate) session: String,
+    /// The number of the action.
+    pub(crate) action: u32,
+    /// The model and the effort being changed: the action, and which of both.
+    edit: Option<(u32, bool)>,
+    /// Those the person changed.
+    chosen: Vec<(u32, Named)>,
+}
+
+/// The words of an action being asked, or the number of a version.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Ask {
+    pub(crate) mission: String,
+    /// It is the number of the version that is typed.
+    number: bool,
+    pub(crate) text: String,
+    /// The line the keys are on: the words, the model, the effort.
+    on: usize,
+    /// The model and the effort the person chose.
+    named: Option<Named>,
+    back: Box<Mode>,
+}
+
+impl Next {
+    fn chosen(&self, id: u32) -> Option<&Named> {
+        let mut all = self.chosen.iter();
+        all.find(|(of, _)| *of == id).map(|(_, named)| named)
+    }
+}
+
+/// The one after `now` in `all`, or before.
+fn turned(all: &[String], now: &str, right: bool) -> String {
+    let at = all.iter().position(|one| one == now).unwrap_or(0);
+    let step = if right { 1 } else { all.len() - 1 };
+    all.get((at + step) % all.len().max(1))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// The actions of `card` a digit starts, in their order.
+fn offers(card: &MissionCard) -> Vec<&Action> {
+    let frozen = card.version.as_ref().is_some_and(|v| v.frozen);
+    let offered = card.actions.iter().filter(|a| !frozen && is_offered(a));
+    offered.take(OFFERS).collect()
+}
+
+impl App {
+    /// What the window of an action is about: with what each digit starts, and
+    /// who does it, so that no key answers a list that just changed.
+    pub(crate) fn next_about(&self, next: &Next) -> String {
+        let Some(card) = self.card(&next.mission) else {
+            return next.mission.clone();
+        };
+        let found = offers(card);
+        // Not what the person is changing: that is no news.
+        let offers = found
+            .iter()
+            .map(|a| (a.id, self.doer_of(card, a, None).words()));
+        let offers: Vec<_> = offers.collect();
+        format!("{} {} {offers:?}", next.mission, next.action)
+    }
+
+    /// Opens what came of the newest action of the selected mission, when that
+    /// is to read.
+    pub(crate) fn open_newest_result(&mut self) -> bool {
+        let Some(agent) = self.selected_agent().filter(|a| self.has_result(a)) else {
+            return false;
+        };
+        let found = self
+            .mission_of(agent)
+            .and_then(|card| Some((card.name.clone(), self.result_to_read(card)?.id)));
+        let Some((mission, id)) = found else {
+            return false;
+        };
+        self.open_result(&mission, id);
+        true
+    }
+
+    /// Opens all that came of an action.
+    pub(crate) fn open_result(&mut self, mission: &str, id: u32) {
+        let action = self
+            .card(mission)
+            .and_then(|card| card.actions.iter().find(|a| a.id == id));
+        let agent = action
+            .and_then(|a| self.agent_of(a))
+            .or(self.selected_agent());
+        let Some(session) = agent.map(|a| a.session_id.clone()) else {
+            return;
+        };
+        let finished = self.agent(&session).map(|a| self.own_status(a)) == Some(Status::Finished);
+        self.close();
+        self.result_is_read(mission);
+        if finished {
+            self.mark_read(&session);
+        }
+        self.act.mode = Mode::Next(Next {
+            mission: mission.to_owned(),
+            session,
+            action: id,
+            ..Next::default()
+        });
+    }
+
+    /// A key of the window of an action; `None` for one the rest of the
+    /// interface takes.
+    #[allow(clippy::option_option)] // As every key handler here.
+    #[allow(clippy::too_many_lines)] // One key per line.
+    pub(crate) fn next_key(&mut self, code: KeyCode, mut next: Next) -> Option<Option<Effect>> {
+        let Some(card) = self.card(&next.mission) else {
+            // Closed meanwhile: nothing here can be done any more.
+            self.close();
+            return Some(None);
+        };
+        let ids: Vec<u32> = offers(card).iter().map(|a| a.id).collect();
+        if let Some((id, effort)) = next.edit {
+            let at = ids.iter().position(|one| *one == id);
+            match (code, at) {
+                (_, None) | (KeyCode::Esc | KeyCode::Enter | KeyCode::Char('e'), _) => {
+                    next.edit = None;
+                }
+                (KeyCode::Tab | KeyCode::BackTab, _) => next.edit = Some((id, !effort)),
+                (KeyCode::Up | KeyCode::Char('k'), Some(at)) => {
+                    next.edit = Some((ids[at.saturating_sub(1)], effort));
+                }
+                (KeyCode::Down | KeyCode::Char('j'), Some(at)) => {
+                    next.edit = Some((ids[(at + 1).min(ids.len() - 1)], effort));
+                }
+                (KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l'), _) => {
+                    let right = matches!(code, KeyCode::Right | KeyCode::Char('l'));
+                    let named = self.turn(&next, id, effort, right);
+                    next.chosen.retain(|(of, _)| *of != id);
+                    next.chosen.extend(named.map(|named| (id, named)));
+                }
+                // A digit starts what is on its line, changed or not.
+                (KeyCode::Char('1'..='9'), _) => return Some(self.start_offer(code, &next, &ids)),
+                _ => {}
+            }
+            self.act.mode = Mode::Next(next);
+            return Some(None);
+        }
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => self.close(),
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.act.scroll = self.act.scroll.saturating_sub(1);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.act.scroll = self.act.scroll.saturating_add(1);
+            }
+            KeyCode::Char('1'..='9') => return Some(self.start_offer(code, &next, &ids)),
+            KeyCode::Char('e') => match ids.first() {
+                Some(id) => {
+                    next.edit = Some((*id, false));
+                    self.act.mode = Mode::Next(next);
+                }
+                None => self.say("Nothing is proposed here: n asks for something else.".to_owned()),
+            },
+            KeyCode::Char('n') => match self.can(Do::NewAction) {
+                Ok(()) => self.ask_for_more(&next.mission),
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('c') => {
+                let shown = card.trees.iter().any(|tree| tree.shown);
+                return Some(self.close_named(&next.mission, !shown));
+            }
+            KeyCode::Enter => return Some(self.view_agent(next.session)),
+            KeyCode::Char('d' | 'r' | 'm' | 'f' | 'w' | '?') => return None,
+            _ => {}
+        }
+        Some(None)
+    }
+
+    fn start_offer(&mut self, code: KeyCode, next: &Next, ids: &[u32]) -> Option<Effect> {
+        let KeyCode::Char(c) = code else {
+            return None;
+        };
+        let at = usize::try_from(c.to_digit(10)?).ok()?.checked_sub(1)?;
+        let Some(id) = ids.get(at) else {
+            self.say(format!("No line {c} here."));
+            return None;
+        };
+        if at >= self.zoom.sheet.seen {
+            self.say(format!("Line {c} is not on screen: j goes down to it."));
+            return None;
+        }
+        let effect = self.start_action(&next.mission, *id, next.chosen(*id));
+        self.close();
+        effect
+    }
+
+    /// The model or the effort of a line, turned once.
+    fn turn(&self, next: &Next, id: u32, effort: bool, right: bool) -> Option<Named> {
+        let card = self.card(&next.mission)?;
+        let action = card.actions.iter().find(|a| a.id == id)?;
+        let doer = self.doer_of(card, action, next.chosen(id));
+        Some(self.turned(&doer, effort, right))
+    }
+
+    fn turned(&self, doer: &Doer, effort: bool, right: bool) -> Named {
+        let or = |name: &Option<String>| name.clone().unwrap_or_else(|| "default".to_owned());
+        let (mut model, mut level) = (or(&doer.model), or(&doer.effort));
+        if effort {
+            level = turned(&EFFORTS.map(str::to_owned), &level, right);
+        } else {
+            let (best, light) = &self.launching.models;
+            model = turned(&models(best, light), &model, right);
+        }
+        (model, level)
+    }
+
+    // ---- one more action, another number -----------------------------------
+
+    pub(crate) fn ask_for_more(&mut self, mission: &str) {
+        self.act.mode = Mode::Ask(Ask {
+            mission: mission.to_owned(),
+            back: Box::new(std::mem::take(&mut self.act.mode)),
+            ..Ask::default()
+        });
+    }
+
+    pub(crate) fn ask_number(&mut self, mission: &str) {
+        let version = self.card(mission).and_then(|card| card.version.as_ref());
+        let text = version
+            .map(|v| v.version.number.clone())
+            .unwrap_or_default();
+        self.act.mode = Mode::Ask(Ask {
+            mission: mission.to_owned(),
+            number: true,
+            text,
+            back: Box::new(std::mem::take(&mut self.act.mode)),
+            ..Ask::default()
+        });
+    }
+
+    fn asked_doer(&self, ask: &Ask) -> Option<Doer> {
+        let card = self.card(&ask.mission)?;
+        Some(self.doer(card, &ask.text, ask.named.as_ref()))
+    }
+
+    /// A key of the words being typed.
+    #[allow(clippy::option_option)] // As every key handler here.
+    pub(crate) fn ask_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
+        let Mode::Ask(ask) = &self.act.mode else {
+            return None;
+        };
+        let mut ask = ask.clone();
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        let lines = if ask.number { 1 } else { 3 };
+        match key.code {
+            KeyCode::Esc => {
+                self.act.mode = *ask.back;
+                return Some(None);
+            }
+            KeyCode::Enter => return Some(self.send_ask(&ask)),
+            KeyCode::Tab | KeyCode::Down => ask.on = (ask.on + 1) % lines,
+            KeyCode::BackTab | KeyCode::Up => ask.on = (ask.on + lines - 1) % lines,
+            KeyCode::Left | KeyCode::Right if ask.on > 0 => {
+                let right = key.code == KeyCode::Right;
+                let doer = self.asked_doer(&ask);
+                ask.named = doer.map(|doer| self.turned(&doer, ask.on == 2, right));
+            }
+            KeyCode::Char('u') if control => ask.text.clear(),
+            KeyCode::Backspace if ask.on == 0 => {
+                ask.text.pop();
+            }
+            KeyCode::Char(c) if !control && ask.on == 0 => ask.text.push(c),
+            _ => {}
+        }
+        self.act.mode = Mode::Ask(ask);
+        Some(None)
+    }
+
+    fn send_ask(&mut self, ask: &Ask) -> Option<Effect> {
+        let text = ask.text.trim().to_owned();
+        if text.is_empty() {
+            return None;
+        }
+        if matches!(self.connection, crate::app::Connection::Offline(_)) {
+            self.say(crate::can::UNREACHABLE.to_owned());
+            return None;
+        }
+        let what = if ask.number {
+            let number = text.strip_prefix('v').unwrap_or(&text).to_owned();
+            Change::Version { number }
+        } else {
+            let (model, effort) = self.asked_doer(ask)?.named();
+            Change::Ask {
+                words: text,
+                model,
+                effort,
+                now: false,
+            }
+        };
+        self.act.mode = Mode::None;
+        self.act.busy = Some("asking…");
+        Some(Effect::Call(Call::Act(Box::new(ActParams {
+            mission: ask.mission.clone(),
+            what,
+            by: None,
+        }))))
+    }
+
+    /// What came of a change to a mission: the agent it needs is launched.
+    pub(crate) fn change_answered(
+        &mut self,
+        asked: &ActParams,
+        answer: volee_proto::work::Answer,
+    ) -> Option<Effect> {
+        self.act.busy = None;
+        if answer.ok {
+            self.mention(answer.message);
+            return answer.launch.map(Effect::ForAction);
+        }
+        let title = format!("mission {}", asked.mission);
+        let text = match &asked.what {
+            Change::Ask { words, .. } => Some(words.clone()),
+            _ => None,
+        };
+        match text {
+            Some(text) => self.give_back(title, vec![answer.message], text),
+            None => self.told(&title, &answer.message),
+        }
+        None
+    }
+
+    // ---- the release -------------------------------------------------------
+
+    pub(crate) fn confirm_release(&mut self, mission: &str) {
+        self.act.mode = Mode::Release(mission.to_owned());
+    }
+
+    /// What the yes to a release answers.
+    pub(crate) fn release_about(&self, mission: &str) -> String {
+        let version = self.card(mission).and_then(|card| card.version.as_ref());
+        let facts = version.map(|v| (&v.version.number, &v.waits_for, v.frozen));
+        format!("{mission} {facts:?}")
+    }
+
+    pub(crate) fn release_key(&mut self, code: KeyCode, mission: &str) -> Option<Effect> {
+        match code {
+            KeyCode::Esc | KeyCode::Char('n' | 'q') => self.close(),
+            KeyCode::Char('y') => {
+                // Judged on what is there now, not when the window opened.
+                self.act.mode = Mode::None;
+                if let Err(why) = self.can(Do::Release) {
+                    self.say(why);
+                    return None;
+                }
+                let card = self.card(mission)?;
+                let id = super::sheet::release_of(card)?.id;
+                self.act.busy = Some("starting the release…");
+                return Some(Effect::Call(Call::Act(Box::new(ActParams {
+                    mission: mission.to_owned(),
+                    what: Change::Start {
+                        id,
+                        model: None,
+                        effort: None,
+                        now: false,
+                    },
+                    by: None,
+                }))));
+            }
+            _ => {}
+        }
+        None
+    }
+}
+
+// ---- the drawing -----------------------------------------------------------
+
+/// What came of an action, over what can come next.
+pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &Next) {
+    let Some(card) = app.card(&next.mission).cloned() else {
+        boxed(buffer, area, "▸ this mission is closed", Frame::Focused);
+        return;
+    };
+    let title = format!("▸ {} · {}", title_of(&card), next.action);
+    let inside = boxed(buffer, area, &title, Frame::Focused);
+    let width = usize::from(inside.width.saturating_sub(4));
+    if inside.height < 3 || width < 20 {
+        return;
+    }
+    let mut lines: Vec<Line> = Vec::new();
+    if let Some(action) = card.actions.iter().find(|a| a.id == next.action) {
+        let (mark, style) = super::sheet::mark(action);
+        let style = style.add_modifier(ratatui::style::Modifier::BOLD);
+        wrapped(&mut lines, &format!("{mark} {}", action.goal), width, style);
+        if let Some(by) = action.started_by.as_ref().filter(|by| !by.is_person()) {
+            let by = by.spoken();
+            let said = format!("started by {by}, proposed by {}", action.by.spoken());
+            if action.origin == volee_proto::work::Origin::Proposed {
+                wrapped(&mut lines, &said, width, fg(theme::PEACH));
+            }
+        }
+        blank(&mut lines);
+        let result = action.result.as_deref().unwrap_or("No result yet.");
+        wrapped(&mut lines, result, width, fg(theme::TEXT));
+        blank(&mut lines);
+    }
+    let tree = card.trees.iter().find(|tree| tree.shown);
+    let agent = app.agent(&next.session);
+    match (tree, agent) {
+        (None, _) => wrapped(&mut lines, "Nothing was changed.", width, fg(theme::DIM)),
+        (Some(tree), agent) => {
+            let changes = agent.map_or_else(String::new, |a| app.changes_of(a, 40));
+            let said = format!("{}  {changes}", tree.branch);
+            wrapped(&mut lines, said.trim_end(), width, fg(theme::LAVENDER));
+        }
+    }
+    let newest = card
+        .actions
+        .iter()
+        .filter(|a| a.state == Step::Done && !a.release)
+        .max_by_key(|a| (a.done_at, a.id));
+    // Under an older result, what comes next is not what followed it.
+    let (foot, ends) = if newest.is_some_and(|a| a.id == next.action) {
+        what_next(app, &card, next, width)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let size = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
+    let rows = inside.height - 1;
+    // The result scrolls over what comes next, or with it on few lines.
+    let fixed = size(foot.len() + 1);
+    let mut start = 0;
+    let (over, under) = if rows >= fixed + 7 {
+        (rows - fixed, foot)
+    } else {
+        blank(&mut lines);
+        start = lines.len();
+        lines.extend(foot);
+        (rows, Vec::new())
+    };
+    let long = inside.width.saturating_sub(4);
+    let mut at = |y: u16, (text, style): &Line| {
+        put(buffer, inside.x + 2, y, long, text, *style);
+    };
+    let more = lines.len() > usize::from(over);
+    let shown = usize::from(over - u16::from(more));
+    let mut from = usize::from(app.act.scroll);
+    if let Some((id, _)) = next.edit.filter(|_| under.is_empty()) {
+        // The line being changed stays on screen, under the result or not.
+        let at = offers(&card).iter().position(|a| a.id == id);
+        let end = at.and_then(|at| ends.get(at)).map_or(0, |end| start + end);
+        from = from.clamp(end.saturating_sub(shown), end.saturating_sub(2));
+    }
+    let from = from.min(lines.len().saturating_sub(shown));
+    app.act.scroll = size(from);
+    // A digit starts nothing that is not on screen.
+    let whole = |end: &&usize| !under.is_empty() || start + **end <= from + shown;
+    app.zoom.sheet.seen = ends.iter().filter(whole).count();
+    for (line, y) in lines.iter().skip(from).take(shown).zip(inside.y..) {
+        at(y, line);
+    }
+    if more {
+        let left = lines.len() - from - shown;
+        let said = match (from, left) {
+            (_, 0) => "↑ the beginning (k)".to_owned(),
+            (_, left) => format!("↓ {left} more lines (j)"),
+        };
+        at(inside.y + over - 1, &(said, bold(theme::YELLOW)));
+    }
+    let keys = next_keys(app, next, long);
+    let top = inside.bottom() - 1 - size(under.len());
+    for (line, y) in under.iter().zip(top..) {
+        at(y, line);
+    }
+    at(inside.bottom() - 1, &(keys, fg(theme::LAVENDER)));
+}
+
+fn what_next(app: &App, card: &MissionCard, next: &Next, width: usize) -> (Vec<Line>, Vec<usize>) {
+    let offers = offers(card);
+    let mut ends = Vec::new();
+    let mut lines: Vec<Line> = vec![("NEXT".to_owned(), bold(theme::MAUVE))];
+    let doers: Vec<Doer> = offers
+        .iter()
+        .map(|a| app.doer_of(card, a, next.chosen(a.id)))
+        .collect();
+    let said: Vec<String> = offers
+        .iter()
+        .zip(&doers)
+        .map(|(action, doer)| match next.edit {
+            Some((id, effort)) if id == action.id => {
+                let or = |name: &Option<String>| name.clone().unwrap_or("default".to_owned());
+                let field = |on: bool, value: String| {
+                    if on {
+                        format!("‹ {value} ›")
+                    } else {
+                        value
+                    }
+                };
+                let who = if doer.new { "new agent" } else { "same agent" };
+                format!(
+                    "{who} · {} {}",
+                    field(!effort, or(&doer.model)),
+                    field(effort, or(&doer.effort))
+                )
+            }
+            _ => doer.words(),
+        })
+        .collect();
+    let longest = offers.iter().map(|a| a.goal.chars().count()).max();
+    let column = longest.unwrap_or(0).max(20) + 3;
+    let beside = said
+        .iter()
+        .all(|said| 3 + column + said.chars().count() <= width);
+    for (at, (action, said)) in offers.iter().zip(&said).enumerate() {
+        let on = next.edit.is_some_and(|(id, _)| id == action.id);
+        let style = if on {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        };
+        if beside {
+            lines.push((format!("{}  {:<column$}{said}", at + 1, action.goal), style));
+        } else {
+            let mut goal = Vec::new();
+            wrapped(&mut goal, &action.goal, width.saturating_sub(3), style);
+            for (row, (text, style)) in goal.into_iter().enumerate() {
+                let start = if row == 0 {
+                    format!("{}  ", at + 1)
+                } else {
+                    "   ".to_owned()
+                };
+                lines.push((format!("{start}{text}"), style));
+            }
+            lines.push((format!("   {said}"), fg(theme::DIM)));
+        }
+        ends.push(lines.len());
+    }
+    // What was asked starts without a key.
+    let waits = card
+        .actions
+        .iter()
+        .filter(|a| a.state == Step::Next && !a.release && !is_offered(a));
+    for action in waits {
+        let said = format!("○  {}: starts when its agent is free", action.goal);
+        wrapped(&mut lines, &said, width, fg(theme::DIM));
+    }
+    let shown = card.trees.iter().any(|tree| tree.shown);
+    let close = if shown {
+        "says first what stays and what goes"
+    } else {
+        "nothing was written, nothing is lost"
+    };
+    let row = |key: &str, what: &str, then: &str| {
+        if beside {
+            format!("{key}  {what:<column$}{then}")
+        } else {
+            format!("{key}  {what}")
+        }
+    };
+    if app.can(Do::NewAction).is_ok() {
+        lines.push((
+            row("n", "Something else...", "").trim_end().to_owned(),
+            fg(theme::TEXT),
+        ));
+    }
+    lines.push((row("c", "Close the mission", close), fg(theme::TEXT)));
+    (lines, ends)
+}
+
+fn next_keys(app: &App, next: &Next, width: u16) -> String {
+    if next.edit.is_some() {
+        return "← → change   tab model or effort   ↑↓ line   ↵ done".to_owned();
+    }
+    let many = app.card(&next.mission).map_or(0, |card| offers(card).len());
+    let digits = match app.zoom.sheet.seen.min(many) {
+        // Under the result, further down.
+        0 => "j what comes next".to_owned(),
+        1 => "1 start".to_owned(),
+        n => format!("1-{n} start"),
+    };
+    let mut keys: Vec<&str> = Vec::new();
+    if many > 0 {
+        keys.extend([digits.as_str(), "e model and effort"]);
+    }
+    keys.extend(app.offered(&[
+        ("d diff", Do::Diff),
+        ("m merge", Do::Merge),
+        ("r review", Do::Review),
+        ("w write to it", Do::Write),
+    ]));
+    while keys.len() > 1 && keys.join("   ").chars().count() + 12 > usize::from(width) {
+        keys.pop();
+    }
+    keys.push("esc later");
+    keys.join("   ")
+}
+
+pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let title = app
+        .card(&ask.mission)
+        .map_or_else(|| ask.mission.clone(), title_of);
+    if ask.number {
+        typed_box(&mut lines, &ask.text, width);
+        let said = "The name and the branch of the mission stay as they are.";
+        wrapped(&mut lines, said, width, fg(theme::DIM));
+        let title = format!("the number of {title}");
+        small(
+            buffer,
+            area,
+            &title,
+            &lines,
+            "↵ change   ^u clear   esc cancel",
+        );
+        return;
+    }
+    typed_box(&mut lines, &ask.text, width);
+    blank(&mut lines);
+    let doer = app.asked_doer(ask).unwrap_or_default();
+    let fields = [("model", &doer.model), ("effort", &doer.effort)];
+    for (at, (label, value)) in fields.into_iter().enumerate() {
+        let on = ask.on == at + 1;
+        let mark = if on { "▸" } else { " " };
+        let style = if on {
+            bold(theme::LAVENDER)
+        } else {
+            fg(theme::TEXT)
+        };
+        let value = value.as_deref().unwrap_or("default");
+        lines.push((format!("{mark} {label:<8}‹ {value} ›"), style));
+    }
+    blank(&mut lines);
+    wrapped(&mut lines, &doer.words(), width, fg(theme::TEXT));
+    let busy = app.card(&ask.mission).is_some_and(|card| {
+        card.actions
+            .iter()
+            .any(|a| !a.release && (a.state == Step::Doing))
+    });
+    let when = if busy {
+        "It starts when what is in progress is done."
+    } else {
+        "It starts at once."
+    };
+    wrapped(&mut lines, when, width, fg(theme::DIM));
+    let title = format!("one more action for {title}");
+    let keys = "↵ ask   tab model and effort   ← → change   esc cancel";
+    small(buffer, area, &title, &lines, keys);
+}
+
+pub(crate) fn draw_release(app: &App, buffer: &mut Buffer, area: Rect, mission: &str) {
+    let width = text_width(area);
+    let mut lines = Vec::new();
+    let version = app.card(mission).and_then(|card| card.version.as_ref());
+    let Some(version) = version else {
+        return;
+    };
+    if !version.waits_for.is_empty() {
+        let said = format!("Not ready: {}.", version.waits_for.join(", "));
+        wrapped(&mut lines, &said, width, fg(theme::YELLOW));
+    }
+    let said = "This freezes the list: a later fix opens the next version. The agent prepares \
+                the release, and asks you before it pushes.";
+    wrapped(&mut lines, said, width, fg(theme::TEXT));
+    let title = format!("release {}?", version.version.number);
+    small(buffer, area, &title, &lines, "y release   esc wait");
+}

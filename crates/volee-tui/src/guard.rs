@@ -132,6 +132,9 @@ impl App {
             | Mode::Fix { session, .. }
             | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
+            Mode::Next(next) => self.next_about(next),
+            Mode::Ask(ask) => ask.mission.clone(),
+            Mode::Release(mission) => self.release_about(mission),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
             // The session under the cursor, whatever `on` says.
             Mode::Again { on, ask } if ask.is_empty() => {
@@ -183,7 +186,8 @@ impl App {
                     let row = (self.view == View::Worktrees)
                         .then(|| self.tree_place())
                         .flatten()
-                        .map(|place| format!("{place:?}"));
+                        .map(|place| format!("{place:?}"))
+                        .or_else(|| self.sheet_row());
                     Surface::Views(self.selected.clone(), row)
                 },
                 Surface::Window,
@@ -202,7 +206,10 @@ impl App {
                     || matches!(&self.act.mode, Mode::Prepare(open) if open.typing())
                     || matches!(
                         self.act.mode,
-                        Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Write { .. }
+                        Mode::Fix { .. }
+                            | Mode::CloseMission { .. }
+                            | Mode::Write { .. }
+                            | Mode::Ask(_)
                     )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,

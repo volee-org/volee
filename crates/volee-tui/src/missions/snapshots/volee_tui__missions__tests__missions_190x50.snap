@@ -49,6 +49,6 @@ expression: shown
 │ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs out.                                    │
 │ Mission: How long does a login last?                                                                                                                                                       │
 │ shop-web · one agent                                                                                                                                                                       │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter                                                                                                      │
+│ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   login-times                                                                                                                   ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -40,6 +40,8 @@ pub(crate) struct Zoom {
     pub(crate) waits: i64,
     /// Until when volee opens.
     pub(crate) opening: i64,
+    /// The actions of the mission zoomed on.
+    pub(crate) sheet: crate::missions::sheet::Sheet,
 }
 
 /// How long volee opens after it has the first agents: the daemon gives the
@@ -65,7 +67,8 @@ impl App {
     /// frame, its margins and the line that says why leave.
     fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
-        let taken = 2 + i32::from(self.why_overview().is_some());
+        let above = i32::from(self.zoom.sheet.rows);
+        let taken = 2 + i32::from(self.why_overview().is_some()) + above;
         (i32::from(area.width) - 4, i32::from(area.height) - taken)
     }
 
@@ -182,6 +185,7 @@ impl App {
         } else if let Some(on) = self.selected.clone() {
             self.zoom.on.push(on);
             self.zoom.top = 0;
+            self.zoom.sheet.at = None;
         }
         self.zone = crate::app::Zone::View;
     }
@@ -232,6 +236,9 @@ impl App {
     /// fit of the selected agent, then to the one that is there on screen.
     pub(crate) fn walk(&mut self, way: Way) {
         let level = self.level();
+        if matches!(way, Way::Up | Way::Down) && self.walk_actions(way == Way::Down) {
+            return;
+        }
         let (width, height) = self.room();
         let top = self.settle_top(level, width, height);
         let plan = layout::plan(self, level, width);

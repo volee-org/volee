@@ -377,7 +377,7 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
     small(buffer, area, title, &lines, "y set aside   esc cancel");
 }
 
-fn small<'a>(
+pub(crate) fn small<'a>(
     buffer: &mut Buffer,
     area: Rect,
     title: impl Into<Title<'a>>,
@@ -432,7 +432,11 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
     match app.act.mode.clone() {
-        Mode::None | Mode::Work(_) => {}
+        Mode::None | Mode::Work(_) | Mode::Next(_) => {}
+        Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
+        Mode::Release(mission) => {
+            crate::missions::window::draw_release(app, buffer, area, &mission);
+        }
         Mode::Request(_) => {
             let Some(card) = app.request().cloned() else {
                 return;
@@ -936,7 +940,7 @@ pub(crate) fn shown_base(base: Option<&str>, source: Option<&str>) -> String {
 pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
         app.act.mode,
-        Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. }
+        Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. } | Mode::Next(_)
     ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
 }
 
@@ -954,6 +958,10 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Work(session) | Mode::Merge { session, .. } | Mode::Fix { session, .. } => {
             let session = session.clone();
             work(app, buffer, area, &session);
+        }
+        Mode::Next(next) => {
+            let next = next.clone();
+            crate::missions::window::draw_next(app, buffer, area, &next);
         }
         _ => match app.view {
             View::Messages if app.talk.on => between(app, buffer, area),
@@ -1567,6 +1575,8 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
         Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
+        Mode::Next(_) => ("RESULT", theme::GREEN.into(), "esc later   ? help"),
+        Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
@@ -1581,6 +1591,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         | Mode::TidyAll { .. }
         | Mode::Clean(_)
         | Mode::End { .. }
+        | Mode::Release(_)
         | Mode::Ignore { .. } => ("CONFIRM", theme::YELLOW.into(), "y yes   esc no"),
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),
