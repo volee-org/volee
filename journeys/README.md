@@ -31,6 +31,12 @@ installed, **a test token** (below), and the sandbox repositories `alpha`, `beta
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
 
+## Run by an agent
+
+volee does nothing in the person's name for an agent ([ADR 0059](../docs/src/adr/0059-in-doubt-it-is-not-the-person.md)),
+and an agent often runs the journeys. So each one goes on in a process with a terminal of its own and
+none of the ancestors of whoever started it: what it does by hand is the person's.
+
 ## The test token
 
 The journeys never use your own Claude Code account. They run `claude` with a token of their
