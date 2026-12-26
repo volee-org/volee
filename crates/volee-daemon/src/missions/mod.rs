@@ -38,6 +38,14 @@ pub(crate) fn record_of<'a>(
         .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
 }
 
+/// Whether an open launch has `mission` as its own, even one that was started
+/// for a mission which is no more: a new one of that name would take it in.
+pub(crate) fn is_taken(launches: &[LaunchRecord], mission: &str) -> bool {
+    launches
+        .iter()
+        .any(|record| record.mission.as_deref() == Some(mission))
+}
+
 /// Nothing new goes in a mission while it is being closed.
 pub(crate) fn not_closing(store: &LaunchStore, mission: &str) -> Result<(), String> {
     if store.is_closing(mission) {

@@ -1,6 +1,7 @@
 //! A launch in a repository makes a mission or joins one (ADR 0061). Everything
 //! here runs under the lock that gives the places.
 
+use std::path::Path;
 use std::sync::{Arc, PoisonError};
 
 use volee_proto::records::{CloseParams, LaunchRecord};
@@ -8,13 +9,44 @@ use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Origin, Step, frozen};
 
-use super::{add, asker, begin, is_only, may_lead, new, put_back, record_of};
-use crate::delegation::Caller;
+use super::rights::open_one;
+use super::{add, asker, begin, is_only, is_taken, may_lead, new, put_back, record_of};
+use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
 use crate::support::blocking;
 use crate::trees::ONE;
 use crate::ui::LaunchStore;
+
+/// What starting an agent in a mission is, for a refusal.
+const STARTS: &str = "starts work in it";
+
+/// An agent is left from a mission of this name.
+fn taken(name: &str) -> String {
+    format!("an agent is still there from another mission called {name}: choose another name")
+}
+
+/// Why nobody is started in the mission `name`: no open one has that name.
+fn not_open(launches: &[LaunchRecord], name: &str, repo: &Path) -> String {
+    let here = |l: &&LaunchRecord| {
+        let mut trees = l.trees.iter().flatten();
+        l.kind == Place::Mission && (l.cwd == repo || trees.any(|tree| tree.repo == repo))
+    };
+    let open: Vec<&str> = launches
+        .iter()
+        .filter(here)
+        .filter_map(|l| l.mission.as_deref())
+        .collect();
+    let open = if open.is_empty() {
+        "none is in this repository".to_owned()
+    } else {
+        format!("those of this repository are {}", open.join(", "))
+    };
+    format!(
+        "no open mission is called {name}: {open}. Without --mission, volee launch worker opens \
+         one named after the worker"
+    )
+}
 
 /// Opens the mission of a worker launched for none, named after it. `None`: it
 /// joins one that is there. Returns the id of the mission it opened.
@@ -27,7 +59,10 @@ pub(crate) fn opened(
         return Ok(None);
     }
     let name = worker.name.clone();
-    if launches.iter().any(|l| l.mission.as_ref() == Some(&name)) {
+    if record_of(launches, &name).is_none() && is_taken(launches, &name) {
+        return Err(taken(&name));
+    }
+    if is_taken(launches, &name) {
         return Err(format!(
             "an open mission is already called {name}: launch it with --mission {name} to work \
              there, or choose another name"
@@ -57,7 +92,14 @@ pub(crate) fn joined<'a>(
         .mission
         .as_deref()
         .filter(|_| worker.kind == Place::Worker);
-    let Some(mission) = of.and_then(|name| record_of(launches, name)) else {
+    let Some(name) = of else {
+        worker.action = None;
+        return Ok(None);
+    };
+    let Some(mission) = record_of(launches, name) else {
+        let linked = open_one(snapshot, launches, name)
+            .ok_or_else(|| not_open(launches, name, &worker.cwd))?;
+        may_lead(snapshot, caller, &linked, false, STARTS)?;
         worker.action = None;
         return Ok(None);
     };
@@ -91,8 +133,16 @@ pub(crate) fn joined<'a>(
                 && !launches.iter().any(its)
         });
     if !is_new && !opens {
-        may_lead(snapshot, caller, mission, release, "starts work in it").map_err(|why| {
-            format!("{why}. What is wrong in a repository goes in its next version: volee fix")
+        may_lead(snapshot, caller, mission, release, STARTS).map_err(|why| {
+            let script = if *caller == Caller::Unknown(Doubt::NoTerminal) {
+                ". A script with no terminal (cron, launchd) may open a mission, and adds nothing \
+                 to one that is open"
+            } else {
+                ""
+            };
+            format!(
+                "{why}{script}. What is wrong in a repository goes in its next version: volee fix"
+            )
         })?;
     }
     if mission.no_session && worker.parent != mission.parent {
@@ -111,16 +161,19 @@ fn may_add(
     launches: &[LaunchRecord],
     record: &LaunchRecord,
 ) -> Result<(), String> {
-    let of = record.mission.as_deref();
-    let Some(mission) = of.and_then(|name| record_of(launches, name)) else {
+    let Some(name) = record.mission.as_deref() else {
         return Ok(());
     };
     match record.kind {
-        Place::Mission => Err(format!(
-            "an open mission is already called {}: choose another name",
-            of.unwrap_or_default()
+        Place::Mission if record_of(launches, name).is_some() => Err(format!(
+            "an open mission is already called {name}: choose another name"
         )),
-        Place::Worker => may_lead(snapshot, caller, mission, false, "starts work in it"),
+        Place::Mission if is_taken(launches, name) => Err(taken(name)),
+        Place::Worker => {
+            let mission = open_one(snapshot, launches, name)
+                .ok_or_else(|| not_open(launches, name, &record.cwd))?;
+            may_lead(snapshot, caller, &mission, false, STARTS)
+        }
         _ => Ok(()),
     }
 }
@@ -159,6 +212,46 @@ pub(crate) fn started(
     id
 }
 
+/// What a role puts in the hands of whoever links it: a lead moves its own
+/// missions and agents only, as when it launches them. The person moves any.
+async fn may_move(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: &LinkParams,
+) -> Result<(), DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, params.by.clone()).await;
+    if caller == Caller::Person {
+        return Ok(());
+    }
+    let store = crate::ui::launch_store(shared)?;
+    let launches = blocking(move || store.open())
+        .await?
+        .map_err(DaemonError::Unavailable)?;
+    let from = crate::ui::session_named(&params.session, &snapshot).ok();
+    let from = from.and_then(|id| {
+        let mut agents = snapshot.agents.iter();
+        agents.find(|a| a.session_id == id)?.mission.clone()
+    });
+    let into = match &params.role {
+        Role::Coordinator { mission, .. } => Some(mission.clone()),
+        Role::Worker { mission, .. } => mission.clone(),
+        Role::Lead | Role::Alone => None,
+    };
+    for name in [from, into].into_iter().flatten() {
+        if let Some(mission) = open_one(&snapshot, &launches, &name) {
+            may_lead(
+                &snapshot,
+                &caller,
+                &mission,
+                false,
+                "moves an agent in or out of it",
+            )
+            .map_err(DaemonError::InvalidParams)?;
+        }
+    }
+    Ok(())
+}
+
 /// `roles.link`: the only agent of a mission nobody coordinates takes its
 /// mission along when it is linked to a lead.
 pub(crate) async fn linked(
@@ -166,6 +259,7 @@ pub(crate) async fn linked(
     peer: Option<u32>,
     mut params: LinkParams,
 ) -> Result<Linked, DaemonError> {
+    may_move(shared, peer, &params).await?;
     let moved = match &mut params.role {
         Role::Worker {
             mission: mission @ None,

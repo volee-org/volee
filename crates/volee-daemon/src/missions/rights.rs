@@ -6,6 +6,7 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::Asker;
 
+use super::record_of;
 use crate::delegation::{self, Caller};
 
 /// Who asks, as an action keeps it. One volee cannot tell is never the person.
@@ -21,6 +22,31 @@ pub(crate) fn asker(snapshot: &Snapshot, caller: &Caller) -> Asker {
         }
         Caller::Unknown(_) => Asker::agent("", "an agent volee does not know"),
     }
+}
+
+/// The open mission `name`, for [`may_lead`]: its launch, or what is shown of
+/// one whose coordinator was linked by hand and has none.
+pub(super) fn open_one(
+    snapshot: &Snapshot,
+    launches: &[LaunchRecord],
+    name: &str,
+) -> Option<LaunchRecord> {
+    if let Some(record) = record_of(launches, name) {
+        return Some(record.clone());
+    }
+    let mut cards = snapshot.missions.iter().filter(|m| m.closed_on.is_none());
+    let card = cards.find(|m| m.name == name)?;
+    let coordinates =
+        |a: &&UiAgent| a.place == Place::Mission && a.mission.as_deref() == Some(name);
+    let coordinator = snapshot.agents.iter().find(coordinates);
+    Some(LaunchRecord {
+        kind: Place::Mission,
+        name: name.to_owned(),
+        mission: Some(name.to_owned()),
+        parent: card.parent.clone(),
+        session_id: coordinator.map(|a| a.session_id.clone()),
+        ..LaunchRecord::default()
+    })
 }
 
 /// Whether `caller` leads `mission`: the person, a lead above it, or its

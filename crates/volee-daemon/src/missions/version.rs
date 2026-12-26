@@ -13,7 +13,7 @@ use volee_proto::work::{
 
 use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
 use super::next::{self, Who};
-use super::{add, may_lead, new, not_closing, number, record_of};
+use super::{add, is_taken, may_lead, new, not_closing, number, record_of};
 use crate::delegation::{Caller, lead_above};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -503,7 +503,7 @@ fn free(here: &Here, git: &GitCli, repo: &Repository, wanted: &str) -> Result<St
             format!("{wanted}-{more}")
         };
         let folder = repo.path.join(".claude/worktrees").join(&name);
-        if record_of(here.launches, &name).is_none()
+        if !is_taken(here.launches, &name)
             && !folder.exists()
             && git
                 .branch_tip(&repo.path, &format!("mission/{name}"))

@@ -105,6 +105,14 @@ unless `repos.<name>.versions = false`.
   or the person opens the first one again.
 - Nothing new goes in a mission while it is being closed: what is asked then is
   refused, with why.
+- An agent is started only in a mission that is open: a name with no mission is
+  refused, whoever asks, with the missions that are open there. A name that an agent
+  still bears from an earlier mission is not free either.
+- A lead links an agent into a mission, or out of one, only where it may start one.
+  The person links any ([0025](0025-roles-and-the-space-menu.md)).
+- A script with no terminal (cron, launchd) may open a mission, and then adds nothing
+  to it: volee cannot tell it from an agent
+  ([0059](0059-in-doubt-it-is-not-the-person.md)). Earlier it could add a worker.
 - Whoever's words opened a mission nobody coordinates launches its first agent, and
   only that one. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.

@@ -1420,3 +1420,165 @@ async fn nothing_new_goes_in_a_mission_being_closed() {
     world.client.call::<RecordsEnding>(kept).await.unwrap();
     assert!(world.act(name, ask("The tax too")).await.ok);
 }
+
+fn linking(session: &str, mission: Option<&str>, lead: Option<&str>) -> LinkParams {
+    LinkParams {
+        session: session.to_owned(),
+        role: Role::Worker {
+            mission: mission.map(str::to_owned),
+            lead: lead.map(str::to_owned),
+        },
+        source: RoleSource::Linked,
+        by: None,
+    }
+}
+
+/// A lead that is not above a mission puts an agent of its own in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_lead_links_no_agent_into_the_mission_of_another() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let other = world.lead("other").await;
+    {
+        let _by = common::run_by(boss);
+        world
+            .launched("cart", Some("boss"), common::a_process())
+            .await;
+    }
+    let mine = common::a_process();
+    world.list("mine", &world.repo, AgentState::Idle, mine);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "mine"))
+        .await;
+    let by = common::run_by(other);
+    let seat = world
+        .seat(LaunchRecord {
+            mission: Some("cart".to_owned()),
+            parent: Some("other".to_owned()),
+            ..world.worker("w")
+        })
+        .await;
+    assert!(seat.is_err(), "refused by the front door");
+    let linked = world
+        .client
+        .call::<RolesLink>(linking("mine", Some("cart"), Some("other")))
+        .await;
+    assert!(linked.is_err(), "by the back door: {linked:?}");
+    // Nor the mission of the person, with its agent.
+    drop(by);
+    world.launched("shop", None, common::a_process()).await;
+    {
+        let _by = common::run_by(other);
+        let taken = world
+            .client
+            .call::<RolesLink>(linking("shop", None, Some("other")))
+            .await;
+        assert!(taken.is_err(), "{taken:?}");
+    }
+    // The person moves what they want.
+    for (session, mission, lead) in [("mine", Some("cart"), None), ("shop", None, Some("other"))] {
+        let linked = world
+            .client
+            .call::<RolesLink>(linking(session, mission, lead))
+            .await;
+        assert!(linked.is_ok(), "{linked:?}");
+    }
+}
+
+/// A stranger writes a worker for a mission that does not exist yet; the person
+/// then opens it with `volee fix`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_agent_waits_in_a_mission_that_is_not_open() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let stranger = common::a_process();
+    world.list("stranger", &world.repo, AgentState::Idle, stranger);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "stranger"))
+        .await;
+    let put = LaunchRecord {
+        mission: Some("shop-1.2.1".to_owned()),
+        ..world.worker("early")
+    };
+    let said = {
+        let _by = common::run_by(stranger);
+        world.client.call::<RecordsPut>(put).await
+    };
+    assert!(said.is_err(), "{said:?}");
+    // Nor for the person, who made a typing error.
+    let typed = LaunchRecord {
+        mission: Some("shop-1.2".to_owned()),
+        ..world.worker("early")
+    };
+    let said = world.seat(typed.clone()).await.unwrap_err();
+    assert!(
+        said.contains("no open mission is called shop-1.2"),
+        "{said}"
+    );
+    assert!(said.contains("Without --mission"), "{said}");
+    world.launched("cart", None, common::a_process()).await;
+    let said = world.seat(typed).await.unwrap_err();
+    assert!(said.contains("those of this repository are cart"), "{said}");
+    let early = world.process.id();
+    world.list("early", &world.repo, AgentState::Idle, early);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "early"))
+        .await;
+    let opened = world.fix("The total is wrong").await;
+    assert!(opened.launch.is_some(), "{opened:?}");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let card = world.mission("shop-1.2.1", |_| true).await;
+    let given = card
+        .actions
+        .iter()
+        .any(|a| a.agent.as_deref() == Some("early"));
+    assert!(
+        !given,
+        "the stranger's agent has the work: {:?} {:?}",
+        card.actions,
+        world.said.lock().unwrap()
+    );
+}
+
+/// The first action of a mission that was closed: its opener gets nothing more
+/// in one opened again under the same name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let stranger = common::a_process();
+    world.list("stranger", &world.repo, AgentState::Idle, stranger);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "stranger"))
+        .await;
+    let first = {
+        let _by = common::run_by(stranger);
+        world.fix("The total is wrong").await
+    };
+    let close = volee_proto::records::CloseMissionParams {
+        name: "shop-1.2.1".to_owned(),
+        by: None,
+        summary: String::new(),
+        keep: Vec::new(),
+        report: String::new(),
+        frozen: false,
+    };
+    world
+        .client
+        .call::<volee_proto::records::RecordsCloseMission>(close)
+        .await
+        .unwrap();
+    let again = world.fix("The tax is wrong").await;
+    assert!(again.opened, "{again:?}");
+    let _by = common::run_by(stranger);
+    let old = first.launch.unwrap().record;
+    let said = world
+        .seat(LaunchRecord {
+            session_id: Some(old.id.clone()),
+            ..old
+        })
+        .await;
+    let card = world.mission("shop-1.2.1", |_| true).await;
+    let taken = card.actions.iter().any(|a| a.state == Step::Doing);
+    assert!(said.is_err() && !taken, "{:?}", card.actions);
+}
