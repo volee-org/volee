@@ -314,6 +314,20 @@ fn a_worker_in_the_main_checkout_stays_and_moves_under_the_lead() {
 }
 
 #[test]
+fn nothing_is_said_kept_of_a_worker_that_was_released() {
+    // Its worktree is gone: git lists it no more.
+    let folder = "/r/.claude/worktrees/api";
+    let mut worker = agent("w1", "api", Place::Worker, folder);
+    worker.alive = false;
+    let found = plan(&snapshot(vec![worker]), "m", None, &[main_row()], &|a| {
+        pane(&a.session_id)
+    })
+    .unwrap();
+    assert!(found.kept.is_empty(), "{:?}", found.kept);
+    assert!(found.under_lead.is_empty(), "{:?}", found.under_lead);
+}
+
+#[test]
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         mission: "m".to_owned(),

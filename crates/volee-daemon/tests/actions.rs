@@ -2940,6 +2940,42 @@ async fn a_worktree_on_no_branch_in_the_middle_of_a_rebase_is_kept() {
     assert!(!said.ok && looked.exists(), "{said:?}");
 }
 
+/// Somebody looks at a pull request on no branch: its commit is on `origin`, and
+/// the worktree is proposed for tidying. With a commit of its own, it is kept.
+#[tokio::test]
+async fn a_worktree_on_no_branch_goes_when_its_commit_is_published() {
+    let crew = Crew::new().await;
+    let looked = crew.daemon.root.join("looked");
+    let folder = looked.to_str().unwrap();
+    let repo = &crew.daemon.repo;
+    git(repo, &["worktree", "add", "-q", "--detach", folder, "main"]);
+    std::fs::write(looked.join("theirs.rs"), "1\n").unwrap();
+    git(&looked, &["add", "."]);
+    git(&looked, &["commit", "-qm", "theirs"]);
+    let read = async |wanted: &dyn Fn(&WorktreeRow) -> bool| {
+        for _ in 0..TRIES {
+            let rows = listed_now(&crew.client, true).await.rows;
+            let row = rows.into_iter().find(|row| row.path == looked);
+            if let Some(row) = row.filter(|row| !row.unread && wanted(row)) {
+                return row;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never as wanted");
+    };
+    assert!(read(&|_| true).await.kept_because.is_some());
+    let head = rev(&looked, "HEAD");
+    git(repo, &["update-ref", "refs/remotes/origin/theirs", &head]);
+    let row = read(&|row| row.kept_because.is_none()).await;
+    assert_eq!(
+        row.delivered.as_deref(),
+        Some("its commit is published in origin/theirs")
+    );
+    assert!(looked.exists(), "volee only proposes it");
+    std::fs::write(looked.join("mine.rs"), "1\n").unwrap();
+    assert!(read(&|row| row.dirty).await.kept_because.is_some());
+}
+
 /// Between the last look and the end of its session, nothing starts the
 /// worker again: a message written then waits.
 #[tokio::test]

@@ -352,8 +352,10 @@ pub fn plan(
                 stays = true;
             }
         } else if row.main {
-            // Taken up again, only what can still be tidied counts.
-            if agent.place == Place::Worker && !plan.resumed {
+            // Taken up again, only what can still be tidied counts. The worktree
+            // of a worker that was released is gone: nothing of it was kept.
+            let gone = agent.folder().starts_with(row.path.join(WORKTREES));
+            if agent.place == Place::Worker && !plan.resumed && !gone {
                 plan.kept.push(Note {
                     name,
                     branch: agent.branch.clone(),
@@ -428,6 +430,9 @@ pub fn plan(
     }
     Ok(plan)
 }
+
+/// Where the worktrees of agents are, in the main checkout.
+const WORKTREES: &str = ".claude/worktrees";
 
 /// Whether it is known that an agent of `mission` works in `row`: volee made
 /// that worktree for the mission, or the agent was given it or started in it.

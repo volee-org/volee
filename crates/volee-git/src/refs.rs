@@ -54,16 +54,13 @@ impl GitCli {
     pub fn published_in(&self, repo: &Path, tip: &str) -> Result<Option<String>, GitError> {
         let out = self
             .git(repo)
-            .args([
-                "for-each-ref",
-                "--count=1",
-                "--format=%(refname:strip=2)",
-                "--contains",
-            ])
+            .args(["for-each-ref", "--format=%(refname:strip=2)", "--contains"])
             .arg(tip)
             .arg("refs/remotes")
             .stdout()?;
         let text = String::from_utf8_lossy(&out);
-        Ok(text.lines().next().map(str::to_owned))
+        // Only another name of one of them.
+        let mut names = text.lines().filter(|name| !name.ends_with("/HEAD"));
+        Ok(names.next().map(str::to_owned))
     }
 }

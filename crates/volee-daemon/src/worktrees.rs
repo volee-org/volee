@@ -514,7 +514,7 @@ impl Reading<'_> {
     }
 
     /// Why nothing is lost with a worktree on no branch: its commit is in the
-    /// base, or in the branch of a mission.
+    /// base, in the branch of a mission, or in a branch that is published.
     fn held_detached(&self, root: &Path, base: Option<&str>, tip: &str) -> Option<String> {
         let missions = self.facts.bases.trees();
         let missions = missions.filter(|(_, tree)| tree.repo == root);
@@ -522,6 +522,11 @@ impl Reading<'_> {
             .chain(missions.map(|(_, tree)| tree.branch.as_str()))
             .find_map(|branch| {
                 acts::has_commit(root, branch, tip).map(|at| format!("its commit is in {at}"))
+            })
+            .or_else(|| {
+                let at = volee_git::GitCli::new().published_in(root, tip);
+                let at = at.map_err(|error| tracing::debug!(%error, "cannot read the branches"));
+                Some(format!("its commit is published in {}", at.ok()??))
             })
     }
 
