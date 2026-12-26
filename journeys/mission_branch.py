@@ -187,8 +187,9 @@ def run(j):
         lambda: (listed(j).get(three) or {}).get("branch") == branch, 60), listed(j).get(three))
     j.check("nothing was made beside it", not os.path.exists(
         os.path.join(sandbox, ".claude", "worktrees", three)))
-    j.require("they rest", j.wait(lambda: all(
-        state(row) in REST for name, row in listed(j).items() if name in met), 240, 2), listed(j))
+    # The report of the last worker wakes the coordinator: they rest once that turn ended too.
+    resting = lambda: all(state(row) in REST for name, row in listed(j).items() if name in met)
+    j.require("they rest", j.wait(lambda: resting() and j.still(resting, 8, 12), 300, 2), listed(j))
 
     # ---- the person reads, merges and closes ---------------------------------------------
     ui.keys("/")
