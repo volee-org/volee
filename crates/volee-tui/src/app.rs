@@ -743,6 +743,15 @@ impl App {
         self.show_hidden || agent.kept || self.own_status(agent) != Status::Gone
     }
 
+    /// Whether the agent keeps its place, running or not: a lead, or somebody of
+    /// an open mission, for as long as it is listed. The Tree and the birds ask
+    /// the same question, so they never disagree on who is there.
+    pub(crate) fn has_a_place(&self, agent: &UiAgent) -> bool {
+        self.listed(agent)
+            && self.left_under(agent).is_none()
+            && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
+    }
+
     /// The closed missions that match the filter, the newest first, then those
     /// only an agent they left names, which the daemon no longer sends.
     pub(crate) fn closed_missions(&self) -> Vec<ClosedMission<'_>> {

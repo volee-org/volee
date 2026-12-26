@@ -50,8 +50,11 @@ rank before the size or the name does. At each size of birds the plan is asked
 whether everybody holds, with the trunk in the middle, then aside when a mission needs a long
 bough, and the biggest size wins. Sessions with nobody above sit on plain boughs, last.
 
-**Only who is there.** A session that ended has a bird while its mission is open. On its own it
-has none: the tree filled with what is over. It is added to the number of the bottom line, so
+**Only who is there.** A lead, and whoever is of an open mission, keeps its bird once its session
+ended, asleep: Claude Code stops a background session that rested for hours, and the work goes on
+without it. It is one rule with the Tree, asked in one place, so the two never disagree (since 0.24.3;
+before, a quiet night emptied the top of the tree). The film says the same, until the mission is
+closed. Any other session that ended has none: the tree filled with what is over. It is added to the number of the bottom line, so
 the birds and that number are always all that All lists.
 
 **A text can be read or it is not there.** A name of at most 24 characters, never cut under 12,

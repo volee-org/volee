@@ -30,8 +30,9 @@ the birds do not have to shrink for it. A mission without its coordinator has it
 empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
 
-A session that ended with no mission has no bird: the tree is for who works, waits for you
-or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
+A lead, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
+stops a session that rested for some hours, and the mission is still there. Any other session that
+ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
 
 A name is there when it can be read. A long one loses what its mission already says
 (`login-tests` in the mission `login` is `tests`), and one with no room is left out,
@@ -41,7 +42,7 @@ the bottom line has the whole name of the bird you choose, and who leads it.
 | What it does | What it means |
 | --- | --- |
 | It weaves its nest | At work. Each commit of its branch is a twig |
-| It sleeps, a `z` above | At rest |
+| It sleeps, a `z` above | At rest, or its session ended |
 | It turns red, flaps and calls | It waits for you; the bubble says for what |
 | Its feathers stand on end | It failed |
 | It sits by an egg | Finished, to read |
