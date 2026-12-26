@@ -69,6 +69,10 @@ pub struct Action {
     /// "no result yet".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silent_at: Option<i64>,
+    /// When the coordinator was told that it is asked: once, whatever becomes of
+    /// that message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told_at: Option<i64>,
     /// Nobody said that it is done, and all that was committed on its branch is in
     /// the base: how, in words, such as `merged into main`. The daemon sees it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

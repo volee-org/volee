@@ -2366,3 +2366,48 @@ async fn a_name_used_in_another_repository_and_an_unknown_base_still_launch() {
     let why = world.seat(same).await.unwrap_err();
     assert!(why.contains("already called fix"), "{why}");
 }
+
+/// A coordinator is told once of what is asked, whatever is erased of the letters.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
+    use volee_proto::letters::{LettersList, ListLetters};
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let coordinator = common::a_process();
+    {
+        let _by = common::run_by(boss);
+        let put = LaunchRecord {
+            kind: Place::Mission,
+            mission: Some("refunds".to_owned()),
+            parent: Some("boss".to_owned()),
+            trees: Some(Vec::new()),
+            ..world.worker("coord")
+        };
+        world.client.call::<RecordsPut>(put).await.unwrap();
+    }
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == "coord" && a.place == Place::Mission)
+        })
+        .await;
+    assert!(world.act("refunds", ask("Refund the tax")).await.ok);
+    let mut erased = 0;
+    for _ in 0..100 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        erased = world.store.forget_letters(i64::MAX).unwrap();
+        if erased > 0 {
+            break;
+        }
+    }
+    assert_eq!(erased, 1);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let listed = world
+        .client
+        .call::<LettersList>(ListLetters::default())
+        .await
+        .unwrap();
+    assert!(listed.is_empty(), "written again: {listed:?}");
+}

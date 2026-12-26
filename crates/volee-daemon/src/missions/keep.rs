@@ -142,7 +142,9 @@ fn needs(
             }
             let own = to.is_none() || action.by.session == to;
             if let Some(to) = to.filter(|_| !own && action.started_by.is_none()) {
-                found.push((action.id, Need::Tell(to)));
+                if action.told_at.is_none() {
+                    found.push((action.id, Need::Tell(to)));
+                }
                 continue;
             }
         }
@@ -350,11 +352,14 @@ impl Keeper {
             })
         };
         match need {
-            Need::Tell(session) => write(
-                "asked",
-                session,
-                next::asked(mission, action, &self.program),
-            ),
+            Need::Tell(session) => {
+                write(
+                    "asked",
+                    session,
+                    next::asked(mission, action, &self.program),
+                )?;
+                change(&|action| action.told_at = Some(now))
+            }
             Need::Hand(launch) => {
                 let by = action.started_by.clone().unwrap_or(action.by.clone());
                 let mut mission = mission.clone();
