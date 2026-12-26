@@ -7,9 +7,10 @@
 
 mod common;
 
-use std::io::BufRead as _;
+use std::io::{BufRead as _, Write as _};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -60,7 +61,9 @@ struct World {
     /// Where the transcripts are.
     projects: PathBuf,
     harness: Arc<FakeHarness>,
-    sessions: Mutex<Vec<Session>>,
+    sessions: Arc<Mutex<Vec<Session>>>,
+    /// Whether the stand-in process gives no sign of what it reads.
+    deaf: Arc<AtomicBool>,
     /// The process that stands for the agents that get messages.
     process: std::process::Child,
     store: Store,
@@ -254,17 +257,8 @@ impl World {
 
     async fn hook(&self, id: &str, event: &str) {
         use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-        let body = serde_json::json!({"hook_event_name": event, "session_id": id,
-            "cwd": self.repo, "prompt": "go"})
-        .to_string();
-        let addr = self.addr;
-        let message = format!(
-            "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n\
-             Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n\
-             {body}",
-            body.len()
-        );
-        let mut stream = TcpStream::connect(addr).await.unwrap();
+        let message = hook_of(self.addr, id, &self.repo, event, "go");
+        let mut stream = TcpStream::connect(self.addr).await.unwrap();
         stream.write_all(message.as_bytes()).await.unwrap();
         let mut answer = String::new();
         stream.read_to_string(&mut answer).await.unwrap();
@@ -276,6 +270,20 @@ impl World {
     }
 }
 
+/// The request of a hook of the session `id`.
+fn hook_of(addr: std::net::SocketAddr, id: &str, cwd: &Path, event: &str, prompt: &str) -> String {
+    let body = serde_json::json!({"hook_event_name": event, "session_id": id, "cwd": cwd,
+        "prompt": prompt})
+    .to_string();
+    format!(
+        "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n\
+         {body}",
+        body.len()
+    )
+}
+
+#[allow(clippy::too_many_lines)] // One daemon, and what stands in for the rest.
 async fn start() -> World {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
@@ -294,22 +302,32 @@ async fn start() -> World {
     let own = std::os::unix::net::UnixListener::bind(&path).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
     let said = Arc::new(Mutex::new(Vec::new()));
-    let heard = Arc::clone(&said);
+    let sessions = Arc::new(Mutex::new(Vec::<Session>::new()));
+    let deaf = Arc::new(AtomicBool::new(false));
+    let addr = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let (heard, all, mute) = (Arc::clone(&said), Arc::clone(&sessions), Arc::clone(&deaf));
+    let pid = process.id();
     std::thread::spawn(move || {
         for stream in own.incoming().flatten() {
             for line in std::io::BufReader::new(stream)
                 .lines()
                 .map_while(Result::ok)
             {
+                let mut sessions = all.lock().unwrap().clone().into_iter();
+                if let Some(session) = sessions.find(|s| s.pid == pid && !mute.load(SeqCst)) {
+                    let message =
+                        hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", &line);
+                    let mut stream = std::net::TcpStream::connect(addr).unwrap();
+                    stream.write_all(message.as_bytes()).unwrap();
+                }
                 heard.lock().unwrap().push(line);
             }
         }
     });
     let listener = UnixListener::bind(&paths.socket).unwrap();
-    let addr = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
     let harness = Arc::new(FakeHarness::default());
     let mut evidence = EvidenceSources {
         git: Some(Arc::new(volee_git::GitCli::new())),
@@ -360,7 +378,8 @@ async fn start() -> World {
         repo,
         projects: root.join("projects"),
         harness,
-        sessions: Mutex::default(),
+        sessions,
+        deaf,
         process,
         store: Store::open(&database).unwrap(),
         _dir: dir,
@@ -379,7 +398,9 @@ async fn a_worker_launched_alone_opens_a_mission_and_no_session() {
     assert!(!seat.own, "it works on the branch of the mission");
     assert_eq!(seat.branch, "mission/cart");
     assert_eq!(given.mission.as_deref(), Some("cart"));
-    let card = world.mission("cart", |m| m.actions.len() == 1).await;
+    let card = world
+        .mission("cart", |m| step(m, 1) == Some(Step::Doing))
+        .await;
     assert!(card.no_session);
     assert_eq!(card.parent.as_deref(), Some("boss"));
     assert_eq!(card.objective.as_deref(), Some("Do cart"));
@@ -428,10 +449,8 @@ async fn a_launch_that_never_came_leaves_nothing() {
     let folder = world.seat(retried).await.unwrap().seat.unwrap().folder;
     std::fs::write(folder.join("new.rs"), "1\n").unwrap();
     close("cart-b").await.unwrap();
-    let card = world
-        .mission("cart", |m| m.actions[0].state == Step::Next)
-        .await;
-    assert_eq!(card.actions[0].agent, None);
+    let card = world.mission("cart", |m| of(m, 1).agent.is_none()).await;
+    assert_eq!(card.actions[0].state, Step::Next);
     assert!(folder.join("new.rs").is_file());
 }
 
@@ -483,6 +502,13 @@ fn begin(id: u32) -> Change {
         effort: None,
         now: false,
     }
+}
+
+/// The action `id`, or an empty one.
+fn of(card: &MissionCard, id: u32) -> Action {
+    let mut actions = card.actions.iter();
+    let found = actions.find(|a: &&Action| a.id == id);
+    found.cloned().unwrap_or_default()
 }
 
 fn step(card: &MissionCard, id: u32) -> Option<Step> {
@@ -1608,9 +1634,7 @@ async fn an_agent_the_person_opened_again_gets_the_next_action() {
     let _by = common::run_by(stranger);
     let said = world.fix("The tax is wrong too").await;
     assert!(said.message.contains("shop-1.2.1 gets it now"), "{said:?}");
-    world
-        .mission("shop-1.2.1", |m| step(m, 3) == Some(Step::Doing))
-        .await;
+    world.mission("shop-1.2.1", |m| of(m, 3).on_its_way()).await;
 }
 
 /// Between the person's word and the end of the process, nothing is given.
@@ -1637,8 +1661,8 @@ async fn an_agent_being_ended_gets_no_action() {
     let card = world.mission("shop-1.2.1", |m| m.actions.len() == 3).await;
     let letters = world.store.newest_letters(0).unwrap();
     assert_eq!(
-        step(&card, 3),
-        Some(Step::Next),
+        (step(&card, 3), of(&card, 3).agent),
+        (Some(Step::Next), None),
         "given while it quits: {letters:?}"
     );
 }
@@ -1774,4 +1798,160 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
         .call::<RecordsCloseMission>(close())
         .await
         .unwrap();
+}
+
+/// The person chose a step that an agent proposed; its agent is still to come.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn setting_aside_keeps_a_proposed_step_the_person_chose() {
+    let world = start().await;
+    let pid = common::a_process();
+    let given = world.launched("cart", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    std::fs::write(folder.join("cart.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "work"]);
+    {
+        let _by = common::run_by(pid);
+        assert!(world.done("Fixed", &["Write the guide"], None).await.ok);
+    }
+    let mut chosen = begin(2);
+    if let Change::Start { model, now, .. } = &mut chosen {
+        (*model, *now) = (Some("haiku".to_owned()), true);
+    }
+    let said = world.act("cart", chosen).await;
+    world.sessions.lock().unwrap().clear();
+    world.harness.set(Vec::new());
+    world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let card = world.mission("cart", |m| m.actions.len() == 2).await;
+    let mut last = Aside::default();
+    for _ in 0..TRIES {
+        let params = SetAside {
+            path: folder.clone(),
+            ..SetAside::default()
+        };
+        last = world
+            .client
+            .call::<WorktreesSetAside>(params)
+            .await
+            .unwrap();
+        if last.ok || last.message.contains("is open") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(last.closes, None, "{} {:?}", said.message, card.actions[1]);
+}
+
+/// The letter of an action does not reach anybody: the action is not in
+/// progress, and is handed over once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_is_in_progress_once_its_agent_has_it() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.deaf.store(true, SeqCst);
+    world.launched("cart", None, agent).await;
+    world
+        .mission("cart", |m| step(m, 1) == Some(Step::Doing))
+        .await;
+    assert!(world.done("Right", &[], Some(("cart", 1))).await.ok);
+    assert!(world.act("cart", ask("Then fix the tax")).await.ok);
+    let card = world.mission("cart", |m| of(m, 2).on_its_way()).await;
+    assert_eq!(card.actions[1].agent.as_deref(), Some("cart"));
+    // It is on its way: it is not started twice.
+    let again = world.act("cart", begin(2)).await;
+    assert!(
+        !again.ok && again.message.contains("on its way to cart"),
+        "{again:?}"
+    );
+    for _ in 0..TRIES {
+        if world.said.lock().unwrap().len() == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(step(&card, 2), Some(Step::Next), "nobody said it has it");
+    assert_eq!(world.said.lock().unwrap().len(), 1, "handed over once");
+    // The agent that says it is done had it.
+    let _by = common::run_by(agent);
+    let done = world.done("The tax is right", &[], Some(("cart", 2))).await;
+    assert!(done.ok, "{}", done.message);
+}
+
+/// Its session ended before it read the letter: the action is to do again, and
+/// that is said to the lead, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_its_agent_missed_is_to_do_again_and_said() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    {
+        let _by = common::run_by(boss);
+        world
+            .launched("cart", Some("boss"), common::a_process())
+            .await;
+    }
+    world
+        .mission("cart", |m| step(m, 1) == Some(Step::Doing))
+        .await;
+    assert!(world.done("Right", &[], Some(("cart", 1))).await.ok);
+    assert!(world.act("cart", ask("Then fix the tax")).await.ok);
+    let card = world.mission("cart", |m| of(m, 2).on_its_way()).await;
+    let key = |action: &Action| format!("action:mission-cart:2:{}", action.started_at.unwrap());
+    let mut letter = None;
+    for _ in 0..TRIES {
+        letter = world.store.letter_of(&key(&card.actions[1])).unwrap();
+        if letter.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let letter = letter.expect("no letter").id;
+    world
+        .store
+        .letter_lost(letter, "its session ended before it read it", 1)
+        .unwrap();
+    let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+    assert_eq!(step(&card, 2), Some(Step::Next));
+    let told = format!("missed:{}", key(&card.actions[1]));
+    let mut said = None;
+    for _ in 0..TRIES {
+        said = world.store.letter_of(&told).unwrap();
+        if said.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let said = said.expect("the lead is not told");
+    assert_eq!(said.session_id, "boss");
+    assert!(said.text.contains("mission start cart 2"), "{}", said.text);
+    // Nothing hands it over again by itself; whoever is above does.
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let still = world.mission("cart", |_| true).await;
+    assert!(still.actions[1].missed.is_some());
+    let again = world.act("cart", begin(2)).await;
+    assert!(again.ok, "{}", again.message);
+    let first = card.actions[1].started_at;
+    world
+        .mission("cart", |m| {
+            of(m, 2).on_its_way() && of(m, 2).started_at != first
+        })
+        .await;
+}
+
+/// The client is killed before it starts the agent: the action is not in
+/// progress, and is once the agent comes after all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_is_not_in_progress_before_its_agent_comes() {
+    let world = start().await;
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let card = world.mission("cart", |_| true).await;
+    assert!(card.actions[0].on_its_way(), "{:?}", card.actions[0]);
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Idle, common::a_process());
+    world
+        .mission("cart", |m| step(m, 1) == Some(Step::Doing))
+        .await;
 }

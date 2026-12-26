@@ -117,22 +117,37 @@ pub(crate) fn add(
     id
 }
 
-/// Notes that the agent of `launch` does the action `id` from now on.
+/// Notes that the action `id` goes to the agent of `launch`, which does not have
+/// it yet: it is in progress once that agent got it ([`received`]).
 pub(crate) fn begin(record: &mut LaunchRecord, id: u32, launch: &str, by: Asker, at: i64) {
     if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
-        action.state = Step::Doing;
+        action.state = Step::Next;
         action.agent = Some(launch.to_owned());
         (action.started_by, action.started_at) = (Some(by), Some(at));
-        (action.reminded_at, action.silent_at) = (None, None);
+        (action.reminded_at, action.silent_at, action.missed) = (None, None, None);
     }
+}
+
+/// Notes that its agent has the action since `at`.
+pub(crate) fn received(action: &mut Action, at: i64) {
+    (action.state, action.missed) = (Step::Doing, None);
+    action.started_at = Some(at);
+}
+
+/// The key of the letter that takes `action` to its agent: another one each time
+/// it is handed over.
+pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
+    let at = action.started_at.unwrap_or(action.at);
+    format!("action:{mission}:{}:{at}", action.id)
 }
 
 /// Puts back what the agent of `launch` was started for: it never came.
 pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
-    let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state == Step::Doing;
+    let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state != Step::Done;
     for action in record.actions.iter_mut().filter(its) {
         action.state = Step::Next;
         (action.agent, action.started_by, action.started_at) = (None, None, None);
+        action.missed = None;
     }
 }
 

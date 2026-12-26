@@ -31,7 +31,8 @@ pub struct Action {
     pub at: i64,
     /// Where it is.
     pub state: Step,
-    /// The launch of the agent that does it, or did.
+    /// The launch of the agent that does it, or did. On an action that is not
+    /// started, the one it is on its way to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// The model it names: an agent of another one does not do it.
@@ -48,6 +49,10 @@ pub struct Action {
     /// When.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<i64>,
+    /// Why its agent did not get it, or gives no sign of it. It is still to do,
+    /// and nothing hands it over again by itself: somebody starts it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missed: Option<String>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,
@@ -103,6 +108,14 @@ pub struct Asker {
     /// Its name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+}
+
+impl Action {
+    /// Whether it is on its way to its agent, which did not get it yet.
+    #[must_use]
+    pub fn on_its_way(&self) -> bool {
+        self.state == Step::Next && self.agent.is_some() && self.missed.is_none()
+    }
 }
 
 impl Asker {

@@ -651,6 +651,19 @@ impl LaunchStore {
         self.0.digest(session).last.is_some()
     }
 
+    /// The message left with `key`.
+    pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
+        self.with(|store| store.letter_of(key))
+    }
+
+    /// Takes back the message left with `key`, when it was not handed over yet.
+    pub(crate) fn take_letter_back(&self, key: &str) -> Result<bool, String> {
+        self.with(|store| match store.letter_of(key)? {
+            Some(letter) => store.take_letter_back(letter.id),
+            None => Ok(true),
+        })
+    }
+
     /// When the open launch `id` was first written.
     pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
         self.with(|store| store.launch_opened_at(id))

@@ -37,7 +37,8 @@ fn an_action_goes_before_the_release_and_keeps_its_number() {
     assert_eq!(record.actions[1].words.as_deref(), Some("three\nmore"));
     assert_eq!(record.actions[0].words, None);
     begin(&mut record, three, "w", person(), 3);
-    assert_eq!(record.actions[1].state, Step::Doing);
+    assert!(record.actions[1].on_its_way());
+    received(&mut record.actions[1], 4);
     put_back(&mut record, "other");
     assert_eq!(record.actions[1].state, Step::Doing);
     put_back(&mut record, "w");

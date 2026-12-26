@@ -36,9 +36,14 @@ worker for it, and their branches met at the merge.
    be about the one before. One that rests without a word, with no question pending and
    nothing running behind it, is reminded once per action. Then the action stays
    `doing`, said to have no result yet, and the person or the lead above may say
-   that it is done.
+   that it is done. One whose turn was cut says the same after a minute, and is not
+   reminded: the person may have cut it.
 4. **What was asked starts when the agent is free; what an agent proposed starts
-   only when the person or the lead above chooses it.** The record keeps who did.
+   only when the person or the lead above chooses it.** The record keeps who did. It
+   is `doing` once its agent has it: the letter is proven, or the agent it was launched
+   with is seen. When that does not come, it is still `next`, says why, and the lead is
+   told: volee hands nothing over twice by itself, since the agent may have it.
+   Somebody starts it again.
 5. **The same agent goes on**, unless the action names another model or effort than
    its own, or cannot wait. A choice volee made from the words of a request never
    replaces an agent. The model never changes inside a session. A new agent gets the

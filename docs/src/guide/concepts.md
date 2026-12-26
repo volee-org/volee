@@ -48,7 +48,7 @@ when, an agent, a state and, in the end, a result.
 | State | Meaning |
 | --- | --- |
 | `next` | It waits. Either somebody **asked** for it, or an agent of the mission **proposed** it |
-| `doing` | An agent does it. An agent does one at a time |
+| `doing` | Its agent has it. An agent does one at a time |
 | `done` | The agent said so with `volee done`, and what came of it |
 
 - **What was asked starts when the agent is free**, by itself: it reaches the
@@ -57,7 +57,11 @@ when, an agent, a state and, in the end, a result.
   above the mission does, or its coordinator. volee keeps who started it.
 - An agent that rests without saying that its action is done, with nothing asked
   and nothing running behind it, is reminded once. After that the action says
-  `no result yet`, and you or the lead above can say that it is done.
+  `no result yet`, and you or the lead above can say that it is done. One whose
+  turn was cut (Esc, a machine that stopped) says the same after a minute.
+- An action that did not reach its agent stays `next` and says why (`not
+  received` in `volee mission show`). volee does not hand it over again by itself:
+  look at the agent, then `volee mission start <name> <number>`.
 - The same agent goes on from one action to the next, with what it knows. A new
   one takes over only when you name another model or effort than its own, or when
   the action cannot wait. It reads the last result in its task, and the agent

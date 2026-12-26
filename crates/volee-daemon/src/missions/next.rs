@@ -83,9 +83,12 @@ pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
     still && !asked && !agent.runs_a_subagent() && agent.preparation.is_none()
 }
 
-/// Whether the agent of `launch` does an action of `mission` now.
-fn does_one(mission: &LaunchRecord, launch: &LaunchRecord) -> bool {
-    let its = |a: &Action| a.state == Step::Doing && a.agent.as_ref() == Some(&launch.id);
+/// Whether the agent of `launch` does an action of `mission` now, or is about
+/// to get one.
+pub(crate) fn does_one(mission: &LaunchRecord, launch: &LaunchRecord) -> bool {
+    let its = |a: &Action| {
+        (a.state == Step::Doing || a.on_its_way()) && a.agent.as_ref() == Some(&launch.id)
+    };
     mission.actions.iter().any(its)
 }
 
@@ -325,6 +328,25 @@ pub(crate) fn asked(mission: &LaunchRecord, action: &Action, program: &str) -> S
         said(action),
         id = action.id,
         name = name_of(mission)
+    )
+}
+
+/// What who is above reads of an action its agent did not get.
+pub(crate) fn missed(
+    mission: &LaunchRecord,
+    action: &Action,
+    agent: &str,
+    why: &str,
+    program: &str,
+) -> String {
+    format!(
+        "From volee: {} of the mission \"{name}\" did not start: \"{agent}\" did not get it, or \
+         gives no sign of it ({why}). It waits, and volee does not hand it over again by itself. \
+         Once you know that nobody does it, {program} mission start {name} {id} hands it over \
+         again, and {program} mission drop {name} {id} drops it.",
+        cited(action),
+        name = name_of(mission),
+        id = action.id,
     )
 }
 

@@ -991,7 +991,7 @@ impl StopFacts {
     /// The turn that is over without a `Stop`: the session rests, and the last
     /// thing its hooks said is a minute old. The hook was lost, or the turn
     /// was interrupted.
-    fn cut(&self, now: i64) -> Option<(i64, i64)> {
+    pub(crate) fn cut(&self, now: i64) -> Option<(i64, i64)> {
         self.open.filter(|(_, at)| now - at >= DEAD_MS)
     }
 }

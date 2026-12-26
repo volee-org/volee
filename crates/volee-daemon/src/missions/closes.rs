@@ -13,7 +13,7 @@ use crate::ui::LaunchStore;
 
 /// How long an agent that is launched may take to be seen. After that
 /// its launch is taken for dead, and holds nothing open.
-const STARTS_MS: i64 = 2 * 60_000;
+pub(crate) const STARTS_MS: i64 = 2 * 60_000;
 
 /// Whether `mission` may be closed, for whoever was told that the actions
 /// `told` are not done: not while an agent is on its way there, nor when

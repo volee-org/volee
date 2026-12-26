@@ -139,6 +139,8 @@ fn row(action: &Action) -> [String; 4] {
         Step::Done => "done",
         Step::Doing if action.silent_at.is_some() => "doing, no result yet",
         Step::Doing => "doing",
+        Step::Next if action.missed.is_some() => "not received",
+        Step::Next if action.on_its_way() => "on its way",
         Step::Next if action.release => "the release",
         Step::Next if action.started_by.is_some() => "started, waits for its agent",
         Step::Next if action.origin == Origin::Proposed => "proposed",
@@ -151,7 +153,10 @@ fn row(action: &Action) -> [String; 4] {
             format!("{verb} by {by} -> {result}")
         }
         None if action.release => String::new(),
-        None => format!("{verb} by {by}"),
+        None => match &action.missed {
+            Some(why) => format!("{verb} by {by}. Its agent did not get it: {why}"),
+            None => format!("{verb} by {by}"),
+        },
     };
     [
         action.id.to_string(),
@@ -257,6 +262,22 @@ mod tests {
              4  proposed              test the refunds  proposed by cart\n\
              3  the release           release it\n"
         );
+    }
+
+    #[test]
+    fn an_action_its_agent_does_not_have_is_said_so() {
+        let sent = Action {
+            agent: Some("w".to_owned()),
+            started_by: Some(volee_proto::work::Asker::person()),
+            ..Action::default()
+        };
+        assert_eq!(row(&sent)[1], "on its way");
+        let missed = row(&Action {
+            missed: Some("its session ended".to_owned()),
+            ..sent
+        });
+        assert_eq!(missed[1], "not received");
+        assert!(missed[3].ends_with("did not get it: its session ended"));
     }
 
     #[test]

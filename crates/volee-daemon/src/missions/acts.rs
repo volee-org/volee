@@ -183,7 +183,10 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), Stri
 fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a Action, String> {
     let its = |a: &&Action| a.agent.as_ref() == Some(&launch.id);
     let had: Vec<&Action> = mission.actions.iter().filter(its).collect();
+    // One that says it has it, before volee saw that.
+    let open = |a: &&&Action| a.state != Step::Done;
     let doing = had.iter().find(|a| a.state == Step::Doing);
+    let doing = doing.or_else(|| had.iter().find(open));
     let doing = doing.ok_or_else(|| {
         "nothing of yours is in progress: what you had is done already. volee gives you the next \
          action when there is one"
@@ -227,6 +230,8 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
     match action.state {
         Step::Doing => {}
         Step::Done => return Err(format!("action {id} is done already")),
+        // It went to its agent, which says so before volee saw it arrive.
+        Step::Next if action.agent.is_some() => {}
         Step::Next => return Err(format!("action {id} did not start: drop it instead")),
     }
     let result = words(&params.result, &here.by, "the result")?;
@@ -243,7 +248,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
             action.state = Step::Done;
             action.result = Some(result);
             (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
-            action.silent_at = None;
+            (action.silent_at, action.missed) = (None, None);
         }
         if !closed {
             for goal in &proposed {
@@ -447,6 +452,12 @@ fn start(
 ) -> Result<Did, String> {
     let id = action.id;
     match action.state {
+        Step::Next if action.on_its_way() => {
+            return Err(format!(
+                "action {id} started already: it is on its way to {}",
+                name_of_agent(here, action)
+            ));
+        }
         Step::Next => {}
         Step::Doing => return Err(format!("action {id} started already")),
         Step::Done => return Err(format!("action {id} is done already")),
@@ -473,6 +484,8 @@ fn start(
         name(record, id, named);
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
             action.started_by = Some(here.by.clone());
+            // One that was missed goes again, to whoever is free.
+            (action.agent, action.started_at, action.missed) = (None, None, None);
         }
     })?;
     Ok(said(here, &after, id, now, "started"))
@@ -568,11 +581,10 @@ fn release_first(here: &Here, mission: &LaunchRecord) -> Option<String> {
         .into_iter()
         .filter(|launch| launch.seat.as_ref().is_some_and(|seat| !seat.own))
         .find(|launch| {
-            let does = |a: &Action| a.state == Step::Doing && a.agent.as_ref() == Some(&launch.id);
             let rests = next::agent_of(here.snapshot, launch)
                 .is_none_or(|agent| next::rests(here.snapshot, agent));
             let seat = launch.seat.as_ref();
-            !mission.actions.iter().any(does)
+            !next::does_one(mission, launch)
                 && rests
                 && seat.is_some_and(|seat| crate::release::undelivered(&git, seat, false).is_ok())
         })
@@ -620,17 +632,39 @@ fn drop_one(here: &Here, mission: &LaunchRecord, action: &Action) -> Result<Did,
     } else {
         format!("action {id} is dropped: {}", action.goal)
     };
-    let its = |l: &&LaunchRecord| Some(&l.id) == action.agent.as_ref();
-    if action.state == Step::Doing
-        && let Some(launch) = here.launches.iter().find(its)
-    {
-        let _ = write!(
-            message,
-            ". {} was doing it and is not stopped: tell it",
-            launch.name
-        );
+    if let Some(launch) = &action.agent {
+        // What an agent is launched for is in its hands from the start.
+        let launched = here
+            .launches
+            .iter()
+            .any(|l| l.id == *launch && l.action == Some(id));
+        // The next action of that number is another one.
+        here.store.rewrite(launch, |record| {
+            record.action = record.action.filter(|of| *of != id);
+        })?;
+        let key = super::letter_key(&mission.id, action);
+        let untold = !launched && action.on_its_way() && here.store.take_letter_back(&key)?;
+        if !untold {
+            let _ = write!(
+                message,
+                ". {} {} and is not stopped: tell it",
+                name_of_agent(here, action),
+                if action.state == Step::Doing {
+                    "was doing it"
+                } else {
+                    "may have it"
+                }
+            );
+        }
     }
     Ok(Did::done(&name_of(mission), Some(id), message))
+}
+
+/// The name of the agent an action went to.
+fn name_of_agent(here: &Here, action: &Action) -> String {
+    let its = |l: &&LaunchRecord| Some(&l.id) == action.agent.as_ref();
+    let launch = here.launches.iter().find(its);
+    launch.map_or_else(|| "its agent".to_owned(), |l| l.name.clone())
 }
 
 fn name_of(mission: &LaunchRecord) -> String {

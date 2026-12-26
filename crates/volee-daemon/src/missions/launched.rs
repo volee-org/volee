@@ -109,7 +109,7 @@ pub(crate) fn joined<'a>(
         Some(id) => {
             let action = mission.actions.iter().find(|a| a.id == id);
             let action = action.ok_or_else(|| format!("the mission has no action {id}"))?;
-            if action.state != Step::Next {
+            if action.state != Step::Next || action.on_its_way() {
                 return Err(format!("the action {id} started already"));
             }
             Some(action)
