@@ -149,20 +149,12 @@ fn in_the_rail_it_is_a_line_under_its_mission() {
 }
 
 #[test]
-fn who_is_alive_or_has_its_lead_is_never_folded() {
+fn who_is_alive_or_never_had_a_mission_is_not_folded() {
     let alive = with(|s| {
         worker(s).alive = true;
         worker(s).state = Some(AgentState::Idle);
     });
     assert!(own(&alive) && !all(&alive).iter().any(|r| r.starts_with("CLOSED")));
-    let under = with(|s| worker(s).parent = Some("lead-shop".to_owned()));
-    assert!(!all(&under).iter().any(|r| r.starts_with("CLOSED")));
-    let lead = under.agent("lead-shop").unwrap();
-    assert!(
-        crate::tree::children(&under, lead)
-            .iter()
-            .any(|a| a.session_id == LEFT)
-    );
     // A session nobody launched, stopped too, has no mission to go under.
     let alone = with(|s| {
         worker(s).left_by = None;
@@ -283,6 +275,28 @@ fn a_stopped_worker_of_a_lead_that_is_gone_is_folded_under_its_name() {
         worker(s).state = Some(AgentState::Idle);
     });
     assert!(own(&alive) && !all(&alive).iter().any(|r| r.starts_with("CLOSED")));
+}
+
+/// Closing gives what it leaves to the lead that asked for the mission. That lead goes on with
+/// something else: the worker is under its mission, and not a card of the lead for ever.
+#[test]
+fn a_lead_at_work_does_not_hold_what_a_closed_mission_left() {
+    let mut app = with(|s| {
+        worker(s).parent = Some("lead-shop".to_owned());
+        // Its worktree is on a commit, with no branch.
+        (worker(s).branch, worker(s).changes) = (None, None);
+    });
+    assert!(app.agent("lead-shop").unwrap().alive);
+    assert_eq!(all(&app).last().unwrap(), "CLOSED+1");
+    let lead = app.agent("lead-shop").unwrap();
+    let under = crate::tree::children(&app, lead);
+    assert!(under.iter().all(|a| a.session_id != LEFT));
+    app.selected = Some("lead-shop".to_owned());
+    app.view = View::Tree;
+    assert!(!screen(&mut app, 190, 50).contains(LEFT));
+    app.selected = Some(LEFT.to_owned());
+    assert_eq!(crate::tree::roots(&app)[0].session_id, LEFT);
+    assert_eq!(all(&app)[all(&app).len() - 2..], ["CLOSED", LEFT]);
 }
 
 /// A lead that stopped is listed as long as somebody it asked for is: it

@@ -11,8 +11,8 @@ use serde_json::Value;
 
 use volee_proto::between::{AgentMessage, BetweenParams, Delivery, MAX_LIMIT};
 use volee_proto::film::{Actor, Film, FilmParams, MAX_MOMENTS, MAX_SAID, MAX_WORDS, Moment, What};
-use volee_proto::ui::{Place, Snapshot};
-use volee_store::{HookEvent, Store, StoreError};
+use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_store::{ClosedMission, HookEvent, Store, StoreError};
 
 use crate::between::{People, hidden};
 use crate::error::DaemonError;
@@ -78,6 +78,7 @@ fn play(
     hidden: &dyn Fn(&str) -> bool,
 ) -> Result<Film, StoreError> {
     let people = People::new(snapshot, &store.all_launches()?);
+    let missions = store.closed_missions(u32::MAX)?;
     let mut moments: Vec<Moment> = Vec::new();
     let mut told: BTreeMap<String, Told> = BTreeMap::new();
     store.each_event_since(since, |event| {
@@ -90,7 +91,10 @@ fn play(
             ..Told::default()
         });
         seen.last = at;
-        for what in read(&event) {
+        for mut what in read(&event) {
+            if what == What::Left && stays(&people, &missions, &session, at) {
+                what = What::Resting;
+            }
             match &what {
                 What::Launched { id, .. } => seen.launched.push(id.clone()),
                 What::Landed { id } => {
@@ -116,19 +120,34 @@ fn play(
         }
     })?;
     // Who was there before, and still is: it may have done nothing since.
-    for agent in snapshot.agents.iter().filter(|a| a.alive) {
+    let agents = snapshot.agents.iter();
+    for agent in agents.filter(|a| a.alive || has_a_place(a)) {
         told.entry(agent.session_id.clone()).or_default();
+    }
+    // And who slept in a mission that was closed since.
+    for session in people.launches.iter().filter_map(|l| l.session_id.as_ref()) {
+        if stays(&people, &missions, session, since) {
+            told.entry(session.clone()).or_default();
+        }
     }
     told.retain(|session, seen| {
         let known = people.listed(session).is_some() || people.launched(session).is_some();
         (known || seen.last - seen.first >= PASSING_MS) && !hidden(session)
     });
-    let missions = store.closed_missions(u32::MAX)?;
-    let closed: Vec<_> = missions.iter().filter(|m| m.closed_at >= since).collect();
     let mut actors = Vec::new();
     for session in told.keys() {
         let mut actor = actor(&people, session);
         actor.at_first = before(store, session, since)?;
+        let stays = stays(&people, &missions, session, since);
+        let silent = told.get(session).is_none_or(|t| t.last == 0);
+        match &actor.at_first {
+            Some(What::Left) => actor.at_first = stays.then_some(What::Resting),
+            // Its events are too old to be stored still.
+            None if silent && people.listed(session).is_some_and(|a| !a.alive) && stays => {
+                actor.at_first = Some(What::Resting);
+            }
+            _ => {}
+        }
         actors.push(actor);
     }
     actors.retain(|a| a.at_first.is_some() || told.get(&a.session_id).is_some_and(|t| t.last > 0));
@@ -136,7 +155,35 @@ fn play(
     blinks(&mut moments);
     moments.extend(said(messages, since));
     moments.extend(merged(store, &people, since)?);
-    for mission in closed {
+    moments.extend(closings(&missions, &actors, &told, since));
+    moments.retain(|m| {
+        let to = match &m.what {
+            What::Message { to, .. } => plays.contains_key(to.as_str()),
+            _ => true,
+        };
+        to && m.at <= until && plays.contains_key(m.session_id.as_str())
+    });
+    moments.sort_by_key(|m| m.at);
+    let mut film = Film {
+        since,
+        until,
+        actors,
+        moments,
+        days: 0,
+    };
+    cut(&mut film);
+    Ok(film)
+}
+
+/// The missions closed in the film, each told by one of its own.
+fn closings(
+    missions: &[ClosedMission],
+    actors: &[Actor],
+    told: &BTreeMap<String, Told>,
+    since: i64,
+) -> Vec<Moment> {
+    let mut moments = Vec::new();
+    for mission in missions.iter().filter(|m| m.closed_at >= since) {
         let of = |a: &&Actor| a.mission.as_ref() == Some(&mission.name);
         // A name can serve twice: only who was there before it was closed.
         let there = |a: &&Actor| {
@@ -156,23 +203,7 @@ fn play(
             },
         }));
     }
-    moments.retain(|m| {
-        let to = match &m.what {
-            What::Message { to, .. } => plays.contains_key(to.as_str()),
-            _ => true,
-        };
-        to && m.at <= until && plays.contains_key(m.session_id.as_str())
-    });
-    moments.sort_by_key(|m| m.at);
-    let mut film = Film {
-        since,
-        until,
-        actors,
-        moments,
-        days: 0,
-    };
-    cut(&mut film);
-    Ok(film)
+    moments
 }
 
 /// Keeps the newest moments, and starts the film there.
@@ -218,7 +249,25 @@ fn actor(people: &People<'_>, session: &str) -> Actor {
     }
 }
 
-/// What the session was doing at `since`; `None` when it was not there.
+/// A lead, or somebody of an open mission: listed whether its session runs or not.
+fn has_a_place(agent: &UiAgent) -> bool {
+    let of = matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some();
+    of && (agent.kept || agent.alive)
+}
+
+/// Whether a session that ends at `at` keeps its bird, asleep: the views still list it, or its
+/// mission was closed only later. One that was released is gone.
+fn stays(people: &People<'_>, missions: &[ClosedMission], session: &str, at: i64) -> bool {
+    if people.listed(session).is_some_and(has_a_place) {
+        return true;
+    }
+    people.launched(session).is_some_and(|launch| {
+        let of = |m: &&ClosedMission| Some(&m.name) == launch.mission.as_ref();
+        launch.done_at.is_none() && missions.iter().filter(of).any(|m| m.closed_at > at)
+    })
+}
+
+/// What the session was doing at `since`, or that it had ended; `None` when nothing is stored.
 fn before(store: &Store, session: &str, since: i64) -> Result<Option<What>, StoreError> {
     let mut found = None;
     let mut looked = 0;
@@ -236,7 +285,7 @@ fn before(store: &Store, session: &str, since: i64) -> Result<Option<What>, Stor
     if found.is_none() && looked > 0 {
         found = Some(What::Here);
     }
-    Ok(found.filter(|what| *what != What::Left))
+    Ok(found)
 }
 
 /// What a stored event says of its session.
@@ -399,7 +448,6 @@ fn excerpt(text: &str, most: usize) -> String {
 mod tests {
     use serde_json::json;
     use volee_proto::between::Party;
-    use volee_proto::ui::UiAgent;
     use volee_store::{NewHookEvent, NewJournalEntry};
 
     use super::*;
@@ -528,6 +576,74 @@ mod tests {
                 (5_000, What::Working)
             ]
         );
+    }
+
+    /// Claude Code stops a session that rests for some hours. Its lead and its mission are still
+    /// there: so is its bird, asleep, until the mission is closed.
+    #[test]
+    fn a_lead_and_an_open_mission_stay_when_their_sessions_end() {
+        let store = Store::open_in_memory().unwrap();
+        let ended = |id: &str, place, mission: Option<&str>| UiAgent {
+            place,
+            mission: mission.map(str::to_owned),
+            alive: false,
+            kept: true,
+            ..listed(id)
+        };
+        let machine = Snapshot {
+            agents: vec![
+                ended("lead", Place::Lead, None),
+                ended("chief", Place::Mission, Some("open")),
+                ended("old", Place::Mission, Some("older")),
+                ended("own", Place::Own, None),
+            ],
+            ..Snapshot::default()
+        };
+        let launch = |id: &str, done_at| {
+            let record = volee_proto::records::LaunchRecord {
+                id: id.to_owned(),
+                name: id.to_owned(),
+                kind: Place::Worker,
+                session_id: Some(id.to_owned()),
+                mission: Some("shipped".to_owned()),
+                done_at,
+                ..volee_proto::records::LaunchRecord::default()
+            };
+            let body = serde_json::to_string(&record).unwrap();
+            store.put_launch(id, &body, 1).unwrap();
+        };
+        launch("api", None);
+        launch("released", Some(150));
+        // The lead ended before the film, the others in it.
+        for (session, at) in [("lead", 40), ("chief", 150), ("own", 150), ("api", 150)] {
+            put(&store, session, at - 10, "Stop", &json!({}));
+            put(&store, session, at, "SessionEnd", &json!({}));
+        }
+        put(&store, "released", 140, "Stop", &json!({}));
+        put(&store, "released", 150, "SessionEnd", &json!({}));
+        let closed = ClosedMission {
+            name: "shipped".to_owned(),
+            summary: "Out.".to_owned(),
+            closed_at: 500,
+            objective: None,
+            closed_on: String::new(),
+        };
+        store.close_mission(&closed, &[], &[]).unwrap();
+        put(&store, "api", 600, "SessionEnd", &json!({}));
+        let film = play(&store, &machine, &[], 100, 1_000, &|_| false).unwrap();
+        let first = |id: &str| {
+            let actor = film.actors.iter().find(|a| a.session_id == id);
+            actor.map(|a| a.at_first.clone())
+        };
+        assert_eq!(first("lead"), Some(Some(What::Resting)));
+        // Nothing of it is stored any more.
+        assert_eq!(first("old"), Some(Some(What::Resting)));
+        assert_eq!(of(&film, "chief"), [(140, What::Resting)]);
+        for id in ["own", "released"] {
+            assert_eq!(of(&film, id), [(140, What::Resting), (150, What::Left)]);
+        }
+        let api: Vec<_> = of(&film, "api").into_iter().map(|(at, _)| at).collect();
+        assert_eq!(api, [140, 500, 600], "closed, then gone");
     }
 
     #[test]

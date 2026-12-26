@@ -1,11 +1,25 @@
 //! The nest: one twig per commit, a bowl that fills from the bottom up.
 
 use super::look::Size;
-use super::paint::{Fineness, Grid, WOOD, hash, round};
+use super::paint::{CLEAR, Fineness, Grid, WOOD, hash, round};
 
 /// How many twigs a nest can show: more commits do not change it.
 pub(crate) fn full(size: Size) -> i32 {
     if size.small() { 10 } else { 18 }
+}
+
+/// How high `brood`, an egg or a hatchling, is over the wood in this nest, at most `deep`: on the
+/// twigs there are under the middle of it, and on the wood when there is none.
+pub(crate) fn seat(nest: &Grid, brood: &Grid, deep: f64) -> f64 {
+    let painted = |g: &Grid, x: i32, y: i32| g.px[(y * g.w + x) as usize] != CLEAR;
+    let middle = nest.ax - nest.k..nest.ax + nest.k;
+    let top = (0..nest.ay).find(|y| middle.clone().any(|x| painted(nest, x, *y)));
+    let twigs = top.map_or(0, |y| nest.ay - y);
+    // A drawing may end over its anchor.
+    let mut rows = (0..brood.h).rev();
+    let low = rows.find(|y| (0..brood.w).any(|x| painted(brood, x, *y)));
+    let under = low.map_or(0, |y| (y + 1 - brood.ay).min(0));
+    (f64::from(twigs + under) / nest.kf()).min(deep)
 }
 
 /// A nest of `twigs`; `seed` gives each agent a nest of its own.

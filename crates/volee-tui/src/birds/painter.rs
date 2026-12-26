@@ -285,6 +285,16 @@ impl Painter {
         let fine = self.fine;
         let small = size.small();
         let now = scene.now;
+        let twigs = b.twigs.min(nest::full(size));
+        let key = (size, twigs, b.phase + 3);
+        if self.nests.len() > KEPT {
+            self.nests.clear();
+        }
+        let g = Rc::clone(
+            self.nests
+                .entry(key)
+                .or_insert_with(|| Rc::new(nest::draw(fine, size, twigs, key.2))),
+        );
         match b.brood(now) {
             Brood::Nothing => {}
             Brood::Hatched(age) => {
@@ -301,7 +311,7 @@ impl Painter {
                 } else {
                     4.
                 };
-                canvas.blit(chick, x, y - deep - f64::from(hop));
+                canvas.blit(chick, x, y - nest::seat(&g, chick, deep) - f64::from(hop));
                 if age < 9 {
                     // The other half of the shell jumps away.
                     let a = f64::from(age);
@@ -315,20 +325,13 @@ impl Painter {
                     .eggs
                     .entry((size, b.coat, cracked))
                     .or_insert_with(|| Rc::new(look::egg(fine, size, b.coat, cracked)));
-                canvas.blit(egg, x + f64::from(shake), y - if small { 2. } else { 4. });
-                glint(canvas, now + b.phase, x, y, small);
+                let deep = if small { 2. } else { 4. };
+                let up = nest::seat(&g, egg, deep);
+                canvas.blit(egg, x + f64::from(shake), y - up);
+                glint(canvas, now + b.phase, x, y + deep - up, small);
             }
         }
-        let twigs = b.twigs.min(nest::full(size));
-        let key = (size, twigs, b.phase + 3);
-        if self.nests.len() > KEPT {
-            self.nests.clear();
-        }
-        let g = self
-            .nests
-            .entry(key)
-            .or_insert_with(|| Rc::new(nest::draw(fine, size, twigs, key.2)));
-        canvas.blit(g, x, y);
+        canvas.blit(&g, x, y);
     }
 }
 
@@ -983,12 +986,54 @@ mod tests {
     use super::*;
     use crate::birds::demo::{STORY, crowd, line, long_names, small_flock, story};
     use crate::birds::flock::Flock;
+    use crate::birds::paint::CLEAR;
 
     fn rows(cells: &[Cell], cols: usize) -> Vec<String> {
         cells
             .chunks(cols)
             .map(|r| r.iter().map(|c| c.ch).collect())
             .collect()
+    }
+
+    /// What is in a nest touches the twigs or the wood, however few commits made it, and it is not
+    /// buried under them.
+    #[test]
+    fn an_egg_never_floats_over_its_nest() {
+        let painted = |g: &Grid, x: i32, y: i32| {
+            let (x, y) = (g.ax + x, g.ay + y);
+            let inside = (0..g.w).contains(&x) && (0..g.h).contains(&y);
+            inside && g.px[(y * g.w + x) as usize] != CLEAR
+        };
+        let check = |fine, size: Size, twigs, seed| {
+            let nest = nest::draw(fine, size, twigs, seed);
+            let deep = if size.small() { 2. } else { 4. };
+            for (what, brood) in [
+                ("egg", look::egg(fine, size, hue::BLUE, false)),
+                ("chick", hatch::draw(fine, size, hue::BLUE, 1)),
+            ] {
+                let up = (nest::seat(&nest, &brood, deep) * nest.kf()) as i32;
+                let wide = || -brood.ax..brood.w - brood.ax;
+                let row = |y: &i32| wide().any(|x| painted(&brood, x, *y));
+                let low = (-brood.ay..brood.h - brood.ay).rev().find(row);
+                let low = low.expect("a drawing");
+                // The row right under it, from the top of the wood.
+                let under = low + 1 - up;
+                let held = |x: i32| painted(&nest, x, under) || painted(&nest, x, under - 1);
+                assert!(
+                    under >= 0 || wide().any(|x| painted(&brood, x, low) && held(x)),
+                    "{what} {fine:?} {size:?}, {twigs} twigs, seed {seed}: {under}"
+                );
+            }
+        };
+        for fine in [Fineness::Half, Fineness::Octant] {
+            for size in [100, 90, 74, 68, 60, 40].map(Size) {
+                for twigs in 0..=nest::full(size) {
+                    for seed in 3..43 {
+                        check(fine, size, twigs, seed);
+                    }
+                }
+            }
+        }
     }
 
     /// A name can be read or it is not there: never a stump, never two that look the same.

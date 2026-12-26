@@ -1,8 +1,10 @@
 """A worker a closed mission left is listed under that mission, never on its own.
 
-The person launches a mission (haiku) with no lead; its one worker commits a file. Nobody merges it, and
-the mission is closed: its worktree stays, since nothing proves the work landed. The person
-looks for that worker: it is not under On their own, `closed (1)` counts its mission, the
+The person launches a lead and a mission (haiku), and puts the mission under the lead; its one
+worker commits a file. The sessions of the lead and of the coordinator are stopped, as Claude Code
+does after some hours of rest: both keep their bird. The lead is resumed, nobody merges the work,
+and the mission is closed while its lead lives: its worktree stays, since nothing proves the work landed. The person
+looks for that worker: it is not a card of the lead, nor under On their own, `closed (1)` counts its mission, the
 filter finds it, and it is a line under **Closed missions** in All. `space a c` on it opens
 the window of that mission. Then a release takes the work, moves its file, and is squashed
 into the default branch: the worker leaves the list, and its worktree stays. Proved by the
@@ -16,7 +18,7 @@ import time
 
 import journey as J
 import worktree_fixture as W
-from common import listed, rest_for_good
+from common import REST, listed, rest_for_good, state
 
 
 def section(ui, title, until):
@@ -59,11 +61,16 @@ def run(j):
 def _run(j, gh):
     sandbox, git = j.sandbox.path, j.sandbox.git
     mission, worker = j.prefix + "-m", j.prefix + "-mw"
+    lead = j.prefix + "-boss"
     branch = "mission/" + mission
     tree = os.path.join(sandbox, ".claude", "worktrees", mission)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
+    made = j.volee("launch", "lead", lead, "Reply ok, and do nothing else. When volee "
+                   "tells you something, reply ok: ask nothing, run nothing.", "--repo", sandbox,
+                   "--model", "haiku", "--effort", "low")
+    j.require("the person launches a lead", made.returncode == 0, made.stdout + made.stderr)
     objective = ('Never release a worker. Launch exactly one worker named {} in the repository {} with this task: '
                  'create the file trials/{}.txt containing ok, run git add trials/{}.txt and '
                  "git commit -m 'feat: add ok'. Nothing else.").format(worker, sandbox, worker, worker)
@@ -73,10 +80,10 @@ def _run(j, gh):
 
     def agents():
         found = listed(j)
-        return found if all(n in found for n in (mission, worker)) else None
+        return found if all(n in found for n in (mission, worker, lead)) else None
     found = j.wait(agents, 240, 2)
-    j.require("volee lists the coordinator and the worker", found, sorted(listed(j)))
-    for name in (mission, worker):
+    j.require("volee lists the lead, the coordinator and the worker", found, sorted(listed(j)))
+    for name in (mission, worker, lead):
         j.ids.append(found[name]["session_id"])
     j._write_allowed()
     j.require("the worker committed on its branch", j.wait(
@@ -84,6 +91,24 @@ def _run(j, gh):
         git("log", "--oneline", "-3", branch).stdout)
     rest_for_good(j, "the mission rests for good, its coordinator told of its worker",
                   [mission, worker], [worker])
+    linked = j.volee("link", found[mission]["session_id"], "mission", mission, "--lead", lead)
+    j.require("the mission goes under the lead", linked.returncode == 0, linked.stdout + linked.stderr)
+    # A report on the mission, if one comes, wakes the lead: it is waited for first.
+    boss = found[lead]["session_id"]
+
+    def told():
+        with open(os.path.join(j.state_dir, "child-reports.json"), encoding="utf-8") as file:
+            reports = [r for r in json.load(file)["reports"] if r["parent"] == boss]
+        return reports and all(r["state"] == "delivered" for r in reports)
+    j.wait(told, 60, 1)
+    # A small model may ask something then: its session is stopped all the same.
+    j.require("neither the lead nor the coordinator works", j.wait(
+        lambda: all(state(listed(j).get(n)) != "working" for n in (lead, mission)), 120, 2),
+        {n: state(a) for n, a in listed(j).items()})
+    asleep(j, ui, found, [lead, mission])
+    again = j.volee("resume", lead)
+    j.require("the lead is resumed", again.returncode == 0 and j.wait(
+        lambda: (listed(j).get(lead) or {}).get("alive", state(listed(j).get(lead)) in REST), 120, 2), again.stdout + again.stderr)
     done = j.volee("mission", "close", mission)
     j.require("the mission is closed", done.returncode == 0, done.stderr[:600])
     j.require("its worktree stays: nothing proves the work", os.path.isdir(tree), done.stdout[:900])
@@ -95,6 +120,17 @@ def _run(j, gh):
     alone = section(ui, "ON THEIR OWN", ["CLOSED MISSIONS"])
     j.check("nothing of the mission is on its own", mission not in alone and worker not in alone, alone)
     j.check("the rail counts its mission", ui.sees("closed (1)"), ui.screen())
+    j.check("the lead still lives", state(listed(j).get(lead)) in REST, listed(j).get(lead))
+    ui.keys("1")
+    for _ in range(6):
+        if ui.sees("TREE · " + lead, timeout=1):
+            break
+        ui.keys("Up")
+    j.require("the arrow chooses the lead", ui.sees("TREE · " + lead), ui.screen())
+    card = section(ui, "TREE · ", ["▸ lead"])
+    j.check("the Tree of the lead has no card of the worker", worker not in card, ui.screen())
+    ui.show("the Tree, after the close")
+    ui.keys("2")
     ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
@@ -123,6 +159,31 @@ def _run(j, gh):
             os.path.isdir(tree) and branch in j.sandbox.read_branches(), sorted(j.sandbox.read_branches()))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
+
+
+def asleep(j, ui, found, names):
+    """Stops the sessions of `names`: they are still in the birds."""
+    shorts = {s.get("sessionId"): s.get("id") for s in j.claude_sessions()}
+    for name in names:
+        stopped = j.run([os.path.join(j.workdir, "bin", "claude"), "stop", shorts[found[name]["session_id"]]])
+        j.require("`claude stop` stops " + name, stopped.returncode == 0, stopped.stderr[:300])
+    j.require("volee shows them ended", j.wait(
+        lambda: all(state(listed(j).get(n)) in ("stopped", "ended", "lost") for n in names), 120, 2),
+        {n: state(a) for n, a in listed(j).items()})
+    ui.keys("Escape", "b")
+    j.require("b opens the birds", ui.sees(" BIRDS ", timeout=10), ui.screen())
+    time.sleep(2)
+    for cols, rows in ((190, 50), (100, 30)):
+        j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
+        time.sleep(0.8)
+        ui.show("the birds, two sessions stopped, {}x{}".format(cols, rows))
+        # The last line names the chosen bird: only the names on the tree count.
+        tree = "\n".join(ui.screen().rstrip().split("\n")[:-1])
+        for name in names:
+            j.check("{} has a bird at {}x{}".format(name, cols, rows), name in tree, ui.screen())
+    j.tmux("resize-window", "-t", ui.window, "-x", "200", "-y", "50")
+    ui.keys("Escape")
+    j.require("esc gives the views back", ui.lacks(" BIRDS "), ui.screen())
 
 
 def release(j, gh, branch, worker):

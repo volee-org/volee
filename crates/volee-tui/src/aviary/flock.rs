@@ -86,15 +86,15 @@ fn branch_of(birds: &BTreeMap<&str, &Perched>, bird: &Perched) -> Branch {
 
 impl App {
     /// Whether the agent has a bird: it works, it waits for the person or its session is there.
-    /// One that ended keeps its place, with what it left to read, while its mission is open.
+    /// A lead and whoever is of an open mission keep theirs once their session ended, as in the
+    /// Tree: Claude Code stops one that rested for some hours.
     pub(crate) fn perches(&self, agent: &UiAgent) -> bool {
-        match self.own_status(agent) {
-            Status::Gone => false,
-            Status::Finished | Status::Merged if !agent.alive => {
-                agent.mission.is_some() && self.left_under(agent).is_none()
-            }
-            _ => true,
-        }
+        let over = match self.own_status(agent) {
+            Status::Gone => true,
+            Status::Finished | Status::Merged => !agent.alive,
+            _ => false,
+        };
+        !over || self.has_a_place(agent)
     }
 
     /// How many agents All (`2`) lists and the tree does not.
@@ -112,6 +112,8 @@ impl App {
             Status::Finished => State::Finished,
             Status::Merged => State::Published,
             Status::Working => State::Working,
+            // Its session ended, whatever was last said of it.
+            Status::Gone => State::Resting,
             // Nothing was said of it yet: it is not said to sleep.
             _ if agent.state.is_none() => State::Awake,
             _ => State::Resting,
