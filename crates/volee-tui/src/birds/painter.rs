@@ -458,8 +458,10 @@ const LEAST: usize = 12;
 /// A name that looks for its place.
 struct Tag<'a> {
     bird: Option<&'a Bird>,
-    /// Its whole name, then without what its mission already says.
-    names: [String; 2],
+    /// Its whole name, then without what its mission already says; for a mission, then shorter.
+    names: Vec<String>,
+    /// It says which mission this is: never cut, and the worker beside it leaves it its place.
+    sign: bool,
     mission: Option<usize>,
     ink: Ink,
     /// Where its middle would be, and what it cannot go over.
@@ -533,7 +535,8 @@ fn tags(scene: &Scene) -> Vec<Tag<'_>> {
         };
         tags.push(Tag {
             bird: Some(b),
-            names: [b.name.clone(), b.name.clone()],
+            names: vec![b.name.clone(), b.name.clone()],
+            sign: false,
             mission: None,
             ink: name_ink(b),
             x: x.clamp(from, to.max(from)),
@@ -542,6 +545,14 @@ fn tags(scene: &Scene) -> Vec<Tag<'_>> {
             row: y as i32 / 2,
         });
     }
+    let missions: Vec<&super::flock::Mission> = scene.missions().collect();
+    let sign = |tag: &mut Tag<'_>, mission: usize| {
+        let mut names = scene.signs[mission].clone();
+        if names.len() == 1 {
+            names.push(names[0].clone());
+        }
+        (tag.names, tag.sign, tag.mission) = (names, true, Some(mission));
+    };
     for b in &scene.birds {
         let (Some((x, _)), Some(spot)) = (b.home, b.spot) else {
             continue;
@@ -552,15 +563,20 @@ fn tags(scene: &Scene) -> Vec<Tag<'_>> {
         let mut tag = tag(plan, Some(b), &b.name, name_ink(b), x, bough);
         tag.names[1].clone_from(&b.short);
         tag.mission = b.mission;
+        if let (Rank::Coordinator, Some(mission)) = (b.rank, b.mission) {
+            sign(&mut tag, mission);
+        }
         tags.push(tag);
     }
     // A mission without its coordinator still has its name, where the bough is born.
-    for (mission, head) in scene.missions().zip(&plan.heads) {
+    for (n, (mission, head)) in missions.iter().zip(&plan.heads).enumerate() {
         if let (None, Some(spot)) = (&mission.coordinator, head) {
             let bough = &plan.boughs[spot.bough];
             let ink = super::flock::chief(mission.slot).1;
             let x = plan.at(*spot).0;
-            tags.push(tag(plan, None, &mission.name, ink, x, bough));
+            let mut tag = tag(plan, None, &mission.name, ink, x, bough);
+            sign(&mut tag, n);
+            tags.push(tag);
         }
     }
     tags
@@ -570,14 +586,15 @@ fn tags(scene: &Scene) -> Vec<Tag<'_>> {
 fn place<'a>(scene: &Scene, tags: &[Tag<'a>], form: impl Fn(&Tag<'a>) -> usize) -> Vec<Label<'a>> {
     let mut out: Vec<Label<'a>> = Vec::new();
     for t in tags {
-        let name = &t.names[form(t)];
+        let form = form(t);
+        let name = &t.names[form];
         let span = |l: &Label<'_>| (l.x - 1, l.x + l.text.width() as i32 + 1);
         let taken: Vec<(i32, i32)> = out.iter().filter(|l| l.row == t.row).map(span).collect();
         let (low, high) = (
             t.from.ceil() as i32,
             (t.to.floor() as i32).min(scene.plan.w),
         );
-        let fits = |text: &str| {
+        let fits = |text: &str, low: i32, high: i32, aside: i32| {
             let n = text.width() as i32;
             let x = round(t.x - f64::from(n) / 2.) as i32;
             // The name of a lead is on the trunk, wherever its bird stands.
@@ -587,20 +604,36 @@ fn place<'a>(scene: &Scene, tags: &[Tag<'a>], form: impl Fn(&Tag<'a>) -> usize) 
                 x
             };
             // A little aside is still under its bird.
-            [0, -1, 1, -2, 2, -3, 3]
-                .into_iter()
-                .map(|d| x + d)
-                .find(|&x| {
-                    x >= low && x + n <= high && taken.iter().all(|k| x >= k.1 || x + n <= k.0)
-                })
+            (0..=aside).flat_map(|d| [x - d, x + d]).find(|&x| {
+                x >= low && x + n <= high && taken.iter().all(|k| x >= k.1 || x + n <= k.0)
+            })
         };
         let limit = NAME.min((high - low).max(0) as usize);
-        let found = if name.width() <= limit {
-            fits(name).map(|x| (name.clone(), x))
+        let found = if t.sign {
+            // Over the first worker too, whose name then leaves; and shorter if it must be.
+            let step = scene.plan.step as i32;
+            let wide = if t.x < scene.plan.crown.0 {
+                (low - step, high)
+            } else {
+                (low, high + step)
+            };
+            let names = t.names[form..]
+                .iter()
+                .take(if form == 0 { 1 } else { usize::MAX });
+            names.filter(|name| name.width() <= NAME).find_map(|name| {
+                let near = fits(name, low, high, 6);
+                let over = || {
+                    let (low, high) = (wide.0.max(0), wide.1.min(scene.plan.w));
+                    fits(name, low, high, 12).filter(|_| form > 0)
+                };
+                near.or_else(over).map(|x| (name.clone(), x))
+            })
+        } else if name.width() <= limit {
+            fits(name, low, high, 3).map(|x| (name.clone(), x))
         } else {
             (LEAST..=limit).rev().find_map(|most| {
                 let text = ends(name, most);
-                fits(&text).map(|x| (text, x))
+                fits(&text, low, high, 3).map(|x| (text, x))
             })
         };
         // Two names cut into the same one would lie.
@@ -623,7 +656,7 @@ impl Label<'_> {
     fn is(&self, tag: &Tag<'_>) -> bool {
         match (self.bird, tag.bird) {
             (Some(a), Some(b)) => a.id == b.id,
-            (None, None) => self.row == tag.row && self.text == tag.names[0],
+            (None, None) => self.row == tag.row && tag.names.contains(&self.text),
             _ => false,
         }
     }
@@ -639,7 +672,8 @@ fn tag<'a>(
 ) -> Tag<'a> {
     let mut tag = Tag {
         bird,
-        names: [name.to_owned(), name.to_owned()],
+        names: vec![name.to_owned(), name.to_owned()],
+        sign: false,
         mission: None,
         ink,
         x,
@@ -986,6 +1020,42 @@ mod tests {
             let text = rows(&cells, usize::from(cols)).join("\n");
             for l in &labels {
                 assert!(text.contains(&l.text), "{} is hidden\n{text}", l.text);
+            }
+        }
+    }
+
+    /// The name of the coordinator says which mission this is: it goes before those of the workers.
+    #[test]
+    fn every_mission_is_named_and_none_is_cut() {
+        for (cols, rows_) in [(80, 24), (100, 30), (120, 40), (190, 50)] {
+            for mut flock in [
+                crowd(),
+                long_names(6),
+                long_names(3),
+                super::super::demo::missions(5),
+            ] {
+                for wordy in [false, true] {
+                    if wordy {
+                        flock.missions[0].name = "authentication-rework-0-24-2".to_owned();
+                    }
+                    let scene = Scene::new(cols, rows_, flock.clone()).expect("a tree");
+                    let labels = labels(&scene);
+                    let mut said: Vec<&str> = Vec::new();
+                    for (n, mission) in flock.missions.iter().enumerate() {
+                        let own = |l: &&Label<'_>| {
+                            l.bird.is_some_and(|b| {
+                                b.rank == Rank::Coordinator && b.mission == Some(n)
+                            })
+                        };
+                        let all: Vec<&str> = labels.iter().map(|l| &*l.text).collect();
+                        let own = labels.iter().find(own);
+                        let own =
+                            own.unwrap_or_else(|| panic!("{} at {cols}: {all:?}", mission.name));
+                        assert!(!own.text.contains('…'), "{}", own.text);
+                        assert!(!said.contains(&&*own.text), "{}", own.text);
+                        said.push(&own.text);
+                    }
+                }
             }
         }
     }

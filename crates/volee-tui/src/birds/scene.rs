@@ -9,6 +9,8 @@ use std::collections::VecDeque;
 use super::flock::{Flock, Member, Mission, State, chief, coat};
 use super::layout::{Group, Plan, Seat, Spot, plan};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
+use unicode_width::UnicodeWidthStr as _;
+
 use super::paint::{Ink, hash, hue, mix, round};
 use super::talk::{Speech, Talk};
 
@@ -166,6 +168,8 @@ pub struct Scene {
     talk: Talk,
     /// What the chosen bird says stays on screen.
     held: bool,
+    /// What each mission can be called.
+    pub(crate) signs: Vec<Vec<String>>,
     /// How many times everybody took a place.
     pub(crate) settled: u32,
     flock: Flock,
@@ -188,6 +192,7 @@ impl Scene {
             letters: VecDeque::new(),
             talk: Talk::default(),
             held: false,
+            signs: Vec::new(),
             settled: 0,
             flock,
             selected: None,
@@ -306,7 +311,8 @@ impl Scene {
             b.faces = if i % 2 == 0 { -1 } else { 1 };
             out.push(b);
         }
-        let stems = stems(&flock.missions);
+        let signs = signs(&flock.missions);
+        self.signs.clone_from(&signs);
         for (n, mission) in flock.missions.iter().enumerate() {
             let places = self.plan.groups[n].clone();
             let side = places.iter().flatten().next();
@@ -323,7 +329,7 @@ impl Scene {
             if let Some(c) = &mission.coordinator {
                 let mut b = seat(c, Rank::Coordinator, coat_of_chief, &self.plan);
                 b.name = clean(&mission.name);
-                b.short.clone_from(&stems[n]);
+                b.short.clone_from(signs[n].get(1).unwrap_or(&b.name));
                 b.scarf = Some(scarf);
                 out.push(b);
                 for (q, c) in mission.launched.iter().take(self.chicks).enumerate() {
@@ -1118,21 +1124,49 @@ impl Bird {
     }
 }
 
-/// `volee-0-24-2` is `volee`, as long as no other mission would be too.
-fn stems(missions: &[Mission]) -> Vec<String> {
+/// What each mission can be called, the whole name first, then shorter and shorter, never cut
+/// inside a word and never as another one could be: `volee-0-24-2` is `volee`, or `volee-24` beside
+/// `volee-0-25-2`.
+pub(super) fn signs(missions: &[Mission]) -> Vec<Vec<String>> {
     let names: Vec<String> = missions.iter().map(|m| clean(&m.name)).collect();
     let version = |c: char| c.is_ascii_digit() || matches!(c, '-' | '.');
-    let stem = |name: &str| name.trim_end_matches(version).to_owned();
-    let same = |a: &str| names.iter().filter(|b| stem(b) == a).count() > 1;
-    let short = |name: &String| {
-        let short = stem(name);
-        if short.is_empty() || same(&short) {
-            name.clone()
-        } else {
-            short
-        }
+    let split = |name: &str| {
+        let stem = name.trim_end_matches(version);
+        let numbers = name[stem.len()..].split(['-', '.']);
+        let numbers = numbers.filter(|n| !n.is_empty()).map(str::to_owned);
+        (stem.to_owned(), numbers.collect::<Vec<_>>())
     };
-    names.iter().map(short).collect()
+    let signs = names.iter().enumerate().map(|(n, name)| {
+        let (stem, numbers) = split(name);
+        let others = || names.iter().enumerate().filter(move |(o, _)| *o != n);
+        let mut out = vec![name.clone()];
+        let family: Vec<_> = others()
+            .map(|(_, other)| split(other))
+            .filter(|(other, _)| *other == stem)
+            .map(|(_, numbers)| numbers)
+            .collect();
+        if stem.is_empty() || family.iter().any(|f| f.len() != numbers.len()) {
+            return out;
+        }
+        let differs = |(i, own): &(usize, &String)| family.iter().any(|f| f[*i] != **own);
+        let own = numbers.iter().enumerate().filter(differs);
+        let short: Vec<&str> = std::iter::once(&*stem)
+            .chain(own.map(|(_, number)| &**number))
+            .collect();
+        let short = short.join("-");
+        out.push(short.clone());
+        // Then its first words, while they are those of no other mission.
+        let mut left = &*short;
+        while let Some((start, _)) = left.rsplit_once('-') {
+            left = start;
+            if left.width() < 3 || others().any(|(_, other)| other.starts_with(left)) {
+                break;
+            }
+            out.push(left.to_owned());
+        }
+        out
+    });
+    signs.collect()
 }
 
 /// `garde-0-24-2` in the mission `volee-0-24-2` is `garde`, as `refunds-api` in `refunds` is
@@ -1265,6 +1299,25 @@ mod tests {
         for _ in 0..ticks {
             s.tick();
         }
+    }
+
+    #[test]
+    fn a_mission_is_called_shorter_and_never_as_another() {
+        let of = |names: &[&str]| {
+            let named = |name: &&str| Mission {
+                name: (*name).to_owned(),
+                ..small_flock().missions[0].clone()
+            };
+            signs(&names.iter().map(named).collect::<Vec<_>>())
+        };
+        assert_eq!(of(&["volee-0-24-2"]), [["volee-0-24-2", "volee"]]);
+        let two = of(&["volee-0-24-2", "volee-0-25-2"]);
+        assert_eq!(two[1], ["volee-0-25-2", "volee-25"]);
+        // The whole name comes before its first words, which are never those of another mission.
+        assert_eq!(of(&["sign-in"]), [["sign-in", "sign-in", "sign"]]);
+        assert_eq!(of(&["sign-in", "sign-up"])[0], ["sign-in", "sign-in"]);
+        assert_eq!(of(&["v2", "v2.1"])[0], ["v2"]);
+        assert_eq!(of(&["2026-12"]), [["2026-12"]]);
     }
 
     #[test]

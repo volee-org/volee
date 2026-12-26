@@ -34,7 +34,8 @@ A session that ended with no mission has no bird: the tree is for who works, wai
 or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
 
 A name is there when it can be read. A long one loses what its mission already says
-(`login-tests` in the mission `login` is `tests`), and one with no room is left out:
+(`login-tests` in the mission `login` is `tests`), and one with no room is left out,
+a worker's before that of a mission:
 the bottom line has the whole name of the bird you choose, and who leads it.
 
 | What it does | What it means |

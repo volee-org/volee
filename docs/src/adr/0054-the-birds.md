@@ -56,7 +56,9 @@ the birds and that number are always all that All lists.
 
 **A text can be read or it is not there.** A name of at most 24 characters, never cut under 12,
 never two that look the same; without room it is left out, and the bottom line says it for the
-bird that is chosen.
+bird that is chosen. The name of a coordinator is that of its mission, so it goes before those of
+the workers: it loses its version (`volee`, or `volee-24` beside `volee-25`), then the worker beside
+it loses its name, then only its first words are left. It is never cut inside a word.
 
 **One bubble, that can be read.** A bubble over each bird had room for one cut line. There is one for
 the whole screen, over the birds, with who speaks to whom and three to five lines. It does not follow
@@ -120,6 +122,7 @@ film of 1.2 MB instead of 0.8 MB at most.
 - The messages between agents are read every few seconds while the screen is open
   ([ADR 0044](0044-the-messages-between-agents.md)), and not otherwise.
 - `animations = false` applies here: each fact makes a new still picture.
+- At 80x24 two leads are partly hidden by their first coordinators. Their names, beside them, are not.
 - A terminal that draws octants but is not on the list needs `x` once.
 
 ## Alternatives considered
