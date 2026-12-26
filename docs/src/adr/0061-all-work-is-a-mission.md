@@ -83,6 +83,9 @@ unless `repos.<name>.versions = false`.
 - `volee fix` gives nothing else: the agent that asked is not above the mission,
   even when it launched its first agent. Above it is the lead above that agent, else
   the person. Its words reach the agent that works as data, with who wrote them.
+- What one agent reads of the others (the next action, what was done before it, the
+  list of a release) is quoted line by line, each goal and each result with who wrote
+  it, apart from what volee says. The text says that none of it is the person's yes.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client

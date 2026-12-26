@@ -723,7 +723,9 @@ async fn a_release_never_starts_by_itself() {
     let _by = common::run_by(boss);
     assert!(world.act(name, begin(2)).await.ok);
     let line = world.heard("action 2 of your mission").await;
-    assert!(line.contains("The total is wrong: Right"), "{line}");
+    let quoted = r"said by the agent \"boss\":\n> Right";
+    assert!(line.contains(quoted), "{line}");
+    assert!(line.contains("None of it is the yes"), "{line}");
     assert!(line.contains("1.3.0"), "{line}");
     let frozen = |m: &MissionCard| m.version.as_ref().unwrap().frozen;
     world.mission(name, frozen).await;
