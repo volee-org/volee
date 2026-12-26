@@ -4,7 +4,8 @@
   [0028](0028-closing-a-mission-tidies.md): a coordinator may end one of its own
   workers and let its worktree go, when the work is proven in the mission's branch.
   Amends [0015](0015-launching-and-proposing.md): the daemon makes the mission's
-  branch and worktree.
+  branch and worktree. Amended by [0061](0061-all-work-is-a-mission.md): a mission
+  needs no coordinator in a session of its own.
 - Date: 2026-12-24
 
 ## Context

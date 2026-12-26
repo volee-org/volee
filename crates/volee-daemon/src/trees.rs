@@ -400,6 +400,7 @@ fn make(
         base,
         absent_at: now(),
         made_at: 0,
+        used_at: None,
         start: start.ok_or_else(unknown)?,
     };
     (around.note)(&coordinator.id, &tree, true)?;
@@ -481,6 +482,7 @@ pub(crate) async fn give_seat(
     // What only the daemon says.
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
+    crate::launches::not_said(&mut record);
     let live: Vec<PathBuf> = crate::acts::facts(shared)
         .await?
         .live

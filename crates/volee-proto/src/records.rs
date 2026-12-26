@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::methods::{Empty, Method};
 use crate::ui::Place;
+use crate::work::{Action, Version};
 
 /// The variable volee sets, to the id of its record, in the environment of
 /// every agent it launches. What the agent starts keeps it, even a script
@@ -67,6 +68,25 @@ pub struct LaunchRecord {
     /// (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// On the launch of a mission: nobody coordinates it in a session of its
+    /// own, whoever asked for it does (ADR 0061). Its `session_id` is then its
+    /// own id, which no session has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_session: bool,
+    /// On the launch of a mission: what it has to do, in order. The daemon only
+    /// writes it, as the next two.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Action>,
+    /// On the launch of a mission: the version it prepares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// On the launch of an agent: when it was first seen to have written code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrote_at: Option<i64>,
+    /// On the launch of an agent: the action of its mission it is started for.
+    /// Without one, its task is a new action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
 }
 
 /// The branch of a mission in one repository, and its worktree.
@@ -87,6 +107,9 @@ pub struct MissionTree {
     /// The commit it was made at: a branch still there was not worked on.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub start: String,
+    /// When it was first seen with a commit or a change (ADR 0061).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_at: Option<i64>,
 }
 
 /// Where a worker of a mission works.

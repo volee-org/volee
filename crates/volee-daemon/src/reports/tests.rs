@@ -182,6 +182,7 @@ fn nothing_is_reported_in_a_closed_mission_nor_to_a_session_on_its_own() {
         objective: None,
         closed_on: Some("2026-12-23".to_owned()),
         summary: None,
+        ..MissionCard::default()
     });
     assert_eq!(
         events(&tree, &no_stops(), &HashSet::new(), "volee", NOW),
@@ -590,6 +591,7 @@ fn a_mission_name_used_again_is_open() {
         objective: None,
         closed_on: closed.map(str::to_owned),
         summary: None,
+        ..MissionCard::default()
     };
     tree.missions = vec![named(None), named(Some("2026-12-01"))];
     let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);

@@ -4,7 +4,8 @@
   parent wake it), [0051](0051-writing-to-an-agent.md) (the person writes to an
   agent from volee) and [0037](0037-an-agent-opens-inside-volee.md) (a launch from the
   interface opens inside volee). For a mission with one branch, the daemon makes that
-  branch and its worktree ([0050](0050-one-branch-per-mission.md))
+  branch and its worktree ([0050](0050-one-branch-per-mission.md)). Every launch
+  in a repository opens a mission or joins one ([0061](0061-all-work-is-a-mission.md))
 - Date: 2026-12-14
 
 ## Context

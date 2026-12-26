@@ -65,6 +65,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0058](0058-work-nobody-proved.md) | What becomes of work nobody proved is said, not guessed |
 | [0059](0059-in-doubt-it-is-not-the-person.md) | In doubt, it is not the person |
 | [0060](0060-one-frame-for-every-window.md) | Every window has one frame, over a screen that fades |
+| [0061](0061-all-work-is-a-mission.md) | All work is a mission, and a mission is a list of actions |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

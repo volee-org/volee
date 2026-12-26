@@ -1,0 +1,508 @@
+//! What a mission has to do (ADR 0061): its actions, the version it prepares,
+//! and how an agent, the person or a lead changes them. All of it is written by
+//! the daemon only: what a client says of them in a record is not read.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::methods::Method;
+use crate::records::LaunchRecord;
+
+/// How long a goal may be, in characters: one line of a screen.
+pub const GOAL: usize = 120;
+
+/// One thing asked of a mission.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Action {
+    /// Its number in the mission, from 1. It never changes and is never given
+    /// again; the order is the one of the list.
+    pub id: u32,
+    /// What is wanted, in one line.
+    pub goal: String,
+    /// The whole words, when they are more than the goal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+    /// Asked, or proposed.
+    pub origin: Origin,
+    /// Who asked or proposed.
+    pub by: Asker,
+    /// When, in milliseconds since the Unix epoch, as every time here.
+    pub at: i64,
+    /// Where it is.
+    pub state: Step,
+    /// The launch of the agent that does it, or did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// The model it names: an agent of another one does not do it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The effort it names, the same way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// Who started it. What was asked starts by itself when the agent is free:
+    /// then it is who asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_by: Option<Asker>,
+    /// When.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<i64>,
+    /// Who said it is done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_by: Option<Asker>,
+    /// When.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_at: Option<i64>,
+    /// What came of it, in the words of who said it is done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+    /// When its agent, at rest without a word, was reminded: once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminded_at: Option<i64>,
+    /// Since when the agent rests again without having said that it is done:
+    /// "no result yet".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent_at: Option<i64>,
+    /// The release of the version the mission prepares: always the last one,
+    /// started only by the person or the lead above.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub release: bool,
+}
+
+/// Whether somebody asked for an action or an agent of the mission proposed it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Origin {
+    /// Asked: it starts when the agent is free.
+    #[default]
+    Asked,
+    /// Proposed: it starts only when somebody chooses it.
+    Proposed,
+}
+
+/// Where an action is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Step {
+    /// Not started.
+    #[default]
+    Next,
+    /// An agent does it.
+    Doing,
+    /// Somebody said it is done.
+    Done,
+}
+
+/// Who asked, started or ended an action.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asker {
+    /// The session of the agent; `None` for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// Its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl Asker {
+    /// The person.
+    #[must_use]
+    pub fn person() -> Self {
+        Self::default()
+    }
+
+    /// The agent of `session`, called `name`.
+    #[must_use]
+    pub fn agent(session: &str, name: &str) -> Self {
+        Self {
+            session: Some(session.to_owned()),
+            name: Some(name.to_owned()),
+        }
+    }
+
+    /// Whether it is the person.
+    #[must_use]
+    pub const fn is_person(&self) -> bool {
+        self.session.is_none()
+    }
+
+    /// In words: `you`, or the name of the agent.
+    #[must_use]
+    pub fn spoken(&self) -> String {
+        match (&self.name, &self.session) {
+            (Some(name), Some(_)) => name.clone(),
+            (None, Some(session)) => session.chars().take(8).collect(),
+            _ => "you".to_owned(),
+        }
+    }
+}
+
+/// The version a mission prepares. Its number may change until the release;
+/// the name and the branch of the mission do not follow it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Version {
+    /// The main checkout of the repository.
+    pub repo: PathBuf,
+    /// `0.25.1`, without the `v`.
+    pub number: String,
+    /// Whether the tags of the repository start with `v`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub v: bool,
+    /// The last test run volee saw in the mission: `passed`, `failed` or
+    /// `unknown`. `None`: it saw none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tests: Option<String>,
+    /// When its tag was seen on `origin`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tagged_at: Option<i64>,
+}
+
+impl Version {
+    /// The tag of the release.
+    #[must_use]
+    pub fn tag(&self) -> String {
+        format!("{}{}", if self.v { "v" } else { "" }, self.number)
+    }
+}
+
+/// Whether the list of the actions of a version is closed: its release started.
+#[must_use]
+pub fn frozen(actions: &[Action]) -> bool {
+    actions.iter().any(|a| a.release && a.state != Step::Next)
+}
+
+/// What a version still waits for before its release, one line each; empty when
+/// it is ready. What an agent proposed holds nothing back.
+#[must_use]
+pub fn waits_for(actions: &[Action], tests: Option<&str>) -> Vec<String> {
+    let count = |state: Step| {
+        let of = |a: &&Action| !a.release && a.state == state && a.origin == Origin::Asked;
+        actions.iter().filter(of).count()
+    };
+    // A proposed one that somebody started is work like the others.
+    let doing = actions
+        .iter()
+        .filter(|a| !a.release && a.state == Step::Doing)
+        .count();
+    let mut waits = Vec::new();
+    if doing > 0 {
+        waits.push(format!("{doing} in progress"));
+    }
+    if count(Step::Next) > 0 {
+        waits.push(format!("{} asked and not started", count(Step::Next)));
+    }
+    match tests {
+        Some("passed") => {}
+        None => waits.push("no test run seen".to_owned()),
+        Some("failed") => waits.push("the last tests failed".to_owned()),
+        Some(_) => waits.push("the last tests ran, their outcome is not known".to_owned()),
+    }
+    waits
+}
+
+/// The first line of `words` that says something, cut to a line of a screen.
+#[must_use]
+pub fn one_line(words: &str) -> String {
+    let line = words
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .find(|line| !line.is_empty())
+        .unwrap_or_default();
+    if line.chars().count() <= GOAL {
+        return line;
+    }
+    let mut cut: String = line.chars().take(GOAL - 1).collect();
+    if let Some(at) = cut.rfind(' ').filter(|at| *at > GOAL / 2) {
+        cut.truncate(at);
+    }
+    cut.push('…');
+    cut
+}
+
+/// The branch of a mission as an interface shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeCard {
+    /// The main checkout of the repository.
+    pub repo: PathBuf,
+    /// `mission/<name>`.
+    pub branch: String,
+    /// Its worktree.
+    pub folder: PathBuf,
+    /// Whether it has a commit or a change: before that, nobody has to be told
+    /// that there is a branch.
+    #[serde(default)]
+    pub shown: bool,
+}
+
+/// The version of a mission as an interface shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionCard {
+    /// The version, with its tests and its tag.
+    pub version: Version,
+    /// Its release started: the list is closed.
+    #[serde(default)]
+    pub frozen: bool,
+    /// What it waits for before its release; empty when it is ready.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits_for: Vec<String>,
+}
+
+impl VersionCard {
+    /// Whether its release may start: nothing asked waits, nothing is in
+    /// progress, and the last tests volee saw passed.
+    #[must_use]
+    pub fn ready(&self) -> bool {
+        self.waits_for.is_empty() && !self.frozen
+    }
+
+    /// Whether its tag is on `origin`: the mission can be closed.
+    #[must_use]
+    pub const fn released(&self) -> bool {
+        self.version.tagged_at.is_some()
+    }
+}
+
+/// An agent says that its action is done, and what could come next; or the
+/// person, or the lead above, says it of the action of another.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionDone;
+
+impl Method for MissionDone {
+    const NAME: &'static str = "mission.done";
+    type Params = DoneParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`MissionDone`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoneParams {
+    /// What came of it.
+    pub result: String,
+    /// What the caller proposes next, a goal each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub next: Vec<String>,
+    /// The action, when it is not the caller's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<ActionRef>,
+    /// The session of the agent that asks, as it says. The daemon also reads
+    /// the caller's process, and believes that first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// One action of one mission.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionRef {
+    /// The mission.
+    pub mission: String,
+    /// The number of the action.
+    pub id: u32,
+}
+
+/// Something wrong in a repository, for its next version: an action asked of the
+/// open mission of that version, or a mission opened for it. Any agent may ask;
+/// it gives it no other right there.
+#[derive(Debug, Clone, Copy)]
+pub struct MissionFix;
+
+impl Method for MissionFix {
+    const NAME: &'static str = "mission.fix";
+    type Params = FixParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`MissionFix`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixParams {
+    /// The repository.
+    pub repo: PathBuf,
+    /// How the person calls it.
+    pub repo_name: String,
+    /// What is wrong.
+    pub words: String,
+    /// The model the caller names, when it names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The effort it names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// The session of the agent that asks, as it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// Changes what a mission has to do: the person, the lead above it, or its
+/// coordinator (who does not start a release).
+#[derive(Debug, Clone, Copy)]
+pub struct MissionAct;
+
+impl Method for MissionAct {
+    const NAME: &'static str = "mission.act";
+    type Params = ActParams;
+    type Output = Answer;
+}
+
+/// Parameters of [`MissionAct`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActParams {
+    /// The mission.
+    pub mission: String,
+    /// What to do.
+    pub what: Change,
+    /// The session of the agent that asks, as it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// One change to what a mission has to do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Change {
+    /// Asks for one more action. It starts when the agent is free.
+    Ask {
+        /// What is wanted.
+        words: String,
+        /// The model named, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        /// The effort named, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort: Option<String>,
+        /// It cannot wait: a new agent does it beside the one at work.
+        #[serde(default)]
+        now: bool,
+    },
+    /// Starts one, asked or proposed, or the release.
+    Start {
+        /// Its number.
+        id: u32,
+        /// The model named for it now, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        /// The effort named for it now, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort: Option<String>,
+        /// It cannot wait for the agent at work.
+        #[serde(default)]
+        now: bool,
+    },
+    /// Takes one that is not done out of the list. The release goes back to
+    /// waiting, and the list opens again.
+    Drop {
+        /// Its number.
+        id: u32,
+    },
+    /// Puts one that did not start before another, or last.
+    Move {
+        /// Its number.
+        id: u32,
+        /// The one it goes before.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<u32>,
+    },
+    /// Changes the number of the version, or gives the mission one.
+    Version {
+        /// `0.26.0`.
+        number: String,
+    },
+}
+
+/// What came of [`MissionDone`], [`MissionFix`] or [`MissionAct`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answer {
+    /// Whether it was done.
+    pub ok: bool,
+    /// What happened, or why nothing did.
+    pub message: String,
+    /// The action it is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<ActionRef>,
+    /// Whether the mission was opened for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub opened: bool,
+    /// The agent the caller has to launch for it: the daemon starts none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch: Option<Box<NewAgent>>,
+}
+
+/// An agent an action needs, for the client to launch.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewAgent {
+    /// Its launch: name, mission, action, folder and task are set. The client
+    /// gives it an id and its options.
+    pub record: LaunchRecord,
+    /// The model the action names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The effort it names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// The session at rest, with everything delivered, to release first: the new
+    /// agent then works in the worktree of the mission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_first: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn action(id: u32, origin: Origin, state: Step) -> Action {
+        Action {
+            id,
+            origin,
+            state,
+            ..Action::default()
+        }
+    }
+
+    #[test]
+    fn a_version_is_ready_once_nothing_asked_waits_and_the_tests_passed() {
+        let mut actions = vec![
+            action(1, Origin::Asked, Step::Done),
+            action(2, Origin::Proposed, Step::Next),
+            Action {
+                release: true,
+                ..action(3, Origin::Proposed, Step::Next)
+            },
+        ];
+        assert_eq!(waits_for(&actions, Some("passed")), Vec::<String>::new());
+        assert_eq!(waits_for(&actions, None), ["no test run seen"]);
+        assert_eq!(
+            waits_for(&actions, Some("failed")),
+            ["the last tests failed"]
+        );
+        actions[1].state = Step::Doing;
+        actions.push(action(4, Origin::Asked, Step::Next));
+        assert_eq!(
+            waits_for(&actions, Some("passed")),
+            ["1 in progress", "1 asked and not started"]
+        );
+    }
+
+    #[test]
+    fn the_list_closes_when_the_release_starts() {
+        let mut release = Action {
+            release: true,
+            ..action(1, Origin::Proposed, Step::Next)
+        };
+        assert!(!frozen(std::slice::from_ref(&release)));
+        release.state = Step::Doing;
+        assert!(frozen(std::slice::from_ref(&release)));
+    }
+
+    #[test]
+    fn a_goal_is_the_first_line_that_says_something() {
+        assert_eq!(one_line("\n  Fix  the\tcart \nmore"), "Fix the cart");
+        let long = one_line(&"word ".repeat(60));
+        assert!(long.chars().count() <= GOAL && long.ends_with("word…"));
+        assert_eq!(one_line(&"é".repeat(300)).chars().count(), GOAL);
+        assert_eq!(one_line("  \n"), "");
+    }
+
+    #[test]
+    fn the_person_and_an_agent_are_named() {
+        assert_eq!(Asker::person().spoken(), "you");
+        assert_eq!(Asker::agent("0123456789", "boss").spoken(), "boss");
+    }
+}

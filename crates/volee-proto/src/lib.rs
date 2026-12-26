@@ -13,6 +13,7 @@
 //! - [`questions`]: what an agent asks the person with `ask_human`.
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
 //! - [`records`]: what volee remembers of the sessions it launched.
+//! - [`work`]: what a mission has to do, and the version it prepares.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
 
@@ -37,6 +38,7 @@ pub mod roles;
 pub mod rpc;
 pub mod trees;
 pub mod ui;
+pub mod work;
 
 pub use paths::command_name;
 

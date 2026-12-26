@@ -161,6 +161,22 @@ pub struct MissionCard {
     pub closed_on: Option<String>,
     /// The line left when it was closed.
     pub summary: Option<String>,
+    /// What it has to do, in order (ADR 0061). Empty for a mission opened before
+    /// missions had actions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<crate::work::Action>,
+    /// The version it prepares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<crate::work::VersionCard>,
+    /// Its branch in each repository.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trees: Vec<crate::work::TreeCard>,
+    /// The session of the lead that asked for it; `None` for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Whoever asked for it coordinates it: no agent was started for that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_session: bool,
 }
 
 /// Where an agent stands in the tree of work.
@@ -333,6 +349,17 @@ pub struct UiAgent {
     /// (ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<crate::prepare::Preparation>,
+    /// It wrote code since it was launched: it is a worker, and only an agent
+    /// before (ADR 0061).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrote: bool,
+    /// The number of the action of its mission it does now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
+    /// volee launched it before every launch was part of a mission, and it is in
+    /// none: volee never puts it in one by itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub before_missions: bool,
 }
 
 impl UiAgent {

@@ -1,0 +1,131 @@
+# 0061. All work is a mission, and a mission is a list of actions
+
+- Status: Accepted. Amends [0015](0015-launching-and-proposing.md) (every launch in
+  a repository opens a mission or joins one), [0025](0025-roles-and-the-space-menu.md)
+  (On their own holds only what the person started by hand),
+  [0050](0050-one-branch-per-mission.md) (a mission needs no coordinator in a session
+  of its own) and [0051](0051-writing-to-an-agent.md) (the next action reaches an
+  agent as a letter).
+- Date: 2026-12-26
+
+## Context
+
+volee had two objects for one thing. A worker was a task in one repository, with a
+branch of its own and a line On their own; a mission was the same with a
+coordinator in a session that did nothing but wait. What was asked of an agent was
+nowhere once its first task was done: the next request was a message, a fix request
+or a new agent, and nobody could say what was asked, by whom, and what came of it.
+Several agents that found something wrong in the same repository each launched a
+worker for it, and their branches met at the merge.
+
+## Decision
+
+1. **Every launch in a repository opens a mission or joins one**: a name, a goal in
+   one line, at most one branch per repository.
+2. **An action is one thing asked**: a goal in one line, who asked and when, an
+   agent, a state (`next`, `doing`, `done`) and a result. It was asked, by the
+   person, their lead or `volee fix`, or proposed by an agent of the mission.
+3. **An agent does one action at a time and says when it is done**, with
+   `volee done "<result>" [--next "<goal>"]...`. It is known by its process, as for
+   `volee deliver`. One that rests without a word, with no question pending and
+   nothing running behind it, is reminded once per action. Then the action stays
+   `doing`, said to have no result yet, and the person or the lead above may say
+   that it is done.
+4. **What was asked starts when the agent is free; what an agent proposed starts
+   only when the person or the lead above chooses it.** The record keeps who did.
+5. **The same agent goes on**, unless the action names another model or effort than
+   its own, or cannot wait. A choice volee made from the words of a request never
+   replaces an agent. The model never changes inside a session. A new agent gets the
+   previous result in its task, and the previous one, when it rests with everything
+   delivered, is released first, so that the new one works in the worktree of the
+   mission.
+6. **Whoever asked for the mission coordinates it**: the lead, or the person. A
+   coordinator is an agent started for that, with `volee launch mission`.
+7. **The agent works in the worktree of the mission from the start**, since a session
+   cannot be moved. The branch is shown once it has a commit or a change.
+8. **An agent is called a worker once it wrote code.**
+9. **On their own holds the sessions the person started by hand.** An agent launched
+   by an earlier volee with no mission is said to be so, and stays where it is.
+
+### A version is a mission
+
+This holds in a repository whose latest tag is a version (`v1.2.3` or `1.2.3`),
+unless `repos.<name>.versions = false`.
+
+- `volee fix <repository> "<what is wrong>"` asks for one more action in the open
+  mission of the next version, or opens it (`<repository>-0.25.1`) with one agent.
+  Two calls at once make one mission with two actions. Without version tags, it opens
+  a mission named after its subject.
+- The mission holds its version apart from its name: the number may change until the
+  release, the name and the branch do not.
+- **The release is the last action, there from the start.** It never starts by
+  itself: the person or the lead above starts it, and nobody else. That closes the
+  list, and a later `volee fix` opens the next version. Dropping it puts it back to
+  wait and opens the list again. Its task holds what was done, as the base of the
+  changelog.
+- **Ready** means that nothing asked waits, nothing is in progress, and the last
+  tests volee saw passed. Seeing no test is said, and is not a pass. What was
+  proposed holds nothing back.
+- Once the tag of the version is on `origin`, volee says that the mission can be
+  closed. It closes nothing itself ([0028](0028-closing-a-mission-tidies.md)).
+
+### Who may do what
+
+| | The person | The lead above | The coordinator | An agent of the mission | Any other agent |
+| --- | --- | --- | --- | --- | --- |
+| Ask for an action | yes | yes | yes | proposes, with its result | `volee fix` |
+| Start, drop, order, change the version | yes | yes | yes | no | no |
+| Start or drop the release | yes | yes | no | no | no |
+| Say that an action is done | yes | yes | its own | its own | no |
+
+- `volee fix` gives nothing else: the agent that asked is not above the mission,
+  even when it launched its first agent. Above it is the lead above that agent, else
+  the person. Its words reach the agent that works as data, with who wrote them.
+- Words that copy the signature of volee are refused, as in
+  [0051](0051-writing-to-an-agent.md).
+- The daemon alone writes actions, versions and what goes with them. What a client
+  says of them when it puts a record is not read.
+- The daemon still starts no agent. The next action goes to the agent there as a
+  letter: stored, handed once, proven. When it needs a new agent, the client that
+  chose it launches it; with no client there it waits, says so, and the report to the
+  lead names it.
+
+### Where it is kept
+
+The mission stays the launch record of kind mission, now with its actions in its
+body, and without a session when nobody coordinates it. The version of the database
+does not change. The `session_id` of such a record is its own id, which no session
+has: an earlier volee, which looks for the agent of a record by name when it has no
+session, does not take the agent of the same name for a coordinator.
+
+An earlier volee opens the database and shows these missions. It keeps their agents,
+branches and worktrees. It does not know their actions, and a record it writes again
+loses them: so does the record of a mission when it makes a branch in one more
+repository, or notes a session. What was in the list is still in the Journal.
+
+## Consequences
+
+- There is one way to start work and one place to read what was asked. A task in one
+  repository costs no more than before: one agent, one worktree.
+- A mission with one agent has no coordinator to wake for a report: its lead hears
+  the agent directly, and its finished work shows on that agent.
+- An agent must say when it is done. One that forgets costs one reminder, and never
+  more: a second one would be the start of a loop.
+- A launch that fails leaves its mission open with the action waiting, and says how
+  to start it again: nothing that was asked is lost with a terminal.
+- A dropped action leaves the list, and the Journal keeps it.
+
+## Alternatives considered
+
+- **A coordinator for every mission.** It costs a session that waits, for a task one
+  agent does alone.
+- **A table for actions.** Cleaner to query, but it changes the version of the
+  database, and an earlier volee refuses to open it. A mission has a few actions and
+  is always read whole.
+- **Let the daemon launch the agent an action needs.** It would work at night, but it
+  is what [0015](0015-launching-and-proposing.md) keeps for the person and their
+  leads.
+- **Start what an agent proposed.** Agents propose more than anybody wants, and
+  nobody would have asked for the work that follows.
+- **Remind until the agent answers.** Each reminder is a turn, and an agent that did
+  not understand the first one does not understand the third.

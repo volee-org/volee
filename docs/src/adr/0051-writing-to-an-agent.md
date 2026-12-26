@@ -3,7 +3,8 @@
 - Status: Accepted. Supersedes the parts of
   [0013](0013-merge-and-fix-requests.md) and
   [0015](0015-launching-and-proposing.md) that limit what volee sends to a fix
-  request, and to reports ([0030](0030-reports-to-the-parent.md)).
+  request, and to reports ([0030](0030-reports-to-the-parent.md)). Amended by
+  [0061](0061-all-work-is-a-mission.md): the next action of a mission is a letter too.
 - Date: 2026-12-24
 
 ## Context

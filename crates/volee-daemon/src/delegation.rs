@@ -442,6 +442,10 @@ pub(crate) fn may_put(
         trees: None,
         seat: None,
         done_at: None,
+        no_session: false,
+        actions: Vec::new(),
+        version: None,
+        wrote_at: None,
         ..l.clone()
     };
     if said(known) != said(launch) {

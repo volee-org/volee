@@ -77,6 +77,14 @@ pub(crate) fn never(store: &Store, id: &str, from: u32, now: i64) -> Result<bool
     Ok(store.put_closed_launch(id, &from.to_string(), now)? || store.closed_launch(id)?.is_some())
 }
 
+/// Takes off a launch what only the daemon says of a mission and of the work of
+/// its agents (ADR 0061).
+pub(crate) fn not_said(record: &mut LaunchRecord) {
+    record.no_session = false;
+    record.actions = Vec::new();
+    (record.version, record.wrote_at) = (None, None);
+}
+
 /// Writes what a client says of a launch, once: a resume runs its options where
 /// it says. On one already written, a client only adds the session that came,
 /// and whatever else it says, a field added later included, is not read. What
@@ -100,6 +108,7 @@ pub(crate) fn told(
         record.trees = record.trees.map(|_| Vec::new());
         (record.seat, record.done_at) = (None, None);
         (record.taken_by, record.left_by) = (None, None);
+        not_said(&mut record);
     }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)
@@ -108,6 +117,7 @@ pub(crate) fn told(
 #[cfg(test)]
 mod tests {
     use volee_proto::records::{MissionTree, Seat};
+    use volee_proto::work::{Action, Version};
 
     use super::*;
 
@@ -174,11 +184,17 @@ mod tests {
             seat: Some(Seat::default()),
             trees: Some(vec![MissionTree::default()]),
             done_at: Some(1),
+            no_session: true,
+            actions: vec![Action::default()],
+            version: Some(Version::default()),
+            wrote_at: Some(1),
             ..launch("w")
         };
         told(&store, made_up, None, 1).unwrap();
         let kept = &open(&store).unwrap()[0];
         assert_eq!((&kept.seat, kept.done_at), (&None, None));
         assert_eq!(kept.trees, Some(Vec::new()));
+        assert!(!kept.no_session && kept.actions.is_empty());
+        assert_eq!((&kept.version, kept.wrote_at), (&None, None));
     }
 }

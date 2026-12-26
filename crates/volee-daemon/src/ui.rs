@@ -1591,6 +1591,7 @@ impl Sources {
                 objective: mission.objective,
                 closed_on: Some(mission.closed_on),
                 summary: Some(mission.summary),
+                ..MissionCard::default()
             })
             .collect()
     }
