@@ -90,6 +90,30 @@ pub(super) struct Here<'a> {
     pub(super) now: i64,
 }
 
+/// Notes that the client which has the answer launches an agent for the action:
+/// nobody else does meanwhile.
+fn launches_one(store: &LaunchStore, did: &Did, now: i64) -> Result<(), String> {
+    let Some(of) = did
+        .answer
+        .action
+        .as_ref()
+        .filter(|_| did.answer.launch.is_some())
+    else {
+        return Ok(());
+    };
+    let launches = store.open()?;
+    let Some(mission) = record_of(&launches, &of.mission) else {
+        return Ok(());
+    };
+    store.rewrite(&mission.id, |record| {
+        let mut actions = record.actions.iter_mut();
+        if let Some(action) = actions.find(|a| a.id == of.id) {
+            action.started_at = Some(now);
+        }
+    })?;
+    Ok(())
+}
+
 /// Runs `work` on the launches as they are, alone, then says what it did in the
 /// Journal and to the interfaces.
 pub(super) async fn alone(
@@ -104,14 +128,18 @@ pub(super) async fn alone(
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
         let by = asker(&snapshot, &caller);
+        let now = crate::acts::now_ms();
         let did = work(&Here {
             snapshot: &snapshot,
             caller: &caller,
             launches: &launches,
             store: &store,
-            now: crate::acts::now_ms(),
+            now,
             by: by.clone(),
         });
+        if let Ok(did) = &did {
+            launches_one(&store, did, now)?;
+        }
         did.map(|did| (did, by))
     })
     .await?;
@@ -479,6 +507,12 @@ fn start(
             return Err(format!(
                 "action {id} started already: it is on its way to {}",
                 name_of_agent(here, action)
+            ));
+        }
+        Step::Next if next::is_launching(action, here.now) => {
+            return Err(format!(
+                "action {id} started already: a new agent is being launched for it. If none comes \
+                 in two minutes, start it again"
             ));
         }
         Step::Next => {}

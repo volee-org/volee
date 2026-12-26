@@ -33,7 +33,7 @@ use volee_proto::records::{
     CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
-use volee_proto::trees::MissionSeat;
+use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
@@ -905,9 +905,9 @@ async fn a_fix_gives_no_right_to_the_agent_that_asks() {
     assert!(world.seat(joins).await.unwrap_err().contains("refused"));
     let released = world
         .client
-        .call::<volee_proto::trees::MissionRelease>(volee_proto::trees::ReleaseParams {
+        .call::<MissionRelease>(ReleaseParams {
             session_id: "a".to_owned(),
-            ..volee_proto::trees::ReleaseParams::default()
+            ..ReleaseParams::default()
         })
         .await
         .unwrap();
@@ -2267,6 +2267,61 @@ async fn an_agent_that_did_not_stop_yet_keeps_its_folder() {
     assert_ne!(folder, given.seat.unwrap().folder);
 }
 
+/// It was released and its program is gone, while the list still shows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_next_agent_takes_the_folder_of_the_one_just_released() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    let released = ReleaseParams {
+        session_id: "cart".to_owned(),
+        step: ReleaseStep::Done,
+        ..ReleaseParams::default()
+    };
+    let released = world.client.call::<MissionRelease>(released).await.unwrap();
+    assert!(released.ok, "{released:?}");
+    let listed = |a: &UiAgent| a.session_id == "cart" && a.alive;
+    world.snapshot(|s| s.agents.iter().any(listed)).await;
+    let launch = world.act("cart", ask("More")).await.launch.unwrap();
+    let more = world.follow(*launch, "b", common::a_process()).await;
+    let seat = more.unwrap().seat.unwrap();
+    assert_eq!((seat.folder, seat.own), (given.seat.unwrap().folder, false));
+}
+
+/// Two keys, or two screens: one agent is launched for the action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_started_twice_launches_one_agent() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    assert!(world.act("cart", ask("More")).await.ok);
+    let begin = || Change::Start {
+        id: 2,
+        model: None,
+        effort: None,
+        now: true,
+        untested: false,
+    };
+    assert!(world.act("cart", begin()).await.launch.is_some());
+    let second = world.act("cart", begin()).await;
+    assert!(!second.ok && second.launch.is_none(), "{second:?}");
+    assert!(second.message.contains("is being launched"), "{second:?}");
+    // Its first agent is free meanwhile, and does not get it too.
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    // That launch died: another one starts it.
+    let bodies = world.store.open_launches().unwrap();
+    for body in bodies {
+        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+        for action in &mut record.actions {
+            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
+        }
+        let body = serde_json::to_string(&record).unwrap();
+        world.store.rewrite_launch(&record.id, &body).unwrap();
+    }
+    let again = world.act("cart", begin()).await;
+    assert!(again.ok, "{again:?}");
+}
+
 /// The client died before it launched the agent: the next one that asks launches
 /// it, once the first had its time, whoever it is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2283,7 +2338,7 @@ async fn a_fix_whose_first_launch_died_gives_the_next_one_a_launch() {
     for body in bodies {
         let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
         for action in &mut record.actions {
-            action.at -= 3 * 60_000;
+            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
         }
         let body = serde_json::to_string(&record).unwrap();
         assert!(world.store.rewrite_launch(&record.id, &body).unwrap());

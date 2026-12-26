@@ -997,8 +997,8 @@ pub(crate) async fn journal(
 pub(crate) struct Facts {
     /// The repositories: main checkouts, with the base the person set.
     pub(crate) repos: BTreeMap<PathBuf, Option<String>>,
-    /// Live sessions: their directory and name.
-    pub(crate) live: Vec<(PathBuf, String)>,
+    /// Live sessions: their directory, their name and their process.
+    pub(crate) live: Vec<(PathBuf, String, Option<u32>)>,
     /// Tips volee merged: they say into which base, not that it still has them.
     pub(crate) merged: BTreeSet<String>,
     /// Branches the launches made.
@@ -1036,6 +1036,7 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
                     .name
                     .clone()
                     .unwrap_or_else(|| agent.session_id.chars().take(8).collect()),
+                agent.pid,
             ));
         }
     }
@@ -1437,7 +1438,7 @@ pub(crate) fn agents_in(
     facts
         .live
         .iter()
-        .filter(|(dir, _)| {
+        .filter(|(dir, ..)| {
             inside_dir(dir, &worktree.path)
                 // A linked worktree may live inside the main checkout.
                 && !worktrees.iter().skip(1).any(|other| {
@@ -1446,7 +1447,7 @@ pub(crate) fn agents_in(
                         && inside_dir(dir, &other.path)
                 })
         })
-        .map(|(_, name)| name.clone())
+        .map(|(_, name, _)| name.clone())
         .collect()
 }
 

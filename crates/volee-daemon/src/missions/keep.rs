@@ -128,7 +128,8 @@ fn needs(
         }
     }
     let mut given = HashSet::new();
-    let waits = |a: &&Action| next::is_wanted(a) && a.agent.is_none();
+    let waits =
+        |a: &&Action| next::is_wanted(a) && a.agent.is_none() && !next::is_launching(a, now);
     for action in mission.actions.iter().filter(waits) {
         if !mission.no_session {
             // Who coordinates starts it.

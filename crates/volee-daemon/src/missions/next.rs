@@ -8,6 +8,7 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
+use super::closes::STARTS_MS;
 use crate::transcript::model_label;
 
 /// Who does an action.
@@ -43,6 +44,14 @@ pub(crate) fn agent_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Opt
 pub(crate) fn is_wanted(action: &Action) -> bool {
     action.state == Step::Next
         && (action.started_by.is_some() || action.origin == Origin::Asked && !action.release)
+}
+
+/// Whether a new agent is being launched for `action`, which it was not given
+/// yet. Whoever launches it has the time a launch takes: then it is taken for
+/// dead.
+pub(crate) fn is_launching(action: &Action, now: i64) -> bool {
+    let since = action.started_at.filter(|_| action.agent.is_none());
+    is_wanted(action) && since.is_some_and(|at| now - at < STARTS_MS)
 }
 
 /// The value of `--effort` in the options of a launch.

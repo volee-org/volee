@@ -560,6 +560,25 @@ fn take_up(git: &GitCli, tree: &MissionTree) -> Result<bool, volee_git::GitError
 
 const CLOSED: &str = "the mission was closed meanwhile";
 
+/// Whether an agent lives in `folder`. The list can be late: one that was just
+/// released is in it still, and its process is not.
+fn lives_in(
+    live: &[(PathBuf, String, Option<u32>)],
+    folder: &Path,
+    machine: volee_mux::programs::ReadMachine,
+) -> bool {
+    let mut there = live
+        .iter()
+        .filter(|(dir, ..)| crate::acts::same(dir, folder))
+        .peekable();
+    if there.peek().is_none() {
+        return false;
+    }
+    let Ok(running) = machine() else { return true };
+    let runs = |pid: u32| running.iter().any(|program| program.pid == pid);
+    there.any(|(.., pid)| pid.is_none_or(runs))
+}
+
 /// `mission.seat`.
 pub(crate) async fn give_seat(
     shared: &Arc<Shared>,
@@ -578,12 +597,7 @@ pub(crate) async fn give_seat(
     (record.trees, record.seat, record.done_at) = (None, None, None);
     (record.taken_by, record.left_by) = (None, None);
     crate::launches::not_said(&mut record);
-    let live: Vec<PathBuf> = crate::acts::facts(shared)
-        .await?
-        .live
-        .into_iter()
-        .map(|(dir, _)| dir)
-        .collect();
+    let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
     let (config, machine) = (shared.settings.clone(), shared.programs);
     let (given, made) = blocking(move || {
@@ -612,7 +626,7 @@ pub(crate) async fn give_seat(
                         let repos = config.current_repos();
                         volee_config::repo_at(&repos, repo)?.1.base.clone()
                     },
-                    lived_in: &|folder| live.iter().any(|dir| crate::acts::same(dir, folder)),
+                    lived_in: &|folder| lives_in(&live, folder, machine),
                     note: &|id, tree, there| {
                         let open = store.rewrite(id, |record| noted(record, tree, there))?;
                         open.then_some(()).ok_or_else(|| CLOSED.to_owned())

@@ -14,9 +14,8 @@ use volee_proto::work::{
 
 use super::acts::{Did, Here, alone, asked_with, keyed, name as named, new_agent, rewritten};
 use super::acts::{said, words};
-use super::closes::STARTS_MS;
 use super::launched::never_had_one;
-use super::next::{self, Who};
+use super::next;
 use super::{add, is_taken, may_lead, new, not_closing, number, record_of};
 use crate::delegation::{Caller, lead_above};
 use crate::error::DaemonError;
@@ -479,18 +478,11 @@ fn answered(
     did
 }
 
-/// The action a new agent is being launched for already. Whoever does that has
-/// the time a launch takes: then it is taken for dead.
+/// The action a new agent is being launched for already.
 fn waits_for_one(here: &Here, mission: &LaunchRecord) -> Option<u32> {
-    let mut waiting = mission.actions.iter().filter(|a| {
-        next::is_wanted(a)
-            && here.now - a.started_at.unwrap_or(a.at) < STARTS_MS
-            && matches!(
-                next::who(here.snapshot, mission, a, here.launches, false),
-                Who::New(_)
-            )
-    });
-    waiting.next().map(|a| a.id)
+    let mut actions = mission.actions.iter();
+    let found = actions.find(|a| next::is_launching(a, here.now));
+    found.map(|a| a.id)
 }
 
 fn opens(
