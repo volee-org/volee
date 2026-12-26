@@ -6,7 +6,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr as _;
 use volee_proto::ui::{MissionCard, Place, UiAgent};
-use volee_proto::work::{Action, Asker, Origin, Step};
+use volee_proto::work::{Action, Asker, Origin, Step, VersionCard};
 
 use super::facts::{is_node, title_of};
 use crate::act::draw::{honest, wrapped};
@@ -69,6 +69,13 @@ fn listed(card: &MissionCard) -> impl DoubleEndedIterator<Item = &Action> {
     card.actions.iter().filter(|a| !a.release)
 }
 
+/// That nobody knows whether the tests of a version pass, and why: said in the
+/// place of `ready`, and again before the yes.
+pub(crate) fn untested(version: &VersionCard) -> Option<String> {
+    let why = version.tests_unknown.as_ref()?;
+    Some(format!("tests not known: {why}"))
+}
+
 /// The release that was started and that no agent got: it can start again.
 fn missed_release(card: &MissionCard) -> Option<&Action> {
     release_of(card).filter(|a| a.state == Step::Next && a.missed.is_some())
@@ -83,14 +90,6 @@ pub(crate) fn release_of(card: &MissionCard) -> Option<&Action> {
 fn not_received(action: &Action) -> String {
     let why = action.missed.as_deref().unwrap_or_default();
     format!("not received: {why}")
-}
-
-/// Whether something asked is not done: the release does not start before.
-fn work_left(card: &MissionCard) -> bool {
-    listed(card).any(|a| {
-        a.state == Step::Doing
-            || a.state == Step::Next && (a.origin == Origin::Asked || a.started_by.is_some())
-    })
 }
 
 impl App {
@@ -235,8 +234,8 @@ impl App {
                 }
                 match closed.filter(|_| missed_release(card).is_none()) {
                     Some(why) => Err(why),
-                    // Tests that did not pass are said before the person confirms.
-                    None if work_left(card) => Err(format!(
+                    // Tests nobody saw run are said before the person confirms.
+                    None if !version.waits_for.is_empty() => Err(format!(
                         "Not released, not ready: {}.",
                         version.waits_for.join(", ")
                     )),
@@ -244,7 +243,7 @@ impl App {
                 }
             }
             Do::CloseReleased => {
-                if version.is_some_and(volee_proto::work::VersionCard::released) {
+                if version.is_some_and(VersionCard::released) {
                     return Ok(());
                 }
                 Err("Nothing here waits for a yes.".to_owned())
@@ -637,14 +636,22 @@ impl App {
             };
             return vec![row(said, bold(theme::PEACH))];
         }
-        if version.ready() {
+        if version.can_release() {
             let fixes = listed(card).filter(|a| a.state == Step::Done).count();
             let tests = version.version.tests_at.map_or_else(String::new, |at| {
                 format!(" · tests passed {} ago", age(self.now - at))
             });
             let s = if fixes == 1 { "" } else { "es" };
-            let ready = format!("{title} · ready · {fixes} fix{s}{tests}");
-            let mut rows = vec![row(ready, bold(theme::GREEN))];
+            let mut rows = Vec::new();
+            if let Some(said) = untested(version) {
+                let mut lines = Vec::new();
+                let said = format!("{title} · {said} · {fixes} fix{s}");
+                wrapped(&mut lines, &said, room, bold(theme::YELLOW));
+                rows.extend(lines.into_iter().map(|(text, style)| row(text, style)));
+            } else {
+                let ready = format!("{title} · ready · {fixes} fix{s}{tests}");
+                rows.push(row(ready, bold(theme::GREEN)));
+            }
             let then = "freezes this list; it asks you before it pushes";
             choice(&mut rows, "1", &format!("Release {number}"), then);
             choice(&mut rows, "n", "One more fix first...", "");
@@ -768,10 +775,10 @@ impl App {
             ("v change the number", Do::Number),
             ("w write to it", Do::Write),
         ];
-        // Said just above, once the version is ready.
+        // Said just above, once the version can be released.
         let ready = |card: &MissionCard| {
             let version = card.version.as_ref();
-            version.is_some_and(|v| v.ready() && !v.released())
+            version.is_some_and(|v| v.can_release() && !v.released())
         };
         let said = self.sheet().is_some_and(ready);
         let keys: Vec<(&str, Do)> = keys

@@ -602,7 +602,11 @@ commit and no change and nothing would be left behind; otherwise it goes through
 A mission that prepares a version shows it: `volee 0.25.1`. Its zoom says who asked for each fix,
 and what it still waits for: `not ready: 1 in progress, 1 asked and not started`. Once it is
 ready, `1` offers the release and `y` starts it: the list is closed then, a later fix goes to
-the next version, and the agent asks you before it pushes. `n` adds one more fix, `v` changes
+the next version, and the agent asks you before it pushes. `ready` is only for tests volee saw
+pass. When it saw no run since the last change, the zoom says `tests not known` and why, `1` still
+offers the release, and the window says it again before `y`. Tests that failed hold the release,
+as an action in progress or asked does. An action, or a release, that its agent did not get says
+`not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
 the number. When its tag is out, `y` opens the window that closes the mission. Nothing
 is released or closed by itself.
 

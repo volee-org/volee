@@ -374,7 +374,7 @@ impl App {
     /// What the yes to a release answers.
     pub(crate) fn release_about(&self, mission: &str) -> String {
         let version = self.card(mission).and_then(|card| card.version.as_ref());
-        let facts = version.map(|v| (&v.version.number, &v.waits_for, v.frozen));
+        let facts = version.map(|v| (&v.version.number, &v.waits_for, &v.tests_unknown, v.frozen));
         format!("{mission} {facts:?}")
     }
 
@@ -390,6 +390,8 @@ impl App {
                 }
                 let card = self.card(mission)?;
                 let id = super::sheet::release_of(card)?.id;
+                // What the window just said: a change of it holds the keys.
+                let untested = card.version.as_ref()?.tests_unknown.is_some();
                 self.act.busy = Some("starting the release…");
                 return Some(Effect::Call(Call::Act(Box::new(ActParams {
                     mission: mission.to_owned(),
@@ -398,7 +400,7 @@ impl App {
                         model: None,
                         effort: None,
                         now: false,
-                        untested: false,
+                        untested,
                     },
                     by: None,
                 }))));
@@ -727,6 +729,11 @@ pub(crate) fn draw_release(app: &App, buffer: &mut Buffer, area: Rect, mission: 
     if !version.waits_for.is_empty() {
         let said = format!("Not ready: {}.", version.waits_for.join(", "));
         wrapped(&mut lines, &said, width, fg(theme::YELLOW));
+    }
+    if let Some(said) = super::sheet::untested(version) {
+        let said = format!("{}{}.", said[..1].to_uppercase(), &said[1..]);
+        wrapped(&mut lines, &said, width, fg(theme::YELLOW));
+        blank(&mut lines);
     }
     let said = "This freezes the list: a later fix opens the next version. The agent prepares \
                 the release, and asks you before it pushes.";

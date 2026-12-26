@@ -243,6 +243,55 @@ fn an_action_its_agent_did_not_get_says_why_and_starts_again() {
 }
 
 #[test]
+fn tests_nobody_saw_are_said_instead_of_ready_and_again_before_the_yes() {
+    let mut app = zoomed("jumps");
+    let of = |app: &mut App, why: Option<&str>| {
+        version_with(app, false, |card| {
+            let version = card.version.as_mut().expect("a version");
+            version.tests_unknown = why.map(str::to_owned);
+        });
+    };
+    of(&mut app, Some("no run seen"));
+    look(&mut app, "version_untested");
+    let shown = screen(&mut app, 80, 24);
+    assert!(!shown.contains("ready"), "{shown}");
+    press(&mut app, "1");
+    look(&mut app, "version_untested_release");
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("Tests not known: no run seen."), "{shown}");
+    let yes = |app: &mut App| match key(app, KeyCode::Char('y')) {
+        Some(Effect::Call(Call::Act(asked))) => match asked.what {
+            Change::Start { untested, .. } => untested,
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    // The daemon is told that the person read it, and only then.
+    assert!(yes(&mut app.clone()));
+    let mut seen = zoomed("jumps");
+    of(&mut seen, None);
+    press(&mut seen, "1");
+    assert!(!yes(&mut seen));
+    // Tests that ran out of date while the window was open are read first.
+    press(&mut seen, "1");
+    seen.by_itself(|app| of(app, Some("no run seen since the last change")));
+    assert_eq!(key(&mut seen, KeyCode::Char('y')), None, "held");
+}
+
+#[test]
+fn tests_that_failed_hold_a_release() {
+    let mut app = zoomed("jumps");
+    version_with(&mut app, false, |card| {
+        let version = card.version.as_mut().expect("a version");
+        version.waits_for = vec!["tests failed".to_owned()];
+    });
+    press(&mut app, "1");
+    assert_eq!(app.act.mode, Mode::None);
+    let why = format!("{:?} {:?}", app.note, app.overlay);
+    assert!(why.contains("tests failed"), "{why}");
+}
+
+#[test]
 fn a_release_no_agent_got_starts_again() {
     let mut app = zoomed("jumps");
     version_with(&mut app, false, |card| {
