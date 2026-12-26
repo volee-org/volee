@@ -23,6 +23,8 @@ import threading
 import time
 import uuid
 
+import ours
+
 SANDBOX = "/usr/bin/sandbox-exec"
 LOG = "/usr/bin/log"
 # Says to a journey that it runs inside, and which file it may try to write to prove it.
@@ -134,8 +136,8 @@ def run(command, protected, allowed=(), say=print, env=None, **options):
 
     def stop(why):
         say("STOP: " + why, flush=True)
-        if child and child.poll() is None:
-            child.send_signal(signal.SIGTERM)
+        if child:
+            ours.send(child, signal.SIGTERM)
 
     def read():
         for line in log.stdout:
@@ -149,8 +151,8 @@ def run(command, protected, allowed=(), say=print, env=None, **options):
                 refused.append(what)
 
     def passed_on(number, _frame):
-        if child and child.poll() is None:
-            child.send_signal(number)
+        if child:
+            ours.send(child, number)
 
     before = {}
     # Only there can a signal be waited for: the self-test runs several at once.
@@ -185,7 +187,7 @@ def run(command, protected, allowed=(), say=print, env=None, **options):
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)
-        log.terminate()
+        ours.send(log, signal.SIGTERM)
         log.wait()
         for path in (profile, canary):
             if os.path.exists(path):

@@ -15,6 +15,7 @@ import uuid
 
 import common
 import journey as J
+import ours
 import livekit as K
 import nomux as N
 
@@ -146,7 +147,7 @@ class Herdr(Mux):
         try:
             self.server.wait(5)
         except subprocess.TimeoutExpired:
-            self.server.send_signal(signal.SIGTERM)
+            ours.send(self.server, signal.SIGTERM)
 
 
 class Tmux(Mux):

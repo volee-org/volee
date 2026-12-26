@@ -33,6 +33,7 @@ import traceback
 import uuid
 
 import fence
+import ours
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REAL_HOME = os.path.expanduser("~")
@@ -825,6 +826,7 @@ class Journey:
         self.tmux_name = "volee-journey-" + self.id
         self.tmux_started = False
         self.daemon_pid = None
+        self.daemon = None  # The same as `ours.known` gives it: what a signal may go to.
         self.sandbox = None
         self.hooks_json = None
         self.ids = []
@@ -1088,6 +1090,7 @@ class Journey:
         found = re.search(r"\(pid (\d+)\)", done.stdout)
         if found:
             self.daemon_pid = int(found.group(1))
+            self.daemon = ours.known(self.daemon_pid, self.workdir)
         return done
 
     def start_daemon(self):
@@ -1101,8 +1104,9 @@ class Journey:
             return True
         self.daemon_status()
         self.volee("daemon", "stop")
-        if self.daemon_pid and not self.wait(lambda: not alive(self.daemon_pid), 15):
-            os.kill(self.daemon_pid, signal.SIGKILL)
+        if self.daemon_pid and not self.wait(lambda: not (
+                ours.runs(self.daemon) if self.daemon else alive(self.daemon_pid)), 15):
+            ours.send(self.daemon, signal.SIGKILL)
             return False
         return True
 
@@ -1246,7 +1250,9 @@ class Journey:
     def cleanup(self):
         """Ends and removes everything the journey started, and nothing else."""
         sessions = self.claude_sessions(unfiltered=True)
-        pids = [session["pid"] for session in sessions if session.get("pid")]
+        # Only what is proven to be the run's: a session may have ended since it was listed.
+        left = [ours.known(session["pid"], self.workdir) for session in sessions if session.get("pid")]
+        left = [process for process in left if process]
         for session in sessions:
             if session.get("kind") == "background" and session.get("id"):
                 if session.get("pid"):
@@ -1263,11 +1269,11 @@ class Journey:
                     pass
         for session in self.rex_sessions:
             self.run(["rex", "kill", session], env=self.person)
-        if not self.wait(lambda: not any(alive(pid) for pid in pids), 15):
-            for pid in filter(alive, pids):
-                os.kill(pid, signal.SIGTERM)
+        if not self.wait(lambda: not any(map(ours.runs, left)), 15):
+            for process in filter(ours.runs, left):
+                ours.send(process, signal.SIGTERM)
         self.check("no session of the journey is left running",
-                   self.wait(lambda: not any(alive(pid) for pid in pids), 10) or not pids)
+                   self.wait(lambda: not any(map(ours.runs, left)), 10))
         # A session that ends runs its last hooks: the daemon stops after them.
         time.sleep(1)
         self.check("the journey's daemon stops", self.stop_daemon())
@@ -1343,7 +1349,9 @@ class Journey:
         gone = self.wait(lambda: not self.daemon_sockets() and not self.daemon_pids(), 20)
         if had and not gone:
             for pid in self.daemon_pids():  # Its own, by the key it holds: never another.
-                os.kill(pid, signal.SIGTERM)
+                process = ours.known(pid, lambda one: Guard.daemon_key_of(one) in self.daemon_keys())
+                if process:
+                    ours.send(process, signal.SIGTERM)
             by = "SIGTERM on the pids that hold its key (`claude daemon stop` did not do it)"
             gone = self.wait(lambda: not self.daemon_pids(), 10)
         self.daemon_stopped_by = by
@@ -1410,10 +1418,11 @@ def as_the_person():
         os.close(writes)
         os.waitpid(first, 0)
         with os.fdopen(reads) as said:
-            journey = int(said.readline())
+            # Told by our own child, of the child it waits for: it has not ended yet.
+            journey = ours.read(int(said.readline()))
 
             def passed_on(number, _frame):
-                os.kill(journey, number)
+                ours.send(journey, number)
             for number in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(number, passed_on)
             sys.exit(int(said.readline() or 1))

@@ -33,6 +33,7 @@ import time
 
 import common as C
 import journey as J
+import ours
 
 # How long a script may live at most, whatever happens to the journey.
 DEADLINE = 900
@@ -50,11 +51,12 @@ class Release:
         shutil.copy("/bin/sleep", self.sleeper)
 
     def script(self, name, program=None):
-        """Writes `<name>.sh`, which runs `program` until `go(name)`, then stops it."""
+        """Writes `<name>.sh`, which runs `program` until `go(name)`, then stops it: by its job,
+        which is nothing once it ended, and never by its number."""
         path = os.path.join(self.path, name + ".sh")
         with open(path, "w", encoding="utf-8") as out:
             out.write("{3} {2} &\nwhile [ ! -f {0}.go ] && kill -0 {1} 2>/dev/null "
-                      "&& [ $SECONDS -lt {2} ]; do sleep 0.5; done\nkill $!\n".format(
+                      "&& [ $SECONDS -lt {2} ]; do sleep 0.5; done\nkill %1\n".format(
                           os.path.join(self.path, name), os.getpid(), DEADLINE,
                           program or self.sleeper))
         return path
@@ -92,10 +94,9 @@ class Release:
         while self.rows() and time.time() < end:
             time.sleep(0.3)
         for pid, _ in self.rows():
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            left = ours.known(pid, self.path)
+            if left:
+                ours.send(left, signal.SIGKILL)
         time.sleep(0.3)
         return self.rows()
 

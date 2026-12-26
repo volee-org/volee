@@ -21,6 +21,7 @@ import sqlite3
 import subprocess
 
 import journey as J
+import ours
 from common import listed, state
 
 
@@ -49,7 +50,7 @@ def cut(j, sessions):
     """Tells them to quit at once, as a shutdown does. Only processes of this run."""
     pids = [row["pid"] for session in sessions for row in running(j, session)]
     for pid in pids:
-        os.kill(pid, signal.SIGTERM)
+        ours.send(ours.known(pid, j.workdir), signal.SIGTERM)
     return pids
 
 

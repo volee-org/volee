@@ -58,6 +58,25 @@ A journey never touches yours. Its `config.lua` sends what is copied to `copied`
 addresses opened to `opened`, two files of the run, and the fence refuses the system's
 clipboard to everything a journey starts, a multiplexer included.
 
+## Stopping a program
+
+A journey never stops a program that is not its own. The number of a process proves nothing:
+once a program ends the system gives its number to another, which may be the person's. So every
+signal goes through [`ours.py`](ours.py), for one process as for a group:
+
+- `ours.known(pid, j.workdir)` keeps the number, the program and when it started, and only for a
+  process proven to come from the run (the folder of the run in its command line or its
+  environment). Call it as soon as the number is known, not when the time comes to stop it.
+- `ours.send(process, signal)` reads the three again right before, and `ours.send_group` those of
+  the process that leads the group. When one differs, nothing is sent and the journey says so.
+- A `subprocess.Popen` is given as it is: the number of a child is kept until its parent reads
+  how it ended.
+- In a shell script, `kill %1` and not `kill $!`: a job that ended is nobody, its number may be
+  somebody.
+
+The same holds for a script written for one trial. `harness_selftest.py` tries it with a number
+that was used again, and fails when a journey sends a signal in any other way.
+
 ## What each covers
 
 | Journey | Sandbox | Agents | What a person does |

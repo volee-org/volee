@@ -8,6 +8,7 @@ import fcntl
 import json
 import os
 import pty
+import signal
 import stat
 import struct
 import subprocess
@@ -16,6 +17,7 @@ import time
 import uuid
 
 import journey as J
+import ours
 
 # Keys the harness does not name. A single character, or a name tmux or Rex knows as it
 # is, needs no entry.
@@ -194,7 +196,7 @@ class Client:
         self.journey.tmux("select-window", "-t", pane.window)
 
     def close(self):
-        self.process.kill()
+        ours.send(self.process, signal.SIGKILL)
         self.process.wait()
         os.close(self.master)
 

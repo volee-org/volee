@@ -12,10 +12,12 @@ stays. `gh` was asked once for the whole list. No model is asked anything.
 """
 import os
 import re
+import signal
 import subprocess
 import time
 
 import journey as J
+import ours
 import worktree_fixture as W
 
 SLOW = 8
@@ -119,7 +121,7 @@ def run(j):
     try:
         refuse(j, ui, "w05-merged", trees["w05-merged"], "sleep (pid {}) runs in it".format(shell.pid))
     finally:
-        shell.kill()
+        ours.send(shell, signal.SIGKILL)
         shell.wait()
 
     # ---- and what is proven goes -------------------------------------------------------------

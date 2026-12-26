@@ -96,7 +96,7 @@ def older(j, mission, agent):
 
     def on(binary):
         j.require("the daemon stops", j.stop_daemon())
-        j.daemon_pid = None
+        j.daemon_pid = j.daemon = None
         j.binary = j.guard.own = binary
         j._write_wrapper()
         return j.start_daemon()

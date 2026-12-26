@@ -10,10 +10,12 @@ With `disk.warn_below` above what is free, the top line says it. No agent is sta
 """
 import os
 import shutil
+import signal
 import subprocess
 import time
 
 import journey as J
+import ours
 
 
 def run(j):
@@ -97,7 +99,7 @@ def run(j):
         j.check("what no tool makes again stays", all(
             holds(name, "notes") for name in ("free", "linked", "busy")))
     finally:
-        program.terminate()
+        ours.send(program, signal.SIGTERM)
         program.wait()
     ui.keys("Escape", "4")
     j.check("the journal has it", ui.sees("Removed target of free"), ui.screen())

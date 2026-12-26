@@ -11,9 +11,11 @@ Proved by process ids, `claude agents`, git and the transcript.
 """
 import os
 import re
+import signal
 import time
 
 import journey as J
+import ours
 
 IDLE = "Reply with exactly one word: ok. Do not use any tool."
 BUSY = ("Use the Bash tool to run exactly this command: i=0; while [ $i -lt 300 ]; do sleep 1; "
@@ -118,7 +120,7 @@ def run(j):
     j.require("b is selected", select(b))
     named = end_dialog(b)
     j.require("the window names b's process", named == pid_b, (named, pid_b))
-    os.kill(pid_b, 15)
+    j.require("and is ended from outside", ours.send(ours.known(pid_b, j.workdir), signal.SIGTERM))
     j.require("b's process ends", j.wait(lambda: not alive(pid_b), 20))
     hooks = j.hook_settings()
     j.window(["claude", "--resume", b.session_id, "--model", j.model, "--name", b.name,
