@@ -84,9 +84,20 @@ the last 98 pull requests of this repository, 152 were held before and 118 are
 now. Keeping every conflict would have left 100. Most of the 34 have a commit
 whose only line in these files was written again, as a version number is.
 
-What can still go wrong: up to 10 % of the lines a commit wrote in these files
-may have been taken back in the pull request. The account gives the command that
-makes the branch again at its commit.
+What can still go wrong, when the pull request took back only a part of a work.
+The account gives the command that makes the branch again at its commit.
+
+- In the files in conflict, up to 10 % of the lines a commit wrote, counted over
+  these files together: 5 lines undone in one hide beside 60 left in another.
+- With no conflict nothing is counted: one commit of two, at two places of a file,
+  that a plain `git revert` undid leaves the file different, so the branch goes.
+- What is no line that says something is not seen beside lines that are left: lines
+  the commit removed and that were put back, an image it replaced, a commit made
+  mostly of braces, blanks and lines the file already had.
+
+Counting each commit in each file, with or without a conflict, would close the first
+two. Tried on the same 179 works, it keeps 12 more (46 instead of 34), so it is
+left for a later version.
 
 An agent often moves to a branch of its own. That branch stays, volee did not
 create it; the one its launch made is judged on its own and can go.

@@ -2306,6 +2306,15 @@ mod delivery_tests {
         let mut other = pull.clone();
         other.state = PrState::Closed;
         kept(with(&other), "no merged pull request holds it");
+        // Stacked on it, the pull request wrote its only line again.
+        git(&root, &["switch", "-q", "-c", "rewritten", "worktree-api"]);
+        let mut other = pull.clone();
+        other.head = commit(&root, "another line\n");
+        git(&root, &["switch", "-q", "main"]);
+        let written_over = with(&other);
+        assert!(written_over.branches.is_empty(), "{written_over:?}");
+        let why = written_over.kept_because.unwrap();
+        assert!(why.contains("a.txt was changed again there since"), "{why}");
         // Merged into another base.
         let mut other = pull.clone();
         other.base = "next".to_owned();
