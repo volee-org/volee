@@ -44,15 +44,37 @@ The first of these that holds says who calls:
 
 - **Unknown is refused** all that is the person's or a lead's, and told which of
   these it was, and what to do.
-- **An unknown caller still launches**, since an agent just started may: not a
-  lead, which has rights of its own. It takes back only a launch asked for by a
-  session volee does not list.
-- **Whoever launches names the session that came,** by its name and where it was
-  launched, never one that was there already.
+- **An unknown caller still launches** a worker or a mission, since an agent just
+  started may, and so does an agent with no role. A lead has rights of its own:
+  only the person or a lead launches one, as [0015](0015-launching-and-proposing.md)
+  says. An unknown caller takes back only a launch asked for by a session volee
+  does not list.
+- **A launch is written once.** A resume runs what it says. Then the daemon reads
+  one thing from a client, the session that came, and only when it has none: a
+  field added later is protected without a line of code. Below, who writes what.
+- **Whoever launches names the session that came,** never one that was there
+  already, nor that of another launch. A worker whose worktree was prepared is
+  started by a program with nothing above it: an unknown caller may name its
+  session.
+- **One reading of the programs at a time.** Who comes meanwhile waits for the
+  next one, which serves all of them. Many `ps` at once starved each other: of 30
+  calls together, 30 were refused. A reading begun before a call never serves it.
 - **Two calls had no check and have it now:** the risk of a work, since a rule may
   merge what is of low risk by itself, and the projects volee ignores.
 - **Roles are read as they are recorded now,** also where a message is carried, a
   fix request sent and an end announced.
+
+What a launch holds, and what a resume does with it:
+
+| Field | Used by a resume | Written |
+| --- | --- | --- |
+| directory, options (model, effort, permission mode, file of instructions), name, role, mission | runs them | by who launches, once |
+| task, objective, who asked, the branch it makes | not run | by who launches, once |
+| session | the conversation taken up | with the launch when volee chose it, else once, by who launched it or by the person |
+| place, branches of the mission, ended on purpose, who has the work now, the mission that left it | the directory, and whether it is proposed | by the daemon only |
+
+The variables are those of whoever resumes, never of the record, and the settings
+are volee's own file of the moment.
 
 ## Consequences
 
@@ -72,12 +94,24 @@ The first of these that holds says who calls:
   and so does `volee tell` when it read it on its standard input.
 - Claude Code was tried for real, another AI only by a stand-in with its name. One
   volee does not know by name, that gives its commands a terminal, is taken for
-  the person until volee lists it.
+  the person until volee lists it. So is what one volee knows left behind, with
+  nothing above it any more, when it kept the terminal that AI had given it.
+- An AI started by an agent, under it and not listed, passes for that agent: the
+  nearest one volee lists.
+- What a resume reads outside the database is as open as the database itself, to
+  any program of the same user: the file of instructions the options name, the
+  settings of the launch, the launch that waits for its worktree, `roles.json`,
+  `config.lua`. Refusing on the socket does not protect them.
+- Three calls still do not ask who calls: a question asked under a joined name
+  (`ask_human`), which another agent can take, stopping the daemon, and giving a
+  decision more time.
 - A person who works in a pane whose server was started by an agent, and which
-  kept its session in the environment, is refused by the commands that name it:
-  `env -u CLAUDE_CODE_SESSION_ID` runs them. The interface is not concerned.
-- Telling who calls takes three `ps` instead of one: about a tenth of a second
-  more on a busy Mac, for the acts that need it only. Lists and hooks do not.
+  kept its session in the environment, is refused by the commands that name it.
+  The refusal gives the command to type, with `env -u CLAUDE_CODE_SESSION_ID`
+  before it. The interface names no session, so it is not concerned.
+- Telling who calls takes three `ps` instead of one, two of them at the same time:
+  0.2 to 0.4 s on a busy Mac, for the acts that need it only. Lists and hooks do
+  not.
 - The journeys act for the person: each takes a terminal of its own, with none of
   the ancestors of whoever runs it.
 

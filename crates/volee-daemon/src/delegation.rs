@@ -99,6 +99,9 @@ pub(crate) enum Doubt {
     /// It says it is a lead, and no process of that lead runs it. The id of a
     /// session is no secret.
     Unproven,
+    /// It has a terminal and no agent above, and names a session that is not
+    /// there: a terminal that an agent once opened keeps that name.
+    Inherited,
 }
 
 impl std::fmt::Display for Doubt {
@@ -116,6 +119,11 @@ impl std::fmt::Display for Doubt {
             Self::Unproven => {
                 "this says it is a lead, and that lead's session does not run it. The lead runs \
                  the command itself, and does not detach it"
+            }
+            Self::Inherited => {
+                "its environment names an agent (CLAUDE_CODE_SESSION_ID) that does not run it. A \
+                 terminal opened by an agent keeps that name: the person runs the command with \
+                 `env -u CLAUDE_CODE_SESSION_ID` before it"
             }
         })
     }
@@ -135,6 +143,7 @@ pub(crate) fn caller(snapshot: &Snapshot, line: Option<&Line>, says: Option<&str
         return Caller::Agent(agent.session_id.clone());
     }
     let unlisted = line.is_some_and(|line| line.agent);
+    let own_terminal = line.is_some_and(|line| line.terminal && !line.agent);
     if let Some(id) = says {
         let known = snapshot.agents.iter().find(|a| a.session_id == id);
         return match known {
@@ -146,9 +155,10 @@ pub(crate) fn caller(snapshot: &Snapshot, line: Option<&Line>, says: Option<&str
             {
                 Caller::Unknown(Doubt::Unlisted)
             }
+            Some(agent) if agent.place != Place::Lead => Caller::Agent(agent.session_id.clone()),
+            _ if own_terminal => Caller::Unknown(Doubt::Inherited),
             // The rights of a lead are the person's: a word does not give them.
-            Some(agent) if agent.place == Place::Lead => Caller::Unknown(Doubt::Unproven),
-            Some(agent) => Caller::Agent(agent.session_id.clone()),
+            Some(_) => Caller::Unknown(Doubt::Unproven),
             None => Caller::Unknown(Doubt::Unlisted),
         };
     }
@@ -353,58 +363,104 @@ fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a U
     })
 }
 
+/// What volee knows of the sessions a launch names, now and before.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Past {
+    /// The session it names was there before it, or is that of another launch.
+    pub(crate) taken: bool,
+    /// The session it named until now did come.
+    pub(crate) came: bool,
+}
+
+/// Whether `caller` launched `launch`. An agent that just started may launch
+/// already: its launch names a session volee does not list. Never one of the
+/// person or of another.
+fn launched(snapshot: &Snapshot, caller: &Caller, launch: &LaunchRecord) -> bool {
+    match caller {
+        Caller::Person => true,
+        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
+        Caller::Unknown(_) => launch
+            .parent
+            .as_ref()
+            .is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id)),
+    }
+}
+
 /// Whether `caller` may write this launch, `known` being what was written
-/// under its id. Launching is anyone's, an agent just started included: the
-/// record comes before the session, then names it. Giving a role to a session
-/// that is there, or another role to a launch, is [`may_link`]'s. A lead has
-/// rights of its own: whoever volee cannot tell launches none.
+/// under its id. Launching a worker or a mission is anyone's, an agent just
+/// started or with no role included; a lead has rights of its own, so only the
+/// person or a lead launches one (ADR 0015). A launch is written once, since a
+/// resume runs what it says: then the session that came is added to it, by who
+/// launched it. Nobody but the person writes one over a session that is there,
+/// or was.
 pub(crate) fn may_put(
     snapshot: &Snapshot,
     caller: &Caller,
     launch: &LaunchRecord,
     known: Option<&LaunchRecord>,
+    past: Past,
 ) -> Result<(), String> {
+    const THERE: &str = "refused: that session was there before this launch";
     if *caller == Caller::Person {
         return Ok(());
     }
-    if let Caller::Unknown(doubt) = caller
-        && launch.kind == Place::Lead
-    {
-        return Err(format!(
-            "refused: only the person, or an agent volee lists, launches a lead, and volee cannot \
-             tell who asks: {doubt}"
-        ));
+    if launch.kind == Place::Lead {
+        acting_lead(snapshot, caller, "launches another lead")?;
     }
-    if let Some(known) = known {
-        let role = |l: &LaunchRecord| (l.kind, l.mission.clone(), l.parent.clone(), l.name.clone());
-        let same = known.session_id.is_none() || known.session_id == launch.session_id;
-        // The session it names is the new one: not who asks, nor one with a
-        // place of its own, nor one of another name or elsewhere.
-        let new = snapshot
-            .agents
-            .iter()
-            .filter(|a| Some(&a.session_id) == launch.session_id.as_ref())
-            .all(|a| {
-                *caller != Caller::Agent(a.session_id.clone())
-                    && (a.place == launch.kind || a.place == Place::Own && is_called(a, launch))
-            });
-        if same && new && role(known) == role(launch) {
-            return Ok(());
+    let listed = snapshot
+        .agents
+        .iter()
+        .find(|a| Some(&a.session_id) == launch.session_id.as_ref());
+    let Some(known) = known else {
+        if past.taken || listed.is_some() {
+            return Err(THERE.to_owned());
         }
+        return match session_of(snapshot, launch) {
+            Some(agent) => may_link(snapshot, caller, &agent.session_id).map_err(|_| {
+                format!(
+                    "refused: a running session is already called {} there. Launch under another \
+                     name",
+                    launch.name
+                )
+            }),
+            None => Ok(()),
+        };
+    };
+    let said = |l: &LaunchRecord| LaunchRecord {
+        session_id: None,
+        left_by: None,
+        taken_by: None,
+        trees: None,
+        seat: None,
+        done_at: None,
+        ..l.clone()
+    };
+    if said(known) != said(launch) {
+        return Err("refused: what was launched does not change".to_owned());
     }
-    match (session_of(snapshot, launch), known) {
-        (Some(agent), _) => may_link(snapshot, caller, &agent.session_id).map_err(|why| {
-            if launch.session_id.is_some() {
-                return why;
-            }
-            format!(
-                "refused: a running session is already called {} there. Launch under another name",
-                launch.name
-            )
-        }),
-        (None, Some(_)) => Err("refused: only the person changes what was launched".to_owned()),
-        (None, None) => Ok(()),
+    if launch.session_id.is_none() || launch.session_id == known.session_id {
+        return Ok(());
     }
+    // volee chose the id of a session for a tab, and that tab was gone when its
+    // worktree was ready: it has another one.
+    let never_came = known.session_id.as_ref() == Some(&known.id) && !past.came;
+    // A worker whose worktree was prepared is started by a program with nothing
+    // above it.
+    let starts = launched(snapshot, caller, known)
+        || known.kind == Place::Worker && matches!(caller, Caller::Unknown(_));
+    if !starts || known.session_id.is_some() && !never_came {
+        return Err("refused: only who launched it says which session came".to_owned());
+    }
+    // Not who asks, nor one with a place of its own, nor one of another name or
+    // elsewhere.
+    let new = listed.is_none_or(|a| {
+        *caller != Caller::Agent(a.session_id.clone())
+            && (a.place == launch.kind || a.place == Place::Own && is_called(a, launch))
+    });
+    if past.taken || !new {
+        return Err(THERE.to_owned());
+    }
+    Ok(())
 }
 
 /// Whether `caller` may forget this launch: who launched it, when its session
@@ -415,17 +471,7 @@ pub(crate) fn may_forget(
     launch: &LaunchRecord,
 ) -> Result<(), String> {
     let session = session_of(snapshot, launch).map(|a| a.session_id.clone());
-    let launched = match caller {
-        Caller::Person => return Ok(()),
-        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
-        // An agent that just started may launch already: its launch names a
-        // session volee does not list. Never one of the person or of another.
-        Caller::Unknown(_) => launch
-            .parent
-            .as_ref()
-            .is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id)),
-    };
-    if session.is_none() && launched {
+    if *caller == Caller::Person || session.is_none() && launched(snapshot, caller, launch) {
         return Ok(());
     }
     let sessions: Vec<String> = session.into_iter().collect();
@@ -648,9 +694,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)] // One launch, asked by everyone.
     fn an_agent_launches_but_gives_no_role_with_a_record() {
         let tree = tree();
-        let by = |id: &str| Caller::Agent(id.to_owned());
+        let new_here = Past::default();
         let launch = |id: &str, kind: Place, session: Option<&str>| LaunchRecord {
             id: id.to_owned(),
             kind,
@@ -661,44 +708,92 @@ mod tests {
             cwd: "/shop".into(),
             ..LaunchRecord::default()
         };
-        let new = launch("l1", Place::Worker, None);
-        // `volee launch`: before the session, then with its id once listed.
+        // A worker or a mission is anyone's to launch, with no role too.
+        for kind in [Place::Worker, Place::Mission] {
+            for caller in [
+                by("coord"),
+                by("boss"),
+                by("solo"),
+                by("api"),
+                Caller::Unknown(Doubt::Unlisted),
+                Caller::Person,
+            ] {
+                let new = launch("l1", kind, None);
+                assert_eq!(may_put(&tree, &caller, &new, None, new_here), Ok(()));
+            }
+        }
+        // A lead is the person's, or a lead's.
+        let lead = launch("l2", Place::Lead, None);
+        for caller in [Caller::Person, by("boss")] {
+            assert_eq!(may_put(&tree, &caller, &lead, None, new_here), Ok(()));
+        }
         for caller in [
             by("coord"),
-            by("boss"),
+            by("api"),
+            by("solo"),
             Caller::Unknown(Doubt::Unlisted),
-            Caller::Person,
         ] {
-            assert_eq!(may_put(&tree, &caller, &new, None), Ok(()));
+            let why = may_put(&tree, &caller, &lead, None, new_here).unwrap_err();
+            assert!(why.contains("the person"), "{why}");
         }
-        let started = launch("l1", Place::Worker, Some("api"));
-        assert_eq!(may_put(&tree, &by("coord"), &started, Some(&new)), Ok(()));
-        // Itself, or another, made a lead.
-        for session in ["coord", "api"] {
-            let lead = launch("l2", Place::Lead, Some(session));
-            assert!(may_put(&tree, &by("coord"), &lead, None).is_err());
-            assert!(may_put(&tree, &Caller::Unknown(Doubt::Unlisted), &lead, None).is_err());
-            assert_eq!(may_put(&tree, &Caller::Person, &lead, None), Ok(()));
-        }
-        // By its name, or over what was launched.
-        let mut named = launch("l3", Place::Lead, None);
-        named.name = "the-coord".to_owned();
-        named.cwd = tree.agents[1].cwd.clone();
-        assert!(may_put(&tree, &by("coord"), &named, None).is_err());
-        let lead = launch("l1", Place::Lead, None);
-        assert!(may_put(&tree, &by("coord"), &lead, Some(&new)).is_err());
 
-        // Or as the session of a lead it says it launches.
-        let named = launch("l4", Place::Lead, Some("coord"));
-        assert!(
-            may_put(
-                &tree,
-                &by("coord"),
-                &named,
-                Some(&launch("l4", Place::Lead, None))
-            )
-            .is_err()
-        );
+        // The session that came: by who launched it, once.
+        let new = launch("l1", Place::Worker, None);
+        let started = launch("l1", Place::Worker, Some("came"));
+        let put = |caller: &Caller, now: &LaunchRecord, known: &LaunchRecord, past: Past| {
+            may_put(&tree, caller, now, Some(known), past)
+        };
+        assert_eq!(put(&by("coord"), &started, &new, new_here), Ok(()));
+        assert_eq!(put(&Caller::Person, &started, &new, new_here), Ok(()));
+        for caller in [by("boss"), by("api"), by("solo")] {
+            assert!(put(&caller, &started, &new, new_here).is_err());
+        }
+        let other = launch("l1", Place::Worker, Some("another"));
+        assert!(put(&by("coord"), &other, &started, new_here).is_err());
+        // Not one that was there before.
+        let taken = Past {
+            taken: true,
+            ..new_here
+        };
+        assert!(put(&by("coord"), &started, &new, taken).is_err());
+        assert!(may_put(&tree, &by("boss"), &started, None, taken).is_err());
+        let listed = launch("l3", Place::Worker, Some("solo"));
+        for caller in [by("boss"), by("solo"), by("coord")] {
+            assert!(may_put(&tree, &caller, &listed, None, new_here).is_err());
+        }
+        // The one volee chose for a tab that was gone.
+        let chosen = launch("l1", Place::Worker, Some("l1"));
+        let waiter = Caller::Unknown(Doubt::NoTerminal);
+        assert_eq!(put(&waiter, &started, &chosen, new_here), Ok(()));
+        let came = Past {
+            came: true,
+            ..new_here
+        };
+        assert!(put(&waiter, &started, &chosen, came).is_err());
+        // A mission waits for no worktree.
+        let mission = launch("l1", Place::Mission, None);
+        let named = launch("l1", Place::Mission, Some("came"));
+        assert!(put(&waiter, &named, &mission, new_here).is_err());
+
+        // What was launched does not change, whoever asks.
+        for change in [
+            LaunchRecord {
+                kind: Place::Mission,
+                ..new.clone()
+            },
+            LaunchRecord {
+                options: vec!["--dangerously-skip-permissions".to_owned()],
+                ..new.clone()
+            },
+            LaunchRecord {
+                cwd: "/elsewhere".into(),
+                ..new.clone()
+            },
+        ] {
+            for caller in [by("coord"), by("boss"), waiter.clone()] {
+                assert!(put(&caller, &change, &new, new_here).is_err(), "{change:?}");
+            }
+        }
 
         // The name of one that ended is free again.
         let mut ended = tree.clone();
@@ -706,22 +801,29 @@ mod tests {
         ended.agents[2].cwd = "/shop/.claude/worktrees/api".into();
         let mut again = launch("l5", Place::Worker, None);
         again.name = "the-api".to_owned();
-        assert_eq!(may_put(&ended, &by("coord"), &again, None), Ok(()));
+        assert_eq!(
+            may_put(&ended, &by("coord"), &again, None, new_here),
+            Ok(())
+        );
         // That of a running session is not, even one started by hand: until
         // the new one has its id, the record would be of that one.
         ended.agents[4].cwd = "/shop".into();
         again.name = "the-solo".to_owned();
-        let why = may_put(&ended, &by("coord"), &again, None).unwrap_err();
+        let why = may_put(&ended, &by("coord"), &again, None, new_here).unwrap_err();
         assert!(why.contains("already called the-solo"), "{why}");
-        assert_eq!(may_put(&ended, &Caller::Person, &again, None), Ok(()));
+        assert_eq!(
+            may_put(&ended, &Caller::Person, &again, None, new_here),
+            Ok(())
+        );
 
         // Taking one back: a launch that failed, by who made it.
         assert_eq!(may_forget(&tree, &by("coord"), &new), Ok(()));
         assert!(may_forget(&tree, &by("solo"), &new).is_err());
-        assert!(may_forget(&tree, &by("coord"), &started).is_err());
-        assert!(may_forget(&tree, &by("other"), &started).is_err());
-        assert_eq!(may_forget(&tree, &by("boss"), &started), Ok(()));
-        assert_eq!(may_forget(&tree, &Caller::Person, &started), Ok(()));
+        let there = launch("l1", Place::Worker, Some("api"));
+        assert!(may_forget(&tree, &by("coord"), &there).is_err());
+        assert!(may_forget(&tree, &by("other"), &there).is_err());
+        assert_eq!(may_forget(&tree, &by("boss"), &there), Ok(()));
+        assert_eq!(may_forget(&tree, &Caller::Person, &there), Ok(()));
     }
 
     /// Who may close `refunds`, and announce it: both answer the same.
@@ -857,7 +959,19 @@ mod tests {
         // The rights of a lead are for its own session, not for who names it.
         assert_eq!(
             who(Some(&typed(&[99, 98])), Some("boss")),
+            Caller::Unknown(Doubt::Inherited)
+        );
+        let detached = Line {
+            terminal: false,
+            ..typed(&[99, 98])
+        };
+        assert_eq!(
+            who(Some(&detached), Some("boss")),
             Caller::Unknown(Doubt::Unproven)
+        );
+        assert_eq!(
+            who(Some(&detached), Some("nobody")),
+            Caller::Unknown(Doubt::Unlisted)
         );
         let mut runs = tree.clone();
         runs.agents[0].pid = Some(98);
@@ -877,7 +991,7 @@ mod tests {
         assert!(why.contains("wait, then try again"), "{why}");
         assert_eq!(
             who(Some(&typed(&[99, 98])), Some("nobody")),
-            Caller::Unknown(Doubt::Unlisted)
+            Caller::Unknown(Doubt::Inherited)
         );
         assert_eq!(who(Some(&typed(&[99, 98])), None), Caller::Person);
         // Nothing says who runs it: not the person for all that.
@@ -975,19 +1089,24 @@ mod tests {
             cwd: "/shop".into(),
             ..LaunchRecord::default()
         };
-        assert!(may_put(&tree, &unknown, &launch(Place::Lead, None, None), None).is_err());
+        let new_here = Past::default();
+        let lead = launch(Place::Lead, None, None);
+        assert!(may_put(&tree, &unknown, &lead, None, new_here).is_err());
         let first = launch(Place::Worker, None, Some("just-started"));
-        assert_eq!(may_put(&tree, &unknown, &first, None), Ok(()));
+        assert_eq!(may_put(&tree, &unknown, &first, None, new_here), Ok(()));
         // Its worker is not a session that was there already.
         let taken = launch(Place::Worker, Some("solo"), Some("just-started"));
         for caller in [&unknown, &by("coord")] {
-            assert!(may_put(&tree, caller, &taken, Some(&first)).is_err());
+            assert!(may_put(&tree, caller, &taken, Some(&first), new_here).is_err());
         }
         // The one that came is.
         let mut came = tree.clone();
         came.agents[4].name = Some("new".to_owned());
         came.agents[4].cwd = "/shop/.claude/worktrees/new".into();
-        assert_eq!(may_put(&came, &unknown, &taken, Some(&first)), Ok(()));
+        assert_eq!(
+            may_put(&came, &unknown, &taken, Some(&first), new_here),
+            Ok(())
+        );
 
         assert_eq!(may_forget(&tree, &unknown, &first), Ok(()));
         for parent in [None, Some("boss")] {

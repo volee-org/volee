@@ -2679,6 +2679,121 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
     }
 }
 
+/// What a launch says is run again by a resume: once written, nobody changes
+/// it, and nobody writes another one over a session that was there.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One launch, tried in every way.
+async fn an_agent_changes_nothing_of_what_was_launched() {
+    const REST: &str = "33333333-2222-4333-8444-555555555555";
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
+    let client = client(&daemon.socket).await;
+    let rest = common::a_process();
+    daemon.harness.set(vec![ListedSession {
+        alive: true,
+        pid: Some(rest),
+        name: Some("rest".to_owned()),
+        ..ListedSession::new(SessionKey::claude(REST), &daemon.root, AgentState::Idle)
+    }]);
+    let link = LinkParams {
+        session: REST.to_owned(),
+        role: Role::Lead,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    for _ in 0..TRIES {
+        if client.call::<RolesLink>(link.clone()).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let made = LaunchRecord {
+        id: "l1".to_owned(),
+        kind: Place::Worker,
+        name: "api".to_owned(),
+        cwd: daemon.repo.clone(),
+        options: vec!["--effort".to_owned(), "high".to_owned()],
+        ..LaunchRecord::default()
+    };
+    client.call::<RecordsPut>(made.clone()).await.unwrap();
+    let kept = || {
+        let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+        store.open_launches().unwrap()
+    };
+    let unsafe_option = vec!["--dangerously-skip-permissions".to_owned()];
+    let evil = [
+        LaunchRecord {
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            cwd: daemon.root.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            task: Some("do that instead".to_owned()),
+            ..made.clone()
+        },
+        LaunchRecord {
+            taken_by: Some("somebody".to_owned()),
+            left_by: Some("gone".to_owned()),
+            branch: Some(NewBranch {
+                name: "main".to_owned(),
+                absent_at: 1,
+            }),
+            ..made.clone()
+        },
+        LaunchRecord {
+            session_id: Some(ID.to_owned()),
+            ..made.clone()
+        },
+        // Another launch, over a session that was there.
+        LaunchRecord {
+            id: "l2".to_owned(),
+            session_id: Some(ID.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            id: ID.to_owned(),
+            session_id: Some(ID.to_owned()),
+            options: unsafe_option,
+            ..made.clone()
+        },
+    ];
+    let before = kept();
+    assert_eq!(before.len(), 1);
+    // Even a lead.
+    let who = common::run_by(rest);
+    for record in evil {
+        let _ = client.call::<RecordsPut>(record.clone()).await;
+        assert_eq!(kept(), before, "{record:?}");
+        // The other call that writes one.
+        let seat = client.call::<MissionSeat>(record.clone());
+        assert!(seat.await.is_err(), "{record:?}");
+        assert_eq!(kept(), before, "{record:?}");
+    }
+    drop(who);
+    // The person's client adds the session that came, and nothing else.
+    let came = LaunchRecord {
+        session_id: Some(ID.to_owned()),
+        options: Vec::new(),
+        ..made
+    };
+    let _ = client.call::<RecordsPut>(came).await;
+    let now: LaunchRecord = serde_json::from_str(&kept()[0]).unwrap();
+    assert_eq!(now.options, ["--effort", "high"]);
+}
+
 /// What a client writes in a launch gives no place on a branch.
 #[tokio::test]
 async fn a_place_a_client_made_up_delivers_nothing() {

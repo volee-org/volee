@@ -428,6 +428,7 @@ pub(crate) async fn give_seat(
     crate::ui::may_put_record(shared, peer, &record).await?;
     // What only the daemon says.
     (record.trees, record.seat, record.done_at) = (None, None, None);
+    (record.taken_by, record.left_by) = (None, None);
     let live: Vec<PathBuf> = crate::acts::facts(shared)
         .await?
         .live
@@ -438,6 +439,9 @@ pub(crate) async fn give_seat(
     let config = shared.settings.clone();
     let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        if store.is_written(&record.id)? {
+            return Err("refused: this launch has its place already".to_owned());
+        }
         let launches = store.open()?;
         let of = record.mission.clone();
         let coordinator = of.and_then(|name| mission(&launches, &name));

@@ -33,7 +33,8 @@ pub(crate) fn rewrite(
 }
 
 /// Opens the launch of a worker given a place by the launch `coordinator`.
-/// `false`, and nothing written, when that one was closed.
+/// `false`, and nothing written, when that one was closed, or when the worker
+/// has a launch already: it is written once.
 pub(crate) fn join(
     store: &Store,
     record: &LaunchRecord,
@@ -45,24 +46,37 @@ pub(crate) fn join(
     {
         return Ok(false);
     }
+    if is_written(store, &record.id)? {
+        return Ok(false);
+    }
     store.put_launch(&record.id, &body(record)?, now)?;
     Ok(true)
 }
 
-/// Writes what a client says of a launch. What the daemon decided stays as it
-/// is: a client gives nobody a branch or a place. `false`, and nothing written,
-/// when it was closed while the client started its session.
+/// Whether there is, or was, a launch `id`.
+pub(crate) fn is_written(store: &Store, id: &str) -> Result<bool, StoreError> {
+    Ok(store.launch_is_closed(id)? || open(store)?.iter().any(|record| record.id == id))
+}
+
+/// Writes what a client says of a launch, once: a resume runs its options where
+/// it says. On one already written, a client only adds the session that came,
+/// and whatever else it says, a field added later included, is not read. What
+/// the daemon decides is never a client's to say: a place, a branch, who has the
+/// work now. `false`, and nothing written, when it was closed while the client
+/// started its session.
 pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<bool, StoreError> {
     if store.launch_is_closed(&record.id)? {
         return Ok(false);
     }
-    let known = open(store)?.into_iter().find(|known| known.id == record.id);
-    let known = known.unwrap_or_default();
-    // An empty list says that its mission has one branch per repository.
-    record.trees = known.trees.or(record.trees.map(|_| Vec::new()));
-    record.seat = known.seat;
-    record.done_at = known.done_at;
-    record.session_id = record.session_id.or(known.session_id);
+    if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
+        known.session_id = record.session_id.or(known.session_id);
+        record = known;
+    } else {
+        // An empty list says that its mission has one branch per repository.
+        record.trees = record.trees.map(|_| Vec::new());
+        (record.seat, record.done_at) = (None, None);
+        (record.taken_by, record.left_by) = (None, None);
+    }
     store.put_launch(&record.id, &body(&record)?, now)?;
     Ok(true)
 }

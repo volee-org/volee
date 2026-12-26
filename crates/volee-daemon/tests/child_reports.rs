@@ -1189,7 +1189,10 @@ async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
     let refused = put(launch("l1", Place::Lead, Some("s-coord")))
         .await
         .unwrap_err();
-    assert!(refused.to_string().contains("changes a role"), "{refused}");
+    assert!(
+        refused.to_string().contains("launches another lead"),
+        "{refused}"
+    );
     put(launch("l2", Place::Worker, None)).await.unwrap();
     put(launch("l2", Place::Worker, Some("s-web")))
         .await

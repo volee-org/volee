@@ -21,7 +21,7 @@ use crate::connect::connect_or_start;
 use crate::text::printable;
 
 /// The session this command is typed in, when an agent types it.
-fn by() -> Option<String> {
+pub(super) fn by() -> Option<String> {
     std::env::var("CLAUDE_CODE_SESSION_ID")
         .ok()
         .filter(|id| !id.is_empty())

@@ -18,7 +18,9 @@ front of the person, ready.
 
 - **The daemon never starts an agent nor types into one. The client starts one
   only when the person asks, or a lead the person started**: `+` in the
-  interface, `volee launch` in a lead's or a coordinator's pane.
+  interface, `volee launch` in a lead's or a coordinator's pane. The daemon refuses
+  a lead launched by anyone but the person or a lead; a worker or a mission is
+  taken from any session ([0059](0059-in-doubt-it-is-not-the-person.md)).
 - A launch opens a new tab of the multiplexer the client runs in, running
   `claude` with its task as the first prompt, or a background session
   (`claude --bg`) without one. A worker gets a worktree and a branch of its

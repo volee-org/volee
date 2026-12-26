@@ -492,7 +492,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Again(these, all)) => {
                     let (setup, sender) = (app.launching.clone(), sender.clone());
                     thread::spawn(move || {
-                        let acted = crate::again::resume_all(&setup, &these, all);
+                        let acted = crate::again::resume_all(&setup, &these, all, None);
                         let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
                             title: "resume",
                             acted,

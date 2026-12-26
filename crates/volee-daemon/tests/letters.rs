@@ -516,7 +516,12 @@ async fn an_agent_never_writes_as_the_person() {
     }
     // Naming the lead is not being it.
     let named = running.send("k0", Some("s-lead")).await;
-    assert!(named.refused.unwrap().contains("session does not run it"));
+    assert!(
+        named
+            .refused
+            .unwrap()
+            .contains("env -u CLAUDE_CODE_SESSION_ID")
+    );
     let boss = common::run_by(running.lead);
     let from_lead = running.send("k1", None).await.letter.unwrap();
     drop(boss);

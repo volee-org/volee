@@ -76,9 +76,13 @@ These follow from the design and are not vulnerabilities:
   shell tool is refused what only you do, even when it hides where it comes from
   ([ADR 0059](docs/src/adr/0059-in-doubt-it-is-not-the-person.md)). This stops an
   agent that oversteps, not a program built to deceive: one that opens a detached
-  terminal of its own (`tmux`, `script`) looks just like you, and can then do what
+  terminal of its own (`tmux`, `script`), or that keeps the terminal its AI gave it
+  once nothing is above it any more, looks just like you, and can then do what
   you can do in the interface: answer a held request, merge, remove a worktree,
   close a mission. Guard the socket as you guard your shell.
+- **The files a resume reads**: volee's database, the instructions and settings it
+  wrote for a launch, `roles.json`, `config.lua`. The daemon lets no agent change
+  what was launched, but a process of yours can write these files.
 - **The hook token** sits in the settings file that holds the hooks, readable
   by you. Whoever reads it can post events and show false requests.
 - **The multiplexer.** Showing a pane and relaying keys goes through Rex or

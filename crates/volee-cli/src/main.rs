@@ -862,7 +862,8 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
             };
             eprintln!("{name}: {}", text::printable(&said));
             if std::env::var_os("CLAUDECODE").is_some()
-                && let Some(hint) = in_a_terminal(&said, &name, std::env::args().skip(1))
+                && let Some(hint) =
+                    in_a_terminal(&said, &name, inherited(), std::env::args().skip(1))
             {
                 eprintln!("{hint}");
             }
@@ -873,17 +874,36 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
 
 /// What the person does when they typed a command of theirs with `!` in Claude
 /// Code, where it is the agent's (ADR 0059): the same one, in a terminal.
-fn in_a_terminal(said: &str, name: &str, args: impl Iterator<Item = String>) -> Option<String> {
+/// When it is `inherited`, this is a terminal already, that names an agent.
+fn in_a_terminal(
+    said: &str,
+    name: &str,
+    inherited: bool,
+    args: impl Iterator<Item = String>,
+) -> Option<String> {
     if !said.contains("refused:") || !said.to_lowercase().contains("the person") {
         return None;
     }
     let mut words = vec![name.to_owned()];
     words.extend(args.map(|arg| volee_mux::shell::quote(&arg)));
+    let words = text::printable(&words.join(" ")).into_owned();
+    if inherited {
+        return Some(format!(
+            "This terminal names an agent (CLAUDE_CODE_SESSION_ID), as one an agent opened does. \
+             If you are the person:\n  env -u CLAUDE_CODE_SESSION_ID {words}"
+        ));
+    }
     Some(format!(
         "In Claude Code this command is the agent's, also typed with `!`. If you are the person, \
-         run it in a terminal of yours:\n  {}",
-        text::printable(&words.join(" "))
+         run it in a terminal of yours:\n  {words}"
     ))
+}
+
+/// Whether this runs in a terminal whose environment names an agent. What an
+/// agent runs with a tool has the name and no terminal.
+fn inherited() -> bool {
+    std::env::var_os("CLAUDE_CODE_SESSION_ID").is_some_and(|id| !id.is_empty())
+        && std::fs::File::open("/dev/tty").is_ok()
 }
 
 /// Writes the completion script of `shell` for every command and option.
@@ -912,10 +932,15 @@ mod tests {
                 .into_iter()
         };
         let said = "refused: api is not under you. The person writes to any agent";
-        let hint = in_a_terminal(said, "volee", args()).unwrap();
+        let hint = in_a_terminal(said, "volee", false, args()).unwrap();
         assert!(hint.ends_with(r"volee answer api 'it'\''s blue'"), "{hint}");
+        let hint = in_a_terminal(said, "volee", true, args()).unwrap();
+        assert!(
+            hint.contains("\n  env -u CLAUDE_CODE_SESSION_ID volee answer api"),
+            "{hint}"
+        );
         assert_eq!(
-            in_a_terminal("no agent is called api", "volee", args()),
+            in_a_terminal("no agent is called api", "volee", false, args()),
             None
         );
     }

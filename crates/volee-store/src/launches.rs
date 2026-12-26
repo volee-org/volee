@@ -43,6 +43,16 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// When the open launch `id` was first written, in milliseconds since the
+    /// Unix epoch.
+    pub fn launch_opened_at(&self, id: &str) -> Result<Option<i64>, StoreError> {
+        let mut found = self
+            .connection
+            .prepare("SELECT opened_at FROM launch_records WHERE id = ?1 AND closed_at IS NULL")?;
+        let mut rows = found.query([id])?;
+        Ok(rows.next()?.map(|row| row.get(0)).transpose()?)
+    }
+
     /// Whether the launch `id` was closed.
     pub fn launch_is_closed(&self, id: &str) -> Result<bool, StoreError> {
         let mut found = self

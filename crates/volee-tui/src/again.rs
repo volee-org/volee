@@ -221,22 +221,20 @@ fn begin(start: &Start, setup: &Setup, pauses: &[Duration]) -> Result<String, St
     Ok(GOES_ON.to_owned())
 }
 
-/// Starts `session` again; `all` when it is one of all of them.
+/// Starts `session` again; `all` when it is one of all of them. `by` is the
+/// session a command was typed in: the interface is the person's, and names
+/// none, whatever its terminal kept from who opened it.
 ///
 /// # Errors
 ///
 /// Why it does not run.
-pub fn resume(setup: &Setup, session: &str, all: bool) -> Result<String, String> {
-    let by = setup
-        .env
-        .get("CLAUDE_CODE_SESSION_ID")
-        .filter(|id| !id.is_empty());
+pub fn resume(setup: &Setup, session: &str, all: bool, by: Option<&str>) -> Result<String, String> {
     let claimed = blocking::call::<AgainClaim>(
         &setup.socket,
         ClaimParams {
             session_id: session.to_owned(),
             all,
-            by: by.cloned(),
+            by: by.map(str::to_owned),
         },
         DAEMON,
     )
@@ -255,7 +253,7 @@ pub fn resume(setup: &Setup, session: &str, all: bool) -> Result<String, String>
         session_id: session.to_owned(),
         ok: came.is_ok(),
         said: came.clone().unwrap_or_else(|why| why),
-        by: by.cloned(),
+        by: by.map(str::to_owned),
     };
     if let Err(error) = blocking::call::<AgainDone>(&setup.socket, done, DAEMON) {
         tracing::warn!(%error, "the daemon was not told how a resume went");
@@ -265,11 +263,11 @@ pub fn resume(setup: &Setup, session: &str, all: bool) -> Result<String, String>
 
 /// Starts these again, one after the other, each with its name, and says what
 /// came of each.
-pub fn resume_all(setup: &Setup, these: &[(String, String)], all: bool) -> Acted {
+pub fn resume_all(setup: &Setup, these: &[(String, String)], all: bool, by: Option<&str>) -> Acted {
     let mut lines = Vec::new();
     let mut started = 0;
     for (session, name) in these {
-        match resume(setup, session, all) {
+        match resume(setup, session, all, by) {
             Ok(said) => {
                 started += 1;
                 lines.push(format!("✓ {name} {said}"));

@@ -122,6 +122,11 @@ volee cannot tell that it is you, and the message says why
 - *An agent it does not list*: a session just started or resumed. Wait a few
   seconds, then try again.
 
+- *Its environment names an agent*: your terminal, or the multiplexer it is in, was
+  opened by an agent and kept its name. Waiting changes nothing: put `env -u
+  CLAUDE_CODE_SESSION_ID` before the command, as in `env -u CLAUDE_CODE_SESSION_ID
+  volee tell api "go on"`. The interface is not concerned.
+
 What you wrote is not lost: the interface gives it back, and `volee tell` prints
 a message it read from its standard input.
 
