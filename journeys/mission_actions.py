@@ -91,7 +91,9 @@ def run(j):
     j.require("its second result comes", j.wait(
         lambda: len(re.findall(r"✓|done", shown())) >= 2, 180), shown())
     ui.keys("Escape", "+")
-    sizes("the zoom lists its actions", "✓ 1", "2  ")
+    # How long its answers are decides what fits on the smallest: the newest is there.
+    sizes("the zoom lists its actions", "✓ 2  Add the line")
+    j.check("with the first one above it", ui.sees("✓ 1  How many lines"), ui.screen())
     j.check("its branch is shown now", ui.sees("mission/" + name), ui.screen())
     ui.keys("n")
     j.require("n asks for one more", ui.sees("one more action for"), ui.screen())
