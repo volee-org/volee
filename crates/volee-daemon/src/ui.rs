@@ -549,7 +549,7 @@ pub(crate) async fn put_record(
     may_put_record(shared, peer, &record).await?;
     let store = launch_store(shared)?;
     let open = tokio::task::spawn_blocking(move || {
-        store.with(|store| crate::launches::told(store, record, crate::acts::now_ms()))
+        store.with(|store| crate::launches::told(store, record, peer, crate::acts::now_ms()))
     })
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
@@ -589,7 +589,7 @@ async fn past_of(
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
     let named = record.session_id.clone();
     let before = known.and_then(|known| known.session_id.clone());
-    let id = record.id.clone();
+    let (id, cwd) = (record.id.clone(), record.cwd.clone());
     tokio::task::spawn_blocking(move || {
         let store = sources.store().ok_or(NO_RECORDS)?;
         let failed = |error: volee_store::StoreError| error.to_string();
@@ -607,7 +607,13 @@ async fn past_of(
             return Ok(crate::delegation::Past { taken: false, came });
         };
         let opened = store.launch_opened_at(&id).map_err(failed)?;
-        let older = heard(&named)?.is_some_and(|at| opened.is_none_or(|opened| at < opened));
+        let before = |at: i64| opened.is_none_or(|opened| at < opened);
+        // Its conversation, when volee heard nothing of it.
+        let projects = sources.files.projects.as_deref();
+        let begun = projects
+            .and_then(|projects| transcript::locate(projects, &cwd, &named))
+            .is_some_and(|file| transcript::begun_at(&file).is_none_or(before));
+        let older = begun || heard(&named)?.is_some_and(before);
         let launches = crate::launches::open(&store).map_err(failed)?;
         let of_another = launches
             .iter()
@@ -663,9 +669,9 @@ impl LaunchStore {
         self.with(|store| crate::launches::rewrite(store, id, change))
     }
 
-    /// Whether there is, or was, a launch `id`.
-    pub(crate) fn is_written(&self, id: &str) -> Result<bool, String> {
-        self.with(|store| crate::launches::is_written(store, id))
+    /// Whether there is, or was, a launch `id`, for the process `from`.
+    pub(crate) fn is_written(&self, id: &str, from: Option<u32>) -> Result<bool, String> {
+        self.with(|store| crate::launches::is_written(store, id, from))
     }
 
     /// Opens the launch of a worker, unless `coordinator` was closed.
@@ -673,8 +679,10 @@ impl LaunchStore {
         &self,
         record: &LaunchRecord,
         coordinator: Option<&str>,
+        from: Option<u32>,
     ) -> Result<bool, String> {
-        self.with(|store| crate::launches::join(store, record, coordinator, crate::acts::now_ms()))
+        let now = crate::acts::now_ms();
+        self.with(|store| crate::launches::join(store, record, coordinator, from, now))
     }
 }
 
@@ -902,11 +910,27 @@ pub(crate) async fn close_record(
     peer: Option<u32>,
     params: CloseParams,
 ) -> Result<Empty, DaemonError> {
-    if let Some(launch) = known_launch(shared, &params.id).await {
-        let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-        crate::delegation::may_forget(&snapshot, &caller, &launch)
-            .map_err(DaemonError::InvalidParams)?;
+    let mut known = known_launch(shared, &params.id).await;
+    if let (None, Some(from)) = (&known, peer) {
+        let (store, id) = (launch_store(shared)?, params.id.clone());
+        let now = crate::acts::now_ms();
+        let work = move || store.with(|store| crate::launches::never(store, &id, from, now));
+        let done = tokio::task::spawn_blocking(work)
+            .await
+            .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+            .map_err(DaemonError::Unavailable)?;
+        if done {
+            return Ok(Empty {});
+        }
+        // Written since it was looked for.
+        known = known_launch(shared, &params.id).await;
     }
+    let Some(launch) = known else {
+        return Ok(Empty {});
+    };
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::delegation::may_forget(&snapshot, &caller, &launch)
+        .map_err(DaemonError::InvalidParams)?;
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })

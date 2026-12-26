@@ -70,7 +70,7 @@ What a launch holds, and what a resume does with it:
 | --- | --- | --- |
 | directory, options (model, effort, permission mode, file of instructions), name, role, mission | runs them | by who launches, once |
 | task, objective, who asked, the branch it makes | not run | by who launches, once |
-| session | the conversation taken up | with the launch when volee chose it, else once, by who launched it or by the person |
+| session | the conversation taken up | with the launch when volee chose it (the id of the launch itself), else once, by who launched it or by the person; never a conversation begun before the launch |
 | place, branches of the mission, ended on purpose, who has the work now, the mission that left it | the directory, and whether it is proposed | by the daemon only |
 
 The variables are those of whoever resumes, never of the record, and the settings
@@ -102,6 +102,12 @@ are volee's own file of the moment.
   any program of the same user: the file of instructions the options name, the
   settings of the launch, the launch that waits for its worktree, `roles.json`,
   `config.lua`. Refusing on the socket does not protect them.
+- What prepares a worktree has nothing above it once it is ready, so the session
+  of a worker that waits is taken from a caller volee cannot tell. A process left
+  behind can thus attach to it a session of its choice, begun since the launch.
+- A client that had no answer in time takes its launch back. When that is read
+  first, the launch is not written after it. Only the process that took it back
+  is refused, so nobody stops the launch of another.
 - Three calls still do not ask who calls: a question asked under a joined name
   (`ask_human`), which another agent can take, stopping the daemon, and giving a
   decision more time.

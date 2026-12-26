@@ -415,6 +415,15 @@ pub(crate) fn may_put(
         if past.taken || listed.is_some() {
             return Err(THERE.to_owned());
         }
+        // volee's client knows the session of a launch before it starts only for
+        // a tab, where it gives Claude Code the id of the launch itself.
+        if launch
+            .session_id
+            .as_ref()
+            .is_some_and(|id| *id != launch.id)
+        {
+            return Err("refused: only the person launches over a session they name".to_owned());
+        }
         return match session_of(snapshot, launch) {
             Some(agent) => may_link(snapshot, caller, &agent.session_id).map_err(|_| {
                 format!(

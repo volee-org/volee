@@ -92,6 +92,8 @@ a mission closed by an older volee, which kept no word of it.
 - A noted take-over is a word, not a proof: it never makes work count as landed.
 - A lead that starts a new conversation has a new session: its stopped workers go under its
   former name.
+- A file git ignores, made in the instant between the last check and the removal, goes with the
+  worktree: git itself keeps only what it tracks or sees as new.
 - `volee mission close` offers no choice per worker: what nothing proves stays.
 
 ## Alternatives considered

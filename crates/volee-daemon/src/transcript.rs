@@ -156,6 +156,15 @@ pub(crate) fn locate(projects: &Path, cwd: &Path, session: &str) -> Option<PathB
     transcripts(projects, session).into_iter().next()
 }
 
+/// When the conversation in `file` began, in milliseconds since the Unix epoch:
+/// when the file was made, else when it was last written.
+pub(crate) fn begun_at(file: &Path) -> Option<i64> {
+    let about = file.metadata().ok()?;
+    let at = about.created().or_else(|_| about.modified()).ok()?;
+    let since = at.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(since.as_millis()).ok()
+}
+
 /// The name of the transcript of `session`.
 fn file_of(session: &str) -> Option<String> {
     // A session id is a uuid; refuse anything that could leave the directory.

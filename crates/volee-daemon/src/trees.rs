@@ -491,7 +491,7 @@ pub(crate) async fn give_seat(
     let config = shared.settings.clone();
     let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        if store.is_written(&record.id)? {
+        if store.is_written(&record.id, peer)? {
             return Err("refused: this launch has its place already".to_owned());
         }
         let launches = store.open()?;
@@ -514,7 +514,7 @@ pub(crate) async fn give_seat(
             },
         )?;
         let (given, made) = given;
-        if !store.join(&given, coordinator.map(|record| record.id.as_str()))? {
+        if !store.join(&given, coordinator.map(|record| record.id.as_str()), peer)? {
             if let Some(tree) = made {
                 unmake(&GitCli::new(), &tree);
             }

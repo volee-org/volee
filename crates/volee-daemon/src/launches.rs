@@ -39,6 +39,7 @@ pub(crate) fn join(
     store: &Store,
     record: &LaunchRecord,
     coordinator: Option<&str>,
+    from: Option<u32>,
     now: i64,
 ) -> Result<bool, StoreError> {
     if let Some(id) = coordinator
@@ -46,16 +47,34 @@ pub(crate) fn join(
     {
         return Ok(false);
     }
-    if is_written(store, &record.id)? {
+    if is_written(store, &record.id, from)? {
         return Ok(false);
     }
     store.put_launch(&record.id, &body(record)?, now)?;
     Ok(true)
 }
 
-/// Whether there is, or was, a launch `id`.
-pub(crate) fn is_written(store: &Store, id: &str) -> Result<bool, StoreError> {
-    Ok(store.launch_is_closed(id)? || open(store)?.iter().any(|record| record.id == id))
+/// Whether there is, or was, a launch `id`, for the process `from`.
+pub(crate) fn is_written(store: &Store, id: &str, from: Option<u32>) -> Result<bool, StoreError> {
+    Ok(is_closed(store, id, from)? || open(store)?.iter().any(|record| record.id == id))
+}
+
+/// Whether the launch `id` is closed for the process `from`. One taken back
+/// before it was read is so for the process that took it back only: nobody
+/// stops the launch of another.
+fn is_closed(store: &Store, id: &str, from: Option<u32>) -> Result<bool, StoreError> {
+    Ok(store.closed_launch(id)?.is_some_and(|body| {
+        body.parse::<u32>()
+            .map_or(true, |closer| Some(closer) == from)
+    }))
+}
+
+/// Takes back a launch nobody wrote yet: a client that had no answer in time
+/// closes it, and may be read before its first call. What is kept is no launch,
+/// only the number of that process. `false`, and nothing written, when it is
+/// open by now.
+pub(crate) fn never(store: &Store, id: &str, from: u32, now: i64) -> Result<bool, StoreError> {
+    Ok(store.put_closed_launch(id, &from.to_string(), now)? || store.closed_launch(id)?.is_some())
 }
 
 /// Writes what a client says of a launch, once: a resume runs its options where
@@ -63,9 +82,14 @@ pub(crate) fn is_written(store: &Store, id: &str) -> Result<bool, StoreError> {
 /// and whatever else it says, a field added later included, is not read. What
 /// the daemon decides is never a client's to say: a place, a branch, who has the
 /// work now. `false`, and nothing written, when it was closed while the client
-/// started its session.
-pub(crate) fn told(store: &Store, mut record: LaunchRecord, now: i64) -> Result<bool, StoreError> {
-    if store.launch_is_closed(&record.id)? {
+/// started its session, or by `from`, the process that says it, before.
+pub(crate) fn told(
+    store: &Store,
+    mut record: LaunchRecord,
+    from: Option<u32>,
+    now: i64,
+) -> Result<bool, StoreError> {
+    if is_closed(store, &record.id, from)? {
         return Ok(false);
     }
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
@@ -103,24 +127,39 @@ mod tests {
     #[test]
     fn a_closed_launch_is_never_opened_again_by_a_change() {
         let (_dir, store) = store();
-        assert!(join(&store, &launch("c"), None, 1).unwrap());
+        assert!(join(&store, &launch("c"), None, None, 1).unwrap());
         assert!(rewrite(&store, "c", |r| r.done_at = Some(5)).unwrap());
         assert_eq!(open(&store).unwrap()[0].done_at, Some(5));
         store.close_launch("c", 6).unwrap();
         assert!(!rewrite(&store, "c", |r| r.done_at = None).unwrap());
-        assert!(!join(&store, &launch("w"), Some("c"), 7).unwrap());
-        assert!(!told(&store, launch("c"), 8).unwrap());
+        assert!(!join(&store, &launch("w"), Some("c"), None, 7).unwrap());
+        assert!(!told(&store, launch("c"), None, 8).unwrap());
         assert_eq!(open(&store).unwrap(), Vec::new());
+    }
+
+    #[test]
+    fn a_launch_taken_back_first_is_closed_for_its_process_only() {
+        let (_dir, store) = store();
+        assert!(never(&store, "w", 7, 1).unwrap());
+        assert!(!told(&store, launch("w"), Some(7), 2).unwrap());
+        assert!(!join(&store, &launch("w"), None, Some(7), 2).unwrap());
+        assert_eq!(open(&store).unwrap(), Vec::new());
+        assert!(told(&store, launch("w"), Some(8), 3).unwrap());
+        // It is there: only the call that looks at who asks closes it.
+        assert!(!never(&store, "w", 7, 4).unwrap());
+        assert_eq!(open(&store).unwrap().len(), 1);
+        store.close_launch("w", 5).unwrap();
+        assert!(!told(&store, launch("w"), Some(8), 6).unwrap());
     }
 
     #[test]
     fn a_change_keeps_what_was_noted_since() {
         let (_dir, store) = store();
-        told(&store, launch("w"), 1).unwrap();
+        told(&store, launch("w"), None, 1).unwrap();
         rewrite(&store, "w", |r| r.session_id = Some("s".to_owned())).unwrap();
         rewrite(&store, "w", |r| r.done_at = Some(5)).unwrap();
         // A client that kept an older copy.
-        told(&store, launch("w"), 6).unwrap();
+        told(&store, launch("w"), None, 6).unwrap();
         let kept = &open(&store).unwrap()[0];
         assert_eq!(
             (kept.session_id.as_deref(), kept.done_at),
@@ -137,7 +176,7 @@ mod tests {
             done_at: Some(1),
             ..launch("w")
         };
-        told(&store, made_up, 1).unwrap();
+        told(&store, made_up, None, 1).unwrap();
         let kept = &open(&store).unwrap()[0];
         assert_eq!((&kept.seat, kept.done_at), (&None, None));
         assert_eq!(kept.trees, Some(Vec::new()));

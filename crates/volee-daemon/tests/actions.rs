@@ -37,7 +37,8 @@ use volee_proto::act::{
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseMissionParams, LaunchRecord, NewBranch, RecordsCloseMission, RecordsPut,
+    CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
+    RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::{
@@ -207,6 +208,7 @@ async fn start_with(
             },
             ui: UiFiles {
                 roles_file: Some(paths.state_dir.join("roles.json")),
+                projects: Some(projects.clone()),
                 ..UiFiles::default()
             },
             callers: common::typed,
@@ -2684,6 +2686,7 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
 #[tokio::test]
 #[allow(clippy::too_many_lines)] // One launch, tried in every way.
 async fn an_agent_changes_nothing_of_what_was_launched() {
+    const OLD: &str = "77777777-2222-4333-8444-555555555555";
     const REST: &str = "33333333-2222-4333-8444-555555555555";
     let options = Options {
         personal_rules: None,
@@ -2766,10 +2769,31 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         LaunchRecord {
             id: ID.to_owned(),
             session_id: Some(ID.to_owned()),
-            options: unsafe_option,
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        // Over a conversation volee never heard of.
+        LaunchRecord {
+            id: "l3".to_owned(),
+            session_id: Some(OLD.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            id: OLD.to_owned(),
+            session_id: Some(OLD.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        // A session of another id than its own, which volee's client never says.
+        LaunchRecord {
+            id: "l4".to_owned(),
+            session_id: Some("66666666-2222-4333-8444-555555555555".to_owned()),
             ..made.clone()
         },
     ];
+    let transcript = daemon.projects.join("p").join(format!("{OLD}.jsonl"));
+    std::fs::write(transcript, "{}\n").unwrap();
     let before = kept();
     assert_eq!(before.len(), 1);
     // Even a lead.
@@ -2782,6 +2806,18 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         assert!(seat.await.is_err(), "{record:?}");
         assert_eq!(kept(), before, "{record:?}");
     }
+    // Nor in two calls: a launch of its own, then that conversation.
+    let mut own = LaunchRecord {
+        id: "l5".to_owned(),
+        name: "own".to_owned(),
+        parent: Some(REST.to_owned()),
+        options: unsafe_option,
+        ..made.clone()
+    };
+    client.call::<RecordsPut>(own.clone()).await.unwrap();
+    own.session_id = Some(OLD.to_owned());
+    assert!(client.call::<RecordsPut>(own).await.is_err());
+    assert!(!kept().join("").contains(OLD));
     drop(who);
     // The person's client adds the session that came, and nothing else.
     let came = LaunchRecord {
@@ -2792,6 +2828,34 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
     let _ = client.call::<RecordsPut>(came).await;
     let now: LaunchRecord = serde_json::from_str(&kept()[0]).unwrap();
     assert_eq!(now.options, ["--effort", "high"]);
+}
+
+/// A client that had no answer in time takes its launch back, and its first
+/// call may be the last one read.
+#[tokio::test]
+async fn a_launch_taken_back_before_it_was_read_is_not_written() {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start(options).await;
+    let client = client(&daemon.socket).await;
+    let late = LaunchRecord {
+        id: "late".to_owned(),
+        kind: Place::Worker,
+        name: "api".to_owned(),
+        cwd: daemon.repo.clone(),
+        ..LaunchRecord::default()
+    };
+    let id = late.id.clone();
+    client
+        .call::<RecordsClose>(CloseParams { id })
+        .await
+        .unwrap();
+    assert!(client.call::<RecordsPut>(late.clone()).await.is_err());
+    assert!(client.call::<MissionSeat>(late).await.is_err());
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    assert_eq!(store.open_launches().unwrap(), Vec::<String>::new());
 }
 
 /// What a client writes in a launch gives no place on a branch.

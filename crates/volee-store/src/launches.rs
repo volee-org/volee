@@ -53,12 +53,24 @@ impl Store {
         Ok(rows.next()?.map(|row| row.get(0)).transpose()?)
     }
 
-    /// Whether the launch `id` was closed.
-    pub fn launch_is_closed(&self, id: &str) -> Result<bool, StoreError> {
+    /// The body of the launch `id`, when it was closed.
+    pub fn closed_launch(&self, id: &str) -> Result<Option<String>, StoreError> {
         let mut found = self
             .connection
-            .prepare("SELECT 1 FROM launch_records WHERE id = ?1 AND closed_at IS NOT NULL")?;
-        Ok(found.exists([id])?)
+            .prepare("SELECT body FROM launch_records WHERE id = ?1 AND closed_at IS NOT NULL")?;
+        let mut rows = found.query([id])?;
+        Ok(rows.next()?.map(|row| row.get(0)).transpose()?)
+    }
+
+    /// Writes `body` as a launch closed already. `false`, and nothing written,
+    /// when there is, or was, one of that id.
+    pub fn put_closed_launch(&self, id: &str, body: &str, at: i64) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "INSERT INTO launch_records (id, body, opened_at, closed_at) VALUES (?1, ?2, ?3, ?3) \
+             ON CONFLICT (id) DO NOTHING",
+            params![id, body, at],
+        )?;
+        Ok(changed > 0)
     }
 
     /// Closes a launch; `false` when there was none open of that id.
