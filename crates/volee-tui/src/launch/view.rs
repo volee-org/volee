@@ -17,7 +17,16 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
     const WIDTH: u16 = 92;
     // The frame, and two columns on each side.
     let room = usize::from(WIDTH.min(area.width.saturating_sub(2)).saturating_sub(6));
-    let mut lines = wrapped(body(form, setup, room, true), room);
+    // One line says what will run on a screen of this size.
+    let small = area.width <= 100;
+    let said = |explained| {
+        if form.whole {
+            whole(form, setup, room)
+        } else {
+            wrapped(body(form, setup, room, explained, small), room)
+        }
+    };
+    let mut lines = said(true);
     // An empty line above the keys, when there is room; it is no smaller for
     // a form that says less.
     let rows = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX).max(20);
@@ -26,10 +35,11 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
     let tall = usize::from(inside.height.saturating_sub(1));
     // A sentence that does not fit goes on the next line, never cut.
     if lines.len() > tall {
-        lines = wrapped(body(form, setup, room, false), room);
+        lines = said(false);
     }
     lines.truncate(tall);
     let keys = match form.current() {
+        _ if form.whole => "↵ launch   esc back to the fields",
         Field::Path if form.kind == Kind::Mission && !form.adds_path() => {
             "path of one more repository   ↵ launch   tab next field   esc cancel"
         }
@@ -137,7 +147,13 @@ fn effort_words(form: &Form) -> [String; 2] {
 }
 
 #[allow(clippy::too_many_lines)] // One field per arm, read from top to bottom.
-fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String, Style)> {
+fn body(
+    form: &Form,
+    setup: &Setup,
+    room: usize,
+    explained: bool,
+    small: bool,
+) -> Vec<(String, Style)> {
     let marked = |field: Field| if form.current() == field { "▸" } else { " " };
     let style = |field: Field| {
         if form.current() == field {
@@ -313,7 +329,7 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
             );
         }
     }
-    lines.extend(will_run(form, setup, room));
+    lines.extend(will_run(form, setup, room, small));
     if let Some(why) = &form.refused {
         lines.extend(why.lines().map(|line| (line.to_owned(), fg(theme::RED))));
     }
@@ -321,13 +337,63 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
 }
 
 /// Where it will run and the command, so that the person sees both before.
-fn will_run(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
-    let mut lines = Vec::new();
-    lines.push((String::new(), fg(theme::TEXT)));
+fn will_run(form: &Form, setup: &Setup, room: usize, small: bool) -> Vec<(String, Style)> {
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    let shown = planned(form, setup).map(|plan| plan.shown().replacen(" -", " --bg -", 1));
+    if small {
+        let run = shown.unwrap_or_else(|why| format!("({why})"));
+        let width = room.saturating_sub(10).max(1);
+        lines.extend(
+            wrap_command(&run, width, 1)
+                .into_iter()
+                .map(|line| (format!("WILL RUN  {line}"), fg(theme::DIM))),
+        );
+        lines.push((format!("          {WHOLE}"), fg(theme::DIM)));
+        return lines;
+    }
     lines.push((
         "WILL RUN  opens here, in volee: a Claude background session".to_owned(),
         bold(theme::MAUVE),
     ));
+    match shown {
+        Ok(command) => {
+            let width = room.saturating_sub(2).max(1);
+            let command = wrap_command(&command, width, 3).into_iter();
+            lines.extend(command.map(|line| (format!("  {line}"), fg(theme::DIM))));
+            lines.push((format!("  {WHOLE}"), fg(theme::DIM)));
+        }
+        Err(why) => lines.push((format!("  ({why})"), fg(theme::DIM))),
+    }
+    lines
+}
+
+/// The key that shows all of it: no field takes it.
+const WHOLE: &str = "ctrl+o the whole command";
+
+/// All that will run, each word whole.
+fn whole(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
+    let mut lines = vec![
+        (
+            "WILL RUN  opens here, in volee: a Claude background session".to_owned(),
+            bold(theme::MAUVE),
+        ),
+        (String::new(), fg(theme::TEXT)),
+    ];
+    match planned(form, setup) {
+        Ok(plan) => {
+            let words = plan.argv.iter().map(|word| volee_mux::shell::quote(word));
+            let command: Vec<String> = words.collect();
+            let command = command.join(" ").replacen(" -", " --bg -", 1);
+            let command = wrap_command(&command, room.max(1), usize::MAX);
+            lines.extend(command.into_iter().map(|line| (line, fg(theme::TEXT))));
+        }
+        Err(why) => lines.push((format!("({why})"), fg(theme::DIM))),
+    }
+    lines
+}
+
+/// The launch as it would be now.
+fn planned(form: &Form, setup: &Setup) -> Result<super::Plan, String> {
     // Nothing is refused while a field is only empty: the command is shown
     // with a stand-in, and a refusal is said only for a name that was typed.
     let mut request = form.request();
@@ -337,19 +403,7 @@ fn will_run(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
     if request.task.trim().is_empty() {
         "…".clone_into(&mut request.task);
     }
-    match plan(&request, setup, "…", Where::Background) {
-        Ok(plan) => {
-            let command = plan.shown().replacen(" -", " --bg -", 1);
-            let width = room.saturating_sub(2).max(1);
-            lines.extend(
-                wrap_command(&command, width, 3)
-                    .into_iter()
-                    .map(|line| (format!("  {line}"), fg(theme::DIM))),
-            );
-        }
-        Err(why) => lines.push((format!("  ({why})"), fg(theme::DIM))),
-    }
-    lines
+    plan(&request, setup, "…", Where::Background)
 }
 
 /// `command` cut between its words into at most `lines` lines of `width`

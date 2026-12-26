@@ -11,17 +11,17 @@ expression: shown
 ┃   ├─ ◆ search-cart  2 doing                 mission     ● working            ┃
 ┃   │  ├─ ● box                               agent       ○ idle          38%  ┃
 ┃   │  ╰─ ● index                             worker      ● working       38%  ┃
-┃ ▸ ├─ ◆ checkout-slow  ✓ 1  ● 1  ○ 1         mission     ● working       38%  ┃
+┃ ▸ ├─ ◆ checkout-slow  2 next                mission     ● working       38%  ┃
 ┃   │  ╰─ ◇ Explore: product reads                                   ● 1 min   ┃
-┃   ├─ ◆ volee 0.25.1  ✓ 1  ● 1  ○ 1          mission     ● working       38%  ┃
-┃   ╰─ ◆ login-times                          mission     ✓ to read       38%  ┃
+┃   ├─ ◆ volee 0.25.1  1 next                 mission     ● working       38%  ┃
+┃   ╰─ ◆ login-times  1 done · 3 next         mission     ✓ to read       38%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ mission · checkout-slow · working ──────────────────────────────── 4 min ─╮
 │ Edit: src/cart/query.rs                                                      │
 │ Mission: Why is the checkout slow?                                           │
-│ 1 done · 1 doing · 1 next                                                    │
+│ 1 done · 1 doing · 2 next                                                    │
 │ shop-api · mission/checkout-slow · one worker                                │
 │ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
 ╰──────────────────────────────────────────────────────────────────────────────╯

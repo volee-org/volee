@@ -352,6 +352,8 @@ pub struct Act {
     pub(crate) planned_at: i64,
     /// The mission that closes without a window when nothing would be lost.
     pub(crate) at_once: Option<String>,
+    /// The mission the last word is about, and that word.
+    pub(crate) said_of: Option<(String, String)>,
     /// Its agent moved since it was read.
     pub(crate) work_moved: bool,
     /// When it was last read again for that.

@@ -25,7 +25,7 @@ expression: shown
 ╭─ ▸ mission · checkout-slow · working ──────────────────────────────────────────────────── 4 min ─╮
 │ Edit: src/cart/query.rs                                                                          │
 │ Mission: Why is the checkout slow?                                                               │
-│ 1 done · 1 doing · 1 next                                                                        │
+│ 1 done · 1 doing · 2 next                                                                        │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · mission/checkout-slow · one worker                                                    │

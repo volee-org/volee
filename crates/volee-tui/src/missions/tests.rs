@@ -419,3 +419,61 @@ fn the_work_of_a_mission_that_nobody_took_can_be_set_aside() {
         "{shown}"
     );
 }
+
+#[test]
+fn what_comes_next_is_whole_on_screen_and_the_result_is_cut() {
+    let mut app = app("login-times");
+    change(&mut app, |snapshot| {
+        let card = snapshot.missions.iter_mut();
+        for card in card.filter(|card| card.name == "login-times") {
+            card.actions[0].result = Some("One more line of the answer.\n".repeat(40));
+            for action in &mut card.actions[1..] {
+                action.goal = "A goal so long that it takes more than two lines. ".repeat(5);
+            }
+        }
+    });
+    press(&mut app, "o");
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        for needle in [
+            "1  ",
+            "3  ",
+            "n  Something else",
+            "c  Close",
+            "more lines (j)",
+            "1-3 start",
+        ] {
+            assert!(shown.contains(needle), "{needle} {width}x{height}\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn what_was_said_of_a_mission_goes_with_the_selection() {
+    let mut app = app("login-times");
+    let asked = volee_proto::work::ActParams {
+        mission: "login-times".to_owned(),
+        what: Change::Start {
+            id: 2,
+            model: None,
+            effort: None,
+            now: false,
+        },
+        by: None,
+    };
+    let answer = Answer {
+        ok: true,
+        message: "Action 2 is started.".to_owned(),
+        ..Answer::default()
+    };
+    app.reply(crate::act::Reply::Changed(
+        Box::new(asked),
+        Box::new(answer),
+    ));
+    press(&mut app, "?");
+    assert!(app.note.is_some(), "the same mission");
+    press(&mut app, "?");
+    app.selected = Some("checkout-slow".to_owned());
+    press(&mut app, "+");
+    assert_eq!(app.note, None);
+}

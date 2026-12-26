@@ -61,7 +61,7 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
         return;
     }
     let finished = app.agent("docs-fix").is_some_and(|a| a.finished);
-    let mut lines = vec!["A worker under a mission is launched by its coordinator."];
+    let mut lines = vec!["A mission is one line while one agent does it: + shows its actions."];
     if finished {
         lines.push("docs-fix is finished: select it and press o to read it.");
     }

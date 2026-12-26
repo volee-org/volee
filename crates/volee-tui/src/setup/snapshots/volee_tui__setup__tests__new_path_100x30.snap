@@ -19,9 +19,9 @@ expression: "screen(&mut app, 100, 30)"
     ║                                                                                          ║
     ║  One agent does it all. No branch is shown until it writes something.                    ║
     ║                                                                                          ║
-    ║  WILL RUN  opens here, in volee: a Claude background session                             ║
-    ║    '' --bg -w write-intro --name write-intro --model opus --effort medium                ║
-    ║    --append-system-prompt-file 'write-intro-….md' -- 'Write the intro'                   ║
+    ║  WILL RUN  '' --bg -w write-intro --name write-intro --model opus --effort medium…       ║
+    ║            ctrl+o the whole command                                                      ║
+    ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║
     ║                                                                                          ║

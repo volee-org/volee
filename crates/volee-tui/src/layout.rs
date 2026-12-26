@@ -231,7 +231,8 @@ fn line_width(app: &App, agent: &UiAgent) -> i32 {
     } else {
         0
     };
-    let wide = 2 + app.title(agent).width() + state + runs;
+    let next = app.next_of(agent).map_or(0, |next| 1 + next.width());
+    let wide = 2 + app.title(agent).width() + state + runs + next;
     i32::try_from(wide).unwrap_or(WIDEST).min(WIDEST)
 }
 

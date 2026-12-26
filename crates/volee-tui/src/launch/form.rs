@@ -95,6 +95,8 @@ pub struct Form {
     pub(crate) named: bool,
     pub(crate) modelled: bool,
     pub(crate) measured: bool,
+    /// The whole command is read, instead of the fields.
+    pub(crate) whole: bool,
     /// Why the last Enter was refused.
     pub(crate) refused: Option<String>,
     /// A free name offered after a refusal for a name in use: Tab takes it.
@@ -415,6 +417,10 @@ impl Form {
     /// A key press.
     pub fn key(&mut self, key: KeyCode) -> FormKey {
         self.refused = None;
+        // Back to the fields; `esc` does no more than that.
+        if std::mem::take(&mut self.whole) && key == KeyCode::Esc {
+            return FormKey::Filling;
+        }
         if let Some(offered) = self.offered.take()
             && key == KeyCode::Tab
         {

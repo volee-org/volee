@@ -1431,6 +1431,20 @@ fn the_command_of_the_dialog_breaks_between_words_and_a_blank_name_is_not_an_err
     for c in "a-rather-long-worker-name-x".chars() {
         press(&mut long, &[KeyCode::Char(c)]);
     }
+    // On one line, then whole behind a key no field takes.
+    let one = screen(&mut long, 80, 24);
+    assert!(
+        one.contains("WILL RUN  claude --bg -w a-rather-long"),
+        "{one}"
+    );
+    assert!(one.contains("ctrl+o the whole command"), "{one}");
+    let control = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL);
+    assert_eq!(long.key(control), None);
+    insta::assert_snapshot!("whole_command_80x24", screen(&mut long, 80, 24));
+    press(&mut long, &[KeyCode::Esc]);
+    let back = screen(&mut long, 80, 24);
+    assert!(back.contains("a-rather-long-worker-name-x▏"), "{back}");
+    long.key(control);
     let shown = screen(&mut long, 80, 24);
     assert!(
         shown.contains("--model opus") || shown.contains("--model\u{20}"),

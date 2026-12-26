@@ -37,6 +37,9 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     if runs > 0 {
         after.push((format!(" ▷{runs}"), fg(theme::BLUE)));
     }
+    if let Some(next) = app.next_of(agent) {
+        after.push((format!(" {next}"), fg(theme::DIM)));
+    }
     let width = u16::try_from(node.width).unwrap_or(0);
     let kept: usize = after.iter().map(|(text, _)| text.width()).sum();
     let kept = u16::try_from(kept).unwrap_or(0);

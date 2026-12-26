@@ -19,10 +19,10 @@ expression: shown
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
 ┗║  Each agent spends your quota.                                             ║┛
 ╭║                                                                            ║╮
-│║  WILL RUN  opens here, in volee: a Claude background session               ║│
-│║    '' --bg --name name --model opus --effort medium                        ║│
-│║    --append-system-prompt-file 'name-….md' --add-dir=/home/ada/code/one    ║│
-│║    --disallowedTools=Edit,Write,NotebookEdit -- '…'                        ║│
+│║  WILL RUN  '' --bg --name name --model opus --effort medium…               ║│
+│║            ctrl+o the whole command                                        ║│
+│║                                                                            ║│
+│║                                                                            ║│
 │║  path of one more repository   ↵ launch   tab next field   esc cancel      ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯
   NEW   api-orders                                                   esc close

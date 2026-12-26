@@ -847,7 +847,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
                 Some(_) => String::new(), // It counts by the second.
                 None => since(app, agent),
             };
-            if age.is_empty() {
+            let next = app.next_of(agent).filter(|_| status == Status::Result);
+            if let Some(next) = next {
+                format!("{} {} · {next}", glyph(app, status), status.said())
+            } else if age.is_empty() {
                 format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
                 format!("{} {} · {age}", glyph(app, status), status.said())

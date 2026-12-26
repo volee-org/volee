@@ -10,9 +10,9 @@ expression: shown
 │   ◆ lead                   ○ │ ┃  mission/volee-0.25.1  +84 −12 ↑2                                                                     volee → main  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 2                      │
 │ ▾ MISSIONS ───────────────── │ ┃    ✓ 1  A triple click copies the word                                                        asked by lead, 03:00  ┃│ login-times   to read       6 min  │
-│   ◆ checkout-slow          ● │ ┃         Fixed, with a test.                                                                                         ┃│   How long does a login last?      │
+│   ◆ checkout-slow   2 next ● │ ┃         Fixed, with a test.                                                                                         ┃│   How long does a login last?      │
 │▸  ◆ volee 0.25.1           ○ │ ┃    ✓ 2  The tree jumps when a mission closes                                                  asked by lead, 03:53  ┃│ volee 0.25.1  to read       12 min │
-│   ◆ login-times            ○ │ ┃         Fixed, with a test.                                                                                         ┃│   Two birds on one branch          │
+│   ◆ login-times     3 next ○ │ ┃         Fixed, with a test.                                                                                         ┃│   Two birds on one branch          │
 │   ◆ search-cart            ● │ ┃    ✓ 3  Two birds on one branch                                                        asked by druid-binds, 04:19  ┃│                                    │
 │                              │ ┃         Fixed, with a test.                                                                                         ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

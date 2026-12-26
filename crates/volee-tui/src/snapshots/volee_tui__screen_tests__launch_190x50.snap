@@ -31,7 +31,7 @@ expression: shown
 │ where    a terminal          │ ┃               ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║       │  ┃│                                    │
 │                              │ ┃               ║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║CartP… │  ┃│                                    │
 │ ◇ cart totals                │ ┃               ║    the cart queries'                                                                     ║       │  ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃               ║                                                                                          ║───────╯  ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃               ║    ctrl+o the whole command                                                              ║───────╯  ┃│                                    │
 │ ◎ watch the build            │ ┃               ║                                                                                          ║          ┃│                                    │
 │ ▫ gate.sh                    │ ┃               ║                                                                                          ║          ┃│                                    │
 │                              │ ┃               ║                                                                                          ║          ┃│                                    │

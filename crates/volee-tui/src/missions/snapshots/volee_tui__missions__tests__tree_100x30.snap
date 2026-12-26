@@ -11,10 +11,10 @@ expression: shown
 │                        │ ┃   ├─ ◆ search-cart  2 doing          mission     ● working            ┃
 │ ▾ MISSIONS ─────────── │ ┃   │  ├─ ● box                        agent       ○ idle          38%  ┃
 │▸  ◆ checkout-slow    ● │ ┃   │  ╰─ ● index                      worker      ● working       38%  ┃
-│   ◆ volee 0.25.1     ● │ ┃ ▸ ├─ ◆ checkout-slow  ✓ 1  ● 1  ○ 1  mission     ● working       38%  ┃
+│   ◆ volee 0.25.1     ● │ ┃ ▸ ├─ ◆ checkout-slow  2 next         mission     ● working       38%  ┃
 │   ◆ login-times      ○ │ ┃   │  ╰─ ◇ Explore: product reads                            ● 1 min   ┃
-│   ◆ search-cart      ● │ ┃   ├─ ◆ volee 0.25.1  ✓ 1  ● 1  ○ 1   mission     ● working       38%  ┃
-│                        │ ┃   ╰─ ◆ login-times                   mission     ✓ to read       38%  ┃
+│   ◆ search-cart      ● │ ┃   ├─ ◆ volee 0.25.1  1 next          mission     ● working       38%  ┃
+│                        │ ┃   ╰─ ◆ login-times  1 done · 3 next  mission     ✓ to read       38%  ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
@@ -25,7 +25,7 @@ expression: shown
 ╭─ ▸ mission · checkout-slow · working ──────────────────────────────────────────────────── 4 min ─╮
 │ Edit: src/cart/query.rs                                                                          │
 │ Mission: Why is the checkout slow?                                                               │
-│ 1 done · 1 doing · 1 next                                                                        │
+│ 1 done · 1 doing · 2 next                                                                        │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · mission/checkout-slow · one worker                                                    │

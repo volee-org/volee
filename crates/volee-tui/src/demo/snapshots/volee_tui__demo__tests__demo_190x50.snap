@@ -12,7 +12,7 @@ expression: "screen(&mut demo, width, height)"
 │ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                     ┃│ search-spike  question      4 min  │
 │   ◆ docs-fix               ○ │ ┃                                    │ api                                      │                                     ┃│   Which search index should I try… │
 │   ◆ refunds                ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
-│   ◆ slow-cart              ○ │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 3                      │
+│   ◆ slow-cart       3 next ○ │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 3                      │
 │   ◆ web 1.4.1              ○ │ ┃                                          •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix      finished      9 min  │
 │                              │ ┃                                          ┊                                          ┊                               ┃│   +15 −12 ↑1                       │
 │ ▾ ON THEIR OWN ───────────── │ ┃                          ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ─────────────────╮                 ┃│ slow-cart     to read       7 min  │
@@ -39,7 +39,7 @@ expression: "screen(&mut demo, width, height)"
 │                              │ ┃                  ╰─✗ npm run l… ✗ 1 min                                                                             ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃  A worker under a mission is launched by its coordinator.                                                           ┃│                                    │
+│                              │ ┃  A mission is one line while one agent does it: + shows its actions.                                                ┃│                                    │
 │                              │ ┃  docs-fix is finished: select it and press o to read it.                                                            ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 ╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯

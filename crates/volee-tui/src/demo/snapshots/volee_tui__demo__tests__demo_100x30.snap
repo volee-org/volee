@@ -12,13 +12,13 @@ expression: "screen(&mut demo, width, height)"
 │ ▾ MISSIONS ─────────── │ ┃ ▸ │  ├─ ● refunds-api                worker      ◉ permission    48%  ┃
 │   ◆ docs-fix         ○ │ ┃   │  │  ├─ ◎ monitor: watch the migration                   ● 1 min   ┃
 │   ◆ refunds          ◉ │ ┃   │  │  ├─ ▷ bash: cargo test --workspace                   ● 2 min   ┃
-│   ◆ slow-cart        ○ │ ┃   │  │  ├─ ◇ Explore: how orders are paid                   ● 3 min   ┃
+│   ◆ slow-cart 3 next ○ │ ┃   │  │  ├─ ◇ Explore: how orders are paid                   ● 3 min   ┃
 │   ◆ web 1.4.1        ○ │ ┃   │  │  ├─ ▫ gate.sh                                        ● 40 min  ┃
 │                        │ ┃   │  │  ╰─ ✗ bash: npm run lint                             ✗ 1 min   ┃
 │ ▾ ON THEIR OWN ─────── │ ┃   │  ╰─ ● refunds-web                worker      ● working       27%  ┃
 │   ○ notes            ○ │ ┃   ╰─ ◆ docs-fix                      mission     ✓ finished      14%  ┃
 │   ◉ search-spike     ◉ │ ┃                                                                       ┃
-│                        │ ┃  A worker under a mission is launched by its coordinator.             ┃
+│                        │ ┃  A mission is one line while one agent does it: + shows its actions.  ┃
 │                        │ ┃  docs-fix is finished: select it and press o to read it.              ┃
 │                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

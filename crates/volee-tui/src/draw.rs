@@ -150,7 +150,9 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
 }
 
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
-    let panel_height = panel_height(body.height);
+    // What came of an action takes the place of the panel on a small screen.
+    let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
+    let panel_height = if reads { 0 } else { panel_height(body.height) };
     let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
     let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
     let mut view = upper;
@@ -178,9 +180,16 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
         cards::tree(app, buffer, view);
     }
     // The whole request is in the panel: the keys may decide from here.
+    if reads {
+        return;
+    }
     if let Some(id) = panel::action(app, buffer, lower) {
         app.act.whole = Some(id);
     }
+}
+
+fn size(columns: usize) -> u16 {
+    u16::try_from(columns).unwrap_or(u16::MAX)
 }
 
 fn panel_height(body: u16) -> u16 {
@@ -781,7 +790,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                         color(status)
                     }),
                 );
-                put(
+                let end = put(
                     buffer,
                     inside.x + 5 + indent,
                     y,
@@ -789,6 +798,13 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     &app.title(agent),
                     name_style,
                 );
+                // Whole after the name, or not at all.
+                if let Some(next) = app.next_of(agent)
+                    && end + 1 + size(next.width()) < inside.right() - 2
+                {
+                    let x = inside.right() - 3 - size(next.width());
+                    put(buffer, x, y, size(next.width()), &next, fg(theme::DIM));
+                }
                 let (badge, badge_color) = if app.calls(agent) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
                 } else if status == Status::Working {

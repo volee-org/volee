@@ -2,7 +2,7 @@
 //! agent's own card and line; with several, a line of its own above them.
 
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
-use volee_proto::work::{Action, Origin, Step};
+use volee_proto::work::{Action, Step};
 
 use crate::app::{App, Status};
 
@@ -78,8 +78,8 @@ pub(crate) fn title_of(card: &MissionCard) -> String {
         .unwrap_or_else(|| card.name.clone())
 }
 
-/// How many of its actions are done, in progress and asked. The
-/// release of a version is none of them, nor is what an agent proposed.
+/// How many of its actions are done, in progress and not started, asked or
+/// proposed. The release of a version is none of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Counts {
     done: usize,
@@ -91,35 +91,40 @@ impl Counts {
     pub(crate) fn of(card: &MissionCard) -> Self {
         let mut counts = Self::default();
         for action in card.actions.iter().filter(|a| !a.release) {
-            match (action.state, action.origin) {
-                (Step::Done, _) => counts.done += 1,
-                (Step::Doing, _) => counts.doing += 1,
-                (Step::Next, Origin::Asked) => counts.next += 1,
-                (Step::Next, Origin::Proposed) => {}
+            match action.state {
+                Step::Done => counts.done += 1,
+                Step::Doing => counts.doing += 1,
+                Step::Next => counts.next += 1,
             }
         }
         counts
     }
 
-    /// `2 done · 1 doing · 1 next`, within `room` columns; nothing for a
-    /// mission of one action, which its state already says.
+    /// `2 done · 1 doing · 1 next`, or `1 next` alone within less than that;
+    /// nothing for a mission of one action, which its state already says.
     pub(crate) fn words(self, room: usize) -> String {
         let all = [
-            (self.done, "done", "✓"),
-            (self.doing, "doing", "●"),
-            (self.next, "next", "○"),
+            (self.done, "done"),
+            (self.doing, "doing"),
+            (self.next, "next"),
         ];
-        if all.iter().map(|(n, ..)| n).sum::<usize>() < 2 {
+        if self.done + self.doing + self.next < 2 {
             return String::new();
         }
-        let some = || all.iter().filter(|(n, ..)| *n > 0);
-        let words: Vec<String> = some().map(|(n, word, _)| format!("{n} {word}")).collect();
+        let some = all.iter().filter(|(n, _)| *n > 0);
+        let words: Vec<String> = some.map(|(n, word)| format!("{n} {word}")).collect();
         let words = words.join(" · ");
         if words.chars().count() <= room {
             return words;
         }
-        let marks: Vec<String> = some().map(|(n, _, mark)| format!("{mark} {n}")).collect();
-        marks.join("  ")
+        self.next_words()
+            .filter(|words| words.len() <= room)
+            .unwrap_or_default()
+    }
+
+    /// `2 next`, when something is.
+    fn next_words(self) -> Option<String> {
+        (self.next > 0).then(|| format!("{} next", self.next))
     }
 }
 
@@ -196,6 +201,11 @@ impl App {
         self.mission_shown(agent)
             .map(|card| Counts::of(card).words(room))
             .unwrap_or_default()
+    }
+
+    /// `2 next`, for a line with no room for the rest.
+    pub(crate) fn next_of(&self, agent: &UiAgent) -> Option<String> {
+        Counts::of(self.mission_shown(agent)?).next_words()
     }
 
     /// What is to read of a mission: the newest thing that came of it and that

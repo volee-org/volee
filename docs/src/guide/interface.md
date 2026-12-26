@@ -532,7 +532,8 @@ quota. `default` passes nothing, so Claude Code uses its own setting.
 coordinator, `space` ticks the repositories, and two more fields give the model and the effort
 of the agents it starts. In its `path`, `↵` adds what is typed and waits for the next one; on
 an empty path it launches. A typed path is never left out: `↵` adds it first, from any field.
-The dialog shows the command before `↵` runs it; `esc` cancels.
+The dialog shows the command before `↵` runs it, on one line on a small screen; `ctrl+o` shows
+all of it, and `esc` goes back to the fields. In the fields, `esc` cancels.
 
 The agent starts in Claude Code's own permission mode: volee passes none, so under
 `auto` it decides permissions itself and none reaches volee (see
@@ -555,7 +556,8 @@ other key drops the offer.
 
 A mission that one agent does is one card and one line: its name, its goal, the state
 of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `result to read`
-when one ended. Its branch is shown once something is written, and only then is its agent
+when one ended. `next` counts what was asked and what is proposed, never the release of a
+version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
 called a worker.
 
 `+` on it shows its actions, each with its number:
@@ -582,7 +584,8 @@ n  Something else...
 c  Close the mission                  nothing was written, nothing is lost
 ```
 
-A digit starts the line it is on, as it reads. The same agent goes on, unless your words
+Up to three steps are always on screen: a long result is cut first, and `j` reads on.
+A digit starts the line it is on, as it reads, and only when it is on screen. The same agent goes on, unless your words
 call for another model; `e` changes the model and the effort of a line before you start it.
 When the list changes under your fingers, the keys wait half a second. `w` writes to the agent,
 and `d`, `r`, `m` are there when it wrote something. `c` closes at once when the branch has no

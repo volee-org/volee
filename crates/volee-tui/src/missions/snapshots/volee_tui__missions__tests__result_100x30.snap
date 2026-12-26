@@ -16,19 +16,19 @@ expression: shown
 │   ◆ search-cart      ● │ ┃                                                                       ┃
 │                        │ ┃  Nothing was changed.                                                 ┃
 │                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃  NEXT                                                                 ┃
 │                        │ ┃  1  End the other sessions when the password changes                  ┃
 │                        │ ┃     same agent · opus medium                                          ┃
-│                        │ ┃  ↓ 6 more lines (j)                                                   ┃
-│                        │ ┃  1 start   e model and effort   w write to it   esc later             ┃
+│                        │ ┃  2  Say in the settings how long a login lasts                        ┃
+│                        │ ┃     same agent · opus medium                                          ┃
+│                        │ ┃  3  Rename maxAge in the three config files                           ┃
+│                        │ ┃     new agent · haiku low · prepares or tidies                        ┃
+│                        │ ┃  n  Something else...                                                 ┃
+│                        │ ┃  c  Close the mission                                                 ┃
+│                        │ ┃  1-3 start   e model and effort   w write to it   esc later           ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · login-times · idle ───────────────────────────────────────────────────────── 6 min ─╮
-│ Waits for its next instruction.                                                                  │
-│ Mission: How long does a login last?                                                             │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ shop-web · one agent                                                                             │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   RESULT   login-times                                                          esc later   ? help

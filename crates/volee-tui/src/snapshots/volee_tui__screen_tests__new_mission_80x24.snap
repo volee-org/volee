@@ -17,8 +17,8 @@ expression: "screen(&mut app, 80, 24)"
 ┃║  The coordinator splits it, starts one agent per action and reports.       ║┃
 ┃║  Each agent spends your quota.                                             ║┃
 ┃║                                                                            ║┃
-┗║  WILL RUN  opens here, in volee: a Claude background session               ║┛
-╭║    (choose a repository)                                                   ║╮
+┗║  WILL RUN  (choose a repository)                                           ║┛
+╭║            ctrl+o the whole command                                        ║╮
 │║                                                                            ║│
 │║                                                                            ║│
 │║                                                                            ║│

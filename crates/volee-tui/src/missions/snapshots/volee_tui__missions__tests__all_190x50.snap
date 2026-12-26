@@ -9,10 +9,10 @@ expression: shown
 │ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃
 │   ◆ lead                   ○ │ ┃                                                                                                                                                           ┃
 │                              │ ┃  ▾ ◆ lead                        lead       idle         5 min   shop            main                Opus 5.5   38%                                       ┃
-│ ▾ MISSIONS ───────────────── │ ┃      ◆ login-times               mission    to read      6 min   shop-web                            Opus 5.5   38%                                       ┃
-│▸  ◆ checkout-slow          ● │ ┃▸     ◆ checkout-slow             mission    working      4 min   shop-api        mission/checkout-s… Opus 5.5   38%   +36 −8 ↑1      ✓ 1  ● 1  ○ 1        ┃
-│   ◆ volee 0.25.1           ● │ ┃      ◆ volee 0.25.1              mission    working      12 min  volee           mission/volee-0.25… Opus 5.5   38%   +84 −12 ↑2     ✓ 1  ● 1  ○ 1        ┃
-│   ◆ login-times            ○ │ ┃    ▾ ◆ search-cart               mission    working              shop-api                                                            2 doing              ┃
+│ ▾ MISSIONS ───────────────── │ ┃      ◆ login-times               mission    to read      6 min   shop-web                            Opus 5.5   38%                  1 done · 3 next      ┃
+│▸  ◆ checkout-slow   2 next ● │ ┃▸     ◆ checkout-slow             mission    working      4 min   shop-api        mission/checkout-s… Opus 5.5   38%   +36 −8 ↑1      2 next               ┃
+│   ◆ volee 0.25.1    1 next ● │ ┃      ◆ volee 0.25.1              mission    working      12 min  volee           mission/volee-0.25… Opus 5.5   38%   +84 −12 ↑2     1 next               ┃
+│   ◆ login-times     3 next ○ │ ┃    ▾ ◆ search-cart               mission    working              shop-api                                                            2 doing              ┃
 │   ◆ search-cart            ● │ ┃        ● index                   worker     working      20 min  shop-api        mission/search-cart Opus 5.5   38%   no commit      search-cart          ┃
 │                              │ ┃        ○ box                     agent      idle         3 min   shop-web        mission/search-cart Opus 5.5   38%   no commit      search-cart          ┃
 │                              │ ┃                                                                                                                                                           ┃
@@ -46,7 +46,7 @@ expression: shown
 ╭─ ▸ mission · checkout-slow · working ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 4 min ─╮
 │ Edit: src/cart/query.rs                                                                                                                                                                    │
 │ Mission: Why is the checkout slow?                                                                                                                                                         │
-│ 1 done · 1 doing · 1 next                                                                                                                                                                  │
+│ 1 done · 1 doing · 2 next                                                                                                                                                                  │
 │                                                                                                                                                                                            │
 │ shop-api · mission/checkout-slow · one worker                                                                                                                                              │
 │ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                                                                                                                        │

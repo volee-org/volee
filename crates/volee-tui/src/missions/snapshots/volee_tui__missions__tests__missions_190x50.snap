@@ -7,12 +7,12 @@ expression: shown
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · missions ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ MISSIONS ───────────────── │ ┃ ╭─ checkout-slow ────────────╮  ╭─ volee 0.25.1 ─────────────╮  ┏━ login-times ━━━━━━━━━━━━━━┓                      ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ checkout-slow          ● │ ┃ │ ● working · 4 min          │  │ ● working · 12 min         │  ┃ ✓ result to read · 6 min   ┃                      ┃│                                    │
-│   ◆ volee 0.25.1           ● │ ┃ │ Why is the checkout slow?  │  │ Fixes after 0.25.0         │  ┃ How long does a login las… ┃                      ┃│ ✓ TO READ · 1                      │
-│▸  ◆ login-times            ○ │ ┃ │ 1 done · 1 doing · 1 next  │  │ 1 done · 1 doing · 1 next  │  ┃ shop-web                   ┃                      ┃│ login-times   to read       6 min  │
-│   ◆ search-cart            ● │ ┃ │ mission/checkout-slow      │  │ mission/volee-0.25.1       │  ┃ Opus 5.5                   ┃                      ┃│   How long does a login last?      │
-│                              │ ┃ │ Opus 5.5                   │  │ Opus 5.5                   │  ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃                      ┃│                                    │
-│                              │ ┃ │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  ┃                            ┃                      ┃│                                    │
+│   ◆ checkout-slow   2 next ● │ ┃ │ ● working · 4 min          │  │ ● working · 12 min         │  ┃ ✓ result to read · 3 next  ┃                      ┃│                                    │
+│   ◆ volee 0.25.1    1 next ● │ ┃ │ Why is the checkout slow?  │  │ Fixes after 0.25.0         │  ┃ How long does a login las… ┃                      ┃│ ✓ TO READ · 1                      │
+│▸  ◆ login-times     3 next ○ │ ┃ │ 1 done · 1 doing · 2 next  │  │ 1 done · 1 doing · 1 next  │  ┃ 1 done · 3 next            ┃                      ┃│ login-times   to read       6 min  │
+│   ◆ search-cart            ● │ ┃ │ mission/checkout-slow      │  │ mission/volee-0.25.1       │  ┃ shop-web                   ┃                      ┃│   How long does a login last?      │
+│                              │ ┃ │ Opus 5.5                   │  │ Opus 5.5                   │  ┃ Opus 5.5                   ┃                      ┃│                                    │
+│                              │ ┃ │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃                      ┃│                                    │
 │                              │ ┃ │ +36 −8 ↑1                  │  │ +84 −12 ↑2                 │  ┃                            ┃                      ┃│                                    │
 │                              │ ┃ │ Edit: src/cart/query.rs    │  │                            │  ┃                            ┃                      ┃│                                    │
 │                              │ ┃ ╰────────────────────────────╯  ╰────────────────────────────╯  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      ┃│                                    │
@@ -47,7 +47,7 @@ expression: shown
 │ ✓ How long does a login last?                                                                                                                                                              │
 │ Thirty days, renewed at each visit.                                                                                                                                                        │
 │ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs out.                                    │
-│ Mission: How long does a login last?                                                                                                                                                       │
+│ … (o opens the whole of it)                                                                                                                                                                │
 │ shop-web · one agent                                                                                                                                                                       │
 │ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

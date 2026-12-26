@@ -14,10 +14,10 @@ expression: shown
 ┃║                                                                            ║┃
 ┃║  One agent does it all. No branch is shown until it writes something.      ║┃
 ┃║                                                                            ║┃
-┃║  WILL RUN  opens here, in volee: a Claude background session               ║┃
-┃║    claude --bg -w checkout-slow --name checkout-slow --model opus          ║┃
-┃║    --effort medium --append-system-prompt-file 'checkout-slow-….md' --     ║┃
-┗║    'Is the checkout slow? Look at the cart queries'                        ║┛
+┃║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opu…  ║┃
+┃║            ctrl+o the whole command                                        ║┃
+┃║                                                                            ║┃
+┗║                                                                            ║┛
 ╭║                                                                            ║╮
 │║                                                                            ║│
 │║                                                                            ║│

@@ -1713,6 +1713,7 @@ impl App {
                 key
             });
             self.settle_zoom();
+            self.leave_words();
             self.arm();
             self.played(effect)
         };
@@ -1737,6 +1738,13 @@ impl App {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         if control && key.code == KeyCode::Char('c') {
             return Some(Effect::Quit);
+        }
+        if control
+            && key.code == KeyCode::Char('o')
+            && let Some(Overlay::New(form)) = &mut self.overlay
+        {
+            form.whole = !form.whole;
+            return None;
         }
         if control && (self.filtering || self.overlay.is_some() || self.setup.is_some()) {
             return None;

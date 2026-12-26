@@ -8,10 +8,10 @@ expression: shown
 ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ lead                                    lead        ○ idle          38%  ┃
-┃   ├─ ◆ checkout-slow  ✓ 1  ● 1  ○ 1         mission     ● working       38%  ┃
+┃   ├─ ◆ checkout-slow  2 next                mission     ● working       38%  ┃
 ┃   │  ╰─ ◇ Explore: product reads                                   ● 1 min   ┃
-┃   ├─ ◆ volee 0.25.1  ✓ 1  ● 1  ○ 1          mission     ● working       38%  ┃
-┃ ▸ ╰─ ◆ login-times                          mission     ✓ to read       38%  ┃
+┃   ├─ ◆ volee 0.25.1  1 next                 mission     ● working       38%  ┃
+┃ ▸ ╰─ ◆ login-times  1 done · 3 next         mission     ✓ to read       38%  ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

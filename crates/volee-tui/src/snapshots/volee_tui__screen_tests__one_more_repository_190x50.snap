@@ -35,11 +35,11 @@ expression: shown
 │ ◎ watch the build            │ ┃               ║    '' --bg --name name --model opus --effort medium --append-system-prompt-file          ║          ┃│                                    │
 │ ▫ gate.sh                    │ ┃               ║    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ║          ┃│                                    │
 │                              │ ┃               ║    -- '…'                                                                                ║          ┃│                                    │
+│                              │ ┃               ║    ctrl+o the whole command                                                              ║          ┃│                                    │
 │                              │ ┃               ║                                                                                          ║          ┃│                                    │
 │                              │ ┃               ║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║          ┃│                                    │
 │                              │ ┃               ║                                                                                          ║          ┃│                                    │
 │                              │ ┃               ╚══════════════════════════════════════════════════════════════════════════════════════════╝          ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 ╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯

@@ -326,6 +326,21 @@ impl App {
         }))))
     }
 
+    /// What was said of a mission goes once another one is selected.
+    pub(crate) fn leave_words(&mut self) {
+        let Some((mission, words)) = &self.act.said_of else {
+            return;
+        };
+        let there = self.selected_agent().and_then(|a| a.mission.as_ref()) == Some(mission);
+        if there && self.note.as_ref() == Some(words) {
+            return;
+        }
+        if self.note.as_ref() == Some(words) {
+            self.note = None;
+        }
+        self.act.said_of = None;
+    }
+
     /// What came of a change to a mission: the agent it needs is launched.
     pub(crate) fn change_answered(
         &mut self,
@@ -334,7 +349,8 @@ impl App {
     ) -> Option<Effect> {
         self.act.busy = None;
         if answer.ok {
-            self.mention(answer.message);
+            self.mention(answer.message.clone());
+            self.act.said_of = Some((asked.mission.clone(), answer.message));
             return answer.launch.map(Effect::ForAction);
         }
         let title = format!("mission {}", asked.mission);
@@ -439,17 +455,23 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
         .filter(|a| a.state == Step::Done && !a.release)
         .max_by_key(|a| (a.done_at, a.id));
     // Under an older result, what comes next is not what followed it.
+    let size = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
+    let rows = inside.height - 1;
     let (foot, ends) = if newest.is_some_and(|a| a.id == next.action) {
-        what_next(app, &card, next, width)
+        let whole = what_next(app, &card, next, width, usize::MAX);
+        // The result gives its place first, then the longest words.
+        if size(whole.0.len() + 1 + LEAST) > rows {
+            what_next(app, &card, next, width, 2)
+        } else {
+            whole
+        }
     } else {
         (Vec::new(), Vec::new())
     };
-    let size = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
-    let rows = inside.height - 1;
-    // The result scrolls over what comes next, or with it on few lines.
+    // The result scrolls over what comes next, or with it when that is long.
     let fixed = size(foot.len() + 1);
     let mut start = 0;
-    let (over, under) = if rows >= fixed + 7 {
+    let (over, under) = if rows >= fixed + size(LEAST) {
         (rows - fixed, foot)
     } else {
         blank(&mut lines);
@@ -494,7 +516,18 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
     at(inside.bottom() - 1, &(keys, fg(theme::LAVENDER)));
 }
 
-fn what_next(app: &App, card: &MissionCard, next: &Next, width: usize) -> (Vec<Line>, Vec<usize>) {
+/// The lines the result keeps over what comes next.
+const LEAST: usize = 3;
+
+/// What comes next, each on `most` lines at most, and where each ends.
+#[allow(clippy::too_many_lines)] // One list, read from top to bottom.
+fn what_next(
+    app: &App,
+    card: &MissionCard,
+    next: &Next,
+    width: usize,
+    most: usize,
+) -> (Vec<Line>, Vec<usize>) {
     let offers = offers(card);
     let mut ends = Vec::new();
     let mut lines: Vec<Line> = vec![("NEXT".to_owned(), bold(theme::MAUVE))];
@@ -541,7 +574,13 @@ fn what_next(app: &App, card: &MissionCard, next: &Next, width: usize) -> (Vec<L
             lines.push((format!("{}  {:<column$}{said}", at + 1, action.goal), style));
         } else {
             let mut goal = Vec::new();
-            wrapped(&mut goal, &action.goal, width.saturating_sub(3), style);
+            wrapped(&mut goal, &action.goal, width.saturating_sub(5), style);
+            if goal.len() > most {
+                goal.truncate(most);
+                if let Some((text, _)) = goal.last_mut() {
+                    *text = format!("{} …", text.trim_end_matches(crate::select::map::SPACE));
+                }
+            }
             for (row, (text, style)) in goal.into_iter().enumerate() {
                 let start = if row == 0 {
                     format!("{}  ", at + 1)
@@ -559,7 +598,15 @@ fn what_next(app: &App, card: &MissionCard, next: &Next, width: usize) -> (Vec<L
         .actions
         .iter()
         .filter(|a| a.state == Step::Next && !a.release && !is_offered(a));
-    for action in waits {
+    let waits: Vec<&Action> = waits.collect();
+    if waits.len() > 1 && most < usize::MAX {
+        let said = format!("○  {} more start when the agent is free", waits.len());
+        lines.push((said, fg(theme::DIM)));
+    }
+    for action in waits
+        .iter()
+        .filter(|_| waits.len() < 2 || most == usize::MAX)
+    {
         let said = format!("○  {}: starts when its agent is free", action.goal);
         wrapped(&mut lines, &said, width, fg(theme::DIM));
     }
@@ -572,6 +619,8 @@ fn what_next(app: &App, card: &MissionCard, next: &Next, width: usize) -> (Vec<L
     let row = |key: &str, what: &str, then: &str| {
         if beside {
             format!("{key}  {what:<column$}{then}")
+        } else if !then.is_empty() && 6 + what.len() + then.len() <= width {
+            format!("{key}  {what} · {then}")
         } else {
             format!("{key}  {what}")
         }
