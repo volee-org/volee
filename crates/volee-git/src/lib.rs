@@ -90,7 +90,7 @@ pub use forge::{
 pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back, taken_back};
-pub use taken::{Carried, Content, lines_in};
+pub use taken::{Among, Carried, Content, lines_in};
 
 /// Everything volee asks of git.
 ///

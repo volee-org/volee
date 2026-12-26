@@ -680,8 +680,7 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
         .filter(|(_, name)| !(of_mission && name.starts_with("worktree-")))
         .collect();
     let heads: Vec<&str> = others.iter().map(|(at, _)| *at).collect();
-    // All at once first: most of the time nobody did.
-    carried.by(&heads)?;
+    let among = carried.among(&heads)?;
     // With the very commits in its history, git tells whether it undid them. A
     // copy only looks the same: its content is looked for.
     let mut content = None;
@@ -693,11 +692,11 @@ pub(crate) fn taken_by_branch(repo: &Path, base: Option<&str>, tip: &str) -> Opt
             content.as_ref().is_some_and(|content| content.is_in(at))
         }
     };
-    let whole = |(at, _): &&(&str, &str)| carried.by(&[at]).is_some() && still(at);
     others
         .iter()
-        .find(whole)
-        .map(|(_, name)| (*name).to_owned())
+        .enumerate()
+        .find(|(n, (at, _))| among.has_all(*n) && still(at))
+        .map(|(_, (_, name))| (*name).to_owned())
 }
 
 /// The commits `branch` points at now, here and on `origin`. `None` when git

@@ -33,6 +33,7 @@ struct Commit {
     /// When this very commit was made, in seconds: a copy keeps the mark, and is
     /// made later.
     made: i64,
+    parents: Vec<String>,
     mark: Mark,
 }
 
@@ -68,20 +69,16 @@ impl Carried {
         })
     }
 
-    /// Which of `heads` took it over, as positions in `heads`: together they
+    /// Which of `heads`, whole commit ids, took it over, as positions: together they
     /// have every one of its commits. `None` when one of the commits is in none
     /// of them, or when git does not answer.
     #[must_use]
     pub fn by(&self, heads: &[&str]) -> Option<Vec<usize>> {
-        if heads.is_empty() {
-            return None;
-        }
-        // Asked for all at once first: most of the time nobody took it.
-        self.left_by(heads)?.is_empty().then_some(())?;
+        let among = self.among(heads)?;
         let mut left: HashSet<&str> = self.own.iter().map(|own| own.id.as_str()).collect();
         let mut who = Vec::new();
-        for (at, head) in heads.iter().enumerate() {
-            let missing = self.left_by(&[head])?;
+        for at in 0..heads.len() {
+            let missing = among.left_by(at)?;
             let before = left.len();
             left.retain(|id| missing.contains(id));
             if left.len() < before {
@@ -92,6 +89,27 @@ impl Carried {
             }
         }
         None
+    }
+
+    /// The commits of `heads`, whole ids, to say what each of them has. `None` when one
+    /// of the commits is in none of them, or when git does not answer.
+    #[must_use]
+    pub fn among<'a>(&'a self, heads: &'a [&'a str]) -> Option<Among<'a>> {
+        if heads.is_empty() {
+            return None;
+        }
+        // Read for all at once: most of the time nobody took it.
+        let theirs = self.since(heads)?;
+        if !self.left(&theirs).is_empty() {
+            return None;
+        }
+        // Cut, it does not say which commits are in which head.
+        let cut = theirs.len() >= THEIRS_MAX;
+        Some(Among {
+            carried: self,
+            heads,
+            theirs: (!cut).then_some(theirs),
+        })
     }
 
     /// What the work left at `tip`, to be looked for in other commits. Read
@@ -137,39 +155,83 @@ impl Carried {
         })
     }
 
-    /// The commits that none of `heads` has nor carried.
-    fn left_by(&self, heads: &[&str]) -> Option<HashSet<&str>> {
-        // Since the branch left: what was carried came after. One reading gives
-        // the history and the copies.
+    /// The commits of `heads` since the branch left: what was carried came
+    /// after. One reading gives the history and the copies.
+    fn since(&self, heads: &[&str]) -> Option<Vec<Commit>> {
         let mut range = heads.to_vec();
         range.extend(["--not", &self.fork]);
-        let mut theirs: HashMap<Mark, Vec<i64>> = HashMap::new();
-        let mut there: HashSet<String> = HashSet::new();
-        for commit in commits(&self.repo, THEIRS_MAX, &range)? {
+        commits(&self.repo, THEIRS_MAX, &range)
+    }
+
+    /// The commits that `theirs` neither have nor carried.
+    fn left<'c>(&self, theirs: impl IntoIterator<Item = &'c Commit>) -> HashSet<&str> {
+        let own: HashSet<&str> = self.own.iter().map(|own| own.id.as_str()).collect();
+        let mut copies: HashMap<&Mark, Vec<i64>> = HashMap::new();
+        let mut there: HashSet<&str> = HashSet::new();
+        for commit in theirs {
             // Its own commit there is no copy of another one.
-            if self.own.iter().any(|own| own.id == commit.id) {
-                there.insert(commit.id);
+            if own.contains(commit.id.as_str()) {
+                there.insert(&commit.id);
             } else {
-                theirs.entry(commit.mark).or_default().push(commit.made);
+                copies.entry(&commit.mark).or_default().push(commit.made);
             }
         }
-        let left = self
-            .own
+        self.own
             .iter()
-            .filter(|own| !there.contains(&own.id))
+            .filter(|own| !there.contains(own.id.as_str()))
             .filter(|own| {
                 // Two that look the same need a copy each. One made before is
                 // what this commit was copied from: it took nothing over.
-                let copies = theirs.get_mut(&own.mark);
-                let copy = copies.and_then(|copies| {
+                let copy = copies.get_mut(&own.mark).and_then(|copies| {
                     let at = copies.iter().position(|made| *made >= own.made)?;
                     Some(copies.swap_remove(at))
                 });
                 copy.is_none()
             })
             .map(|own| own.id.as_str())
-            .collect();
-        Some(left)
+            .collect()
+    }
+}
+
+/// The commits that some heads have since a branch left, read once.
+#[derive(Clone, Debug)]
+pub struct Among<'a> {
+    carried: &'a Carried,
+    heads: &'a [&'a str],
+    /// `None` when there are too many: each head is then read on its own.
+    theirs: Option<Vec<Commit>>,
+}
+
+impl Among<'_> {
+    /// Whether the head at this position has every commit alone. `false` when
+    /// git does not answer.
+    #[must_use]
+    pub fn has_all(&self, at: usize) -> bool {
+        self.left_by(at).is_some_and(|left| left.is_empty())
+    }
+
+    /// The commits that the head at this position neither has nor carried.
+    fn left_by(&self, at: usize) -> Option<HashSet<&str>> {
+        let head = *self.heads.get(at)?;
+        let Some(theirs) = &self.theirs else {
+            return Some(self.carried.left(&self.carried.since(&[head])?));
+        };
+        let known: HashMap<&str, &Commit> =
+            theirs.iter().map(|one| (one.id.as_str(), one)).collect();
+        let mut reached = HashSet::new();
+        let mut next = vec![head];
+        while let Some(id) = next.pop() {
+            // One that is not known is from before the branch left.
+            if let Some(commit) = known.get(id)
+                && reached.insert(id)
+            {
+                next.extend(commit.parents.iter().map(String::as_str));
+            }
+        }
+        let has = theirs
+            .iter()
+            .filter(|one| reached.contains(one.id.as_str()));
+        Some(self.carried.left(has))
     }
 }
 
@@ -550,7 +612,7 @@ fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<Commit>> {
         "--no-show-signature",
         "--no-notes",
         "--no-color",
-        "--format=%H %ct %an%x1f%ae%x1f%at%x1f%s",
+        "--format=%H %ct %P%x1f%an%x1f%ae%x1f%at%x1f%s",
     ];
     args.extend(range);
     args.push("--");
@@ -558,12 +620,14 @@ fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<Commit>> {
     let found = out.split(|b| *b == 0).filter(|entry| !entry.is_empty());
     found
         .map(|entry| {
-            let mut parts = entry.splitn(3, |b| *b == b' ');
-            let mut word = || String::from_utf8(parts.next()?.to_vec()).ok();
+            let end = entry.iter().position(|b| *b == 0x1f)?;
+            let words = std::str::from_utf8(&entry[..end]).ok()?;
+            let mut words = words.split_whitespace().map(str::to_owned);
             Some(Commit {
-                id: word()?,
-                made: word()?.parse().ok()?,
-                mark: parts.next()?.to_vec(),
+                id: words.next()?,
+                made: words.next()?.parse().ok()?,
+                parents: words.collect(),
+                mark: entry[end + 1..].to_vec(),
             })
         })
         .collect()
@@ -624,8 +688,13 @@ mod tests {
             self.run(&["commit", "-q", "-m", subject], at);
         }
 
+        fn ids(&self, names: &[&str]) -> Vec<&'static str> {
+            let id = |name: &&str| &*self.git(&["rev-parse", name]).leak();
+            names.iter().map(id).collect()
+        }
+
         fn by(&self, heads: &[&str]) -> Option<Vec<usize>> {
-            Carried::of(self.0.path(), &["main"], "work")?.by(heads)
+            Carried::of(self.0.path(), &["main"], "work")?.by(&self.ids(heads))
         }
     }
 
@@ -651,7 +720,7 @@ mod tests {
         bench.run(&["cherry-pick", "work~1", "work"], 30);
         let by = |tip: &str, head: &str| {
             let carried = Carried::of(bench.0.path(), &["main"], tip).unwrap();
-            carried.by(&[head])
+            carried.by(&bench.ids(&[head]))
         };
         assert_eq!(by("work", "later"), Some(vec![0]));
         assert_eq!(by("later", "work"), None);
@@ -665,7 +734,7 @@ mod tests {
         let is_in = |tree: &str| {
             let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
             (
-                carried.by(&[tree]).is_some(),
+                carried.by(&bench.ids(&[tree])).is_some(),
                 carried.content("work").is_some_and(|c| c.is_in(tree)),
             )
         };
@@ -730,7 +799,7 @@ mod tests {
         /// Whether `tree` has the work of `work`, whose commits it carried.
         fn has(&self, bases: &[&str], tree: &str) -> bool {
             let carried = Carried::of(self.0.path(), bases, "work").unwrap();
-            assert!(carried.by(&[tree]).is_some(), "it looks carried");
+            assert!(carried.by(&self.ids(&[tree])).is_some(), "it looks carried");
             carried.content("work").is_some_and(|c| c.is_in(tree))
         }
 
@@ -871,6 +940,32 @@ mod tests {
         assert_eq!(bench.by(&["nothing", "one", "two"]), Some(vec![1, 2]));
         assert_eq!(bench.by(&["work", "two"]), Some(vec![0]));
         assert_eq!(bench.by(&[]), None);
+    }
+
+    /// They are read once for all: what one of them has is not said of another.
+    #[test]
+    fn each_branch_is_told_from_the_others() {
+        let bench = Bench::new();
+        bench.git(&["switch", "-q", "-c", "copied"]);
+        bench.git(&["cherry-pick", "work~1", "work"]);
+        bench.git(&["branch", "half", "copied~1"]);
+        bench.git(&["switch", "-q", "-c", "other", "main"]);
+        bench.commit("other", "other\n", "feat: other", 40);
+        bench.git(&["switch", "-q", "-c", "merged"]);
+        bench.git(&["merge", "-q", "--no-ff", "-m", "take both", "copied"]);
+        let heads = bench.ids(&["other", "half", "merged", "work", "copied"]);
+        let carried = Carried::of(bench.0.path(), &["main"], "work").unwrap();
+        let among = carried.among(&heads).unwrap();
+        // Read on its own, each says the same.
+        let alone = Among {
+            theirs: None,
+            ..among.clone()
+        };
+        for among in [&among, &alone] {
+            let all: Vec<bool> = (0..6).map(|at| among.has_all(at)).collect();
+            assert_eq!(all, [false, false, true, true, true, false]);
+        }
+        assert!(carried.among(&heads[..2]).is_none());
     }
 
     #[test]
