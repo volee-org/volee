@@ -18,7 +18,7 @@ expression: "screen(&mut app, width, height)"
 │ working                              │
 │                                      │
 │                                      │
-│ shop · main · lead                   │
+│ repo shop · branch main · lead       │
 │ ↵ View    w Write    L Link          │
 ╰──────────────────────────────────────╯
   ALL   lead-shop  ↵ view   o open   ␣ …

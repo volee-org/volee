@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━━ ◉ 2 wait  lead-shop · shop · main · volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
 
 
          ╭────────────────────────────────────────────────────────────────────────────────╮

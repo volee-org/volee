@@ -28,7 +28,7 @@ expression: "screen(&mut app, 100, 30)"
 │ o whole                                                                                          │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout                                                      │
+│ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ o Open its card    / Filter                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   OFFLINE   api-orders                   . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

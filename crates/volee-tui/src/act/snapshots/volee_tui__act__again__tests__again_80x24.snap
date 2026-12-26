@@ -22,7 +22,7 @@ expression: "small(&mut app, 80, 24)"
 │ B║                                                                        ║  │
 │  ║  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ║  │
 │ y║                                                                        ║  │
-│ s╚════════════════════════════════════════════════════════════════════════╝  │
+│ r╚════════════════════════════════════════════════════════════════════════╝  │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   RESUME   api-orders                                                esc close

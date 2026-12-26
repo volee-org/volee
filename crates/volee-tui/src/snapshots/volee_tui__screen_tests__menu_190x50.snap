@@ -48,7 +48,7 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests                                                                                                  ║  n messages       your messages, questions first             ║│
 │ y allow once  n deny  r reason  t terminal  o whole                                                                        ║  q quit           the daemon keeps running                   ║│
 │                                                                                                                            ║                                                              ║│
-│ shop-api · feat/orders · worker of checkout                                                                                ║  esc close                                                   ║│
+│ repo shop-api · branch feat/orders · worker of checkout                                                                    ║  esc close                                                   ║│
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                       ║                                                              ║│
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                                                                                                                       esc close   ⌫ back

@@ -28,7 +28,7 @@ expression: "screen(&mut app, width, height)"
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop · main · mission                                                                            │
+│ repo shop · branch main · mission                                                                │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   ALL   mission-search                       ↵ view   o open   / filter   ␣ menu   ? help   q quit

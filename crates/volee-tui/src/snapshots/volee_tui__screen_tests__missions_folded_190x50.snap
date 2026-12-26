@@ -48,7 +48,7 @@ expression: folded
 │ Mission: Sell more than one thing per cart                                                                                                                                                 │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
-│ shop · main · mission                                                                                                                                                                      │
+│ repo shop · branch main · mission                                                                                                                                                          │
 │ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter                                                                                                      │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   checkout                                                                                                         . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

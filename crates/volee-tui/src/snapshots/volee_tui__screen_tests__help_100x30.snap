@@ -28,7 +28,7 @@ expression: "screen(&mut app, 100, 30)"
 │ y allow once ║    r t          deny with a reason, leave it to the terminal       ║              │
 │              ║  FINISHED WORK                                                     ║              │
 │              ║    o d r        read it, open the diff, ask for a review           ║              │
-│ shop-api · fe║    f m R        ask for a fix, merge, set the risk                 ║              │
+│ repo shop-api║    f m R        ask for a fix, merge, set the risk                 ║              │
 │ ↵ View    w W║  ↑↓ jk more keys   esc close                                       ║              │
 ╰──────────────╚════════════════════════════════════════════════════════════════════╝──────────────╯
   TREE   api-orders                                                                      esc close

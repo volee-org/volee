@@ -28,7 +28,7 @@ expression: "screen(&mut app, width, height)"
 │ y a║                                                                                        ║    │
 │    ║                                                                                        ║    │
 │    ║                                                                                        ║    │
-│ sho║                                                                                        ║    │
+│ rep║                                                                                        ║    │
 │ ↵ V╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   api-orders             . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

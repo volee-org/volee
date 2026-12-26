@@ -1024,6 +1024,16 @@ pub(crate) fn place_of(agent: &UiAgent) -> String {
     })
 }
 
+/// The same, saying which of the two it is, for a line of several names.
+pub(crate) fn place_named(agent: &UiAgent) -> String {
+    let word = if agent.repo.is_some() {
+        "repo"
+    } else {
+        "folder"
+    };
+    format!("{word} {}", place_of(agent))
+}
+
 pub(crate) fn role(agent: &UiAgent) -> &'static str {
     match agent.place {
         Place::Lead => "lead",

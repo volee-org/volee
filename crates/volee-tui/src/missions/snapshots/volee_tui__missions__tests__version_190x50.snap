@@ -48,7 +48,7 @@ expression: shown
 │ Mission: Fixes after 0.25.0                                                                                                                                                                │
 │ 1 done · 1 doing · 1 next                                                                                                                                                                  │
 │                                                                                                                                                                                            │
-│ volee · mission/volee-0.25.1 · one worker                                                                                                                                                  │
+│ repo volee · branch mission/volee-0.25.1 · one worker                                                                                                                                      │
 │ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                                                                                                                        │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   volee 0.25.1                                                                                                                  ↵ view   o open   / filter   ␣ menu   ? help   q quit

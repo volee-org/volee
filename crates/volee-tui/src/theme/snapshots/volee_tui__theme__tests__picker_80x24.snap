@@ -22,7 +22,7 @@ expression: "text(&cells(&mut app, 80, 24))"
 │ Bash  pyte║  hard to read                                        ║           │
 │       Run ║                                                      ║           │
 │ y allow on║  ↑↓ look   ↵ keep   esc back                         ║           │
-│ shop-api ·║                                                      ║           │
+│ repo shop-║                                                      ║           │
 │ ↵ View    ╚══════════════════════════════════════════════════════╝er         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                         ↵ keep   esc back

@@ -7,7 +7,7 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
-use super::{Frame, boxed, changes, color, percent, place_of, put, role_in, since};
+use super::{Frame, boxed, changes, color, percent, place_named, place_of, put, role_in, since};
 use crate::act;
 use crate::app::{App, Status};
 use crate::can::Do;
@@ -228,10 +228,13 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
     ))
 }
 
-/// `shop-api · feat/orders · worker of checkout`.
+/// `repo shop-api · branch feat/orders · worker of checkout`.
 fn whose(app: &App, agent: &UiAgent) -> String {
-    let mut parts = vec![place_of(agent)];
-    parts.extend(app.branch_of(agent).map(str::to_owned));
+    let mut parts = vec![place_named(agent)];
+    parts.extend(
+        app.branch_of(agent)
+            .map(|branch| format!("branch {branch}")),
+    );
     parts.push(match (&agent.mission, agent.place) {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
         (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),

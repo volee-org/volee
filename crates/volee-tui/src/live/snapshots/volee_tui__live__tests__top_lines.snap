@@ -1,0 +1,24 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "all.join(\"\\n\")"
+---
+a lead
+━━ ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ○ idle  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+one of several
+━━ ● working  index  ·  worker  ·  search-cart  ·  repo shop-api ━━━━━━ 80x22 ━━
+━━ ● working  index  ·  worker  ·  search-cart  ·  repo shop-api  ·  branch mission/search-cart ━━━━
+━━ ● working  index  ·  worker  ·  search-cart  ·  repo shop-api  ·  branch mission/search-cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+alone in its mission
+━━ ● working  checkout-slow  ·  mission  ·  Read the products in one query ━━━━━
+━━ ● working  checkout-slow  ·  mission  ·  Read the products in one query  ·  repo shop-api ━━━━━━━
+━━ ● working  checkout-slow  ·  mission  ·  Read the products in one query  ·  repo shop-api  ·  branch mission/checkout-slow ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+that wrote nothing
+━━ ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ✓ to read  login-times  ·  mission  ·  repo shop-web ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+in tmux
+━━ ● working  jumps  ·  mission  ·  volee 0.25.1  ·  repo volee ━━━━━━━ 80x22 ━━
+━━ ● working  jumps  ·  mission  ·  volee 0.25.1: The tree jumps when a mission closes ━━━━ 80x22 ━━
+━━ ● working  jumps  ·  mission  ·  volee 0.25.1: The tree jumps when a mission closes  ·  repo volee  ·  branch mission/volee-0.25.1  ·  in tmux ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━

@@ -48,7 +48,7 @@ expression: shown
 │ Mission: Why is the checkout slow?                                                                                                                                                         │
 │ 1 done · 1 doing · 2 next                                                                                                                                                                  │
 │                                                                                                                                                                                            │
-│ shop-api · mission/checkout-slow · one worker                                                                                                                                              │
+│ repo shop-api · branch mission/checkout-slow · one worker                                                                                                                                  │
 │ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                                                                                                                        │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   INSERT   checkout-slow                                                                                                                                                   ↵ send   esc back

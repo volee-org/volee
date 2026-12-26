@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/act/tests.rs
-assertion_line: 1119
 expression: screen(&mut app)
 ---
   VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
@@ -29,7 +28,7 @@ expression: screen(&mut app)
 │ 1 Tree, or 3 Messages, to decide                                                                 │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout                                                      │
+│ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   WORKTREES   api-orders                 . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

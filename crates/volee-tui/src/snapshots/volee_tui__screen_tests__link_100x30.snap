@@ -28,7 +28,7 @@ expression: "screen(&mut app, width, height)"
 │   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   │
 │                                                                                                  │
 │                                                                                                  │
-│ sandbox · main · on its own                                                                      │
+│ repo sandbox · branch main · on its own                                                          │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   LINK   try-ratatui                                                                     esc close

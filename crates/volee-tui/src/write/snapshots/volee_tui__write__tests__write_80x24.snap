@@ -22,7 +22,7 @@ expression: shown
 │ E║                                                                        ║  │
 │  ╚════════════════════════════════════════════════════════════════════════╝  │
 │                                                                              │
-│ ✉ NOT arrived: its session ended   shop-web · feat/checkout · worker of che… │
+│ ✉ NOT arrived: its session ended   repo shop-web · branch feat/checkout · w… │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   INSERT   web-checkout                                   ↵ send   esc keep it

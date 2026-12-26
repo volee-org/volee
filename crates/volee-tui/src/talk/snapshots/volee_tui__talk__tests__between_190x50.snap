@@ -48,7 +48,7 @@ expression: shown
 │       Run the order tests                                                                                                                                                                  │
 │ 1 Tree, or 3 Messages, to decide                                                                                                                                                           │
 │                                                                                                                                                                                            │
-│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
+│ repo shop-api · branch feat/orders · worker of checkout                                                                                                                                    │
 │ L Link    o Open its card    / Filter                                                                                                                                                      │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   MESSAGES   api-orders                                                                                                            . 4 hidden   o open   / filter   ␣ menu   ? help   q quit

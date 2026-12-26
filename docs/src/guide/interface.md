@@ -446,6 +446,11 @@ pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
 
+Its top line says whose screen it is: the state, the name, the role, the mission
+with the action in progress, `repo`, `branch` and, for a pane, `in tmux`. The
+branch is there once the agent wrote code or left the base branch. On a narrow
+screen the end goes first, a whole piece at a time.
+
 The mouse stays volee's there: a drag selects and copies the agent's text, the
 wheel goes to the agent, a click does not.
 

@@ -28,7 +28,7 @@ expression: shown
 │ 2 doing                                                                                          │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · 2 agents                                                                              │
+│ repo shop-api · 2 agents                                                                         │
 │ / Filter                                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   search-cart                                           / filter   ␣ menu   ? help   q quit

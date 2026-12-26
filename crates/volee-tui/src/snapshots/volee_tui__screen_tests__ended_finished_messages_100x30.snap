@@ -28,7 +28,7 @@ expression: "screen(&mut app, 100, 30)"
 │ y allow once  n deny  r reason  t terminal  o whole                                              │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout                                                      │
+│ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   MESSAGES   api-orders         . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -48,7 +48,7 @@ expression: shown
 │ Mission: How long does a login last?                                                                                                                                                       │
 │ 1 done · 3 next                                                                                                                                                                            │
 │                                                                                                                                                                                            │
-│ shop-web · one agent                                                                                                                                                                       │
+│ repo shop-web · one agent                                                                                                                                                                  │
 │ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter                                                                                                      │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   RESULT   login-times                                                                                                                                                    esc later   ? help

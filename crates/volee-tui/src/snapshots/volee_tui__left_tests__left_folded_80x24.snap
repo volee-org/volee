@@ -22,7 +22,7 @@ expression: shown
 │ Waits for its next instruction.                                              │
 │                                                                              │
 │                                                                              │
-│ sandbox · main · on its own                                                  │
+│ repo sandbox · branch main · on its own                                      │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   try-ratatui    . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit

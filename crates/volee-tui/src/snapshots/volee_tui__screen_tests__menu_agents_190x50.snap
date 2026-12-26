@@ -48,7 +48,7 @@ expression: "screen(&mut app, width, height)"
 │       Run the order tests                                                                                                  ║  p prepare        what runs in a new worktree first          ║│
 │ y allow once  n deny  r reason  t terminal  o whole                                                                        ║  k end agent      asks first, never by typing                ║│
 │                                                                                                                            ║                                                              ║│
-│ shop-api · feat/orders · worker of checkout                                                                                ║  esc close   ⌫ back                                          ║│
+│ repo shop-api · branch feat/orders · worker of checkout                                                                    ║  esc close   ⌫ back                                          ║│
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                       ║                                                              ║│
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                                                                                                                       esc close   ⌫ back

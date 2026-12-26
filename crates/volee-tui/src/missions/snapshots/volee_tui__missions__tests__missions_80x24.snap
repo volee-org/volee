@@ -22,7 +22,7 @@ expression: shown
 │ ✓ How long does a login last?                                                │
 │ Thirty days, renewed at each visit.                                          │
 │ … (o opens the whole of it)                                                  │
-│ shop-web · one agent                                                         │
+│ repo shop-web · one agent                                                    │
 │ ↵ View    w Write    L Link    o Whole result    space a c Close mission     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   login-times                ↵ view   o open   ␣ menu   ? help   q quit

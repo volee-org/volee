@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━━ ◉ 2 wait  lead-shop · shop · main · volee ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
 
 
          ╭────────────────────────────────────────────────────────────────────────────────╮
@@ -12,7 +12,7 @@ expression: shown
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
    ╔═ web-checkout asks · the terminal asks in 10:00 ═══════════════════════════════════════════╗
    ║                                                                                            ║
-   ║  shop-web · feat/checkout · worker · of checkout                                           ║
+   ║  repo shop-web · branch feat/checkout · worker · of checkout                               ║
    ║                                                                                            ║
    ║  Which color?                                                                              ║
    ║                                                                                            ║

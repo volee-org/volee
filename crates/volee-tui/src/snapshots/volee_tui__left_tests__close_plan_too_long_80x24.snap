@@ -22,7 +22,7 @@ expression: shown
 │ W║  │ Sell more than one thing▏                                           ║  │
 │  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
 │  ║  mission.                                                              ║  │
-│ s║                                                                        ║  │
+│ r║                                                                        ║  │
 │ ↵║  ↵ close   ^u clear   esc cancel                                       ║  │
 ╰──╚════════════════════════════════════════════════════════════════════════╝──╯
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

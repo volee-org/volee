@@ -22,7 +22,7 @@ expression: shown
 │ working                                                                      │
 │ Mission: Search inside the cart                                              │
 │ 2 doing                                                                      │
-│ shop-api · 2 agents                                                          │
+│ repo shop-api · 2 agents                                                     │
 │ / Filter                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   search-cart                                  ␣ menu   ? help   q quit

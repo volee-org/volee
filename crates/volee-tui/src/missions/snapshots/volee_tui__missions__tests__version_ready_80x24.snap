@@ -22,7 +22,7 @@ expression: shown
 │ ✓ Two birds on one branch                                                    │
 │ Fixed, with a test.                                                          │
 │ … (o opens the whole of it)                                                  │
-│ volee · mission/volee-0.25.1 · one worker                                    │
+│ repo volee · branch mission/volee-0.25.1 · one worker                        │
 │ ↵ View    w Write    d Diff    L Link    o Whole result                      │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   volee 0.25.1               ↵ view   o open   ␣ menu   ? help   q quit

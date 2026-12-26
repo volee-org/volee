@@ -28,7 +28,7 @@ expression: colored(&buffer)
 {9d0006/fbf1c7}│ {427b58/fbf1c7}y allow once  n deny  r reason  t terminal  o whole                                              {9d0006/fbf1c7}│
 {9d0006/fbf1c7}│                                                                                                  │
 {9d0006/fbf1c7}│                                                                                                  │
-{9d0006/fbf1c7}│ {7c6f64/fbf1c7}shop-api · feat/orders · worker of checkout                                                      {9d0006/fbf1c7}│
+{9d0006/fbf1c7}│ {7c6f64/fbf1c7}repo shop-api · branch feat/orders · worker of checkout                                          {9d0006/fbf1c7}│
 {9d0006/fbf1c7}│ {427b58/fbf1c7}↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             {9d0006/fbf1c7}│
 {9d0006/fbf1c7}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 {3c3836/fbf1c7} {3c3836/427b58} {fbf1c7/427b58}TREE {fbf1c7/fbf1c7}  {3c3836/fbf1c7}api-orders             {7c6f64/fbf1c7}. 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit
