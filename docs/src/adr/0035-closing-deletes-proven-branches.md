@@ -45,8 +45,11 @@ holds. Any doubt keeps it, and the account says why.
    commit is in the copy of that base from `origin`. volee reads the 100 pull
    requests merged last. And that head still holds the work: when undoing the
    branch there would leave one of its files as it is, that file was taken back
-   before the merge, and the branch stays (0.23.0). When `gh` is missing or does not answer, or one point
-   is uncertain, the worktree and its branch stay and the reason is said.
+   before the merge, and the branch stays (0.23.0). Where undoing it conflicts,
+   the file was changed again there, maybe after the work was undone: see
+   below what is then asked for (0.24.2). When `gh` is missing or does not
+   answer, or one point is uncertain, the worktree and its branch stay and the
+   reason is said.
    Since 0.23.0 the commits may also have been **replayed** in that head, by a
    cherry-pick or a rebase: each commit of the branch the base does not have
    must then make the same change, to the byte, as a commit of that head, each
@@ -58,6 +61,32 @@ holds. Any doubt keeps it, and the account says why.
 5. It still points at the commit that was proven. `git update-ref -d
    refs/heads/<branch> <commit>` compares and deletes in one step, so a commit
    that lands in between keeps the branch. Nothing is forced.
+
+### A file changed again since
+
+Until 0.24.1 a conflict counted as "changed again, so still there". It is not:
+a pull request that merged a work, undid it, then wrote at the same place, or
+that merged it with `-s ours`, conflicts too, and volee removed a worktree and a
+branch of which `main` had not one line.
+
+In the files in conflict, and only there, each commit of the branch must now
+have at least 90 % of its lines left in the head the pull request had. A line
+counts when the branch still had it at its tip, when it says something (a brace
+or a blank does not), and as often as there are more of it than when the branch
+started. One commit under that keeps everything. So does one with no line to
+count there (it only removed lines, changed a mode or an image), a file renamed
+since, a merge of more than two branches, more than 500 commits, and a git that
+does not answer. volee says which file was changed again, and that the work can
+be set aside, which keeps its branch.
+
+This only adds to the proof: what was kept before still is. On 179 works found in
+the last 98 pull requests of this repository, 152 were held before and 118 are
+now. Keeping every conflict would have left 100. Most of the 34 have a commit
+whose only line in these files was written again, as a version number is.
+
+What can still go wrong: up to 10 % of the lines a commit wrote in these files
+may have been taken back in the pull request. The account gives the command that
+makes the branch again at its commit.
 
 An agent often moves to a branch of its own. That branch stays, volee did not
 create it; the one its launch made is judged on its own and can go.

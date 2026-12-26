@@ -74,6 +74,7 @@ mod cli;
 mod command;
 mod error;
 mod forge;
+mod held;
 mod mission;
 mod parse;
 mod remote;
@@ -87,9 +88,10 @@ pub use forge::{
     BranchHead, Forge, ForgeStatus, GhCli, LISTED, MERGED_READ, MergeMethod, MergedPullRequest,
     PullRequests,
 };
+pub use held::{Held, held};
 pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
-pub use replay::{Replay, all_taken_back, taken_back};
+pub use replay::{Replay, all_taken_back};
 pub use taken::{Among, Carried, Content, lines_in};
 
 /// Everything volee asks of git.

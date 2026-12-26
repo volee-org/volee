@@ -15,7 +15,7 @@ use crate::GitCli;
 use crate::command::Runner;
 
 /// A branch with more commits of its own is not compared.
-const OWN_MAX: usize = 500;
+pub(crate) const OWN_MAX: usize = 500;
 
 /// How many commits of the others are read, the newest first. Their patches are
 /// not: this is cheap.
@@ -28,12 +28,12 @@ const DIFF_MAX: usize = 32 * 1024 * 1024;
 type Mark = Vec<u8>;
 
 #[derive(Clone, Debug)]
-struct Commit {
+pub(crate) struct Commit {
     id: String,
     /// When this very commit was made, in seconds: a copy keeps the mark, and is
     /// made later.
     made: i64,
-    parents: Vec<String>,
+    pub(crate) parents: Vec<String>,
     mark: Mark,
 }
 
@@ -124,7 +124,7 @@ impl Carried {
         let kept: HashSet<Vec<u8>> = added(&self.repo, &self.start, tip)?.into_iter().collect();
         let tree = states(&self.repo, tip)?;
         let mut commits = changes(&self.repo, &self.own)?;
-        let patch = patch_of_each(&self.repo, &self.own)?;
+        let patch = patch_of_each(&self.repo, &self.own, MergePatch::SinceFirst)?;
         for edit in edits(&patch) {
             // One header for each commit comes before its edits.
             let commit = commits.get_mut(edit.commit.checked_sub(1)?)?;
@@ -240,8 +240,8 @@ type State = String;
 
 /// A file that a commit changed.
 #[derive(Clone, Debug)]
-struct Changed {
-    path: Vec<u8>,
+pub(crate) struct Changed {
+    pub(crate) path: Vec<u8>,
     /// `None` when there was no such file.
     before: Option<State>,
     after: Option<State>,
@@ -249,10 +249,10 @@ struct Changed {
 
 /// What one commit of a work did, as far as the work kept it.
 #[derive(Clone, Debug, Default)]
-struct Own {
+pub(crate) struct Own {
     /// A merge brings the work of others: only its lines are looked for.
     merge: bool,
-    files: Vec<Changed>,
+    pub(crate) files: Vec<Changed>,
     /// The lines it added.
     added: Vec<Vec<u8>>,
     /// The lines it removed, with their file as the patch names it.
@@ -301,7 +301,7 @@ impl Content {
             return Some(true);
         }
         let lines = added(&self.repo, &self.start, tree)?.into_iter().collect();
-        let patch = patch_between(&self.repo, &self.tip, tree)?;
+        let patch = patch_between(&self.repo, &self.tip, tree, &[])?;
         let back = edits(&patch)
             .filter(|edit| edit.added)
             .map(|edit| (edit.file.to_vec(), edit.line.to_vec()))
@@ -429,7 +429,7 @@ fn states(repo: &Path, commit: &str) -> Option<HashMap<Vec<u8>, State>> {
 }
 
 /// What each of `own` changed in the files, without its lines.
-fn changes(repo: &Path, own: &[Commit]) -> Option<Vec<Own>> {
+pub(crate) fn changes(repo: &Path, own: &[Commit]) -> Option<Vec<Own>> {
     let mut args = vec!["log", "--no-walk=unsorted", "--no-diff-merges", "--root"];
     args.extend(["--no-show-signature", "--no-notes", "--format=%H %P"]);
     args.extend(RAW);
@@ -471,25 +471,39 @@ fn changed(entry: &[u8], path: &[u8]) -> Option<Changed> {
 /// The lines `to` has more than `from`, without the space around them. Short
 /// ones say nothing and are left out.
 fn added(repo: &Path, from: &str, to: &str) -> Option<Vec<Vec<u8>>> {
-    let out = patch_between(repo, from, to)?;
+    let out = patch_between(repo, from, to, &[])?;
     let lines = edits(&out).filter(|edit| edit.added);
     Some(lines.map(|edit| edit.line.to_vec()).collect())
 }
 
-fn patch_between(repo: &Path, from: &str, to: &str) -> Option<Vec<u8>> {
+/// The patch of `files`, of all of them when it is empty.
+pub(crate) fn patch_between(repo: &Path, from: &str, to: &str, files: &[&str]) -> Option<Vec<u8>> {
+    let files: Vec<_> = files.iter().map(|f| format!(":(top,literal){f}")).collect();
     let mut args = vec!["diff"];
     args.extend(PATCH);
     args.extend(["--end-of-options", from, to, "--"]);
+    args.extend(files.iter().map(String::as_str));
     patch(repo, &args)
 }
 
-/// What each of `own` changed since its first parent, after a line that starts
-/// with a zero.
-fn patch_of_each(repo: &Path, own: &[Commit]) -> Option<Vec<u8>> {
+/// What is shown of a merge.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum MergePatch {
+    /// What it changed since its first parent: what it brought too.
+    SinceFirst,
+    /// Only what differs from what git would have merged.
+    ItsOwn,
+}
+
+/// What each of `own` changed, after a line that starts with a zero.
+pub(crate) fn patch_of_each(repo: &Path, own: &[Commit], merges: MergePatch) -> Option<Vec<u8>> {
     let mut args = vec![
         "log",
         "--no-walk=unsorted",
-        "--diff-merges=first-parent",
+        match merges {
+            MergePatch::SinceFirst => "--diff-merges=first-parent",
+            MergePatch::ItsOwn => "--diff-merges=remerge",
+        },
         "--root",
         "-p",
     ];
@@ -523,18 +537,18 @@ const RAW: [&str; 5] = [
 ];
 
 /// A line that a patch adds or removes.
-struct Edit<'a> {
+pub(crate) struct Edit<'a> {
     /// How many commits were announced before it.
-    commit: usize,
+    pub(crate) commit: usize,
     /// The file, as patches name it: a rare name is quoted, always the same way.
-    file: &'a [u8],
-    added: bool,
+    pub(crate) file: &'a [u8],
+    pub(crate) added: bool,
     /// Without the space around it.
-    line: &'a [u8],
+    pub(crate) line: &'a [u8],
 }
 
 /// The lines of a patch without context, but for the short ones.
-fn edits(patch: &[u8]) -> impl Iterator<Item = Edit<'_>> {
+pub(crate) fn edits(patch: &[u8]) -> impl Iterator<Item = Edit<'_>> {
     let mut commit = 0;
     let (mut from, mut to): (&[u8], &[u8]) = (b"", b"");
     // What is left of the hunk: a line of it may look like a header.
@@ -602,7 +616,7 @@ fn patch(repo: &Path, args: &[&str]) -> Option<Vec<u8>> {
 }
 
 /// The commits of `range` with their marks, the newest first.
-fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<Commit>> {
+pub(crate) fn commits(repo: &Path, most: usize, range: &[&str]) -> Option<Vec<Commit>> {
     let limit = format!("--max-count={most}");
     let mut args = vec![
         "log",

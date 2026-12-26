@@ -81,6 +81,12 @@ a mission closed by an older volee, which kept no word of it.
   ends it or sets its work aside.
 - A copy of which only a part of one commit was undone (an image, in a commit that also has text) is
   still taken for a take-over. Nothing is deleted on it.
+- A work a pull request merged, undid, then wrote over at the same place still leaves the list:
+  the conflict looks like work gone further. Its worktree and its branch stay
+  ([0035](0035-closing-deletes-proven-branches.md)).
+- So does a work that was undone when something else looks like it since: a file it deleted that
+  came back under another name, one it renamed that has a third name, a new file whose
+  header another new file has, lines that others wrote the same.
 - A small commit written again on the way (a version number) is not found, and the worker stays
   listed.
 - A noted take-over is a word, not a proof: it never makes work count as landed.

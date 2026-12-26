@@ -89,31 +89,32 @@ impl Replay {
     }
 }
 
-/// Whether `head`, which has the commit `tip` in its history, no longer has
-/// what the branch of `tip` did to one of its files since it left `base`:
-/// undoing the branch there would leave that file as it is. A file changed
-/// again is not one taken back. `None` when git cannot say.
-#[must_use]
-pub fn taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool> {
-    let (own, undoing) = undone(repo, base, tip, head)?;
-    Some(own.iter().any(|file| !undoing.contains(file)))
-}
-
 /// Whether nothing of what the branch of `tip` did since it left `base` is
 /// left in `head`, which has that commit in its history: undoing the branch
 /// there would change nothing. A file moved or removed there is a change made
 /// on top of its work. `None` when git cannot say.
 #[must_use]
 pub fn all_taken_back(repo: &Path, base: &str, tip: &str, head: &str) -> Option<bool> {
-    let (_, undoing) = undone(repo, base, tip, head)?;
-    Some(undoing.is_empty())
+    Some(undone(repo, base, tip, head)?.undoing.is_empty())
 }
 
 type Files = HashSet<Vec<u8>>;
 
-/// The files the branch of `tip` changed since it left `base`, and those that
-/// undoing it in `head` would change.
-fn undone(repo: &Path, base: &str, tip: &str, head: &str) -> Option<(Files, Files)> {
+/// What undoing a branch in a commit that has it would do.
+pub(crate) struct Undone {
+    /// Where the branch left its base.
+    pub(crate) fork: String,
+    /// The files the branch changed.
+    pub(crate) own: Files,
+    /// The files that undoing it would change, those in conflict too.
+    pub(crate) undoing: Files,
+    /// The files changed again since at the same place.
+    pub(crate) conflicts: Files,
+}
+
+/// What undoing in `head` what the branch of `tip` did since it left `base`
+/// would do.
+pub(crate) fn undone(repo: &Path, base: &str, tip: &str, head: &str) -> Option<Undone> {
     let fork = String::from_utf8(git(repo, &["merge-base", base, tip])?).ok()?;
     let fork = fork.trim();
     let undo = format!("--merge-base={tip}");
@@ -154,8 +155,15 @@ fn undone(repo: &Path, base: &str, tip: &str, head: &str) -> Option<(Files, File
         Some(names.map(<[u8]>::to_vec).collect())
     };
     let mut undoing = files(head, tree)?;
-    undoing.extend(said.filter(|name| !name.is_empty()).map(<[u8]>::to_vec));
-    Some((files(fork, tip)?, undoing))
+    let conflicts = said.filter(|name| !name.is_empty()).map(<[u8]>::to_vec);
+    let conflicts: Files = conflicts.collect();
+    undoing.extend(conflicts.iter().cloned());
+    Some(Undone {
+        fork: fork.to_owned(),
+        own: files(fork, tip)?,
+        undoing,
+        conflicts,
+    })
 }
 
 /// What a commit changes.

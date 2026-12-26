@@ -301,13 +301,13 @@ fn one_reading_at_a_time_and_another_when_something_moved_meanwhile() {
 #[test]
 fn work_a_merged_pull_request_holds_says_so_where_volee_has_no_record() {
     let (_dir, root) = repository(&["held", "undone", "stray", "lab", "sprint"]);
-    // `sprint` takes two of them in, changes the work of one, takes back a
+    // `sprint` takes two of them in, adds to the work of one, takes back a
     // file of the other, and is squashed into main.
     let sprint = tree(&root, "sprint");
     for branch in ["held", "undone", "lab"] {
         git(&sprint, &["merge", "-q", "--no-edit", branch]);
     }
-    std::fs::write(sprint.join("held"), "work, reviewed").unwrap();
+    std::fs::write(sprint.join("held"), "work\nreviewed").unwrap();
     std::fs::remove_file(sprint.join("undone")).unwrap();
     git(&sprint, &["add", "-A"]);
     git(&sprint, &["commit", "-q", "-m", "review"]);
@@ -392,4 +392,82 @@ fn work_a_merged_pull_request_holds_says_so_where_volee_has_no_record() {
     );
     let detached = list.rows.iter().find(|row| row.branch.is_none()).unwrap();
     assert_eq!(detached.if_agreed, None);
+}
+
+/// Closing a mission deletes its branch, which the workers it kept started
+/// from: they are still read, and the base that takes its place proves nothing.
+#[test]
+fn a_worker_whose_mission_branch_is_gone_is_read_against_the_base_of_the_mission() {
+    use volee_proto::records::{LaunchRecord, MissionTree, Seat};
+    let (dir, root) = repository(&["refunds", "worktree-docs", "worktree-cart"]);
+    let store = volee_store::Store::open(&dir.path().join("volee.db")).unwrap();
+    let put = |record: &LaunchRecord| {
+        let body = serde_json::to_string(record).unwrap();
+        store.put_launch(&record.id, &body, 1).unwrap();
+    };
+    let folder = tree(&root, "refunds");
+    put(&LaunchRecord {
+        id: "c".to_owned(),
+        name: "refunds".to_owned(),
+        trees: Some(vec![MissionTree {
+            repo: root.clone(),
+            branch: "refunds".to_owned(),
+            folder: folder.clone(),
+            base: "main".to_owned(),
+            ..MissionTree::default()
+        }]),
+        ..LaunchRecord::default()
+    });
+    for name in ["docs", "cart"] {
+        put(&LaunchRecord {
+            id: name.to_owned(),
+            name: name.to_owned(),
+            seat: Some(Seat {
+                branch: "refunds".to_owned(),
+                mission_folder: root.join("refunds"),
+                folder: tree(&root, &format!("worktree-{name}")),
+                own: true,
+                ..Seat::default()
+            }),
+            ..LaunchRecord::default()
+        });
+    }
+    let facts = Facts {
+        bases: crate::trees::Bases::read(&store),
+        ..facts(&root)
+    };
+    let read = || worktree_rows(&GitCli::new(), None, &facts, None);
+    let list = read();
+    let docs = row(&list, "worktree-docs");
+    assert_eq!(docs.base.as_deref(), Some("refunds"));
+
+    // `cart` is in main, which its mission never was told.
+    git(
+        &root,
+        &["merge", "-q", "--no-ff", "--no-edit", "worktree-cart"],
+    );
+    let list = read();
+    let before = row(&list, "worktree-cart").delivered.clone();
+    assert_eq!(before, None, "it is not in the mission");
+    git(
+        &root,
+        &["worktree", "remove", "--force", folder.to_str().unwrap()],
+    );
+    git(&root, &["branch", "-q", "-D", "refunds"]);
+    let list = read();
+    assert_eq!(list.errors, Vec::<String>::new());
+    let docs = row(&list, "worktree-docs");
+    assert_eq!((docs.base.as_deref(), docs.ahead), (Some("main"), 1));
+    assert!(docs.unproven_only, "it can be set aside: {docs:?}");
+    let why = docs.kept_because.as_deref().unwrap();
+    assert!(
+        why.contains("it started from refunds, which is gone"),
+        "{why}"
+    );
+    // In main for sure: the person may agree, and nothing goes without them.
+    let cart = row(&list, "worktree-cart");
+    assert_eq!(cart.delivered, None);
+    assert_eq!(cart.if_agreed.as_deref(), Some("merged into main"));
+    let why = cart.kept_because.as_deref().unwrap();
+    assert!(why.contains("only the person removes it"), "{why}");
 }

@@ -179,6 +179,15 @@ remove it alone.
 A lock that Claude Code left (`claude session … (pid …)`) no longer keeps a worktree
 when that process is gone.
 
+### When the branch is gone
+
+Closing a mission deletes its branch once proven, while a worker whose work nothing
+proves stays, and started from that branch. Since 0.24.2 volee then compares the worker
+with what the mission itself was compared with, and says that the branch it started from
+is gone. That base proves nothing alone, not even that a commit which is in it landed:
+the mission never had it. The person may agree to remove the worktree, or set the work
+aside. Before, volee could not read such a worktree at all, and it stayed for ever.
+
 ### Missions opened before
 
 A mission carries the new way in its record. One without it, opened by an older volee,

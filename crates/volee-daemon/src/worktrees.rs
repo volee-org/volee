@@ -399,11 +399,19 @@ impl Repository<'_> {
 /// A row as git says it, which the forge completes.
 struct Half {
     row: WorktreeRow,
+    waits: Waits,
+    head: Option<String>,
+    locked: Option<String>,
+}
+
+/// What the proofs of the forge are looked for with.
+struct Waits {
     tip: String,
     /// The base that can prove something.
     base: Option<String>,
-    head: Option<String>,
-    locked: Option<String>,
+    /// The branch it started from, when it is gone: the base of the row took
+    /// its place, and proves nothing alone.
+    gone: Option<String>,
 }
 
 /// One reading of the worktrees.
@@ -592,12 +600,11 @@ impl Reading<'_> {
             }
         };
         match (waits, next) {
-            (Some((tip, base)), Some(next)) => {
+            (Some(waits), Some(next)) => {
                 lock(into).half(row.clone());
                 let half = Half {
                     row,
-                    tip,
-                    base,
+                    waits,
                     head: worktree.head.clone(),
                     locked: self.lock_of(worktree).map(str::to_owned),
                 };
@@ -610,14 +617,13 @@ impl Reading<'_> {
         }
     }
 
-    /// The row as git says it; with its tip and the base that can prove
-    /// something, when the forge has something to add.
-    #[allow(clippy::type_complexity)]
+    /// The row as git says it; with what to look for, when the forge has
+    /// something to add.
     fn git_row(
         &self,
         repo: &Repository<'_>,
         n: usize,
-    ) -> Result<(WorktreeRow, Option<(String, Option<String>)>), String> {
+    ) -> Result<(WorktreeRow, Option<Waits>), String> {
         if repo.stuck.load(Ordering::Relaxed) {
             return Err("git did not answer in time in this repository".to_owned());
         }
@@ -629,8 +635,8 @@ impl Reading<'_> {
         };
         let worktree = &repo.worktrees()[n];
         let branch = worktree.branch.as_deref();
-        let base = self.facts.bases.base_of(repo.root, branch);
-        let base = base.or(repo.configured);
+        let known = self.facts.bases.still_there(repo.root, branch);
+        let base = known.base.or(repo.configured);
         let compared = volee_git::base_and_comparison(self.git, repo.root, branch, base);
         let (found, compare) = match compared {
             Err(error @ GitError::TimedOut { .. }) => return Err(failed(&error)),
@@ -666,15 +672,22 @@ impl Reading<'_> {
                 .map_err(|error| failed(&error))?;
             let changed = git.uncommitted(&worktree.path);
             row.dirty = !changed.map_err(|error| failed(&error))?.is_empty();
-            let base = acts::proving(row.base.as_deref(), guessed, tip, self.facts);
+            let base = acts::proving(row.base.as_deref(), guessed, tip, self.facts)
+                .filter(|_| known.gone.is_none());
             row.delivered = self.held_detached(repo.root, base, tip);
         }
         let mut waits = None;
         if let (false, Some(tip), Some(_), Some(base)) = (row.main, tip, branch, &row.base) {
             // A guessed base proves nothing about delivery.
-            let base = acts::proving(Some(base), guessed, &tip, self.facts).map(str::to_owned);
+            let base = acts::proving(Some(base), guessed, &tip, self.facts)
+                .filter(|_| known.gone.is_none())
+                .map(str::to_owned);
             row.delivered = acts::delivery_proof(repo.root, base.as_deref(), &tip, None);
-            waits = Some((tip, base));
+            waits = Some(Waits {
+                tip,
+                base,
+                gone: known.gone.map(str::to_owned),
+            });
         }
         self.judge(&mut row, self.lock_of(worktree));
         // In the middle of a rebase the commit it is at says nothing of the work.
@@ -772,8 +785,7 @@ impl Reading<'_> {
     ) -> WorktreeRow {
         let Half {
             mut row,
-            tip,
-            base,
+            waits: Waits { tip, base, gone },
             head,
             locked,
         } = half;
@@ -814,6 +826,11 @@ impl Reading<'_> {
                 Ok(proof) => row.delivered = Some(proof),
                 Err(why) => row.unproven = why,
             }
+            if let (Some(gone), Some(now)) = (&gone, &row.base) {
+                row.unproven = Some(format!(
+                    "it started from {gone}, which is gone, and was never said to land in {now}"
+                ));
+            }
             let landed = WorktreeRow {
                 delivered: Some(String::new()),
                 ..row.clone()
@@ -843,6 +860,14 @@ impl Reading<'_> {
                         row.if_agreed = Some(proof);
                     }
                 }
+            }
+            if gone.is_some()
+                && row.if_agreed.is_none()
+                && head.as_deref() == Some(tip.as_str())
+                && landed.why_kept(locked.as_deref(), &[]).is_none()
+            {
+                // The person agrees to it: it is there, whatever it started from.
+                row.if_agreed = acts::delivery_proof(repo.root, row.base.as_deref(), &tip, None);
             }
             if row.delivered.is_none() && row.if_agreed.is_none() && row.ahead > 0 && !row.dirty {
                 row.taken_by = crate::landed::taken_by_branch(repo.root, base, &tip);

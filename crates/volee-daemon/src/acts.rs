@@ -1314,10 +1314,13 @@ pub(crate) fn held_by_merged_within(
     };
     if how == "held by" {
         // Its commits are in the history of the pull request: is its work?
-        let doubt = match volee_git::taken_back(repo, at, tip, &pr.head) {
-            Some(false) => None,
-            Some(true) => Some("a file they changed was put back, moved or removed there since"),
-            None => Some("git could not say whether it still has their changes"),
+        let doubt = match volee_git::held(repo, at, tip, &pr.head) {
+            Some(volee_git::Held::Yes) => None,
+            Some(volee_git::Held::TakenBack) => {
+                Some("a file they changed was put back, moved or removed there since".to_owned())
+            }
+            Some(volee_git::Held::ChangedAgain(files)) => Some(changed_again(&files)),
+            None => Some("git could not say whether it still has their changes".to_owned()),
         };
         if let Some(doubt) = doubt {
             return Err(format!(
@@ -1337,6 +1340,19 @@ pub(crate) fn held_by_merged_within(
             pr.number
         ))
     }
+}
+
+/// Why a work whose files were changed again stays, and what to do about it.
+fn changed_again(files: &[String]) -> String {
+    let more = match files.len() {
+        0 | 1 => String::new(),
+        n => format!(" and {} more", n - 1),
+    };
+    let first = files.first().map_or("a file", String::as_str);
+    format!(
+        "{first}{more} was changed again there since, and too little of what they wrote is left \
+         to say it was not undone: compare them, then set the work aside, which keeps its branch"
+    )
 }
 
 /// What closing a mission does with the branches of a worktree whose work is
@@ -2169,7 +2185,7 @@ mod delivery_tests {
 
     #[test]
     fn a_pull_request_that_took_the_work_back_does_not_hold_it() {
-        let own = ["one\n", "one\ntwo\n"];
+        let own = ["line one\n", "line one\nline two\n"];
         let merge = |root: &Path| {
             git(root, &["merge", "-q", "--no-ff", "-m", "merge", "work"]);
         };
@@ -2178,13 +2194,22 @@ mod delivery_tests {
             judged(&merge).unwrap(),
             "held by pull request #13, merged into main"
         );
-        // Changed again there, at the same place: the work was taken further.
-        judged(&|root| {
-            merge(root);
-            std::fs::write(root.join("code"), "one\n2\n").unwrap();
-            git(root, &["commit", "-q", "-a", "-m", "better"]);
-        })
-        .unwrap();
+        // Changed again there, at the same place: the work was taken further,
+        // or undone first. What is left of its lines tells.
+        let changed = |text: &'static str| {
+            judged(&move |root| {
+                merge(root);
+                std::fs::write(root.join("code"), text).unwrap();
+                git(root, &["commit", "-q", "-a", "-m", "better"]);
+            })
+        };
+        changed("line one\nline two\nline three\n").unwrap();
+        let why = changed("line one\nanother\n").unwrap_err();
+        assert!(
+            why.contains("but code was changed again there since"),
+            "{why}"
+        );
+        assert!(why.contains("set the work aside"), "{why}");
         // Taken back whole.
         let why = judged(&|root| {
             merge(root);
@@ -2223,11 +2248,11 @@ mod delivery_tests {
             &root,
             &["worktree", "add", "-q", "-b", "worktree-api", path, "main"],
         );
-        let tip = commit(&tree, "one\n");
+        let tip = commit(&tree, "line one\n");
         git(&root, &["switch", "-q", "-c", "release", "worktree-api"]);
-        let head = commit(&root, "two\n");
+        let head = commit(&root, "line one\nline two\n");
         git(&root, &["switch", "-q", "main"]);
-        let landed = commit(&root, "two\n");
+        let landed = commit(&root, "line one\nline two\n");
         git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
 
         let mut facts = facts();
