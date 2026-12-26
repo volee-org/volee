@@ -38,7 +38,8 @@ When a worker ends its turn, fails or asks, the agent above it gets a short
 report from volee, and is woken if it rests: a coordinator never waits on
 nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
-report, and asks the agent above it by message, never with the question tool.
+report, and asks the agent above it by message. When only your word unblocks an
+agent, it asks you with the question tool, so that volee shows it to you.
 
 ### Actions
 

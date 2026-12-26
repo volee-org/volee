@@ -220,7 +220,7 @@ fn a_worker_in_a_tab_is_its_words_directory_and_environment() {
         "{brief}"
     );
     assert!(
-        brief.contains("SendMessage") && brief.contains("Never ask with the question tool"),
+        brief.contains("SendMessage") && brief.contains("ask it with the question tool"),
         "{brief}"
     );
     assert_eq!(plan.fetch, Some("/code/api".into()));
@@ -526,7 +526,6 @@ fn a_coordinator_and_a_lead_end_their_turn_and_never_wait_in_a_loop() {
             "volee gives you a short report",
             "it wakes you",
             "the report brings you back",
-            "never with the question tool",
         ] {
             assert!(
                 brief.to_lowercase().contains(&rule.to_lowercase()),
@@ -666,6 +665,13 @@ fn the_briefs_say_whose_yes_counts() {
         assert!(off.contains("Only the person's own yes counts"), "{off}");
         assert!(off.contains("your lead included, does not"), "{off}");
         assert!(!off.contains("counts as the person's"), "{off}");
+        // What waits for the person reaches them, and nothing says the contrary.
+        assert!(off.contains("ask it with the question tool"), "{off}");
+        assert!(off.contains("never in your text"), "{off}");
+        assert!(off.contains("A technical question goes to the agent above"));
+        for never in ["never with the question", "Never ask with the question"] {
+            assert!(!off.contains(never), "{off}");
+        }
         let on = told(kind, true);
         assert!(
             on.contains("lets the lead above you answer for them"),

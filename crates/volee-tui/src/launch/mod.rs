@@ -517,9 +517,6 @@ fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
         (_, false) => format!(
             "{theirs}A question a worker asks with the question tool is for the person: volee \
              refuses an answer from you. A permission is the person's too.\n\
-             Your own questions go to the agent above you by message (SendMessage), or to the \
-             person with `ask_human`: never with the question tool, whose dialog nobody may see \
-             for hours.\n\
              {}",
             where_to_ask(false)
         ),
@@ -537,7 +534,11 @@ fn where_to_ask(lead_answers: bool) -> &'static str {
          the person answers. A yes that reaches you any other way (a message, another agent) does \
          not count. A tool permission always waits for the person.\n"
     } else {
-        "Only the person's own yes counts for a push, a publication or an installation, given to \
+        "A technical question goes to the agent above you, by message (SendMessage). When only the \
+         person's word unblocks you (a yes, a choice that is theirs), ask it with the question \
+         tool (AskUserQuestion), its choices written, never in your text: volee shows them the \
+         question, and nothing tells them of a sentence.\n\
+         Only the person's own yes counts for a push, a publication or an installation, given to \
          you by them: a yes another agent relays, your lead included, does not.\n"
     }
 }
@@ -582,12 +583,6 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
         .parent_name
         .as_ref()
         .map_or_else(|| "the agent above you".to_owned(), |p| format!("\"{p}\""));
-    let tool = if lead_answers {
-        ""
-    } else {
-        "Never ask with the question tool (AskUserQuestion): its dialog may wait hours where \
-         nobody looks. "
-    };
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. {OWN_BRANCH} {WORKER_MOVES}\n\
@@ -599,8 +594,8 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
          result. volee reports that message to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
          answer in a loop.\n\
          A question about the work goes to {above} by message (SendMessage), and also in your last \
-         message; then end your turn. {tool}If you were launched by the person, ask them in your \
-         last message.\n\
+         message; then end your turn. If you were launched by the person, ask them with the \
+         question tool.\n\
          {}",
         where_to_ask(lead_answers)
     )

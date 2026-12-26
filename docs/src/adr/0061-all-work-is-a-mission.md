@@ -132,6 +132,10 @@ unless `repos.<name>.versions = false`.
 - **A branch is finished work, to read and to merge, once nothing asked waits or is in
   progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
   The branch of a version is there to read, and only its release merges it.
+- An agent that only the person's word unblocks asks for it with the question tool, never
+  in its text, which nothing shows them. A technical question goes to the agent above, by
+  message. This replaces what [0030](0030-reports-to-the-parent.md) told workers and
+  coordinators.
 - `volee fix` writes to an agent, so it is refused to whoever volee cannot tell, with
   what to do, as in [0051](0051-writing-to-an-agent.md).
 - **A request sent twice is done once**: it has a key, and a client that had no answer
