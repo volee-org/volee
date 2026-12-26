@@ -301,10 +301,11 @@ fn name_of(agent: &UiAgent) -> String {
 
 fn role_of(agent: &UiAgent) -> String {
     match (agent.place, &agent.mission) {
-        (Place::Worker, Some(mission)) => {
+        // Alone in a mission named after it, the name is said once.
+        (Place::Worker, Some(mission)) if agent.name.as_ref() != Some(mission) => {
             format!("worker \"{}\" of the mission \"{mission}\"", name_of(agent))
         }
-        (Place::Worker, None) => format!("worker \"{}\"", name_of(agent)),
+        (Place::Worker, _) => format!("worker \"{}\"", name_of(agent)),
         (Place::Mission, Some(mission)) => {
             format!(
                 "coordinator \"{}\" of the mission \"{mission}\"",
@@ -454,8 +455,9 @@ fn mission_of<'a>(snapshot: &'a Snapshot, agent: &UiAgent) -> Option<&'a Mission
     open.find(|m| &m.name == name)
 }
 
-/// Whether `child` ended its turn without a result for its action, and volee is
-/// about to remind it (ADR 0061): the turn after that is the one to report.
+/// Whether `child` ended its turn without a result for its action, and volee
+/// reminds it now (ADR 0061): the turn after that is the one to report. For a
+/// minute at most: a reminder that does not arrive hides no work.
 fn is_reminded_first(
     snapshot: &Snapshot,
     child: &UiAgent,
@@ -471,7 +473,7 @@ fn is_reminded_first(
         a.state == ActionStep::Doing
             && a.agent.is_some()
             && a.agent == child.launch
-            && a.reminded_at.is_none()
+            && a.reminded_at.is_none_or(|at| at >= ended)
             && a.started_at.is_some_and(|at| at < ended)
     };
     now - ended < settles + DEAD_MS

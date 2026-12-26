@@ -1257,3 +1257,52 @@ fn old_reports_go_but_those_that_wait_and_the_newest_of_each_parent() {
     assert_eq!(ids, ["waits", "only", "new"]);
     assert_eq!(forget_old(&path, 5).unwrap(), 0);
 }
+
+#[test]
+fn a_turn_that_ended_without_a_result_is_reported_after_the_reminder() {
+    let said = |reminded_at: Option<i64>, ended: i64| {
+        let mut worker = rested("api", "lead", NOW - ended);
+        worker.mission = Some("api".to_owned());
+        worker.launch = Some("l".to_owned());
+        let mut tree = snapshot(vec![
+            agent("lead", Place::Lead, None, AgentState::Idle),
+            worker,
+        ]);
+        tree.missions.push(MissionCard {
+            name: "api".to_owned(),
+            no_session: true,
+            actions: vec![Action {
+                id: 1,
+                state: ActionStep::Doing,
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                reminded_at,
+                ..Action::default()
+            }],
+            ..MissionCard::default()
+        });
+        let stop = StopFacts {
+            at: Some(ended),
+            turn: Some(4),
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([("api".to_owned(), stop)]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.into_iter().next().map(|event| event.text)
+    };
+    // The reminder is about to go, then it is on its way: one report, not two.
+    assert_eq!(said(None, NOW - 7000), None);
+    assert_eq!(said(Some(NOW - 1000), NOW - 7000), None);
+    // The turn it started ended, still without a result.
+    let after = said(Some(NOW - 20_000), NOW - 7000).unwrap();
+    assert!(
+        after.starts_with("The worker \"api\" ended its turn"),
+        "{after}"
+    );
+    assert!(
+        after.contains("did not say what came of action 1"),
+        "{after}"
+    );
+    // It never arrived: what the agent did is reported all the same.
+    assert!(said(Some(NOW - 80_000), NOW - 90_000).is_some());
+}
