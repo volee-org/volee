@@ -19,10 +19,8 @@ use super::{Plan, Setup, Where};
 use crate::app::Report;
 use crate::terminal::{self, Attach};
 
-/// How long the daemon has to take a record: it reads who asks from `ps` first
-/// (ADR 0059), which a loaded machine makes slow. Given up on too early, a
-/// launch fails that the daemon took.
-pub(super) const RECORD: Duration = Duration::from_secs(20);
+/// How long the daemon has to take a record.
+pub(super) const RECORD: Duration = Duration::from_secs(5);
 /// How long the daemon has to make the branch of a mission with its worktree.
 const SEAT: Duration = Duration::from_secs(120);
 /// How long `git fetch` may take before a worker.
@@ -142,6 +140,8 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
+        // Without an answer in time, it may have been taken since.
+        close(setup, &plan.record.id);
         return failed(format!("the daemon did not take the record: {why}"));
     }
     let ready = match plan.record.seat.clone() {
