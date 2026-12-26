@@ -511,7 +511,7 @@ fn free(here: &Here, git: &GitCli, repo: &Repository, wanted: &str) -> Result<St
             format!("{wanted}-{more}")
         };
         let folder = repo.path.join(".claude/worktrees").join(&name);
-        if !is_taken(here.launches, &name)
+        if !is_taken(here.store, here.launches, &name)
             && !folder.exists()
             && git
                 .branch_tip(&repo.path, &format!("mission/{name}"))

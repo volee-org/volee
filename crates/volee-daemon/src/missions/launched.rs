@@ -10,7 +10,7 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Origin, Step, frozen};
 
 use super::rights::open_one;
-use super::{add, asker, begin, is_only, is_taken, may_lead, new, put_back, record_of};
+use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -59,10 +59,11 @@ pub(crate) fn opened(
         return Ok(None);
     }
     let name = worker.name.clone();
-    if record_of(launches, &name).is_none() && is_taken(launches, &name) {
+    let shown = is_open(store, launches, &name);
+    if !shown && is_taken(store, launches, &name) {
         return Err(taken(&name));
     }
-    if is_taken(launches, &name) {
+    if shown {
         return Err(format!(
             "an open mission is already called {name}: launch it with --mission {name} to work \
              there, or choose another name"
@@ -156,6 +157,7 @@ pub(crate) fn joined<'a>(
 /// missions never have the same name, which would hide one of them, and only who
 /// leads a mission puts an agent in it.
 fn may_add(
+    store: &LaunchStore,
     snapshot: &Snapshot,
     caller: &Caller,
     launches: &[LaunchRecord],
@@ -165,10 +167,10 @@ fn may_add(
         return Ok(());
     };
     match record.kind {
-        Place::Mission if record_of(launches, name).is_some() => Err(format!(
+        Place::Mission if is_open(store, launches, name) => Err(format!(
             "an open mission is already called {name}: choose another name"
         )),
-        Place::Mission if is_taken(launches, name) => Err(taken(name)),
+        Place::Mission if is_taken(store, launches, name) => Err(taken(name)),
         Place::Worker => {
             let mission = open_one(snapshot, launches, name)
                 .ok_or_else(|| not_open(launches, name, &record.cwd))?;
@@ -190,7 +192,8 @@ pub(crate) async fn told(
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open().map_err(DaemonError::Unavailable)?;
         if !launches.iter().any(|known| known.id == record.id) {
-            may_add(&snapshot, &caller, &launches, &record).map_err(DaemonError::InvalidParams)?;
+            may_add(&store, &snapshot, &caller, &launches, &record)
+                .map_err(DaemonError::InvalidParams)?;
         }
         store.told(record, peer).map_err(DaemonError::Unavailable)
     });
@@ -237,6 +240,15 @@ async fn may_move(
         Role::Worker { mission, .. } => mission.clone(),
         Role::Lead | Role::Alone => None,
     };
+    let new = into
+        .as_ref()
+        .filter(|name| open_one(&snapshot, &launches, name).is_none());
+    if let Some(name) = new {
+        return Err(DaemonError::InvalidParams(format!(
+            "refused: no open mission is called {name}, and only the person links somebody to \
+             one that is not there. volee launch mission opens one"
+        )));
+    }
     for name in [from, into].into_iter().flatten() {
         if let Some(mission) = open_one(&snapshot, &launches, &name) {
             may_lead(

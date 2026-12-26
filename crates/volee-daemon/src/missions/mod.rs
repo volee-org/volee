@@ -41,12 +41,17 @@ pub(crate) fn record_of<'a>(
         .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
 }
 
-/// Whether an open launch has `mission` as its own, even one that was started
-/// for a mission which is no more: a new one of that name would take it in.
-pub(crate) fn is_taken(launches: &[LaunchRecord], mission: &str) -> bool {
-    launches
-        .iter()
-        .any(|record| record.mission.as_deref() == Some(mission))
+/// Whether an open mission is called `name`: launched, or made by links alone.
+pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str) -> bool {
+    record_of(launches, name).is_some() || store.is_linked(name)
+}
+
+/// Whether the name `mission` is somebody's: an open mission has it, or an open
+/// launch does, which was started for a mission that is no more. A new one would
+/// take them in.
+pub(crate) fn is_taken(store: &LaunchStore, launches: &[LaunchRecord], mission: &str) -> bool {
+    let of = |record: &LaunchRecord| record.mission.as_deref() == Some(mission);
+    launches.iter().any(of) || store.is_linked(mission)
 }
 
 /// Nothing new goes in a mission while it is being closed.

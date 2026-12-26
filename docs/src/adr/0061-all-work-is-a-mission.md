@@ -119,7 +119,9 @@ unless `repos.<name>.versions = false`.
   refused, whoever asks, with the missions that are open there. A name that an agent
   still bears from an earlier mission is not free either.
 - A lead links an agent into a mission, or out of one, only where it may start one.
-  The person links any ([0025](0025-roles-and-the-space-menu.md)).
+  The person links any ([0025](0025-roles-and-the-space-menu.md)), and only they
+  link one to a mission that is not there. A link counts only for the mission it
+  was made for: one that is older than the mission of that name says nothing.
 - A script with no terminal (cron, launchd) may open a mission, and then adds nothing
   to it: volee cannot tell it from an agent
   ([0059](0059-in-doubt-it-is-not-the-person.md)). Earlier it could add a worker.

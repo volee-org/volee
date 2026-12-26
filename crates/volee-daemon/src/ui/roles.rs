@@ -156,6 +156,16 @@ fn mission_of(role: &Role) -> Option<&str> {
     }
 }
 
+/// Leaves out the links that are not of the mission that has their name now:
+/// one that is not newer than `begun`, when that mission was opened or, for one
+/// that only links make, when the last of that name was closed.
+pub(super) fn of_now(file: &mut RolesFile, begun: &dyn Fn(&str) -> Option<i64>) {
+    file.roles.retain(|linked| {
+        let begun = mission_of(&linked.role).and_then(begun);
+        begun.is_none_or(|begun| linked.at > begun)
+    });
+}
+
 /// The linked sessions of `mission` as launches, so that closing treats them
 /// as those volee launched.
 pub(super) fn as_launches(
@@ -254,6 +264,33 @@ mod tests {
         assert_eq!(agents[0].place, Place::Lead);
         assert_eq!(agents[1].place, Place::Mission);
         assert_eq!(agents[1].parent.as_deref(), Some("hand"));
+    }
+
+    #[test]
+    fn a_link_older_than_its_mission_says_nothing() {
+        let worker = |at: i64, mission: Option<&str>| RoleRecord {
+            at,
+            ..record(
+                "w",
+                Role::Worker {
+                    mission: mission.map(str::to_owned),
+                    lead: None,
+                },
+            )
+        };
+        let mut file = RolesFile {
+            version: 1,
+            roles: vec![
+                worker(4, Some("cart")),
+                worker(5, Some("cart")),
+                worker(6, Some("cart")),
+                worker(1, Some("other")),
+                worker(1, None),
+            ],
+        };
+        of_now(&mut file, &|name| (name == "cart").then_some(5));
+        let left: Vec<i64> = file.roles.iter().map(|r| r.at).collect();
+        assert_eq!(left, [6, 1, 1]);
     }
 
     #[test]

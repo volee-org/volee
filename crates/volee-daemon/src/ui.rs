@@ -192,9 +192,9 @@ impl Ui {
     /// just linked, or taken back, counts before the next snapshot shows it.
     pub(crate) fn with_roles(&self) -> Option<Arc<Snapshot>> {
         let mut snapshot = self.newest()?;
-        if let Some(path) = self.sources.files.roles_file.as_deref() {
+        if self.sources.files.roles_file.is_some() {
             let now = Arc::make_mut(&mut snapshot);
-            roles::apply(&roles::read(path), &mut now.agents, &mut now.missions);
+            roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
             self.sources.mark_ended(&mut now.agents);
         }
         Some(snapshot)
@@ -651,6 +651,13 @@ impl LaunchStore {
         self.0.digest(session).last.is_some()
     }
 
+    /// Whether links alone make a mission of this name.
+    pub(crate) fn is_linked(&self, mission: &str) -> bool {
+        let named =
+            |role: &Role| matches!(role, Role::Coordinator { mission: m, .. } if m == mission);
+        self.0.roles().roles.iter().any(|r| named(&r.role))
+    }
+
     /// The message left with `key`.
     pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
         self.with(|store| store.letter_of(key))
@@ -1028,8 +1035,8 @@ pub(crate) async fn close_mission(
         .ui
         .get()
         .and_then(|ui| ui.sources.files.roles_file.clone());
-    let linked = roles_file.as_deref().map_or_else(Vec::new, |path| {
-        roles::as_launches(&roles::read(path), &params.name, &snapshot.agents)
+    let linked = shared.ui.get().map_or_else(Vec::new, |ui| {
+        roles::as_launches(&ui.sources.roles(), &params.name, &snapshot.agents)
     });
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
@@ -1383,6 +1390,30 @@ impl Sources {
         self.digest(session).pane.clone()
     }
 
+    /// The roles the person, or a lead, linked, without those older than the
+    /// mission they name.
+    fn roles(&self) -> volee_proto::roles::RolesFile {
+        let path = self.files.roles_file.as_deref();
+        let mut file = path.map(roles::read).unwrap_or_default();
+        if file.roles.is_empty() {
+            return file;
+        }
+        let store = self.store();
+        let store = store.as_deref();
+        let open = store.and_then(|store| crate::launches::open(store).ok());
+        let open = open.unwrap_or_default();
+        let closed = store.and_then(|store| store.closed_missions(u32::MAX).ok());
+        let closed = closed.unwrap_or_default();
+        roles::of_now(&mut file, &|name| {
+            if let Some(mission) = crate::missions::record_of(&open, name) {
+                return store?.launch_opened_at(&mission.id).ok()?;
+            }
+            let named = closed.iter().filter(|mission| mission.name == name);
+            named.map(|mission| mission.closed_at).max()
+        });
+        file
+    }
+
     /// What the reports know of the sessions the person ended, and of the
     /// missions being closed.
     fn reports(&self) -> Option<crate::reports::File> {
@@ -1464,7 +1495,7 @@ impl Sources {
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
-            roles::apply(&roles::read(path), &mut agents, &mut missions);
+            roles::apply(&self.roles(), &mut agents, &mut missions);
             let notices = crate::notices::read(&notices_path(path));
             let now = i64::try_from(
                 SystemTime::now()
@@ -1551,7 +1582,7 @@ impl Sources {
             .and_then(|store| store.open_letters(crate::acts::now_ms()).ok());
         crate::again::Scene {
             launches: &launches,
-            roles: &roles::read(roles_file),
+            roles: &self.roles(),
             missions,
             agents,
             digest: &|session| self.digest(session),

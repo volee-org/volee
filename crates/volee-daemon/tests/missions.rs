@@ -32,7 +32,7 @@ use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, Unstarte
 use volee_proto::records::{
     CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
 };
-use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
+use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
 use volee_proto::trees::MissionSeat;
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
@@ -1966,4 +1966,98 @@ async fn an_action_is_not_in_progress_before_its_agent_comes() {
     world
         .mission("cart", |m| step(m, 1) == Some(Step::Doing))
         .await;
+}
+
+/// A lead links nobody to a mission that is not there, to lead it once the
+/// person opens it. The person may, and that name is not free any more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_the_person_links_somebody_to_a_mission_that_is_not_open() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let other = world.lead("other").await;
+    world.list("mine", &world.repo, AgentState::Idle, world.process.id());
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "mine"))
+        .await;
+    let link = |mission: &str| LinkParams {
+        session: "mine".to_owned(),
+        role: Role::Coordinator {
+            objective: None,
+            mission: mission.to_owned(),
+            lead: Some("other".to_owned()),
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    {
+        let _by = common::run_by(other);
+        let why = world.client.call::<RolesLink>(link("shop-1.2.1")).await;
+        let why = why.unwrap_err().to_string();
+        assert!(why.contains("only the person links"), "{why}");
+    }
+    for name in ["shop-1.2.1", "cart"] {
+        world.client.call::<RolesLink>(link(name)).await.unwrap();
+        world.mission(name, |_| true).await;
+        if name == "cart" {
+            let why = world.seat(world.worker("cart")).await.unwrap_err();
+            assert!(why.contains("already called cart"), "{why}");
+        } else {
+            let opened = world.fix("The secret total is wrong").await;
+            let named = opened.action.as_ref().unwrap();
+            assert_eq!(named.mission, "shop-1.2.1-2", "{opened:?}");
+        }
+    }
+}
+
+/// A link that is older than the mission of that name puts nobody in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_link_left_from_before_leads_no_mission_opened_since() {
+    let world = start().await;
+    world.lead("other").await;
+    world.launched("cart", None, common::a_process()).await;
+    for name in ["before", "since"] {
+        world.list(name, &world.repo, AgentState::Idle, common::a_process());
+    }
+    // What a volee before 0.22 left when it closed a mission of that name.
+    let link = |session: &str, at: i64| RoleRecord {
+        session_id: session.to_owned(),
+        name: None,
+        role: Role::Coordinator {
+            objective: None,
+            mission: "cart".to_owned(),
+            lead: Some("other".to_owned()),
+        },
+        source: RoleSource::Linked,
+        at,
+    };
+    let path = found(world.repo.parent().unwrap(), "roles.json");
+    let mut file: RolesFile =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    file.roles
+        .extend([link("before", 5), link("since", i64::MAX)]);
+    std::fs::write(path, serde_json::to_string(&file).unwrap()).unwrap();
+    let snapshot = world
+        .snapshot(|s| {
+            let linked = |a: &UiAgent| a.session_id == "since" && a.place == Place::Mission;
+            s.agents.iter().any(linked) && s.agents.iter().any(|a| a.session_id == "before")
+        })
+        .await;
+    let before = snapshot.agents.iter().find(|a| a.session_id == "before");
+    assert_eq!(before.unwrap().place, Place::Own);
+}
+
+/// The file `name` somewhere under `dir`.
+fn found(dir: &Path, name: &str) -> PathBuf {
+    let mut dirs = vec![dir.to_owned()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            if entry.file_name() == name {
+                return entry.path();
+            }
+            if entry.file_type().unwrap().is_dir() {
+                dirs.push(entry.path());
+            }
+        }
+    }
+    panic!("no {name}")
 }
