@@ -1,15 +1,16 @@
-//! `volee merge` and `volee tidy`: what `space g m` then `y`, and `c` then `y`
-//! in Worktrees, do in the interface, from a shell (ADR 0036). The daemon
+//! `volee merge`, `volee tidy` and `volee set-aside`: what `space g m` then `y`,
+//! and `c` or `s` then `y` in Worktrees, do in the interface, from a shell (ADRs
+//! 0036 and 0058). The daemon
 //! judges, by the same rule. Typed by an agent, it counts only when that
 //! agent is a lead, for what is under it, and nothing a person would have to
 //! agree to passes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use volee_proto::act::{
-    AgentRef, ListWorktrees, Merge, MergeParams, TidyWorktree, WorkGet, WorktreeRow, WorktreesList,
-    WorktreesTidy,
+    AgentRef, Aside, ListWorktrees, Merge, MergeParams, SetAside, TidyWorktree, WorkGet,
+    WorktreeRow, WorktreesList, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::methods::Empty;
 use volee_proto::trees::{DeliverParams, MissionDeliver};
@@ -80,6 +81,118 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
         })
         .await?;
     said(done.ok, &done.message)
+}
+
+/// `volee set-aside`: each work on its own, in the order given.
+pub(crate) async fn set_aside(names: Vec<String>, dry_run: bool) -> Result<()> {
+    let client = connect_or_start().await?;
+    let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
+    let mut rows = None;
+    let mut kept = Vec::new();
+    for (at, name) in names.iter().enumerate() {
+        if names[..at].contains(name) {
+            continue;
+        }
+        let done = match folder(&client, &snapshot.agents, &mut rows, name).await {
+            Ok(path) => one_aside(&client, path, dry_run).await,
+            Err(error) => Err(error),
+        };
+        match done {
+            Ok(said) => println!("{}: {}", printable(name), printable(&said)),
+            Err(why) => {
+                println!(
+                    "{}: NOT set aside. {}",
+                    printable(name),
+                    printable(&format!("{why:#}"))
+                );
+                kept.push(printable(name).into_owned());
+            }
+        }
+    }
+    if !kept.is_empty() {
+        let would = if dry_run { "would not be" } else { "were not" };
+        bail!(
+            "refused: {} of {} {would} set aside: {}. Only the person, or a lead they asked, \
+             sets work aside",
+            kept.len(),
+            names.len(),
+            kept.join(", ")
+        );
+    }
+    Ok(())
+}
+
+/// The folder where the agent `name` works, else the worktree of that name.
+async fn folder(
+    client: &volee_proto::client::Client,
+    agents: &[UiAgent],
+    rows: &mut Option<Vec<WorktreeRow>>,
+    name: &str,
+) -> Result<PathBuf> {
+    match called(agents, name).as_slice() {
+        [one] if one.place_guessed => {
+            bail!("volee is not sure which worktree is its own: give the path of the worktree")
+        }
+        [one] => return Ok(one.folder().to_owned()),
+        [] => {}
+        many => bail!("{} agents are called so: give the path", many.len()),
+    }
+    if rows.is_none() {
+        let list = client.call::<WorktreesList>(ListWorktrees::default());
+        *rows = Some(list.await?.rows);
+    }
+    Ok(named(rows.as_deref().unwrap_or_default(), name)?
+        .path
+        .clone())
+}
+
+/// Reads what it would do, then does it on the commit it read.
+async fn one_aside(
+    client: &volee_proto::client::Client,
+    path: PathBuf,
+    dry_run: bool,
+) -> Result<String> {
+    let asked = |tip| SetAside {
+        path: path.clone(),
+        tip,
+        taken_by: None,
+        by: by(),
+    };
+    let look = client.call::<WorktreesSetAside>(asked(None)).await?;
+    if !look.ok {
+        bail!("{}", look.message);
+    }
+    if dry_run {
+        return Ok(would(&look));
+    }
+    let tip = look.tip.clone();
+    let done = client.call::<WorktreesSetAside>(asked(Some(tip))).await?;
+    if !done.ok {
+        bail!("{}", done.message);
+    }
+    Ok(done.message)
+}
+
+fn would(look: &Aside) -> String {
+    let commits = match look.ahead {
+        1 => "1 commit".to_owned(),
+        many => format!("{many} commits"),
+    };
+    let ahead = look.base.as_ref().map_or_else(String::new, |base| {
+        format!(", with {commits} {base} does not have")
+    });
+    let taken = look.taken_over.as_ref();
+    let taken = taken.map_or_else(String::new, |taken| {
+        format!(" The work was {}.", taken.words())
+    });
+    format!(
+        "would remove the worktree {}. The branch {} stays at {}{ahead}.{taken} To take it up \
+         again: {}",
+        look.path.display(),
+        look.branch,
+        look.tip,
+        look.back
+    )
 }
 
 /// `volee deliver`, typed by a worker of a mission (ADR 0050).
@@ -216,6 +329,25 @@ mod tests {
         );
         assert!(path("api").is_err(), "a main checkout has no name here");
         assert!(path("nope").is_err());
+    }
+
+    #[test]
+    fn a_dry_run_says_what_goes_what_stays_and_the_way_back() {
+        let look = Aside {
+            path: "/code/api/.claude/worktrees/cart".into(),
+            branch: "worktree-cart".to_owned(),
+            tip: "abc123".to_owned(),
+            base: Some("main".to_owned()),
+            ahead: 2,
+            back: "git worktree add /code/api/.claude/worktrees/cart worktree-cart".to_owned(),
+            ..Aside::default()
+        };
+        assert_eq!(
+            would(&look),
+            "would remove the worktree /code/api/.claude/worktrees/cart. The branch worktree-cart \
+             stays at abc123, with 2 commits main does not have. To take it up again: git worktree \
+             add /code/api/.claude/worktrees/cart worktree-cart"
+        );
     }
 
     #[test]

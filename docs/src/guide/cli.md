@@ -212,6 +212,19 @@ ignores), with the key to do it yourself. The Journal names the lead
 ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
 
 ```sh
+volee set-aside <agent or worktree> [<another> ...] [--dry-run]
+```
+
+puts away the work of stopped agents that nothing proves and nobody wants now, as
+`s` then `y` do in Worktrees ([Work nobody took](interface.md#work-nobody-took)):
+each worktree goes, its branch always stays, and the Journal keeps its commit and
+the command that takes it up again. Each name is judged on its own, with a line
+that says what was done or why not: one that is refused stops no other, and the
+exit code is then not zero. `--dry-run` says what would go and removes nothing. You
+can ask your lead to do it: typed by an agent, it is refused unless it is a lead, and
+the work is under it or under nobody, never under another lead.
+
+```sh
 volee deliver
 ```
 

@@ -1512,7 +1512,7 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
             (true, "close") => "agent",
             // A question the lead answered for the person (ADR 0031), and
             // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy") => "lead",
+            (true, "answer" | "tidy" | "aside") => "lead",
             (true, "merge") if entry.message.contains("by agent ") => "lead",
             (true, _) => "auto",
             (false, _) => "you",

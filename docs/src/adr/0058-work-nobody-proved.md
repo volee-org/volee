@@ -52,7 +52,12 @@ a mission closed by an older volee, which kept no word of it.
   another worktree: either may be its own.
 - **What a stopped agent left is read where it works,** by the same rule, not where its last
   command ran. When that is only a guess, it is still listed and proposed.
-- **Setting aside is the person's alone.** The daemon checks who calls. It refuses
+- **Setting aside is the person's decision.** They do it, or, since 2026-12-26, a lead does as
+  they asked it to ([0036](0036-the-lead-merges-and-tidies-on-request.md)), for work under it or
+  under nobody. The daemon checks who calls: a coordinator, a worker, another lead, a caller it
+  cannot tell and a worktree where it knows no agent are refused. The Journal names the lead. It
+  does not say who took the work over: that stays with the person and the coordinator.
+- **The checks are the same for both.** The daemon refuses
   uncommitted changes, files git ignores that nothing else holds, an agent or a program
   inside, an open mission, and a branch that moved since it was read. The worktree goes
   without force and the branch always stays; the Journal keeps the commit and the command that
@@ -91,6 +96,7 @@ a mission closed by an older volee, which kept no word of it.
 - **Compare the content only** (`git patch-id`, the merged tree): already done for what
   landed (ADR 0006). It says nothing once the taker changed a line.
 - **A threshold on the lines found** ("90% is in main"): it calls work landed that is not.
-- **Let the lead set aside:** the person is the one who knows that nobody wants a work. It
-  can be opened later in one place, the function that judges who asks.
+- **Let the lead set aside on its own:** the person is the one who knows that nobody wants a
+  work. The lead's brief says to do it only when they ask, for that very work; volee cannot
+  prove who asked, as for a merge.
 - **Delete the branch with the worktree:** it costs nothing to keep, and it is the only copy.

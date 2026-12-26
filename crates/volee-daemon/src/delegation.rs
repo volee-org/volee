@@ -433,13 +433,45 @@ pub(crate) fn may_forget(
     of_its_own(snapshot, caller, mission, &sessions, CLOSES)
 }
 
-/// Whether `caller` may set aside work nothing proves (ADR 0058): the person
-/// only. Opening it to a lead is this function's to decide, and nobody else's.
-pub(crate) fn may_set_aside(caller: &Caller) -> Result<(), String> {
-    person_only(
-        caller,
-        "sets work aside, in volee, with `s` in their Worktrees view",
-    )
+/// Whether the lead `lead` may set aside work nothing proves (ADR 0058), done
+/// by these `workers`: each a session, and who launched it when it is no longer
+/// listed. Those under it or under nobody, never one another lead has, running
+/// or not. The person passes before.
+pub(crate) fn may_set_aside(
+    snapshot: &Snapshot,
+    lead: &UiAgent,
+    workers: &[(String, Option<String>)],
+) -> Result<(), String> {
+    const KEY: &str = "The person can, in volee, with `s` in their Worktrees view";
+    if workers.is_empty() {
+        return Err(format!(
+            "refused: volee knows no agent that worked in this worktree. {KEY}"
+        ));
+    }
+    let find = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+    // The lead of an agent, or that agent when it is one.
+    let lead_of = |id: &str| {
+        find(id)
+            .filter(|agent| agent.place == Place::Lead)
+            .or_else(|| lead_above(snapshot, id))
+    };
+    let other = workers.iter().find_map(|(session, asked_by)| {
+        let of = if find(session).is_some() {
+            Some(session)
+        } else {
+            asked_by.as_ref()
+        };
+        of.and_then(|id| lead_of(id))
+            .filter(|above| above.session_id != lead.session_id)
+    });
+    match other {
+        Some(other) => Err(format!(
+            "refused: this work is under the lead {}, not under {}. {KEY}",
+            display_name(other),
+            display_name(lead)
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Whether `caller` may decide for the person with the interface's own call:
@@ -890,6 +922,44 @@ mod tests {
             ..detached
         };
         assert_eq!(who(&ssh, None), Caller::Person);
+    }
+
+    #[test]
+    fn a_lead_sets_aside_what_is_under_it_or_under_nobody_and_never_under_another() {
+        let mut tree = tree();
+        let mut other = tree.agents[0].clone();
+        other.session_id = "other".to_owned();
+        other.name = Some("other".to_owned());
+        other.alive = false;
+        tree.agents.push(other);
+        let may = |lead: &str, workers: &[(&str, Option<&str>)]| {
+            let lead = tree.agents.iter().find(|a| a.session_id == lead).unwrap();
+            let workers: Vec<_> = workers
+                .iter()
+                .map(|(id, by)| ((*id).to_owned(), by.map(str::to_owned)))
+                .collect();
+            may_set_aside(&tree, lead, &workers)
+        };
+        assert_eq!(may("boss", &[("api", None)]), Ok(()));
+        assert_eq!(may("boss", &[("solo", None)]), Ok(()));
+        // No longer listed: where who launched it is, or nobody any more.
+        assert_eq!(may("boss", &[("gone", Some("coord"))]), Ok(()));
+        assert_eq!(may("boss", &[("gone", Some("gone-too"))]), Ok(()));
+        assert_eq!(may("boss", &[("gone", None)]), Ok(()));
+        for workers in [
+            &[("api", None)][..],
+            &[("solo", None), ("api", None)],
+            &[("gone", Some("coord"))],
+            &[("gone", Some("boss"))],
+            // Its own worktree.
+            &[("boss", None)],
+        ] {
+            let why = may("other", workers).unwrap_err();
+            assert!(why.contains("under the lead the-boss"), "{why}");
+        }
+        // A lead that stopped is still the one above.
+        assert!(may("boss", &[("gone", Some("other"))]).is_err());
+        assert!(may("boss", &[]).unwrap_err().contains("knows no agent"));
     }
 
     #[test]

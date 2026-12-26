@@ -102,6 +102,20 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Put away the work of stopped agents that nothing proves, as `s` then
+    /// `y` does in Worktrees: each worktree goes, its branch always stays, and
+    /// the Journal says how to take it up again. Each is judged on its own:
+    /// one that is refused stops no other, and the exit code then is not
+    /// zero. An agent is refused, unless it is a lead, for what is under it or
+    /// under nobody.
+    SetAside {
+        /// The agents, or their worktrees (path, folder or branch).
+        #[arg(required = true)]
+        names: Vec<String>,
+        /// Check everything, say what would go, and remove nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Move the branch of your mission to your last commit. For a worker that
     /// has a worktree beside the mission's, typed from its own session: nobody
     /// else delivers, and never into another branch. Refused, with what to
@@ -752,6 +766,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::SetAside { names, dry_run } => cmd::lead_acts::set_aside(names, dry_run).await,
             Command::Release {
                 worker,
                 dry_run,

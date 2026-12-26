@@ -682,8 +682,9 @@ work up again: `git worktree add <folder> <branch>`, to run in its repository.
 
 Nothing is forced. It is refused, and says why, with uncommitted changes, with files git
 ignores that nothing else holds, while an agent or a program is in it, while its
-mission is open, or when the branch moved since you read it. Only you can: an agent
-that asks is refused.
+mission is open, or when the branch moved since you read it. Only you decide it: you do
+it here, or ask your lead, which has [`volee set-aside`](cli.md) for what
+is under it or under nobody. Any other agent is refused, and the Journal says who did it.
 
 Somebody may have gone on with that work. volee says it under the selection, with how
 it knows: **deduced** when a branch or merged pull requests have each of its commits, even

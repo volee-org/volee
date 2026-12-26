@@ -1169,7 +1169,7 @@ pub(crate) fn worktree_is_ours(
 }
 
 /// The branch the launch of the worker of this worktree made.
-fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> {
+pub(crate) fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> {
     facts.made.iter().rev().find(|made| {
         inside_dir(&made.cwd, repo)
             && path.ends_with(Path::new(".claude/worktrees").join(&made.worker))

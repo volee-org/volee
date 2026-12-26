@@ -1448,6 +1448,116 @@ async fn a_worktree_whose_programs_cannot_be_read_is_never_removed() {
     assert!(daemon.worktree.is_dir());
 }
 
+/// A lead does it as the person asked it to, for what is under it or under
+/// nobody (ADR 0036): the same call, the same checks, and the Journal names it.
+#[tokio::test]
+async fn a_lead_sets_aside_what_no_other_lead_has() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    const OTHER: &str = "33333333-2222-4333-8444-555555555555";
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
+    let client = client(&daemon.socket).await;
+    let (boss, other) = (common::a_process(), common::a_process());
+    let lead = |id: &str, name: &str, pid: u32| ListedSession {
+        alive: true,
+        pid: Some(pid),
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &daemon.root, AgentState::Idle)
+    };
+    let worker = ListedSession {
+        alive: false,
+        name: Some("billing".to_owned()),
+        ..ListedSession::new(SessionKey::claude(ID), &daemon.worktree, AgentState::Done)
+    };
+    let all = vec![
+        worker,
+        lead(BOSS, "boss", boss),
+        lead(OTHER, "other", other),
+    ];
+    daemon.harness.set(all);
+    let link = async |session: &str, role: Role| {
+        for _ in 0..TRIES {
+            let link = LinkParams {
+                session: session.to_owned(),
+                role: role.clone(),
+                source: RoleSource::Linked,
+                by: None,
+            };
+            if client.call::<RolesLink>(link).await.is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{session} is not listed");
+    };
+    let tip = rev(&daemon.repo, "feat/invoices");
+    let ask = async |who: u32, tip: Option<&str>, taken_by: Option<&str>| {
+        let _who = common::run_by(who);
+        let params = SetAside {
+            path: daemon.worktree.clone(),
+            tip: tip.map(str::to_owned),
+            taken_by: taken_by.map(str::to_owned),
+            by: None,
+        };
+        client.call::<WorktreesSetAside>(params).await.unwrap()
+    };
+    link(OTHER, Role::Lead).await;
+    // No lead yet: an agent like any other.
+    let refused = ask(boss, Some(&tip), None).await;
+    assert!(refused.message.contains("boss is no lead"), "{refused:?}");
+    link(BOSS, Role::Lead).await;
+    // Under nobody: either lead may.
+    for who in [boss, other] {
+        let look = ask(who, None, None).await;
+        assert!(look.ok && look.tip == tip, "{look:?}");
+    }
+    let under = Role::Worker {
+        mission: None,
+        lead: Some(BOSS.to_owned()),
+    };
+    link(ID, under).await;
+    // Under one of them: the other never, not even to look.
+    for tip in [None, Some(tip.as_str())] {
+        let refused = ask(other, tip, None).await;
+        assert!(
+            !refused.ok && refused.message.contains("under the lead boss"),
+            "{refused:?}"
+        );
+    }
+    let refused = ask(boss, Some(&tip), Some("somebody")).await;
+    assert!(!refused.ok && refused.message.starts_with("refused"));
+    // What keeps it from the person keeps it from the lead.
+    let draft = daemon.worktree.join("draft");
+    std::fs::write(&draft, "x").unwrap();
+    let kept = ask(boss, Some(&tip), None).await;
+    assert!(kept.message.contains("uncommitted changes"), "{kept:?}");
+    std::fs::remove_file(&draft).unwrap();
+    assert!(daemon.worktree.is_dir());
+
+    let done = ask(boss, Some(&tip), None).await;
+    assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
+    assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
+    let lines = journal(&daemon).await;
+    let noted = lines.iter().find(|l| l.kind == "aside").unwrap();
+    assert!(noted.ok && noted.automatic, "{noted:?}");
+    assert!(
+        noted
+            .message
+            .starts_with("set aside by agent boss: Set aside the work of feat/invoices")
+            && noted.message.contains(&tip),
+        "{noted:?}"
+    );
+}
+
 /// Work nothing proves is put away on the person's word: the worktree goes, the
 /// branch stays, and the Journal says how to take it up again (ADR 0058).
 #[tokio::test]
@@ -1486,7 +1596,7 @@ async fn the_person_sets_aside_work_nothing_proves() {
     // No agent does it, not even one that is not listed.
     kept(
         ask(Some(&tip), Some("nobody")).await.unwrap(),
-        "only the person sets work aside",
+        "only the person, or a lead they asked, sets work aside",
     );
     // Not what the person read.
     let old = rev(&daemon.repo, "main");
