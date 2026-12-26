@@ -21,7 +21,7 @@ expression: shown
 ╭─ ╚════════════════════════════════════════════════════════════════════════╝ ─╮
 │ ✓ Two birds on one branch                                                    │
 │ Fixed, with a test.                                                          │
-│ … (o opens the whole of it)                                                  │
+│                                                                              │
 │ repo volee · branch mission/volee-0.25.1 · one worker                        │
 │ ↵ View    w Write    d Diff    L Link    o Whole result                      │
 ╰──────────────────────────────────────────────────────────────────────────────╯

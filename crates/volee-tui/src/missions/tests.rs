@@ -856,3 +856,28 @@ fn one_that_hands_its_work_over_says_where_it_is() {
     let agent = app.agent("checkout-slow").expect("there");
     assert_eq!(app.work_of(agent, 40), "in mission/checkout-slow");
 }
+
+#[test]
+fn the_panel_says_a_result_is_cut_only_when_it_is() {
+    let mut app = app("login-times");
+    let more = "opens the whole of it";
+    for (result, cut) in [
+        ("One line.".to_owned(), false),
+        ("1\n2\n3\n4".to_owned(), true),
+        ("wide ".repeat(60), true),
+    ] {
+        change(&mut app, |m| {
+            let mut cards = m.missions.iter_mut();
+            let card = cards.find(|card| card.name == "login-times");
+            for action in &mut card.expect("there").actions {
+                if let Some(said) = &mut action.result {
+                    said.clone_from(&result);
+                }
+            }
+        });
+        for (width, height) in [(80, 24), (190, 50)] {
+            let shown = screen(&mut app, width, height);
+            assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
+        }
+    }
+}

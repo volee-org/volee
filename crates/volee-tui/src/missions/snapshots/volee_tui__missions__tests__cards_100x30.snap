@@ -27,7 +27,7 @@ expression: shown
 │ Thirty days, renewed at each visit.                                                              │
 │ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the pa… │
 │ Mission: How long does a login last?                                                             │
-│ 1 done · 3 next                                                                                  │
+│ … (o opens the whole of it)                                                                      │
 │ repo shop-web · one agent                                                                        │
 │ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

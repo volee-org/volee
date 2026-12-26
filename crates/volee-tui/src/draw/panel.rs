@@ -197,6 +197,13 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
         }
     }
+    lines.extend(mission_lines(app, agent));
+    lines
+}
+
+/// The mission it works for, or is: its goal, and how far it is.
+fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+    let mut lines = Vec::new();
     let card = app.mission_shown(agent);
     let objective = card.and_then(|card| card.objective.as_ref());
     if let Some(objective) = objective.or(agent.objective.as_ref()) {
@@ -304,6 +311,28 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
             fg(theme::LAVENDER),
         );
     }
+}
+
+/// A result in `room` lines of `width`: what is known of its mission goes
+/// first, and what is cut of the result itself is said.
+fn result_in(
+    app: &App,
+    agent: &UiAgent,
+    mut lines: Vec<(String, ratatui::style::Color)>,
+    width: usize,
+    room: usize,
+) -> Vec<(String, ratatui::style::Color)> {
+    let below = mission_lines(app, agent).len();
+    if lines.len() > room {
+        lines.truncate(lines.len().saturating_sub(below));
+    }
+    let cut = |(line, _): &(String, _)| line.width() > width;
+    if lines.iter().any(cut) && !lines.iter().any(|(line, _)| line == MORE) {
+        let mission = if lines.len() < room { below } else { 0 };
+        lines.truncate((lines.len() - mission).min(room.saturating_sub(1)));
+        lines.push((MORE.to_owned(), theme::DIM.into()));
+    }
+    lines
 }
 
 /// What to do about hooks that do not reach volee is advice: all of it is
@@ -415,9 +444,12 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     for (line, _) in &mut lines {
         *line = act::draw::honest(line);
     }
-    let mut lines = wrap_advice(lines, width);
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
+    if status == Status::Result {
+        lines = result_in(app, agent, lines, usize::from(width), room);
+    }
+    let mut lines = wrap_advice(lines, width);
     // Cut lines count as not read.
     let whole = lines.len() <= room
         && lines
