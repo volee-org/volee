@@ -19,23 +19,9 @@ import threading
 import time
 
 import journey as J
-from common import REST, listed, state
+from common import REST, card, listed, state, steps
 
 TAG = "v1.2.3"
-
-
-def card(j, mission):
-    """The mission, as `volee mission show --json` gives it, or {}."""
-    done = j.volee("mission", "show", mission, "--json")
-    try:
-        return json.loads(done.stdout) if done.returncode == 0 else {}
-    except json.JSONDecodeError:
-        return {}
-
-
-def steps(j, mission):
-    """The state of each action of the mission but its release, in order."""
-    return [a["state"] for a in card(j, mission).get("actions", []) if not a.get("release")]
 
 
 def ours(j, name):
@@ -62,12 +48,17 @@ def task(j, name, line):
             "commit only that file with the message `feat: {l}`. Nothing else.").format(n=name, l=line)
 
 
-def merged_and_closed(j, agent, mission, before):
+def merged_and_closed(j, agent, mission, before, version=False):
     """The person merges the work of `mission` and closes it: nothing is left."""
     git, sandbox = j.sandbox.git, j.sandbox.path
     branch = "mission/" + mission
     j.require(agent + " rests", rests(j, agent), listed(j).get(agent))
     done = j.volee("merge", agent)
+    if version:
+        j.check("only its release merges a version", done.returncode != 0
+                and "only its release merges" in done.stdout + done.stderr,
+                done.stdout + done.stderr)
+        done = git("merge", "-q", "--no-edit", branch)
     j.require("the person merges it", done.returncode == 0
               and git("merge-base", "--is-ancestor", branch, "main").returncode == 0,
               done.stdout + done.stderr)
@@ -155,9 +146,27 @@ def one_agent(j, before):
         lambda: steps(j, name)[:2] == ["done", "done"], 300, 2), card(j, name))
     j.check("by the same agent", len(ours(j, name)) == 1
             and listed(j)[name]["session_id"] == session, ours(j, name))
+    j.require("it rests again", rests(j, name), listed(j).get(name))
+    # Another effort is another agent: the first one leaves, and leaves its worktree.
+    done = j.volee("mission", "ask", name, task(j, name, "three"), "--effort", "medium")
+    j.require("the person asks for one more, with another effort", done.returncode == 0,
+              done.stdout + done.stderr)
+    j.say(done.stdout.strip()[:900])
+    after = j.wait(lambda: next((n for n in listed(j) if n and n.startswith(name + "-")), None),
+                   90, 1)
+    j.require("another agent does it", after, sorted(listed(j)))
+    found = adopt(j, after)
+    j.check("in the worktree of the mission", os.path.realpath(found["cwd"])
+            == os.path.realpath(where), found["cwd"])
+    j.check("which is still the only one", len(git("worktree", "list").stdout.splitlines()) == 2,
+            git("worktree", "list").stdout)
+    j.check("and it is alone there", len(ours(j, name)) == 1, ours(j, name))
+    j.require("it is done", j.wait(
+        lambda: steps(j, name) == ["done", "done", "done"], 300, 2), card(j, name))
     text = git("show", "mission/{0}:trials/{0}.txt".format(name)).stdout
-    j.check("both lines are on the branch of the mission", text.split() == ["one", "two"], text)
-    merged_and_closed(j, name, name, before)
+    j.check("all the lines are on the branch of the mission",
+            text.split() == ["one", "two", "three"], text)
+    merged_and_closed(j, after, name, before)
 
 
 def a_version(j, repository, before):
@@ -195,7 +204,7 @@ def a_version(j, repository, before):
     j.check("the release did not start by itself", release["state"] == "next"
             and not release.get("started_by"), release)
     print(j.volee("mission", "show", mission).stdout, flush=True)
-    merged_and_closed(j, agent, mission, before)
+    merged_and_closed(j, agent, mission, before, version=True)
 
 
 def run(j):

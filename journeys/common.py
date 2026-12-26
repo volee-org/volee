@@ -83,6 +83,20 @@ def state(agent):
 # The states of an agent at rest: a session of Claude Code's background is `done`.
 REST = ("idle", "done")
 
+
+def card(j, mission):
+    """The mission, as `volee mission show --json` gives it, or {}."""
+    done = j.volee("mission", "show", mission, "--json")
+    try:
+        return json.loads(done.stdout) if done.returncode == 0 else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def steps(j, mission):
+    """The state of each action of the mission but its release, in order."""
+    return [a["state"] for a in card(j, mission).get("actions", []) if not a.get("release")]
+
 # These wait for the parent's next turn: they never wake it.
 SILENT = ("permission", "question-to-lead")
 
