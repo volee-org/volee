@@ -65,8 +65,9 @@ once a program ends the system gives its number to another, which may be the per
 signal goes through [`ours.py`](ours.py), for one process as for a group:
 
 - `ours.known(pid, j.workdir)` keeps the number, the program and when it started, and only for a
-  process proven to come from the run (the folder of the run in its command line or its
-  environment). Call it as soon as the number is known, not when the time comes to stop it.
+  process proven to come from the run: it is a program or a script below the folder of the run, or
+  its environment gives it that folder. The path is compared whole, and a program that only cites
+  it, as an editor or `tail -f` does, is not one of the run. Call it as soon as the number is known, not when the time comes to stop it.
 - `ours.send(process, signal)` reads the three again right before, and `ours.send_group` those of
   the process that leads the group. When one differs, nothing is sent and the journey says so.
 - A `subprocess.Popen` is given as it is: the number of a child is kept until its parent reads
@@ -75,7 +76,8 @@ signal goes through [`ours.py`](ours.py), for one process as for a group:
   somebody.
 
 The same holds for a script written for one trial. `harness_selftest.py` tries it with a number
-that was used again, and fails when a journey sends a signal in any other way.
+that was used again, and fails when a journey or a file of `scripts/` sends a signal in any other
+way.
 
 ## What each covers
 

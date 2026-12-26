@@ -290,11 +290,16 @@ def check_signals():
 
     def never(*seen):
         raise AssertionError("a signal was sent: " + str(seen))
-    mark = "vj-mark-" + str(os.getpid())
+    mark = "/tmp/vj-mark-" + str(os.getpid())
     # Not Apple's: the process table hides the environment of its programs.
     sleep = [sys.executable, "-c", "import time; print(flush=True); time.sleep(60)"]
-    started = [subprocess.Popen(sleep, env=dict(os.environ, VJ_MARK=value), stdout=subprocess.PIPE,
-                                start_new_session=True) for value in (mark, "the person's")]
+    started = [subprocess.Popen([*sleep, *cited], env=dict(os.environ, **given), stdout=subprocess.PIPE,
+                                start_new_session=True) for given, cited in (
+                                    ({"VJ_MARK": mark + "/home"}, []),
+                                    # All a program of the person may say of the same path.
+                                    ({"PWD": mark, "OLDPWD": mark, "VJ_MARK": mark + "-2",
+                                      "VJ_NOTE": "look at " + mark + " today"},
+                                     [mark + "/log", "read " + mark]))]
     mine, person = started
     try:
         for one in started:
@@ -302,7 +307,7 @@ def check_signals():
         kept = ours.known(mine.pid, mark, say)
         check("a process of the run is known by its number, its program and its start",
               kept and ours.runs(kept) and not said, (kept, said))
-        check("one that nothing proves to be the run's is not, and that is said",
+        check("one that only cites the folder of the run is not, and that is said",
               ours.known(person.pid, mark, say) is None and "nothing proves" in said.pop(), said)
         check("nothing is sent to it", ours.send(None, signal.SIGTERM, say, never) is False
               and "not known" in said.pop())
@@ -331,15 +336,33 @@ def check_signals():
             one.stdout.close()
     # What sends a signal on its own is a mistake: `ours.py` is the only one. Signal 0 only asks,
     # a process knows its own number, and FAULTS above is what the fence must refuse.
-    alone = re.compile(r"os\.kill(pg)?\(|\.(kill|terminate|send_signal)\(|\bpkill\b|\bkillall\b|\bkill (\$|-(?!0))")
-    fine = re.compile(r"os\.kill\((pid, 0|os\.getpid\(\), )|OUTSIDE, 15|re\.compile")
-    folder, found = os.path.dirname(os.path.abspath(__file__)), []
-    for name in sorted(os.listdir(folder)):
-        if name.endswith(".py") and name != "ours.py":
-            for number, line in enumerate(J.read_text(os.path.join(folder, name)).splitlines(), 1):
-                if alone.search(line) and not fine.search(line):
+    alone = re.compile(r"""os\.kill(pg)?\b|\.(kill|terminate|send_signal)\(|\bpkill\b|\bkillall\b"""
+                       r"""|\bkill (\$|\{|%[sd]|\d|-(?!0))|["'](/bin/)?kill["']|["']kill ["']"""
+                       r"""|import .*\bkill(pg)?\b""")
+    fine = re.compile(r"os\.kill\((pid, 0|os\.getpid\(\), )|OUTSIDE, 15|re\.compile|# only words$"
+                      # A session of Rex, by its name, and what `--dry-run` printed.
+                      r"|\"rex\", \"kill\", session|\) in dry\.stdout")
+    # A child whose end was not read yet: the system still keeps its number.
+    children = {"bench-daemon.py": "daemon.send_signal(signal.SIGTERM)",  # only words
+                "tui-measure.py": "os.kill(self.pid, signal.SIGKILL)"}  # only words
+    bads = ('["kill", str(pid)]', 'f"kill {pid}"', '"kill {}".format(pid)', "'/bin/kill'", '"kill " + pid',  # only words
+            "from os import kill", "from os import getpid, killpg", "stop = os.kill", 'kill -9 "$pid"',  # only words
+            "kill $!", "one.terminate()", "pkill volee", "kill %d")  # only words
+    check("every way to send a signal is seen", all(alone.search(bad) for bad in bads),
+          [bad for bad in bads if not alone.search(bad)])
+    here, found, read = os.path.dirname(os.path.abspath(__file__)), [], 0
+    for folder in (here, os.path.join(os.path.dirname(here), "scripts")):
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name == "ours.py" or not os.path.isfile(path):
+                continue
+            if not name.endswith((".py", ".sh")):
+                continue
+            read += 1
+            for number, line in enumerate(J.read_text(path).splitlines(), 1):
+                if alone.search(line) and not fine.search(line) and line.strip() != children.get(name):
                     found.append("{}:{}: {}".format(name, number, line.strip()))
-    check("no journey sends a signal but through ours.py", not found, found or "")
+    check("no journey and no script sends a signal but through ours.py", read and not found, found or "")
 
 
 def main():

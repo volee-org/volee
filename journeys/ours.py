@@ -14,6 +14,7 @@ parent did not read how it ended, and `Popen` knows whether it did.
 """
 import collections
 import os
+import re
 import subprocess
 
 Process = collections.namedtuple("Process", "pid program started")
@@ -32,20 +33,51 @@ def read(pid):
     return Process(int(pid), words[5], " ".join(words[:5])) if len(words) == 6 else None
 
 
-def told(pid):
-    """The command line of a process and its environment. Never printed: a token may be there."""
-    return _ps(pid, "eww", "-o", "command=")
+# Where somebody stands or stood says nothing of who started the program.
+_STANDS = ("PWD", "OLDPWD", "_")
+_RUNS_SCRIPTS = re.compile(r"^(bash|dash|zsh|ksh|sh)$|^python[0-9.]*$|^node$|^perl$|^ruby$", re.IGNORECASE)
+
+
+def _under(value, folder):
+    """Whether `value` is the path `folder`, or one below it: never a piece of a longer name."""
+    if not value.startswith("/"):
+        return False
+    value, folder = os.path.realpath(value), os.path.realpath(folder)
+    return value == folder or value.startswith(folder.rstrip("/") + "/")
+
+
+def comes_from(pid, folder):
+    """Whether a process is the program at the path `folder`, a program or a script below it, or
+    was given that folder in its environment, as every program of a run is. One whose words or
+    arguments only cite the path (an editor, `tail -f`, an agent told about it) is not. What is
+    read is never printed: a token may be there."""
+    if not str(folder).startswith("/"):
+        return False
+    command = _ps(pid, "ww", "-o", "command=")
+    whole = _ps(pid, "eww", "-o", "command=")
+    words = command.split()
+    program = words[:1]
+    if words and _RUNS_SCRIPTS.match(os.path.basename(words[0]).lstrip("-")):
+        program = words[:2]
+    if any(_under(word, folder) for word in program):
+        return True
+    if not whole.startswith(command):
+        return False  # It changed in between.
+    # `A=1 B=two words C=3`: a value goes on until the next name.
+    given = re.split(r"(?:^|\s)([A-Za-z_][A-Za-z0-9_]*)=", whole[len(command):])[1:]
+    return any(name not in _STANDS and _under(value.strip(), folder)
+               for name, value in zip(given[::2], given[1::2]))
 
 
 def known(pid, proof, say=print):
-    """The process that has this number, once proven to be the run's: `proof` is in its command
-    line or its environment (the folder of the run), or is a function of the number that says so.
+    """The process that has this number, once proven to be the run's: `proof` is the folder of
+    the run, or the program itself (see `comes_from`), or a function of the number that says so.
     None when nothing has the number, or, and that is said, when nothing proves it."""
     pid = int(pid)
     found = read(pid) if pid > 1 else None
     if found is None:
         return None
-    proven = proof(pid) if callable(proof) else bool(proof) and proof in told(pid)
+    proven = proof(pid) if callable(proof) else bool(proof) and comes_from(pid, proof)
     # What was proven is what was read, and not what took its number in between.
     if proven and read(pid) == found:
         return found
