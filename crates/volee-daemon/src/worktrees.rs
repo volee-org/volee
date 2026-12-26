@@ -726,7 +726,7 @@ impl Reading<'_> {
         if row.kept_because.is_some() && row.if_agreed.is_none() {
             return;
         }
-        let more = if let Some(lost) = acts::would_lose(&row.path) {
+        let more = if let Some(lost) = acts::ignored_there(&row.path) {
             // The person is asked about one thing at a time.
             row.holds_ignored = row.if_agreed.is_none();
             Some(lost)

@@ -75,6 +75,7 @@ mod command;
 mod error;
 mod forge;
 mod held;
+mod hidden;
 mod mission;
 mod parse;
 mod remote;
@@ -89,6 +90,7 @@ pub use forge::{
     PullRequests,
 };
 pub use held::{Held, held};
+pub use hidden::hidden;
 pub use mission::{AdvanceRefusal, Advanced};
 pub use remote::RepoSlug;
 pub use replay::{Replay, all_taken_back};

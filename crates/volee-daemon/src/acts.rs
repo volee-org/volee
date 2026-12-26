@@ -1448,9 +1448,14 @@ pub(crate) fn agents_in(
         .collect()
 }
 
-/// What git ignores in the worktree and nothing else keeps, in words: the
-/// rule closing a mission applies too (ADR 0028).
+/// What removing the worktree would lose, in words: the rule of every removal,
+/// closing a mission too (ADR 0028). Asked right before one.
 pub(crate) fn would_lose(path: &Path) -> Option<String> {
+    ignored_there(path).or_else(|| volee_git::hidden(path))
+}
+
+/// What git ignores in the worktree and nothing else keeps, in words.
+pub(crate) fn ignored_there(path: &Path) -> Option<String> {
     volee_git::sensitive::inspect(path, None).lost_words()
 }
 
@@ -1696,9 +1701,13 @@ pub(crate) async fn tidy(
         let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
         let landed = landed.map(String::as_str).unwrap_or_default();
         // Reading every repository took a moment: a file may have come since.
-        if !params.lose_ignored
-            && let Some(why) = would_lose(&row.path)
-        {
+        // Agreeing to lose what git ignores says nothing of the rest.
+        let would_go = if params.lose_ignored {
+            volee_git::hidden(&row.path)
+        } else {
+            would_lose(&row.path)
+        };
+        if let Some(why) = would_go {
             return acted(false, &format!("Kept: {why}{key}"));
         }
         // Whoever asks: the interface, a command or another client.

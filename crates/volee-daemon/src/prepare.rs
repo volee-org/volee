@@ -1087,6 +1087,9 @@ fn remove_unused(
     if let Some(other) = found.ignored.iter().find(|one| !own(&one.path)) {
         return Err(format!("it holds {}, which nothing else keeps", other.path));
     }
+    if let Some(why) = volee_git::hidden(&view.folder) {
+        return Err(why);
+    }
     if let Some(why) = volee_mux::programs::why_occupied(&view.folder, machine) {
         return Err(why);
     }
