@@ -120,6 +120,9 @@ repository, or notes a session. What was in the list is still in the Journal.
   an open mission, which that decision refused. When nobody coordinates the mission,
   this work is all there is in it and nothing asked waits, setting it aside closes the
   mission with it, on the same yes. Any other open mission is closed first, as before.
+- Linking an agent to a lead ([0025](0025-roles-and-the-space-menu.md)) used to be
+  all there was to move. The only agent of a mission nobody coordinates now takes its
+  mission along, so that no mission is left with nobody in it.
 - A dropped action leaves the list, and the Journal keeps it.
 
 ## Alternatives considered

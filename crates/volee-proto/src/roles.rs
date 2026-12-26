@@ -69,6 +69,10 @@ impl Role {
             Self::Coordinator { mission, .. } => format!("coordinator of {mission}"),
             Self::Worker {
                 mission: Some(mission),
+                lead: Some(lead),
+            } => format!("worker of {lead}, with its mission {mission}"),
+            Self::Worker {
+                mission: Some(mission),
                 ..
             } => format!("worker of {mission}"),
             Self::Worker {

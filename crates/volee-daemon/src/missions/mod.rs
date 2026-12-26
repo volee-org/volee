@@ -19,7 +19,7 @@ use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 pub(crate) use acts::{act, done};
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
-pub(crate) use launched::{given_up, joined, not_started, opened, started};
+pub(crate) use launched::{given_up, joined, linked, not_started, opened, started};
 pub(crate) use next::effort_of;
 pub(crate) use rights::{asker, may_lead};
 pub(crate) use version::fix;

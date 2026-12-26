@@ -4,7 +4,8 @@
 use std::sync::{Arc, PoisonError};
 
 use volee_proto::records::{CloseParams, LaunchRecord};
-use volee_proto::ui::{Place, Snapshot};
+use volee_proto::roles::{LinkParams, Linked, Role};
+use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Origin, Step, frozen};
 
 use super::{add, asker, begin, is_only, may_lead, new, put_back, record_of};
@@ -109,6 +110,72 @@ pub(crate) fn started(
     });
     begin(mission, id, &worker.id, by, at);
     id
+}
+
+/// `roles.link`: the only agent of a mission nobody coordinates takes its
+/// mission along when it is linked to a lead.
+pub(crate) async fn linked(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    mut params: LinkParams,
+) -> Result<Linked, DaemonError> {
+    let moved = match &mut params.role {
+        Role::Worker {
+            mission: mission @ None,
+            lead: Some(_),
+        } => {
+            let whole = whole_mission(shared, &params.session).await?;
+            *mission = whole.as_ref().and_then(|record| record.mission.clone());
+            whole
+        }
+        _ => None,
+    };
+    let linked = crate::ui::link_role(shared, peer, params).await?;
+    if let Some(mission) = moved {
+        let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
+        let lead = snapshot.as_ref().and_then(|now| {
+            let mut agents = now.agents.iter();
+            let agent = agents.find(|a| a.session_id == linked.session_id)?;
+            agent.parent.clone()
+        });
+        let store = crate::ui::launch_store(shared)?;
+        blocking(move || {
+            let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+            store.rewrite(&mission.id, |record| record.parent = lead)
+        })
+        .await?
+        .map_err(DaemonError::Unavailable)?;
+        crate::ui::launches_changed(shared);
+    }
+    Ok(linked)
+}
+
+/// The mission nobody coordinates whose only agent is `session`.
+async fn whole_mission(
+    shared: &Arc<Shared>,
+    session: &str,
+) -> Result<Option<LaunchRecord>, DaemonError> {
+    let Some(snapshot) = shared.ui.get().and_then(|ui| ui.with_roles()) else {
+        return Ok(None);
+    };
+    let Ok(session) = crate::ui::session_named(session, &snapshot) else {
+        return Ok(None);
+    };
+    let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    let Some(name) = agent.and_then(|a| a.mission.as_deref()) else {
+        return Ok(None);
+    };
+    let of_it = |a: &&UiAgent| a.mission.as_deref() == Some(name);
+    if snapshot.agents.iter().filter(of_it).count() != 1 {
+        return Ok(None);
+    }
+    let store = crate::ui::launch_store(shared)?;
+    let launches = blocking(move || store.open())
+        .await?
+        .map_err(DaemonError::Unavailable)?;
+    Ok(record_of(&launches, name)
+        .filter(|mission| mission.no_session)
+        .cloned())
 }
 
 /// `records.close`: a client could not start what it launched.

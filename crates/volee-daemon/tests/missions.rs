@@ -31,7 +31,7 @@ use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, Unstarte
 use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::MissionSeat;
-use volee_proto::ui::{MissionCard, Place, Snapshot, UiSubscribe};
+use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
     MissionDone, MissionFix, NewAgent, Origin, Step,
@@ -1025,4 +1025,54 @@ async fn a_launch_given_up_takes_its_mission_with_it() {
     assert!(!folder.exists());
     assert_eq!(world.branches(), before);
     assert_eq!(world.store.open_launches().unwrap(), Vec::<String>::new());
+}
+
+/// The person links the only agent of a mission to a lead: the mission is under
+/// that lead too, and no mission without an agent stays behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mission_goes_under_the_lead_its_only_agent_is_linked_to() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    world.launched("cart", None, common::a_process()).await;
+    let link = |session: &str| LinkParams {
+        session: session.to_owned(),
+        role: Role::Worker {
+            mission: None,
+            lead: Some("boss".to_owned()),
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    let said = world.client.call::<RolesLink>(link("cart")).await.unwrap();
+    assert_eq!(said.said, "worker of boss, with its mission cart");
+    let under = |a: &UiAgent| {
+        a.session_id == "cart"
+            && a.parent.as_deref() == Some("boss")
+            && a.mission.as_deref() == Some("cart")
+    };
+    world.snapshot(|s| s.agents.iter().any(under)).await;
+    let ask = Change::Ask {
+        words: "Write the guide".to_owned(),
+        model: None,
+        effort: None,
+        now: false,
+    };
+    {
+        let _by = common::run_by(boss);
+        assert!(world.act("cart", ask).await.ok);
+    }
+    // With a second agent in it, the mission stays where it is.
+    world.launched("shop", None, common::a_process()).await;
+    let second = LaunchRecord {
+        mission: Some("shop".to_owned()),
+        ..world.worker("shelf")
+    };
+    let folder = world.seat(second).await.unwrap().seat.unwrap().folder;
+    world.list("shelf", &folder, AgentState::Idle, common::a_process());
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "shelf"))
+        .await;
+    world.client.call::<RolesLink>(link("shelf")).await.unwrap();
+    let alone = |a: &UiAgent| a.session_id == "shelf" && a.mission.is_none();
+    world.snapshot(|s| s.agents.iter().any(alone)).await;
 }

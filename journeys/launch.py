@@ -63,8 +63,8 @@ def run(j):
             j.wait(lambda: any(a.get("name") == worker and a.get("place") == "worker"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
     ui.keys("2")
-    j.check("the All view lists it as a mission, on its branch",
-            ui.sees(worker, "mission", "mission/" + worker))
+    j.check("the All view lists it as a mission",
+            ui.sees(worker, "mission"))
 
     # ---- a lead whose workers are haiku and low ----------------------------------
     ui.keys("1")

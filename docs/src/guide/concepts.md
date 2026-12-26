@@ -125,7 +125,8 @@ whose work landed ([Closing a mission](interface.md#closing-a-mission)).
 volee knows these links for what it launched (from `space a w` or `volee launch`). A
 session started by hand is on its own, unless an
 [external agent registry](../reference/environment.md#external-agent-registry)
-you named says who it works for.
+you named says who it works for. When you link the only agent of a mission to a
+lead, its mission goes under that lead with it.
 
 ## States
 

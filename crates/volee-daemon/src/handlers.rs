@@ -77,7 +77,7 @@ pub(crate) async fn dispatch(
             respond(Ok(crate::release::looking(shared, params)))
         }
         volee_proto::roles::RolesLink::NAME => respond(
-            crate::ui::link_role(
+            crate::missions::linked(
                 shared,
                 peer,
                 parse::<volee_proto::roles::RolesLink>(params)?,

@@ -191,13 +191,13 @@ def run(j):
     short = next(s.get("id") for s in j.claude_sessions()
                  if s.get("sessionId") == background.session_id)
     j.run([os.path.join(j.workdir, "bin", "claude"), "stop", short])
-    # Its process is gone; volee hides an ended session that left nothing, `.` shows it.
+    # Its process is gone; it stays in the list while its mission is open.
     j.require("it is stopped", j.wait(lambda: not any(
         s.get("pid") for s in j.claude_sessions()
         if s.get("sessionId") == background.session_id)
-        and worker not in listed(j), 60, 1), listed(j).get(worker))
-    ui.keys("Escape", "Escape", ".")
-    j.require("`.` shows it and it is selected", select(ui, worker))
+        and not (listed(j).get(worker) or {}).get("alive"), 60, 1), listed(j).get(worker))
+    ui.keys("Escape", "Escape")
+    j.require("it is still in the list, and it is selected", select(ui, worker))
     ui.keys("w")
     j.check("the window says that volee starts it again", ui.sees("It is stopped: volee starts it again"))
     ui.type("Reply with the single word sorb.")
