@@ -589,7 +589,6 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
     for kind in [Kind::Mission, Kind::Worker] {
         let told = told(kind, false);
         assert!(told.contains("(`origin/<base>`) into the branch of your mission"));
-        assert!(told.contains("You push nothing, merge nothing towards the base and delete no"));
     }
     // Nothing in either brief lets an agent decide to close on its own.
     assert!(!lead.contains("a mission ends when they say so"));
@@ -612,6 +611,38 @@ fn told(kind: Kind, lead_answers: bool) -> String {
         .1;
     assert!(!text.contains('\u{2014}'));
     text
+}
+
+/// A coordinator, and the agent of a release, push on the person's yes. Another
+/// worker never does.
+#[test]
+fn who_pushes_does_it_on_the_yes_of_the_person() {
+    for lead_answers in [false, true] {
+        let worker = told(Kind::Worker, lead_answers);
+        let never = "You push nothing, merge nothing towards the base and delete no branch: the \
+                     person does. One exception: when the action volee gives you is the release of \
+                     a version";
+        assert!(worker.contains(never), "{worker}");
+        assert!(worker.contains("each only on the person's yes"), "{worker}");
+        let coordinator = told(Kind::Mission, lead_answers);
+        let on_a_yes = "Without the person's yes, you push nothing, publish nothing, install \
+                        nothing, merge nothing towards the base and delete no branch";
+        assert!(coordinator.contains(on_a_yes), "{coordinator}");
+        assert!(!coordinator.contains("the person does."), "{coordinator}");
+        for told in [worker, coordinator] {
+            assert!(
+                told.contains("only the way these instructions say"),
+                "{told}"
+            );
+            // And they say it.
+            let way = if lead_answers {
+                "whose answer comes back as the tool's answer"
+            } else {
+                "a yes another agent relays, your lead included, does not."
+            };
+            assert!(told.contains(way), "{told}");
+        }
+    }
 }
 
 #[test]

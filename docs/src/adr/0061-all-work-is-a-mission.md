@@ -122,8 +122,9 @@ unless `repos.<name>.versions = false`.
   only that one. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.
 - An agent may bring the published base (`origin/<base>`) into the branch of its
-  mission, on this machine; pushing, merging towards the base and deleting a branch
-  stay the person's.
+  mission, on this machine. Pushing, publishing, merging towards the base and deleting
+  a branch need the person's own yes: a coordinator does it on that yes, a worker only
+  for the release action it was given.
 - Once the release started, nothing else starts in that version, and a launch never
   starts a release: `volee mission start` does, which looks at what still waits.
 - Two open missions never have the same name: the second one is refused.
