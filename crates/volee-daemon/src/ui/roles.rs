@@ -192,6 +192,50 @@ pub(super) fn as_launches(
         .collect()
 }
 
+/// The open launches with the roles the person linked over them, and those of
+/// the sessions volee did not launch: who stays listed once its session ended
+/// is asked of both. A session linked to nothing says nothing of that.
+pub(super) fn over(file: &RolesFile, launches: &[LaunchRecord]) -> Vec<LaunchRecord> {
+    let mut records = launches.to_vec();
+    for linked in &file.roles {
+        let (kind, mission, lead) = match &linked.role {
+            Role::Lead => (Place::Lead, None, &None),
+            Role::Coordinator { mission, lead, .. } => (Place::Mission, Some(mission), lead),
+            Role::Worker { mission, lead } => (Place::Worker, mission.as_ref(), lead),
+            Role::Alone => continue,
+        };
+        // A lead is named by its id or, by an older volee, by its name.
+        let parent = lead.as_deref().map(|lead| {
+            let named = |r: &&RoleRecord| r.role == Role::Lead && r.name.as_deref() == Some(lead);
+            let boss = |r: &&LaunchRecord| r.kind == Place::Lead && r.name == lead;
+            let by_link = file.roles.iter().rfind(named).map(|r| &r.session_id);
+            by_link
+                .or_else(|| launches.iter().rfind(boss)?.session_id.as_ref())
+                .map_or_else(|| lead.to_owned(), Clone::clone)
+        });
+        let session = Some(&linked.session_id);
+        let at = records
+            .iter()
+            .rposition(|r| r.session_id.as_ref() == session);
+        let at = at.unwrap_or_else(|| {
+            records.push(LaunchRecord {
+                id: format!("linked-{}", linked.session_id),
+                name: linked
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| linked.session_id.chars().take(8).collect()),
+                session_id: session.cloned(),
+                ..LaunchRecord::default()
+            });
+            records.len() - 1
+        });
+        records[at].kind = kind;
+        records[at].mission = mission.cloned();
+        records[at].parent = parent;
+    }
+    records
+}
+
 /// Takes back the roles of a mission that is closed.
 pub(super) fn forget(path: &Path, mission: &str) -> std::io::Result<()> {
     let mut file = read(path);
@@ -254,6 +298,43 @@ mod tests {
         assert_eq!(agents[0].place, Place::Lead);
         assert_eq!(agents[1].place, Place::Mission);
         assert_eq!(agents[1].parent.as_deref(), Some("hand"));
+    }
+
+    #[test]
+    fn a_lead_and_a_mission_linked_by_hand_stay_once_their_sessions_ended() {
+        let coordinator = Role::Coordinator {
+            mission: "refunds".to_owned(),
+            objective: None,
+            lead: Some("boss".to_owned()),
+        };
+        let mut file = RolesFile::default();
+        for (session, name, role) in [
+            ("b", "boss", Role::Lead),
+            ("i", "idle", Role::Lead),
+            ("m", "refunds", coordinator),
+            ("a", "alone", Role::Alone),
+        ] {
+            let mut linked = record(session, role);
+            linked.name = Some(name.to_owned());
+            file.roles.push(linked);
+        }
+        let stay = |launches: &[LaunchRecord]| -> Vec<String> {
+            let records = over(&file, launches);
+            let names = crate::ui::records::lasting(&records).map(|r| r.name.clone());
+            names.collect()
+        };
+        assert_eq!(stay(&[]), ["boss", "refunds"]);
+        // The same with a lead volee launched, and only its mission linked.
+        file.roles.retain(|r| r.session_id != "b");
+        let boss = LaunchRecord {
+            kind: Place::Lead,
+            name: "boss".to_owned(),
+            session_id: Some("b".to_owned()),
+            ..LaunchRecord::default()
+        };
+        let records = over(&file, &[boss]);
+        let names = crate::ui::records::lasting(&records).map(|r| r.name.as_str());
+        assert_eq!(names.collect::<Vec<_>>(), ["boss", "refunds"]);
     }
 
     #[test]
