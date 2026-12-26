@@ -190,6 +190,51 @@ pub fn frozen(actions: &[Action]) -> bool {
     actions.iter().any(|a| a.release && started(a))
 }
 
+/// What somebody asked for, or chose, and that nobody said to be done: closing
+/// the mission drops it (ADR 0061). The release of a version that is out is
+/// over, whatever its agent said.
+#[must_use]
+pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
+    let wanted = |a: &Action| match a.state {
+        Step::Done => false,
+        Step::Doing => true,
+        Step::Next => a.started_by.is_some() || a.origin == Origin::Asked && !a.release,
+    };
+    let of = |a: &&Action| wanted(a) && !(a.release && released);
+    actions.iter().filter(of).collect()
+}
+
+/// Why closing `mission` waits for the word of the person about `undone`, as it
+/// is shown, with the option that says it.
+#[must_use]
+pub fn drops(mission: &str, undone: &[&Action]) -> String {
+    let mut lines = vec![crate::mission::NOT_CLOSED.to_owned()];
+    lines.extend(undone.iter().map(|action| undone_line(action)));
+    let ids: Vec<String> = undone.iter().map(|a| a.id.to_string()).collect();
+    lines.push(format!(
+        "To close anyway, and drop that: {} mission close {mission} --undone {}",
+        crate::command_name(),
+        ids.join(",")
+    ));
+    lines.join("\n")
+}
+
+/// One of those, in a line.
+#[must_use]
+pub fn undone_line(action: &Action) -> String {
+    let by = if action.by.is_person() {
+        "the person".to_owned()
+    } else {
+        action.by.spoken()
+    };
+    let what = match action.state {
+        Step::Doing => "has no result",
+        _ => "did not start",
+    };
+    let goal = &action.goal;
+    format!("Action {}, asked by {by}, {what}: {goal}", action.id)
+}
+
 /// What a version still waits for before its release, one line each; empty when
 /// it is ready. What an agent proposed holds nothing back.
 #[must_use]

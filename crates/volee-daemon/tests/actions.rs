@@ -1722,6 +1722,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
     ] {
         crew.hook("s-two", event, dir).await;
     }
+    crew.hook("s-one", "SessionEnd", &crew.first).await;
     crew.list(&[]);
     crew.client
         .call::<RecordsCloseMission>(CloseMissionParams {
@@ -1731,6 +1732,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
             keep: vec!["s-two".to_owned()],
             report: String::new(),
             frozen: false,
+            undone: vec![1, 2],
         })
         .await
         .unwrap();
@@ -2519,6 +2521,16 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     assert!(merged.ok, "{merged:?}");
     let shown = snapshot(&daemon.socket).await;
     assert!(shown.missions.iter().any(|m| m.name == "refunds"));
+    daemon
+        .harness
+        .set(vec![listed("s-more", &daemon.repo, pid())]);
+    for _ in 0..TRIES {
+        let agents = snapshot(&daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-more" && a.alive) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".to_owned(),
@@ -2527,6 +2539,7 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
             keep: Vec::new(),
             report: String::new(),
             frozen: false,
+            undone: vec![1],
         })
         .await
         .unwrap();

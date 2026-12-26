@@ -646,6 +646,16 @@ impl LaunchStore {
         self.with(crate::launches::open)
     }
 
+    /// Whether a hook of `session` was ever received.
+    pub(crate) fn was_heard(&self, session: &str) -> bool {
+        self.0.digest(session).last.is_some()
+    }
+
+    /// When the open launch `id` was first written.
+    pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
+        self.with(|store| store.launch_opened_at(id))
+    }
+
     /// Whether a message written to `session` did not reach it yet.
     pub(crate) fn has_unread(&self, session: &str) -> Result<bool, String> {
         use volee_store::LetterState::{Sent, Waiting};
@@ -967,6 +977,7 @@ pub(crate) async fn close_mission(
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
+    may_drop(shared, &snapshot, &params.name, params.undone.clone()).await?;
     // Whoever asks, for the journal and for what stays.
     let by = match caller {
         crate::delegation::Caller::Agent(session) => Some(session),
@@ -1111,6 +1122,23 @@ pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 
+/// Refuses to close `mission` when it would drop something asked that whoever
+/// closes it was not told of.
+async fn may_drop(
+    shared: &Arc<Shared>,
+    snapshot: &Arc<Snapshot>,
+    mission: &str,
+    told: Vec<u32>,
+) -> Result<(), DaemonError> {
+    let Ok(store) = launch_store(shared) else {
+        return Ok(());
+    };
+    let (snapshot, mission) = (Arc::clone(snapshot), mission.to_owned());
+    crate::support::blocking(move || crate::missions::may_close(&store, &snapshot, &mission, &told))
+        .await?
+        .map_err(DaemonError::InvalidParams)
+}
+
 /// `records.ending`: what is ended on purpose is not started again for a
 /// report. Only the person says so, or a lead of what is under it: it holds
 /// the reports of a mission, and marks a session as ended by the person.
@@ -1129,6 +1157,10 @@ pub(crate) async fn ending(
         .get()
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
+    // Before the first agent is stopped: once it is, it is late to refuse.
+    if let Some(mission) = params.mission.as_ref().filter(|_| params.ends) {
+        may_drop(shared, &snapshot, mission, params.undone.clone()).await?;
+    }
     let by = crate::reports::Ender {
         client: match peer {
             Some(pid) if params.ends => {

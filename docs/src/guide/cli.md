@@ -108,6 +108,10 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
+What was asked in the mission and is not done makes it refuse too, with the list:
+`--undone 2,3` drops those actions, and one you did not name still blocks. What an
+agent only proposed does not. No mission is closed while an agent is being launched
+in it.
 The programs its agents started and that outlive them are asked to quit, never
 forced, when they are proven to be the mission's. Those that only work in one
 of its worktrees are listed (name, pid, since, directory) and left alone. A worktree where a program

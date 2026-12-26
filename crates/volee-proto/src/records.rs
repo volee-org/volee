@@ -207,6 +207,10 @@ pub struct EndingParams {
     /// The mission being closed, when they are ended for that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,
+    /// The numbers of the actions that were asked and are not done, as the person
+    /// was told: the close drops them, and is refused when one is not named.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undone: Vec<u32>,
     /// True before they are ended; false when `mission` is no longer being
     /// closed, or when `sessions` could not be ended.
     pub ends: bool,
@@ -222,6 +226,7 @@ impl EndingParams {
         Self {
             sessions: vec![session.to_owned()],
             mission: None,
+            undone: Vec::new(),
             ends: true,
             by: None,
         }
@@ -237,7 +242,7 @@ impl EndingParams {
 }
 
 /// Parameters of [`RecordsCloseMission`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseMissionParams {
     /// The mission's name.
     pub name: String,
@@ -260,4 +265,8 @@ pub struct CloseMissionParams {
     /// its turn is frozen (`volee_proto::mission`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub frozen: bool,
+    /// The numbers of the actions that were asked and are not done, as the person
+    /// was told: the close drops them, and is refused when one is not named.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undone: Vec<u32>,
 }

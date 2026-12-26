@@ -1155,6 +1155,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
         sessions: vec!["coord".to_owned()],
         mission: Some("refunds".to_owned()),
         ends,
+        undone: Vec::new(),
     };
     file.ending(&close(true), &tree, &Ender::default(), NOW);
     let parents = HashMap::from([
@@ -1187,6 +1188,7 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
         sessions: vec!["coord".to_owned()],
         mission: None,
         ends,
+        undone: Vec::new(),
     };
     file.ending(&ended(true), &tree, &Ender::default(), NOW);
     assert!(file.ended_by_person("coord", None));

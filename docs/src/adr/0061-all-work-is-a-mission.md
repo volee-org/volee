@@ -106,6 +106,10 @@ unless `repos.<name>.versions = false`.
   it again.
 - Nothing new goes in a mission while it is being closed: what is asked then is
   refused, with why. A close whose program is gone is over at once.
+- Closing a mission drops what was asked, or chosen, and is not done, so it names each
+  of those actions and is refused before anything is stopped when it does not. It is
+  refused too while an agent is being launched there. Setting a work aside leaves its
+  mission open when something chosen still waits.
 - An agent is started only in a mission that is open: a name with no mission is
   refused, whoever asks, with the missions that are open there. A name that an agent
   still bears from an earlier mission is not free either.

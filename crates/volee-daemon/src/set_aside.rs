@@ -10,6 +10,7 @@ use volee_git::Git;
 use volee_proto::act::{Aside, SetAside, TidyWorktree, WorktreeRow};
 use volee_proto::records::CloseMissionParams;
 use volee_proto::ui::{TakenOver, UiAgent};
+use volee_proto::work::Step;
 use volee_store::NewJournalEntry;
 
 use crate::acts;
@@ -221,7 +222,19 @@ async fn close(
     name: &str,
     branch: &str,
 ) -> String {
+    // Its agent will not finish what it was doing: that is set aside too.
+    let given_up = {
+        let (store, name) = (crate::ui::launch_store(shared).ok(), name.to_owned());
+        let doing = move || {
+            let launches = store?.open().ok()?;
+            let record = crate::missions::record_of(&launches, &name)?;
+            let doing = record.actions.iter().filter(|a| a.state == Step::Doing);
+            Some(doing.map(|a| a.id).collect::<Vec<_>>())
+        };
+        blocking(doing).await.ok().flatten().unwrap_or_default()
+    };
     let params = CloseMissionParams {
+        undone: given_up,
         name: name.to_owned(),
         by: by.cloned(),
         summary: String::new(),

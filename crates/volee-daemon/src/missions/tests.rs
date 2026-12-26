@@ -87,3 +87,28 @@ fn the_person_the_lead_above_and_the_coordinator_lead_a_mission() {
     }
     assert!(!asker(&tree, &unknown).is_person());
 }
+
+/// Setting aside the only work of a mission closes it, unless something that
+/// somebody asked for or chose waits there.
+#[test]
+fn a_mission_with_something_chosen_is_more_than_its_work() {
+    let folder = Path::new("/work/shop/.claude/worktrees/cart");
+    let tree = MissionTree {
+        folder: folder.to_owned(),
+        ..Default::default()
+    };
+    let mut record = new(
+        "m".to_owned(),
+        "cart",
+        "Fix it",
+        Path::new("/work/shop"),
+        None,
+    );
+    record.trees = Some(vec![tree]);
+    let by = Asker::agent("s", "cart");
+    let step = add(&mut record, "Write the guide", Origin::Proposed, by, 1);
+    assert!(is_all_of(&record, &[], folder), "nobody chose it");
+    let action = record.actions.iter_mut().find(|a| a.id == step).unwrap();
+    action.started_by = Some(Asker::default());
+    assert!(!is_all_of(&record, &[], folder));
+}

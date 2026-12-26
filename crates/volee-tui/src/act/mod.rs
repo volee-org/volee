@@ -304,6 +304,7 @@ fn loses_nothing(plan: &crate::close::Plan) -> bool {
     plan.kept.is_empty()
         && plan.untouched.is_empty()
         && plan.frozen.is_empty()
+        && plan.undone.is_empty()
         && !plan.resumed
         && !plan.tidy.iter().any(|tidy| tidy.consented)
         && !plan.programs.iter().any(|program| !program.proven)

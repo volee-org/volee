@@ -3,6 +3,7 @@
 //! the records is in [`launched`].
 
 mod acts;
+mod closes;
 mod facts;
 mod keep;
 mod launched;
@@ -19,6 +20,7 @@ use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 use crate::ui::LaunchStore;
 
 pub(crate) use acts::{act, done};
+pub(crate) use closes::may_close;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{given_up, joined, linked, not_started, opened, started, told};
@@ -166,17 +168,14 @@ pub(crate) fn made_with<'a>(
 
 /// Whether the work in `folder` is all there is of the mission of `record`:
 /// nobody coordinates it, it has this one worktree, no other agent is in it and
-/// nothing asked waits. Setting that work aside is setting the mission aside.
+/// nothing asked, or chosen, waits. Setting that work aside is setting the mission aside.
 pub(crate) fn is_all_of(record: &LaunchRecord, launches: &[LaunchRecord], folder: &Path) -> bool {
     let trees = record.trees.as_deref().unwrap_or_default();
     let mut crew = next::crew(record, launches).into_iter();
     record.no_session
         && matches!(trees, [tree] if tree.folder == folder)
         && crew.all(|l| l.seat.as_ref().is_some_and(|seat| seat.folder == folder))
-        && !record
-            .actions
-            .iter()
-            .any(|a| a.state == Step::Next && a.origin == Origin::Asked)
+        && !record.actions.iter().any(next::is_wanted)
 }
 
 #[cfg(test)]

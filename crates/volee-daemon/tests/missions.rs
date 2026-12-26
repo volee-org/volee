@@ -1562,6 +1562,7 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
         keep: Vec::new(),
         report: String::new(),
         frozen: false,
+        undone: vec![1],
     };
     world
         .client
@@ -1699,4 +1700,78 @@ async fn what_a_lead_ended_it_opens_again() {
         why.contains("--resume"),
         "the lead ended it itself, and is told: {why}"
     );
+}
+
+/// What was asked and is not done, when its mission is closed: it is dropped only
+/// by its number, and nothing is ended before that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn closing_a_mission_names_what_was_asked_and_not_done() {
+    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
+    let world = start().await;
+    let agent = common::a_process();
+    world.launched("cart", None, agent).await;
+    {
+        let _by = common::run_by(agent);
+        assert!(world.done("Fixed", &["Write the guide"], None).await.ok);
+    }
+    // What nobody chose is no loss.
+    assert!(world.act("cart", ask("Then fix the tax")).await.ok);
+    let close = |undone: &[u32]| CloseMissionParams {
+        name: "cart".to_owned(),
+        undone: undone.to_vec(),
+        ..CloseMissionParams::default()
+    };
+    let ending = |undone: &[u32]| EndingParams {
+        mission: Some("cart".to_owned()),
+        undone: undone.to_vec(),
+        ..EndingParams::ends("cart")
+    };
+    for told in [vec![], vec![1, 2]] {
+        let ended = world.client.call::<RecordsEnding>(ending(&told)).await;
+        let closed = world.client.call::<RecordsCloseMission>(close(&told)).await;
+        for said in [ended.unwrap_err(), closed.unwrap_err()] {
+            let said = said.to_string();
+            assert!(said.contains("Action 3, asked by the person"), "{said}");
+            assert!(said.contains("--undone 3"), "{said}");
+            assert!(!said.contains("Write the guide"), "{said}");
+        }
+    }
+    let left = |a: &UiAgent| a.session_id == "cart" && a.ended.is_none();
+    world.snapshot(|s| s.agents.iter().any(left)).await;
+    world
+        .client
+        .call::<RecordsEnding>(ending(&[3]))
+        .await
+        .unwrap();
+    world
+        .client
+        .call::<RecordsCloseMission>(close(&[3]))
+        .await
+        .unwrap();
+}
+
+/// Its worktree, its branch and its agent would stay without a mission.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
+    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
+    let world = start().await;
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    world.mission("cart", |_| true).await;
+    let close = || CloseMissionParams {
+        name: "cart".to_owned(),
+        undone: vec![1],
+        ..CloseMissionParams::default()
+    };
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("cart is being launched"), "{said}");
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Idle, common::a_process());
+    let there = |a: &UiAgent| a.session_id == "cart" && a.alive;
+    world.snapshot(|s| s.agents.iter().any(there)).await;
+    world
+        .client
+        .call::<RecordsCloseMission>(close())
+        .await
+        .unwrap();
 }

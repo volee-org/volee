@@ -670,7 +670,8 @@ fn finishing(kind: Kind, volee: &str) -> String {
          one is inside; otherwise it stays and the command says why. Files git ignores that nothing else \
          keeps (a lab, a database) also keep a worktree: the report says what, how many and \
          where. If it refuses because a coordinator seems frozen, tell the person what it says and add \
-         `--frozen` only on their yes (a coordinator really at work always blocks). \
+         `--frozen` only on their yes (a coordinator really at work always blocks). If it names actions that \
+         were asked and are not done, tell them which, and add `--undone` only on their yes too. \
          Never add `--remove <worktree>` on your own: ask the person, per worktree, with \
          `ask_human`; a yes to closing the mission is not that consent. With a worktree goes the local branch volee created for it, when its work is proven in the base; every other branch stays. You delete none yourself. A worker \
          that stays moves under you. Then check with `{volee} ls` and `{volee} mission ls --all` \

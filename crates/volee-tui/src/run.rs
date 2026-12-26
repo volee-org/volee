@@ -1457,6 +1457,7 @@ fn close_mission(
             by: None,
             // The window said it, and Enter confirmed.
             frozen: true,
+            undone: plan.undone.iter().map(|action| action.id).collect(),
         };
         let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {

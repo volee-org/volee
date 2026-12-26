@@ -686,6 +686,7 @@ mod tests {
             mission: Some("refunds".to_owned()),
             ends: true,
             by: None,
+            undone: Vec::new(),
         };
         for asked in [&one, &mission] {
             assert_eq!(may_end(&tree, &Caller::Person, asked), Ok(()));
@@ -855,6 +856,7 @@ mod tests {
             mission: Some("refunds".to_owned()),
             ends: true,
             by: None,
+            undone: Vec::new(),
         };
         ["boss", "other", "coord", "api", "solo"]
             .into_iter()

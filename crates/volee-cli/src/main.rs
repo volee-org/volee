@@ -760,6 +760,10 @@ enum MissionCommand {
         /// when this applies; an agent really at work always blocks.
         #[arg(long)]
         frozen: bool,
+        /// Drop these actions, asked and not done: their numbers, with commas.
+        /// The refusal names them; one that is not named here still blocks.
+        #[arg(long, value_name = "NUMBERS", value_delimiter = ',')]
+        undone: Vec<u32>,
     },
 }
 
@@ -909,7 +913,8 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             json,
             remove,
             frozen,
-        } => cmd::mission::close(name, summary, dry_run, json, remove, frozen).await,
+            undone,
+        } => cmd::mission::close(name, summary, dry_run, json, remove, frozen, undone).await,
     }
 }
 

@@ -330,6 +330,7 @@ fn nothing_is_said_kept_of_a_worker_that_was_released() {
 #[test]
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
+        undone: Vec::new(),
         mission: "m".to_owned(),
         dry_run: true,
         resumed: false,
@@ -990,6 +991,41 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
     let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
     assert!(refused.starts_with("Not closed, nothing changed:"));
     assert!(refused.contains("mission close m --frozen"));
+}
+
+#[test]
+fn what_was_asked_and_is_not_done_is_dropped_only_by_its_number() {
+    use volee_proto::work::{Action, Origin};
+    let mut snap = snapshot(vec![agent("w1", "api", Place::Worker, "/r/.wt/api")]);
+    let action = |id, goal: &str, origin| Action {
+        id,
+        goal: goal.to_owned(),
+        origin,
+        ..Action::default()
+    };
+    snap.missions = vec![volee_proto::ui::MissionCard {
+        name: "m".to_owned(),
+        actions: vec![
+            action(2, "Fix the tax", Origin::Asked),
+            action(3, "Write the guide", Origin::Proposed),
+        ],
+        ..volee_proto::ui::MissionCard::default()
+    }];
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    let lines = found.expected().lines().join("\n");
+    let asks = "Needs your confirmation: Action 2, asked by the person, did not start: Fix the tax";
+    assert!(lines.contains(asks), "{lines}");
+    assert!(!lines.contains("guide"), "{lines}");
+    let reach = Reach {
+        socket: PathBuf::from("/nonexistent.sock"),
+        home: PathBuf::from("/nonexistent"),
+        claude: "/nonexistent/claude".to_owned(),
+        env: std::collections::BTreeMap::default(),
+        machine: programs::read_machine,
+    };
+    let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
+    assert!(refused.contains("mission close m --undone 2"), "{refused}");
 }
 
 #[test]

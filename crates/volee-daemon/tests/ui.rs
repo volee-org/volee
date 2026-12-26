@@ -464,6 +464,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             keep: vec![],
             report: String::new(),
             frozen: true,
+            undone: Vec::new(),
         })
         .await
         .unwrap_err()
@@ -478,6 +479,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             keep: vec![],
             report: String::new(),
             frozen: false,
+            undone: Vec::new(),
         })
         .await
         .unwrap_err()
@@ -519,6 +521,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         keep: vec![],
         report: String::new(),
         frozen,
+        undone: Vec::new(),
     };
     let refused = client
         .call::<RecordsCloseMission>(params(false))
@@ -578,6 +581,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         keep: vec!["s-worker".into()],
         report: "kept cart".into(),
         frozen: false,
+        undone: Vec::new(),
     };
     client
         .call::<RecordsCloseMission>(close.clone())
@@ -970,6 +974,7 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
             keep: vec!["s-beta".into()],
             report: String::new(),
             frozen: false,
+            undone: Vec::new(),
         })
         .await
         .unwrap();
