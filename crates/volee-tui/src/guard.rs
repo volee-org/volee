@@ -29,7 +29,7 @@ const TYPING_MS: i64 = 1_000;
 const LONGEST_MS: i64 = 3_000;
 
 /// Keys closer than this are one burst: held or taken together.
-const BURST_MS: i64 = 250;
+pub(crate) const BURST_MS: i64 = 250;
 
 /// How long the bottom line says that a key was dropped.
 const SAID_MS: i64 = 1_500;

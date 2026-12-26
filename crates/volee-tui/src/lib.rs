@@ -32,6 +32,7 @@ pub mod draw;
 mod end;
 mod gestures;
 mod hear;
+pub mod idle;
 pub mod kept;
 mod layout;
 mod leader;

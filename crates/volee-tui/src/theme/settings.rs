@@ -7,6 +7,8 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::idle::After;
+
 /// The name of the file inside volee's config directory.
 pub const FILE: &str = "tui.json";
 
@@ -99,6 +101,18 @@ pub fn save_birds(path: &Path, taste: crate::aviary::Taste) -> io::Result<()> {
     write(path, &map)
 }
 
+/// The wait before the birds come by themselves, when one was chosen here.
+pub fn load_birds_after(path: &Path) -> Option<After> {
+    After::read(read(path).ok()?.get("birds_after")?)
+}
+
+/// Remembers that wait, keeping the other keys of the file.
+pub fn save_birds_after(path: &Path, after: After) -> io::Result<()> {
+    let mut map = read(path)?;
+    map.insert("birds_after".to_owned(), after.written());
+    write(path, &map)
+}
+
 /// Writes `settings`, keeping the other keys of the file. A file that cannot
 /// be read is left as it is.
 pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
@@ -123,4 +137,30 @@ fn write(path: &Path, map: &Map<String, Value>) -> io::Result<()> {
     let half = path.with_extension("json.tmp");
     std::fs::write(&half, text)?;
     std::fs::rename(&half, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_of_the_birds_is_kept_with_the_rest_of_the_file() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let file = dir.path().join(FILE);
+        assert_eq!(load_birds_after(&file), None, "nothing was chosen");
+        save_diff(&file, "lazygit").expect("written");
+        for choice in After::CHOICES {
+            save_birds_after(&file, choice).expect("written");
+            // How they are drawn does not take it away.
+            save_birds(&file, load_birds(&file)).expect("written");
+            assert_eq!(load_birds_after(&file), Some(choice));
+        }
+        assert_eq!(load_diff(&file).as_deref(), Some("lazygit"));
+        std::fs::write(&file, r#"{"birds_after": 7}"#).expect("written");
+        assert_eq!(load_birds_after(&file), None, "no choice of ours");
+        std::fs::write(&file, "{").expect("written");
+        assert_eq!(load_birds_after(&file), None);
+        save_birds_after(&file, After::Never).expect_err("an unreadable file is left alone");
+        assert_eq!(std::fs::read_to_string(&file).expect("there"), "{");
+    }
 }
