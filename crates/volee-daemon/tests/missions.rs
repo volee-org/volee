@@ -1078,3 +1078,145 @@ async fn a_mission_goes_under_the_lead_its_only_agent_is_linked_to() {
     let alone = |a: &UiAgent| a.session_id == "shelf" && a.mission.is_none();
     world.snapshot(|s| s.agents.iter().any(alone)).await;
 }
+
+/// The table of ADR 0061: any other agent has `volee fix`, and nothing else.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stranger_starts_no_work_in_a_coordinated_mission() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let coordinator = common::a_process();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        parent: Some("boss".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    {
+        let _by = common::run_by(boss);
+        world.client.call::<RecordsPut>(put).await.unwrap();
+    }
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    let stranger = common::a_process();
+    world.list("stranger", &world.repo, AgentState::Idle, stranger);
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .filter(|a| a.place == Place::Mission || a.session_id == "stranger")
+                .count()
+                == 2
+        })
+        .await;
+    let by_stranger = common::run_by(stranger);
+    let asked = world.act("refunds", ask("Send the refunds")).await;
+    assert!(!asked.ok, "the table holds here");
+    let said = world
+        .seat(LaunchRecord {
+            mission: Some("refunds".to_owned()),
+            task: Some("Send the refunds".to_owned()),
+            ..world.worker("w")
+        })
+        .await;
+    let card = world.mission("refunds", |_| true).await;
+    assert!(said.is_err(), "started by a stranger: {:?}", card.actions);
+    // Nor with a record of its own hand, which gives no place.
+    let put = LaunchRecord {
+        mission: Some("refunds".to_owned()),
+        ..world.worker("x")
+    };
+    let said = world.client.call::<RecordsPut>(put).await;
+    assert!(said.unwrap_err().to_string().contains("starts work in it"));
+    // The person, its coordinator and the lead above it do.
+    drop(by_stranger);
+    for (name, from) in [("p", None), ("c", Some(coordinator)), ("l", Some(boss))] {
+        let _by = from.map(common::run_by);
+        let said = world
+            .seat(LaunchRecord {
+                mission: Some("refunds".to_owned()),
+                ..world.worker(name)
+            })
+            .await;
+        assert!(said.is_ok(), "{name}: {said:?}");
+    }
+}
+
+/// Somebody else opens a mission of the same name with a record.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_record_does_not_hide_an_open_mission() {
+    let world = start().await;
+    let agent = common::a_process();
+    world.launched("cart", None, agent).await;
+    assert!(world.act("cart", ask("Then fix the tax")).await.ok);
+    let other = common::a_process();
+    world.list("other", &world.repo, AgentState::Idle, other);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "other"))
+        .await;
+    let put = LaunchRecord {
+        id: "second".to_owned(),
+        kind: Place::Mission,
+        name: "cart".to_owned(),
+        mission: Some("cart".to_owned()),
+        parent: Some("other".to_owned()),
+        trees: Some(Vec::new()),
+        cwd: "/elsewhere".into(),
+        ..LaunchRecord::default()
+    };
+    let accepted = {
+        let _by = common::run_by(other);
+        world.client.call::<RecordsPut>(put).await.is_ok()
+    };
+    let _by = common::run_by(agent);
+    let said = world.done("The cart is fixed", &[], None).await;
+    assert!(
+        said.ok,
+        "record accepted: {accepted}; its agent is told: {}",
+        said.message
+    );
+}
+
+/// The release started: nothing else starts in this version.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_launch_starts_anything_in_a_closed_list() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let name = "shop-1.2.1";
+    let opened = world.fix("The total is wrong").await;
+    let agent = common::a_process();
+    world
+        .follow(*opened.launch.unwrap(), "a", agent)
+        .await
+        .unwrap();
+    {
+        let _by = common::run_by(agent);
+        assert!(world.done("Right", &["Write the guide"], None).await.ok);
+    }
+    assert!(world.act(name, begin(2)).await.ok);
+    assert!(!world.act(name, begin(3)).await.ok, "the list is closed");
+    let said = world
+        .seat(LaunchRecord {
+            mission: Some(name.to_owned()),
+            action: Some(3),
+            ..world.worker("w")
+        })
+        .await;
+    assert!(said.is_err(), "started after the release");
+}
+
+/// The release starts by `mission.act`, which looks at what still waits: never
+/// by a launch.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_does_not_start_a_release() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    assert!(world.fix("The total is wrong").await.ok);
+    let release = LaunchRecord {
+        mission: Some("shop-1.2.1".to_owned()),
+        action: Some(2),
+        ..world.worker("w")
+    };
+    let said = world.seat(release).await.unwrap_err();
+    assert!(said.contains("the release did not start"), "{said}");
+}

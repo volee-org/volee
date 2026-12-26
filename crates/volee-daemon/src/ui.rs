@@ -547,13 +547,7 @@ pub(crate) async fn put_record(
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
     may_put_record(shared, peer, &record).await?;
-    let store = launch_store(shared)?;
-    let open = tokio::task::spawn_blocking(move || {
-        store.with(|store| crate::launches::told(store, record, peer, crate::acts::now_ms()))
-    })
-    .await
-    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
-    .map_err(DaemonError::Unavailable)?;
+    let open = crate::missions::told(shared, peer, record).await?;
     if !open {
         return Err(DaemonError::InvalidParams(
             "this launch was closed meanwhile".to_owned(),
@@ -677,6 +671,11 @@ impl LaunchStore {
     /// Whether there is, or was, a launch `id`, for the process `from`.
     pub(crate) fn is_written(&self, id: &str, from: Option<u32>) -> Result<bool, String> {
         self.with(|store| crate::launches::is_written(store, id, from))
+    }
+
+    /// Writes what a client says of a launch; `false` when it was closed.
+    pub(crate) fn told(&self, record: LaunchRecord, from: Option<u32>) -> Result<bool, String> {
+        self.with(|store| crate::launches::told(store, record, from, crate::acts::now_ms()))
     }
 
     /// Opens the launch of a worker, unless `coordinator` was closed.

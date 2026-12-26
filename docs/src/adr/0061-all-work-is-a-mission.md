@@ -76,7 +76,7 @@ unless `repos.<name>.versions = false`.
 | | The person | The lead above | The coordinator | An agent of the mission | Any other agent |
 | --- | --- | --- | --- | --- | --- |
 | Ask for an action | yes | yes | yes | proposes, with its result | `volee fix` |
-| Start, drop, order, change the version | yes | yes | yes | no | no |
+| Start, drop, order, change the version, launch an agent in it | yes | yes | yes | no | no |
 | Start or drop the release | yes | yes | no | no | no |
 | Say that an action is done | yes | yes | its own | its own | no |
 
@@ -86,6 +86,12 @@ unless `repos.<name>.versions = false`.
 - What one agent reads of the others (the next action, what was done before it, the
   list of a release) is quoted line by line, each goal and each result with who wrote
   it, apart from what volee says. The text says that none of it is the person's yes.
+- Whoever's words opened a mission nobody coordinates launches its first agent, and
+  only that one. Nothing else starts an agent in a mission, coordinated or not, by
+  its record either.
+- Once the release started, nothing else starts in that version, and a launch never
+  starts a release: `volee mission start` does, which looks at what still waits.
+- Two open missions never have the same name: the second one is refused.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client

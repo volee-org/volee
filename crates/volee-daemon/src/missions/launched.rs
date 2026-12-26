@@ -73,19 +73,24 @@ pub(crate) fn joined<'a>(
             Some(action)
         }
     };
-    if named.is_none() && frozen(&mission.actions) {
+    let release = named.is_some_and(|action| action.release);
+    if frozen(&mission.actions) && !release {
         return Err(super::acts::CLOSED_LIST.to_owned());
     }
+    // Starting it closes the list, once nothing asked waits: that is not a launch.
+    if release && !frozen(&mission.actions) {
+        return Err("the release did not start: volee mission start starts it".to_owned());
+    }
     // Whoever's words opened a mission starts its first agent, and only that.
-    let opens = named.is_some_and(|action| {
-        !action.release
-            && action.origin == Origin::Asked
-            && action.by == asker(snapshot, caller)
-            && mission.actions.iter().find(|a| !a.release) == Some(action)
-            && !launches.iter().any(its)
-    });
-    if !is_new && !opens && (mission.no_session || named.is_some()) {
-        let release = named.is_some_and(|action| action.release);
+    let opens = mission.no_session
+        && named.is_some_and(|action| {
+            !action.release
+                && action.origin == Origin::Asked
+                && action.by == asker(snapshot, caller)
+                && mission.actions.iter().find(|a| !a.release) == Some(action)
+                && !launches.iter().any(its)
+        });
+    if !is_new && !opens {
         may_lead(snapshot, caller, mission, release, "starts work in it").map_err(|why| {
             format!("{why}. What is wrong in a repository goes in its next version: volee fix")
         })?;
@@ -95,6 +100,48 @@ pub(crate) fn joined<'a>(
         worker.parent.clone_from(&mission.parent);
     }
     Ok(Some(mission))
+}
+
+/// Whether a client may write `record`, which nobody wrote before. Two open
+/// missions never have the same name, which would hide one of them, and only who
+/// leads a mission puts an agent in it.
+fn may_add(
+    snapshot: &Snapshot,
+    caller: &Caller,
+    launches: &[LaunchRecord],
+    record: &LaunchRecord,
+) -> Result<(), String> {
+    let of = record.mission.as_deref();
+    let Some(mission) = of.and_then(|name| record_of(launches, name)) else {
+        return Ok(());
+    };
+    match record.kind {
+        Place::Mission => Err(format!(
+            "an open mission is already called {}: choose another name",
+            of.unwrap_or_default()
+        )),
+        Place::Worker => may_lead(snapshot, caller, mission, false, "starts work in it"),
+        _ => Ok(()),
+    }
+}
+
+/// Writes a launch a client put. `false` when it was closed meanwhile.
+pub(crate) async fn told(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    record: LaunchRecord,
+) -> Result<bool, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    let store = crate::ui::launch_store(shared)?;
+    let told = blocking(move || {
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open().map_err(DaemonError::Unavailable)?;
+        if !launches.iter().any(|known| known.id == record.id) {
+            may_add(&snapshot, &caller, &launches, &record).map_err(DaemonError::InvalidParams)?;
+        }
+        store.told(record, peer).map_err(DaemonError::Unavailable)
+    });
+    told.await?
 }
 
 /// Notes on `mission` what `worker` was started for.
