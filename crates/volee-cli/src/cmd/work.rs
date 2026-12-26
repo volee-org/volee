@@ -156,7 +156,13 @@ fn row(action: &Action) -> [String; 4] {
         // Whose words the goal is, always: an agent reads this too.
         Some(result) => {
             let result = volee_proto::work::one_line(result);
-            format!("{verb} by {by} -> {result}")
+            // Its agent says it, else whoever ended it for it.
+            let said = match &action.done_by {
+                Some(who) if who.is_person() => " (in the person's words)".to_owned(),
+                Some(who) => format!(" (in the words of {})", who.spoken()),
+                None => String::new(),
+            };
+            format!("{verb} by {by}{said} -> {result}")
         }
         None if action.release => String::new(),
         None => match &action.missed {
@@ -232,6 +238,7 @@ mod tests {
             actions: vec![
                 Action {
                     result: Some("the total is right".to_owned()),
+                    done_by: Some(Asker::agent("s-1", "cart")),
                     ..action(1, "fix the total", Step::Done)
                 },
                 Action {
@@ -263,7 +270,7 @@ mod tests {
             shown(&card),
             "shop-1.2.1: the next patch\n\
              version    1.2.1, waits for: 1 in progress\n\
-             1  done                  fix the total     asked by the person -> the total is right\n\
+             1  done                  fix the total     asked by the person (in the words of cart) -> the total is right\n\
              2  doing, no result yet  fix the tax       asked by the person\n\
              4  proposed              test the refunds  proposed by cart\n\
              3  the release           release it\n"

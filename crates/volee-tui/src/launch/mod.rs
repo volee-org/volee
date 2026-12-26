@@ -535,8 +535,10 @@ fn where_to_ask(lead_answers: bool) -> &'static str {
 
 /// What an agent of a mission may do with branches (ADR 0061): the word of the
 /// person.
-const OWN_BRANCH: &str = "You may bring the published base branch (`origin/<base>`) into the \
-                          branch of your mission, on this machine: that way only.";
+const OWN_BRANCH: &str = "The agent placed in the folder of the mission, and no other, may bring \
+                          the published base branch (`origin/<base>`) into its branch, on this \
+                          machine, that way only: with `git merge`, never by a rebase, which \
+                          would copy the commits of the base there.";
 
 /// What a worker leaves to the person, with the one action that is made of it.
 const WORKER_MOVES: &str = "You push nothing, merge nothing towards the base and delete no \

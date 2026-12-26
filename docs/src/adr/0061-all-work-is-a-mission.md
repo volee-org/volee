@@ -138,8 +138,9 @@ unless `repos.<name>.versions = false`.
 - Whoever's words opened a mission nobody coordinates launches its first agent, and
   only that one. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.
-- An agent may bring the published base (`origin/<base>`) into the branch of its
-  mission, on this machine. Pushing, publishing, merging towards the base and deleting
+- The agent placed in the worktree of the mission may bring the published base
+  (`origin/<base>`) into its branch, on this machine, with `git merge` and never by a
+  rebase, which would copy the commits of the base there. Pushing, publishing, merging towards the base and deleting
   a branch need the person's own yes: a coordinator does it on that yes, a worker only
   for the release action it was given.
 - Once the release started, nothing else starts in that version, and a launch never
