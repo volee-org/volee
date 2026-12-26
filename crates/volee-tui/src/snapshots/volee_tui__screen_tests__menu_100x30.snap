@@ -20,7 +20,7 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
 │                        │ ┃       ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
 │                        │ ┃       ║                                                              ║┃
-│                        │ ┃       ║  a agents…        lead, worker, mission, link, end           ║┃
+│                        │ ┃       ║  a agents…        lead, mission, link, end                   ║┃
 ╰─ ? keys ───────────────╯ ┗━ + zoo║  g git…           changes, review, fix, merge                ║┛
 ╭─ ▸ worker · api-orders · permissi║  o open           everything volee knows of it               ║╮
 │ Bash  pytest tests/orders -q     ║  u interface…     theme, sound, setup, demo                  ║│

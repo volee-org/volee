@@ -141,14 +141,14 @@ const AGENTS: &[Entry] = &[
     go('l', "new lead", "a session you talk to", Act::NewLead),
     go(
         'w',
-        "new worker",
-        "one task, one repository",
+        "new mission",
+        "say what: one agent does it all",
         Act::NewWorker,
     ),
     go(
         'm',
-        "new mission",
-        "one goal, several repositories",
+        "coordinated",
+        "its coordinator starts several agents",
         Act::NewMission,
     ),
     go(
@@ -223,7 +223,7 @@ const INTERFACE: &[Entry] = &[
 ];
 
 pub(crate) const ROOT: &[Entry] = &[
-    group('a', "agents…", "lead, worker, mission, link, end", AGENTS),
+    group('a', "agents…", "lead, mission, link, end", AGENTS),
     group('g', "git…", "changes, review, fix, merge", GIT),
     go('o', "open", "everything volee knows of it", Act::Card),
     group('u', "interface…", "theme, sound, setup, demo", INTERFACE),

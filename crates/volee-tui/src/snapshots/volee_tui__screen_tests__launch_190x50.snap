@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/screen_tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
+│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
+│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
+│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      26 min │
+│                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
+│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
+│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refac╔═ new mission ════════════════════════════════════════════════════════════════════════════╗          ┃│                                    │
+│                              │ ┃  │ ● working ·║                                                                                          ║          ┃│                                    │
+│                              │ ┃  │ shop-api   ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱║    repository   ‹ shop-api ›   /work/shop-api                                            ║          ┃│                                    │
+╭─ worker · api-orders ────────╮ ┃  ╰────────────║    name         checkout-slow   from your words                                          ║          ┃│                                    │
+│ repo     shop-api            │ ┃               ║    agents       ‹ one ›   or a coordinator that starts several                           ║          ┃│                                    │
+│ branch   feat/orders         │ ┃               ║    under        ‹ nobody ›                                                               ║          ┃│                                    │
+│ model    Opus 5.5            │ ┃               ║    model        ‹ opus ›   best: looks at something                                      ║          ┃│                                    │
+│ ctx      38%                 │ ┃               ║    effort       ‹ medium ›                                                               ║───────╮  ┃│                                    │
+│ state    ◉ permission 12 min │ ┃               ║                                                                                          ║in     │  ┃│                                    │
+│ mission  checkout            │ ┃               ║  One agent does it all. No branch is shown until it writes something.                    ║       │  ┃│                                    │
+│ role     worker              │ ┃               ║                                                                                          ║       │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃               ║  WILL RUN  opens here, in volee: a Claude background session                             ║%      │  ┃│                                    │
+│ where    a terminal          │ ┃               ║    claude --bg -w checkout-slow --name checkout-slow --model opus --effort medium        ║       │  ┃│                                    │
+│                              │ ┃               ║    --append-system-prompt-file 'checkout-slow-….md' -- 'Is the checkout slow? Look at    ║CartP… │  ┃│                                    │
+│ ◇ cart totals                │ ┃               ║    the cart queries'                                                                     ║       │  ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃               ║                                                                                          ║───────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃               ║                                                                                          ║          ┃│                                    │
+│ ▫ gate.sh                    │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║  tab next field   ↵ launch   esc cancel                                                  ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ╚══════════════════════════════════════════════════════════════════════════════════════════╝          ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
+╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                                                                                                               │
+│       Run the order tests                                                                                                                                                                  │
+│ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
+│                                                                                                                                                                                            │
+│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  NEW   api-orders                                                                                                                                                                 esc close

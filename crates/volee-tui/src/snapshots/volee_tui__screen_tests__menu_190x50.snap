@@ -40,7 +40,7 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                           ╔═ ␣ leader ═══════════════════════════════════════════════════╗│
 │                              │ ┃                                                                                           ║                                                              ║│
-│                              │ ┃                                                                                           ║  a agents…        lead, worker, mission, link, end           ║│
+│                              │ ┃                                                                                           ║  a agents…        lead, mission, link, end                   ║│
 │                              │ ┃                                                                                           ║  g git…           changes, review, fix, merge                ║│
 ╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old ║  o open           everything volee knows of it               ║╯
 ╭─ ▸ worker · api-orders · permission ───────────────────────────────────────────────────────────────────────────────────────║  u interface…     theme, sound, setup, demo                  ║╮

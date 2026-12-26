@@ -20,8 +20,8 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃      ╰╔═ ␣ a · agents · applies to api-orders ═══════════════════════╗┃
 │                        │ ┃       ║                                                              ║┃
 │                        │ ┃       ║  l new lead       a session you talk to                      ║┃
-│                        │ ┃       ║  w new worker     one task, one repository                   ║┃
-╰─ ? keys ───────────────╯ ┗━ + zoo║  m new mission    one goal, several repositories             ║┛
+│                        │ ┃       ║  w new mission    say what: one agent does it all            ║┃
+╰─ ? keys ───────────────╯ ┗━ + zoo║  m coordinated    its coordinator starts several agents      ║┛
 ╭─ ▸ worker · api-orders · permissi║  s write to it    without opening it, and followed (also w)  ║╮
 │ Bash  pytest tests/orders -q     ║  a link…          put the selected one under a lead          ║│
 │       Run the order tests        ║  u unlink         back to: on its own                        ║│

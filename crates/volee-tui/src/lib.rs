@@ -41,6 +41,7 @@ pub use end::Target as EndTarget;
 pub mod launch;
 pub mod list;
 mod live;
+mod missions;
 mod motion;
 mod picker;
 mod popup;

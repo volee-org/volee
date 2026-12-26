@@ -1266,6 +1266,7 @@ impl App {
             repo.as_deref(),
             Path::new(&home),
             &self.launching.here,
+            self.launching.models.clone(),
         )
     }
 
