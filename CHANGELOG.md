@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.24.3] - 2026-12-26
+
+The birds and the Tree show the same agents again: whoever has open work keeps their place when their session is stopped.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running.
+- **The database keeps its version**: 0.24.2 can still open it.
+
+### Changed
+
+- **tui**: Fold a worker that a closed mission left under that mission, in `closed (N)`, although its lead is at work. It stayed a card of the lead for as long as the lead lived (ADR 0056)
+
+### Fixed
+
+- **tui**: Keep the bird of a lead with work under it, and of everybody in an open mission, when their sessions are stopped: they sleep. The tree had an empty perch at its top, and missions had no branch
+- **daemon**: Say the same in the film of the birds, for as long as the mission is open
+- **daemon**: Keep in the Tree and in the birds a lead or a coordinator you linked by hand (`L`, `volee link`) when its session is stopped: it left both, although its mission was open
+- **tui**: Rest the egg of a finished work on its nest, or on the wood when there are few twigs: it floated
+- **tui**: Copy the line a triple click selects: now and then the clipboard kept its word only
+
+### Known limits
+
+- `ctrl+click` on a web address says now and then that there is none. The cause is not known yet.
+- A lead whose session is stopped and who has no open work under it leaves the Tree and the birds, as before. `volee resume` still finds it.
+- The journeys in Rex were not run for this release.
+
 ## [0.24.2] - 2026-12-26
 
 volee is stricter about who is you. What only you decide is now refused to a program it cannot tell from an agent, where it was accepted before. It also keeps a branch or a worktree in cases where it lost work without a word, and lets your lead put old work away when you ask. The birds show who leads whom and say their messages in a bubble you can read, and every window has the same frame.
@@ -1033,6 +1060,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.24.3]: https://github.com/volee-org/volee/compare/v0.24.2...v0.24.3
 [0.24.2]: https://github.com/volee-org/volee/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/volee-org/volee/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/volee-org/volee/compare/v0.23.1...v0.24.0
