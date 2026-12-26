@@ -108,6 +108,10 @@ def run(j):
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 60, 2),
         git("log", "--oneline", "-3", branch).stdout)
     tip = git("rev-parse", branch).stdout.strip()
+    # The last report wakes the coordinator: its work is read once that turn ended too.
+    resting = lambda: state(listed(j).get(mission)) in REST
+    j.require("the coordinator rests", j.wait(
+        lambda: resting() and j.still(resting, 8, 12), 180, 2), listed(j).get(mission))
     ui.keys("Escape")
     ui.keys("3")
     ui.keys("/")
