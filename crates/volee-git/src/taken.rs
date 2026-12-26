@@ -341,8 +341,19 @@ impl Own {
         if !moved && self.files.iter().all(undone) {
             return false;
         }
-        // Half of what it removed is back.
-        let back = self.removed.iter().filter(|line| seen.back.contains(*line));
+        // Half of what it removed is back: in its file or, when one of its files
+        // has another name since, in any.
+        let gone = |file: &Changed| file.after.is_some() && seen.state(&file.path).is_none();
+        let renamed = self.files.iter().any(gone);
+        let anywhere: HashSet<&[u8]> = if renamed {
+            seen.back.iter().map(|(_, line)| line.as_slice()).collect()
+        } else {
+            HashSet::new()
+        };
+        let is_back = |line: &&(Vec<u8>, Vec<u8>)| {
+            seen.back.contains(*line) || anywhere.contains(line.1.as_slice())
+        };
+        let back = self.removed.iter().filter(is_back);
         if !self.removed.is_empty() && back.count() * 2 >= self.removed.len() {
             return false;
         }
@@ -931,6 +942,19 @@ mod tests {
             bench.git(&["revert", "--no-edit", ":/fix: change"]);
             assert!(!bench.has(&["main"], "next"), "{what}, undone");
         }
+    }
+
+    /// The name under which its lines came back is not the one they left.
+    #[test]
+    fn a_removal_undone_in_a_file_that_was_then_renamed_took_nothing_over() {
+        let less = ten("old").replace("a old line 3\n", "");
+        let bench = Bench::carried_after(|bench| bench.write("before", &less));
+        bench.git(&["mv", "before", "after"]);
+        bench.save("refactor: rename");
+        assert!(bench.has(&["main"], "next"), "still removed");
+        bench.write("after", &ten("old"));
+        bench.save("fix: put it back");
+        assert!(!bench.has(&["main"], "next"));
     }
 
     /// What the work itself wrote again, or took back, is not looked for.
