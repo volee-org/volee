@@ -35,7 +35,7 @@ def run(j):
     touched = j.prefix + "-p.txt"
     done_file = j.prefix + "-w.txt"
     worker = j.prefix + "-w"
-    branch = "worktree-" + worker
+    branch = "mission/" + worker
 
     perm = K.start_agent(j, "perm", rex=True, prompt=PERMISSION.format(touched))
     ui = K.start_ui(j, rex=True)
@@ -118,7 +118,7 @@ def run(j):
     j.require("the worker is selected", select(work))
     ui.keys("o")
     j.require("o opens the work: its summary, and where it goes",
-              ui.sees("SUMMARY", "worktree-" + worker + " → main", "d diff", "m merge",
+              ui.sees("SUMMARY", "mission/" + worker + " → main", "d diff", "m merge",
                       timeout=30))
     ui.show("the work at 80x24")
     # The summary is the agent's own words: its length varies, so scroll until the commits.

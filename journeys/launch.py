@@ -56,15 +56,15 @@ def run(j):
                 ["lsof", "-a", "-d", "cwd", "-Fn", "-p", str(session["pid"])],
                 capture_output=True, text=True, check=False).stdout)
     wt = os.path.join(sandbox, ".claude", "worktrees", worker)
-    j.check("claude made the worktree and the branch worktree-" + worker,
+    j.check("the worktree of the mission is made, on the branch mission/" + worker,
             j.wait(lambda: os.path.isdir(wt), 60)
-            and "worktree-" + worker in j.sandbox.read_branches())
+            and "mission/" + worker in j.sandbox.read_branches())
     j.check("volee follows it as a worker, in its worktree",
             j.wait(lambda: any(a.get("name") == worker and a.get("place") == "worker"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
     ui.keys("2")
-    j.check("the All view lists it with the role worker",
-            ui.sees(worker, "worker", "worktree-" + worker))
+    j.check("the All view lists it as a mission, on its branch",
+            ui.sees(worker, "mission", "mission/" + worker))
 
     # ---- a lead whose workers are haiku and low ----------------------------------
     ui.keys("1")
@@ -80,8 +80,8 @@ def run(j):
     brief = re.search(r"--append-system-prompt-file (\S+)", line)
     text = J.read_text(brief.group(1).strip("'")) if brief else None
     j.check("it got instructions that name the workers' model and effort",
-            bool(text) and "chose the model haiku for workers" in text
-            and "chose the effort low for workers" in text
+            bool(text) and "chose the model haiku for what you launch" in text
+            and "chose the effort low for what you launch" in text
             and "--model haiku --effort low" in text, (text or "")[:200])
     j.check("and the commands it types are this volee's",
             bool(text) and j.binary in text)

@@ -23,6 +23,7 @@ use volee_daemon::{
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
+use volee_proto::act::{Aside, SetAside, WorktreesSetAside};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
@@ -306,6 +307,7 @@ async fn start() -> World {
             confirm_within: Some(Duration::from_millis(200)),
         },
         callers: common::typed,
+        programs: volee_mux::programs::read_machine,
         ..EvidenceSources::default()
     };
     evidence.settings.review.enabled = false;
@@ -942,4 +944,62 @@ async fn a_coordinator_starts_what_others_ask_and_what_it_asks_itself() {
     let agent = own.launch.unwrap();
     assert_eq!(agent.record.parent.as_deref(), Some("coord"));
     assert_eq!(agent.record.name, "refunds-2");
+}
+
+/// Work nobody took, in a mission that is only that: setting it aside closes the
+/// mission, and the branch stays. Not while something asked waits in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn work_that_is_a_whole_mission_is_set_aside_with_it() {
+    let world = start().await;
+    let pid = common::a_process();
+    let given = world.launched("cart", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    std::fs::write(folder.join("cart.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "work"]);
+    let tip = git(&folder, &["rev-parse", "HEAD"]).trim().to_owned();
+    let asked = world.act("cart", ask("Then the tax")).await;
+    assert!(asked.ok, "{asked:?}");
+    // Its session ends.
+    world.sessions.lock().unwrap().clear();
+    world.harness.set(Vec::new());
+    world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
+    let aside = async |tip: Option<&str>, wanted: &dyn Fn(&Aside) -> bool| {
+        let mut last = Aside::default();
+        for _ in 0..TRIES {
+            let params = SetAside {
+                path: folder.clone(),
+                tip: tip.map(str::to_owned),
+                ..SetAside::default()
+            };
+            last = world
+                .client
+                .call::<WorktreesSetAside>(params)
+                .await
+                .unwrap();
+            if wanted(&last) {
+                return last;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never as wanted: {last:?}");
+    };
+    aside(None, &|a| a.message.contains("the mission cart is open")).await;
+    let dropped = world.act("cart", Change::Drop { id: 2 }).await;
+    assert!(dropped.ok, "{dropped:?}");
+    let look = aside(None, &|a| a.ok).await;
+    assert_eq!(look.closes.as_deref(), Some("cart"));
+    assert!(folder.is_dir());
+    let done = aside(Some(&tip), &|a| a.ok).await;
+    assert!(
+        done.message.ends_with("The mission cart is closed with it"),
+        "{done:?}"
+    );
+    assert!(!folder.is_dir());
+    assert!(world.branches().contains("mission/cart"));
+    // Closed, and no line of it is kept.
+    let gone = |s: &Snapshot| {
+        s.missions.iter().all(|m| m.closed_on.is_some()) && s.agents.iter().all(|a| !a.kept)
+    };
+    world.snapshot(gone).await;
 }

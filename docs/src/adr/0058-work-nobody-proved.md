@@ -1,6 +1,7 @@
 # 0058. What becomes of work nobody proved is said, not guessed
 
-- Status: Accepted
+- Status: Accepted. Amended by [0061](0061-all-work-is-a-mission.md): work that is all there is of
+  a mission nobody coordinates is set aside with it, and closes it
 - Date: 2026-12-25
 
 ## Context

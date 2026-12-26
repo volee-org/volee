@@ -223,8 +223,12 @@ fn would(look: &Aside) -> String {
     let taken = taken.map_or_else(String::new, |taken| {
         format!(" The work was {}.", taken.words())
     });
+    let closes = look.closes.as_ref();
+    let closes = closes.map_or_else(String::new, |name| {
+        format!(" The mission {name}, which was only that, is closed with it.")
+    });
     format!(
-        "would remove the worktree {}. The branch {} stays at {}{ahead}.{taken} To take it up \
+        "would remove the worktree {}. The branch {} stays at {}{ahead}.{taken}{closes} To take it up \
          again: {}",
         look.path.display(),
         look.branch,

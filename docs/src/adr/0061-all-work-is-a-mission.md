@@ -4,8 +4,9 @@
   a repository opens a mission or joins one), [0025](0025-roles-and-the-space-menu.md)
   (On their own holds only what the person started by hand),
   [0050](0050-one-branch-per-mission.md) (a mission needs no coordinator in a session
-  of its own) and [0051](0051-writing-to-an-agent.md) (the next action reaches an
-  agent as a letter).
+  of its own), [0051](0051-writing-to-an-agent.md) (the next action reaches an
+  agent as a letter) and [0058](0058-work-nobody-proved.md) (setting
+  aside the work of a mission that is only that).
 - Date: 2026-12-26
 
 ## Context
@@ -115,6 +116,10 @@ repository, or notes a session. What was in the list is still in the Journal.
 - When the first launch of `volee launch worker` fails, its mission goes with it:
   nothing was opened. Any other action whose launch fails waits again, and the answer
   says how to start it: what was asked with `volee fix` is not lost with a terminal.
+- Work that nobody took ([0058](0058-work-nobody-proved.md)) is now in
+  an open mission, which that decision refused. When nobody coordinates the mission,
+  this work is all there is in it and nothing asked waits, setting it aside closes the
+  mission with it, on the same yes. Any other open mission is closed first, as before.
 - A dropped action leaves the list, and the Journal keeps it.
 
 ## Alternatives considered

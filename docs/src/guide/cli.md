@@ -283,7 +283,8 @@ puts away the work of stopped agents that nothing proves and nobody wants now, a
 each worktree goes, its branch always stays, and the Journal keeps its commit and
 the command that takes it up again. Each name is judged on its own, with a line
 that says what was done or why not: one that is refused stops no other, and the
-exit code is then not zero. `--dry-run` says what would go and removes nothing. You
+exit code is then not zero. A mission nobody coordinates, with nothing left but that
+work, is closed with it. `--dry-run` says what would go and removes nothing. You
 can ask your lead to do it: typed by an agent, it is refused unless it is a lead, and
 the work is under it or under nobody, never under another lead.
 

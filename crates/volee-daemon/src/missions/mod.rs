@@ -128,5 +128,20 @@ pub(crate) fn is_only(record: &LaunchRecord, launch: &str, launches: &[LaunchRec
     record.id == opened_by(launch) && !others && asked <= 1
 }
 
+/// Whether the work in `folder` is all there is of the mission of `record`:
+/// nobody coordinates it, it has this one worktree, no other agent is in it and
+/// nothing asked waits. Setting that work aside is setting the mission aside.
+pub(crate) fn is_all_of(record: &LaunchRecord, launches: &[LaunchRecord], folder: &Path) -> bool {
+    let trees = record.trees.as_deref().unwrap_or_default();
+    let mut crew = next::crew(record, launches).into_iter();
+    record.no_session
+        && matches!(trees, [tree] if tree.folder == folder)
+        && crew.all(|l| l.seat.as_ref().is_some_and(|seat| seat.folder == folder))
+        && !record
+            .actions
+            .iter()
+            .any(|a| a.state == Step::Next && a.origin == Origin::Asked)
+}
+
 #[cfg(test)]
 mod tests;

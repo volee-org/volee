@@ -57,7 +57,7 @@ def run(j):
     j.ids.append(found["session_id"])
     j._write_allowed()
     tree = os.path.join(path, ".claude", "worktrees", name)
-    branch = "worktree-" + name
+    branch = "mission/" + name
     j.require("the worker committed on its branch", j.wait(
         lambda: git("rev-list", "--count", "main.." + branch).stdout.strip() == "1", 240, 2),
         git("log", "--oneline", "-3", branch).stdout)
@@ -68,7 +68,7 @@ def run(j):
         ui.keys("Escape", "2", "/")
         ui.type(name)
         ui.keys("Enter")
-        return ui.sees("▸ worker · " + name, timeout=30)
+        return ui.sees("▸ mission · " + name, timeout=30)
 
     j.require("the person selects it", select(), ui.screen())
     ui.keys("Space", "a", "k")
