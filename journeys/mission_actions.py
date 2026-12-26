@@ -103,6 +103,16 @@ def run(j):
     j.require("it is in the list", ui.sees("Say in one word"), ui.screen())
     print(shown())
     ui.show("three actions")
+    ui.keys("Escape", "Enter")
+    ui.show("its own screen")
+    ui.keys("C-q")
+
+    # ---- its own screen -----------------------------------------------------------------------
+    ui.keys("Escape", "Enter")
+    sizes("the view says whose screen it is", name + "  ·  mission  ·  repo shop")
+    j.check("with its branch, now that it wrote", ui.sees("·  branch mission/" + name),
+            ui.screen())
+    ui.keys("C-q")
 
     # ---- the closing window -------------------------------------------------------------------
     j.require("its agent rests again", j.wait(
