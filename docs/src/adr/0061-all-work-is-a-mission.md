@@ -112,8 +112,9 @@ repository, or notes a session. What was in the list is still in the Journal.
   the agent directly, and its finished work shows on that agent.
 - An agent must say when it is done. One that forgets costs one reminder, and never
   more: a second one would be the start of a loop.
-- A launch that fails leaves its mission open with the action waiting, and says how
-  to start it again: nothing that was asked is lost with a terminal.
+- When the first launch of `volee launch worker` fails, its mission goes with it:
+  nothing was opened. Any other action whose launch fails waits again, and the answer
+  says how to start it: what was asked with `volee fix` is not lost with a terminal.
 - A dropped action leaves the list, and the Journal keeps it.
 
 ## Alternatives considered

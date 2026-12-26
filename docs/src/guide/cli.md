@@ -82,6 +82,7 @@ volee ls [--json]                  # the agents, those that need you first
 volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
+volee mission show <name> [--json] # what it has to do: each action, its state, its result
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
@@ -133,7 +134,10 @@ volee launch mission <name> "<objective>" --repo <repository> [--repo ...]
 volee launch lead <name> ["<first task>"] [--repo <repository>]
 ```
 
-`mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
+`launch worker` opens the mission `<name>`, with one action and the agent that does
+it, on the branch `mission/<name>`. With `--mission M` it adds an agent and an
+action to the mission M. `launch mission` starts a coordinator for an objective
+that needs several agents or repositories. `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 
 A name is never used twice: nothing starts, the reason is printed and the exit
@@ -147,6 +151,65 @@ a background session (`claude attach <id>` opens it; `↵` in volee too). A lead
 and a coordinator are told to launch with these commands: what they start lands
 in a tab beside them when they run in one, and in the background when they do.
 From the interface a launch always opens inside volee.
+
+### The model and the effort
+
+When you name no model, volee chooses the model and the effort from the words of
+the task, in English or in French, and prints its choice with the reason:
+
+| The words ask to | Model | Effort |
+| --- | --- | --- |
+| write code | best | medium; `high` when they say it is hard or risky |
+| look at something | best | medium |
+| review before a release | best | high |
+| analyse in depth, in so many words | best | max |
+| prepare, tidy, do something mechanical | light | low |
+
+In doubt it is code. `max` is never chosen without words that ask for depth.
+`best` and `light` are `opus` and `haiku` unless
+[`claude`](configuration.md#claude) of `config.lua` says otherwise. `--model` and
+`--effort` always win. A choice volee made never replaces the agent at work: only
+a model or an effort you name does.
+
+### The actions of a mission
+
+```sh
+volee fix <repository> "<what is wrong>" [--model M] [--effort E]
+```
+
+puts what is wrong in the mission of the next version of the repository, or opens
+it ([Versions](concepts.md#versions)). Any agent may type it, from another
+repository too. It gives that agent nothing else there: it cannot start, drop,
+release, write, deliver or close, and gets no report. The agent that does the work
+reads who wrote the words, never as yours.
+
+It is not a **fix request**. A fix request (`f` on finished work in the interface)
+sends the author of that work back to it, with your comments. `volee fix` is about
+the repository: something is wrong in it, whoever wrote it, and whether or not
+somebody works there.
+
+```sh
+volee mission ask <name> "<what>" [--model M] [--effort E] [--now]
+volee mission start <name> <number> [--model M] [--effort E] [--now]
+volee mission drop <name> <number>
+volee mission move <name> <number> [--before <number>]
+volee mission version <name> <x.y.z>
+```
+
+ask for one more action, start one that waits, take one out, order them, and
+change the number of the version. `--now` does not wait for the agent at work: a
+new one starts beside it. They are for you, the lead above the mission and its
+coordinator; the release of a version starts and drops only for you and that lead.
+
+```sh
+volee done "<result>" [--next "<goal>"]...
+```
+
+is typed by an agent, in its own session: its action is done, and what came of it.
+Each `--next` proposes a step, which waits for a yes. For the action of another
+agent, only you and the lead above say it, with `--action <mission>/<number>`.
+
+### Writing, resuming, tidying
 
 ```sh
 volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]
@@ -169,8 +232,8 @@ volee tell --list [--json]
 volee tell --take-back <number>
 ```
 
-writes to an agent, or to the coordinator of a mission, without opening its
-conversation ([what happens to it](interface.md#writing-to-an-agent)). The
+writes to an agent, or to the coordinator of a mission (to its only agent when it
+has none), without opening its conversation ([what happens to it](interface.md#writing-to-an-agent)). The
 command waits up to 20 seconds and says what is known: `arrived`, with the
 proof; `waits`, with the reason; or handed over without a proof yet. Its exit
 code is not zero when the message is refused or did not arrive. `-` as the

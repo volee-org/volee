@@ -413,7 +413,8 @@ enum SoundCommand {
 
 #[derive(Debug, Subcommand)]
 enum LaunchCommand {
-    /// One task in one repository, in a worktree of its own.
+    /// One task in one repository: the mission of that name, with one agent. With
+    /// `--mission`, one more agent and one more action in an open mission.
     Worker {
         /// A repository of the configuration, or a directory.
         repository: String,
@@ -421,13 +422,13 @@ enum LaunchCommand {
         name: String,
         /// What it is asked to do.
         task: String,
-        /// The mission it works for.
+        /// The open mission it works for.
         #[arg(long)]
         mission: Option<String>,
-        /// Claude Code's `--model`.
+        /// Claude Code's `--model`; chosen from the words of the task without it.
         #[arg(long)]
         model: Option<String>,
-        /// Claude Code's `--effort`.
+        /// Claude Code's `--effort`, the same way.
         #[arg(long)]
         effort: Option<String>,
     },
@@ -726,7 +727,7 @@ enum MissionCommand {
     Version {
         /// The mission's name.
         mission: String,
-        /// The number, such as 1.3.0.
+        /// The number: `x.y.z`.
         number: String,
     },
     /// Close a mission, as `space a c` does: refused while a worker of it is

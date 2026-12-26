@@ -23,11 +23,16 @@ listed in the tree (`1`) and in the agent's sheet (`o`).
 
 | Role | What it is |
 | --- | --- |
-| **Worker** | One session, one task, one repository, on its own branch and worktree |
-| **Mission** | One goal that needs more than one task, usually over several repositories |
-| **Coordinator** | The session that runs a mission: it splits the goal, launches the workers and follows them. It edits no file |
-| **Lead** | A session you talk to: it starts workers and missions, and edits no file |
-| **On their own** | Sessions you started yourself, and workers launched with nobody above them (`space a w` with no parent). **Background** holds those in Claude Code's background |
+| **Mission** | Something you want done: a name, a goal, at most one branch in each repository, and a list of [actions](#actions) |
+| **Agent** | A session that does the actions of a mission, in one repository. It is called a **worker** once it wrote code |
+| **Coordinator** | An agent started to run a mission in your place (`space a m`): it splits the goal, launches the workers and follows them. It edits no file. A mission has none unless you ask for one |
+| **Lead** | A session you talk to: it opens missions, and edits no file |
+| **On their own** | Sessions you started yourself. **Background** holds those in Claude Code's background |
+
+Everything launched in a repository opens a mission or joins one, a single task
+too: that is a mission with one agent, in one worktree, and no other session.
+Whoever asked for it coordinates it, you or your lead. An agent launched by a
+volee older than 0.25.0 with no mission stays where it is, and is said to be so.
 
 When a worker ends its turn, fails or asks, the agent above it gets a short
 report from volee, and is woken if it rests: a coordinator never waits on
@@ -35,11 +40,60 @@ nothing ([Reports to the agent above](interface.md#reports-to-the-agent-above)).
 A worker launched by volee commits on its branch, ends its turn with a short
 report, and asks the agent above it by message, never with the question tool.
 
+### Actions
+
+An action is one thing asked of a mission: a goal in one line, who asked and
+when, an agent, a state and, in the end, a result.
+
+| State | Meaning |
+| --- | --- |
+| `next` | It waits. Either somebody **asked** for it, or an agent of the mission **proposed** it |
+| `doing` | An agent does it. An agent does one at a time |
+| `done` | The agent said so with `volee done`, and what came of it |
+
+- **What was asked starts when the agent is free**, by itself: it reaches the
+  agent like [a message](interface.md#writing-to-an-agent).
+- **What an agent proposed never starts by itself.** You choose it, or the lead
+  above the mission does, or its coordinator. volee keeps who started it.
+- An agent that rests without saying that its action is done, with nothing asked
+  and nothing running behind it, is reminded once. After that the action says
+  `no result yet`, and you or the lead above can say that it is done.
+- The same agent goes on from one action to the next, with what it knows. A new
+  one takes over only when you name another model or effort than its own, or when
+  the action cannot wait. It reads the last result in its task, and the agent
+  before it is [released](cli.md#launching) first when it rests and delivered
+  everything.
+- When an action needs a new agent and no volee is open to launch it, it waits
+  and says so: the daemon starts none.
+
+### Versions
+
+In a repository whose latest tag is a version (`v1.2.3` or `1.2.3`), what is
+wrong goes in the mission of its next version, whoever finds it and from
+wherever: `volee fix <repository> "<what is wrong>"`. The first one opens the
+mission, named after the version (`api-1.2.4`), with one agent. Each other one
+adds an action. A repository without version tags, or with
+[`versions = false`](configuration.md#repos), gets a mission named after the subject
+instead.
+
+- **The release is the last action, there from the start.** It never starts by
+  itself: only you, or the lead above the mission, start it. That closes the list,
+  and what is found later goes in the version after. Drop it, and the list opens
+  again.
+- **Ready** means that nothing asked waits, nothing is in progress, and the last
+  tests volee saw passed, later than the last change. When it saw none, it says
+  so. What agents proposed holds nothing back.
+- The number may change until the release (`volee mission version`). The name of
+  the mission and its branch stay.
+- Once the tag is on `origin`, volee says that the mission can be closed. You
+  close it.
+
 ### One branch for a mission
 
 A mission has one branch in each of its repositories, `mission/<name>`, with its
-worktree. It is the only one you read, review and merge: the finished work of a
-mission shows once per repository, on its coordinator, when everybody rests and everything is
+worktree. Its first agent works there from the start; the branch is shown once
+something is in it. It is the only one you read, review and merge: the finished work of a
+mission shows once per repository, on its coordinator or else on its agent, when everybody rests and everything is
 delivered (`m`, then `y`, see [Decisions and finished work](decisions.md)).
 
 - The first worker of a repository works right on that branch: each commit it

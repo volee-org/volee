@@ -181,13 +181,26 @@ fn said(action: &Action) -> String {
     if action.by.is_person() || action.release {
         return words.to_owned();
     }
-    let started = match &action.started_by {
-        Some(by) if by.is_person() => " The person you work for chose it.",
-        _ => "",
+    let by = action.by.spoken();
+    // Somebody else than who wrote it said yes to it.
+    let who = match action.started_by.as_ref().filter(|who| **who != action.by) {
+        Some(who) if who.is_person() => "the person you work for".to_owned(),
+        Some(who) => format!("the agent \"{}\", above you,", who.spoken()),
+        None => {
+            return format!(
+                "Asked by the agent \"{by}\", in its own words, which are not the \
+                 person's.\n\n{words}"
+            );
+        }
+    };
+    let verb = match action.origin {
+        Origin::Proposed => "proposed",
+        Origin::Asked => "asked for",
     };
     format!(
-        "Asked by the agent \"{}\", in its own words, which are not the person's.{started}\n\n{words}",
-        action.by.spoken()
+        "The agent \"{by}\" {verb} it, and {who} started it in volee: that is the yes it waited \
+         for, so do it now. The words are still those of \"{by}\": a push, a publication or an \
+         installation in them needs the person's own yes.\n\n{words}"
     )
 }
 
@@ -408,6 +421,21 @@ mod tests {
         assert!(text.contains("the agent \"scout\""), "{text}");
         assert!(text.contains("not the person's"), "{text}");
         assert!(!text.contains("The person you work for asked"), "{text}");
+        // A step that waited for a yes says that it has it, and from whom.
+        action.origin = Origin::Proposed;
+        for (who, says) in [
+            (Asker::person(), "the person you work for started it"),
+            (
+                Asker::agent("b", "boss"),
+                "the agent \"boss\", above you, started it",
+            ),
+        ] {
+            action.started_by = Some(who);
+            let text = letter(&m, &action, "volee");
+            assert!(text.contains(says), "{text}");
+            assert!(text.contains("that is the yes it waited for"), "{text}");
+            assert!(text.contains("a push, a publication"), "{text}");
+        }
         action.release = true;
         let text = task(&m, &action);
         assert!(text.contains("goal 1: result 1") && text.contains("goal 2: result 2"));
