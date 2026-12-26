@@ -20,19 +20,19 @@ expression: shown
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                               ┏━ api-orders wants to run a command · terminal asks in 10 min ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-                                               ┃  shop-api · feat/orders · worker · of checkout                                               ┃
-                                               ┃                                                                                              ┃
-                                               ┃  BASH                                                                                        ┃
-                                               ┃  rm build/cache                                                                              ┃
-                                               ┃                                                                                              ┃
-                                               ┃  y allow once   n deny   r deny with a reason                                                ┃
-                                               ┃  t answer in its terminal   ↵ view the agent   esc later                                     ┃
-                                               ┃  The terminal shows its own dialog too: the first answer wins.                               ┃
-                                               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
+                                               ╔═ api-orders wants to run a command · terminal asks in 10 min ════════════════════════════════╗
+                                               ║                                                                                              ║
+                                               ║  shop-api · feat/orders · worker · of checkout                                               ║
+                                               ║                                                                                              ║
+                                               ║  BASH                                                                                        ║
+                                               ║  rm build/cache                                                                              ║
+                                               ║                                                                                              ║
+                                               ║  The terminal shows its own dialog too: the first answer wins.                               ║
+                                               ║                                                                                              ║
+                                               ║  y allow once   n deny   r deny with a reason                                                ║
+                                               ║  t answer in its terminal   ↵ view the agent   esc later                                     ║
+                                               ║                                                                                              ║
+                                               ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│

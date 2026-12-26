@@ -114,6 +114,7 @@ async fn start() -> Running {
                 roles_file: Some(paths.state_dir.join("roles.json")),
                 ..UiFiles::default()
             },
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {

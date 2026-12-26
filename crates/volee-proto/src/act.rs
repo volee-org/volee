@@ -716,6 +716,10 @@ pub struct ListWorktrees {
     /// With `now`: read everything again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub again: bool,
+    /// Only which worktrees there are, by path and branch: nothing is read of
+    /// them, and every row is [`WorktreeRow::unread`] and stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub names: bool,
 }
 
 /// The result of [`WorktreesList`].
@@ -774,7 +778,8 @@ pub struct SetAside {
     /// Who went on with the work, when the person says so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_by: Option<String>,
-    /// The session of the agent that asks, when an agent does: refused.
+    /// The session of the agent that asks, when an agent does: refused, unless
+    /// it is a lead, for what is under it or under nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
 }

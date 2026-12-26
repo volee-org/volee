@@ -212,13 +212,26 @@ pub(crate) fn draw(wizard: &Wizard, context: &Context<'_>, buffer: &mut Buffer, 
     }
     if let Some(Prompt::Whole(whole)) = &wizard.prompt {
         let mut lines: Lines = whole.iter().map(|l| (l.clone(), fg(theme::TEXT))).collect();
-        let room = usize::from(body.height.saturating_sub(5));
+        // The frame, a line of the screen on each side, the keys and the `…`.
+        let room = usize::from(body.height.saturating_sub(6));
         if lines.len() > room {
             lines.truncate(room);
             lines.push(("…".to_owned(), fg(theme::DIM)));
         }
-        dim(&mut lines, "any key closes");
-        popup(buffer, body, "the whole file", &lines);
+        let rows = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
+        let inside = windows::window(buffer, body, 90, rows, "the whole file");
+        write(buffer, inside, inside.y, &lines);
+        // No key stands out: any of them will do.
+        let last = inside.bottom().saturating_sub(1);
+        let wide = inside.width.saturating_sub(4);
+        put(
+            buffer,
+            inside.x + 2,
+            last,
+            wide,
+            "any key closes",
+            fg(theme::DIM),
+        );
     }
 }
 
@@ -295,12 +308,6 @@ fn wrap_lines(lines: Lines, cursor: usize, wide: usize) -> (Lines, usize) {
         }
     }
     (out, at)
-}
-
-fn popup(buffer: &mut Buffer, body: Rect, title: &str, lines: &Lines) {
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = windows::window(buffer, body, 90, height, title);
-    write(buffer, inside, inside.y, lines);
 }
 
 fn write(buffer: &mut Buffer, inside: Rect, from: u16, lines: &Lines) {

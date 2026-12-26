@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.24.2] - 2026-12-26
+
+volee is stricter about who is you. What only you decide is now refused to a program it cannot tell from an agent, where it was accepted before. It also keeps a branch or a worktree in cases where it lost work without a word, and lets your lead put old work away when you ask. The birds show who leads whom and say their messages in a bubble you can read, and every window has the same frame.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **The database keeps its version**: 0.24.1 can still open it.
+- **What only you do is refused from a program with no terminal**: a scheduled job, a launcher, an editor that gives its commands none. Merging, deciding, writing as yourself and setting work aside are among them; reading works as before. Run the command in a terminal. Through `ssh` it works.
+- **A command typed with `!` in Claude Code is the agent's**: when it is refused, the message gives the one to run in a terminal. When a terminal was opened by an agent and kept its name, put `env -u CLAUDE_CODE_SESSION_ID` before the command. The troubleshooting guide has each case.
+- **A lead that is already running keeps the instructions it started with**: they do not mention `volee set-aside`.
+
+### Security
+
+- **daemon**: No longer take for you an agent volee does not list yet, nor a command an agent left in the background: either could merge, answer a permission or write in your name. You are known by your terminal with no AI above it, or by `ssh`; in doubt it is not you, and the refusal says why (ADR 0059)
+- **daemon**: Give the rights of a lead only to what its own session runs, and no longer to whoever gives its session id
+- **daemon**: Let only you change the risk of a work, which a rule may use to merge by itself, and choose the projects volee ignores. Any agent could
+- **daemon**: Write what a launch runs once. Any agent, or a program it left behind, could change the options another agent was launched with, or launch over an old conversation, and your next `volee resume` ran them
+- **daemon**: Let only you or a lead launch a lead
+
+### Added
+
+- **cli**: Put old work away from a shell with `volee set-aside <agent or worktree>...`, as `s` does in Worktrees: the branch always stays, and `--dry-run` only says what would go. Your lead can do it when you ask, for work under it or under nobody, and the Journal says who did it
+- **tui**: Show in the birds who leads whom: a lead at the top, each coordinator where the branch of its mission is born, its workers under it. `↑` goes to who leads and `↓` to who is led
+- **tui**: Read what the birds say in one bubble at a time, with who speaks to whom, for as long as its text takes to read. `m` opens the whole message. Those that had no time to show are counted, and are in Messages
+
+### Changed
+
+- **tui**: Give every window the same double frame, with its title on it and its keys on its last line, over a screen that fades. The frame is red only when you are asked to confirm a loss
+- **tui**: No longer draw in the birds an ended agent that is in no mission: the bottom line counts it, and All lists it
+- **daemon**: Keep a branch and its worktree when its pull request was merged but its files were changed again at the same place, and too little of its lines is left there. volee names the file, and you can set the work aside. More branches than before stay after you close a mission
+
+### Fixed
+
+- **daemon**: Closing a mission could remove a worktree and delete its local branch although the pull request had undone the work, then changed the same place
+- **daemon**: Removing a worktree lost, without a word, a file git was told not to look at (`assume-unchanged`, `skip-worktree`) and a commit made on no branch. volee now keeps the worktree, and gives the command that shows the file or keeps the commit
+- **daemon**: Take off the lists old workers whose work was published although some of their files were written again on the way, or that started from a release
+- **daemon**: Read again a worker left by a closed mission whose branch is gone: it could neither be judged nor set aside, and stayed for ever
+- **daemon**: Show the first list of worktrees sooner when there are many
+- **cli**: Make `volee tidy` read only the worktree you name, and not all of them
+- **tui**: Keep bold text when `NO_COLOR` is set
+
+### Known limits
+
+- Who is you is a guard against an agent that oversteps, not against a program built to deceive. An agent that opens a terminal of its own, detached from it (`tmux`, `script`), is still taken for you.
+- Any program that runs as you can change volee's files: `config.lua`, its database, the instructions of a launch. The daemon's refusals do not protect them.
+- When a pull request undid only a part of a work, with no conflict, closing the mission can still delete its local branch. The Journal keeps the command that brings it back.
+- A work that was undone can still leave the lists when something else looks like it since: a file renamed, the same header, common lines. volee removes nothing by itself on that.
+- At 80x24, with two leads, their birds are partly hidden by those of their coordinators. Their names are not.
+- The journeys in Rex were not run for this release.
+
 ## [0.24.1] - 2026-12-25
 
 This version finishes what 0.24.0 began with one branch per mission: what your missions leave behind no longer piles up. volee says who took over a work that no proof covers, asks you what becomes of it when you close the mission, and lets you put it away without losing its branch. The agents that have nothing left to do stop being proposed to resume.
@@ -982,6 +1033,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.24.2]: https://github.com/volee-org/volee/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/volee-org/volee/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/volee-org/volee/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/volee-org/volee/compare/v0.23.0...v0.23.1

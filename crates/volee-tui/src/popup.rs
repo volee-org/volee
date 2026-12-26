@@ -13,7 +13,7 @@ use ratatui::style::Style;
 use volee_live::{Input, Update};
 
 use crate::app::{App, Effect, Report};
-use crate::draw::{Frame, boxed, put};
+use crate::draw::{put, windows};
 use crate::live::draw::exact;
 use crate::live::{Placed, Said, is, relayed, wheel};
 use crate::theme::{self, bold, fg};
@@ -52,15 +52,16 @@ fn inside(at: Rect) -> Rect {
     )
 }
 
-/// Clears the room of a popup and frames it, `foot` written on its bottom
-/// border; returns its inside.
-pub(crate) fn frame(buffer: &mut Buffer, at: Rect, title: &str, foot: &str, style: Style) -> Rect {
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)].reset();
-        }
-    }
-    let inside = boxed(buffer, at, title, Frame::Focused);
+/// Opens the window of a popup, `foot` written on its bottom border: all of its
+/// inside is the tool's.
+fn frame(
+    buffer: &mut Buffer,
+    at: Rect,
+    title: windows::Title<'_>,
+    foot: &str,
+    style: Style,
+) -> Rect {
+    let inside = windows::open_at(buffer, at, title);
     if !foot.is_empty() && at.width > 6 {
         put(
             buffer,
@@ -270,7 +271,9 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         Some(note) if app.now < app.note_until => note.clone(),
         _ => foot,
     };
-    let room = frame(buffer, at, &popup.title, &foot, style);
+    // What was not saved in the tool is lost.
+    let title = windows::Title::asks(&popup.title, popup.leaving);
+    let room = frame(buffer, at, title, &foot, style);
     popup.cursor = None;
     if let Some(screen) = &popup.frame {
         (popup.placed, popup.cursor) = exact(buffer, screen, room);

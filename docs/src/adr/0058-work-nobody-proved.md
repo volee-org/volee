@@ -32,10 +32,15 @@ a mission closed by an older volee, which kept no word of it.
   mark means "taken over", never "identical".
 - **A take-over is deduced only while the content is there:** at the head of the branch that
   has it, or in the default branch right after the last merge. A branch with the very commits
-  in its history has it, unless it undid all of them. For a copy, each file the work changed is as
-  it left it, or half of the lines it added are there, and so for the lines of each of its
-  commits. A copy undone since, or a commit that only looks the same, took nothing over. In
-  doubt, the worker stays listed.
+  in its history has it, unless it undid all of them. For a copy, each commit of the work is
+  judged on its own; one that is not there, and nothing is deduced. A commit is not there when
+  fewer than half of the lines it added are; when half of the lines it removed are back in their
+  file; or when all its files are as they were before it, unless what it wrote in a new file is
+  now in another one. A commit with no line to look for (a mode, an image) must have left its
+  files as they are, or their mode. Only what the work itself kept is looked for, counted from
+  the last of its bases it left: a release that `main` took as one commit is not of the work. No
+  file is judged alone: whoever takes a large work over writes some of its files again. In doubt,
+  the worker stays listed.
 - **Taken over by merged pull requests is landed**, when the default branch of `origin` has
   each merge: the worker leaves the lists, as with 0056.
 - **A deduction deletes no branch.** It removes a worktree only on the person's yes,
@@ -47,7 +52,12 @@ a mission closed by an older volee, which kept no word of it.
   another worktree: either may be its own.
 - **What a stopped agent left is read where it works,** by the same rule, not where its last
   command ran. When that is only a guess, it is still listed and proposed.
-- **Setting aside is the person's alone.** The daemon checks who calls. It refuses
+- **Setting aside is the person's decision.** They do it, or, since 2026-12-26, a lead does as
+  they asked it to ([0036](0036-the-lead-merges-and-tidies-on-request.md)), for work under it or
+  under nobody. The daemon checks who calls: a coordinator, a worker, another lead, a caller it
+  cannot tell and a worktree where it knows no agent are refused. The Journal names the lead. It
+  does not say who took the work over: that stays with the person and the coordinator.
+- **The checks are the same for both.** The daemon refuses
   uncommitted changes, files git ignores that nothing else holds, an agent or a program
   inside, an open mission, and a branch that moved since it was read. The worktree goes
   without force and the branch always stays; the Journal keeps the commit and the command that
@@ -69,12 +79,23 @@ a mission closed by an older volee, which kept no word of it.
   it, or the person sets it aside.
 - A worker that a mission closed by an older volee left stays where that volee put it. The person
   ends it or sets its work aside.
-- Two rare copies are still taken for a take-over although they were undone: one whose commit only
-  removed lines, and one that only changed the mode of a file. No added line tells, so the rest
-  of the work decides. Nothing is deleted on it.
+- A copy of which only a part of one commit was undone (an image, in a commit that also has text) is
+  still taken for a take-over. Nothing is deleted on it.
+- A work a pull request merged, undid, then wrote over at the same place still leaves the list:
+  the conflict looks like work gone further. Its worktree and its branch stay
+  ([0035](0035-closing-deletes-proven-branches.md)).
+- So does a work that was undone when something else looks like it since: a file it deleted that
+  came back under another name, one it renamed that has a third name, a new file whose
+  header another new file has, lines that others wrote the same.
+- A small commit written again on the way (a version number) is not found, and the worker stays
+  listed.
 - A noted take-over is a word, not a proof: it never makes work count as landed.
 - A lead that starts a new conversation has a new session: its stopped workers go under its
   former name.
+- A file git ignores, made in the instant between the last check and the removal, goes with the
+  worktree: git itself keeps only what it tracks or sees as new.
+- A program or an agent that comes back in that same instant does not stop the removal: its
+  folder goes from under it. The branch stays, with every commit.
 - `volee mission close` offers no choice per worker: what nothing proves stays.
 
 ## Alternatives considered
@@ -85,6 +106,7 @@ a mission closed by an older volee, which kept no word of it.
 - **Compare the content only** (`git patch-id`, the merged tree): already done for what
   landed (ADR 0006). It says nothing once the taker changed a line.
 - **A threshold on the lines found** ("90% is in main"): it calls work landed that is not.
-- **Let the lead set aside:** the person is the one who knows that nobody wants a work. It
-  can be opened later in one place, the function that judges who asks.
+- **Let the lead set aside on its own:** the person is the one who knows that nobody wants a
+  work. The lead's brief says to do it only when they ask, for that very work; volee cannot
+  prove who asked, as for a merge.
 - **Delete the branch with the worktree:** it costs nothing to keep, and it is the only copy.

@@ -17,26 +17,26 @@ expression: excerpt
 │   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
 │▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃      ┏━ try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃│                                    │
-╭─ on its own · try-ratatui ───╮ ┃      ┃                                                                                                            ┃ ┃│                                    │
-│ repo     sandbox             │ ┃      ┃  about      Try ratatui widgets on a scratch project                                                       ┃ ┃│                                    │
-│ branch   main                │ ┃      ┃             first sentence of its task, no model                                                           ┃ ┃│                                    │
-│ model    ?                   │ ┃      ┃  role       on its own                                                                                     ┃ ┃│                                    │
-│ ctx      ?                   │ ┃      ┃  state      ○ idle 52 min                                                                                  ┃ ┃│                                    │
-│ state    ○ idle 52 min       │ ┃      ┃  repo       sandbox                                                                                        ┃ ┃│                                    │
-│ role     on its own · no lea…│ ┃      ┃  branch     main                                                                                           ┃ ┃│                                    │
-│ where    a terminal          │ ┃      ┃  base       main                                                                                           ┃ ┃│                                    │
-│                              │ ┃      ┃  model      ?                                                                                              ┃ ┃│                                    │
-│                              │ ┃      ┃  ctx        ?                                                                                              ┃ ┃│                                    │
-│                              │ ┃      ┃  directory  /work/sandbox                                                                                  ┃ ┃│                                    │
-│                              │ ┃      ┃  process    48000                                                                                          ┃ ┃│                                    │
-│                              │ ┃      ┃  session    try-ratatui                                                                                    ┃ ┃│                                    │
-│                              │ ┃      ┃                                                                                                            ┃ ┃│                                    │
-│                              │ ┃      ┃  Waits for its next instruction.                                                                           ┃ ┃│                                    │
-│                              │ ┃      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃      ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗ ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃      ║                                                                                                            ║ ┃│                                    │
+╭─ on its own · try-ratatui ───╮ ┃      ║  about      Try ratatui widgets on a scratch project                                                       ║ ┃│                                    │
+│ repo     sandbox             │ ┃      ║             first sentence of its task, no model                                                           ║ ┃│                                    │
+│ branch   main                │ ┃      ║  role       on its own                                                                                     ║ ┃│                                    │
+│ model    ?                   │ ┃      ║  state      ○ idle 52 min                                                                                  ║ ┃│                                    │
+│ ctx      ?                   │ ┃      ║  repo       sandbox                                                                                        ║ ┃│                                    │
+│ state    ○ idle 52 min       │ ┃      ║  branch     main                                                                                           ║ ┃│                                    │
+│ role     on its own · no lea…│ ┃      ║  base       main                                                                                           ║ ┃│                                    │
+│ where    a terminal          │ ┃      ║  model      ?                                                                                              ║ ┃│                                    │
+│                              │ ┃      ║  ctx        ?                                                                                              ║ ┃│                                    │
+│                              │ ┃      ║  directory  /work/sandbox                                                                                  ║ ┃│                                    │
+│                              │ ┃      ║  process    48000                                                                                          ║ ┃│                                    │
+│                              │ ┃      ║  session    try-ratatui                                                                                    ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ║  Waits for its next instruction.                                                                           ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ║  esc close                                                                                                 ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

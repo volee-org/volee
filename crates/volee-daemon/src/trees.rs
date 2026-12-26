@@ -64,6 +64,38 @@ pub(crate) struct Bases {
     workers: Vec<(LaunchRecord, Seat)>,
 }
 
+/// How many branches of closed missions are followed, one made on the other.
+const MISSIONS_DEEP: usize = 8;
+
+/// What a branch is compared with, as the launches say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Known<'a> {
+    pub(crate) base: Option<&'a str>,
+    /// The branch it started from, when nothing has that name any more.
+    pub(crate) gone: Option<&'a str>,
+}
+
+/// Whether `base` names a commit, here or on `origin`. Also when git does not
+/// say: nothing is replaced on a doubt.
+fn names_a_commit(repo: &Path, base: &str) -> bool {
+    [
+        format!("refs/remotes/origin/{base}"),
+        format!("refs/heads/{base}"),
+    ]
+    .iter()
+    .any(|name| {
+        let name = format!("{name}^{{commit}}");
+        let args = [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &name,
+        ];
+        crate::acts::ask_git(repo, &args).is_none_or(|(code, _)| code != Some(1))
+    })
+}
+
 impl Bases {
     pub(crate) fn read(store: &Store) -> Self {
         let parsed = |bodies: Vec<String>, with: &str| -> Vec<LaunchRecord> {
@@ -108,6 +140,26 @@ impl Bases {
         };
         let own = self.workers.iter().rev().find(delivers);
         own.map(|(_, seat)| seat.branch.as_str())
+    }
+
+    /// The same, when that branch may be gone: closing a mission deletes its
+    /// branch, and the workers it kept started there. What the mission itself
+    /// was compared with then takes its place, and the name that is gone is
+    /// said: work the mission never had proves nothing by itself elsewhere.
+    pub(crate) fn still_there(&self, repo: &Path, branch: Option<&str>) -> Known<'_> {
+        let mut known = Known {
+            base: self.base_of(repo, branch),
+            gone: None,
+        };
+        // A mission on the branch of another one, itself closed.
+        for _ in 0..MISSIONS_DEEP {
+            let Some(base) = known.base.filter(|base| !names_a_commit(repo, base)) else {
+                break;
+            };
+            known.gone.get_or_insert(base);
+            known.base = self.base_of(repo, Some(base)).filter(|next| *next != base);
+        }
+        known
     }
 
     /// The branches of the missions, with the launch that has each.
@@ -428,6 +480,7 @@ pub(crate) async fn give_seat(
     crate::ui::may_put_record(shared, peer, &record).await?;
     // What only the daemon says.
     (record.trees, record.seat, record.done_at) = (None, None, None);
+    (record.taken_by, record.left_by) = (None, None);
     let live: Vec<PathBuf> = crate::acts::facts(shared)
         .await?
         .live
@@ -438,6 +491,9 @@ pub(crate) async fn give_seat(
     let config = shared.settings.clone();
     let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        if store.is_written(&record.id, peer)? {
+            return Err("refused: this launch has its place already".to_owned());
+        }
         let launches = store.open()?;
         let of = record.mission.clone();
         let coordinator = of.and_then(|name| mission(&launches, &name));
@@ -458,7 +514,7 @@ pub(crate) async fn give_seat(
             },
         )?;
         let (given, made) = given;
-        if !store.join(&given, coordinator.map(|record| record.id.as_str()))? {
+        if !store.join(&given, coordinator.map(|record| record.id.as_str()), peer)? {
             if let Some(tree) = made {
                 unmake(&GitCli::new(), &tree);
             }

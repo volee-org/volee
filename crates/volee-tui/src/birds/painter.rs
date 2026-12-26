@@ -1,6 +1,7 @@
 //! From the scene to the characters of the screen.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::rc::Rc;
 
 use ratatui::layout::Rect;
@@ -9,7 +10,8 @@ use super::canvas::{Canvas, Cell};
 use super::flock::State;
 use super::look::{self, Look, Plumage, Rank, Size};
 use super::paint::{Fineness, Grid, Ink, WHITE, WOOD, hue, mix, round};
-use super::scene::{Bird, Brood, Bubble, Flight, Posture, Scene};
+use super::scene::{Bird, Brood, Flight, Posture, Said, Scene};
+use super::talk::fold;
 use super::{hatch, nest, sky};
 use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
@@ -28,6 +30,9 @@ pub struct Line {
     pub counts: Vec<(String, Ink)>,
     /// What waits for the person, on a red ground, before the counts.
     pub badge: Option<String>,
+    /// In the frame of a bubble: how to read a message whole, how to answer a question.
+    pub whole: String,
+    pub answer: String,
 }
 
 /// Draws a scene, and keeps every drawing it made: a bird is painted once for each of its looks.
@@ -39,6 +44,8 @@ pub struct Painter {
     texts: Vec<Rect>,
     /// Where the badge was: its first column and its width.
     badge: Option<(u16, u16)>,
+    /// Where the bubble is, and for which words: it is looked for once.
+    bubble: Option<(u64, Bubble)>,
     plumage: Plumage,
     fine: Fineness,
     canvas: Option<Canvas>,
@@ -68,6 +75,7 @@ impl Painter {
             places: Vec::new(),
             texts: Vec::new(),
             badge: None,
+            bubble: None,
             plumage,
             fine,
             canvas: None,
@@ -120,7 +128,11 @@ impl Painter {
             }
         };
         let shown = self.shown(scene);
-        let labels = labels(scene);
+        let mut labels = labels(scene);
+        let said = scene.said();
+        let bubble = said.map(|said| self.bubble(scene, &said));
+        // A name half hidden cannot be read: it is not there.
+        labels.retain(|l| bubble.as_ref().is_none_or(|b| !b.hides(l)));
         self.lights(&mut canvas, scene, &shown);
         let beside = scene.plan.nest > 0.;
         if beside {
@@ -153,24 +165,6 @@ impl Painter {
                 canvas.blit(&self.letter, x + ahead, y + s.grid.beak.1 + 2.);
             }
         }
-        // A bubble hides nobody: with no free place, its words go to the bottom line.
-        let mut untold: Vec<&Shown> = Vec::new();
-        let mut bubbles = Vec::new();
-        let mut kept = kept(scene, &shown, &labels);
-        // The selected one first: its words are those the person wants.
-        let mut speakers: Vec<&Shown> = shown.iter().collect();
-        speakers.sort_by_key(|s| scene.selected.as_deref() != Some(&scene.birds[s.index].id));
-        for s in speakers {
-            if let Some(words) = &scene.birds[s.index].bubble {
-                match balloon(scene, words, s, &kept) {
-                    Some(b) => {
-                        kept.push((b.left - 1, b.top - 2, b.left + b.w + 1, b.top + b.h + 2));
-                        bubbles.push((s, words, b));
-                    }
-                    None => untold.push(s),
-                }
-            }
-        }
         // Names come after the wings: a name never disappears.
         names(&mut canvas, scene, &labels);
         let area = |x: i32, y: i32, w: i32, h: i32| {
@@ -181,12 +175,11 @@ impl Painter {
         let name = |l: &Label<'_>| area(l.x, l.row, l.text.width() as i32, 1);
         self.texts.extend(labels.iter().map(name));
         self.texts.push(area(0, canvas.rows - 1, canvas.cols, 1));
-        for (s, words, b) in bubbles {
-            let lines = b.lines.len() as i32;
-            self.texts.push(area(b.left + 2, b.top / 2, b.w - 4, lines));
-            bubble(&mut canvas, scene, words, s, &b);
+        if let Some((said, b)) = said.zip(bubble) {
+            self.texts.push(area(b.left, b.top, b.w, b.h));
+            b.draw(&mut canvas, scene, &said, line);
         }
-        self.badge = bottom(&mut canvas, scene, line, &untold);
+        self.badge = bottom(&mut canvas, line);
         self.places = places(scene, &shown, &labels);
         let cells = canvas.cells().collect();
         self.canvas = Some(canvas);
@@ -211,6 +204,31 @@ impl Painter {
         out
     }
 
+    /// The bubble for these words. Birds that fly do not move it.
+    fn bubble(&mut self, scene: &Scene, said: &Said<'_>) -> Bubble {
+        let mut hasher = DefaultHasher::new();
+        let still = (said.speaker, said.reader, said.head, said.text, said.call);
+        (
+            still,
+            scene.settled,
+            scene.parting(),
+            scene.plan.w,
+            scene.plan.h,
+        )
+            .hash(&mut hasher);
+        // Who is chosen has its name in the way.
+        scene.selected.hash(&mut hasher);
+        let key = hasher.finish();
+        match &self.bubble {
+            Some((old, bubble)) if *old == key => bubble.clone(),
+            _ => {
+                let bubble = Bubble::new(scene, said);
+                self.bubble = Some((key, bubble.clone()));
+                bubble
+            }
+        }
+    }
+
     fn bird(&mut self, look: &Look) -> Rc<Grid> {
         let (plumage, fine) = (self.plumage, self.fine);
         let key = *look;
@@ -227,7 +245,7 @@ impl Painter {
         let k = f64::from(self.fine.grain());
         for s in shown {
             let b = &scene.birds[s.index];
-            let (Some((x, _)), Some(m)) = (b.home, b.mission) else {
+            let (Some((x, _)), Some(spot)) = (b.home, b.spot) else {
                 continue;
             };
             if b.flight.is_some() || b.rank == Rank::Chick || b.state == State::Awake {
@@ -238,14 +256,14 @@ impl Painter {
                 continue;
             }
             let lamp = b.state.lamp();
-            let branch = &scene.plan.branches[scene.plan.missions[m].0];
+            let bough = &scene.plan.boughs[spot.bough];
             let half = (9. * s.posture.look.size.u()).max(4.);
             let dim = if b.state == State::Resting { 0.55 } else { 0. };
             let x = s.posture.at.0.midpoint(x);
             let n = (half * k) as i32;
             for i in -n..n {
                 let at = x + (f64::from(i) + 0.5) / k;
-                let top = branch.top((at - scene.plan.crown.0).abs(), k);
+                let top = bough.top((at - scene.plan.crown.0).abs(), k);
                 let edge = f64::from(i.abs()) / f64::from(n);
                 for j in 0..2 * self.fine.grain() {
                     // Full in the middle, a checkerboard further, then nothing.
@@ -422,61 +440,260 @@ fn shorten(text: &str, most: usize) -> String {
     out
 }
 
-/// The name of a bird, where it is written.
+/// A name, where it is written.
 struct Label<'a> {
-    bird: &'a Bird,
+    /// `None`: the mission of a coordinator that is not there.
+    bird: Option<&'a Bird>,
     text: String,
+    ink: Ink,
     x: i32,
     row: i32,
 }
 
-/// The names, under the wood.
+/// The most characters of a name.
+const NAME: usize = 24;
+/// A longer name is cut, but never under this: less would say nothing.
+const LEAST: usize = 12;
+
+/// A name that looks for its place.
+struct Tag<'a> {
+    bird: Option<&'a Bird>,
+    /// Its whole name, then without what its mission already says; for a mission, then shorter.
+    names: Vec<String>,
+    /// It says which mission this is: never cut, and the worker beside it leaves it its place.
+    sign: bool,
+    mission: Option<usize>,
+    ink: Ink,
+    /// Where its middle would be, and what it cannot go over.
+    x: f64,
+    from: f64,
+    to: f64,
+    row: i32,
+}
+
+/// The names, under the wood of each bird. A name can be read or it is not there: the bottom line
+/// says the one of the bird chosen, in full.
 fn labels(scene: &Scene) -> Vec<Label<'_>> {
-    let mut out: Vec<Label<'_>> = Vec::new();
-    for b in &scene.birds {
-        let (Some((x, _)), Some(m)) = (b.home, b.mission) else {
-            continue;
-        };
-        let branch = &scene.plan.branches[scene.plan.missions[m].0];
-        let row = scene.plan.name_line(branch) / 2;
-        let beside = scene.plan.nest > 0. && b.rank == Rank::Worker;
-        let x = x + if beside { 5. * branch.side } else { 0. };
-        let mut most = scene.plan.name_width;
-        if b.rank == Rank::Chick {
-            // Between its neighbours, or not at all: five letters say nothing.
-            let near = scene
-                .birds
-                .iter()
-                .filter(|o| o.mission == b.mission && o.id != b.id)
-                .filter_map(|o| o.home)
-                .map(|h| (h.0 - x).abs())
-                .fold(f64::MAX, f64::min);
-            most = most.min((near - 1.).clamp(0., 40.) as usize);
-            if most < 8 {
-                continue;
+    let mut tags = tags(scene);
+    // Who is chosen, then who needs the person, then the ranks; a short name before a long one,
+    // which would take the place of two.
+    tags.sort_by_key(|t| {
+        let picked = t
+            .bird
+            .is_some_and(|b| scene.selected.as_ref() == Some(&b.id));
+        let calls = t.bird.is_some_and(|b| b.state == State::Waiting);
+        let rank = t.bird.map_or(1, |b| match b.rank {
+            Rank::Lead => 0,
+            Rank::Coordinator => 1,
+            Rank::Worker => 2,
+            Rank::Chick => 3,
+        });
+        (!picked, !calls, rank, t.names[1].width())
+    });
+    // One mission says its names one way: whole, or all without what they share.
+    let whole: Vec<Label<'_>> = place(scene, &tags, |_| 0);
+    let missing: Vec<usize> = tags
+        .iter()
+        .filter(|t| !whole.iter().any(|l| l.is(t)))
+        .filter_map(|t| t.mission)
+        .collect();
+    if missing.is_empty() {
+        return whole;
+    }
+    place(scene, &tags, |t| {
+        usize::from(t.mission.is_some_and(|m| missing.contains(&m)))
+    })
+}
+
+fn tags(scene: &Scene) -> Vec<Tag<'_>> {
+    let plan = &scene.plan;
+    let wide = f64::from(plan.w);
+    let mut tags = Vec::new();
+    let near = plan.boughs.iter().filter(|b| b.stem.is_none());
+    let near = near.map(|b| b.y).fold(f64::MAX, f64::min);
+    let leads = scene.birds.iter().filter(|b| b.rank == Rank::Lead);
+    let homes: Vec<(&Bird, f64)> = leads.filter_map(|b| Some((b, b.home?.0))).collect();
+    let u = plan.sizes.lead.u();
+    for (n, (b, x)) in homes.iter().enumerate() {
+        let (from, to, y) = if homes.len() > 1 {
+            // Coordinators are close under them: the first and the last have the sky beside them.
+            let y = plan.crown.1 - 8. * u;
+            match n {
+                0 => (0., x - 13. * u, y),
+                _ if n + 1 == homes.len() => (x + 13. * u, wide, y),
+                _ => continue,
             }
-        }
-        // Two names of one branch that start alike are told apart by their ends.
-        let alike = |o: &&Bird| {
-            let start = |b: &Bird| b.name.chars().take(most - 1).collect::<String>();
-            o.mission == b.mission && o.name != b.name && start(o) == start(b)
-        };
-        let cut = b.name.width() > most;
-        let text = if cut && scene.birds.iter().any(|o| alike(&o)) {
-            ends(&b.name, most)
         } else {
-            shorten(&b.name, most)
+            // On the trunk, between the coordinators of the first boughs.
+            let free = if near - plan.crown.1 > 22. * plan.sizes.coordinator.u() {
+                wide
+            } else {
+                plan.first - 5. * plan.sizes.coordinator.u()
+            };
+            let (from, to) = (plan.crown.0 - free, plan.crown.0 + free);
+            (from.max(0.), to.min(wide), plan.crown.1 + 3.)
         };
-        let n = text.width() as i32;
-        let x = (round(x - f64::from(n) / 2.) as i32).clamp(0, (scene.plan.w - n).max(0));
-        out.push(Label {
-            bird: b,
-            text,
-            x,
-            row,
+        tags.push(Tag {
+            bird: Some(b),
+            names: vec![b.name.clone(), b.name.clone()],
+            sign: false,
+            mission: None,
+            ink: name_ink(b),
+            x: x.clamp(from, to.max(from)),
+            from,
+            to,
+            row: y as i32 / 2,
         });
     }
+    let missions: Vec<&super::flock::Mission> = scene.missions().collect();
+    let sign = |tag: &mut Tag<'_>, mission: usize| {
+        let mut names = scene.signs[mission].clone();
+        if names.len() == 1 {
+            names.push(names[0].clone());
+        }
+        (tag.names, tag.sign, tag.mission) = (names, true, Some(mission));
+    };
+    for b in &scene.birds {
+        let (Some((x, _)), Some(spot)) = (b.home, b.spot) else {
+            continue;
+        };
+        let bough = &plan.boughs[spot.bough];
+        let beside = plan.nest > 0. && b.rank == Rank::Worker;
+        let x = x + if beside { 5. * bough.side } else { 0. };
+        let mut tag = tag(plan, Some(b), &b.name, name_ink(b), x, bough);
+        tag.names[1].clone_from(&b.short);
+        tag.mission = b.mission;
+        if let (Rank::Coordinator, Some(mission)) = (b.rank, b.mission) {
+            sign(&mut tag, mission);
+        }
+        tags.push(tag);
+    }
+    // A mission without its coordinator still has its name, where the bough is born.
+    for (n, (mission, head)) in missions.iter().zip(&plan.heads).enumerate() {
+        if let (None, Some(spot)) = (&mission.coordinator, head) {
+            let bough = &plan.boughs[spot.bough];
+            let ink = super::flock::chief(mission.slot).1;
+            let x = plan.at(*spot).0;
+            let mut tag = tag(plan, None, &mission.name, ink, x, bough);
+            sign(&mut tag, n);
+            tags.push(tag);
+        }
+    }
+    tags
+}
+
+/// Each name in turn, where it hides no other.
+fn place<'a>(scene: &Scene, tags: &[Tag<'a>], form: impl Fn(&Tag<'a>) -> usize) -> Vec<Label<'a>> {
+    let mut out: Vec<Label<'a>> = Vec::new();
+    for t in tags {
+        let form = form(t);
+        let name = &t.names[form];
+        let span = |l: &Label<'_>| (l.x - 1, l.x + l.text.width() as i32 + 1);
+        let taken: Vec<(i32, i32)> = out.iter().filter(|l| l.row == t.row).map(span).collect();
+        let (low, high) = (
+            t.from.ceil() as i32,
+            (t.to.floor() as i32).min(scene.plan.w),
+        );
+        let fits = |text: &str, low: i32, high: i32, aside: i32| {
+            let n = text.width() as i32;
+            let x = round(t.x - f64::from(n) / 2.) as i32;
+            // The name of a lead is on the trunk, wherever its bird stands.
+            let x = if t.bird.is_some_and(|b| b.rank == Rank::Lead) {
+                x.min(high - n).max(low)
+            } else {
+                x
+            };
+            // A little aside is still under its bird.
+            (0..=aside).flat_map(|d| [x - d, x + d]).find(|&x| {
+                x >= low && x + n <= high && taken.iter().all(|k| x >= k.1 || x + n <= k.0)
+            })
+        };
+        let limit = NAME.min((high - low).max(0) as usize);
+        let found = if t.sign {
+            // Over the first worker too, whose name then leaves; and shorter if it must be.
+            let step = scene.plan.step as i32;
+            let wide = if t.x < scene.plan.crown.0 {
+                (low - step, high)
+            } else {
+                (low, high + step)
+            };
+            let names = t.names[form..]
+                .iter()
+                .take(if form == 0 { 1 } else { usize::MAX });
+            names.filter(|name| name.width() <= NAME).find_map(|name| {
+                let near = fits(name, low, high, 6);
+                let over = || {
+                    let (low, high) = (wide.0.max(0), wide.1.min(scene.plan.w));
+                    fits(name, low, high, 12).filter(|_| form > 0)
+                };
+                near.or_else(over).map(|x| (name.clone(), x))
+            })
+        } else if name.width() <= limit {
+            fits(name, low, high, 3).map(|x| (name.clone(), x))
+        } else {
+            (LEAST..=limit).rev().find_map(|most| {
+                let text = ends(name, most);
+                fits(&text, low, high, 3).map(|x| (text, x))
+            })
+        };
+        // Two names cut into the same one would lie.
+        let found =
+            found.filter(|(text, _)| !out.iter().any(|l| l.text == *text && *text != *name));
+        if let Some((text, x)) = found {
+            out.push(Label {
+                bird: t.bird,
+                text,
+                ink: t.ink,
+                x,
+                row: t.row,
+            });
+        }
+    }
     out
+}
+
+impl Label<'_> {
+    fn is(&self, tag: &Tag<'_>) -> bool {
+        match (self.bird, tag.bird) {
+            (Some(a), Some(b)) => a.id == b.id,
+            (None, None) => self.row == tag.row && tag.names.contains(&self.text),
+            _ => false,
+        }
+    }
+}
+
+fn tag<'a>(
+    plan: &super::layout::Plan,
+    bird: Option<&'a Bird>,
+    name: &str,
+    ink: Ink,
+    x: f64,
+    bough: &super::layout::Bough,
+) -> Tag<'a> {
+    let mut tag = Tag {
+        bird,
+        names: vec![name.to_owned(), name.to_owned()],
+        sign: false,
+        mission: None,
+        ink,
+        x,
+        from: 0.,
+        to: f64::from(plan.w),
+        row: plan.name_line(bough) / 2,
+    };
+    // At the birth of a bough: neither over the other side nor over the first worker.
+    if bough.stem.is_none() && bird.is_none_or(|b| b.rank == Rank::Coordinator) {
+        let near = plan.crown.0;
+        let twigs = plan
+            .boughs
+            .iter()
+            .filter(|b| b.level == bough.level && b.stem.is_some());
+        let first = twigs.map(|b| b.from).fold(f64::from(plan.w), f64::min);
+        let far = plan.crown.0 + bough.side * first;
+        tag.from = near.min(far).max(0.);
+        tag.to = near.max(far).min(f64::from(plan.w));
+    }
+    tag
 }
 
 /// The start and the end of `name` in `most` characters.
@@ -492,72 +709,203 @@ fn ends(name: &str, most: usize) -> String {
     start + &end
 }
 
-/// Write the names, each in the colour of what its bird needs. Who waits for the person is on a red
-/// ground: it is seen first, whatever the size of the birds.
+/// The colour of what a bird needs.
+fn name_ink(b: &Bird) -> Ink {
+    match (b.rank, b.state) {
+        (_, State::Waiting) => hue::RED,
+        (_, State::Finished) => hue::YELLOW,
+        (_, State::Blocked) => hue::PEACH,
+        (Rank::Coordinator, _) => b.scarf.unwrap_or(hue::SOFT),
+        (Rank::Chick, _) | (_, State::Resting) => hue::FAINT,
+        _ => hue::SOFT,
+    }
+}
+
+/// Write the names. Who waits for the person is on a red ground: it is seen first, whatever the
+/// size of the birds.
 fn names(canvas: &mut Canvas, scene: &Scene, labels: &[Label<'_>]) {
     for l in labels {
-        let b = l.bird;
-        let ink = match (b.rank, b.state) {
-            (_, State::Waiting) => hue::RED,
-            (_, State::Finished) => hue::YELLOW,
-            (_, State::Blocked) => hue::PEACH,
-            (Rank::Coordinator, _) => b.scarf.unwrap_or(hue::SOFT),
-            (Rank::Chick, _) | (_, State::Resting) => hue::FAINT,
-            _ => hue::SOFT,
+        let state = l.bird.map(|b| b.state);
+        let picked = l
+            .bird
+            .is_some_and(|b| scene.selected.as_ref() == Some(&b.id));
+        let (ink, ground) = match (picked, state) {
+            (true, _) => (BAR, Some(PICKED)),
+            (_, Some(State::Waiting)) => (BAR, Some(l.ink)),
+            _ => (l.ink, None),
         };
-        let picked = scene.selected.as_deref() == Some(b.id.as_str());
-        match (picked, b.state) {
-            (true, _) => canvas.text(l.x, l.row, &l.text, BAR, Some(PICKED)),
-            (_, State::Waiting) => canvas.text(l.x, l.row, &l.text, BAR, Some(ink)),
-            _ => canvas.text(l.x, l.row, &l.text, ink, None),
-        }
+        canvas.text(l.x, l.row, &l.text, ink, ground);
     }
 }
 
-/// `text` cut between words into lines of `most` characters; the last one says when there is more.
-fn wrap(text: &str, most: usize, lines: usize) -> Vec<String> {
-    let mut out = vec![String::new()];
-    for word in text.split_whitespace() {
-        let word = shorten(word, most);
-        let last = out.len() - 1;
-        let n = out[last].width();
-        if n == 0 {
-            out[last] = word;
-        } else if n + 1 + word.width() <= most {
-            out[last].push(' ');
-            out[last].push_str(&word);
-        } else {
-            out.push(word);
-        }
-    }
-    if out.len() > lines {
-        out.truncate(lines);
-        let last = &mut out[lines - 1];
-        while last.width() + 1 > most {
-            last.pop();
-        }
-        last.push('…');
-    }
-    out
-}
-
-/// Where the tail of a bubble is.
-#[derive(PartialEq, Eq, Clone, Copy, Debug)]
-enum Tail {
-    /// The bubble is over the bird.
-    Under,
-    /// It is on its left or on its right.
-    Beside,
-}
-
-/// A bubble that found its place.
-struct Balloon {
+/// The words of somebody, in a frame over the tree. One at a time, so it can be large.
+#[derive(Debug, Clone)]
+struct Bubble {
     lines: Vec<String>,
+    /// More was said than what it shows.
+    cut: bool,
+    /// In characters.
     left: i32,
     top: i32,
     w: i32,
     h: i32,
-    tail: Tail,
+}
+
+impl Bubble {
+    /// Where it hides the least: never who speaks nor who listens if it can be, then who waits for
+    /// the person, then the others. A narrow window gives it all its width, at the top or lower.
+    fn new(scene: &Scene, said: &Said<'_>) -> Self {
+        let (cols, rows) = (scene.plan.w, scene.plan.h / 2 - 1);
+        let band = cols < 100;
+        let most = if band {
+            cols - 6
+        } else {
+            (cols / 3).clamp(44, 60)
+        };
+        let lines = if rows < 30 { 3 } else { 5 };
+        let (lines, cut) = fold(said.text, most as usize, lines);
+        let widest = lines.iter().map(|l| l.width()).max().unwrap_or(0);
+        // The frame has words too: who speaks, how many wait, the key.
+        let w = if band {
+            cols - 2
+        } else {
+            (widest.max(said.head.width() + 14).max(26) as i32 + 4).min(most + 4)
+        };
+        let h = lines.len() as i32 + 2;
+        let mut in_the_way = Vec::new();
+        for b in &scene.birds {
+            let Some((x, y)) = b.home else { continue };
+            let u = scene.size(b.rank).u();
+            let to = said.reader == Some(&b.id);
+            let weight = if to || said.speaker == b.id || scene.selected.as_ref() == Some(&b.id) {
+                12.
+            } else if b.state == State::Waiting {
+                6.
+            } else {
+                1.
+            };
+            // The bird, then its nest and its name under it.
+            let low = y / 2. + 3.;
+            in_the_way.push((x - 9. * u, y / 2. - 9. * u, x + 9. * u, low, weight));
+        }
+        // A V needs its sky.
+        if scene.parting() {
+            let sky = scene.plan.crown.1 / 2. + 2.;
+            in_the_way.push((scene.plan.crown.0, 0., f64::from(cols), sky, 6.));
+        }
+        let speaker = scene.birds.iter().find(|b| b.id == said.speaker);
+        let (x, y) = speaker.and_then(|b| b.home).unwrap_or(scene.plan.crown);
+        let cost = |left: i32, top: i32| {
+            let (l, t) = (f64::from(left), f64::from(top));
+            let (r, b) = (l + f64::from(w), t + f64::from(h));
+            let hidden: f64 = in_the_way
+                .iter()
+                .map(|k| {
+                    (r.min(k.2) - l.max(k.0)).max(0.) * (b.min(k.3) - t.max(k.1)).max(0.) * k.4
+                })
+                .sum();
+            // Not far from who speaks.
+            let aside = (l.midpoint(r) - x).abs() / 2.;
+            hidden + aside + (t.midpoint(b) - y / 2. + 4.).abs()
+        };
+        let lefts = if band {
+            1..=1
+        } else {
+            1..=(cols - w - 1).max(1)
+        };
+        let mut best = (f64::MAX, 1, 0);
+        for top in 0..=(rows - h).max(0) {
+            for left in lefts.clone().step_by(3) {
+                let cost = cost(left, top);
+                if cost < best.0 {
+                    best = (cost, left, top);
+                }
+            }
+        }
+        Self {
+            lines,
+            cut,
+            left: best.1,
+            top: best.2,
+            w,
+            h,
+        }
+    }
+
+    fn hides(&self, l: &Label<'_>) -> bool {
+        let right = l.x + l.text.width() as i32;
+        (self.top..self.top + self.h).contains(&l.row)
+            && l.x < self.left + self.w
+            && right > self.left
+    }
+
+    fn draw(&self, canvas: &mut Canvas, scene: &Scene, said: &Said<'_>, line: &Line) {
+        let (left, top, w) = (self.left, self.top, self.w);
+        let bird = scene.birds.iter().find(|b| b.id == said.speaker);
+        let (back, ink, edge) = if said.call {
+            (0x4a1f33, 0xffe3ea, hue::RED)
+        } else {
+            let coat = bird.map_or(hue::MAUVE, |b| b.coat);
+            (0xf6ecec, 0x231c38, mix(coat, 0x231c38, 0.4))
+        };
+        // Its tail, when who speaks is right over it or right under it.
+        if let Some((x, y)) = bird.and_then(|b| b.home) {
+            let foot = round(x);
+            let (high, low) = (f64::from(top * 2), f64::from((top + self.h) * 2));
+            let inside = foot > f64::from(left + 2) && foot < f64::from(left + w - 3);
+            let tail = if y >= low {
+                Some([low, low + 1.])
+            } else if y <= high {
+                Some([high - 1., high - 2.])
+            } else {
+                None
+            };
+            if let Some([wide, thin]) = tail.filter(|_| inside) {
+                for i in -1..=1 {
+                    canvas.dot(foot + f64::from(i), wide, back);
+                }
+                canvas.dot(foot, thin, back);
+            }
+        }
+        let rule = |n: i32| "─".repeat(n.max(0) as usize);
+        let mut frame = |row: i32, start: &str, title: &str, end: &str, close: &str| {
+            let used = 4 + (title.width() + end.width()) as i32;
+            canvas.text(left, row, start, edge, Some(back));
+            canvas.text(left + 2, row, title, ink, Some(back));
+            let from = left + 2 + title.width() as i32;
+            canvas.text(from, row, &rule(w - used), edge, Some(back));
+            canvas.text(from + w - used, row, end, ink, Some(back));
+            canvas.text(left + w - 2, row, close, edge, Some(back));
+        };
+        let waits = match said.more {
+            0 => String::new(),
+            more => format!(" +{more} "),
+        };
+        let room = (w - 6) as usize - waits.width();
+        let title = format!(" {} ", shorten(said.head, room));
+        frame(top, "╭─", &title, &waits, "─╮");
+        let key = if said.call && said.id.is_none() {
+            &line.answer
+        } else if said.id.is_some() && self.cut {
+            &line.whole
+        } else {
+            ""
+        };
+        let key = if key.is_empty() {
+            String::new()
+        } else {
+            format!(" {key} ")
+        };
+        frame(top + self.h - 1, "╰─", "", &key, "─╯");
+        for (row, l) in (top + 1..).zip(&self.lines) {
+            canvas.text(left, row, "│ ", edge, Some(back));
+            canvas.text(left + 2, row, l, ink, Some(back));
+            // The line is a block: nothing of the drawing shows after the last word.
+            let rest = " ".repeat((w - 4) as usize - l.width().min((w - 4) as usize));
+            canvas.text(left + 2 + l.width() as i32, row, &rest, ink, Some(back));
+            canvas.text(left + w - 2, row, " │", edge, Some(back));
+        }
+    }
 }
 
 /// Where a bird is when nothing beats, bobs or hops: a bubble that follows a wing cannot be read.
@@ -592,11 +940,11 @@ fn kept(scene: &Scene, shown: &[Shown], labels: &[Label<'_>]) -> Vec<(i32, i32, 
 /// The same, in characters, for a click.
 fn places(scene: &Scene, shown: &[Shown], labels: &[Label<'_>]) -> Vec<(Rect, String)> {
     let window = Rect::new(0, 0, scene.plan.w as u16, (scene.plan.h / 2) as u16 - 1);
-    let birds = shown.iter().map(|s| &scene.birds[s.index]);
+    let birds = shown.iter().map(|s| Some(&scene.birds[s.index]));
     birds
         .chain(labels.iter().map(|l| l.bird))
         .zip(kept(scene, shown, labels))
-        .filter(|(b, _)| b.rank != Rank::Chick)
+        .filter_map(|(b, area)| Some((b.filter(|b| b.rank != Rank::Chick)?, area)))
         .map(|(b, (left, top, right, bottom))| {
             let at = |v: i32| v.max(0) as u16;
             let (x, y) = (at(left), at(top) / 2);
@@ -606,154 +954,8 @@ fn places(scene: &Scene, shown: &[Shown], labels: &[Label<'_>]) -> Vec<(Rect, St
         .collect()
 }
 
-/// A free place for a bubble, near its bird: it hides neither a bird nor a name. `None` when there
-/// is no such place.
-fn balloon(
-    scene: &Scene,
-    words: &Bubble,
-    s: &Shown,
-    kept: &[(i32, i32, i32, i32)],
-) -> Option<Balloon> {
-    let (wide, high) = (scene.plan.w, scene.plan.h - 2);
-    let widths: &[usize] = if wide < 100 {
-        &[34, 22, 16]
-    } else {
-        &[28, 20, 16]
-    };
-    let (x, y) = still(&scene.birds[s.index], s);
-    let u = s.posture.look.size.u();
-    let free = |left: i32, top: i32, right: i32, bottom: i32| {
-        kept.iter()
-            .all(|k| left >= k.2 || right <= k.0 || top >= k.3 || bottom <= k.1)
-    };
-    let foot = round(x) as i32;
-    let head = round(y + s.grid.top.max(-20. * u)) as i32 - 1;
-    let level = round(y - 8. * u) as i32;
-    let reach = 11. * u + 2.;
-    let mut best: Option<(i32, Balloon)> = None;
-    let mut offer = |cost: i32, balloon: Balloon| {
-        if best.as_ref().is_none_or(|(c, _)| cost < *c) {
-            best = Some((cost, balloon));
-        }
-    };
-    for (n, &most) in widths.iter().enumerate() {
-        let lines = wrap(&words.text, most, 2 + n);
-        let w = lines.iter().map(|l| l.width()).max().unwrap_or(0) as i32 + 4;
-        let h = lines.len() as i32 * 2 + 2;
-        let make = |left, top, tail| Balloon {
-            lines: lines.clone(),
-            left,
-            top,
-            w,
-            h,
-            tail,
-        };
-        // Over it, near or far: a thread then links the two.
-        for top in (2..=head - h).rev().step_by(1).filter(|t| t & 1 == 0) {
-            let bottom = top + h;
-            if !free(foot, bottom, foot + 1, head) {
-                break;
-            }
-            for left in (foot - w + 3).max(1)..=(foot - 2).min(wide - w - 1) {
-                if free(left, top - 1, left + w, bottom) {
-                    let aside = (left + w / 2 - foot).abs();
-                    offer(
-                        aside + (head - bottom) * 3 + n as i32 * 8,
-                        make(left, top, Tail::Under),
-                    );
-                }
-            }
-        }
-        // At its side.
-        for left in [round(x - reach) as i32 - w, round(x + reach) as i32] {
-            let top = (level - lines.len() as i32).max(2) & !1;
-            if left >= 1
-                && left + w < wide
-                && top + h <= high
-                && free(left, top - 1, left + w, top + h)
-            {
-                offer(20 + n as i32 * 8, make(left, top, Tail::Beside));
-            }
-        }
-    }
-    best.map(|(_, b)| b)
-}
-
-fn bubble(canvas: &mut Canvas, scene: &Scene, words: &Bubble, s: &Shown, balloon: &Balloon) {
-    let Balloon {
-        lines,
-        left,
-        top,
-        w,
-        h,
-        tail,
-    } = balloon;
-    let (left, top, w, h) = (*left, *top, *w, *h);
-    let b = &scene.birds[s.index];
-    let (x, y) = still(b, s);
-    let (back, ink, edge) = if words.call {
-        (0x4a1f33, 0xffe3ea, hue::RED)
-    } else {
-        (0xf6ecec, 0x231c38, b.coat)
-    };
-    let up = top - 1;
-    let mut dot = |x: i32, y: i32, c: Ink| canvas.dot(f64::from(x), f64::from(y), c);
-    for j in 0..h {
-        for i in 0..w {
-            let (sides, ends) = (i == 0 || i == w - 1, j == 0 || j == h - 1);
-            if !(sides && ends) {
-                dot(left + i, up + j, if sides || ends { edge } else { back });
-            }
-        }
-    }
-    for i in 1..w {
-        dot(left + i, up + h, 0x0e0c18);
-    }
-    let foot = (round(x) as i32).clamp(left + 2, left + w - 3);
-    match tail {
-        Tail::Under => {
-            for i in -1..=1 {
-                dot(foot + i, up + h - 1, back);
-            }
-            dot(foot - 1, up + h, edge);
-            dot(foot, up + h, back);
-            dot(foot + 1, up + h, edge);
-            dot(foot, up + h + 1, edge);
-            let head = round(y + s.grid.top) as i32 - 1;
-            for y in (up + h + 3..head).step_by(2) {
-                dot(foot, y, edge);
-            }
-        }
-        Tail::Beside => {
-            let (side, end) = if f64::from(left) > x {
-                (-1, left)
-            } else {
-                (1, left + w - 1)
-            };
-            let mid = top + lines.len() as i32;
-            dot(end, mid, back);
-            dot(end + side, mid, edge);
-        }
-    }
-    canvas.unwrite(left, up.div_euclid(2), w, (h + 1) / 2 + 1);
-    for (i, l) in lines.iter().enumerate() {
-        let n = l.width() as i32;
-        canvas.text(left + 2, top / 2 + i as i32, l, ink, Some(back));
-        // The line is a block: nothing of the drawing shows between two words.
-        for q in n..w - 4 {
-            canvas.text(left + 2 + q, top / 2 + i as i32, " ", ink, Some(back));
-        }
-    }
-}
-
-/// The bottom line: a question that had no room over its bird, or what the line says, and what
-/// needs the person.
-fn bottom(
-    canvas: &mut Canvas,
-    scene: &Scene,
-    line: &Line,
-    untold: &[&Shown],
-) -> Option<(u16, u16)> {
+/// The bottom line: what it says, and what needs the person.
+fn bottom(canvas: &mut Canvas, line: &Line) -> Option<(u16, u16)> {
     let (row, wide) = (canvas.rows - 1, canvas.cols);
     for x in 0..wide {
         canvas.text(x, row, " ", hue::SOFT, Some(BAR));
@@ -771,33 +973,15 @@ fn bottom(
         canvas.text(right, row, words, BAR, Some(hue::RED));
         (right.max(0) as u16, wide as u16)
     });
-    let bird = |s: &&&Shown| &scene.birds[s.index];
-    let picked = scene.selected.as_deref();
-    let told = match picked {
-        Some(id) => untold.iter().find(|s| scene.birds[s.index].id == id),
-        // Who waits first, then who speaks.
-        None => untold
-            .iter()
-            .min_by_key(|s| scene.birds[s.index].state != State::Waiting),
-    };
-    // The line of a film is its clock's.
-    let told = told.filter(|_| line.head.is_none());
-    let told = told.and_then(|s| {
-        let b = bird(&s);
-        let words = b.bubble.as_ref()?;
-        let ink = if words.call { hue::RED } else { hue::SOFT };
-        Some((format!("{}: {}", b.name, words.text), ink))
-    });
-    let (said, ink) = told.unwrap_or_else(|| (line.said.clone(), hue::SOFT));
     let room = usize::try_from(right - 10).unwrap_or(0);
-    canvas.text(8, row, &shorten(&said, room), ink, Some(BAR));
+    canvas.text(8, row, &shorten(&line.said, room), hue::SOFT, Some(BAR));
     badge
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::birds::demo::{STORY, crowd, line, small_flock, story};
+    use crate::birds::demo::{STORY, crowd, line, long_names, small_flock, story};
     use crate::birds::flock::Flock;
 
     fn rows(cells: &[Cell], cols: usize) -> Vec<String> {
@@ -807,21 +991,87 @@ mod tests {
             .collect()
     }
 
+    /// A name can be read or it is not there: never a stump, never two that look the same.
     #[test]
-    fn every_name_can_be_read_at_80x24_with_thirty_birds() {
-        for fine in [Fineness::Half, Fineness::Octant] {
-            let scene = Scene::new(80, 24, crowd()).expect("a tree");
-            let cells = Painter::new(Plumage::Swallow, fine).frame(&scene, &line(&scene));
-            assert_eq!(cells.len(), 80 * 24);
-            let text = rows(&cells, 80).join("\n");
-            for m in &crowd().missions {
-                for w in &m.workers {
-                    let start: String = w.member.name.chars().take(4).collect();
-                    assert!(text.contains(&start), "{start} is missing\n{text}");
+    fn a_name_is_readable_or_absent_and_most_are_there() {
+        for (cols, rows_, flock, least) in [
+            (80, 24, crowd(), 25),
+            (80, 24, long_names(6), 20),
+            (120, 40, crowd(), 30),
+            (120, 40, long_names(6), 29),
+            (190, 50, long_names(6), 30),
+        ] {
+            let scene = Scene::new(cols, rows_, flock).expect("a tree");
+            let labels = labels(&scene);
+            assert!(labels.len() >= least, "{} at {cols}", labels.len());
+            let mut said = Vec::new();
+            for l in &labels {
+                let b = l.bird.expect("its bird");
+                let whole = l.text == b.name || l.text == b.short;
+                assert!(whole || l.text.width() >= LEAST, "{}", l.text);
+                said.push((b.mission, l.text.clone()));
+            }
+            said.sort();
+            let many = said.len();
+            said.dedup();
+            assert_eq!(said.len(), many);
+            let cells =
+                Painter::new(Plumage::Swallow, Fineness::Octant).frame(&scene, &line(&scene));
+            let text = rows(&cells, usize::from(cols)).join("\n");
+            for l in &labels {
+                assert!(text.contains(&l.text), "{} is hidden\n{text}", l.text);
+            }
+        }
+    }
+
+    /// The name of the coordinator says which mission this is: it goes before those of the workers.
+    #[test]
+    fn every_mission_is_named_and_none_is_cut() {
+        for (cols, rows_) in [(80, 24), (100, 30), (120, 40), (190, 50)] {
+            for mut flock in [
+                crowd(),
+                long_names(6),
+                long_names(3),
+                super::super::demo::missions(5),
+            ] {
+                for wordy in [false, true] {
+                    if wordy {
+                        flock.missions[0].name = "authentication-rework-0-24-2".to_owned();
+                    }
+                    let scene = Scene::new(cols, rows_, flock.clone()).expect("a tree");
+                    let labels = labels(&scene);
+                    let mut said: Vec<&str> = Vec::new();
+                    for (n, mission) in flock.missions.iter().enumerate() {
+                        let own = |l: &&Label<'_>| {
+                            l.bird.is_some_and(|b| {
+                                b.rank == Rank::Coordinator && b.mission == Some(n)
+                            })
+                        };
+                        let all: Vec<&str> = labels.iter().map(|l| &*l.text).collect();
+                        let own = labels.iter().find(own);
+                        let own =
+                            own.unwrap_or_else(|| panic!("{} at {cols}: {all:?}", mission.name));
+                        assert!(!own.text.contains('…'), "{}", own.text);
+                        assert!(!said.contains(&&*own.text), "{}", own.text);
+                        said.push(&own.text);
+                    }
                 }
             }
-            assert!(text.contains("30 agents"));
         }
+    }
+
+    #[test]
+    fn a_name_says_once_what_its_mission_says() {
+        let scene = Scene::new(80, 24, long_names(3)).expect("a tree");
+        let labels = labels(&scene);
+        let garde = |l: &&Label<'_>| l.text.starts_with("garde");
+        assert_eq!(labels.iter().find(garde).map(|l| &*l.text), Some("garde"));
+        let scene = Scene::new(80, 24, long_names(1)).expect("a tree");
+        assert!(
+            self::labels(&scene)
+                .iter()
+                .any(|l| l.text == "garde-0-24-2")
+        );
     }
 
     #[test]
@@ -852,42 +1102,92 @@ mod tests {
         assert_eq!(painter.frame(&scene, &line(&scene)), before);
     }
 
-    /// Every name is readable, whoever speaks: a bubble never hides one.
+    const LONG: &str = "La requête est prête : j'ai ajouté l'index et mesuré, voir \
+        https://github.com/volee-org/volee/pull/205/files#diff-0123456789abcdef0123456789abcdef01234567 \
+        pour le détail.\n\nReste l'anticonstitutionnellement long cas des noms, que je reprends \
+        demain avec les captures, puis la relecture de la page et de tout le reste.";
+
+    /// The words in the bubble, row by row, without its frame.
+    fn bubble_of(text: &[String]) -> Vec<String> {
+        let inside = text.iter().filter_map(|row| {
+            let (_, after) = row.split_once("│ ")?;
+            Some(after.split_once(" │")?.0.trim_end().to_owned())
+        });
+        inside.collect()
+    }
+
+    /// Several lines cut between words, who speaks to whom, and no name cut by the frame.
     #[test]
-    fn a_question_is_read_whole_without_hiding_anybody() {
-        for (cols, rows_) in [(80, 24), (100, 30), (190, 50)] {
+    fn a_long_message_can_be_read_at_every_size() {
+        for (cols, rows_, least) in [(80, 24, 3), (120, 40, 5), (190, 50, 5)] {
             for flock in [small_flock(), crowd()] {
-                let ids: Vec<String> = flock
-                    .missions
-                    .iter()
-                    .flat_map(|m| m.workers.iter().map(|w| w.member.id.clone()))
-                    .collect();
-                for id in ids {
-                    let mut flock = flock.clone();
-                    let all = flock.missions.iter_mut().flat_map(|m| &mut m.workers);
-                    for w in all.filter(|w| w.member.id == id) {
-                        w.member.state = State::Waiting;
+                let mut scene = Scene::new(cols, rows_, flock.clone()).expect("a tree");
+                for m in &flock.missions {
+                    let chief = m.coordinator.as_ref().expect("a coordinator");
+                    for w in m.workers.iter().step_by(3) {
+                        let (from, to) = (&w.member.id, &chief.id);
+                        scene.hear(Scene::new(cols, rows_, flock.clone()).expect("a tree"));
+                        scene.tell(Some("m1"), from, Some(to), LONG);
+                        scene.read_on(1);
+                        let mut line = line(&scene);
+                        line.whole = "m whole message".to_owned();
+                        let cells =
+                            Painter::new(Plumage::Swallow, Fineness::Octant).frame(&scene, &line);
+                        let text = rows(&cells, usize::from(cols));
+                        let all = text.join("\n");
+                        let said = bubble_of(&text);
+                        assert_eq!(said.len(), least, "{from} at {cols}\n{all}");
+                        assert!(said[0].starts_with("La requête est prête"), "{all}");
+                        assert!(said[least - 1].ends_with('…'), "{all}");
+                        let head = format!("{} → {}", w.member.name, m.name);
+                        assert!(all.contains(&head), "{head}\n{all}");
+                        assert!(all.contains("m whole message"), "{all}");
+                        // Who speaks and who listens are in sight.
+                        let b = Bubble::new(&scene, &scene.said().expect("said"));
+                        for id in [from, to] {
+                            let b2 = scene.birds.iter().find(|b| b.id == *id).expect("a bird");
+                            let (x, y) = b2.home.expect("a place");
+                            let (x, y) = (x as i32, (y / 2.) as i32 - 1);
+                            let over = (b.left..b.left + b.w).contains(&x)
+                                && (b.top..b.top + b.h).contains(&y);
+                            assert!(!over, "{id} is hidden at {cols}\n{all}");
+                        }
+                        let seen = labels(&scene).into_iter().filter(|l| !b.hides(l));
+                        for l in seen {
+                            assert!(all.contains(&l.text), "{} is cut\n{all}", l.text);
+                        }
                     }
-                    let mut scene = Scene::new(cols, rows_, flock).expect("a tree");
-                    let mut painter = Painter::new(Plumage::Swallow, Fineness::Octant);
-                    let quiet = labels(&scene).len();
-                    scene.say(&id, "Which index?", 0);
-                    let cells = painter.frame(&scene, &line(&scene));
-                    let text = rows(&cells, usize::from(cols)).join("\n");
-                    assert!(text.contains("Which index?"), "{id} at {cols}: {text}");
-                    let read = labels(&scene)
-                        .iter()
-                        .filter(|l| {
-                            let start: String = l.text.chars().take(2).collect();
-                            let at = (l.row * scene.plan.w + l.x) as usize;
-                            let there: String = cells[at..at + 2].iter().map(|c| c.ch).collect();
-                            there == start
-                        })
-                        .count();
-                    assert_eq!(read, quiet, "{id} at {cols}: a name is hidden\n{text}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn one_bubble_says_how_many_wait_and_a_question_how_to_answer() {
+        let mut flock = small_flock();
+        flock.missions[1].workers[0].member.state = State::Waiting;
+        let mut scene = Scene::new(80, 24, flock).expect("a tree");
+        scene.call("search/index", "Which index?");
+        let mut line = line(&scene);
+        line.answer = "f2 answer".to_owned();
+        let mut painter = Painter::new(Plumage::Swallow, Fineness::Half);
+        let mut seen = |scene: &Scene| rows(&painter.frame(scene, &line), 80).join("\n");
+        let text = seen(&scene);
+        assert!(
+            text.contains("Which index?") && text.contains("f2 answer"),
+            "{text}"
+        );
+        for _ in 0..3 {
+            scene.message("basket/basket-api", "coord-basket", "Ready.");
+        }
+        scene.tick();
+        let text = seen(&scene);
+        assert!(text.contains("Ready.") && text.contains("+2"), "{text}");
+        assert!(!text.contains("Which index?"), "one at a time\n{text}");
+        // The bird the person chose comes first.
+        scene.select(Some("search/index"));
+        scene.hold(true);
+        assert!(seen(&scene).contains("Which index?"));
     }
 
     #[test]
@@ -929,13 +1229,6 @@ mod tests {
         let at = cells.iter().position(|c| c.ch == '检').expect("the name");
         assert_eq!((cells[at + 1].ch, cells[at + 2].ch), ('\0', '索'));
         assert_eq!(shorten("检索服务", 5), "检索…");
-    }
-
-    #[test]
-    fn long_words_are_cut_and_say_so() {
-        assert_eq!(wrap("one two three", 7, 2), ["one two", "three"]);
-        assert_eq!(wrap("one two three four", 7, 2), ["one two", "three…"]);
-        assert_eq!(wrap("incomprehensible", 6, 1), ["incom…"]);
     }
 
     #[test]

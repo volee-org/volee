@@ -18,12 +18,25 @@ envelope is a message that was sent.
 | Bird | Agent |
 | --- | --- |
 | The biggest, with a crest, at the top | A lead |
-| Near the trunk, with a scarf in the color of its mission | A coordinator |
-| On the branch, in a color of its own | A worker, or a session on its own |
+| Where a branch is born, with a scarf in the color of its mission | A coordinator |
+| Lower, on a small branch of its own with its nest | A worker |
+| On a plain branch at the bottom, with nobody above | A session on its own |
 | A chick beside a bird | Something it launched, still running or just ended |
 
-A mission is a branch. The sessions outside a mission share the last ones. A bird
+The tree reads from the top: who leads is above who is led. A mission is a branch,
+with its coordinator where it is born and its workers under it, in two or three rows when
+there are many. With two leads, the missions of each are on its side as long as
+the birds do not have to shrink for it. A mission without its coordinator has its name at the
+empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
+
+A session that ended with no mission has no bird: the tree is for who works, waits for you
+or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
+
+A name is there when it can be read. A long one loses what its mission already says
+(`login-tests` in the mission `login` is `tests`), and one with no room is left out,
+a worker's before that of a mission:
+the bottom line has the whole name of the bird you choose, and who leads it.
 
 | What it does | What it means |
 | --- | --- |
@@ -33,17 +46,34 @@ keeps its color for as long as the screen is open, whoever comes or leaves.
 | Its feathers stand on end | It failed |
 | It sits by an egg | Finished, to read |
 | The egg opens, a chick wears half of the shell | Its work is in the base |
-| It flies to another with an envelope | A message; the bubble shows its first line |
+| It flies to another with an envelope | A message; [the bubble](#what-they-say) says it |
 | Birds leave in a V | Their mission was closed |
 
 A session that said nothing yet just sits there.
+
+## What they say
+
+One bubble at a time, large enough to be read: who speaks to whom, then up to three lines in a
+small window and five in a larger one. It covers what matters least, never the name of a bird by
+half. Under 100 columns it takes the whole width, at the top or at the bottom.
+
+It stays six seconds at least and fifteen at most, as long as its text takes to read. The other messages
+wait for their turn, and the frame says how many (`+2`). After half a minute it would no longer be news:
+the bottom line counts it (`+3 in Messages`), and it is in Messages (`3`).
+
+`m` opens the whole message of the bubble; with no bubble, the last one of the bird you chose. What
+the bird you chose says stays on screen until you choose another.
+
+A question to you is a red bubble, shown when no message speaks, and at once for the bird you
+chose. It never expires, and the badge says all along that somebody waits.
 
 ## Keys
 
 | Key | Effect |
 | --- | --- |
-| `↑↓←→` or `hjkl` | The nearest bird that way; a click chooses one too |
+| `↑↓←→` or `hjkl` | `↑` goes to who leads, `↓` to who is led, `←` `→` along the branches; a click chooses a bird too |
 | `↵` | [Open the agent](interface.md#the-live-view); the back key returns to the tree |
+| `m` | The [whole message](#what-they-say) of the bubble, or the last one of the bird |
 | `p`, `shift+enter` | Its pane, in your multiplexer |
 | `f2`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |
 | `f` | The feathers: swallow, pompon, nightingale |
@@ -72,6 +102,10 @@ the sky follows it, dawn included.
 | `0` | From the start |
 | `esc` | Back to the birds as they are now |
 
+Not every message has time to be read in half a minute. The bubble says the ones that matter: what you were asked,
+what a lead wrote or was told, the last word of each worker to its coordinator, the line of a
+closed mission. The others only fly; the arrows stop on each one and say it.
+
 The film shows what the daemon stored and nothing else. A commit is in it when git
 printed its line in the agent's session, so a quiet one (`git commit -q`) is not; a
 merge is when it was made from volee. A request answered at once is left out. The badge
@@ -98,6 +132,6 @@ with the same keys.
 
 `animations = false` in [`config.lua`](configuration.md#animations-and-theme)
 stops everything that moves: the picture is still right, and changes when a
-fact does.
+fact does. A message is then a still bubble, for the time it takes to read.
 
 The decision is [ADR 0054](../adr/0054-the-birds.md).

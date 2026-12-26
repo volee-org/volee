@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use volee_proto::between::{AgentMessage, BetweenParams, Delivery, MAX_LIMIT};
-use volee_proto::film::{Actor, Film, FilmParams, MAX_MOMENTS, MAX_WORDS, Moment, What};
+use volee_proto::film::{Actor, Film, FilmParams, MAX_MOMENTS, MAX_SAID, MAX_WORDS, Moment, What};
 use volee_proto::ui::{Place, Snapshot};
 use volee_store::{HookEvent, Store, StoreError};
 
@@ -337,14 +337,13 @@ fn said(messages: &[AgentMessage], since: i64) -> impl Iterator<Item = Moment> +
         .iter()
         .filter(move |m| m.at >= since && m.state != Delivery::Failed)
         .filter_map(|m| {
-            let mut lines = m.text.lines().map(str::trim);
             Some(Moment {
                 at: m.at,
                 session_id: m.from.session_id.clone()?,
                 what: What::Message {
                     id: m.id.clone(),
                     to: m.to.session_id.clone()?,
-                    words: line(lines.find(|l| !l.is_empty()).unwrap_or_default()),
+                    words: excerpt(&m.text, MAX_SAID),
                 },
             })
         })
@@ -386,8 +385,14 @@ fn merged(store: &Store, people: &People<'_>, since: i64) -> Result<Vec<Moment>,
 
 /// The first [`MAX_WORDS`] characters, on one line.
 fn line(text: &str) -> String {
-    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    words.chars().take(MAX_WORDS).collect()
+    excerpt(text, MAX_WORDS)
+}
+
+/// The start of a text, on one line.
+fn excerpt(text: &str, most: usize) -> String {
+    let start: String = text.trim_start().chars().take(most * 4).collect();
+    let words = start.split_whitespace().collect::<Vec<_>>().join(" ");
+    words.chars().take(most).collect()
 }
 
 #[cfg(test)]
@@ -579,8 +584,12 @@ mod tests {
         let sent = What::Message {
             id: "m1".to_owned(),
             to: "web".to_owned(),
-            words: "Done.".to_owned(),
+            words: "Done. More.".to_owned(),
         };
+        assert_eq!(
+            excerpt(&"é ".repeat(5_000), MAX_SAID).chars().count(),
+            MAX_SAID
+        );
         let words = "merged".to_owned();
         assert_eq!(
             of(&film, "api"),

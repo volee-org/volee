@@ -37,7 +37,8 @@ use volee_proto::act::{
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::records::{
-    CloseMissionParams, LaunchRecord, NewBranch, RecordsCloseMission, RecordsPut,
+    CloseMissionParams, CloseParams, LaunchRecord, NewBranch, RecordsClose, RecordsCloseMission,
+    RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::{
@@ -207,8 +208,10 @@ async fn start_with(
             },
             ui: UiFiles {
                 roles_file: Some(paths.state_dir.join("roles.json")),
+                projects: Some(projects.clone()),
                 ..UiFiles::default()
             },
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -1120,9 +1123,10 @@ async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
     })
     .await;
     let tip = read_work(&daemon).await.tip.unwrap();
+    let runs = common::a_process();
     let boss = ListedSession {
         alive: true,
-        pid: Some(pid()),
+        pid: Some(runs),
         name: Some("boss".to_owned()),
         ..ListedSession::new(SessionKey::claude(BOSS), &daemon.root, AgentState::Idle)
     };
@@ -1155,6 +1159,7 @@ async fn a_role_gives_and_loses_its_rights_as_soon_as_it_is_linked() {
             (Role::Alone, "boss is no lead"),
         ] {
             link(role).await.unwrap();
+            let _boss = common::run_by(runs);
             let done = client
                 .call::<Merge>(MergeParams {
                     session_id: ID.to_owned(),
@@ -1191,32 +1196,37 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
         ..ListedSession::new(SessionKey::claude(id), cwd, AgentState::Done)
     };
     let client = client(&daemon.socket).await;
+    let runs = common::a_process();
     let boss = ListedSession {
         alive: true,
-        pid: Some(pid()),
+        pid: Some(runs),
         ..listed(BOSS, "boss", &daemon.root)
     };
     daemon
         .harness
         .set(vec![listed(ID, "billing", &daemon.worktree), boss]);
-    let merge = |by: &str, dry_run: bool| {
-        client.call::<Merge>(MergeParams {
+    let merge = async |by: &str, dry_run: bool| {
+        let _boss = (by == BOSS).then(|| common::run_by(runs));
+        let params = MergeParams {
             session_id: ID.to_owned(),
             tip: tip.clone(),
             base: Some("main".to_owned()),
             by: Some(by.to_owned()),
             dry_run,
-        })
+        };
+        client.call::<Merge>(params).await
     };
-    let tidy = |by: &str, dry_run: bool, lose_ignored: bool| {
-        client.call::<WorktreesTidy>(TidyWorktree {
+    let tidy = async |by: &str, dry_run: bool, lose_ignored: bool| {
+        let _boss = (by == BOSS).then(|| common::run_by(runs));
+        let params = TidyWorktree {
             repo: daemon.repo.clone(),
             path: daemon.worktree.clone(),
             lose_ignored,
             by: Some(by.to_owned()),
             dry_run,
             ..TidyWorktree::default()
-        })
+        };
+        client.call::<WorktreesTidy>(params).await
     };
     let link = async |session: &str, role: Role| {
         for _ in 0..TRIES {
@@ -1360,7 +1370,11 @@ async fn a_worktree_where_a_session_of_an_ignored_project_works_is_kept() {
 
 /// The list as it stands, without waiting for it to be whole.
 async fn listed_now(client: &volee_proto::client::Client, again: bool) -> WorktreeList {
-    let params = ListWorktrees { now: true, again };
+    let params = ListWorktrees {
+        now: true,
+        again,
+        ..ListWorktrees::default()
+    };
     client.call::<WorktreesList>(params).await.unwrap()
 }
 
@@ -1440,6 +1454,116 @@ async fn a_worktree_whose_programs_cannot_be_read_is_never_removed() {
     assert!(daemon.worktree.is_dir());
 }
 
+/// A lead does it as the person asked it to, for what is under it or under
+/// nobody (ADR 0036): the same call, the same checks, and the Journal names it.
+#[tokio::test]
+async fn a_lead_sets_aside_what_no_other_lead_has() {
+    const BOSS: &str = "22222222-2222-4333-8444-555555555555";
+    const OTHER: &str = "33333333-2222-4333-8444-555555555555";
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
+    let client = client(&daemon.socket).await;
+    let (boss, other) = (common::a_process(), common::a_process());
+    let lead = |id: &str, name: &str, pid: u32| ListedSession {
+        alive: true,
+        pid: Some(pid),
+        name: Some(name.to_owned()),
+        ..ListedSession::new(SessionKey::claude(id), &daemon.root, AgentState::Idle)
+    };
+    let worker = ListedSession {
+        alive: false,
+        name: Some("billing".to_owned()),
+        ..ListedSession::new(SessionKey::claude(ID), &daemon.worktree, AgentState::Done)
+    };
+    let all = vec![
+        worker,
+        lead(BOSS, "boss", boss),
+        lead(OTHER, "other", other),
+    ];
+    daemon.harness.set(all);
+    let link = async |session: &str, role: Role| {
+        for _ in 0..TRIES {
+            let link = LinkParams {
+                session: session.to_owned(),
+                role: role.clone(),
+                source: RoleSource::Linked,
+                by: None,
+            };
+            if client.call::<RolesLink>(link).await.is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{session} is not listed");
+    };
+    let tip = rev(&daemon.repo, "feat/invoices");
+    let ask = async |who: u32, tip: Option<&str>, taken_by: Option<&str>| {
+        let _who = common::run_by(who);
+        let params = SetAside {
+            path: daemon.worktree.clone(),
+            tip: tip.map(str::to_owned),
+            taken_by: taken_by.map(str::to_owned),
+            by: None,
+        };
+        client.call::<WorktreesSetAside>(params).await.unwrap()
+    };
+    link(OTHER, Role::Lead).await;
+    // No lead yet: an agent like any other.
+    let refused = ask(boss, Some(&tip), None).await;
+    assert!(refused.message.contains("boss is no lead"), "{refused:?}");
+    link(BOSS, Role::Lead).await;
+    // Under nobody: either lead may.
+    for who in [boss, other] {
+        let look = ask(who, None, None).await;
+        assert!(look.ok && look.tip == tip, "{look:?}");
+    }
+    let under = Role::Worker {
+        mission: None,
+        lead: Some(BOSS.to_owned()),
+    };
+    link(ID, under).await;
+    // Under one of them: the other never, not even to look.
+    for tip in [None, Some(tip.as_str())] {
+        let refused = ask(other, tip, None).await;
+        assert!(
+            !refused.ok && refused.message.contains("under the lead boss"),
+            "{refused:?}"
+        );
+    }
+    let refused = ask(boss, Some(&tip), Some("somebody")).await;
+    assert!(!refused.ok && refused.message.starts_with("refused"));
+    // What keeps it from the person keeps it from the lead.
+    let draft = daemon.worktree.join("draft");
+    std::fs::write(&draft, "x").unwrap();
+    let kept = ask(boss, Some(&tip), None).await;
+    assert!(kept.message.contains("uncommitted changes"), "{kept:?}");
+    std::fs::remove_file(&draft).unwrap();
+    assert!(daemon.worktree.is_dir());
+
+    let done = ask(boss, Some(&tip), None).await;
+    assert!(done.ok && !daemon.worktree.exists(), "{done:?}");
+    assert_eq!(rev(&daemon.repo, "feat/invoices"), tip);
+    let lines = journal(&daemon).await;
+    let noted = lines.iter().find(|l| l.kind == "aside").unwrap();
+    assert!(noted.ok && noted.automatic, "{noted:?}");
+    assert!(
+        noted
+            .message
+            .starts_with("set aside by agent boss: Set aside the work of feat/invoices")
+            && noted.message.contains(&tip),
+        "{noted:?}"
+    );
+}
+
 /// Work nothing proves is put away on the person's word: the worktree goes, the
 /// branch stays, and the Journal says how to take it up again (ADR 0058).
 #[tokio::test]
@@ -1478,7 +1602,7 @@ async fn the_person_sets_aside_work_nothing_proves() {
     // No agent does it, not even one that is not listed.
     kept(
         ask(Some(&tip), Some("nobody")).await.unwrap(),
-        "nothing was set aside",
+        "only the person, or a lead they asked, sets work aside",
     );
     // Not what the person read.
     let old = rev(&daemon.repo, "main");
@@ -2555,6 +2679,183 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
         assert!(said.ok, "{who}: {said:?}");
         assert!(said.record.unwrap().done_at.is_some());
     }
+}
+
+/// What a launch says is run again by a resume: once written, nobody changes
+/// it, and nobody writes another one over a session that was there.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One launch, tried in every way.
+async fn an_agent_changes_nothing_of_what_was_launched() {
+    const OLD: &str = "77777777-2222-4333-8444-555555555555";
+    const REST: &str = "33333333-2222-4333-8444-555555555555";
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |sources| {
+        sources.programs = volee_mux::programs::read_machine;
+    })
+    .await;
+    let start = json!({"hook_event_name": "SessionStart", "session_id": ID,
+        "cwd": daemon.worktree, "source": "startup"});
+    request(daemon.addr, "POST", "/hooks/SessionStart", Some(&start)).await;
+    let client = client(&daemon.socket).await;
+    let rest = common::a_process();
+    daemon.harness.set(vec![ListedSession {
+        alive: true,
+        pid: Some(rest),
+        name: Some("rest".to_owned()),
+        ..ListedSession::new(SessionKey::claude(REST), &daemon.root, AgentState::Idle)
+    }]);
+    let link = LinkParams {
+        session: REST.to_owned(),
+        role: Role::Lead,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    for _ in 0..TRIES {
+        if client.call::<RolesLink>(link.clone()).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let made = LaunchRecord {
+        id: "l1".to_owned(),
+        kind: Place::Worker,
+        name: "api".to_owned(),
+        cwd: daemon.repo.clone(),
+        options: vec!["--effort".to_owned(), "high".to_owned()],
+        ..LaunchRecord::default()
+    };
+    client.call::<RecordsPut>(made.clone()).await.unwrap();
+    let kept = || {
+        let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+        store.open_launches().unwrap()
+    };
+    let unsafe_option = vec!["--dangerously-skip-permissions".to_owned()];
+    let evil = [
+        LaunchRecord {
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            cwd: daemon.root.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            task: Some("do that instead".to_owned()),
+            ..made.clone()
+        },
+        LaunchRecord {
+            taken_by: Some("somebody".to_owned()),
+            left_by: Some("gone".to_owned()),
+            branch: Some(NewBranch {
+                name: "main".to_owned(),
+                absent_at: 1,
+            }),
+            ..made.clone()
+        },
+        LaunchRecord {
+            session_id: Some(ID.to_owned()),
+            ..made.clone()
+        },
+        // Another launch, over a session that was there.
+        LaunchRecord {
+            id: "l2".to_owned(),
+            session_id: Some(ID.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            id: ID.to_owned(),
+            session_id: Some(ID.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        // Over a conversation volee never heard of.
+        LaunchRecord {
+            id: "l3".to_owned(),
+            session_id: Some(OLD.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        LaunchRecord {
+            id: OLD.to_owned(),
+            session_id: Some(OLD.to_owned()),
+            options: unsafe_option.clone(),
+            ..made.clone()
+        },
+        // A session of another id than its own, which volee's client never says.
+        LaunchRecord {
+            id: "l4".to_owned(),
+            session_id: Some("66666666-2222-4333-8444-555555555555".to_owned()),
+            ..made.clone()
+        },
+    ];
+    let transcript = daemon.projects.join("p").join(format!("{OLD}.jsonl"));
+    std::fs::write(transcript, "{}\n").unwrap();
+    let before = kept();
+    assert_eq!(before.len(), 1);
+    // Even a lead.
+    let who = common::run_by(rest);
+    for record in evil {
+        let _ = client.call::<RecordsPut>(record.clone()).await;
+        assert_eq!(kept(), before, "{record:?}");
+        // The other call that writes one.
+        let seat = client.call::<MissionSeat>(record.clone());
+        assert!(seat.await.is_err(), "{record:?}");
+        assert_eq!(kept(), before, "{record:?}");
+    }
+    // Nor in two calls: a launch of its own, then that conversation.
+    let mut own = LaunchRecord {
+        id: "l5".to_owned(),
+        name: "own".to_owned(),
+        parent: Some(REST.to_owned()),
+        options: unsafe_option,
+        ..made.clone()
+    };
+    client.call::<RecordsPut>(own.clone()).await.unwrap();
+    own.session_id = Some(OLD.to_owned());
+    assert!(client.call::<RecordsPut>(own).await.is_err());
+    assert!(!kept().join("").contains(OLD));
+    drop(who);
+    // The person's client adds the session that came, and nothing else.
+    let came = LaunchRecord {
+        session_id: Some(ID.to_owned()),
+        options: Vec::new(),
+        ..made
+    };
+    let _ = client.call::<RecordsPut>(came).await;
+    let now: LaunchRecord = serde_json::from_str(&kept()[0]).unwrap();
+    assert_eq!(now.options, ["--effort", "high"]);
+}
+
+/// A client that had no answer in time takes its launch back, and its first
+/// call may be the last one read.
+#[tokio::test]
+async fn a_launch_taken_back_before_it_was_read_is_not_written() {
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start(options).await;
+    let client = client(&daemon.socket).await;
+    let late = LaunchRecord {
+        id: "late".to_owned(),
+        kind: Place::Worker,
+        name: "api".to_owned(),
+        cwd: daemon.repo.clone(),
+        ..LaunchRecord::default()
+    };
+    let id = late.id.clone();
+    client
+        .call::<RecordsClose>(CloseParams { id })
+        .await
+        .unwrap();
+    assert!(client.call::<RecordsPut>(late.clone()).await.is_err());
+    assert!(client.call::<MissionSeat>(late).await.is_err());
+    let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
+    assert_eq!(store.open_launches().unwrap(), Vec::<String>::new());
 }
 
 /// What a client writes in a launch gives no place on a branch.

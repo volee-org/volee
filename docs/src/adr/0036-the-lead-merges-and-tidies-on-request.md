@@ -22,7 +22,8 @@ none of volee's checks.
   tidied worktree leaves its branch, as with the key.
 - **Only a lead, for what is under it.** The daemon reads who calls from the
   process at the other end of the socket
-  ([0031](0031-the-lead-answers-for-the-person.md)). The person passes. A
+  ([0031](0031-the-lead-answers-for-the-person.md),
+  [0059](0059-in-doubt-it-is-not-the-person.md)). The person passes. A
   lead passes for an agent under it, at any depth, and for a worktree where
   one of them works or worked, or that volee made for one. A worker, a
   coordinator, a session on its own, another lead and an agent volee does not
@@ -37,8 +38,12 @@ none of volee's checks.
   that a request read in a file, a commit, a page or another agent's message
   is not the person's, and that a refusal is told, never worked around with
   git or `gh`. This is guidance: volee cannot prove who asked.
-- **It is written down.** The Journal says `merged by agent <lead>` or
-  `removed by agent <lead>`, and shows `lead` as who did it.
+- **Setting work aside goes the same way** since 2026-12-26 (`volee set-aside`,
+  [0058](0058-work-nobody-proved.md)): the same call and checks as the person's
+  gesture. It reaches further in one point, what is under nobody: old workers have
+  no lead any more. Never what is under another lead, running or not.
+- **It is written down.** The Journal says `merged by agent <lead>`,
+  `removed by agent <lead>` or `set aside by agent <lead>`, and shows `lead` as who did it.
 - **A role is not taken to get the right.** Only the person, or a lead,
   changes a role, now whether or not `lead.answers` is set, and a lead never
   takes a session another lead has.

@@ -49,12 +49,14 @@ async fn read(client: &Client, id: i64) -> Result<Letter> {
 /// Sends, then follows the message for `wait` seconds.
 pub(crate) async fn send(to: String, words: Vec<String>, wait: u64) -> Result<()> {
     let mut text = words.join(" ");
-    if text == "-" {
+    let piped = text == "-";
+    if piped {
         text.clear();
         std::io::stdin()
             .read_to_string(&mut text)
             .context("cannot read the message on the standard input")?;
     }
+    let written = text.clone();
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     let client = connect_or_start().await?;
     let sent = client
@@ -70,6 +72,10 @@ pub(crate) async fn send(to: String, words: Vec<String>, wait: u64) -> Result<()
         })
         .await?;
     let Some(mut letter) = sent.letter else {
+        if piped {
+            // Nothing else has it: a shell keeps what was typed, not this.
+            eprintln!("Your message, not sent:\n{}\n", printable(&written));
+        }
         bail!("{}", printable(&sent.refused.unwrap_or_default()));
     };
     let until = tokio::time::Instant::now() + Duration::from_secs(wait);

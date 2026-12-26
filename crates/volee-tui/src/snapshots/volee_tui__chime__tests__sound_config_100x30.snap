@@ -10,20 +10,20 @@ expression: screen(&mut app)
 │   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│   ◆ checkout     ┏━ sound ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ● 2 min   ┃
-│                  ┃                                                            ┃        ● 4 min   ┃
-│ ▾ ON THEIR OWN ──┃ ▸ sound       on                                           ┃        ● 5 min   ┃
-│   ● nightly-deps ┃   volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                ┃        ● 30 min  ┃
-│   ○ try-ratatui  ┃   question    on   Ping  (config.lua)                      ┃        ✓ 3 min   ┃
-│                  ┃   permission  off  Ping                                    ┃inished      38%  ┃
-│                  ┃   finished    off  Hero                                    ┃orking       22%  ┃
-│                  ┃                                                            ┃                  ┃
-│                  ┃ The daemon plays it, whether or not this window is open.   ┃                  ┃
-│                  ┃ ↑↓ line   ←→ change   ␣ on/off   p hear it                 ┃                  ┃
-╰─ ? keys ─────────┃ ↵ keep   esc back                                          ┃ hidden · . show ━┛
-╭─ ▸ worker · api-o┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                     │
+│   ◆ auth-refacto╔═ sound ══════════════════════════════════════════════════════╗rmission    38%  ┃
+│   ◆ checkout    ║                                                              ║       ● 2 min   ┃
+│                 ║  ▸ sound       on                                            ║       ● 4 min   ┃
+│ ▾ ON THEIR OWN ─║    volume      30%  ▮▮▮▯▯▯▯▯▯▯  (config.lua)                 ║       ● 5 min   ┃
+│   ● nightly-deps║    question    on   Ping  (config.lua)                       ║       ● 30 min  ┃
+│   ○ try-ratatui ║    permission  off  Ping                                     ║       ✓ 3 min   ┃
+│                 ║    finished    off  Hero                                     ║nished      38%  ┃
+│                 ║                                                              ║rking       22%  ┃
+│                 ║  The daemon plays it, whether or not this window is open.    ║                 ┃
+│                 ║                                                              ║                 ┃
+│                 ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║                 ┃
+╰─ ? keys ────────║  ↵ keep   esc back                                           ║hidden · . show ━┛
+╭─ ▸ worker · api-║                                                              ║──────── 12 min ─╮
+│ Bash  pytest tes╚══════════════════════════════════════════════════════════════╝                 │
 │       Run the order tests                                                                        │
 │ y allow once  n deny  r reason  t terminal  o whole                                              │
 │                                                                                                  │

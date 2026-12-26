@@ -102,6 +102,20 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Put away the work of stopped agents that nothing proves, as `s` then
+    /// `y` does in Worktrees: each worktree goes, its branch always stays, and
+    /// the Journal says how to take it up again. Each is judged on its own:
+    /// one that is refused stops no other, and the exit code then is not
+    /// zero. An agent is refused, unless it is a lead, for what is under it or
+    /// under nobody.
+    SetAside {
+        /// The agents, or their worktrees (path, folder or branch).
+        #[arg(required = true)]
+        names: Vec<String>,
+        /// Check everything, say what would go, and remove nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Move the branch of your mission to your last commit. For a worker that
     /// has a worktree beside the mission's, typed from its own session: nobody
     /// else delivers, and never into another branch. Refused, with what to
@@ -752,6 +766,7 @@ fn async_main(command: Command) -> ExitCode {
             Command::Link { session, role } => cmd::link::run(session, role.into()).await,
             Command::Merge { agent, dry_run } => cmd::lead_acts::merge(agent, dry_run).await,
             Command::Tidy { worktree, dry_run } => cmd::lead_acts::tidy(worktree, dry_run).await,
+            Command::SetAside { names, dry_run } => cmd::lead_acts::set_aside(names, dry_run).await,
             Command::Release {
                 worker,
                 dry_run,
@@ -846,9 +861,49 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
                 _ => format!("{error:#}"),
             };
             eprintln!("{name}: {}", text::printable(&said));
+            let inherited = inherited();
+            if (inherited || std::env::var_os("CLAUDECODE").is_some())
+                && let Some(hint) = in_a_terminal(&said, &name, inherited, std::env::args().skip(1))
+            {
+                eprintln!("{hint}");
+            }
             ExitCode::FAILURE
         }
     }
+}
+
+/// What the person does when they typed a command of theirs with `!` in Claude
+/// Code, where it is the agent's (ADR 0059): the same one, in a terminal.
+/// When it is `inherited`, this is a terminal already, that names an agent.
+fn in_a_terminal(
+    said: &str,
+    name: &str,
+    inherited: bool,
+    args: impl Iterator<Item = String>,
+) -> Option<String> {
+    if !said.contains("refused:") || !said.to_lowercase().contains("the person") {
+        return None;
+    }
+    let mut words = vec![name.to_owned()];
+    words.extend(args.map(|arg| volee_mux::shell::quote(&arg)));
+    let words = text::printable(&words.join(" ")).into_owned();
+    if inherited {
+        return Some(format!(
+            "This terminal names an agent (CLAUDE_CODE_SESSION_ID), as one an agent opened does. \
+             If you are the person:\n  env -u CLAUDE_CODE_SESSION_ID {words}"
+        ));
+    }
+    Some(format!(
+        "In Claude Code this command is the agent's, also typed with `!`. If you are the person, \
+         run it in a terminal of yours:\n  {words}"
+    ))
+}
+
+/// Whether this runs in a terminal whose environment names an agent. What an
+/// agent runs with a tool has the name and no terminal.
+fn inherited() -> bool {
+    std::env::var_os("CLAUDE_CODE_SESSION_ID").is_some_and(|id| !id.is_empty())
+        && std::fs::File::open("/dev/tty").is_ok()
 }
 
 /// Writes the completion script of `shell` for every command and option.
@@ -866,6 +921,29 @@ fn completions(shell: clap_complete::Shell, out: &mut dyn std::io::Write) -> std
 mod tests {
     use super::{Cli, Command, cli};
     use clap::{CommandFactory, Parser};
+
+    #[test]
+    fn a_refusal_inside_claude_code_gives_the_command_for_a_terminal() {
+        use crate::in_a_terminal;
+
+        let args = || {
+            ["answer", "api", "it's blue"]
+                .map(str::to_owned)
+                .into_iter()
+        };
+        let said = "refused: api is not under you. The person writes to any agent";
+        let hint = in_a_terminal(said, "volee", false, args()).unwrap();
+        assert!(hint.ends_with(r"volee answer api 'it'\''s blue'"), "{hint}");
+        let hint = in_a_terminal(said, "volee", true, args()).unwrap();
+        assert!(
+            hint.contains("\n  env -u CLAUDE_CODE_SESSION_ID volee answer api"),
+            "{hint}"
+        );
+        assert_eq!(
+            in_a_terminal("no agent is called api", "volee", false, args()),
+            None
+        );
+    }
 
     #[test]
     fn cli_definition_is_valid() {

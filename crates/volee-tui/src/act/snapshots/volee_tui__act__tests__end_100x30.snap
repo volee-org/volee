@@ -11,18 +11,18 @@ expression: screen(&mut app)
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
-│  ┏━ end api-orders? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│ ▾┃  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ┃  ┃
-│  ┃  pane.                                                                                     ┃  ┃
-│  ┃  It waits for you: what it asks is dropped.                                                ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  Its worktree and branch stay, with what is not committed. Nothing is merged or removed,   ┃  ┃
-│  ┃  and claude --resume takes the conversation up again.                                      ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  y end   esc cancel                                                                        ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
-╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
+│  ╔═ end api-orders? ══════════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│ ▾║  Its Claude Code process (pid 4242, in Rex) is told to quit. Nothing is typed into its     ║  ┃
+│  ║  pane.                                                                                     ║  ┃
+│  ║  It waits for you: what it asks is dropped.                                                ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  Its worktree and branch stay, with what is not committed. Nothing is merged or removed,   ║  ┃
+│  ║  and claude --resume takes the conversation up again.                                      ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  y end   esc cancel                                                                        ║  ┃
+╰─ ║                                                                                            ║ ━┛
+╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
 │ y allow once  n deny  r reason  t terminal  o whole                                              │

@@ -10,13 +10,13 @@ expression: "screen(&mut app, 80, 24)"
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
 ┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃ ▸    ├─ ● api-orders                        worker      ◉ permission    38%  ┃
-┃┏━ see api-orders ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
-┃┃                                                                            ┃┃
-┃┃  ✓ api-orders is on screen                                                 ┃┃
-┃┃                                                                            ┃┃
-┃┃  esc close                                                                 ┃┃
-┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
+┃╔═ see api-orders ═══════════════════════════════════════════════════════════╗┃
+┃║                                                                            ║┃
+┃║  ✓ api-orders is on screen                                                 ║┃
+┃║                                                                            ║┃
+┃║  esc close                                                                 ║┃
+┃║                                                                            ║┃
+┃╚════════════════════════════════════════════════════════════════════════════╝┃
 ┗━ + zoom · - overview ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │

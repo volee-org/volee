@@ -140,6 +140,8 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
+        // Without an answer in time, it may have been taken since.
+        close(setup, &plan.record.id);
         return failed(format!("the daemon did not take the record: {why}"));
     }
     let ready = match plan.record.seat.clone() {

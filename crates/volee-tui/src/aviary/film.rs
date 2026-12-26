@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, NaiveDateTime, Timelike as _};
 use volee_proto::film::{Actor, Film, Moment, What};
+use volee_proto::ui::Place;
 
 use super::flock::{self, Perched, Slots};
-use crate::birds::{Flock, Member, Scene, State};
+use crate::birds::{Flock, Member, Scene, State, reading};
 
 /// How long the film is, in ticks.
 pub(super) const LENGTH: i32 = 300;
@@ -80,8 +81,6 @@ pub struct Reel {
 struct Part {
     actor: Actor,
     state: Option<State>,
-    /// What it waits with.
-    asks: String,
     commits: u32,
     launched: Vec<(String, String)>,
 }
@@ -97,6 +96,8 @@ pub(crate) struct Player {
     parts: BTreeMap<String, Part>,
     /// The turns that ended with a work that is still to read.
     eggs: BTreeSet<usize>,
+    /// The moments with a bubble: there is time to read each one.
+    loud: BTreeSet<usize>,
     slots: Slots,
     pub(super) tick: i32,
     credits: i32,
@@ -121,6 +122,58 @@ fn weight(what: &What, egg: bool) -> Option<u8> {
     }
 }
 
+/// The words that show in a bubble, chosen so that each can be read before the next: what was asked
+/// to the person, what a lead wrote or was told, then the last word of each worker to its
+/// coordinator. The other messages fly, and the bottom line says them.
+fn loud(film: &Film, ticks: &[i32]) -> BTreeSet<usize> {
+    let places: BTreeMap<&str, Place> = film
+        .actors
+        .iter()
+        .map(|a| (a.session_id.as_str(), a.place))
+        .collect();
+    let place = |id: &str| places.get(id).copied();
+    let mut last: BTreeMap<&str, usize> = BTreeMap::new();
+    for (n, moment) in film.moments.iter().enumerate() {
+        if let What::Message { to, .. } = &moment.what
+            && place(to) == Some(Place::Mission)
+        {
+            last.insert(&moment.session_id, n);
+        }
+    }
+    let mut wanted: Vec<(u8, usize, i32)> = Vec::new();
+    for (n, moment) in film.moments.iter().enumerate() {
+        let from = moment.session_id.as_str();
+        let (rank, words) = match &moment.what {
+            // The line of a closed mission is said by its V, whatever else is.
+            What::Closed { words, .. } if !words.is_empty() => (0, words),
+            What::Waiting { words } if !words.is_empty() => (1, words),
+            What::Message { to, words, .. } => {
+                let lead = [place(from), place(to)].contains(&Some(Place::Lead));
+                match (lead, last.get(from) == Some(&n)) {
+                    (true, _) => (2, words),
+                    (false, true) => (3, words),
+                    _ => continue,
+                }
+            }
+            _ => continue,
+        };
+        wanted.push((rank, n, reading(words)));
+    }
+    wanted.sort_by_key(|(rank, n, _)| (*rank, *n));
+    let mut taken: Vec<(i32, i32)> = Vec::new();
+    let mut loud = BTreeSet::new();
+    for (rank, n, long) in wanted {
+        // The V forms first.
+        let start = ticks[n] + if rank == 0 { 24 } else { 0 };
+        let end = start + long + 3;
+        if rank == 0 || taken.iter().all(|(a, b)| end <= *a || start >= *b) {
+            taken.push((start, end));
+            loud.insert(n);
+        }
+    }
+    loud
+}
+
 impl Player {
     /// The film, or `None` when there is nothing to show. `finished` is who has
     /// a finished work to read now: its last turn made it.
@@ -142,6 +195,7 @@ impl Player {
             .collect();
         let (ticks, clock) = axis(film);
         let mut player = Self {
+            loud: loud(film, &ticks),
             ticks,
             clock,
             parts: BTreeMap::new(),
@@ -162,10 +216,6 @@ impl Player {
     pub(super) fn rewind(&mut self) {
         let part = |actor: &Actor| Part {
             state: actor.at_first.as_ref().and_then(state_of).flatten(),
-            asks: match &actor.at_first {
-                Some(What::Waiting { words }) => words.clone(),
-                _ => String::new(),
-            },
             commits: 0,
             launched: Vec::new(),
             actor: actor.clone(),
@@ -227,11 +277,6 @@ impl Player {
 
     fn settle(&mut self, scene: &mut Scene) {
         scene.update(self.flock());
-        for part in self.parts.values() {
-            if part.state == Some(State::Waiting) {
-                scene.call(&part.actor.session_id, &part.asks);
-            }
-        }
     }
 
     /// One moment, in the parts and, when it is shown, in the scene.
@@ -240,6 +285,8 @@ impl Player {
             session_id, what, ..
         } = self.reel.film.moments[n].clone();
         let egg = self.eggs.contains(&n);
+        // Where the person stopped, everything is said.
+        let loud = !self.playing || self.loud.contains(&n);
         if let Some(new) = weight(&what, egg) {
             let kept = self.told.is_some_and(|(old, since)| {
                 let old = &self.reel.film.moments[old].what;
@@ -269,18 +316,19 @@ impl Player {
             What::Commit { .. } => part.commits += 1,
             What::Launched { id, kind } => part.launched.push((id, kind)),
             What::Landed { id } => part.launched.retain(|(l, _)| *l != id),
-            What::Message { to, words, .. } => {
+            What::Message { id, to, words } => {
                 // Too many at once and they would still fly long after.
                 if let Some(scene) = scene
-                    && scene.post_is_free()
+                    && (loud || scene.post_is_free())
                 {
-                    scene.message(&session_id, &to, &words);
+                    let text = loud.then_some(words.as_str());
+                    scene.mail(Some(&id), &session_id, &to, text);
                 }
             }
             What::Merged { .. } => part.state = Some(State::Published),
             _ => {
-                if let What::Waiting { words } = &what {
-                    part.asks.clone_from(words);
+                if let (What::Waiting { words }, true, Some(scene)) = (&what, loud, scene) {
+                    scene.asked(&session_id, words);
                 }
                 if let Some(state) = state_of(&what) {
                     part.state = if egg { Some(State::Finished) } else { state };
@@ -497,8 +545,6 @@ fn axis(film: &Film) -> (Vec<i32>, Vec<(f64, i64)>) {
 
 #[cfg(test)]
 mod tests {
-    use volee_proto::ui::Place;
-
     use super::*;
 
     const START: i64 = 1_800_000_000_000;
@@ -663,6 +709,45 @@ mod tests {
             player.step(&mut scene);
         }
         assert!(!scene.in_the_air());
+    }
+
+    /// Each bubble of a film is on screen long enough to be read, and they are the ones that matter.
+    #[test]
+    fn a_bubble_of_the_film_can_be_read_and_the_others_only_fly() {
+        let mut busy = reel();
+        let lead = actor("lead", Place::Lead, None, Some(What::Resting));
+        busy.film.actors.push(lead);
+        busy.film.moments.pop();
+        for n in 0..40i64 {
+            let (from, to) = [("api", "chief"), ("chief", "api"), ("chief", "lead")]
+                [usize::try_from(n % 3).expect("small")];
+            let what = What::Message {
+                id: format!("x{n}"),
+                to: words(to),
+                words: format!("{to} hears number {n}, with a few words more."),
+            };
+            busy.film.moments.push(moment(240 + n * 7, from, what));
+        }
+        busy.shifts = vec![0; busy.film.moments.len() + 1];
+        for reel in [busy, reel(), crate::demo::night(START)] {
+            let mut player = Player::new(reel, &BTreeSet::new()).expect("a film");
+            let mut scene = scene(player.flock()).expect("a scene");
+            let mut said: Vec<(String, i32)> = Vec::new();
+            while player.playing {
+                player.step(&mut scene);
+                if let Some(now) = scene.said() {
+                    match said.last_mut() {
+                        Some((text, ticks)) if text == now.text => *ticks += 1,
+                        _ => said.push((now.text.to_owned(), 1)),
+                    }
+                }
+            }
+            assert_ne!(said, []);
+            for (text, ticks) in said {
+                assert!(ticks >= 60, "{ticks} ticks for {text}");
+                assert!(!text.starts_with("api hears"), "{text}");
+            }
+        }
     }
 
     #[test]

@@ -10,8 +10,11 @@ use crate::ui::Place;
 /// The most moments that come back: of a longer time, the newest.
 pub const MAX_MOMENTS: usize = 6_000;
 
-/// The longest words of a moment, in characters.
+/// The longest words of a moment, in characters, messages apart.
 pub const MAX_WORDS: usize = 200;
+
+/// The most characters of a message: enough for a bubble that can be read.
+pub const MAX_SAID: usize = 400;
 
 /// Parameters of [`FilmRead`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,7 +83,8 @@ pub enum What {
         id: String,
         /// The session it is for.
         to: String,
-        /// Its first line.
+        /// Its start, on one line, [`MAX_SAID`] characters at most; its first line from a
+        /// daemon before 0.24.2.
         words: String,
     },
     /// volee merged its work.

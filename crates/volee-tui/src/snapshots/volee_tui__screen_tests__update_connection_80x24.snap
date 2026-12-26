@@ -8,18 +8,18 @@ expression: "screen(&mut app, width, height)"
 ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                                                              ┃
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
-┃┏━ Claude Code connection ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
-┃┃                                                                            ┃┃
-┃┃  Update the Claude Code connection?                                        ┃┃
-┃┃                                                                            ┃┃
-┃┃  volee changed how it hears a question: Claude Code now shows its dialog   ┃┃
-┃┃  while volee holds the card, and whichever you answer first wins. That     ┃┃
-┃┃  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ┃┃
-┃┃  own entries change.                                                       ┃┃
-┃┃                                                                            ┃┃
-┗┃  [Enter] yes   [n] no, do not ask again   [esc] later                      ┃┛
-╭┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╮
-│ Bash  pytest tests/orders -q                                                 │
+┃╔═ Claude Code connection ═══════════════════════════════════════════════════╗┃
+┃║                                                                            ║┃
+┃║  Update the Claude Code connection?                                        ║┃
+┃║                                                                            ║┃
+┃║  volee changed how it hears a question: Claude Code now shows its dialog   ║┃
+┃║  while volee holds the card, and whichever you answer first wins. That     ║┃
+┃║  needs a new set of hooks in /home/me/.claude/settings.json. Only volee's  ║┃
+┃║  own entries change.                                                       ║┃
+┃║                                                                            ║┃
+┗║  [Enter] yes   [n] no, do not ask again   [esc] later                      ║┛
+╭║                                                                            ║╮
+│╚════════════════════════════════════════════════════════════════════════════╝│
 │       Run the order tests                                                    │
 │ y allow once  n deny  r reason  t terminal  o whole                          │
 │ shop-api · feat/orders · worker of checkout                                  │

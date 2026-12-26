@@ -129,8 +129,12 @@ fn no_cell_has_a_color_of_its_own() {
             let buffer = cells(&mut app, 190, 50);
             for cell in buffer.content() {
                 for color in [cell.fg, cell.bg] {
+                    // Behind a window, each fades toward the ground.
+                    let known = colors(&palette)
+                        .into_iter()
+                        .any(|c| c == color || super::mix(c, palette.base, super::FADED) == color);
                     assert!(
-                        colors(&palette).contains(&color),
+                        known,
                         "{} after {key:?}: {color:?} under {:?}",
                         theme.id,
                         cell.symbol()

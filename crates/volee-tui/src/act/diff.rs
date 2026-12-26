@@ -14,7 +14,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use crate::app::{App, Effect, Overlay};
-use crate::draw::{put, windows::window};
+use crate::draw::{put, windows};
 use crate::popup::Tool;
 use crate::theme::{self, bold, fg};
 
@@ -171,7 +171,7 @@ impl App {
 /// The choice on screen: each line says what that diff shows.
 pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
     let title = format!("diff · {}", choice.compared.name);
-    let inside = window(buffer, area, 74, 8, &title);
+    let inside = windows::window(buffer, area, 74, 4, &title);
     // Work still going on is shown with what is not committed.
     let too = match choice.compared.branch {
         None => ", committed or not",
@@ -185,7 +185,7 @@ pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
             "what is not committed, and the commits one by one",
         ),
     ];
-    for ((shown, says), y) in lines.into_iter().zip(inside.y + 1..) {
+    for ((shown, says), y) in lines.into_iter().zip(inside.y..) {
         let here = shown == choice.at;
         let style = if here {
             bold(theme::LAVENDER)
@@ -205,14 +205,7 @@ pub(crate) fn draw(choice: &Choice, buffer: &mut Buffer, area: Rect) {
         let room = inside.right().saturating_sub(from + 1);
         put(buffer, from, y, room, says, fg(theme::DIM));
     }
-    put(
-        buffer,
-        inside.x + 2,
-        inside.y + 4,
-        inside.width.saturating_sub(4),
-        "↵ open   ↑↓ choose   esc close",
-        fg(theme::DIM),
-    );
+    windows::foot(buffer, inside, "↵ open   ↑↓ choose   esc close");
 }
 
 /// What the pager's bottom line says.

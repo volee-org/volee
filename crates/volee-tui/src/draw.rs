@@ -40,6 +40,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.still();
     app.act.whole = None;
     map::clear();
+    windows::none_open();
     // Under every panel: the lines of the header, the body, the last line.
     if area.height > 4 {
         for y in [0, 1, area.height - 1] {
@@ -51,15 +52,31 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     theme::activate(palette);
     screen(app, buffer);
     crate::popup::draw(app, buffer);
+    let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
+    let live = app.live.as_ref().map(crate::live::LiveView::pane);
+    if let Some(lit) = windows::fades() {
+        let terminal = app.look.on_terminal();
+        theme::fade(buffer, lit, app.look.colorless, |at| {
+            if live.is_some_and(|pane| pane.contains(at)) {
+                terminal
+            } else {
+                palette
+            }
+        });
+    }
     crate::guard::draw(app, buffer);
     if app.look.painted() {
-        // Another program's screen keeps its own colors.
-        let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
-        let live = app.live.as_ref().map(crate::live::LiveView::pane);
-        let others: Vec<Rect> = popup.into_iter().chain(live).collect();
-        // A window over that screen is volee's own: it is painted.
-        let over = app.watch.over.filter(|_| app.live.is_some());
-        theme::paint(buffer, &palette, &others, over);
+        // Another program's screen keeps its own colors, and a window over it
+        // is volee's own.
+        let over = windows::open();
+        theme::paint(buffer, &palette, |at| {
+            popup.is_some_and(|pane| pane.contains(at))
+                || live.is_some_and(|pane| pane.contains(at))
+                    && !over.is_some_and(|window| window.contains(at))
+        });
+    }
+    if app.look.colorless {
+        theme::uncolor(buffer);
     }
 }
 
@@ -222,13 +239,20 @@ pub(crate) fn fit(text: &str, width: usize) -> String {
     cut
 }
 
-/// How a frame is drawn: thick and lavender around what the arrows move in.
+/// How a frame is drawn: thick and lavender around what the arrows move in,
+/// double around a window, which no panel is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Frame {
     Focused,
     Plain,
     Waiting,
+    /// A window over the screen.
+    Window,
+    /// A window that asks to confirm a loss.
+    Loss,
 }
+
+const DOUBLE: [&str; 6] = ["╔", "╗", "╚", "╝", "═", "║"];
 
 /// A box with a title in its top edge, noted as a panel; returns the inside.
 pub(crate) fn boxed(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) -> Rect {
@@ -247,6 +271,8 @@ pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) 
         Frame::Focused => (["┏", "┓", "┗", "┛", "━", "┃"], fg(theme::LAVENDER)),
         Frame::Plain => (["╭", "╮", "╰", "╯", "─", "│"], fg(theme::FAINT)),
         Frame::Waiting => (["╭", "╮", "╰", "╯", "─", "│"], fg(theme::RED)),
+        Frame::Window => (DOUBLE, fg(theme::MAUVE)),
+        Frame::Loss => (DOUBLE, fg(theme::RED)),
     };
     let [tl, tr, bl, br, h, v] = glyphs;
     let right = area.right() - 1;
@@ -264,10 +290,11 @@ pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) 
     buffer[(area.x, bottom)].set_symbol(bl).set_style(style);
     buffer[(right, bottom)].set_symbol(br).set_style(style);
     if !title.is_empty() && area.width > 6 {
-        let title_style = if frame == Frame::Plain {
-            bold(theme::MAUVE)
-        } else {
-            style.add_modifier(ratatui::style::Modifier::BOLD)
+        let title_style = match frame {
+            Frame::Plain => bold(theme::MAUVE),
+            Frame::Window => badge(theme::MAUVE),
+            Frame::Loss => badge(theme::RED),
+            Frame::Focused | Frame::Waiting => style.add_modifier(ratatui::style::Modifier::BOLD),
         };
         put(
             buffer,

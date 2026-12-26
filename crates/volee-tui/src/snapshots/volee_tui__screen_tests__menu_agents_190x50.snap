@@ -37,18 +37,18 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
-│                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                             ╭─ ␣ a · agents · applies to api-orders ─────────────────────╮│
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old la│ l new lead       a session you talk to                     │╯
-╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ w new worker     one task, one repository                  │╮
-│ Bash  pytest tests/orders -q                                                                                                 │ m new mission    one goal, several repositories            ││
-│       Run the order tests                                                                                                    │ s write to it    without opening it, and followed (also w) ││
-│ y allow once  n deny  r reason  t terminal  o whole                                                                          │ a link…          put the selected one under a lead         ││
-│                                                                                                                              │ u unlink         back to: on its own                       ││
-│ shop-api · feat/orders · worker of checkout                                                                                  │ p prepare        what runs in a new worktree first         ││
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                         │ k end agent      asks first, never by typing               ││
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
+│                              │ ┃                                      ╰─ 3 finished                                        ╔═ ␣ a · agents · applies to api-orders ═══════════════════════╗│
+│                              │ ┃                                                                                           ║                                                              ║│
+│                              │ ┃                                                                                           ║  l new lead       a session you talk to                      ║│
+│                              │ ┃                                                                                           ║  w new worker     one task, one repository                   ║│
+│                              │ ┃                                                                                           ║  m new mission    one goal, several repositories             ║│
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old ║  s write to it    without opening it, and followed (also w)  ║╯
+╭─ ▸ worker · api-orders · permission ───────────────────────────────────────────────────────────────────────────────────────║  a link…          put the selected one under a lead          ║╮
+│ Bash  pytest tests/orders -q                                                                                               ║  u unlink         back to: on its own                        ║│
+│       Run the order tests                                                                                                  ║  p prepare        what runs in a new worktree first          ║│
+│ y allow once  n deny  r reason  t terminal  o whole                                                                        ║  k end agent      asks first, never by typing                ║│
+│                                                                                                                            ║                                                              ║│
+│ shop-api · feat/orders · worker of checkout                                                                                ║  esc close   ⌫ back                                          ║│
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                       ║                                                              ║│
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                                                                                                                       esc close   ⌫ back

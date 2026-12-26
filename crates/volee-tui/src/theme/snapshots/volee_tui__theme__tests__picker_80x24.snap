@@ -3,26 +3,26 @@ source: crates/volee-tui/src/theme/tests.rs
 expression: "text(&cells(&mut app, 80, 24))"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees          tmux
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-─────────────┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓─────────────
-┏━ TREE · lea┃                                                    ┃━━━━━━━━━━━━┓
-┃            ┃ ▸ Follow the terminal ✓                            ┃            ┃
-┃   ◆ lead-sh┃   Classic                                          ┃       38%  ┃
-┃   ├─ ◆ auth┃   Catppuccin Latte                                 ┃       38%  ┃
-┃   ╰─ ◆ chec┃   Catppuccin Frappé                                ┃       38%  ┃
-┃ ▸    ├─ ● a┃   Catppuccin Macchiato                             ┃ion    38%  ┃
-┃      │  ├─ ┃   Catppuccin Mocha                                 ┃  ● 2 min   ┃
-┃      │  ├─ ┃   Tokyo Night                                      ┃  ● 4 min   ┃
-┃      │  ├─ ┃   Tokyo Night Light                                ┃  ● 5 min   ┃
-┃      │  ├─ ┃   Gruvbox Dark                                     ┃  ● 30 min  ┃
-┃      │  ╰─ ┃   Gruvbox Light                                    ┃  ✓ 3 min   ┃
-┃      ├─ ● d┃   Nord                                             ┃d      38%  ┃
-┗━ + zoom · -┃   Dracula                                          ┃n · . show ━┛
-╭─ ▸ worker ·┃                                                    ┃─── 12 min ─╮
-│ Bash  pytes┃ b  background: the terminal's · b if the text is   ┃            │
-│       Run t┃ hard to read                                       ┃            │
-│ y allow onc┃ ↑↓ look   ↵ keep   esc back                        ┃            │
-│ shop-api · ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
+ ◉ 1 waits f╔═ theme ══════════════════════════════════════════════╗     leads 1
+────────────║                                                      ║────────────
+┏━ TREE · le║  ▸ Follow the terminal ✓                             ║━━━━━━━━━━━┓
+┃           ║    Classic                                           ║           ┃
+┃   ◆ lead-s║    Catppuccin Latte                                  ║      38%  ┃
+┃   ├─ ◆ aut║    Catppuccin Frappé                                 ║      38%  ┃
+┃   ╰─ ◆ che║    Catppuccin Macchiato                              ║      38%  ┃
+┃ ▸    ├─ ● ║    Catppuccin Mocha                                  ║on    38%  ┃
+┃      │  ├─║    Tokyo Night                                       ║ ● 2 min   ┃
+┃      │  ├─║    Tokyo Night Light                                 ║ ● 4 min   ┃
+┃      │  ├─║    Gruvbox Dark                                      ║ ● 5 min   ┃
+┃      │  ├─║    Gruvbox Light                                     ║ ● 30 min  ┃
+┃      │  ╰─║    Nord                                              ║ ✓ 3 min   ┃
+┃      ├─ ● ║    Dracula                                           ║      38%  ┃
+┗━ + zoom · ║                                                      ║ · . show ━┛
+╭─ ▸ worker ║  b  background: the terminal's · b if the text is    ║── 12 min ─╮
+│ Bash  pyte║  hard to read                                        ║           │
+│       Run ║                                                      ║           │
+│ y allow on║  ↑↓ look   ↵ keep   esc back                         ║           │
+│ shop-api ·║                                                      ║           │
+│ ↵ View    ╚══════════════════════════════════════════════════════╝er         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                         ↵ keep   esc back

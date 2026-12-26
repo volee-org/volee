@@ -20,19 +20,19 @@ expression: shown
 │                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
 ╭─ worker · web-checkout ──────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
-│ repo     shop-web            │ ┃                                                                           ┊                                         ┃│                                    │
-│ branch   feat/checkout       │ ┃             ┏━ write to web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ┃│                                    │
-│ model    Opus 5.5            │ ┃             ┃  It works: it reads your message at its next step, without being interrupted.                ┃        ┃│                                    │
-│ ctx      22%                 │ ┃             ┃                                                                                              ┃━━━━━┓  ┃│                                    │
-│ state    ● working <1 m      │ ┃             ┃  Your last message: NOT arrived: its session ended                                           ┃     ┃  ┃│                                    │
-│ mission  checkout            │ ┃             ┃    Use the new client.                                                                       ┃     ┃  ┃│                                    │
-│ role     worker              │ ┃             ┃                                                                                              ┃     ┃  ┃│                                    │
-│ message  NOT arrived: its se…│ ┃             ┃  │ Use the new client.Use the client of the new library, not the old one.                    ┃     ┃  ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ┃  │ Then run the tests.▏                                                                      ┃     ┃  ┃│                                    │
-│ where    a terminal          │ ┃             ┃                                                                                              ┃rtP… ┃  ┃│                                    │
-│                              │ ┃             ┃  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                                ┃     ┃  ┃│                                    │
-│                              │ ┃             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━━━━┛  ┃│                                    │
-│                              │ ┃                                      ╰─◇ cart tota… ● <1 m                                                          ┃│                                    │
+│ repo     shop-web            │ ┃             ╔═ write to web-checkout ══════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ branch   feat/checkout       │ ┃             ║                                                                                              ║        ┃│                                    │
+│ model    Opus 5.5            │ ┃             ║  It works: it reads your message at its next step, without being interrupted.                ║        ┃│                                    │
+│ ctx      22%                 │ ┃             ║                                                                                              ║━━━━━┓  ┃│                                    │
+│ state    ● working <1 m      │ ┃             ║  Your last message: NOT arrived: its session ended                                           ║     ┃  ┃│                                    │
+│ mission  checkout            │ ┃             ║    Use the new client.                                                                       ║     ┃  ┃│                                    │
+│ role     worker              │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
+│ message  NOT arrived: its se…│ ┃             ║  │ Use the new client.Use the client of the new library, not the old one.                    ║     ┃  ┃│                                    │
+│ changes  +96 −4 ↑1           │ ┃             ║  │ Then run the tests.▏                                                                      ║     ┃  ┃│                                    │
+│ where    a terminal          │ ┃             ║                                                                                              ║rtP… ┃  ┃│                                    │
+│                              │ ┃             ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                                ║     ┃  ┃│                                    │
+│                              │ ┃             ║                                                                                              ║━━━━━┛  ┃│                                    │
+│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
 │                              │ ┃                                      ╰─◎ watch the… ● <1 m                                                          ┃│                                    │
 │                              │ ┃                                      ╰─▷ cargo tes… ● <1 m                                                          ┃│                                    │
 │                              │ ┃                                      ╰─▫ gate.sh    ● <1 m                                                          ┃│                                    │

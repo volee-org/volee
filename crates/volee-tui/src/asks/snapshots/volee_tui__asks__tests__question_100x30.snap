@@ -10,19 +10,19 @@ expression: shown
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-         │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-   ┏━ web-checkout asks · the terminal asks in 10:00 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-   ┃  shop-web · feat/checkout · worker · of checkout                                           ┃
-   ┃                                                                                            ┃
-   ┃  Which color?                                                                              ┃
-   ┃                                                                                            ┃
-   ┃  ▸ 1 blue                                                                                  ┃
-   ┃    2 red                                                                                   ┃
-   ┃    3 Other answer…                                                                         ┃
-   ┃                                                                                            ┃
-   ┃  ↵ send   1-9 go to a line   t answer in its terminal   esc later                          ┃
-   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-         │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
+   ╔═ web-checkout asks · the terminal asks in 10:00 ═══════════════════════════════════════════╗
+   ║                                                                                            ║
+   ║  shop-web · feat/checkout · worker · of checkout                                           ║
+   ║                                                                                            ║
+   ║  Which color?                                                                              ║
+   ║                                                                                            ║
+   ║  ▸ 1 blue                                                                                  ║
+   ║    2 red                                                                                   ║
+   ║    3 Other answer…                                                                         ║
+   ║                                                                                            ║
+   ║  ↵ send   1-9 go to a line   t answer in its terminal   esc later                          ║
+   ║                                                                                            ║
+   ╚════════════════════════════════════════════════════════════════════════════════════════════╝
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
          │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│

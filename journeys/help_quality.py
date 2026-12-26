@@ -69,9 +69,9 @@ def key_rows_without_description(screen):
     """The rows of a keys window that name keys and say nothing about them."""
     missing = []
     for line in screen.splitlines():
-        if "┃" not in line:
+        if "║" not in line:
             continue
-        inner = line.split("┃")[-2] if line.count("┃") >= 2 else ""
+        inner = line.split("║")[-2] if line.count("║") >= 2 else ""
         if not inner.startswith("    ") or not inner.strip():
             continue
         parts = re.split(r"\s{2,}", inner.strip())
@@ -91,7 +91,7 @@ def frame_whole(screen, rows, cols):
     if len(shown) < 3 or not re.search(r"\bq\b", shown[-1]):
         problems.append("no status line: " + (shown[-1] if shown else ""))
     # Corners only: the tree draws its branches with `╰`.
-    for left, bottom in (("╮", "╯"), ("┓", "┛")):
+    for left, bottom in (("╮", "╯"), ("┓", "┛"), ("╗", "╝")):
         if screen.count(left) != screen.count(bottom):
             problems.append("{} {} vs {} {}".format(screen.count(left), left, screen.count(bottom), bottom))
     if any(len(line) > cols for line in lines):
@@ -136,7 +136,7 @@ def run(j):
         j.check("view {} ({}) is drawn".format(key, name), ui.sees(title), ui.screen()[-300:])
         seen.append(ui.screen())
         ui.keys("?")
-        shown = ui.sees("keys", "EVERYWHERE", "esc closes")
+        shown = ui.sees("keys", "EVERYWHERE", "esc close")
         text = ui.screen()
         seen.append(text)
         rows = key_rows_without_description(text)
@@ -175,7 +175,7 @@ def run(j):
     small.keys("?")
     text = small.screen()
     j.check("the keys window at 80x24 says that there is more, and how to close it",
-            "more keys" in text and "esc closes" in text, "\n".join(text.splitlines()[-8:]))
+            "more keys" in text and "esc close" in text, "\n".join(text.splitlines()[-8:]))
     seen.append(text)
     small.keys(*(["j"] * 30))
     text = small.screen()

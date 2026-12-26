@@ -1,6 +1,5 @@
 ---
 source: crates/volee-tui/src/act/tests.rs
-assertion_line: 612
 expression: screen(&mut app)
 ---
   VOLEE    1 Tree   2 All   3 Messages   4 Journal  [5 Worktrees]
@@ -14,14 +13,14 @@ expression: screen(&mut app)
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
 │   ◆ checkout         ◉ │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-│ ▾ ON THEIR OWN ─────── │ ┃                                                                       ┃
-│  ┏━ remove this worktree? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  /w/shop-done                                                                              ┃  ┃
-│  ┃  Its work landed. The branch done is kept; the daemon checks again first.                  ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  y remove   esc cancel                                                                     ┃  ┃
-│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-│                        │ ┃  c remove   p prepare   C remove the one that can go                  ┃
+│ ▾╔═ remove this worktree? ════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│  ║  /w/shop-done                                                                              ║  ┃
+│  ║  Its work landed. The branch done is kept; the daemon checks again first.                  ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  y remove   esc cancel                                                                     ║  ┃
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

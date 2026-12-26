@@ -13,14 +13,14 @@ expression: screen(&mut app)
 ┃   ◆ auth-refactor    ● ┃ │ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  │
 ┃   ◆ checkout         ◉ ┃ │      │  ├─ ◇ Explore: cart totals                           ● 2 min   │
 ┃                        ┃ │      │  ├─ ◎ monitor: watch the build                       ● 4 min   │
-┃ ▾ ON THEIR OWN ─────── ┃ │      │  ├─ ▷ bash: cargo test --workspace                   ● 5 min   │
-┃  ┏━ projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-┃  ┃  ▸ trial              ignored · a trial   /w/trial                                         ┃  │
-┃  ┃    shop               2 session(s)   /w/shop                                               ┃  │
-┃  ┃                                                                                            ┃  │
-┃  ┃  z take back   esc close                                                                   ┃  │
-┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-┃                        ┃ │                                                                       │
+┃ ▾╔═ projects ═════════════════════════════════════════════════════════════════════════════════╗  │
+┃  ║                                                                                            ║  │
+┃  ║  ▸ trial              ignored · a trial   /w/trial                                         ║  │
+┃  ║    shop               2 session(s)   /w/shop                                               ║  │
+┃  ║                                                                                            ║  │
+┃  ║  z take back   esc close                                                                   ║  │
+┃  ║                                                                                            ║  │
+┃  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
 ┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰─ + zoom · - overview ───────────────────────────── 4 hidden · . show ─╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

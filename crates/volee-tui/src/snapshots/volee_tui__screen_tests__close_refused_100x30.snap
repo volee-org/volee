@@ -13,14 +13,14 @@ expression: "screen(&mut app, 100, 30)"
 │   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ● working       38%  ┃
 │   ◆ checkout         ○ │ ┃ ▸    ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │   ▸ closed (2)         │ ┃      ╰─ ● web-checkout               worker      ◌ ended         22%  ┃
-│    ┏━ close mission checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓    ┃
-│ ▾ O┃                                                                                        ┃    ┃
-│   ●┃  Not closed, nothing changed:                                                          ┃    ┃
-│   ○┃  api-orders is working.                                                                ┃    ┃
-│    ┃                                                                                        ┃    ┃
-│    ┃  esc close                                                                             ┃    ┃
-│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    ┃
-│                        │ ┃                                                                       ┃
+│    ╔═ close mission checkout ═══════════════════════════════════════════════════════════════╗    ┃
+│ ▾ O║                                                                                        ║    ┃
+│   ●║  Not closed, nothing changed:                                                          ║    ┃
+│   ○║  api-orders is working.                                                                ║    ┃
+│    ║                                                                                        ║    ┃
+│    ║  esc close                                                                             ║    ┃
+│    ║                                                                                        ║    ┃
+│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
 ╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │

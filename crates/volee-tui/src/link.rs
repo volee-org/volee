@@ -309,12 +309,17 @@ fn notice_lines(form: &LinkForm, width: usize) -> Vec<(String, ratatui::style::S
 pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
     let rows = u16::try_from(form.choices.len()).unwrap_or(u16::MAX);
     let notice = notice_lines(form, 88);
-    let height = rows + 13 + u16::try_from(notice.len()).unwrap_or(0);
-    let inside = windows::window(buffer, area, 92, height, &format!("link · {}", form.name));
+    let rows = rows + 11 + u16::try_from(notice.len()).unwrap_or(0);
+    let inside = windows::window(buffer, area, 92, rows, &format!("link · {}", form.name));
     let width = inside.width.saturating_sub(4);
+    let tight = inside.height < rows;
     let mut y = inside.y;
     let mut line = |buffer: &mut Buffer, text: &str, style: ratatui::style::Style| {
-        if y < inside.bottom() {
+        // On a small screen the empty lines go first; the keys never do.
+        if tight && text.is_empty() {
+            return;
+        }
+        if y + 1 < inside.bottom() {
             put(buffer, inside.x + 2, y, width, text, style);
         }
         y += 1;
@@ -376,11 +381,8 @@ pub(crate) fn draw(form: &LinkForm, buffer: &mut Buffer, area: Rect) {
     } else {
         ""
     };
-    line(
-        buffer,
-        &format!("1-9 or ↑↓ choose   ↵ link{tell}   esc cancel"),
-        fg(theme::DIM),
-    );
+    let keys = format!("1-9 or ↑↓ choose   ↵ link{tell}   esc cancel");
+    windows::foot(buffer, inside, &keys);
 }
 
 #[cfg(test)]

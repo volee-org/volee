@@ -12,12 +12,12 @@ use ratatui::style::{Color, Style};
 use serde_json::Value;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use volee_proto::between::Delivery;
-use volee_proto::ui::{DecisionCard, DecisionKind};
+use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
-use crate::draw::windows::{window, wrap};
+use crate::draw::windows::{self, Title, window, wrap};
 use crate::draw::{Frame, age, boxed, changes, fit, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
@@ -130,20 +130,26 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
     }
 }
 
-/// A window of `lines` with `footer` always in sight under them. Returns
-/// whether the last line is on screen.
-pub(crate) fn framed(
+/// A window of `lines` with `footer` always in sight under them: its keys, and
+/// before them what is said of them. Returns whether the last line is on
+/// screen.
+pub(crate) fn framed<'a>(
     buffer: &mut Buffer,
     area: Rect,
-    title: &str,
+    title: impl Into<Title<'a>>,
     lines: &[Line],
-    footer: &[Line],
+    footer: &[&str],
     from: usize,
 ) -> (bool, usize) {
     let width = area.width.saturating_sub(6).min(96);
-    let height = u16::try_from(lines.len() + footer.len() + 3).unwrap_or(u16::MAX);
+    let sentences = footer.iter().take_while(|words| words.ends_with('.'));
+    let sentences = sentences.count();
+    // An empty line under the sentences, the first to go.
+    let least = lines.len() + footer.len() + 1;
+    let gap = usize::from(sentences > 0 && least + 5 <= usize::from(area.height));
+    let height = u16::try_from(least + gap).unwrap_or(u16::MAX);
     let inside = window(buffer, area, width, height, title);
-    let footer_rows = u16::try_from(footer.len()).unwrap_or(0);
+    let footer_rows = u16::try_from(footer.len() + gap).unwrap_or(0);
     let rows = inside.height.saturating_sub(footer_rows + 1);
     let max = lines.len().saturating_sub(usize::from(rows));
     let from = from.min(max);
@@ -159,13 +165,18 @@ pub(crate) fn framed(
             bold(theme::YELLOW),
         );
     }
-    let under = Rect::new(
-        inside.x,
-        inside.bottom().saturating_sub(footer_rows),
-        inside.width,
-        footer_rows.min(inside.height),
-    );
-    write_from(buffer, under, footer, 0, footer_rows);
+    let under = inside.bottom().saturating_sub(footer_rows).max(inside.y);
+    let wide = inside.width.saturating_sub(4);
+    let (said, keys) = footer.split_at(sentences);
+    let empty = std::iter::repeat_n(&"", gap);
+    let shown = said.iter().chain(empty).chain(keys);
+    for (index, (words, y)) in shown.zip(under..inside.bottom()).enumerate() {
+        if index < sentences {
+            put(buffer, inside.x + 2, y, wide, words, fg(theme::DIM));
+        } else {
+            windows::keys(buffer, inside.x + 2, y, wide, words);
+        }
+    }
     (from >= max && rows > 0, from)
 }
 
@@ -215,12 +226,9 @@ fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCar
     ]);
     others.push("esc later");
     let footer = [
-        (answers.join("   "), fg(theme::LAVENDER)),
-        (others.join("   "), fg(theme::LAVENDER)),
-        (
-            "The terminal shows its own dialog too: the first answer wins.".to_owned(),
-            fg(theme::DIM),
-        ),
+        "The terminal shows its own dialog too: the first answer wins.",
+        &answers.join("   "),
+        &others.join("   "),
     ];
     let what = if card.tool_name == "Bash" {
         "wants to run a command".to_owned()
@@ -321,7 +329,7 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
         (None, false, true) => "↵ send   1-9 go to a line   t answer in its terminal   esc later",
         (None, false, false) => "↵ send   1-9 go to a line   esc later",
     };
-    let footer = [(keys.to_owned(), fg(theme::LAVENDER))];
+    let footer = [keys];
     let title = if card.expires_at > 0 {
         format!(
             "{name} asks · the terminal asks in {}",
@@ -369,8 +377,14 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
     small(buffer, area, title, &lines, "y set aside   esc cancel");
 }
 
-fn small(buffer: &mut Buffer, area: Rect, title: &str, lines: &[Line], footer: &str) {
-    let footer = [(footer.to_owned(), fg(theme::LAVENDER))];
+fn small<'a>(
+    buffer: &mut Buffer,
+    area: Rect,
+    title: impl Into<Title<'a>>,
+    lines: &[Line],
+    footer: &str,
+) {
+    let footer = [footer];
     // The end of a long text is what is being typed.
     let rows = usize::from(area.height.saturating_sub(2)).saturating_sub(footer.len() + 3);
     let from = lines.len().saturating_sub(rows);
@@ -447,10 +461,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     fg(theme::DIM),
                 ));
             }
-            let footer = [
-                (String::new(), fg(theme::TEXT)),
-                ("↑↓ scroll   esc back".to_owned(), fg(theme::LAVENDER)),
-            ];
+            let footer = ["↑↓ scroll   esc back"];
             let title = format!(
                 "{} → {}",
                 honest(&message.from.name),
@@ -700,6 +711,20 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+/// What ends unfinished when `agent` is ended.
+fn lost_with(app: &App, agent: &UiAgent) -> Option<&'static str> {
+    let running = agent.drones.iter().any(|d| d.ended_at.is_none());
+    match app.own_status(agent) {
+        Status::Working => Some("It is working: its turn stops here."),
+        Status::Permission | Status::Question | Status::Waiting => {
+            Some("It waits for you: what it asks is dropped.")
+        }
+        _ if agent.runs_a_subagent() => Some("A subagent of it is working: it stops too."),
+        _ if running => Some("What it launched and still runs may stop with it."),
+        _ => None,
+    }
+}
+
 fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Target) {
     let Some(agent) = app.agent(session) else {
         return;
@@ -716,16 +741,7 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
         }
     };
     wrapped(&mut lines, &how, width, fg(theme::TEXT));
-    let running = agent.drones.iter().any(|d| d.ended_at.is_none());
-    let lost = match app.own_status(agent) {
-        Status::Working => Some("It is working: its turn stops here."),
-        Status::Permission | Status::Question | Status::Waiting => {
-            Some("It waits for you: what it asks is dropped.")
-        }
-        _ if agent.runs_a_subagent() => Some("A subagent of it is working: it stops too."),
-        _ if running => Some("What it launched and still runs may stop with it."),
-        _ => None,
-    };
+    let lost = lost_with(app, agent);
     if let Some(lost) = lost {
         wrapped(&mut lines, lost, width, fg(theme::YELLOW));
     }
@@ -748,7 +764,7 @@ fn end(app: &App, buffer: &mut Buffer, area: Rect, session: &str, target: &Targe
     small(
         buffer,
         area,
-        &format!("end {}?", App::name(agent)),
+        Title::asks(&format!("end {}?", App::name(agent)), lost.is_some()),
         &lines,
         "y end   esc cancel",
     );
@@ -802,7 +818,7 @@ fn undecided(plan: &crate::close::Plan, mission: &str, width: usize, room: usize
 }
 
 fn close_mission(
-    _app: &App,
+    app: &App,
     buffer: &mut Buffer,
     area: Rect,
     name: &str,
@@ -841,8 +857,26 @@ fn close_mission(
         };
         wrapped(&mut lines, &line, width, style);
     }
-    // What follows, and the frame with its footer.
-    let taken = lines.len() + if plan.resumed { 6 } else { 12 };
+    let mut after = Vec::new();
+    if !plan.resumed {
+        blank(&mut after);
+        wrapped(
+            &mut after,
+            "The mission is marked closed, with today's date and this line:",
+            width,
+            fg(theme::TEXT),
+        );
+        typed_box(&mut after, typed, width);
+        wrapped(
+            &mut after,
+            "No other branch is deleted. A worker that stays is listed under this mission.",
+            width,
+            fg(theme::DIM),
+        );
+    }
+    // What follows, the keys and the line above them, the frame, and a line of
+    // the screen on each side.
+    let taken = lines.len() + after.len() + 6;
     let room = usize::from(area.height).saturating_sub(taken);
     lines.extend(undecided(plan, name, width, room));
     let keys = match plan.undecided().len() {
@@ -868,24 +902,18 @@ fn close_mission(
         );
         return;
     }
-    blank(&mut lines);
-    wrapped(
-        &mut lines,
-        "The mission is marked closed, with today's date and this line:",
-        width,
-        fg(theme::TEXT),
-    );
-    typed_box(&mut lines, typed, width);
-    wrapped(
-        &mut lines,
-        "No other branch is deleted. A worker that stays is listed under this mission.",
-        width,
-        fg(theme::DIM),
-    );
+    // What an agent was doing, or files the person gave up.
+    let loss = plan.tidy.iter().any(|tidy| tidy.consented)
+        || plan
+            .stop
+            .iter()
+            .filter_map(|stop| app.agent(&stop.session))
+            .any(|agent| lost_with(app, agent).is_some());
+    lines.extend(after);
     small(
         buffer,
         area,
-        &format!("close mission {name}?"),
+        Title::asks(&format!("close mission {name}?"), loss),
         &lines,
         &format!("{keys}↵ close   ^u clear   esc cancel"),
     );
@@ -1489,7 +1517,7 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
             (true, "close") => "agent",
             // A question the lead answered for the person (ADR 0031), and
             // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy") => "lead",
+            (true, "answer" | "tidy" | "aside") => "lead",
             (true, "merge") if entry.message.contains("by agent ") => "lead",
             (true, _) => "auto",
             (false, _) => "you",

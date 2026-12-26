@@ -151,7 +151,7 @@ def run(j):
     j.check("it lists the built-in themes",
             all(name in screen for name in ("Follow the terminal", "Classic", "Catppuccin Latte",
                                             "Nord", "Dracula")))
-    rex = [line.strip(" ┃▸") for line in screen.splitlines() if "Rex: " in line]
+    rex = [line.strip(" ║▸") for line in screen.splitlines() if "Rex: " in line]
     j.check("and the three themes of the installed Rex app", len(rex) == 3 and
             any("follow the terminal" in line for line in rex), rex)
     reasons = ("Rex not found", "theme file unreadable", "none chosen in Rex")
@@ -231,7 +231,7 @@ def run(j):
 def rex_name(entries, which):
     """The name of the Rex theme chosen for dark or light, from the list on screen: the
     list is read from the app, and volee draws `Rex: <name>` for each."""
-    named = [line.split("Rex: ", 1)[1].strip(" ✓┃") for line in entries
+    named = [line.split("Rex: ", 1)[1].strip(" ✓║") for line in entries
              if "follow the terminal" not in line]
     return named[0] if which == "dark" else named[-1]
 

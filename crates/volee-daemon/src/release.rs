@@ -58,8 +58,8 @@ pub(crate) fn may(
     let session = match caller {
         Caller::Person => return Ok(()),
         Caller::Agent(session) => session,
-        Caller::Unknown => {
-            return Err("refused: volee cannot tell who asks".to_owned());
+        Caller::Unknown(doubt) => {
+            return Err(format!("refused: volee cannot tell who asks: {doubt}"));
         }
     };
     let asks = snapshot.agents.iter().find(|a| a.session_id == *session);

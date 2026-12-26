@@ -12,15 +12,15 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
 │   ▾ closed (1)         │ ┃                                                                       ┃
-│     2026-12-23 checko… │ ┃                                                                       ┃
-│  ┏━ tidy what checkout left? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│▸ ┃  Would remove the worktree of: web-checkout.                                               ┃  ┃
-│  ┃  Keeps the branch feat/checkout: volee has no record that it created it.                   ┃  ┃
-│ ▾┃  Would delete the local branch worktree-web-checkout: merged into main.                    ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  ↵ tidy   esc cancel                                                                       ┃  ┃
-│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-│   ○ try-ratatui      ○ │ ┃                                                                       ┃
+│  ╔═ tidy what checkout left? ═════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│▸ ║  Would remove the worktree of: web-checkout.                                               ║  ┃
+│  ║  Keeps the branch feat/checkout: volee has no record that it created it.                   ║  ┃
+│ ▾║  Would delete the local branch worktree-web-checkout: merged into main.                    ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  ↵ tidy   esc cancel                                                                       ║  ┃
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
 ╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
 ╭─ ▸ worker · web-checkout · ended ──────────────────────────────────────────────────────── 3 min ─╮
 │ Its process ended.                                                                               │

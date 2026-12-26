@@ -1,6 +1,7 @@
 //! `worktrees.set_aside`: the person puts away work nothing proves (ADR 0058).
 //! Its worktree goes, its branch always stays, and the Journal says how to
-//! take it up again. Never forced, never for an agent.
+//! take it up again. Never forced. A lead does it when the person asks it to
+//! (ADR 0036), for what is under it or under nobody.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -22,6 +23,32 @@ fn no(why: impl std::fmt::Display) -> Aside {
     }
 }
 
+const SETS_ASIDE: &str = "sets work aside, and a lead only what is under it or under nobody";
+
+/// The agents that worked in this worktree, and who launched one that is no
+/// longer listed. One whose place is only guessed counts too: here it can only
+/// keep the work.
+async fn workers_of(
+    shared: &Arc<Shared>,
+    agents: &[UiAgent],
+    repo: &Path,
+    path: &Path,
+) -> Result<Vec<(String, Option<String>)>, DaemonError> {
+    let there = |agent: &&UiAgent| {
+        acts::inside_dir(agent.folder(), path) || acts::inside_dir(&agent.cwd, path)
+    };
+    let mut workers: Vec<_> = agents
+        .iter()
+        .filter(there)
+        .map(|agent| (agent.session_id.clone(), None))
+        .collect();
+    let facts = acts::facts(shared).await?;
+    if let Some(made) = acts::made_for(&facts, repo, path) {
+        workers.push((made.session.clone(), made.asked_by.clone()));
+    }
+    Ok(workers)
+}
+
 /// Without a tip, says what would be set aside; with the one that was read,
 /// does it, judged again from git right before.
 #[allow(clippy::too_many_lines)] // One story, told in order.
@@ -31,11 +58,20 @@ pub(crate) async fn set_aside(
     params: SetAside,
 ) -> Result<Aside, DaemonError> {
     let (caller, snapshot) = acts::caller_of(shared, peer, params.by.clone()).await;
-    if let Err(why) = crate::delegation::may_set_aside(&caller) {
-        return Ok(Aside {
-            message: why,
-            ..Aside::default()
-        });
+    let refused = |message: String| Aside {
+        message,
+        ..Aside::default()
+    };
+    let lead = match crate::delegation::acting_lead(&snapshot, &caller, SETS_ASIDE) {
+        Ok(lead) => lead,
+        Err(why) => return Ok(refused(why)),
+    };
+    if lead.is_some() && params.taken_by.is_some() {
+        return Ok(refused(
+            "refused: who went on with a work is said by the person, or by the coordinator of its \
+             mission"
+                .to_owned(),
+        ));
     }
     let git = crate::support::git(shared)?;
     let path = params.path.clone();
@@ -43,6 +79,13 @@ pub(crate) async fn set_aside(
     let Some((repo, path)) = found else {
         return Ok(no("this folder is in no worktree any more"));
     };
+    if let Some(lead) = lead {
+        let workers = workers_of(shared, &snapshot.agents, &repo, &path).await?;
+        if let Err(why) = crate::delegation::may_set_aside(&snapshot, lead, &workers) {
+            return Ok(refused(why));
+        }
+    }
+    let by = lead.map(volee_proto::mission::display_name);
     let said = match taker(params.taken_by.as_deref()) {
         Ok(said) => said,
         Err(why) => return Ok(no(why)),
@@ -110,8 +153,11 @@ pub(crate) async fn set_aside(
         aside.ok = true;
         let taken = aside.taken_over.as_ref();
         let taken = taken.map_or_else(String::new, |taken| format!(", {}", taken.words()));
+        let who = by
+            .as_ref()
+            .map_or_else(String::new, |name| format!("set aside by agent {name}: "));
         aside.message = format!(
-            "Set aside the work of {branch}{taken}: the worktree {} is removed, the branch stays at \
+            "{who}Set aside the work of {branch}{taken}: the worktree {} is removed, the branch stays at \
              {tip}. To take it up again: {}",
             row.path.display(),
             aside.back
@@ -123,7 +169,7 @@ pub(crate) async fn set_aside(
             tip: &tip,
             kind: "aside",
             ok: true,
-            automatic: false,
+            automatic: by.is_some(),
             message: &aside.message,
         });
         aside

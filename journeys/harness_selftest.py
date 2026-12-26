@@ -425,6 +425,12 @@ def main():
     check("a full run names each journey of Rex it leaves out", "live-view-rex" in rex and all(
         R.needs_rex(name) for name in rex) and not any(R.needs_rex(name) for name in names), rex)
     check("the person's choice runs them all", R.chosen(None, False, True) == (R.JOURNEYS, []))
+    lines, status = J.verdict("x", [("cleaned", True)] * 7, 10, SystemExit("no sandbox repository at /y"))
+    check("a journey that could not run says so, counts nothing and fails", status == 1
+          and "NOT RUN" in lines[0] and "/y" in lines[0] and "passed" not in " ".join(lines), lines)
+    check("one that ran passes only with every check", J.verdict("x", [("a", True)], 1)[1] == 0
+          and J.verdict("x", [("a", True), ("b", False)], 1) == (["x: 1/2 checks passed in 1 s", "failed: b"], 1)
+          and J.verdict("x", [], 1)[1] == 1)
     guard = J.Guard()
     guard.done.set()
     check("the guard reads the daemons of the person's account without error", isinstance(guard.daemons_of_real_account(), set))

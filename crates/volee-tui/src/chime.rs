@@ -9,10 +9,10 @@ use volee_config::Sound;
 use volee_sound::{Kind, Settings};
 
 use crate::app::{App, Effect, Overlay};
-use crate::draw::{Frame, boxed, put, windows::wrap};
+use crate::draw::{put, windows, windows::wrap};
 use crate::theme::{self, bold, fg};
 
-const WIDTH: u16 = 62;
+const WIDTH: u16 = 64;
 
 /// What the interface knows of the sound, filled when it starts.
 #[derive(Clone, Debug, Default)]
@@ -184,30 +184,16 @@ impl App {
 pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) {
     let settings = window.settings(&app.sound.config);
     let width = WIDTH.min(area.width);
-    let inner = usize::from(width.saturating_sub(4));
+    let inner = usize::from(width.saturating_sub(6));
     let mut foot = vec!["The daemon plays it, whether or not this window is open.".to_owned()];
     foot = foot
         .into_iter()
         .flat_map(|line| wrap(&line, inner))
         .collect();
-    foot.push("↑↓ line   ←→ change   ␣ on/off   p hear it".to_owned());
-    foot.push("↵ keep   esc back".to_owned());
-    let height = u16::try_from(ROWS.len() + foot.len() + 4)
-        .unwrap_or(u16::MAX)
-        .min(area.height);
-    let at = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
-    );
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)].reset();
-        }
-    }
-    let inside = boxed(buffer, at, "sound", Frame::Focused);
-    for (y, (index, row)) in (inside.y + 1..).zip(ROWS.iter().enumerate()) {
+    // A blank line under the list and one above the two lines of keys.
+    let rows = u16::try_from(ROWS.len() + foot.len() + 4).unwrap_or(u16::MAX);
+    let inside = windows::window(buffer, area, width, rows, "sound");
+    for (y, (index, row)) in (inside.y..).zip(ROWS.iter().enumerate()) {
         let here = index == window.at;
         let (label, value, lock) = match *row {
             Row::Enabled => (
@@ -232,14 +218,14 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             }
         };
         if here {
-            put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
+            put(buffer, inside.x + 2, y, 1, "▸", bold(theme::LAVENDER));
         }
         let style = if here {
             bold(theme::LAVENDER)
         } else {
             fg(theme::TEXT)
         };
-        put(buffer, inside.x + 3, y, 12, &label, style);
+        put(buffer, inside.x + 4, y, 12, &label, style);
         let shown = if lock {
             format!("{value}  (config.lua)")
         } else {
@@ -247,24 +233,30 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         };
         put(
             buffer,
-            inside.x + 15,
+            inside.x + 16,
             y,
-            inside.width.saturating_sub(16),
+            inside.width.saturating_sub(18),
             &shown,
             style,
         );
     }
-    let below = inside.y + 2 + u16::try_from(ROWS.len()).unwrap_or(0);
+    let below = inside.y + 1 + u16::try_from(ROWS.len()).unwrap_or(0);
     for (y, line) in (below..inside.bottom()).zip(&foot) {
         put(
             buffer,
-            inside.x + 1,
+            inside.x + 2,
             y,
-            inside.width.saturating_sub(2),
+            inside.width.saturating_sub(4),
             line,
             fg(theme::DIM),
         );
     }
+    let width = inside.width.saturating_sub(4);
+    let change = "↑↓ line   ←→ change   ␣ on/off   p hear it";
+    if inside.height > 1 {
+        windows::keys(buffer, inside.x + 2, inside.bottom() - 2, width, change);
+    }
+    windows::foot(buffer, inside, "↵ keep   esc back");
 }
 
 fn on(value: bool) -> &'static str {

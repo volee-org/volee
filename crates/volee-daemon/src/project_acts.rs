@@ -68,11 +68,21 @@ fn name_of(path: &Path) -> String {
     )
 }
 
+/// What an ignored project does is hidden from the person: they say so.
+async fn person_only(shared: &Arc<Shared>, peer: Option<u32>) -> Result<(), String> {
+    let caller = crate::acts::caller_of(shared, peer, None).await.0;
+    crate::delegation::person_only(&caller, "says which projects volee ignores")
+}
+
 /// `projects.ignore`.
 pub(crate) async fn ignore_project(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: volee_proto::act::IgnoreProject,
 ) -> Result<Acted, DaemonError> {
+    if let Err(why) = person_only(shared, peer).await {
+        return Ok(acted(false, why));
+    }
     let agents = agents_of(shared)?;
     let reason = params.reason;
     let ignored = Arc::clone(agents.ignored());
@@ -94,10 +104,14 @@ pub(crate) async fn ignore_project(
 }
 
 /// `projects.restore`.
-pub(crate) fn restore_project(
+pub(crate) async fn restore_project(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: &volee_proto::act::ProjectRef,
 ) -> Result<Acted, DaemonError> {
+    if let Err(why) = person_only(shared, peer).await {
+        return Ok(acted(false, why));
+    }
     let agents = agents_of(shared)?;
     match agents.ignored().restore(&params.path) {
         Ok(true) => {

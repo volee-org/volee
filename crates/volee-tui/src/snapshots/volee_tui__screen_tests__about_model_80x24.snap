@@ -3,26 +3,26 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: by_model
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TR┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓re ━┓
-┃    ┃                                                                    ┃    ┃
-┃   ├┃  about      Rebuilds the checkout page                             ┃8%  ┃
-┃   ╰┃  role       worker                                                 ┃8%  ┃
-┃    ┃  state      ● working 3 min                                        ┃8%  ┃
-┃    ┃  mission    checkout                                               ┃n   ┃
-┃    ┃  repo       shop-web                                               ┃n   ┃
-┃    ┃  branch     feat/checkout                                          ┃n   ┃
-┃    ┃  base       main                                                   ┃in  ┃
-┃    ┃  changes    +96 −4 ↑1                                              ┃n   ┃
-┃    ┃  model      Opus 5.5                                               ┃8%  ┃
-┃ ▸  ┃  ctx        22%                                                    ┃2%  ┃
-┗━ + ┃  directory  /work/shop-web                                         ┃ow ━┛
-╭─ ▸ ┃  process    48000                                                  ┃in ─╮
-│ Edi┃  session    web-checkout                                           ┃    │
-│    ┃                                                                    ┃    │
-│    ┃  Edit: src/cart/CartPage.tsx                                       ┃    │
-│ sho┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
+ ◉ 1 ╔═ web-checkout ═════════════════════════════════════════════════════╗ads 1
+─────║                                                                    ║─────
+┏━ TR║  about      Rebuilds the checkout page                             ║re ━┓
+┃    ║  role       worker                                                 ║    ┃
+┃   ├║  state      ● working 3 min                                        ║8%  ┃
+┃   ╰║  mission    checkout                                               ║8%  ┃
+┃    ║  repo       shop-web                                               ║8%  ┃
+┃    ║  branch     feat/checkout                                          ║n   ┃
+┃    ║  base       main                                                   ║n   ┃
+┃    ║  changes    +96 −4 ↑1                                              ║n   ┃
+┃    ║  model      Opus 5.5                                               ║in  ┃
+┃    ║  ctx        22%                                                    ║n   ┃
+┃    ║  directory  /work/shop-web                                         ║8%  ┃
+┃ ▸  ║  process    48000                                                  ║2%  ┃
+┗━ + ║  session    web-checkout                                           ║ow ━┛
+╭─ ▸ ║                                                                    ║in ─╮
+│ Edi║  Edit: src/cart/CartPage.tsx                                       ║    │
+│    ║                                                                    ║    │
+│    ║  esc close                                                         ║    │
+│ sho║                                                                    ║    │
+│ ↵ V╚════════════════════════════════════════════════════════════════════╝    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                esc close

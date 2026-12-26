@@ -6,28 +6,49 @@ use ratatui::layout::Rect;
 
 use super::flock;
 use crate::app::App;
-use crate::birds::{Flock, Member};
+use crate::birds::{Flock, Member, Mission};
 use crate::draw::{color, put};
 use crate::theme::{self, badge, bold, fg};
 
 enum Row<'a> {
-    Head(&'a str),
+    Head(&'a str, u16),
     Bird(&'a Member, u16),
 }
 
+/// The levels of the tree: a lead, its coordinators, their workers.
 fn rows(flock: &Flock) -> Vec<Row<'_>> {
-    let mut rows: Vec<Row<'_>> = flock.leads.iter().map(|m| Row::Bird(m, 0)).collect();
-    for mission in &flock.missions {
-        match (&mission.coordinator, mission.name.as_str()) {
-            (Some(chief), _) => rows.push(Row::Bird(chief, 0)),
-            (None, "") => rows.push(Row::Head("outside a mission")),
-            (None, name) => rows.push(Row::Head(name)),
-        }
-        for worker in &mission.workers {
-            rows.push(Row::Bird(&worker.member, 2));
+    let mut rows: Vec<Row<'_>> = Vec::new();
+    for lead in &flock.leads {
+        rows.push(Row::Bird(lead, 0));
+        for mission in flock
+            .missions
+            .iter()
+            .filter(|m| under(flock, m) == Some(&lead.id))
+        {
+            missions(&mut rows, mission, 2);
         }
     }
+    for mission in flock.missions.iter().filter(|m| under(flock, m).is_none()) {
+        missions(&mut rows, mission, 0);
+    }
     rows
+}
+
+/// The lead of a mission, when it has a row.
+fn under<'a>(flock: &Flock, mission: &'a Mission) -> Option<&'a String> {
+    let lead = mission.lead.as_ref();
+    lead.filter(|id| flock.leads.iter().any(|l| l.id == **id))
+}
+
+fn missions<'a>(rows: &mut Vec<Row<'a>>, mission: &'a Mission, level: u16) {
+    rows.push(match (&mission.coordinator, mission.name.as_str()) {
+        (Some(chief), _) => Row::Bird(chief, level),
+        (None, "") => Row::Head("outside a mission", level),
+        (None, name) => Row::Head(name, level),
+    });
+    for worker in &mission.workers {
+        rows.push(Row::Bird(&worker.member, level + 2));
+    }
 }
 
 fn flock_of(app: &mut App) -> Flock {
@@ -44,7 +65,7 @@ pub(super) fn ids(app: &mut App) -> Vec<String> {
         .iter()
         .filter_map(|row| match row {
             Row::Bird(member, _) => Some(member.id.clone()),
-            Row::Head(_) => None,
+            Row::Head(..) => None,
         })
         .collect()
 }
@@ -73,12 +94,12 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
     let mut hits = Vec::new();
     for (row, y) in rows.iter().skip(from).take(room).zip(area.y..) {
         match row {
-            Row::Head(name) => {
+            Row::Head(name, level) => {
                 put(
                     buffer,
-                    area.x + 2,
+                    area.x + 2 + level,
                     y,
-                    area.width - 2,
+                    area.width - 2 - level,
                     name,
                     bold(theme::MAUVE),
                 );
@@ -123,6 +144,17 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         let end = put(buffer, x, y, left(x), &mark, badge(theme::RED));
         app.watch.at = Some(Rect::new(x, y, end - x, 1));
         x = end + 1;
+    }
+    let missing = app.grounded();
+    if missing > 0 {
+        x = put(
+            buffer,
+            x,
+            y,
+            left(x),
+            &format!("+{missing} in All"),
+            fg(theme::PEACH),
+        ) + 2;
     }
     let said = app.birds_said(area.width >= 100);
     put(buffer, x, y, left(x), &said, fg(theme::TEXT));

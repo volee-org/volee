@@ -26,6 +26,7 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
 volee-core.workspace = true
 volee-daemon.workspace = true
+volee-mux.workspace = true
 
 [lints]
 workspace = true

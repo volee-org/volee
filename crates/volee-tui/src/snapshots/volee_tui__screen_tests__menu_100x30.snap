@@ -18,17 +18,17 @@ expression: "screen(&mut app, width, height)"
 │   ○ try-ratatui      ○ │ ┃      │  ╰─ ◇ run tests: pytest orders                       ✓ 3 min   ┃
 │                        │ ┃      ├─ ● docs-api                   worker      ✓ finished      38%  ┃
 │                        │ ┃      ╰─ ● web-checkout               worker      ● working       22%  ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orders · permission╭─ ␣ leader · esc closes ────────────────────────────────────╮╮
-│ Bash  pytest tests/orders -q       │ a agents…        lead, worker, mission, link, end          ││
-│       Run the order tests          │ g git…           changes, review, fix, merge               ││
-│ y allow once  n deny  r reason  t t│ o open           everything volee knows of it              ││
-│                                    │ u interface…     theme, sound, setup, demo                 ││
-│                                    │ k keys           every key of this screen (also ?)         ││
-│ shop-api · feat/orders · worker of │ n messages       your messages, questions first            ││
-│ ↵ View    w Write    d Diff    L Li│ q quit           the daemon keeps running                  ││
-╰────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
+│                        │ ┃       ╔═ ␣ leader ═══════════════════════════════════════════════════╗┃
+│                        │ ┃       ║                                                              ║┃
+│                        │ ┃       ║  a agents…        lead, worker, mission, link, end           ║┃
+╰─ ? keys ───────────────╯ ┗━ + zoo║  g git…           changes, review, fix, merge                ║┛
+╭─ ▸ worker · api-orders · permissi║  o open           everything volee knows of it               ║╮
+│ Bash  pytest tests/orders -q     ║  u interface…     theme, sound, setup, demo                  ║│
+│       Run the order tests        ║  k keys           every key of this screen (also ?)          ║│
+│ y allow once  n deny  r reason  t║  n messages       your messages, questions first             ║│
+│                                  ║  q quit           the daemon keeps running                   ║│
+│                                  ║                                                              ║│
+│ shop-api · feat/orders · worker o║  esc close                                                   ║│
+│ ↵ View    w Write    d Diff    L ║                                                              ║│
+╰──────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                             esc close   ⌫ back

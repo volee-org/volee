@@ -77,6 +77,25 @@ daemon does not have, so no other client could apply it.
   running session is refused, that of an ended one is free.
   Limit: an agent not listed yet, in its first seconds, can write any new record.
 
+### What git calls clean and is not (0.24.2)
+
+Every removal (closing, `volee tidy`, `volee release`, setting aside) looks for two more
+things right before it, whatever the person agreed to lose. The list does not: it may
+propose a worktree that is then kept, with the reason.
+
+- **A file git was told not to look at** (`git update-index --assume-unchanged` or
+  `--skip-worktree`) that is not as the index says. One that is absent, as in a sparse
+  checkout, loses nothing.
+- **A commit made there on no branch.** When a worktree leaves a detached `HEAD`, git writes
+  the whole commit id in the log of that `HEAD`, which goes with the worktree. One that no
+  branch, tag or remote branch has keeps the worktree, and the reason gives the command
+  that names it. What an amend or a rebase leaves behind is not written that way: on 36
+  worktrees 12 had such leftovers, and only 2 are kept, each for commits that nothing held.
+
+Not seen: a commit made on a detached `HEAD`, then amended or reset there before leaving;
+and a file of the person's (a `.env`) in an ignored folder that a build makes again, such as
+`build/`, which goes with that folder.
+
 ## Consequences
 
 Closing a finished mission is one step for the person, and for a lead they

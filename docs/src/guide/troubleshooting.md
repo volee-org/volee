@@ -109,6 +109,27 @@ tip (push and open one); the main checkout is not on the base branch or has
 uncommitted changes (for a repository without GitHub); a guessed base that is
 not the one you want ([set it](configuration.md#the-base-branch)).
 
+## volee refuses you as if you were an agent
+
+What only you do (write as yourself, merge, decide, set aside) is refused when
+volee cannot tell that it is you, and the message says why
+([ADR 0059](../adr/0059-in-doubt-it-is-not-the-person.md)):
+
+- *Typed with `!` in Claude Code*: the command is the agent's there. The message
+  gives it to you, to run in a terminal.
+- *From a program with no terminal* (a scheduled job, a launcher, an editor):
+  run it in a terminal.
+- *An agent it does not list*: a session just started or resumed. Wait a few
+  seconds, then try again.
+
+- *Its environment names an agent*: your terminal, or the multiplexer it is in, was
+  opened by an agent and kept its name. Waiting changes nothing: put `env -u
+  CLAUDE_CODE_SESSION_ID` before the command, as in `env -u CLAUDE_CODE_SESSION_ID
+  volee tell api "go on"`. The interface is not concerned.
+
+What you wrote is not lost: the interface gives it back, and `volee tell` prints
+a message it read from its standard input.
+
 ## A worktree cannot be removed
 
 Worktrees says why: an agent is in it, it has uncommitted changes, it is locked,

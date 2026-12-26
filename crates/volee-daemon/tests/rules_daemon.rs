@@ -111,6 +111,7 @@ async fn start(repo_rules: Option<&str>, personal_rules: Option<&str>) -> Runnin
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::new(cli) as Arc<dyn Git>),
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {

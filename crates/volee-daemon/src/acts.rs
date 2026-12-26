@@ -1,7 +1,7 @@
 //! The socket methods of `volee_proto::act`: what the terminal interface
 //! does. Each one calls the services the hook server shares.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -130,20 +130,12 @@ pub(crate) async fn caller_of(
         .get()
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
+    let read = shared.callers;
     let line = match peer {
-        Some(pid) => blocking(move || {
-            use volee_mux::process::{Processes as _, Ps, lineage};
-            // Empty when `ps` did not answer: once more, then nobody knows.
-            let read = || Some(Ps.parents()).filter(|parents| !parents.is_empty());
-            read()
-                .or_else(read)
-                .map(|parents| lineage(&parents, &[pid]))
-        })
-        .await
-        .unwrap_or_default(),
+        Some(pid) => blocking(move || read(pid)).await.unwrap_or_default(),
         None => None,
     };
-    let caller = delegation::caller(&snapshot, line.as_deref(), says.as_deref());
+    let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
     (caller, snapshot)
 }
 
@@ -634,8 +626,14 @@ pub(crate) async fn review_request(
 /// `work.set_risk`.
 pub(crate) async fn set_risk(
     shared: &Arc<Shared>,
+    peer: Option<u32>,
     params: RiskParams,
 ) -> Result<Acted, DaemonError> {
+    // A rule may merge by itself what is of low risk.
+    let caller = caller_of(shared, peer, None).await.0;
+    if let Err(why) = delegation::person_only(&caller, "changes the risk of a work") {
+        return Ok(acted(false, why));
+    }
     let level = match params.level.as_deref() {
         None => None,
         Some("low") => Some(volee_rules::Risk::Low),
@@ -715,19 +713,15 @@ pub(crate) async fn fix(
 ) -> Result<Acted, DaemonError> {
     // It is signed as the person's own request: an agent never sends one.
     let caller = caller_of(shared, peer, None).await.0;
-    if caller != Caller::Person {
-        tracing::warn!(?caller, "not the person, as far as volee can tell");
-        return Ok(acted(
-            false,
-            "refused: a fix request goes out in the person's name, and only they send one"
-                .to_owned(),
-        ));
+    let what = "sends a fix request, which goes out in their name";
+    if let Err(why) = delegation::person_only(&caller, what) {
+        return Ok(acted(false, why));
     }
     let mut agent = agent(shared, &params.session_id).await?;
     let actions = actions(shared)?;
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
-    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     blocking(move || {
         if actions.claimed(&agent.session_id) {
             let why = "Fix request NOT delivered: it is being started or released right now";
@@ -1175,7 +1169,7 @@ pub(crate) fn worktree_is_ours(
 }
 
 /// The branch the launch of the worker of this worktree made.
-fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> {
+pub(crate) fn made_for<'a>(facts: &'a Facts, repo: &Path, path: &Path) -> Option<&'a Made> {
     facts.made.iter().rev().find(|made| {
         inside_dir(&made.cwd, repo)
             && path.ends_with(Path::new(".claude/worktrees").join(&made.worker))
@@ -1259,18 +1253,21 @@ pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
     Some(head.strip_prefix("refs/remotes/origin/")?.to_owned())
 }
 
-/// Whether none of these commits has `tip` in its history, asked at once.
-/// `false` also when git does not say.
-pub(crate) fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
-    let mut args = vec![
-        "rev-list",
-        "--max-count=1",
-        "--ignore-missing",
-        tip,
-        "--not",
-    ];
+/// Which of these commits, whole ids, have `tip` in their history, asked at
+/// once: there can be a hundred for each worktree. When git does not say, each
+/// is asked about alone.
+pub(crate) fn that_have(repo: &Path, heads: &[&str], tip: &str) -> HashSet<String> {
+    let mut args = vec!["rev-list", "--ancestry-path", "--ignore-missing"];
     args.extend(heads);
-    ask_git(repo, &args).is_some_and(|(code, out)| code == Some(0) && !out.is_empty())
+    args.extend(["--not", tip]);
+    let after = ask_git(repo, &args).filter(|(code, _)| *code == Some(0));
+    let after: Option<HashSet<&str>> = after.as_ref().map(|(_, out)| out.lines().collect());
+    let has = |head: &&&str| match &after {
+        Some(after) => **head == tip || after.contains(**head),
+        None => part_of_base(repo, head, tip),
+    };
+    let have = heads.iter().filter(has);
+    have.map(|&head| head.to_owned()).collect()
 }
 
 /// [`held_by_merged`], which searches only `replays` pull requests for
@@ -1288,12 +1285,9 @@ pub(crate) fn held_by_merged_within(
     };
     let mut how = "held by";
     let heads: Vec<&str> = pulls()?.map(|pr| pr.head.as_str()).collect();
-    let mut holding: Vec<&MergedPullRequest> = if none_has(repo, &heads, tip) {
-        Vec::new()
-    } else {
-        let holds = |pr: &&MergedPullRequest| part_of_base(repo, &pr.head, tip);
-        pulls()?.filter(holds).collect()
-    };
+    let have = that_have(repo, &heads, tip);
+    let holds = |pr: &&MergedPullRequest| have.contains(&pr.head);
+    let mut holding: Vec<&MergedPullRequest> = pulls()?.filter(holds).collect();
     if holding.is_empty()
         && replays > 0
         && let Some(own) = volee_git::Replay::of(repo, at, tip)
@@ -1320,10 +1314,13 @@ pub(crate) fn held_by_merged_within(
     };
     if how == "held by" {
         // Its commits are in the history of the pull request: is its work?
-        let doubt = match volee_git::taken_back(repo, at, tip, &pr.head) {
-            Some(false) => None,
-            Some(true) => Some("a file they changed was put back, moved or removed there since"),
-            None => Some("git could not say whether it still has their changes"),
+        let doubt = match volee_git::held(repo, at, tip, &pr.head) {
+            Some(volee_git::Held::Yes) => None,
+            Some(volee_git::Held::TakenBack) => {
+                Some("a file they changed was put back, moved or removed there since".to_owned())
+            }
+            Some(volee_git::Held::ChangedAgain(files)) => Some(changed_again(&files)),
+            None => Some("git could not say whether it still has their changes".to_owned()),
         };
         if let Some(doubt) = doubt {
             return Err(format!(
@@ -1343,6 +1340,19 @@ pub(crate) fn held_by_merged_within(
             pr.number
         ))
     }
+}
+
+/// Why a work whose files were changed again stays, and what to do about it.
+fn changed_again(files: &[String]) -> String {
+    let more = match files.len() {
+        0 | 1 => String::new(),
+        n => format!(" and {} more", n - 1),
+    };
+    let first = files.first().map_or("a file", String::as_str);
+    format!(
+        "{first}{more} was changed again there since, and too little of what they wrote is left \
+         to say it was not undone: compare them, then set the work aside, which keeps its branch"
+    )
 }
 
 /// What closing a mission does with the branches of a worktree whose work is
@@ -1438,9 +1448,14 @@ pub(crate) fn agents_in(
         .collect()
 }
 
-/// What git ignores in the worktree and nothing else keeps, in words: the
-/// rule closing a mission applies too (ADR 0028).
+/// What removing the worktree would lose, in words: the rule of every removal,
+/// closing a mission too (ADR 0028). Asked right before one.
 pub(crate) fn would_lose(path: &Path) -> Option<String> {
+    ignored_there(path).or_else(|| volee_git::hidden(path))
+}
+
+/// What git ignores in the worktree and nothing else keeps, in words.
+pub(crate) fn ignored_there(path: &Path) -> Option<String> {
     volee_git::sensitive::inspect(path, None).lost_words()
 }
 
@@ -1686,9 +1701,13 @@ pub(crate) async fn tidy(
         let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
         let landed = landed.map(String::as_str).unwrap_or_default();
         // Reading every repository took a moment: a file may have come since.
-        if !params.lose_ignored
-            && let Some(why) = would_lose(&row.path)
-        {
+        // Agreeing to lose what git ignores says nothing of the rest.
+        let would_go = if params.lose_ignored {
+            volee_git::hidden(&row.path)
+        } else {
+            would_lose(&row.path)
+        };
+        if let Some(why) = would_go {
             return acted(false, &format!("Kept: {why}{key}"));
         }
         // Whoever asks: the interface, a command or another client.
@@ -2065,6 +2084,40 @@ mod delivery_tests {
         assert!(judged("merged", &head).is_err());
     }
 
+    #[test]
+    fn the_commits_that_have_another_are_told_at_once_as_one_by_one() {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let commit = |message: &str| {
+            git(&root, &["commit", "-q", "--allow-empty", "-m", message]);
+            git(&root, &["rev-parse", "HEAD"])
+        };
+        let before = git(&root, &["rev-parse", "HEAD"]);
+        git(&root, &["switch", "-q", "-c", "work"]);
+        let tip = commit("work");
+        let after = commit("more");
+        git(&root, &["switch", "-q", "-c", "other", "main"]);
+        let other = commit("other");
+        git(&root, &["merge", "-q", "--no-ff", "-m", "merge", "work"]);
+        let merged = git(&root, &["rev-parse", "HEAD"]);
+        let missing = "a".repeat(40);
+        let heads = [&before, &tip, &after, &other, &merged, &missing].map(String::as_str);
+        let have = that_have(&root, &heads, &tip);
+        assert_eq!(
+            have,
+            HashSet::from([&tip, &after, &merged].map(Clone::clone))
+        );
+        for head in heads {
+            assert_eq!(have.contains(head), part_of_base(&root, head, &tip));
+        }
+        // Git refuses a name that is no commit: each is asked about alone.
+        let odd = ["no-such-commit", &merged];
+        assert_eq!(
+            that_have(&root, &odd, &tip),
+            HashSet::from([merged.clone()])
+        );
+    }
+
     /// A branch of two commits, replayed on `release`, on which `then` goes
     /// on. What a merged pull request of it proves.
     fn replayed(own: [&str; 2], picked: &[&str], then: impl Fn(&Path)) -> Result<String, String> {
@@ -2141,7 +2194,7 @@ mod delivery_tests {
 
     #[test]
     fn a_pull_request_that_took_the_work_back_does_not_hold_it() {
-        let own = ["one\n", "one\ntwo\n"];
+        let own = ["line one\n", "line one\nline two\n"];
         let merge = |root: &Path| {
             git(root, &["merge", "-q", "--no-ff", "-m", "merge", "work"]);
         };
@@ -2150,13 +2203,22 @@ mod delivery_tests {
             judged(&merge).unwrap(),
             "held by pull request #13, merged into main"
         );
-        // Changed again there, at the same place: the work was taken further.
-        judged(&|root| {
-            merge(root);
-            std::fs::write(root.join("code"), "one\n2\n").unwrap();
-            git(root, &["commit", "-q", "-a", "-m", "better"]);
-        })
-        .unwrap();
+        // Changed again there, at the same place: the work was taken further,
+        // or undone first. What is left of its lines tells.
+        let changed = |text: &'static str| {
+            judged(&move |root| {
+                merge(root);
+                std::fs::write(root.join("code"), text).unwrap();
+                git(root, &["commit", "-q", "-a", "-m", "better"]);
+            })
+        };
+        changed("line one\nline two\nline three\n").unwrap();
+        let why = changed("line one\nanother\n").unwrap_err();
+        assert!(
+            why.contains("but code was changed again there since"),
+            "{why}"
+        );
+        assert!(why.contains("set the work aside"), "{why}");
         // Taken back whole.
         let why = judged(&|root| {
             merge(root);
@@ -2195,11 +2257,11 @@ mod delivery_tests {
             &root,
             &["worktree", "add", "-q", "-b", "worktree-api", path, "main"],
         );
-        let tip = commit(&tree, "one\n");
+        let tip = commit(&tree, "line one\n");
         git(&root, &["switch", "-q", "-c", "release", "worktree-api"]);
-        let head = commit(&root, "two\n");
+        let head = commit(&root, "line one\nline two\n");
         git(&root, &["switch", "-q", "main"]);
-        let landed = commit(&root, "two\n");
+        let landed = commit(&root, "line one\nline two\n");
         git(&root, &["update-ref", "refs/remotes/origin/main", "main"]);
 
         let mut facts = facts();
@@ -2244,6 +2306,15 @@ mod delivery_tests {
         let mut other = pull.clone();
         other.state = PrState::Closed;
         kept(with(&other), "no merged pull request holds it");
+        // Stacked on it, the pull request wrote its only line again.
+        git(&root, &["switch", "-q", "-c", "rewritten", "worktree-api"]);
+        let mut other = pull.clone();
+        other.head = commit(&root, "another line\n");
+        git(&root, &["switch", "-q", "main"]);
+        let written_over = with(&other);
+        assert!(written_over.branches.is_empty(), "{written_over:?}");
+        let why = written_over.kept_because.unwrap();
+        assert!(why.contains("a.txt was changed again there since"), "{why}");
         // Merged into another base.
         let mut other = pull.clone();
         other.base = "next".to_owned();

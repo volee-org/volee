@@ -305,6 +305,7 @@ fn start_configured(
             forge: forge.map(|forge| forge as Arc<dyn Forge>),
             settings,
             chime: Some(chime),
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: None,

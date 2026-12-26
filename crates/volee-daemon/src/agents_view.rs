@@ -993,7 +993,8 @@ fn git_facts(
         Err(error) => return Err(error.to_string()),
     };
     let configured = bases
-        .base_of(&info.main_checkout, info.branch.as_deref())
+        .still_there(&info.main_checkout, info.branch.as_deref())
+        .base
         .or_else(|| sources.settings.base_at(&info.main_checkout));
     let (guess, compare) =
         base_and_comparison(git, &info.main_checkout, info.branch.as_deref(), configured)

@@ -4,25 +4,25 @@ expression: excerpt
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
-────────────────────────────────────────────────────────────────────────────────
-┏━ TR┏━ try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━┓
-┃    ┃                                                                    ┃    ┃
-┃ ▸ ●┃  about      Try ratatui widgets on a scratch project               ┃    ┃
-┃   ●┃             first sentence of its task, no model                   ┃8%  ┃
-┃    ┃  role       on its own                                             ┃    ┃
-┃    ┃  state      ○ idle 52 min                                          ┃    ┃
-┃    ┃  repo       sandbox                                                ┃    ┃
-┃    ┃  branch     main                                                   ┃    ┃
-┃    ┃  base       main                                                   ┃    ┃
-┃    ┃  model      ?                                                      ┃    ┃
-┃    ┃  ctx        ?                                                      ┃    ┃
-┃    ┃  directory  /work/sandbox                                          ┃    ┃
-┗━ + ┃  process    48000                                                  ┃ow ━┛
-╭─ ▸ ┃  session    try-ratatui                                            ┃in ─╮
-│ Wai┃                                                                    ┃    │
-│    ┃  Waits for its next instruction.                                   ┃    │
-│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│ sandbox · main · on its own                                                  │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
+─────╔═ try-ratatui ══════════════════════════════════════════════════════╗─────
+┏━ TR║                                                                    ║━━━━┓
+┃    ║  about      Try ratatui widgets on a scratch project               ║    ┃
+┃ ▸ ●║             first sentence of its task, no model                   ║    ┃
+┃   ●║  role       on its own                                             ║8%  ┃
+┃    ║  state      ○ idle 52 min                                          ║    ┃
+┃    ║  repo       sandbox                                                ║    ┃
+┃    ║  branch     main                                                   ║    ┃
+┃    ║  base       main                                                   ║    ┃
+┃    ║  model      ?                                                      ║    ┃
+┃    ║  ctx        ?                                                      ║    ┃
+┃    ║  directory  /work/sandbox                                          ║    ┃
+┃    ║  process    48000                                                  ║    ┃
+┗━ + ║  session    try-ratatui                                            ║ow ━┛
+╭─ ▸ ║                                                                    ║in ─╮
+│ Wai║  Waits for its next instruction.                                   ║    │
+│    ║                                                                    ║    │
+│    ║  esc close                                                         ║    │
+│ san║                                                                    ║    │
+│ ↵ V╚════════════════════════════════════════════════════════════════════╝    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   try-ratatui                                                 esc close

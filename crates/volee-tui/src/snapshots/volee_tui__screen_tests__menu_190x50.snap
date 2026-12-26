@@ -38,17 +38,17 @@ expression: "screen(&mut app, width, height)"
 │                              │ ┃                                      ╰─▫ gate.sh    ● 30 min                                                        ┃│                                    │
 │                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old la╭─ ␣ leader · esc closes ────────────────────────────────────╮╯
-╭─ ▸ worker · api-orders · permission ─────────────────────────────────────────────────────────────────────────────────────────│ a agents…        lead, worker, mission, link, end          │╮
-│ Bash  pytest tests/orders -q                                                                                                 │ g git…           changes, review, fix, merge               ││
-│       Run the order tests                                                                                                    │ o open           everything volee knows of it              ││
-│ y allow once  n deny  r reason  t terminal  o whole                                                                          │ u interface…     theme, sound, setup, demo                 ││
-│                                                                                                                              │ k keys           every key of this screen (also ?)         ││
-│ shop-api · feat/orders · worker of checkout                                                                                  │ n messages       your messages, questions first            ││
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                         │ q quit           the daemon keeps running                  ││
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╰────────────────────────────────────────────────────────────╯╯
+│                              │ ┃                                                                                           ╔═ ␣ leader ═══════════════════════════════════════════════════╗│
+│                              │ ┃                                                                                           ║                                                              ║│
+│                              │ ┃                                                                                           ║  a agents…        lead, worker, mission, link, end           ║│
+│                              │ ┃                                                                                           ║  g git…           changes, review, fix, merge                ║│
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old ║  o open           everything volee knows of it               ║╯
+╭─ ▸ worker · api-orders · permission ───────────────────────────────────────────────────────────────────────────────────────║  u interface…     theme, sound, setup, demo                  ║╮
+│ Bash  pytest tests/orders -q                                                                                               ║  k keys           every key of this screen (also ?)          ║│
+│       Run the order tests                                                                                                  ║  n messages       your messages, questions first             ║│
+│ y allow once  n deny  r reason  t terminal  o whole                                                                        ║  q quit           the daemon keeps running                   ║│
+│                                                                                                                            ║                                                              ║│
+│ shop-api · feat/orders · worker of checkout                                                                                ║  esc close                                                   ║│
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                       ║                                                              ║│
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                                                                                                                       esc close   ⌫ back

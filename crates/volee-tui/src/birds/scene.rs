@@ -6,17 +6,20 @@
 
 use std::collections::VecDeque;
 
-use super::flock::{Flock, Member, State, chief, coat};
-use super::layout::{Place, Plan, Seat, plan};
+use super::flock::{Flock, Member, Mission, State, chief, coat};
+use super::layout::{Group, Plan, Seat, Spot, plan};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
+use unicode_width::UnicodeWidthStr as _;
+
 use super::paint::{Ink, hash, hue, mix, round};
+use super::talk::{Speech, Talk};
 
 type P = (f64, f64);
 
 /// Ticks in a second.
 pub const TICKS: u32 = 10;
-/// The characters that tell most names apart.
-const NAMES: usize = 11;
+/// Between two birds, what most names need.
+const NAMES: f64 = 12.;
 /// The most chicks beside one bird: more would only say "many".
 const CHICKS: usize = 4;
 /// How many letters fly at once: more would be a crowd nobody can follow.
@@ -37,6 +40,8 @@ pub(crate) struct Bird {
     pub(crate) id: String,
     /// What is written under it.
     pub(crate) name: String,
+    /// The same without what the name of its mission already says.
+    pub(crate) short: String,
     pub(crate) rank: Rank,
     pub(crate) state: State,
     pub(crate) coat: Ink,
@@ -45,6 +50,8 @@ pub(crate) struct Bird {
     pub(crate) twigs: i32,
     /// Its feet. `None`: no room for it on its branch.
     pub(crate) home: Option<P>,
+    /// The wood it sits on; a lead is on the trunk.
+    pub(crate) spot: Option<Spot>,
     /// The side of the trunk it is on.
     side: i32,
     /// Where it looks when nothing calls it.
@@ -52,7 +59,8 @@ pub(crate) struct Bird {
     /// Its own rhythm, so that birds do not move as one.
     pub(crate) phase: i32,
     pub(crate) flight: Option<Flight>,
-    pub(crate) bubble: Option<Bubble>,
+    /// The question it waits with.
+    asks: Option<String>,
     /// It turns to another bird until then.
     turned: Option<(i32, i32)>,
     /// It hops until then.
@@ -63,13 +71,20 @@ pub(crate) struct Bird {
     gone: bool,
 }
 
-/// Words over a bird.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Bubble {
-    pub(crate) text: String,
-    /// Said to the person: red.
+/// What the bubble shows now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Said<'a> {
+    /// The message, for who wants to read it whole.
+    pub(crate) id: Option<&'a str>,
+    pub(crate) speaker: &'a str,
+    pub(crate) reader: Option<&'a str>,
+    /// Who speaks, and to whom.
+    pub(crate) head: &'a str,
+    /// It asks the person something.
     pub(crate) call: bool,
-    until: i32,
+    pub(crate) text: &'a str,
+    /// How many wait for their turn.
+    pub(crate) more: usize,
 }
 
 /// A bird in the air.
@@ -82,7 +97,6 @@ pub(crate) enum Flight {
         t: i32,
         n: i32,
         reader: String,
-        text: String,
     },
     /// Beside the reader, while it speaks.
     Hover { at: P, until: i32 },
@@ -122,7 +136,6 @@ struct Party {
 struct Letter {
     from: String,
     to: String,
-    text: String,
     until: i32,
 }
 
@@ -152,6 +165,13 @@ pub struct Scene {
     pub(crate) papers: Vec<Paper>,
     party: Option<Party>,
     letters: VecDeque<Letter>,
+    talk: Talk,
+    /// What the chosen bird says stays on screen.
+    held: bool,
+    /// What each mission can be called.
+    pub(crate) signs: Vec<Vec<String>>,
+    /// How many times everybody took a place.
+    pub(crate) settled: u32,
     flock: Flock,
     /// The bird the keys are on.
     pub(crate) selected: Option<String>,
@@ -170,6 +190,10 @@ impl Scene {
             papers: Vec::new(),
             party: None,
             letters: VecDeque::new(),
+            talk: Talk::default(),
+            held: false,
+            signs: Vec::new(),
+            settled: 0,
             flock,
             selected: None,
         };
@@ -192,7 +216,8 @@ impl Scene {
         if flock == self.flock {
             return;
         }
-        if seats(&flock, usize::MAX) != seats(&self.flock, usize::MAX) {
+        let shape = |f: &Flock| (f.leads.len(), groups(f, usize::MAX));
+        if shape(&flock) != shape(&self.flock) {
             let (cols, rows) = (self.plan.w as u16, (self.plan.h / 2) as u16);
             if let Some((plan, chicks)) = roomy(cols, rows, &flock) {
                 (self.plan, self.chicks) = (plan, chicks);
@@ -223,6 +248,11 @@ impl Scene {
         self.selected = id.map(str::to_owned);
     }
 
+    /// Whether what the chosen bird says stays on screen: the person chose it.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
     /// Whether something moves that is not a bird at its work: more frames are worth it.
     pub fn is_lively(&self) -> bool {
         self.party.is_some()
@@ -236,20 +266,27 @@ impl Scene {
             })
     }
 
-    /// Whether a bird or a letter is still on its way.
+    /// Whether somebody is on its way, or speaks.
     pub fn in_the_air(&self) -> bool {
         self.party.is_some()
             || !self.letters.is_empty()
+            || !self.talk.is_done()
             || self.birds.iter().any(|b| b.flight.is_some())
     }
 
     /// Whether anything moves at all.
     pub fn is_still(&self) -> bool {
         !self.is_lively()
+            && self.talk.is_quiet()
             && self
                 .birds
                 .iter()
-                .all(|b| matches!(b.state, State::Awake | State::Published) && b.bubble.is_none())
+                .all(|b| matches!(b.state, State::Awake | State::Published))
+    }
+
+    /// The missions, in the order of the plan.
+    pub(crate) fn missions(&self) -> impl Iterator<Item = &Mission> {
+        self.flock.missions.iter()
     }
 
     fn find(&self, id: &str) -> Option<usize> {
@@ -258,29 +295,33 @@ impl Scene {
 
     /// Seat everybody again, keeping what each bird was doing.
     fn settle(&mut self) {
+        self.settled += 1;
         let mut before = std::mem::take(&mut self.birds);
         let mut out = Vec::new();
         let flock = std::mem::take(&mut self.flock);
         let crown = self.plan.crown;
         let room = f64::from(self.plan.w - 16) / flock.leads.len().max(1) as f64;
-        let spread = (16. * self.plan.sizes.lead.u()).min(room);
+        let spread = (24. * self.plan.sizes.lead.u()).min(room);
         let middle = (flock.leads.len() as f64 - 1.) / 2.;
         for (i, m) in flock.leads.iter().enumerate() {
-            let x = crown.0 + (i as f64 - middle) * spread;
+            let edge = 9. * self.plan.sizes.lead.u();
+            let x =
+                (crown.0 + (i as f64 - middle) * spread).clamp(edge, f64::from(self.plan.w) - edge);
             let mut b = Bird::new(m, Rank::Lead, hue::MAUVE, Some((x, crown.1)), -1);
             b.faces = if i % 2 == 0 { -1 } else { 1 };
             out.push(b);
         }
+        let signs = signs(&flock.missions);
+        self.signs.clone_from(&signs);
         for (n, mission) in flock.missions.iter().enumerate() {
-            let (branch, places) = self.plan.missions[n].clone();
-            let side = self.plan.branches[branch].side as i32;
+            let places = self.plan.groups[n].clone();
+            let side = places.iter().flatten().next();
+            let side = side.map_or(1, |spot| self.plan.boughs[spot.bough].side as i32);
             let mut places = places.into_iter();
             let mut seat = |m: &Member, rank, ink, plan: &Plan| {
-                let home = places
-                    .next()
-                    .and_then(|p: Place| p)
-                    .map(|s| plan.on(branch, s));
-                let mut b = Bird::new(m, rank, ink, home, side);
+                let spot = places.next().flatten();
+                let mut b = Bird::new(m, rank, ink, spot.map(|s| plan.at(s)), side);
+                b.spot = spot;
                 b.mission = Some(n);
                 b
             };
@@ -288,6 +329,7 @@ impl Scene {
             if let Some(c) = &mission.coordinator {
                 let mut b = seat(c, Rank::Coordinator, coat_of_chief, &self.plan);
                 b.name = clean(&mission.name);
+                b.short.clone_from(signs[n].get(1).unwrap_or(&b.name));
                 b.scarf = Some(scarf);
                 out.push(b);
                 for (q, c) in mission.launched.iter().take(self.chicks).enumerate() {
@@ -306,7 +348,16 @@ impl Scene {
                 }
             }
         }
+        shorten(&mut out, &flock.missions);
         for b in &mut out {
+            // Nobody loses its beak at the edge of the window: there, it looks inside.
+            let edge = 14. * self.size(b.rank).u();
+            if let Some((x, _)) = b.home.filter(|_| b.rank != Rank::Lead) {
+                let near = x - edge < 0. && b.faces < 0;
+                if near || (x + edge > f64::from(self.plan.w) && b.faces > 0) {
+                    b.faces = -b.faces;
+                }
+            }
             if let Some(i) = before.iter().position(|o| o.id == b.id) {
                 b.keep(before.swap_remove(i), self.now);
             }
@@ -315,23 +366,139 @@ impl Scene {
         for mut b in before {
             if matches!(b.flight, Some(Flight::Formation { .. })) {
                 b.gone = true;
-                b.mission = None;
+                // The tree is another one now.
+                (b.mission, b.spot) = (None, None);
                 out.push(b);
             }
         }
         self.birds = out;
     }
 
-    /// A message: the bird flies to the other with an envelope, then a bubble shows `text`.
-    ///
-    /// It waits for both to be on their branch.
+    /// A message: the bird flies to the other with an envelope, and the bubble says it when its
+    /// turn comes. The bird waits for both to be on their branch.
     pub fn message(&mut self, from: &str, to: &str, text: &str) {
+        self.mail(None, from, to, Some(text));
+    }
+
+    /// A message known by its `id`; without `text` the bird flies and nothing is said.
+    pub fn mail(&mut self, id: Option<&str>, from: &str, to: &str, text: Option<&str>) {
         self.letters.push_back(Letter {
             from: from.to_owned(),
             to: to.to_owned(),
-            text: clean(text),
             until: self.now + PATIENCE,
         });
+        if let Some(text) = text {
+            self.words(id, from, Some(to), text, false);
+        }
+    }
+
+    /// Words in the bubble, from somebody who stays on its branch; `to` is `None` for everybody.
+    pub fn tell(&mut self, id: Option<&str>, from: &str, to: Option<&str>, text: &str) {
+        self.words(id, from, to, text, false);
+    }
+
+    /// The question somebody had for the person, as a thing of the past.
+    pub fn asked(&mut self, from: &str, text: &str) {
+        self.words(None, from, None, text, true);
+    }
+
+    fn words(&mut self, id: Option<&str>, from: &str, to: Option<&str>, text: &str, call: bool) {
+        // One line for all of it: a dot says where a paragraph ends.
+        let parts = text.split("\n\n").map(clean).filter(|p| !p.is_empty());
+        let text = parts.collect::<Vec<_>>().join(" · ");
+        self.talk.push(Speech {
+            id: id.map(str::to_owned),
+            speaker: from.to_owned(),
+            reader: to.map(str::to_owned),
+            head: String::new(),
+            text,
+            call,
+        });
+    }
+
+    /// Time goes by for what is said, and for nothing else: a still picture is read too.
+    pub fn read_on(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.speak();
+        }
+    }
+
+    /// Go on with what another scene, of the same birds, was saying.
+    pub fn hear(&mut self, before: Self) {
+        self.talk = before.talk;
+    }
+
+    fn speak(&mut self) {
+        let held = self.selected.as_deref().filter(|_| self.held);
+        self.talk.tick(held);
+        // Who speaks is known by its name for as long as it is said, even if it leaves.
+        while let Some(speech) = self.talk.open().filter(|s| s.head.is_empty()) {
+            let name = |id: &str| {
+                let found = self.birds.iter().find(|b| b.id == id);
+                found.map(|b| b.name.clone())
+            };
+            let head = match (name(&speech.speaker), &speech.reader) {
+                (Some(from), None) if speech.call => Some(format!("{from} asked you")),
+                (Some(from), None) => Some(from),
+                (Some(from), Some(to)) if speech.speaker != *to => {
+                    name(to).map(|to| format!("{from} → {to}"))
+                }
+                _ => None,
+            };
+            match (head, self.talk.open_mut()) {
+                (Some(head), Some(speech)) => speech.head = head,
+                _ => self.talk.skip(),
+            }
+        }
+    }
+
+    /// What the bubble shows: the question of the chosen bird, a message, then the questions in
+    /// turn. The badge says at any time that somebody waits.
+    pub(crate) fn said(&self) -> Option<Said<'_>> {
+        let calls = || {
+            let waits = |b: &&Bird| b.state == State::Waiting && !b.gone;
+            let birds = self.birds.iter().filter(waits);
+            birds.filter_map(|b| Some((b, b.asks.as_deref()?)))
+        };
+        let many = calls().count();
+        let mine = self.selected.as_ref().filter(|_| self.held);
+        let mine = mine.and_then(|id| calls().find(|(b, _)| b.id == *id));
+        if let Some(s) = self.talk.open().filter(|_| mine.is_none()) {
+            return Some(Said {
+                id: s.id.as_deref(),
+                speaker: &s.speaker,
+                reader: s.reader.as_deref(),
+                head: &s.head,
+                call: s.call,
+                text: &s.text,
+                more: self.talk.waiting(),
+            });
+        }
+        let (b, text) = mine.or_else(|| calls().nth(self.talk.turn(many)))?;
+        Some(Said {
+            id: None,
+            speaker: &b.id,
+            reader: None,
+            head: &b.name,
+            call: true,
+            text,
+            more: many - 1,
+        })
+    }
+
+    /// Whether the birds of a mission leave.
+    pub(crate) fn parting(&self) -> bool {
+        self.party.is_some()
+    }
+
+    /// The message in the bubble, if it is one.
+    pub fn message_said(&self) -> Option<&str> {
+        self.said()?.id
+    }
+
+    /// How many messages had no time to be said here.
+    pub fn missed(&self) -> usize {
+        self.talk.missed()
     }
 
     /// The letters whose birds are both there leave.
@@ -374,75 +541,95 @@ impl Scene {
         let x = (bx + s * dx).clamp(edge, f64::from(self.plan.w) - edge);
         let y = (by - dy * ub).max(17. * ua);
         let n = trip((ax, ay), (x, y));
-        self.birds[a].bubble = None;
         self.birds[a].flight = Some(Flight::Carry {
             from: (ax, ay),
             to: (x, y),
             t: 0,
             n,
             reader: letter.to,
-            text: letter.text,
         });
-    }
-
-    /// Words over a bird, for `ticks`.
-    pub fn say(&mut self, id: &str, text: &str, ticks: u32) {
-        if let Some(i) = self.find(id) {
-            let call = self.birds[i].state == State::Waiting;
-            let until = if call {
-                i32::MAX
-            } else {
-                self.now + ticks as i32
-            };
-            self.birds[i].bubble = Some(Bubble {
-                text: clean(text),
-                call,
-                until,
-            });
-        }
     }
 
     /// The question or the permission a bird waits with; it stays until it is answered.
     pub fn call(&mut self, id: &str, text: &str) {
-        let Some(i) = self.find(id) else {
-            return;
-        };
-        let text = clean(text);
-        let b = &mut self.birds[i];
-        let same = b.bubble.as_ref().is_some_and(|w| w.call && w.text == text);
-        if b.state == State::Waiting && !same {
-            b.bubble = Some(Bubble {
-                text,
-                call: true,
-                until: i32::MAX,
-            });
+        if let Some(i) = self.find(id)
+            && self.birds[i].state == State::Waiting
+        {
+            self.birds[i].asks = Some(clean(text));
         }
     }
 
     /// The bird the keys go to from another one. Chicks are not chosen: they have no terminal.
+    ///
+    /// Up goes to who leads, down to who is led, left and right along a level.
     pub fn toward(&self, from: &str, way: Way) -> Option<String> {
         let there = |b: &&Bird| b.rank != Rank::Chick && b.home.is_some() && !b.gone;
-        let start = self.birds.iter().filter(there).find(|b| b.id == from);
-        let Some((x, y)) = start.and_then(|b| b.home) else {
+        let Some(start) = self.birds.iter().filter(there).find(|b| b.id == from) else {
             return self.birds.iter().find(there).map(|b| b.id.clone());
         };
+        let (x, y) = start.home?;
+        let level = |b: &Bird| b.spot.map(|spot| self.plan.boughs[spot.bough].level);
+        let mine = level(start);
+        let same_bough = |b: &Bird| level(b).map(|l| l.0) == mine.map(|l| l.0);
+        let same_level = |b: &Bird| {
+            level(b) == mine && b.rank == start.rank && (b.rank == Rank::Lead || mine.is_some())
+        };
+        let trunkward = match way {
+            Way::Left => x > self.plan.crown.0,
+            Way::Right => x < self.plan.crown.0,
+            Way::Up | Way::Down => false,
+        };
+        // The smallest pair goes first: what this way means, then how far.
         let far = |b: &&Bird| {
             let (bx, by) = b.home?;
             let (dx, dy) = (bx - x, by - y);
-            // Two branches are at least 8 steps apart, the wood of one bends by less.
-            let (ahead, aside) = match way {
-                Way::Up => (-dy - 7., dx.abs() * 0.4),
-                Way::Down => (dy - 7., dx.abs() * 0.4),
-                Way::Left => (-dx, dy.abs() * 4.),
-                Way::Right => (dx, dy.abs() * 4.),
+            let own = start.mission.is_some() && b.mission == start.mission;
+            let leads = own && b.rank == Rank::Coordinator;
+            // A lead is above everybody, however little.
+            let over = |up: f64, high: Rank, low: Rank| {
+                let ranks = high == Rank::Lead && low != Rank::Lead;
+                if ranks { up.max(4.) } else { up }
             };
-            (ahead > 0.).then_some(ahead + aside)
+            // Two rows are at least 12 steps apart; the wood of one waves by less than 3.
+            let (rank, ahead, aside) = match way {
+                Way::Up => {
+                    let rank = match (start.rank, b.rank) {
+                        (Rank::Worker, _) if own && dy < -7. && !leads => 0,
+                        (Rank::Worker, _) if leads => 1,
+                        (Rank::Coordinator, Rank::Coordinator | Rank::Lead) => 0,
+                        _ => 2,
+                    };
+                    (rank, over(-dy, b.rank, start.rank) - 3., dx.abs() * 0.4)
+                }
+                Way::Down => {
+                    let rank = match (start.rank, b.rank) {
+                        (Rank::Coordinator, Rank::Worker) if own => 0,
+                        (Rank::Worker, Rank::Worker) if own && dy > 7. => 0,
+                        (Rank::Lead, Rank::Coordinator) => 0,
+                        _ => 1,
+                    };
+                    (rank, over(dy, start.rank, b.rank) - 3., dx.abs() * 0.4)
+                }
+                Way::Left | Way::Right => {
+                    let ahead = if way == Way::Left { -dx } else { dx };
+                    let rank = if same_level(b) && (start.rank == Rank::Lead || same_bough(b)) {
+                        0
+                    } else if trunkward && leads {
+                        1
+                    } else {
+                        2
+                    };
+                    (rank, ahead, dy.abs() * 4.)
+                }
+            };
+            (ahead > 0.).then_some((rank, ahead + aside))
         };
         self.birds
             .iter()
             .filter(there)
+            .filter(|b| b.id != from)
             .filter_map(|b| Some((far(&b)?, b)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .min_by(|(a, _), (b, _)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
             .map(|(_, b)| b.id.clone())
     }
 
@@ -467,7 +654,6 @@ impl Scene {
         for (n, &i) in birds.iter().enumerate() {
             let rank = first + n;
             let b = &mut self.birds[i];
-            b.bubble = None;
             b.flight = b.home.map(|from| Flight::Formation { from, t: 0, rank });
         }
         let party = self.party.get_or_insert_with(|| Party {
@@ -484,11 +670,9 @@ impl Scene {
         self.now += 1;
         let now = self.now;
         self.post();
+        self.speak();
         let mut arrived = Vec::new();
         for (i, b) in self.birds.iter_mut().enumerate() {
-            if b.bubble.as_ref().is_some_and(|w| w.until <= now) {
-                b.bubble = None;
-            }
             match &mut b.flight {
                 Some(Flight::Carry { t, n, .. }) => {
                     *t += 1;
@@ -528,19 +712,11 @@ impl Scene {
     }
 
     fn deliver(&mut self, i: usize) {
-        let Some(Flight::Carry {
-            to, reader, text, ..
-        }) = self.birds[i].flight.take()
-        else {
+        let Some(Flight::Carry { to, reader, .. }) = self.birds[i].flight.take() else {
             return;
         };
         let until = self.now + 50;
         self.birds[i].flight = Some(Flight::Hover { at: to, until });
-        self.birds[i].bubble = Some(Bubble {
-            text,
-            call: false,
-            until: until - 2,
-        });
         if let Some(r) = self.find(&reader).map(|r| &mut self.birds[r]) {
             let toward = if r.home.is_some_and(|(x, _)| x <= to.0) {
                 1
@@ -583,13 +759,9 @@ impl Scene {
         party.t += 1;
         let t = party.t;
         if t == FORMED && !party.words.is_empty() {
-            let head = |b: &&mut Bird| matches!(b.flight, Some(Flight::Formation { rank: 0, .. }));
-            if let Some(b) = self.birds.iter_mut().find(head) {
-                b.bubble = Some(Bubble {
-                    text: party.words.clone(),
-                    call: false,
-                    until: now + GOES - FORMED,
-                });
+            let head = |b: &&Bird| matches!(b.flight, Some(Flight::Formation { rank: 0, .. }));
+            if let Some(id) = self.birds.iter().find(head).map(|b| b.id.clone()) {
+                self.words(None, &id, None, &party.words, false);
             }
         }
         if t < GONE {
@@ -622,11 +794,11 @@ impl Scene {
 
     /// The middle of the nest of a worker, on the wood.
     pub(crate) fn nest(&self, b: &Bird) -> Option<P> {
-        let (home, mission) = (b.home?, b.mission?);
+        let (home, spot) = (b.home?, b.spot?);
         if b.rank != Rank::Worker {
             return None;
         }
-        let branch = &self.plan.branches[self.plan.missions[mission].0];
+        let bough = &self.plan.boughs[spot.bough];
         // With no room beside the bird, the nest is under it; an egg pushes them apart.
         let away = if self.plan.nest > 0. {
             self.plan.nest
@@ -639,8 +811,10 @@ impl Scene {
         } else {
             0.
         };
-        let x = home.0 + away * branch.side;
-        Some((x, branch.top((x - self.plan.crown.0).abs(), 1.)))
+        // Its rim stays in the window.
+        let half = 8. * self.plan.sizes.worker.u() + 1.;
+        let x = (home.0 + away * bough.side).clamp(half, f64::from(self.plan.w) - half);
+        Some((x, bough.top((x - self.plan.crown.0).abs(), 1.)))
     }
 
     /// Where a bird is and how it stands. `None`: it is out of the picture.
@@ -731,8 +905,8 @@ impl Scene {
         let (t, birds) = self.party.as_ref().map_or((0, 1), |p| (p.t, p.birds));
         let u = self.plan.sizes.worker.u();
         let w = f64::from(self.plan.w);
-        let branches = self.plan.branches.iter().map(|b| b.y);
-        let floor = branches.fold(self.plan.crown.1 + 10., f64::min) - 14. * u;
+        let boughs = self.plan.boughs.iter().map(|b| b.y);
+        let floor = boughs.fold(self.plan.crown.1 + 10., f64::min) - 14. * u;
         let rows = (birds / 2).max(1) as f64;
         let gone = f64::from(t - GOES).max(0.);
         let head = w - 13. * u + gone.powf(1.6) * w / 420.;
@@ -886,6 +1060,7 @@ impl Bird {
         Self {
             id: m.id.clone(),
             name: clean(&m.name),
+            short: clean(&m.name),
             rank,
             state: m.state,
             coat,
@@ -893,11 +1068,12 @@ impl Bird {
             mission: None,
             twigs: i32::try_from(m.commits).unwrap_or(i32::MAX),
             home,
+            spot: None,
             side,
             faces: side,
             phase: (hash(seed) * 40.) as i32,
             flight: None,
-            bubble: None,
+            asks: None,
             turned: None,
             cheers: 0,
             // Merged before this screen looked: it hatched long ago.
@@ -941,9 +1117,94 @@ impl Bird {
         }
         // A question goes away with its answer.
         let answered = old.state == State::Waiting && self.state != State::Waiting;
-        self.bubble = old.bubble.filter(|_| !answered);
+        self.asks = old.asks.filter(|_| !answered);
         if answered {
             self.cheers = now + 30;
+        }
+    }
+}
+
+/// What each mission can be called, the whole name first, then shorter and shorter, never cut
+/// inside a word and never as another one could be: `volee-0-24-2` is `volee`, or `volee-24` beside
+/// `volee-0-25-2`.
+pub(super) fn signs(missions: &[Mission]) -> Vec<Vec<String>> {
+    let names: Vec<String> = missions.iter().map(|m| clean(&m.name)).collect();
+    let version = |c: char| c.is_ascii_digit() || matches!(c, '-' | '.');
+    let split = |name: &str| {
+        let stem = name.trim_end_matches(version);
+        let numbers = name[stem.len()..].split(['-', '.']);
+        let numbers = numbers.filter(|n| !n.is_empty()).map(str::to_owned);
+        (stem.to_owned(), numbers.collect::<Vec<_>>())
+    };
+    let signs = names.iter().enumerate().map(|(n, name)| {
+        let (stem, numbers) = split(name);
+        let others = || names.iter().enumerate().filter(move |(o, _)| *o != n);
+        let mut out = vec![name.clone()];
+        let family: Vec<_> = others()
+            .map(|(_, other)| split(other))
+            .filter(|(other, _)| *other == stem)
+            .map(|(_, numbers)| numbers)
+            .collect();
+        if stem.is_empty() || family.iter().any(|f| f.len() != numbers.len()) {
+            return out;
+        }
+        let differs = |(i, own): &(usize, &String)| family.iter().any(|f| f[*i] != **own);
+        let own = numbers.iter().enumerate().filter(differs);
+        let short: Vec<&str> = std::iter::once(&*stem)
+            .chain(own.map(|(_, number)| &**number))
+            .collect();
+        let short = short.join("-");
+        out.push(short.clone());
+        // Then its first words, while they are those of no other mission.
+        let mut left = &*short;
+        while let Some((start, _)) = left.rsplit_once('-') {
+            left = start;
+            if left.width() < 3 || others().any(|(_, other)| other.starts_with(left)) {
+                break;
+            }
+            out.push(left.to_owned());
+        }
+        out
+    });
+    signs.collect()
+}
+
+/// `garde-0-24-2` in the mission `volee-0-24-2` is `garde`, as `refunds-api` in `refunds` is
+/// `api`: when all of a mission still differ.
+fn shorten(birds: &mut [Bird], missions: &[Mission]) {
+    let parts = |name: &str| name.split('-').map(str::to_owned).collect::<Vec<_>>();
+    for (n, mission) in missions.iter().enumerate() {
+        let of = parts(&clean(&mission.name));
+        let short = |name: &str| {
+            let all = parts(name);
+            let same = |(a, b): &(&String, &String)| a == b;
+            let tail = all
+                .iter()
+                .rev()
+                .zip(of.iter().rev())
+                .take_while(same)
+                .count();
+            let head = all.iter().zip(&of).take_while(same).count();
+            // Something is left, or the name stays whole.
+            if head + tail < all.len() {
+                all[head..all.len() - tail].join("-")
+            } else {
+                name.to_owned()
+            }
+        };
+        let mine = |b: &&mut Bird| b.mission == Some(n) && b.rank == Rank::Worker;
+        let mut names: Vec<String> = Vec::new();
+        for b in birds.iter_mut().filter(mine) {
+            b.short = short(&b.name);
+            names.push(b.short.clone());
+        }
+        let many = names.len();
+        names.sort_unstable();
+        names.dedup();
+        if names.len() < many {
+            for b in birds.iter_mut().filter(mine) {
+                b.short.clone_from(&b.name);
+            }
         }
     }
 }
@@ -953,14 +1214,9 @@ impl Bird {
 fn roomy(cols: u16, rows: u16, flock: &Flock) -> Option<(Plan, usize)> {
     let mut whole = None;
     for chicks in (0..=CHICKS).rev() {
-        let seats = seats(flock, chicks);
-        let plan = plan(cols, rows, &seats)?;
-        let all = plan
-            .missions
-            .iter()
-            .flat_map(|(_, s)| s)
-            .all(Option::is_some);
-        if all && plan.name_width >= NAMES {
+        let plan = plan(cols, rows, flock.leads.len(), &groups(flock, chicks))?;
+        let all = plan.is_whole();
+        if all && plan.step >= NAMES {
             return Some((plan, chicks));
         }
         if whole.is_none() && (all || chicks == 0) {
@@ -970,29 +1226,31 @@ fn roomy(cols: u16, rows: u16, flock: &Flock) -> Option<(Plan, usize)> {
     whole
 }
 
-/// The seats of each branch, in the order the birds are made.
-fn seats(flock: &Flock, chicks: usize) -> Vec<Vec<Seat>> {
-    flock
-        .missions
-        .iter()
-        .map(|m| {
-            let mut out: Vec<Seat> = m.coordinator.iter().map(|_| Seat::Coordinator).collect();
-            if m.coordinator.is_some() {
-                out.extend(m.launched.iter().take(chicks).map(|_| Seat::Chick));
-            }
-            for w in &m.workers {
-                out.push(Seat::Worker);
-                out.extend(w.launched.iter().take(chicks).map(|_| Seat::Chick));
-            }
-            out
-        })
-        .collect()
+/// The seats of each group, in the order the birds are made.
+fn groups(flock: &Flock, chicks: usize) -> Vec<Group> {
+    let group = |m: &Mission| {
+        let mut seats: Vec<Seat> = m.coordinator.iter().map(|_| Seat::Coordinator).collect();
+        if m.coordinator.is_some() {
+            seats.extend(m.launched.iter().take(chicks).map(|_| Seat::Chick));
+        }
+        for w in &m.workers {
+            seats.push(Seat::Worker);
+            seats.extend(w.launched.iter().take(chicks).map(|_| Seat::Chick));
+        }
+        let above = m.lead.as_ref();
+        Group {
+            seats,
+            led: m.coordinator.is_some() || !m.name.is_empty(),
+            lead: above.and_then(|id| flock.leads.iter().position(|l| l.id == *id)),
+        }
+    };
+    flock.missions.iter().map(group).collect()
 }
 
 /// `text` on one line, with nothing a terminal would obey: it was written by an agent.
 fn clean(text: &str) -> String {
     let plain = |c: char| if c.is_control() { ' ' } else { c };
-    let text: String = text.chars().map(plain).collect();
+    let text: String = text.chars().take(super::talk::KEPT).map(plain).collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -1044,6 +1302,25 @@ mod tests {
     }
 
     #[test]
+    fn a_mission_is_called_shorter_and_never_as_another() {
+        let of = |names: &[&str]| {
+            let named = |name: &&str| Mission {
+                name: (*name).to_owned(),
+                ..small_flock().missions[0].clone()
+            };
+            signs(&names.iter().map(named).collect::<Vec<_>>())
+        };
+        assert_eq!(of(&["volee-0-24-2"]), [["volee-0-24-2", "volee"]]);
+        let two = of(&["volee-0-24-2", "volee-0-25-2"]);
+        assert_eq!(two[1], ["volee-0-25-2", "volee-25"]);
+        // The whole name comes before its first words, which are never those of another mission.
+        assert_eq!(of(&["sign-in"]), [["sign-in", "sign-in", "sign"]]);
+        assert_eq!(of(&["sign-in", "sign-up"])[0], ["sign-in", "sign-in"]);
+        assert_eq!(of(&["v2", "v2.1"])[0], ["v2"]);
+        assert_eq!(of(&["2026-12"]), [["2026-12"]]);
+    }
+
+    #[test]
     fn a_message_is_carried_read_and_the_bird_comes_home() {
         let mut s = scene();
         let id = "basket/basket-api";
@@ -1051,18 +1328,13 @@ mod tests {
         s.tick();
         let p = s.posture(bird(&s, id), Plumage::Swallow).expect("in sight");
         assert!(p.letter && p.look.air);
-        assert!(
-            bird(&s, id).bubble.is_none(),
-            "nothing is said before it arrives"
-        );
-        run(&mut s, 40);
-        assert_eq!(
-            bird(&s, id).bubble.as_ref().map(|b| b.text.as_str()),
-            Some("Ready.")
-        );
-        run(&mut s, 120);
-        let b = bird(&s, id);
-        assert!(b.flight.is_none() && b.bubble.is_none());
+        let said = s.said().expect("said");
+        assert_eq!((said.head, said.text), ("basket-api → basket", "Ready."));
+        // Long enough to be read, wherever the bird is.
+        run(&mut s, 58);
+        assert!(s.said().is_some());
+        run(&mut s, 100);
+        assert!(bird(&s, id).flight.is_none() && s.said().is_none());
     }
 
     #[test]
@@ -1109,11 +1381,11 @@ mod tests {
         let mut flock = small_flock();
         flock.missions[1].workers[0].member.state = State::Waiting;
         s.update(flock);
-        s.say(id, "Which one?", 0);
+        s.call(id, "Which one?");
         run(&mut s, 1000);
-        assert!(bird(&s, id).bubble.as_ref().expect("still asked").call);
+        assert!(s.said().expect("still asked").call);
         s.update(small_flock());
-        assert!(bird(&s, id).bubble.is_none());
+        assert!(s.said().is_none());
     }
 
     #[test]
@@ -1201,11 +1473,7 @@ mod tests {
             s.tick();
             let up = s.birds.iter().filter(|b| b.flight.is_some()).count();
             assert!(up <= LETTERS + 3, "{up} in the air");
-            said.extend(
-                s.birds
-                    .iter()
-                    .filter_map(|b| Some(b.bubble.as_ref()?.text.clone())),
-            );
+            said.extend(s.said().map(|b| b.text.to_owned()));
         }
         assert!(said.contains("One.") && said.contains("Two.") && said.contains("Done."));
     }
@@ -1226,9 +1494,9 @@ mod tests {
     #[test]
     fn what_agents_write_cannot_drive_the_terminal() {
         let mut s = scene();
-        s.say("search/index", "a\x1b[2Jb\n\tc", 10);
-        let said = &bird(&s, "search/index").bubble.as_ref().expect("said").text;
-        assert_eq!(said, "a [2Jb c");
+        s.message("search/index", "lead", "a\x1b[2Jb\n\tc");
+        s.tick();
+        assert_eq!(s.said().expect("said").text, "a [2Jb c");
     }
 
     #[test]
@@ -1245,6 +1513,42 @@ mod tests {
                     }
                 }
                 assert!(s.birds.iter().all(|b| b.home.is_some()), "{cols}x{rows}");
+            }
+        }
+    }
+
+    /// Up is who leads, down who is led, at any size and whatever the shape of the tree.
+    #[test]
+    fn up_and_down_follow_who_leads_whom() {
+        use crate::birds::demo::{crowd, long_names};
+        for (cols, rows) in [(80, 24), (120, 40), (190, 50)] {
+            for flock in [small_flock(), crowd(), long_names(1)] {
+                let scene = Scene::new(cols, rows, flock.clone()).expect("a tree");
+                let lead = &flock.leads[0].id;
+                for m in &flock.missions {
+                    let Some(chief) = &m.coordinator else {
+                        continue;
+                    };
+                    let climb = |id: &str| {
+                        let mut at = id.to_owned();
+                        let mut seen = vec![at.clone()];
+                        while let Some(next) = scene.toward(&at, Way::Up) {
+                            seen.push(next.clone());
+                            at = next;
+                        }
+                        seen
+                    };
+                    assert_eq!(climb(&chief.id).last(), Some(lead), "{cols}");
+                    for w in &m.workers {
+                        let path = climb(&w.member.id);
+                        assert!(path.contains(&chief.id), "{cols} {path:?}");
+                        assert_eq!(path.last(), Some(lead));
+                    }
+                    if !m.workers.is_empty() {
+                        let down = scene.toward(&chief.id, Way::Down).expect("a worker");
+                        assert!(m.workers.iter().any(|w| w.member.id == down), "{down}");
+                    }
+                }
             }
         }
     }

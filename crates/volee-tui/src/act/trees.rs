@@ -366,13 +366,8 @@ pub(super) fn ask(
             wrapped(&mut lines, &format!("    {why}"), width, fg(theme::DIM));
         }
     }
-    let footer = [
-        (String::new(), fg(theme::TEXT)),
-        (
-            format!("y remove {}   ↑↓ scroll   esc cancel", go.len()),
-            fg(theme::LAVENDER),
-        ),
-    ];
+    let keys = format!("y remove {}   ↑↓ scroll   esc cancel", go.len());
+    let footer = [keys.as_str()];
     let title = format!(
         "remove {} worktree{}?",
         go.len(),

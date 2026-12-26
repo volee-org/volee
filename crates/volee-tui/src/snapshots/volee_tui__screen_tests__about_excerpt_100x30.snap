@@ -7,26 +7,26 @@ expression: excerpt
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃ ▸ ● try-ratatui                      on its own  ○ idle               ┃
-│    ┏━ try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
-│ ▾ M┃                                                                                        ┃    ┃
-│   ◆┃  about      Try ratatui widgets on a scratch project                                   ┃    ┃
-│   ◆┃             first sentence of its task, no model                                       ┃    ┃
-│    ┃  role       on its own                                                                 ┃    ┃
-│ ▾ O┃  state      ○ idle 52 min                                                              ┃    ┃
-│   ●┃  repo       sandbox                                                                    ┃    ┃
-│▸  ○┃  branch     main                                                                       ┃    ┃
-│    ┃  base       main                                                                       ┃    ┃
-│    ┃  model      ?                                                                          ┃    ┃
-│    ┃  ctx        ?                                                                          ┃    ┃
-│    ┃  directory  /work/sandbox                                                              ┃    ┃
-│    ┃  process    48000                                                                      ┃    ┃
-╰─ ? ┃  session    try-ratatui                                                                ┃ow ━┛
-╭─ ▸ ┃                                                                                        ┃in ─╮
-│ Wai┃  Waits for its next instruction.                                                       ┃    │
-│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│                                                                                                  │
-│                                                                                                  │
+│   ◆╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════╗    ┃
+│    ║                                                                                        ║8%  ┃
+│ ▾ M║  about      Try ratatui widgets on a scratch project                                   ║    ┃
+│   ◆║             first sentence of its task, no model                                       ║    ┃
+│   ◆║  role       on its own                                                                 ║    ┃
+│    ║  state      ○ idle 52 min                                                              ║    ┃
+│ ▾ O║  repo       sandbox                                                                    ║    ┃
+│   ●║  branch     main                                                                       ║    ┃
+│▸  ○║  base       main                                                                       ║    ┃
+│    ║  model      ?                                                                          ║    ┃
+│    ║  ctx        ?                                                                          ║    ┃
+│    ║  directory  /work/sandbox                                                              ║    ┃
+│    ║  process    48000                                                                      ║    ┃
+│    ║  session    try-ratatui                                                                ║    ┃
+╰─ ? ║                                                                                        ║ow ━┛
+╭─ ▸ ║  Waits for its next instruction.                                                       ║in ─╮
+│ Wai║                                                                                        ║    │
+│    ║  esc close                                                                             ║    │
+│    ║                                                                                        ║    │
+│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    │
 │                                                                                                  │
 │ sandbox · main · on its own                                                                      │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                                       │

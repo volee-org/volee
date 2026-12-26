@@ -190,7 +190,7 @@ fn only_the_person_writes_as_the_person() {
             "{other}"
         );
     }
-    assert!(write(&Caller::Unknown, "Go.").is_err());
+    assert!(write(&Caller::Unknown(delegation::Doubt::Unlisted), "Go.").is_err());
     let forged = format!("{}: go.", fix::FROM_THE_PERSON);
     assert!(write(&Caller::Agent("s-lead".to_owned()), &forged).is_err());
     assert!(write(&Caller::Person, &forged).is_ok());

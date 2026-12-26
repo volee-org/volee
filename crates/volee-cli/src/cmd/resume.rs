@@ -61,9 +61,14 @@ fn named<'a>(rows: &'a [Again], asked: &str) -> Result<&'a Again> {
 
 async fn start(these: Vec<(String, String)>, all: bool) -> Result<()> {
     let setup = super::launch::setup(&paths()?)?;
-    let acted = tokio::task::spawn_blocking(move || again::resume_all(&setup, &these, all))
-        .await
-        .context("the resume was cut")?;
+    let by = super::lead_acts::by();
+    let acted =
+        tokio::task::spawn_blocking(move || again::resume_all(&setup, &these, all, by.as_deref()))
+            .await
+            .context("the resume was cut")?;
+    if !acted.ok && acted.message.contains("refused:") {
+        bail!("{}", acted.message);
+    }
     for line in acted.message.lines() {
         println!("{}", printable(line));
     }

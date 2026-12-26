@@ -122,7 +122,7 @@ def _run(j, sandbox, nomux, merged, branch):
     window = screen.split(" asks", 1)[-1]
     options = []
     for line in window.splitlines():
-        m = re.search(r"┃\W*(\d)\s+(\S.*?)\s*┃", line)
+        m = re.search(r"║\W*(\d)\s+(\S.*?)\s*║", line)
         if m:
             options.append((int(m.group(1)), m.group(2)))
     j.check("the question carries options, numbered", len(options) >= 2, options)
@@ -143,7 +143,7 @@ def _run(j, sandbox, nomux, merged, branch):
             break
         window = ui.screen().split(" asks", 1)[-1]
         more = [(int(m.group(1)), m.group(2)) for m in
-                (re.search(r"┃\W*(\d)\s+(\S.*?)\s*┃", l) for l in window.splitlines()) if m]
+                (re.search(r"║\W*(\d)\s+(\S.*?)\s*║", l) for l in window.splitlines()) if m]
         pick_ = next((n for n, l in more if re.search(r"nothing|none|skip|leave|keep|later|not now|no\b", l, re.I)
                       and not l.startswith("Other")), None)
         if pick_ is None:

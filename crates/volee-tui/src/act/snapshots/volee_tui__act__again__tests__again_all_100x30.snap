@@ -11,17 +11,17 @@ expression: screen(&mut app)
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● <1 m    ┃
-│  ┏━ resume 2 agents? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│ ▾┃  2 Claude Code sessions will start, in the background, each on its own conversation, in    ┃  ┃
-│  ┃  its directory. They rest at their prompt until you write to them.                         ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃    api                                                                                     ┃  ┃
-│  ┃    refunds                                                                                 ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  y resume 2   esc back                                                                     ┃  ┃
-│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2 hidden · . show ━┛
+│  ╔═ resume 2 agents? ═════════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│ ▾║  2 Claude Code sessions will start, in the background, each on its own conversation, in    ║  ┃
+│  ║  its directory. They rest at their prompt until you write to them.                         ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║    api                                                                                     ║  ┃
+│  ║    refunds                                                                                 ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  y resume 2   esc back                                                                     ║  ┃
+│  ║                                                                                            ║  ┃
+╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────── <1 m ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │

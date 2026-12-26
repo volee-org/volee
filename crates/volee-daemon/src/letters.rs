@@ -185,13 +185,11 @@ pub(crate) fn may_write(
 ) -> Result<Writer, String> {
     let id = match caller {
         Caller::Person => return Ok(Writer::Person),
-        Caller::Unknown => {
-            return Err(
-                "refused: volee cannot tell who writes, and never signs a message as the \
-                 person's without knowing. An agent just started is not listed yet: try again in \
-                 a few seconds"
-                    .to_owned(),
-            );
+        Caller::Unknown(doubt) => {
+            return Err(format!(
+                "refused: volee never signs a message as the person's without knowing, and \
+                 cannot tell who writes: {doubt}"
+            ));
         }
         Caller::Agent(id) => id,
     };
@@ -513,7 +511,7 @@ impl Post {
     /// Looks at every message that may still move. Whether one was handed over
     /// so lately that its proof is about to come.
     fn round(self: &Arc<Self>) -> Result<bool, StoreError> {
-        let Some(snapshot) = self.ui.newest() else {
+        let Some(snapshot) = self.ui.with_roles() else {
             return Ok(true);
         };
         let now = now_ms();

@@ -21,18 +21,18 @@ expression: shown
 │   ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
-╭─ worker · web-checkout ──────╮ ┃             ┏━ set this work aside? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ┃│                                    │
-│ repo     shop-web            │ ┃             ┃  /home/you/work/shop-web/.claude/worktrees/web-checkout                                      ┃        ┃│                                    │
-│ branch   feat/checkout       │ ┃             ┃  2 commits that main does not have. Nothing proves that this work landed.                    ┃        ┃│                                    │
-│ model    Opus 5.5            │ ┃             ┃  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no     ┃        ┃│                                    │
-│ ctx      22%                 │ ┃             ┃  commit is lost. The daemon checks again first.                                              ┃        ┃│                                    │
-│ state    ◌ ended 3 min       │ ┃             ┃  To take it up again (the Journal keeps it): git worktree add                                ┃        ┃│                                    │
-│ role     worker              │ ┃             ┃  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                        ┃        ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ┃                                                                                              ┃        ┃│                                    │
-│                              │ ┃             ┃  y set aside   esc cancel                                                                    ┃        ┃│                                    │
-│                              │ ┃             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛        ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃             ╔═ set this work aside? ═══════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+╭─ worker · web-checkout ──────╮ ┃             ║                                                                                              ║        ┃│                                    │
+│ repo     shop-web            │ ┃             ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                      ║        ┃│                                    │
+│ branch   feat/checkout       │ ┃             ║  2 commits that main does not have. Nothing proves that this work landed.                    ║        ┃│                                    │
+│ model    Opus 5.5            │ ┃             ║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no     ║        ┃│                                    │
+│ ctx      22%                 │ ┃             ║  commit is lost. The daemon checks again first.                                              ║        ┃│                                    │
+│ state    ◌ ended 3 min       │ ┃             ║  To take it up again (the Journal keeps it): git worktree add                                ║        ┃│                                    │
+│ role     worker              │ ┃             ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                        ║        ┃│                                    │
+│ changes  +96 −4 ↑1           │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ║  y set aside   esc cancel                                                                    ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

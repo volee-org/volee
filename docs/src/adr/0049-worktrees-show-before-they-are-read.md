@@ -27,6 +27,9 @@ running program.
   again until it is not. The rows are there as soon as git names the worktrees,
   then git's facts complete them, then the forge's. Without `now`, as closing a
   mission and older clients ask, the answer waits until everything is read.
+- **A name costs no reading.** With `names`, `worktrees.list` says which
+  worktrees there are and reads nothing of them. `volee tidy` finds by it the one
+  it is given, which the daemon then reads and judges alone.
 - **One call for the pull requests of a repository.** The last 500 are listed
   in one call, without their checks. A branch that list cannot speak for,
   because it does not go back far enough, is asked about alone. A forge that

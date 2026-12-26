@@ -1,8 +1,16 @@
-//! The windows over the screen: help, the card of an agent, the rail on a
-//! narrow screen, where an agent is, and the first run.
+//! What every window over the screen is made of, and the simplest of them:
+//! help, the card of an agent, where an agent is, and the first run.
+//!
+//! A window is told from a panel by its frame, which is double and of a color
+//! no panel has, by its title written as a label, and by the screen that fades
+//! behind it. All of them are opened by [`window`] or [`open_at`]: nothing else
+//! draws that frame.
+
+use std::cell::Cell;
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role_in, since};
 use crate::app::{App, Overlay};
@@ -10,28 +18,180 @@ use crate::select::map;
 use crate::theme::{self, bold, fg};
 use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
 
-/// A centred window, cleared, `width` by `height` at most.
-pub(crate) fn window(
-    buffer: &mut Buffer,
-    area: Rect,
-    width: u16,
-    height: u16,
-    title: &str,
-) -> Rect {
-    let width = width.min(area.width.saturating_sub(2));
-    let height = height.min(area.height.saturating_sub(2));
-    let at = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
-    );
+thread_local! {
+    // The window drawn last, which is on top; of the thread that draws.
+    static OPEN: Cell<Option<(Rect, bool)>> = const { Cell::new(None) };
+}
+
+/// To call before a screen is drawn.
+pub(crate) fn none_open() {
+    OPEN.set(None);
+}
+
+/// Where the window on top is.
+pub(crate) fn open() -> Option<Rect> {
+    OPEN.get().map(|(at, _)| at)
+}
+
+/// The same, when the screen behind it fades.
+pub(crate) fn fades() -> Option<Rect> {
+    OPEN.get().filter(|(_, fades)| *fades).map(|(at, _)| at)
+}
+
+/// Leaves the screen behind the window its colors: they are what is chosen.
+pub(crate) fn keep_the_colors() {
+    OPEN.set(open().map(|at| (at, false)));
+}
+
+/// The title of a window, and whether it asks to confirm a loss: the only
+/// windows in red.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Title<'a> {
+    text: &'a str,
+    loss: bool,
+}
+
+impl<'a> Title<'a> {
+    /// Of a window that asks to confirm a loss when `loss` is true.
+    pub(crate) fn asks(text: &'a str, loss: bool) -> Self {
+        Self { text, loss }
+    }
+}
+
+impl<'a> From<&'a str> for Title<'a> {
+    fn from(text: &'a str) -> Self {
+        Self::asks(text, false)
+    }
+}
+
+impl<'a> From<&'a String> for Title<'a> {
+    fn from(text: &'a String) -> Self {
+        Self::asks(text, false)
+    }
+}
+
+/// Opens a window at `at`, cleared and framed; returns all of its inside.
+pub(crate) fn open_at<'a>(buffer: &mut Buffer, at: Rect, title: impl Into<Title<'a>>) -> Rect {
+    let title = title.into();
     for y in at.y..at.bottom() {
         for x in at.x..at.right() {
             buffer[(x, y)].reset();
         }
     }
-    boxed(buffer, at, title, Frame::Focused)
+    OPEN.set(Some((at, true)));
+    let frame = if title.loss {
+        Frame::Loss
+    } else {
+        Frame::Window
+    };
+    boxed(buffer, at, title.text, frame)
+}
+
+/// The empty lines above and below `rows` lines in a frame `most` high: none
+/// when there is no room for them.
+fn air(rows: u16, most: u16) -> (u16, u16) {
+    match most.saturating_sub(rows.saturating_add(2)) {
+        0 => (0, 0),
+        1 => (1, 0),
+        _ => (1, 1),
+    }
+}
+
+/// Opens a window in the middle of `area` for `rows` lines, its keys
+/// included, `width` wide at most with its frame. Returns the room of these
+/// lines: fewer of them when `area` is too small.
+pub(crate) fn window<'a>(
+    buffer: &mut Buffer,
+    area: Rect,
+    width: u16,
+    rows: u16,
+    title: impl Into<Title<'a>>,
+) -> Rect {
+    placed(buffer, area, rows, title, |height| {
+        middle(area, width, height)
+    })
+}
+
+/// The same in the bottom right of `area`, over its last line: the screen
+/// stays in sight beside it.
+pub(crate) fn in_the_corner<'a>(
+    buffer: &mut Buffer,
+    area: Rect,
+    width: u16,
+    rows: u16,
+    title: impl Into<Title<'a>>,
+) -> Rect {
+    placed(buffer, area, rows, title, |height| {
+        Rect::new(
+            area.right().saturating_sub(width + 1),
+            area.bottom().saturating_sub(height + 1),
+            width,
+            height,
+        )
+    })
+}
+
+fn placed<'a>(
+    buffer: &mut Buffer,
+    area: Rect,
+    rows: u16,
+    title: impl Into<Title<'a>>,
+    at: impl Fn(u16) -> Rect,
+) -> Rect {
+    let most = area.height.saturating_sub(2);
+    let (above, below) = air(rows, most);
+    let height = rows.saturating_add(2 + above + below).min(most);
+    let inside = open_at(buffer, at(height), title);
+    Rect::new(
+        inside.x,
+        inside.y + above,
+        inside.width,
+        inside.height.saturating_sub(above + below),
+    )
+}
+
+/// `width` by `height` at most, in the middle of `area`.
+fn middle(area: Rect, width: u16, height: u16) -> Rect {
+    let width = width.min(area.width.saturating_sub(2));
+    let height = height.min(area.height.saturating_sub(2));
+    Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    )
+}
+
+/// A panel in the middle of a screen that shows nothing else: not a window.
+pub(crate) fn alone(buffer: &mut Buffer, area: Rect, width: u16, height: u16, title: &str) -> Rect {
+    boxed(buffer, middle(area, width, height), title, Frame::Focused)
+}
+
+/// Writes the keys of a window, `y remove   esc cancel`: each key stands out,
+/// what it does does not.
+pub(crate) fn keys(buffer: &mut Buffer, x: u16, y: u16, width: u16, keys: &str) {
+    let end = x.saturating_add(width);
+    let mut at = x;
+    let mut rest = keys;
+    while !rest.is_empty() && at < end {
+        let gap = rest.len() - rest.trim_start_matches(' ').len();
+        let (blank, words) = rest.split_at(gap);
+        let one = words.find("  ").unwrap_or(words.len());
+        let (one, after) = words.split_at(one);
+        let (key, does) = one.split_at(one.find(' ').unwrap_or(one.len()));
+        at = put(buffer, at, y, end - at, blank, Style::new());
+        at = put(buffer, at, y, end - at, key, bold(theme::LAVENDER));
+        at = put(buffer, at, y, end - at, does, fg(theme::DIM));
+        rest = after;
+    }
+}
+
+/// Writes them on the last line of a window's `room`.
+pub(crate) fn foot(buffer: &mut Buffer, room: Rect, words: &str) {
+    let width = room.width.saturating_sub(4);
+    if room.height > 0 {
+        keys(buffer, room.x + 2, room.bottom() - 1, width, words);
+    }
 }
 
 /// `text` cut into lines of `width` columns, at spaces where possible. A line
@@ -64,7 +224,7 @@ pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
-fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, ratatui::style::Style)]) {
+fn write(buffer: &mut Buffer, inside: Rect, lines: &[(String, Style)]) {
     for (index, (line, style)) in lines.iter().enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(u16::MAX - inside.y);
         if y >= inside.bottom() {
@@ -102,15 +262,11 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Told(report)) => {
             let width: u16 = 90;
             let text = usize::from(width.min(area.width.saturating_sub(2)).saturating_sub(6));
-            let mut lines = vec![(String::new(), fg(theme::TEXT))];
+            let mut lines = Vec::new();
             for line in &report.lines {
                 lines.extend(wrap(line, text).into_iter().map(|l| (l, fg(theme::TEXT))));
             }
-            lines.push((String::new(), fg(theme::TEXT)));
-            lines.push(("esc close".to_owned(), fg(theme::DIM)));
-            let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-            let inside = window(buffer, area, width, height, &report.title);
-            write(buffer, inside, &lines);
+            said(buffer, area, width, &report.title, &lines, "esc close");
         }
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
@@ -119,6 +275,24 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
         Some(Overlay::Leader(path)) => crate::leader::draw(app, &path, buffer, area),
         None => {}
+    }
+}
+
+/// A window of `lines` with its keys under them. When they do not all fit, the
+/// lines come first: the last line of the screen says how to close it.
+fn said(
+    buffer: &mut Buffer,
+    area: Rect,
+    width: u16,
+    title: &str,
+    lines: &[(String, Style)],
+    keys: &str,
+) {
+    let rows = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+    let room = window(buffer, area, width, rows.saturating_add(2), title);
+    write(buffer, room, lines);
+    if room.height > rows {
+        foot(buffer, room, keys);
     }
 }
 
@@ -132,21 +306,14 @@ fn update(buffer: &mut Buffer, area: Rect, file: &std::path::Path) {
          {}. Only volee's own entries change.",
         file.display()
     );
-    let mut lines = vec![(String::new(), fg(theme::TEXT))];
-    lines.push((
+    let mut lines = vec![(
         "Update the Claude Code connection?".to_owned(),
         bold(theme::YELLOW),
-    ));
+    )];
     lines.push((String::new(), fg(theme::TEXT)));
     lines.extend(wrap(&body, text).into_iter().map(|l| (l, fg(theme::TEXT))));
-    lines.push((String::new(), fg(theme::TEXT)));
-    lines.push((
-        "[Enter] yes   [n] no, do not ask again   [esc] later".to_owned(),
-        bold(theme::TEXT),
-    ));
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, width, height, "Claude Code connection");
-    write(buffer, inside, &lines);
+    let keys = "[Enter] yes   [n] no, do not ask again   [esc] later";
+    said(buffer, area, width, "Claude Code connection", &lines, keys);
 }
 
 /// The keys of the birds' screen.
@@ -156,11 +323,12 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         "  {:<12} what waits for you, while its badge shows",
         app.requests_key().to_string()
     );
-    let lines: Vec<(String, ratatui::style::Style)> = [
+    let lines: Vec<(String, Style)> = [
         ("KEYS", head),
         ("  ↑↓←→ hjkl   choose a bird", text),
         ("  ↵            open the agent here", text),
         ("  p  ⇧↵        go to it in your multiplexer", text),
+        ("  m            the whole message of the bubble", text),
         (asks.as_str(), text),
         (
             "  f            feathers: swallow, pompon, nightingale",
@@ -203,7 +371,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    keys(buffer, area, "birds", app.help_scroll, lines);
+    listed(buffer, area, "birds", app.help_scroll, "", lines);
 }
 
 #[allow(clippy::too_many_lines)] // One list of lines.
@@ -233,7 +401,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let theme_line = line(crate::leader::Act::Theme, "theme; u s: setup");
     let head = bold(theme::MAUVE);
     let text = fg(theme::TEXT);
-    let lines: Vec<(String, ratatui::style::Style)> = [
+    let lines: Vec<(String, Style)> = [
         ("EVERYWHERE", head),
         (
             "  ↑↓←→ hjkl   move (along the links)   g G  first, last",
@@ -305,40 +473,53 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  f F  p       Worktrees: free its builds, all; its setup",
             text,
         ),
-        (
-            "No key decides in the first half second.         esc closes",
-            fg(theme::DIM),
-        ),
     ]
     .into_iter()
     .map(|(line, style)| (line.to_owned(), style))
     .collect();
-    keys(buffer, area, "keys", scroll, lines);
+    let note = "No key decides in the first half second.";
+    listed(buffer, area, "keys", scroll, note, lines);
 }
 
-/// A window of keys, as tall as they need.
-fn keys(
+/// A window of keys, as tall as they need, `note` before its last line.
+fn listed(
     buffer: &mut Buffer,
     area: Rect,
     title: &str,
     scroll: usize,
-    lines: Vec<(String, ratatui::style::Style)>,
+    note: &str,
+    mut lines: Vec<(String, Style)>,
 ) {
-    // In a terminal too small for the whole list, it scrolls: the window
-    // keeps its last line to say so.
-    let room = usize::from(area.height.saturating_sub(4));
-    let lines = if lines.len() > room && room > 2 {
-        let shown = room - 1;
-        let from = scroll.min(lines.len() - shown);
-        let mut part: Vec<_> = lines.into_iter().skip(from).take(shown).collect();
-        part.push(("↑↓ jk   more keys   esc closes".to_owned(), fg(theme::DIM)));
-        part
+    if !note.is_empty() {
+        lines.push((note.to_owned(), fg(theme::DIM)));
+    }
+    // In a terminal too small for the whole list, it scrolls: the last line
+    // says so.
+    let most = usize::from(area.height.saturating_sub(4));
+    let scrolls = lines.len() + 1 > most;
+    let shown = if scrolls {
+        most.saturating_sub(1)
     } else {
-        lines
+        lines.len()
     };
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, 70, height, title);
-    write(buffer, inside, &lines);
+    let from = scroll.min(lines.len() - shown);
+    let gap = usize::from(!scrolls && lines.len() + 2 <= most);
+    let rows = u16::try_from(shown + gap + 1).unwrap_or(u16::MAX);
+    let room = window(buffer, area, 70, rows, title);
+    let wide = room.width.saturating_sub(4);
+    for ((line, style), y) in lines.iter().skip(from).take(shown).zip(room.y..) {
+        // `  key   what it does`: the key stands out.
+        let named = line.strip_prefix("  ").and_then(|rest| rest.find("  "));
+        let (key, does) = line.split_at(named.map_or(0, |at| at + 2));
+        let x = put(buffer, room.x + 2, y, wide, key, bold(theme::LAVENDER));
+        put(buffer, x, y, (room.x + 2 + wide) - x, does, *style);
+    }
+    let more = if scrolls {
+        "↑↓ jk more keys   esc close"
+    } else {
+        "esc close"
+    };
+    foot(buffer, room, more);
 }
 
 #[allow(clippy::too_many_lines)] // One line per field, in reading order.
@@ -388,7 +569,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("session", agent.session_id.clone()),
     ];
-    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    let mut lines = Vec::new();
     for (key, value) in fields {
         if !value.is_empty() {
             for (index, part) in wrap(&value, text.saturating_sub(11))
@@ -452,14 +633,12 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             ));
         }
     }
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = window(buffer, area, width, height, &App::name(agent));
-    write(buffer, inside, &lines);
+    said(buffer, area, width, &App::name(agent), &lines, "esc close");
 }
 
 /// The lines of a drone in the sheet: one with what it is and how it stands,
 /// then its last line when it has one.
-fn drone_lines(app: &App, drone: &Drone) -> Vec<(String, ratatui::style::Style)> {
+fn drone_lines(app: &App, drone: &Drone) -> Vec<(String, Style)> {
     let (state, tone) = match (drone.ended_at, drone.end) {
         (None, _) => (
             format!("running {}", age(app.now - drone.started_at)),
@@ -501,6 +680,9 @@ pub(super) fn first_run(app: &App, buffer: &mut Buffer, body: Rect) {
     lines.push((String::new(), fg(theme::TEXT)));
     lines.push(("? keys    q quit".to_owned(), fg(theme::DIM)));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
-    let inside = window(buffer, body, 80, height, title);
+    let inside = alone(buffer, body, 80, height, title);
     write(buffer, inside, &lines);
 }
+
+#[cfg(test)]
+mod tests;

@@ -9,22 +9,22 @@ expression: "screen(&mut app, 100, 30)"
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
 │   ◆ lead-shop        ○ │ ┃   ◆ lead-shop                        lead        ○ idle          38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
-│ ▾ MISSIONS ─────────── │ ┃ ▸ ╰─ ◆ checkout                      mission     ● working       38%  ┃
-│  ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│▸ ┃  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ┃  ┃
-│  ┃  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ┃  ┃
-│  ┃  in the window.                                                                            ┃  ┃
-│ ▾┃  Not touched: checkout: not here                                                           ┃  ┃
-│  ┃  Not touched: api-orders: not here                                                         ┃  ┃
-│  ┃  Not touched: docs-api: not here                                                           ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  The mission is marked closed, with today's date and this line:                            ┃  ┃
-│  ┃  │ Sell more than one thing per cart▏                                                      ┃  ┃
-│  ┃  No other branch is deleted. A worker that stays is listed under this mission.             ┃  ┃
-╰─ ┃                                                                                            ┃ ━┛
-╭─ ┃  ↵ close   ^u clear   esc cancel                                                           ┃ ─╮
-│ w┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│ Mission: Sell more than one thing per cart                                                       │
+│ ▾╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│▸ ║  Needs your confirmation: checkout is listed as working, but it ended its turn and every   ║  ┃
+│  ║  worker has finished: it seems frozen. It is closed past only with `--frozen`, or Enter    ║  ┃
+│  ║  in the window.                                                                            ║  ┃
+│ ▾║  Not touched: checkout: not here                                                           ║  ┃
+│  ║  Not touched: api-orders: not here                                                         ║  ┃
+│  ║  Not touched: docs-api: not here                                                           ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  The mission is marked closed, with today's date and this line:                            ║  ┃
+│  ║  │ Sell more than one thing per cart▏                                                      ║  ┃
+│  ║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
+╰─ ║                                                                                            ║ ━┛
+╭─ ║  ↵ close   ^u clear   esc cancel                                                           ║ ─╮
+│ w║                                                                                            ║  │
+│ M╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

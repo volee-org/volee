@@ -549,7 +549,7 @@ pub(crate) async fn put_record(
     may_put_record(shared, peer, &record).await?;
     let store = launch_store(shared)?;
     let open = tokio::task::spawn_blocking(move || {
-        store.with(|store| crate::launches::told(store, record, crate::acts::now_ms()))
+        store.with(|store| crate::launches::told(store, record, peer, crate::acts::now_ms()))
     })
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
@@ -571,8 +571,67 @@ pub(crate) async fn may_put_record(
 ) -> Result<(), DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     let known = known_launch(shared, &record.id).await;
-    crate::delegation::may_put(&snapshot, &caller, record, known.as_ref())
+    let past = past_of(shared, record, known.as_ref()).await?;
+    crate::delegation::may_put(&snapshot, &caller, record, known.as_ref(), past)
         .map_err(DaemonError::InvalidParams)
+}
+
+/// What volee heard of the sessions `record` names. What cannot be read is not
+/// taken for nothing.
+async fn past_of(
+    shared: &Arc<Shared>,
+    record: &LaunchRecord,
+    known: Option<&LaunchRecord>,
+) -> Result<crate::delegation::Past, DaemonError> {
+    let ui = shared.ui.get();
+    let sources = ui
+        .map(|ui| Arc::clone(&ui.sources))
+        .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
+    let named = record.session_id.clone();
+    let before = known.and_then(|known| known.session_id.clone());
+    let (id, cwd) = (record.id.clone(), record.cwd.clone());
+    tokio::task::spawn_blocking(move || {
+        let store = sources.store().ok_or(NO_RECORDS)?;
+        let failed = |error: volee_store::StoreError| error.to_string();
+        let heard = |session: &str| {
+            let digest = sources.digests.advance(&store, session).map_err(failed)?;
+            Ok::<_, String>(digest.first_at.or(digest.last.as_ref().map(|last| last.at)))
+        };
+        let came = before
+            .as_deref()
+            .map(heard)
+            .transpose()?
+            .flatten()
+            .is_some();
+        let Some(named) = named.filter(|named| before.as_ref() != Some(named)) else {
+            return Ok(crate::delegation::Past { taken: false, came });
+        };
+        let opened = store.launch_opened_at(&id).map_err(failed)?;
+        let before = |at: i64| opened.is_none_or(|opened| at < opened);
+        // Its conversation, when volee heard nothing of it.
+        let projects = sources.files.projects.as_deref();
+        let begun = projects
+            .and_then(|projects| transcript::locate(projects, &cwd, &named))
+            .is_some_and(|file| transcript::begun_at(&file).is_none_or(before));
+        let older = begun || heard(&named)?.is_some_and(before);
+        let launches = crate::launches::open(&store).map_err(failed)?;
+        let of_another = launches
+            .iter()
+            .any(|l| l.id != id && l.session_id.as_ref() == Some(&named));
+        let linked = sources.files.roles_file.as_deref().is_some_and(|path| {
+            roles::read(path)
+                .roles
+                .iter()
+                .any(|r| r.session_id == named)
+        });
+        Ok(crate::delegation::Past {
+            taken: older || of_another || linked,
+            came,
+        })
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)
 }
 
 /// The launches in the database, for work that must not hold it meanwhile.
@@ -610,13 +669,20 @@ impl LaunchStore {
         self.with(|store| crate::launches::rewrite(store, id, change))
     }
 
+    /// Whether there is, or was, a launch `id`, for the process `from`.
+    pub(crate) fn is_written(&self, id: &str, from: Option<u32>) -> Result<bool, String> {
+        self.with(|store| crate::launches::is_written(store, id, from))
+    }
+
     /// Opens the launch of a worker, unless `coordinator` was closed.
     pub(crate) fn join(
         &self,
         record: &LaunchRecord,
         coordinator: Option<&str>,
+        from: Option<u32>,
     ) -> Result<bool, String> {
-        self.with(|store| crate::launches::join(store, record, coordinator, crate::acts::now_ms()))
+        let now = crate::acts::now_ms();
+        self.with(|store| crate::launches::join(store, record, coordinator, from, now))
     }
 }
 
@@ -844,11 +910,27 @@ pub(crate) async fn close_record(
     peer: Option<u32>,
     params: CloseParams,
 ) -> Result<Empty, DaemonError> {
-    if let Some(launch) = known_launch(shared, &params.id).await {
-        let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
-        crate::delegation::may_forget(&snapshot, &caller, &launch)
-            .map_err(DaemonError::InvalidParams)?;
+    let mut known = known_launch(shared, &params.id).await;
+    if let (None, Some(from)) = (&known, peer) {
+        let (store, id) = (launch_store(shared)?, params.id.clone());
+        let now = crate::acts::now_ms();
+        let work = move || store.with(|store| crate::launches::never(store, &id, from, now));
+        let done = tokio::task::spawn_blocking(work)
+            .await
+            .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+            .map_err(DaemonError::Unavailable)?;
+        if done {
+            return Ok(Empty {});
+        }
+        // Written since it was looked for.
+        known = known_launch(shared, &params.id).await;
     }
+    let Some(launch) = known else {
+        return Ok(Empty {});
+    };
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
+    crate::delegation::may_forget(&snapshot, &caller, &launch)
+        .map_err(DaemonError::InvalidParams)?;
     write_records(shared, move |store, now| {
         store.close_launch(&params.id, now).map(|_| ())
     })
@@ -1034,7 +1116,7 @@ pub(crate) async fn ending(
     let snapshot = shared
         .ui
         .get()
-        .and_then(|ui| ui.newest())
+        .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
     crate::reports::ending(path, params, snapshot)
         .await

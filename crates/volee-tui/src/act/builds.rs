@@ -226,13 +226,7 @@ pub(super) fn ask(app: &mut App, buffer: &mut Buffer, area: Rect, these: &[Heavy
         }
     }
     let all: u64 = these.iter().map(Heavy::bytes).sum();
-    let footer = [
-        (String::new(), fg(theme::TEXT)),
-        (
-            "y remove them   ↑↓ scroll   esc cancel".to_owned(),
-            fg(theme::LAVENDER),
-        ),
-    ];
+    let footer = ["y remove them   ↑↓ scroll   esc cancel"];
     let title = format!("free at most {}?", human(all));
     let from = usize::from(app.act.scroll);
     let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);

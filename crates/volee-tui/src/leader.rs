@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 
 use crate::app::App;
 use crate::can::Do;
-use crate::draw::{Frame, boxed, put};
+use crate::draw::{put, windows};
 use crate::theme::{self, bold, fg};
 
 /// What an entry does.
@@ -283,7 +283,7 @@ fn title(path: &[char]) -> String {
         }
     }
     if words.is_empty() {
-        "␣ leader · esc closes".to_owned()
+        "␣ leader".to_owned()
     } else {
         let keys: Vec<String> = path.iter().map(char::to_string).collect();
         format!("␣ {} · {}", keys.join(" "), words.join(" · "))
@@ -296,19 +296,8 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
         return;
     };
     let entries: Vec<&Entry> = entries.iter().filter(|e| e.offered(app).is_ok()).collect();
-    let height = u16::try_from(entries.len() + 2).unwrap_or(u16::MAX);
-    let width = 62.min(area.width.saturating_sub(2));
-    let at = Rect::new(
-        area.right().saturating_sub(width + 1),
-        area.bottom().saturating_sub(height + 1),
-        width,
-        height.min(area.height),
-    );
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)].reset();
-        }
-    }
+    let rows = u16::try_from(entries.len() + 2).unwrap_or(u16::MAX);
+    let width = 64.min(area.width.saturating_sub(2));
     let heading = if path.is_empty() {
         title(path)
     } else {
@@ -317,15 +306,15 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
             None => title(path),
         }
     };
-    let inside = boxed(buffer, at, &heading, Frame::Plain);
+    let inside = windows::in_the_corner(buffer, area, width, rows, &heading);
     for (row, entry) in entries.iter().enumerate() {
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         if y >= inside.bottom() {
-            break;
+            return;
         }
         let x = put(
             buffer,
-            inside.x + 1,
+            inside.x + 2,
             y,
             2,
             &entry.key.to_string(),
@@ -343,11 +332,17 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
             buffer,
             x,
             y,
-            inside.right().saturating_sub(x + 1),
+            inside.right().saturating_sub(x + 2),
             entry.help,
             fg(theme::DIM),
         );
     }
+    let back = if path.is_empty() {
+        "esc close"
+    } else {
+        "esc close   ⌫ back"
+    };
+    windows::foot(buffer, inside, back);
 }
 
 #[cfg(test)]

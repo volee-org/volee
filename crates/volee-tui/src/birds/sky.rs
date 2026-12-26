@@ -1,7 +1,7 @@
 //! The scenery: the night, the hills and the tree. It does not move, so it is painted once for a
 //! window and kept.
 
-use super::layout::Plan;
+use super::layout::{Bough, Plan};
 use super::paint::{Fineness, Ink, hash, mix, round};
 
 /// The painted scenery, one colour per pixel.
@@ -134,7 +134,7 @@ impl Easel<'_> {
 
     /// No star behind a line of names.
     fn on_names(&self, y: f64) -> bool {
-        self.plan.branches.iter().any(|b| {
+        self.plan.boughs.iter().any(|b| {
             let l = f64::from(self.plan.name_line(b));
             y > l - 2. && y < l + 3.
         })
@@ -354,10 +354,15 @@ impl Easel<'_> {
         let plan = self.plan;
         let u = plan.sizes.worker.u().max(0.6);
         let (lift, wide, high) = plan.scenery.leaves;
-        for b in &plan.branches {
+        for b in &plan.boughs {
+            let Some(low) = b.leaves else { continue };
+            // Behind the birds of the bough, halfway to its twigs when it has some.
             for (q, i) in [(0.85, 0), (0.7, 1), (0.5, 2), (0.27, 3)] {
                 let s = b.len * q;
-                let y = b.top(s, 1.) - if i % 2 == 1 { 9. } else { 5. } * u * lift;
+                if s < b.from {
+                    continue;
+                }
+                let y = b.top(s, 1.) + low * 0.6 - if i % 2 == 1 { 9. } else { 5. } * u * lift;
                 let rx = 15. * self.wide * if i == 0 { 1.05 - 0.3 } else { 1.05 } * wide;
                 let ry = if i % 2 == 1 { 8. } else { 7. } * u * high;
                 let seed = b.y as i32 + i * 9;
@@ -403,11 +408,38 @@ impl Easel<'_> {
         }
     }
 
+    /// The colour of the wood, `j` pixels under its top of `thick`.
+    fn grain(&self, x: i32, j: i32, thick: i32) -> usize {
+        let g = hash(if self.fine() { x >> 1 } else { x } * 17 + j * 5);
+        let z = f64::from(j) / f64::from(thick);
+        if j == 0 {
+            if g > 0.3 { 4 } else { 3 }
+        } else if j == thick - 1 {
+            0
+        } else if !self.fine() {
+            if g > 0.6 { 2 } else { 1 }
+        } else if j == 1 {
+            3
+        } else if z < 0.45 {
+            if g > 0.5 { 2 } else { 1 }
+        } else if z > 0.75 {
+            usize::from(g > 0.6)
+        } else if g > 0.75 {
+            2
+        } else {
+            1
+        }
+    }
+
     fn branches(&mut self) {
         let plan = self.plan;
         let bark = self.bark();
-        for b in &plan.branches {
-            for n in 0..=(b.len * self.kf()) as i32 {
+        // The twigs first: they come from behind the wood they grow on.
+        for b in plan.boughs.iter().rev() {
+            if let Some(root) = b.stem {
+                self.stem(b, root);
+            }
+            for n in (b.from * self.kf()) as i32..=(b.len * self.kf()) as i32 {
                 let s = f64::from(n) / self.kf();
                 let x = if b.side > 0. {
                     round((plan.crown.0 + s) * self.kf()) as i32
@@ -415,31 +447,49 @@ impl Easel<'_> {
                     round((plan.crown.0 - s) * self.kf()) as i32 - 1
                 };
                 let y = round(b.top(s, self.kf()) * self.kf()) as i32;
-                let wood = plan.scenery.wood;
-                let slim = wood + (1.6 - wood) * (s / b.len);
-                let fork = (1. - s / 9.).max(0.) * 3. * self.wide;
-                let thick = (round(self.kf() * (slim + fork)) as i32).max(2 * self.k);
+                let slim = b.wood + (1.4 - b.wood) * ((s - b.from) / (b.len - b.from)).max(0.);
+                let fork = if b.stem.is_some() {
+                    0.
+                } else {
+                    (1. - s / 9.).max(0.) * 3. * self.wide
+                };
+                let thick = (round(self.kf() * (slim + fork)) as i32).max(self.k);
                 for j in 0..thick {
-                    let g = hash(if self.fine() { x >> 1 } else { x } * 17 + j * 5);
-                    let z = f64::from(j) / f64::from(thick);
-                    let tone = if j == 0 {
-                        if g > 0.3 { 4 } else { 3 }
-                    } else if j == thick - 1 {
-                        0
-                    } else if !self.fine() {
-                        if g > 0.6 { 2 } else { 1 }
-                    } else if j == 1 {
-                        3
-                    } else if z < 0.45 {
-                        if g > 0.5 { 2 } else { 1 }
-                    } else if z > 0.75 {
-                        usize::from(g > 0.6)
-                    } else if g > 0.75 {
-                        2
-                    } else {
-                        1
-                    };
+                    let tone = self.grain(x, j, thick);
                     self.put(x, y + j, bark[tone]);
+                }
+            }
+        }
+    }
+
+    /// A twig leaves the wood above it: it falls, then turns to its flat part.
+    fn stem(&mut self, b: &Bough, (s0, y0): (f64, f64)) {
+        let bark = self.bark();
+        let (s1, y1) = (b.from, b.top(b.from, self.kf()));
+        let half = b.wood * 0.5 * self.kf();
+        let long = ((s1 - s0).abs() + (y1 - y0).abs()) * self.kf() * 2.;
+        for n in 0..=long as i32 {
+            let t = f64::from(n) / long;
+            // It falls first, then goes out.
+            let (p, q, r) = ((1. - t) * (1. - t), 2. * t * (1. - t), t * t);
+            let corner = s0 + (s1 - s0) * 0.3;
+            let s = p * s0 + q * corner + r * s1;
+            let y = (p * y0 + (q + r) * y1) * self.kf() + half;
+            let x = (self.plan.crown.0 + b.side * s) * self.kf();
+            for j in (-half).floor() as i32..=half.ceil() as i32 {
+                for i in (-half).floor() as i32..=half.ceil() as i32 {
+                    let (dx, dy) = (f64::from(i) + 0.5, f64::from(j) + 0.5);
+                    if dx.hypot(dy) <= half {
+                        let edge = (dx + dy) / half;
+                        let tone = if edge < -0.7 {
+                            3
+                        } else if edge < 0.3 {
+                            2
+                        } else {
+                            usize::from(edge < 0.9)
+                        };
+                        self.put((x + dx) as i32, (y + dy) as i32, bark[tone]);
+                    }
                 }
             }
         }
@@ -470,9 +520,10 @@ impl Easel<'_> {
     fn leaves(&mut self) {
         let plan = self.plan;
         let (dark, mid, light) = (self.green(1), self.green(2), self.green(3));
-        for b in &plan.branches {
-            for i in 0..5 * self.k {
-                let s = b.len * (0.3 + hash(b.y as i32 + i * 3) * 0.68);
+        for b in &plan.boughs {
+            for i in 0..if b.leaves.is_some() { 4 } else { 1 } * self.k {
+                let seed = b.y as i32 + b.from as i32 * 7 + i * 3;
+                let s = b.from + (b.len - b.from) * (0.3 + hash(seed) * 0.68);
                 let x = ((plan.crown.0 + b.side * s) * self.kf()).floor() as i32;
                 let y = round((b.top(s, self.kf()) + 2.) * self.kf()) as i32;
                 self.put(x, y, light);

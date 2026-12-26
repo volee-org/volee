@@ -80,10 +80,10 @@ it saved.
 - A session can start to ask between volee's last look and the moment the text
   is on its socket. Measured with both dialogs open: Claude Code queues the
   text, and nothing is answered by it.
-- A process an agent detaches on purpose from its own ancestors, under the same
-  user, cannot be told from the person's shell. This stops an agent that tries
-  the obvious ways, not a program built to deceive: the same limit as answers
-  ([0031](0031-the-lead-answers-for-the-person.md)).
+- A process an agent detaches on purpose from its own ancestors was taken for
+  the person's shell; without a terminal, it no longer is
+  ([0059](0059-in-doubt-it-is-not-the-person.md)). This stops an agent that tries
+  the obvious ways, not a program built to deceive.
 - The text of the messages is in volee's database, for as long as its events
   ([0043](0043-old-events-are-erased.md)). The Journal, kept for ever, says how
   each went and never its words.

@@ -132,6 +132,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
                 hook_port: None,
                 roles_file: None,
             },
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -309,6 +310,7 @@ async fn the_first_snapshot_does_not_wait_for_git() {
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
         evidence: EvidenceSources {
             git: Some(Arc::new(git)),
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: None,
@@ -344,8 +346,10 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
     let work = root.join("shop");
     common::repository(&work);
 
+    let runs = common::a_process();
     let listed = |id: &str, name: &str| ListedSession {
         alive: true,
+        pid: (id == "s-lead").then_some(runs),
         name: Some(name.to_owned()),
         ..ListedSession::new(SessionKey::claude(id), &work, AgentState::Idle)
     };
@@ -373,6 +377,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
                     .env("GIT_CONFIG_GLOBAL", "/dev/null")
                     .env("GIT_CONFIG_NOSYSTEM", "1"),
             )),
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -464,6 +469,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         .unwrap_err()
         .to_string();
     assert!(refused.contains("refunds is a coordinator"), "{refused}");
+    let boss = common::run_by(runs);
     let refused = client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".into(),
@@ -476,6 +482,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
         .await
         .unwrap_err()
         .to_string();
+    drop(boss);
     assert!(
         refused.contains("Not closed, nothing changed:") && refused.contains("cart is working."),
         "{refused}"
@@ -653,6 +660,7 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
                     .env("GIT_CONFIG_GLOBAL", "/dev/null")
                     .env("GIT_CONFIG_NOSYSTEM", "1"),
             )),
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -774,6 +782,7 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
                 roles_file: Some(roles_file.clone()),
                 ..UiFiles::default()
             },
+            callers: common::typed,
             ..EvidenceSources::default()
         },
         hook_server: Some(HookServerConfig {
@@ -1019,7 +1028,10 @@ async fn an_agent_is_described_from_its_launch_task() {
     )
     .unwrap();
     std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let mut evidence = EvidenceSources::default();
+    let mut evidence = EvidenceSources {
+        callers: common::typed,
+        ..EvidenceSources::default()
+    };
     evidence.settings.claude.command = claude.to_string_lossy().into_owned();
     evidence.settings.descriptions.language = Some("french".to_owned());
 
@@ -1196,7 +1208,10 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
         clock: Arc::new(ManualClock::at(10_000)),
         harnesses: vec![],
         harness: Some(Arc::clone(&harness) as Arc<dyn Harness>),
-        evidence: EvidenceSources::default(),
+        evidence: EvidenceSources {
+            callers: common::typed,
+            ..EvidenceSources::default()
+        },
         hook_server: Some(HookServerConfig {
             addr,
             token: TOKEN.into(),

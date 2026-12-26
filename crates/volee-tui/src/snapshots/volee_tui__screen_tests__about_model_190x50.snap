@@ -16,27 +16,27 @@ expression: by_model
 │ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
 │   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
 │   ○ try-ratatui            ○ │ ┃  ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                          ┃│                                    │
-│                              │ ┃  │ ● working · 7 min            │                         │ ◉ 1 worker waits             │                          ┃│                                    │
-│                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃  │ ct┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┃│                                    │
-╭─ worker · web-checkout ──────╮ ┃  ╰───┃                                                                                                            ┃ ┃│                                    │
-│ repo     shop-web            │ ┃      ┃  about      Rebuilds the checkout page                                                                     ┃ ┃│                                    │
-│ branch   feat/checkout       │ ┃      ┃  role       worker                                                                                         ┃ ┃│                                    │
-│ model    Opus 5.5            │ ┃      ┃  state      ● working 3 min                                                                                ┃ ┃│                                    │
-│ ctx      22%                 │ ┃      ┃  mission    checkout                                                                                       ┃ ┃│                                    │
-│ state    ● working 3 min     │ ┃      ┃  repo       shop-web                                                                                       ┃ ┃│                                    │
-│ mission  checkout            │ ┃      ┃  branch     feat/checkout                                                                                  ┃ ┃│                                    │
-│ role     worker              │ ┃      ┃  base       main                                                                                           ┃ ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃      ┃  changes    +96 −4 ↑1                                                                                      ┃ ┃│                                    │
-│ where    a terminal          │ ┃      ┃  model      Opus 5.5                                                                                       ┃ ┃│                                    │
-│                              │ ┃      ┃  ctx        22%                                                                                            ┃ ┃│                                    │
-│                              │ ┃      ┃  directory  /work/shop-web                                                                                 ┃ ┃│                                    │
-│                              │ ┃      ┃  process    48000                                                                                          ┃ ┃│                                    │
-│                              │ ┃      ┃  session    web-checkout                                                                                   ┃ ┃│                                    │
-│                              │ ┃      ┃                                                                                                            ┃ ┃│                                    │
-│                              │ ┃      ┃  Edit: src/cart/CartPage.tsx                                                                               ┃ ┃│                                    │
-│                              │ ┃      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃│                                    │
-│                              │ ┃                                      ╰─◇ pytest or… ✓ 3 min                                                         ┃│                                    │
+│                              │ ┃  │ ● ╔═ web-checkout ═════════════════════════════════════════════════════════════════════════════════════════════╗ ┃│                                    │
+│                              │ ┃  │ sh║                                                                                                            ║ ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ct║  about      Rebuilds the checkout page                                                                     ║ ┃│                                    │
+╭─ worker · web-checkout ──────╮ ┃  ╰───║  role       worker                                                                                         ║ ┃│                                    │
+│ repo     shop-web            │ ┃      ║  state      ● working 3 min                                                                                ║ ┃│                                    │
+│ branch   feat/checkout       │ ┃      ║  mission    checkout                                                                                       ║ ┃│                                    │
+│ model    Opus 5.5            │ ┃      ║  repo       shop-web                                                                                       ║ ┃│                                    │
+│ ctx      22%                 │ ┃      ║  branch     feat/checkout                                                                                  ║ ┃│                                    │
+│ state    ● working 3 min     │ ┃      ║  base       main                                                                                           ║ ┃│                                    │
+│ mission  checkout            │ ┃      ║  changes    +96 −4 ↑1                                                                                      ║ ┃│                                    │
+│ role     worker              │ ┃      ║  model      Opus 5.5                                                                                       ║ ┃│                                    │
+│ changes  +96 −4 ↑1           │ ┃      ║  ctx        22%                                                                                            ║ ┃│                                    │
+│ where    a terminal          │ ┃      ║  directory  /work/shop-web                                                                                 ║ ┃│                                    │
+│                              │ ┃      ║  process    48000                                                                                          ║ ┃│                                    │
+│                              │ ┃      ║  session    web-checkout                                                                                   ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ║  Edit: src/cart/CartPage.tsx                                                                               ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ║  esc close                                                                                                 ║ ┃│                                    │
+│                              │ ┃      ║                                                                                                            ║ ┃│                                    │
+│                              │ ┃      ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝ ┃│                                    │
 │                              │ ┃                                      ╰─ 3 finished                                                                  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

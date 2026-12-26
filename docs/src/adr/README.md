@@ -63,6 +63,8 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0056](0056-what-a-closed-mission-left.md) | What a closed mission left is listed under it |
 | [0057](0057-a-yes-answers-what-was-read.md) | A yes answers what was read |
 | [0058](0058-work-nobody-proved.md) | What becomes of work nobody proved is said, not guessed |
+| [0059](0059-in-doubt-it-is-not-the-person.md) | In doubt, it is not the person |
+| [0060](0060-one-frame-for-every-window.md) | Every window has one frame, over a screen that fades |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

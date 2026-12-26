@@ -23,14 +23,14 @@ expression: "screen(&mut app, width, height)"
 │ repo     shop-api            │ ┃                                                                           ┊                                         ┃│                                    │
 │ branch   feat/orders         │ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
-│ ctx      38%                 │ ┃                        ┏━ diff · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓heckout ────────╮  ┃│                                    │
-│ state    ◉ permission 12 min │ ┃                        ┃                                                                        ┃ing · 3 min     │  ┃│                                    │
-│ mission  checkout            │ ┃                        ┃  ▸ volee      the whole change against main                            ┃heckout         │  ┃│                                    │
-│ role     worker              │ ┃                        ┃    lazygit    what is not committed, and the commits one by one        ┃.5              │  ┃│                                    │
-│ changes  +212 −18 ↑3         │ ┃                        ┃                                                                        ┃▱▱▱▱▱▱ 22%      │  ┃│                                    │
-│ where    a terminal          │ ┃                        ┃  ↵ open   ↑↓ choose   esc close                                        ┃ ↑1             │  ┃│                                    │
-│                              │ ┃                        ┃                                                                        ┃src/cart/CartP… │  ┃│                                    │
-│ ◇ cart totals                │ ┃                        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                │  ┃│                                    │
+│ ctx      38%                 │ ┃                        ╔═ diff · web-checkout ══════════════════════════════════════════════════╗heckout ────────╮  ┃│                                    │
+│ state    ◉ permission 12 min │ ┃                        ║                                                                        ║ing · 3 min     │  ┃│                                    │
+│ mission  checkout            │ ┃                        ║  ▸ volee      the whole change against main                            ║heckout         │  ┃│                                    │
+│ role     worker              │ ┃                        ║    lazygit    what is not committed, and the commits one by one        ║.5              │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃                        ║                                                                        ║▱▱▱▱▱▱ 22%      │  ┃│                                    │
+│ where    a terminal          │ ┃                        ║  ↵ open   ↑↓ choose   esc close                                        ║ ↑1             │  ┃│                                    │
+│                              │ ┃                        ║                                                                        ║src/cart/CartP… │  ┃│                                    │
+│ ◇ cart totals                │ ┃                        ╚════════════════════════════════════════════════════════════════════════╝                │  ┃│                                    │
 │ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯  ╰───────────────────────╯  ┃│                                    │
 │ ◎ watch the build            │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
 │ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │

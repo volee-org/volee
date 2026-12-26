@@ -5,30 +5,30 @@ expression: "screen(&mut app, 100, 30)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ RAIL ─────────────────╮ ┏━ TREE · on their own ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ ┏━ link · try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
-│   ┃  Claude Code · a terminal · on its own, not linked                                       ┃   ┃
-│   ┃                                                                                          ┃%  ┃
-│ ▾ ┃  WHERE DOES IT GO?                                                                       ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ┃   ┃
-│   ┃    2  new mission under lead-shop           this session becomes its coordinator         ┃   ┃
-│ ▾ ┃    3  make it a lead                        you talk to it, it starts the others         ┃   ┃
-│   ┃    4  on its own                            no link (this is also how you unlink)        ┃   ┃
-│▸  ┃                                                                                          ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃   ┃
-│   ┃  It stays where it is and is not typed in.                                               ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ┃   ┃
-╰─ ?┃    From volee (said once): volee now follows this session as a lead. Nothing changes     ┃w ━┛
-╭─ ▸┃    for the work in progress.                                                             ┃n ─╮
-│ Wa┃  An AI without hooks: copy these words to it yourself.                                   ┃   │
-│   ┃                                                                                          ┃   │
-│   ┃                                                                                          ┃   │
-│   ┃  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ┃   │
-│   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
-│ sandbox · main · on its own · role not told yet: it goes with the session's next turn            │
+╭─ R╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗━━━┓
+│ ▾ ║                                                                                          ║   ┃
+│   ║  Claude Code · a terminal · on its own, not linked                                       ║   ┃
+│   ║                                                                                          ║%  ┃
+│ ▾ ║  WHERE DOES IT GO?                                                                       ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║   ┃
+│   ║    2  new mission under lead-shop           this session becomes its coordinator         ║   ┃
+│ ▾ ║    3  make it a lead                        you talk to it, it starts the others         ║   ┃
+│   ║    4  on its own                            no link (this is also how you unlink)        ║   ┃
+│▸  ║                                                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║   ┃
+│   ║  It stays where it is and is not typed in.                                               ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║   ┃
+╰─ ?║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║w ━┛
+╭─ ▸║    for the work in progress.                                                             ║n ─╮
+│ Wa║  An AI without hooks: copy these words to it yourself.                                   ║   │
+│   ║                                                                                          ║   │
+│   ║                                                                                          ║   │
+│   ║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   │
+│   ║                                                                                          ║   │
+│ sa╚══════════════════════════════════════════════════════════════════════════════════════════╝   │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   LINK   try-ratatui                                                                     esc close

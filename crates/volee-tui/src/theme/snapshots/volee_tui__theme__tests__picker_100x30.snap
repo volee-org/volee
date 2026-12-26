@@ -6,27 +6,27 @@ expression: "text(&cells(&mut app, 100, 30))"
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ┏━ theme ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ◉ 1 waits       38%  ┃
-│                      ┃                                                    ┃ ● working       38%  ┃
-│ ▾ MISSIONS ──────────┃ ▸ Follow the terminal ✓                            ┃ ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor    ┃   Classic                                          ┃ ◉ permission    38%  ┃
-│   ◆ checkout         ┃   Catppuccin Latte                                 ┃            ● 2 min   ┃
-│                      ┃   Catppuccin Frappé                                ┃            ● 4 min   ┃
-│ ▾ ON THEIR OWN ──────┃   Catppuccin Macchiato                             ┃            ● 5 min   ┃
-│   ● nightly-deps     ┃   Catppuccin Mocha                                 ┃            ● 30 min  ┃
-│   ○ try-ratatui      ┃   Tokyo Night                                      ┃            ✓ 3 min   ┃
-│                      ┃   Tokyo Night Light                                ┃ ✓ finished      38%  ┃
-│                      ┃   Gruvbox Dark                                     ┃ ● working       22%  ┃
-│                      ┃   Gruvbox Light                                    ┃                      ┃
-│                      ┃   Nord                                             ┃                      ┃
-│                      ┃   Dracula                                          ┃                      ┃
-╰─ ? keys ─────────────┃                                                    ┃━━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-order┃ b  background: the terminal's · b if the text is   ┃───────────── 12 min ─╮
-│ Bash  pytest tests/or┃ hard to read                                       ┃                      │
-│       Run the order t┃ ↑↓ look   ↵ keep   esc back                        ┃                      │
-│ y allow once  n deny ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                      │
-│                                                                                                  │
+│ ▾ LEADS ────────────╔═ theme ══════════════════════════════════════════════╗                     ┃
+│   ◆ lead-shop       ║                                                      ║◉ 1 waits       38%  ┃
+│                     ║  ▸ Follow the terminal ✓                             ║● working       38%  ┃
+│ ▾ MISSIONS ─────────║    Classic                                           ║◉ 1 waits       38%  ┃
+│   ◆ auth-refactor   ║    Catppuccin Latte                                  ║◉ permission    38%  ┃
+│   ◆ checkout        ║    Catppuccin Frappé                                 ║           ● 2 min   ┃
+│                     ║    Catppuccin Macchiato                              ║           ● 4 min   ┃
+│ ▾ ON THEIR OWN ─────║    Catppuccin Mocha                                  ║           ● 5 min   ┃
+│   ● nightly-deps    ║    Tokyo Night                                       ║           ● 30 min  ┃
+│   ○ try-ratatui     ║    Tokyo Night Light                                 ║           ✓ 3 min   ┃
+│                     ║    Gruvbox Dark                                      ║✓ finished      38%  ┃
+│                     ║    Gruvbox Light                                     ║● working       22%  ┃
+│                     ║    Nord                                              ║                     ┃
+│                     ║    Dracula                                           ║                     ┃
+│                     ║                                                      ║                     ┃
+╰─ ? keys ────────────║  b  background: the terminal's · b if the text is    ║━ 4 hidden · . show ━┛
+╭─ ▸ worker · api-orde║  hard to read                                        ║──────────── 12 min ─╮
+│ Bash  pytest tests/o║                                                      ║                     │
+│       Run the order ║  ↑↓ look   ↵ keep   esc back                         ║                     │
+│ y allow once  n deny║                                                      ║                     │
+│                     ╚══════════════════════════════════════════════════════╝                     │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │

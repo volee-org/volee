@@ -3,26 +3,26 @@ source: crates/volee-tui/src/left_tests.rs
 expression: shown
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-───┃  ↑ 18 more lines                                                       ┃───
-┏━ ┃  Kept the worktree of worker-18: uncommitted changes.                  ┃━━┓
-┃  ┃  Kept the worktree of worker-19: uncommitted changes.                  ┃  ┃
-┃ ▸┃  Kept the worktree of worker-20: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-21: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-22: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-23: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-24: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-25: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-26: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-27: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-28: uncommitted changes.                  ┃  ┃
-┃  ┃  Kept the worktree of worker-29: uncommitted changes.                  ┃  ┃
-┗━ ┃                                                                        ┃ ━┛
-╭─ ┃  The mission is marked closed, with today's date and this line:        ┃ ─╮
-│ W┃  │ Sell more than one thing▏                                           ┃  │
-│  ┃  No other branch is deleted. A worker that stays is listed under this  ┃  │
-│  ┃  mission.                                                              ┃  │
-│ s┃                                                                        ┃  │
-│ ↵┃  ↵ close   ^u clear   esc cancel                                       ┃  │
-╰──┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛──╯
+ ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
+───║  ↑ 18 more lines                                                       ║───
+┏━ ║  Kept the worktree of worker-18: uncommitted changes.                  ║━━┓
+┃  ║  Kept the worktree of worker-19: uncommitted changes.                  ║  ┃
+┃ ▸║  Kept the worktree of worker-20: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-21: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-22: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-23: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-24: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-25: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-26: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-27: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-28: uncommitted changes.                  ║  ┃
+┃  ║  Kept the worktree of worker-29: uncommitted changes.                  ║  ┃
+┗━ ║                                                                        ║ ━┛
+╭─ ║  The mission is marked closed, with today's date and this line:        ║ ─╮
+│ W║  │ Sell more than one thing▏                                           ║  │
+│  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
+│  ║  mission.                                                              ║  │
+│ s║                                                                        ║  │
+│ ↵║  ↵ close   ^u clear   esc cancel                                       ║  │
+╰──╚════════════════════════════════════════════════════════════════════════╝──╯
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

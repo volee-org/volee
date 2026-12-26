@@ -199,12 +199,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
 
     // Asked before anything reads the terminal.
     let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    let colorless = env.get("NO_COLOR").is_some_and(|set| !set.is_empty());
     app.look = Look::new(
         options.theme.clone(),
         &theme::settings::load(&options.settings),
         theme::rex::installed(&home),
         terminal_is,
     );
+    app.look.colorless = colorless;
     app.note = app.look.refused();
     let last = theme::settings::load_diff(&options.settings);
     app.act.shown = act::diff::Shown::read(last.as_deref());
@@ -490,7 +492,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Again(these, all)) => {
                     let (setup, sender) = (app.launching.clone(), sender.clone());
                     thread::spawn(move || {
-                        let acted = crate::again::resume_all(&setup, &these, all);
+                        let acted = crate::again::resume_all(&setup, &these, all, None);
                         let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
                             title: "resume",
                             acted,
@@ -1142,6 +1144,7 @@ fn follow_worktrees<E>(
         let params = ListWorktrees {
             now: true,
             again: before.is_none(),
+            ..ListWorktrees::default()
         };
         let list = blocking::call::<WorktreesList>(socket, params, quick)?;
         if !list.reading {

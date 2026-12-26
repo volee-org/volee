@@ -72,7 +72,7 @@ fn agent<'a>(snapshot: &'a mut Snapshot, id: &str) -> &'a mut UiAgent {
 fn worker(snapshot: &Snapshot) -> (String, String) {
     let is_chief = |id: &str| {
         let above = snapshot.agents.iter().find(|a| a.session_id == id);
-        above.is_some_and(|a| a.place == volee_proto::ui::Place::Mission)
+        above.is_some_and(|a| a.place == Place::Mission)
     };
     snapshot
         .agents
@@ -150,21 +150,92 @@ fn every_agent_that_is_there_has_a_bird_and_a_name() {
             .filter(|a| app.perches(a))
             .cloned()
             .collect();
-        for a in here
-            .iter()
-            .filter(|a| a.place != volee_proto::ui::Place::Mission)
-        {
+        for a in here.iter().filter(|a| a.place != Place::Mission) {
             assert!(
                 app.hits.iter().any(|(_, id)| *id == a.session_id),
                 "{} at {size:?}\n{screen}",
                 a.session_id
             );
-            if a.place != volee_proto::ui::Place::Lead {
-                let start: String = App::name(a).chars().take(3).collect();
-                assert!(screen.contains(&start), "{start} at {size:?}\n{screen}");
+            if a.place != Place::Lead {
+                // Its whole name when it is chosen, whatever the room in the tree.
+                app.selected = Some(a.session_id.clone());
+                let screen = seen(&mut app, size);
+                let last = screen.lines().last().unwrap_or_default();
+                assert!(last.contains(&App::name(a)), "{size:?}\n{last}");
             }
         }
     }
+}
+
+/// An agent that ended on its own, one a closed mission left, one that ended in an open mission.
+fn with_ended() -> (Snapshot, [String; 3]) {
+    let mut facts = big();
+    let ids = ["ended-alone", "ended-left", "ended-in-mission"].map(str::to_owned);
+    let mission = facts.agents.iter().find_map(|a| a.mission.clone());
+    let one = facts.agents[0].clone();
+    for (n, id) in ids.iter().enumerate() {
+        let mut a = one.clone();
+        a.session_id.clone_from(id);
+        a.name = Some(id.clone());
+        (a.alive, a.finished, a.state) = (false, true, None);
+        (a.parent, a.place) = (None, Place::Own);
+        a.mission = mission.clone().filter(|_| n == 2);
+        a.left_by = (n == 1).then(|| "an-old-mission".to_owned());
+        facts.agents.push(a);
+    }
+    (facts, ids)
+}
+
+#[test]
+fn who_ended_outside_a_mission_has_no_bird_and_all_still_lists_it() {
+    let (facts, [alone, left, kept]) = with_ended();
+    for (size, words) in [((80, 24), false), ((190, 50), false), ((79, 24), true)] {
+        let mut app = app(facts.clone());
+        app.selected = None;
+        let screen = seen(&mut app, size);
+        let has = |id: &str| app.hits.iter().any(|(_, hit)| hit == id);
+        assert!(
+            words || !has(&alone) && !has(&left) && has(&kept),
+            "{screen}"
+        );
+        assert!(screen.contains("+2 in All"), "{size:?}\n{screen}");
+        // Everybody All lists has a bird, or is counted: also under « closed ».
+        for hidden in [false, true] {
+            app.show_hidden = hidden;
+            for id in app.snapshot.agents.iter().filter(|a| app.listed(a)) {
+                let mut at = self::app(facts.clone());
+                (at.show_hidden, at.selected) = (hidden, Some(id.session_id.clone()));
+                let rows = crate::rows::all(&at);
+                assert!(
+                    rows.iter().any(|r| r.id == id.session_id),
+                    "{}",
+                    id.session_id
+                );
+            }
+            let listed = app.snapshot.agents.iter().filter(|a| app.listed(a)).count();
+            let perched = app
+                .snapshot
+                .agents
+                .iter()
+                .filter(|a| app.perches(a))
+                .count();
+            assert_eq!(listed, perched + app.grounded());
+        }
+    }
+}
+
+#[test]
+fn the_words_say_the_levels_too() {
+    let mut app = app(snapshot());
+    // Too small for a tree.
+    let screen = seen(&mut app, (79, 30));
+    let (id, chief) = worker(&app.snapshot);
+    let column = |id: &str| {
+        let row = app.hits.iter().find(|(_, hit)| hit == id).expect("a row").0;
+        let line = screen.lines().nth(usize::from(row.y)).expect("a line");
+        line.chars().position(char::is_alphanumeric)
+    };
+    assert!(column(&id) > column(&chief), "{screen}");
 }
 
 #[test]
@@ -387,19 +458,84 @@ fn with_no_animation_nothing_moves_and_the_picture_is_still_right() {
     assert_eq!(before, draw_at(&mut app, (100, 30)));
     let (from, to) = worker(&app.snapshot);
     app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    // Nobody flies: the words are there, still, for as long as they take to read.
+    let said = draw_at(&mut app, (100, 30));
+    assert!(text(&said).contains("Hello."));
+    assert_eq!(app.frame(), Some(1_000), "only their end is awaited");
+    app.now += 5_000;
+    assert_eq!(said, draw_at(&mut app, (100, 30)));
+    app.now += 2_000;
     assert_eq!(before, draw_at(&mut app, (100, 30)));
+    assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn m_opens_the_message_of_the_bubble_whole() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (80, 24));
+    let (from, to) = worker(&app.snapshot);
+    let long = "The first line.\n\nA second paragraph.\u{1b}[31m ".to_owned() + &"word ".repeat(90);
+    let whole = message("m7", &from, &to, &long, app.now);
+    app.talked(Ok(page(vec![whole.clone()])));
+    app.now += 100;
+    draw_at(&mut app, (80, 24));
+    app.now += 200;
+    let screen = seen(&mut app, (80, 24));
+    assert!(
+        screen.contains("The first line. · A second paragraph."),
+        "{screen}"
+    );
+    assert!(
+        screen.contains("m whole message") && !screen.contains('\u{1b}'),
+        "{screen}"
+    );
+    let asked = press(&mut app, KeyCode::Char('m'));
+    assert_eq!(asked, Some(Effect::Call(Call::Message("m7".to_owned()))));
+    app.reply(crate::act::Reply::Message(
+        "m7".to_owned(),
+        Ok(page(vec![whole])),
+    ));
+    assert!(matches!(app.act.mode, crate::act::Mode::Message { .. }));
+    press(&mut app, KeyCode::Esc);
+    // Later, the bird still leads to it; one that never wrote says so.
+    app.now += 60_000;
+    app.aviary.stage = None;
+    app.selected = Some(from);
+    let asked = press(&mut app, KeyCode::Char('m'));
+    assert_eq!(asked, Some(Effect::Call(Call::Message("m7".to_owned()))));
+    app.act.busy = None;
+    app.selected = None;
+    assert_eq!(press(&mut app, KeyCode::Char('m')), None);
+}
+
+#[test]
+fn what_the_chosen_bird_says_stays_open() {
+    let mut facts = snapshot();
+    let (from, to) = worker(&facts);
+    // With a question of its own, it is the question that stays.
+    facts.decisions.clear();
+    agent(&mut facts, &from).state = Some(AgentState::Working);
+    let mut app = app(facts);
+    draw_at(&mut app, (100, 30));
+    app.aviary.chosen = Some(from.clone());
+    app.selected = Some(from.clone());
+    app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    run(&mut app, 300);
+    assert!(seen(&mut app, (190, 50)).contains("Hello."));
+    // Selected, but not by a key or a click here: the bubble has its time and goes.
+    app.aviary.chosen = None;
+    run(&mut app, 100);
+    assert!(!seen(&mut app, (190, 50)).contains("Hello."));
 }
 
 #[test]
 fn a_flock_of_any_shape_is_drawn_at_any_size() {
     let mut shapes = vec![Snapshot::default(), snapshot(), big()];
     let mut no_lead = snapshot();
-    no_lead
-        .agents
-        .retain(|a| a.place != volee_proto::ui::Place::Lead);
+    no_lead.agents.retain(|a| a.place != Place::Lead);
     let mut alone = snapshot();
     for a in &mut alone.agents {
-        (a.place, a.parent, a.mission) = (volee_proto::ui::Place::Own, None, None);
+        (a.place, a.parent, a.mission) = (Place::Own, None, None);
     }
     let mut many = big();
     for n in 0..4 {
@@ -559,10 +695,7 @@ fn film_of(app: &mut App) -> Reel {
     let film = volee_proto::film::Film {
         since: app.now - 60 * 60_000,
         until: app.now,
-        actors: vec![
-            actor(&from, volee_proto::ui::Place::Worker),
-            actor(&to, volee_proto::ui::Place::Mission),
-        ],
+        actors: vec![actor(&from, Place::Worker), actor(&to, Place::Mission)],
         moments: vec![
             moment(50, What::Working),
             moment(40, What::Waiting { words }),
@@ -621,7 +754,13 @@ fn the_film_holds_goes_back_and_opens_its_moment() {
     app.now += 5_000;
     assert_eq!(held, draw_at(&mut app, (100, 30)));
     press(&mut app, KeyCode::Right);
-    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+    let screen = seen(&mut app, (100, 30));
+    assert!(screen.contains("waited for you"));
+    // Its bubble too, and no key to answer what is over.
+    assert!(
+        screen.contains("asked you") && !screen.contains(" answer "),
+        "{screen}"
+    );
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Card));
     assert_eq!(app.selected.as_ref(), Some(&from));
@@ -692,7 +831,7 @@ fn every_key_can_be_read_in_24_rows() {
 fn a_few_sessions_without_a_mission_have_their_whole_names_at_80x24() {
     let mut machine = snapshot();
     let mut one = machine.agents[0].clone();
-    one.place = volee_proto::ui::Place::Own;
+    one.place = Place::Own;
     (one.parent, one.mission) = (None, None);
     machine.agents = (0..5)
         .map(|n| {

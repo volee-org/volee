@@ -22,16 +22,16 @@ expression: "sized(&mut app, width, height)"
 ╭─ worker · web-checkout ──────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
 │ repo     shop-web            │ ┃                                                                           ┊                                         ┃│                                    │
 │ branch   feat/checkout       │ ┃                                                •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•              ┃│                                    │
-│ model    Opus 5.5            │ ┃                                                ┊                          ┊                          ┊              ┃│                                    │
-│ ctx      22%                 │ ┃             ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━━━┓  ┃│                                    │
-│ state    ● working 3 min     │ ┃             ┃  This request is gone: it was answered in the terminal, or its hold ran out and the          ┃     ┃  ┃│                                    │
-│ mission  checkout            │ ┃             ┃  terminal asks now.                                                                          ┃     ┃  ┃│                                    │
-│ role     worker              │ ┃             ┃  What you wrote is kept here until you close it.                                             ┃     ┃  ┃│                                    │
-│ changes  +96 −4 ↑1           │ ┃             ┃  │ first no, ask me before you quit or remove any of my files▏                               ┃     ┃  ┃│                                    │
-│ where    a terminal          │ ┃             ┃                                                                                              ┃     ┃  ┃│                                    │
-│                              │ ┃             ┃  esc close                                                                                   ┃rtP… ┃  ┃│                                    │
-│                              │ ┃             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     ┃  ┃│                                    │
-│                              │ ┃                                    ╰───────────────────────╯  ╰───────────────────────╯  ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ┃│                                    │
+│ model    Opus 5.5            │ ┃             ╔═ gone ═══════════════════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ ctx      22%                 │ ┃             ║                                                                                              ║━━━━━┓  ┃│                                    │
+│ state    ● working 3 min     │ ┃             ║  This request is gone: it was answered in the terminal, or its hold ran out and the          ║     ┃  ┃│                                    │
+│ mission  checkout            │ ┃             ║  terminal asks now.                                                                          ║     ┃  ┃│                                    │
+│ role     worker              │ ┃             ║  What you wrote is kept here until you close it.                                             ║     ┃  ┃│                                    │
+│ changes  +96 −4 ↑1           │ ┃             ║  │ first no, ask me before you quit or remove any of my files▏                               ║     ┃  ┃│                                    │
+│ where    a terminal          │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
+│                              │ ┃             ║  esc close                                                                                   ║rtP… ┃  ┃│                                    │
+│                              │ ┃             ║                                                                                              ║     ┃  ┃│                                    │
+│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝━━━━━┛  ┃│                                    │
 │                              │ ┃                                      ╰─◇ cart tota… ● 2 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─◎ watch the… ● 4 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─▷ cargo tes… ● 5 min                                                         ┃│                                    │

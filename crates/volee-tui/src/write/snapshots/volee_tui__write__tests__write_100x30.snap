@@ -10,19 +10,19 @@ expression: shown
 │   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
 │                        │ ┃   ├─ ◆ auth-refactor                 mission     ● working       38%  ┃
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ◉ permission    38%  ┃
-│  ┏━ write to web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  It works: it reads your message at its next step, without being interrupted.              ┃  ┃
-│ ▾┃                                                                                            ┃  ┃
-│  ┃  Your last message: NOT arrived: its session ended                                         ┃  ┃
-│  ┃    Use the new client.                                                                     ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  │ Use the new client.Use the client of the new library, not the old one.                  ┃  ┃
-│  ┃  │ Then run the tests.▏                                                                    ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                              ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
-╭─ ▸ worker · web-checkout · working ─────────────────────────────────────────────────────── <1 m ─╮
+│  ╔═ write to web-checkout ════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│  ║  It works: it reads your message at its next step, without being interrupted.              ║  ┃
+│ ▾║                                                                                            ║  ┃
+│  ║  Your last message: NOT arrived: its session ended                                         ║  ┃
+│  ║    Use the new client.                                                                     ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  │ Use the new client.Use the client of the new library, not the old one.                  ║  ┃
+│  ║  │ Then run the tests.▏                                                                    ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it                              ║  ┃
+╰─ ║                                                                                            ║ ━┛
+╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
 │ Edit: src/cart/CartPage.tsx                                                                      │
 │                                                                                                  │
 │                                                                                                  │

@@ -324,7 +324,7 @@ fn a_worker_git_says_nothing_of_is_asked() {
 fn only_the_person_starts_one_again() {
     assert!(person_only(&Caller::Person).is_ok());
     assert!(person_only(&Caller::Agent("s-lead".to_owned())).is_err());
-    assert!(person_only(&Caller::Unknown).is_err());
+    assert!(person_only(&Caller::Unknown(crate::delegation::Doubt::Unread)).is_err());
 }
 
 #[test]
