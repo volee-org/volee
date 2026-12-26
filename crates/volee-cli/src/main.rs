@@ -861,9 +861,9 @@ fn report(result: anyhow::Result<()>) -> ExitCode {
                 _ => format!("{error:#}"),
             };
             eprintln!("{name}: {}", text::printable(&said));
-            if std::env::var_os("CLAUDECODE").is_some()
-                && let Some(hint) =
-                    in_a_terminal(&said, &name, inherited(), std::env::args().skip(1))
+            let inherited = inherited();
+            if (inherited || std::env::var_os("CLAUDECODE").is_some())
+                && let Some(hint) = in_a_terminal(&said, &name, inherited, std::env::args().skip(1))
             {
                 eprintln!("{hint}");
             }
