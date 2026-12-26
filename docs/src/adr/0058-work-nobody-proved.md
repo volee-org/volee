@@ -94,6 +94,8 @@ a mission closed by an older volee, which kept no word of it.
   former name.
 - A file git ignores, made in the instant between the last check and the removal, goes with the
   worktree: git itself keeps only what it tracks or sees as new.
+- A program or an agent that comes back in that same instant does not stop the removal: its
+  folder goes from under it. The branch stays, with every commit.
 - `volee mission close` offers no choice per worker: what nothing proves stays.
 
 ## Alternatives considered
