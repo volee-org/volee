@@ -60,7 +60,7 @@ def run(j):
     ui = j.interface()
     j.require("the interface is up", ui.sees("1 Tree"))
     j.check("nothing is to resume at first", "to resume" not in ui.screen())
-    mission = j.prefix + "-m"
+    mission = j.prefix + "-tab"  # Opened by its first worker, whose name it has.
 
     # ---- the agents ---------------------------------------------------------------------------
     lead = j.agent("lead", "Reply with the single word ready.", extra=("--effort", "high"))
@@ -90,8 +90,7 @@ def run(j):
             lambda: state(listed(j).get(name)) in ("idle", "done"), 90, 1), listed(j).get(name))
         return agent
 
-    tab = launched(j.prefix + "-tab", "Reply with the single word ready.", "tab",
-                    "--mission", mission)
+    tab = launched(mission, "Reply with the single word ready.", "tab")
     back = launched(j.prefix + "-back", "Reply with the single word ready.", "background",
                     "--mission", mission)
     lost = launched(j.prefix + "-lost", "Reply with the single word ready.", "background",

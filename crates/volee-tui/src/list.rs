@@ -8,6 +8,7 @@ use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
 
 use crate::app::App;
 use crate::draw::{fit, place_of, role};
+use crate::missions::facts::is_node;
 
 /// The interface's state, from one snapshot: nothing filtered, nothing read.
 fn read(snapshot: &Snapshot) -> App {
@@ -16,9 +17,14 @@ fn read(snapshot: &Snapshot) -> App {
     app
 }
 
-/// The agents the interface lists, the ones that need the person first.
+/// The agents the interface lists, the ones that need the person first, as the
+/// daemon said them: the lines the interface adds for the missions are no
+/// agents.
 pub fn listed(snapshot: &Snapshot) -> Vec<UiAgent> {
-    read(snapshot).urgent().into_iter().cloned().collect()
+    let app = read(snapshot);
+    let said = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
+    let rows = app.urgent().into_iter();
+    rows.filter_map(|a| said(&a.session_id)).cloned().collect()
 }
 
 /// One line per listed agent. `command` is how this program is called.
@@ -27,6 +33,7 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
     let rows: Vec<[String; 6]> = app
         .urgent()
         .into_iter()
+        .filter(|agent| !is_node(agent))
         .map(|agent| {
             [
                 App::name(agent),
@@ -202,5 +209,14 @@ mod tests {
             !none.contains("volee mission") && !none.contains("`volee "),
             "{none}"
         );
+    }
+
+    #[test]
+    fn a_mission_is_no_agent_and_the_agents_are_as_the_daemon_said() {
+        let machine = crate::fixture::missions();
+        let rows = listed(&machine);
+        assert_eq!(rows.len(), machine.agents.len());
+        assert!(rows.iter().all(|row| machine.agents.contains(row)));
+        assert!(!agents(&machine, "volee").contains("search-cart  mission"));
     }
 }

@@ -132,8 +132,10 @@ def one_agent(j, before):
     j.check("it works in the worktree of the mission", os.path.isdir(where)
             and git("-C", where, "branch", "--show-current").stdout.strip() == "mission/" + name)
     j.check("which is the one worktree made", len(git("worktree", "list").stdout.splitlines()) == 2)
-    j.check("and one session runs", len(ours(j, name)) == 1, ours(j, name))
-    j.check("the mission has its action", steps(j, name) == ["doing"], card(j, name))
+    j.check("and one session runs", j.wait(lambda: len(ours(j, name)) == 1, 30), ours(j, name))
+    # In progress from the moment its agent has it.
+    j.check("the mission has its action", j.wait(lambda: steps(j, name) == ["doing"], 60),
+            card(j, name))
 
     j.require("the agent says that it is done, and proposes a step", j.wait(
         lambda: steps(j, name) == ["done", "next"], 300, 2), card(j, name))

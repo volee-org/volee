@@ -31,7 +31,8 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
     let mut nodes = Vec::new();
     for card in snapshot.missions.iter().filter(|c| stands_alone(c)) {
         let team = snapshot.agents.iter().filter(|a| works_for(a, card));
-        let started = card.actions.iter().any(|a| a.state == Step::Doing);
+        let started = |a: &Action| a.state == Step::Doing || a.on_its_way();
+        let started = card.actions.iter().any(started);
         // Its agent is starting: it is there in a moment.
         if match team.count() {
             0 => card.actions.is_empty() || started,

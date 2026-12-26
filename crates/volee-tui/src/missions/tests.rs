@@ -188,6 +188,30 @@ fn the_zoom_on_a_mission_is_its_actions() {
 }
 
 #[test]
+fn a_mission_whose_agent_is_starting_has_no_line_yet() {
+    let mut app = app("checkout-slow");
+    let nodes = |app: &App| app.snapshot.agents.iter().filter(|a| is_node(a)).count();
+    let before = nodes(&app);
+    let starting = |app: &mut App, missed: Option<&str>| {
+        change(app, |machine| {
+            machine
+                .agents
+                .retain(|a| a.name.as_deref() != Some("login-times"));
+            let card = &mut machine.missions[1];
+            card.actions.truncate(1);
+            let action = &mut card.actions[0];
+            (action.state, action.result, action.done_at) = Default::default();
+            action.agent = Some("launch-login-times".to_owned());
+            action.missed = missed.map(str::to_owned);
+        });
+    };
+    starting(&mut app, None);
+    assert_eq!(nodes(&app), before, "it is there in a moment");
+    starting(&mut app, Some("it was launched, and never came"));
+    assert_eq!(nodes(&app), before + 1, "nobody comes: the mission says it");
+}
+
+#[test]
 fn an_action_its_agent_did_not_get_says_why_and_starts_again() {
     let mut app = zoomed("checkout-slow");
     let third = |app: &mut App, missed: Option<&str>| {
