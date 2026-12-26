@@ -175,8 +175,9 @@ pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, foreign: impl Fn(Pos
 const FADED: f32 = 0.6;
 
 /// Fades every cell but those of `lit` toward the ground, for the window that
-/// is there. A terminal told to show no color dims them itself. `ground` says which palette is under a cell: the colors of
-/// another program's screen fade toward what that screen is drawn on.
+/// is there. A terminal told to show no color dims them itself. `ground` says
+/// which palette is under a cell: the colors of another program's screen fade
+/// toward what that screen is drawn on.
 pub(crate) fn fade(
     buffer: &mut Buffer,
     lit: Rect,

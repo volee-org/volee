@@ -61,7 +61,7 @@ def run(j):
     M.drag(ui, (x, y), (99, 29))
     text = got(j.copied) or ""
     j.check("a drag out of the panel stays in it, without its frame",
-            name in text and not any(c in text for c in "┃│╮╯┓┛"), repr(text[:200]))
+            name in text and not any(c in text for c in "┃│║╮╯┓┛╗╝"), repr(text[:200]))
 
     ui.keys("Escape")
     M.press(ui, (x, y))

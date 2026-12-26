@@ -125,6 +125,23 @@ than its window is read to its end first: `j` goes down, `G` to the end. See
 Quitting while `C` or `F` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
 
+## Windows
+
+Everything that opens over a screen (the keys, a permission, a launch, a merge,
+the sound) looks the same: a double frame that no panel has, its title on it,
+and its keys on its last line. The keys you press go there, and the screen behind
+fades, an agent's own screen and the birds too. Its last line stays as it was.
+
+The frame is red only when the window asks you to confirm a loss: ending an agent
+whose work is nowhere else, closing a mission that leaves work behind.
+
+The empty lines of a window go when the screen is small, so that its text keeps
+the room. The theme window does not fade what is behind: that is what you choose
+on. With [`NO_COLOR`](https://no-color.org) set, the title is reversed, the keys
+are bold and the screen behind is faint.
+
+The decision is [ADR 0060](../adr/0060-one-frame-for-every-window.md).
+
 ## Closer, or the whole tree
 
 The Tree has three levels, and is a tree at each of them. The keys that can act are on its lower edge.

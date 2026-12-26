@@ -857,8 +857,26 @@ fn close_mission(
         };
         wrapped(&mut lines, &line, width, style);
     }
-    // What follows, and the frame with its footer.
-    let taken = lines.len() + if plan.resumed { 6 } else { 12 };
+    let mut after = Vec::new();
+    if !plan.resumed {
+        blank(&mut after);
+        wrapped(
+            &mut after,
+            "The mission is marked closed, with today's date and this line:",
+            width,
+            fg(theme::TEXT),
+        );
+        typed_box(&mut after, typed, width);
+        wrapped(
+            &mut after,
+            "No other branch is deleted. A worker that stays is listed under this mission.",
+            width,
+            fg(theme::DIM),
+        );
+    }
+    // What follows, the keys and the line above them, the frame, and a line of
+    // the screen on each side.
+    let taken = lines.len() + after.len() + 6;
     let room = usize::from(area.height).saturating_sub(taken);
     lines.extend(undecided(plan, name, width, room));
     let keys = match plan.undecided().len() {
@@ -891,20 +909,7 @@ fn close_mission(
             .iter()
             .filter_map(|stop| app.agent(&stop.session))
             .any(|agent| lost_with(app, agent).is_some());
-    blank(&mut lines);
-    wrapped(
-        &mut lines,
-        "The mission is marked closed, with today's date and this line:",
-        width,
-        fg(theme::TEXT),
-    );
-    typed_box(&mut lines, typed, width);
-    wrapped(
-        &mut lines,
-        "No other branch is deleted. A worker that stays is listed under this mission.",
-        width,
-        fg(theme::DIM),
-    );
+    lines.extend(after);
     small(
         buffer,
         area,

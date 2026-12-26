@@ -88,6 +88,7 @@
   - [0057. A yes answers what was read](adr/0057-a-yes-answers-what-was-read.md)
   - [0058. What becomes of work nobody proved is said, not guessed](adr/0058-work-nobody-proved.md)
   - [0059. In doubt, it is not the person](adr/0059-in-doubt-it-is-not-the-person.md)
+  - [0060. Every window has one frame, over a screen that fades](adr/0060-one-frame-for-every-window.md)
   - [Template](adr/template.md)
 
 # Project

@@ -186,7 +186,7 @@ def walk(ui):
     stood = set()
     for _ in range(14):
         ui.keys("Down", pause=0.25)
-        on = [line.split("┃")[1].strip() if "┃" in line else line.strip()
+        on = [line.split("║")[1].strip() if "║" in line else line.strip()
               for line in ui.screen().splitlines() if "▸" in line]
         if len(on) != 1 or NOT_FOUND in on[0]:
             return 0
