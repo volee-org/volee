@@ -586,7 +586,11 @@ fn a_lead_closes_a_mission_only_when_the_person_asks_and_a_coordinator_never() {
     }
     assert!(!told(Kind::Mission, false).contains(" merge <agent>"));
     assert!(!told(Kind::Mission, false).contains("set-aside"));
-    assert!(told(Kind::Mission, false).contains("You merge nothing"));
+    for kind in [Kind::Mission, Kind::Worker] {
+        let told = told(kind, false);
+        assert!(told.contains("(`origin/<base>`) into the branch of your mission"));
+        assert!(told.contains("You push nothing, merge nothing towards the base and delete no"));
+    }
     // Nothing in either brief lets an agent decide to close on its own.
     assert!(!lead.contains("a mission ends when they say so"));
 }

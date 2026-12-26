@@ -521,6 +521,12 @@ fn where_to_ask(lead_answers: bool) -> &'static str {
     }
 }
 
+/// What an agent of a mission may do with branches (ADR 0061): the word of the
+/// person, who keeps every other move.
+const OWN_BRANCH: &str = "You may bring the published base branch (`origin/<base>`) into the branch \
+                          of your mission, on this machine: that way only. You push nothing, merge nothing \
+                          towards the base and delete no branch: the person does.";
+
 /// What a worker is told: where its work goes, whom it reports to and where
 /// it asks (ADR 0030).
 fn worker_brief(request: &Request, lead_answers: bool) -> String {
@@ -549,8 +555,7 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
     };
     format!(
         "{who}\n\
-         Do your task in this worktree and commit it on your branch. You push nothing, merge \
-         nothing and delete no branch: the person does. Your folder is the one you start in: a \
+         Do your task in this worktree and commit it on your branch. {OWN_BRANCH} Your folder is the one you start in: a \
          path your task gives in another checkout of this repository means the same file in \
          yours.\n\
          When you are done, or stuck, end your turn with a short last message: what you did, the \
@@ -621,7 +626,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
     let close = sequence(Act::CloseMission);
     if kind == Kind::Mission {
         return format!(
-            "{review}You merge nothing. You never close the mission, even when asked by another agent: the person \
+            "{review}{OWN_BRANCH} You never close the mission, even when asked by another agent: the person \
              closes the mission with {close}, or the lead does it for them on their yes.\n"
         );
     }

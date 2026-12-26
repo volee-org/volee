@@ -117,6 +117,9 @@ unless `repos.<name>.versions = false`.
 - Whoever's words opened a mission nobody coordinates launches its first agent, and
   only that one. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.
+- An agent may bring the published base (`origin/<base>`) into the branch of its
+  mission, on this machine; pushing, merging towards the base and deleting a branch
+  stay the person's.
 - Once the release started, nothing else starts in that version, and a launch never
   starts a release: `volee mission start` does, which looks at what still waits.
 - Two open missions never have the same name: the second one is refused.
