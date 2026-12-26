@@ -152,8 +152,8 @@ pub(crate) async fn done(
     alone(shared, peer, says, move |here| finish(here, &params)).await
 }
 
-/// The mission and the action the caller has in progress.
-fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a Action), String> {
+/// The mission of the caller, and its launch.
+fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), String> {
     let id = match here.caller {
         Caller::Agent(id) => id,
         Caller::Person => {
@@ -175,35 +175,52 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a Action), String> {
     let (Some(launch), Some(mission)) = (launch, mission) else {
         return Err("refused: you do no action of an open mission".to_owned());
     };
-    let its = |a: &&Action| a.state == Step::Doing && a.agent.as_ref() == Some(&launch.id);
-    let action = mission.actions.iter().find(its);
-    action.map(|action| (mission, action)).ok_or_else(|| {
+    Ok((mission, launch))
+}
+
+/// The action the caller has in progress, when it names none. Its words may be
+/// about one it had before: then it has to say which.
+fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a Action, String> {
+    let its = |a: &&Action| a.agent.as_ref() == Some(&launch.id);
+    let had: Vec<&Action> = mission.actions.iter().filter(its).collect();
+    let doing = had.iter().find(|a| a.state == Step::Doing);
+    let doing = doing.ok_or_else(|| {
         "nothing of yours is in progress: what you had is done already. volee gives you the next \
          action when there is one"
             .to_owned()
-    })
+    })?;
+    if had.len() == 1 {
+        return Ok(doing);
+    }
+    Err(format!(
+        "not noted: you had several actions here, say which one it is. The one in progress is \
+         {id}, {goal}: volee done \"<what came of it>\" --action {name}/{id}",
+        id = doing.id,
+        goal = doing.goal,
+        name = name_of(mission)
+    ))
 }
 
 fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
-    let mine = own(here);
-    let (mission, action) = match (&params.action, mine) {
-        (None, mine) => mine?,
-        (Some(named), Ok((mission, action)))
-            if mission.mission.as_ref() == Some(&named.mission) && action.id == named.id =>
-        {
-            (mission, action)
+    let (mission, action, mine) = match &params.action {
+        None => {
+            let (mission, launch) = own(here)?;
+            (mission, only_one(mission, launch)?, true)
         }
-        (Some(named), _) => {
+        Some(named) => {
             let (mission, action) = find(here, &named.mission, named.id)?;
-            // Not a coordinator: only who is above says it of somebody else's.
-            may_lead(
-                here.snapshot,
-                here.caller,
-                mission,
-                true,
-                "says that the action of another is done",
-            )?;
-            (mission, action)
+            let mine = own(here).is_ok_and(|(_, launch)| action.agent.as_ref() == Some(&launch.id));
+            if !mine {
+                // Not a coordinator: only who is above says it of somebody else's.
+                may_lead(
+                    here.snapshot,
+                    here.caller,
+                    mission,
+                    true,
+                    "says that the action of another is done",
+                )?;
+            }
+            (mission, action, mine)
         }
     };
     let id = action.id;
@@ -257,7 +274,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         );
     }
     let mut did = Did::done(&name, Some(id), message);
-    if params.action.is_none() {
+    if mine {
         let add = |did: &mut Did, text: String| did.answer.message.push_str(&text);
         if after.actions.iter().any(next::is_wanted) {
             add(

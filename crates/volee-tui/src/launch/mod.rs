@@ -28,7 +28,7 @@ pub use action::for_action;
 pub use form::{Form, FormKey, Parents};
 pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
-use seat::seat_words;
+use seat::{action_words, seat_words};
 pub use setup::{Exit, SETUP_MODEL, SETUP_NAME, SetupSession, inventory};
 pub(crate) use view::draw;
 
@@ -523,7 +523,7 @@ fn where_to_ask(lead_answers: bool) -> &'static str {
 
 /// What a worker is told: where its work goes, whom it reports to and where
 /// it asks (ADR 0030).
-fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
+fn worker_brief(request: &Request, lead_answers: bool) -> String {
     // Alone, it is the agent of a mission of its name (ADR 0061).
     let mission = request.mission.as_ref().unwrap_or(&request.name);
     let whose = match (&request.mission, &request.parent_name) {
@@ -562,15 +562,7 @@ fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
          A question about the work goes to {above} by message (SendMessage), and also in your last \
          message; then end your turn. {tool}If you were launched by the person, ask them in your \
          last message.\n\
-         {}\n\
-         ONE ACTION AT A TIME\n\
-         A mission is a list of actions, and your task is one of them. When it is done, say so, \
-         then end your turn:\n\
-         \x20 {volee} done \"<what came of it, in a few lines>\" --next \"<a step you propose>\"\n\
-         `--next` is for what you saw and did not do, one goal in one line each time; leave it out \
-         when there is nothing. What you propose waits for a yes: never start it yourself. volee \
-         gives you the next action when there is one, so wait for none. When you are stuck or wait \
-         for somebody, it is not done: say for what in your last message, and end your turn.\n",
+         {}",
         where_to_ask(lead_answers)
     )
 }
@@ -709,7 +701,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
         .join("\n");
     let (told, model, effort) = choice_of(request, setup);
     match request.kind {
-        Kind::Worker => worker_brief(request, &volee, lead_answers),
+        Kind::Worker => worker_brief(request, lead_answers),
         Kind::Mission => format!(
             "You are the coordinator of the mission \"{name}\".\n\
              Objective: {objective}\n\

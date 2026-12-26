@@ -147,8 +147,26 @@ fn a_worker_is_told_whom_it_reports_to_and_where_it_asks() {
         brief.contains("the worker \"cart\" of the mission \"cart\""),
         "{brief}"
     );
-    assert!(brief.contains("'/opt/v 2/volee' done \""), "{brief}");
-    assert!(brief.contains("never start it yourself"), "{brief}");
+}
+
+#[test]
+fn a_worker_is_told_the_number_of_its_action_once_the_daemon_gave_it() {
+    let given = LaunchRecord {
+        mission: Some("cart".to_owned()),
+        action: Some(3),
+        ..LaunchRecord::default()
+    };
+    let said = action_words(&given, "'/opt/v 2/volee'");
+    assert!(
+        said.contains(
+            "'/opt/v 2/volee' done \"<what came of it, in a few lines>\" --action cart/3 "
+        ),
+        "{said}"
+    );
+    assert!(said.contains("never start it yourself"), "{said}");
+    // A daemon that knows no actions.
+    let said = action_words(&LaunchRecord::default(), "volee");
+    assert!(!said.contains("--action"), "{said}");
 }
 
 #[test]

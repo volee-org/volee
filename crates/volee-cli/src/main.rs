@@ -132,7 +132,8 @@ enum Command {
         /// A step you propose after it, in one line; repeatable.
         #[arg(long, value_name = "GOAL")]
         next: Vec<String>,
-        /// The action, when it is not your own: `<mission>/<number>`.
+        /// The action: `<mission>/<number>`. Needed once you had several there,
+        /// or when it is not your own.
         #[arg(long, value_name = "ACTION")]
         action: Option<String>,
     },

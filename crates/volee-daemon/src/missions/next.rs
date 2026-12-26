@@ -262,24 +262,24 @@ pub(crate) fn letter(mission: &LaunchRecord, action: &Action, program: &str) -> 
     } else {
         ""
     };
+    let id = action.id;
+    let name = name_of(mission);
     format!(
-        "From volee: action {} of your mission \"{}\" is yours now.{who}\n\n{words}\n\nWhen it is \
-         done, say so: {program} done \"<what came of it>\", with --next \"<goal>\" for each step \
-         you propose after it.",
-        action.id,
-        name_of(mission)
+        "From volee: action {id} of your mission \"{name}\" is yours now.{who}\n\n{words}\n\nWhen it is \
+         done, say so: {program} done \"<what came of it>\" --action {name}/{id}, with --next \
+         \"<goal>\" for each step you propose after it."
     )
 }
 
 /// What an agent that rests without a word reads, once.
 pub(crate) fn reminder(mission: &LaunchRecord, action: &Action, program: &str) -> String {
+    let id = action.id;
+    let name = name_of(mission);
     format!(
-        "From volee, said once: you rest, and action {} of your mission \"{}\" has no result yet.\n\n\
-         {}\n\nIf it is done, say so: {program} done \"<what came of it>\", with --next \"<goal>\" \
-         for each step you propose after it. If it is not, go on. If you wait for somebody, say \
-         for what and end your turn.",
-        action.id,
-        name_of(mission),
+        "From volee, said once: you rest, and action {id} of your mission \"{name}\" has no result \
+         yet.\n\n{}\n\nIf it is done, say so: {program} done \"<what came of it>\" --action \
+         {name}/{id}, with --next \"<goal>\" for each step you propose after it. If it is not, go \
+         on. If you wait for somebody, say for what and end your turn.",
         quoted(&action.goal)
     )
 }

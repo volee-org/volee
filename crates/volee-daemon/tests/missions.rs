@@ -525,7 +525,16 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
     assert_eq!(card.actions[2].origin, Origin::Proposed);
     {
         let _by = common::run_by(agent);
-        assert!(world.done("Tested", &[], None).await.ok);
+        // Its words may be about the first one.
+        let said = world.done("The cart is fixed", &[], None).await;
+        assert!(!said.ok, "{said:?}");
+        assert!(said.message.contains("--action cart/2"), "{said:?}");
+        let said = world.done("Fixed again", &[], Some(("cart", 1))).await;
+        assert!(
+            !said.ok && said.message.contains("done already"),
+            "{said:?}"
+        );
+        assert!(world.done("Tested", &[], Some(("cart", 2))).await.ok);
         // It has nothing more, and does not give itself what it proposed.
         let again = world.done("Tested", &[], None).await;
         assert!(
@@ -926,6 +935,33 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     let card = slowly(&|m| m.version.as_ref().unwrap().released()).await;
     assert_eq!(waits(&card), ["no test run seen since the last change"]);
     assert_eq!(card.closed_on, None, "volee closes nothing by itself");
+}
+
+/// The lead says that action 1 is done while its agent answers the reminder of
+/// the same action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_answer_to_a_reminder_never_closes_the_next_action() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    assert!(world.act("cart", ask("Publish the price list")).await.ok);
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    let line = world.heard("said once").await;
+    assert!(line.contains("--action cart/1"), "{line}");
+    assert!(world.done("Seen", &[], Some(("cart", 1))).await.ok);
+    world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    let line = world.heard("action 2 of your mission").await;
+    assert!(line.contains("--action cart/2"), "{line}");
+    let _by = common::run_by(agent);
+    for of in [Some(("cart", 1)), None] {
+        let said = world.done("The cart is fixed", &[], of).await;
+        assert!(!said.ok, "{said:?}");
+    }
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(step(&card, 2), Some(Step::Doing));
 }
 
 /// A number that is out is nobody's any more: neither a new number, nor one that

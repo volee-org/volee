@@ -1,6 +1,25 @@
 //! What a worker of a mission is told of its place (ADR 0050).
 
-use volee_proto::records::Seat;
+use volee_proto::records::{LaunchRecord, Seat};
+
+/// What a worker is told of its action (ADR 0061), once the daemon gave its
+/// number.
+pub(super) fn action_words(worker: &LaunchRecord, volee: &str) -> String {
+    let which = worker.mission.as_ref().zip(worker.action);
+    let which = which.map_or_else(String::new, |(name, id)| format!(" --action {name}/{id}"));
+    format!(
+        "\nONE ACTION AT A TIME\n\
+         A mission is a list of actions, and your task is one of them. When it is done, say so, \
+         then end your turn:\n\
+         \x20 {volee} done \"<what came of it, in a few lines>\"{which} --next \"<a step you \
+         propose>\"\n\
+         `--next` is for what you saw and did not do, one goal in one line each time; leave it out \
+         when there is nothing. What you propose waits for a yes: never start it yourself. volee \
+         gives you the next action when there is one, with its number, so wait for none. When you \
+         are stuck or wait for somebody, it is not done: say for what in your last message, and \
+         end your turn.\n"
+    )
+}
 
 /// The end of the brief of a worker, once the daemon gave it its place.
 pub(super) fn seat_words(seat: &Seat, volee: &str) -> String {

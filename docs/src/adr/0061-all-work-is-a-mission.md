@@ -30,8 +30,10 @@ worker for it, and their branches met at the merge.
    agent, a state (`next`, `doing`, `done`) and a result. It was asked, by the
    person, their lead or `volee fix`, or proposed by an agent of the mission.
 3. **An agent does one action at a time and says when it is done**, with
-   `volee done "<result>" [--next "<goal>"]...`. It is known by its process, as for
-   `volee deliver`. One that rests without a word, with no question pending and
+   `volee done "<result>" --action <mission>/<number> [--next "<goal>"]...`. It is
+   known by its process, as for `volee deliver`. Without the number, the action is the
+   only one it ever had there: with two, the command is refused, since the result may
+   be about the one before. One that rests without a word, with no question pending and
    nothing running behind it, is reminded once per action. Then the action stays
    `doing`, said to have no result yet, and the person or the lead above may say
    that it is done.

@@ -373,7 +373,7 @@ pub struct DoneParams {
     /// What the caller proposes next, a goal each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub next: Vec<String>,
-    /// The action, when it is not the caller's own.
+    /// The action. Without it, the only one the caller ever had there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<ActionRef>,
     /// The session of the agent that asks, as it says. The daemon also reads

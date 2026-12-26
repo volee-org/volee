@@ -202,12 +202,15 @@ new one starts beside it. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 
 ```sh
-volee done "<result>" [--next "<goal>"]...
+volee done "<result>" [--action <mission>/<number>] [--next "<goal>"]...
 ```
 
 is typed by an agent, in its own session: its action is done, and what came of it.
-Each `--next` proposes a step, which waits for a yes. For the action of another
-agent, only you and the lead above say it, with `--action <mission>/<number>`.
+Each `--next` proposes a step, which waits for a yes. What volee writes to an agent
+gives it the command with `--action`, the action its words are about. Without it,
+the command is taken for the only action the agent ever had there, and refused as
+soon as it had two. For the action of another agent, only you and the lead above say
+it.
 
 ### Writing, resuming, tidying
 

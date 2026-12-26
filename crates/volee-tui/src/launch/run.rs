@@ -139,7 +139,12 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     // Before the session starts, so that its first hook finds it linked.
     if plan.record.kind == volee_proto::ui::Place::Worker {
         match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
-            Ok(record) => plan.record = record,
+            Ok(record) => {
+                plan.record = record;
+                if let Some((_, text)) = &mut plan.brief {
+                    text.push_str(&super::action_words(&plan.record, &super::launcher(setup)));
+                }
+            }
             Err(error) => {
                 // Without an answer in time, it may have been given since.
                 close(setup, &plan.record.id);
