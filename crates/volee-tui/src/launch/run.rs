@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
@@ -275,7 +275,7 @@ fn from_head(plan: &mut Plan, setup: &Setup) -> Result<(), String> {
 }
 
 /// Where the settings of this launch alone are.
-fn own_settings(plan: &Plan, setup: &Setup) -> std::path::PathBuf {
+fn own_settings(plan: &Plan, setup: &Setup) -> PathBuf {
     let name = format!("{}-{}.json", plan.record.name, plan.record.id);
     setup.briefs.join(name)
 }
@@ -333,11 +333,27 @@ fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<
     Ok((
         vec![
             format!("✓ started in a new {} tab, \"{tab}\"", spoken(name)),
-            format!("directory  {}", plan.cwd.display()),
+            format!("directory  {}", works_in(plan).display()),
             "If Claude Code asks to trust the directory, answer it there.".to_owned(),
         ],
         None,
     ))
+}
+
+/// The directory its agent works in: with `-w`, Claude Code puts the worktree
+/// under the repository, wherever in it the session starts.
+fn works_in(plan: &Plan) -> PathBuf {
+    let at = plan.argv.iter().position(|word| word == "-w");
+    let Some(name) = at.and_then(|at| plan.argv.get(at + 1)) else {
+        return plan.cwd.clone();
+    };
+    let inside = Path::new(".claude/worktrees");
+    let mut above = plan.cwd.ancestors();
+    let repo = above
+        .find(|dir| dir.ends_with(inside))
+        .and_then(|dir| dir.ancestors().nth(2))
+        .unwrap_or(&plan.cwd);
+    repo.join(inside).join(name)
 }
 
 /// The name of a multiplexer as people write it.
@@ -461,7 +477,7 @@ fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
     let session = record.session_id.clone();
     let mut said = vec![
         format!("✓ started in Claude Code's background, {id}"),
-        format!("directory  {}", plan.cwd.display()),
+        format!("directory  {}", works_in(plan).display()),
         format!("To attach in another terminal:  claude attach {id}"),
     ];
     if let Err(why) = put(setup, record) {
@@ -654,6 +670,26 @@ mod tests {
         setup.briefs = dir.path().join("briefs");
         plan.argv.retain(|word| word != "--settings");
         assert!(with_own_settings(&plan, &setup).is_err());
+    }
+
+    #[test]
+    fn the_directory_said_is_the_one_its_agent_works_in() {
+        let mut plan = Plan {
+            argv: ["claude", "-w", "cart-2"].map(str::to_owned).to_vec(),
+            env: Vec::new(),
+            cwd: "/work/api".into(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord::default(),
+            fetch: None,
+        };
+        let there = Path::new("/work/api/.claude/worktrees/cart-2");
+        assert_eq!(works_in(&plan), there);
+        // Started in the worktree of its mission, it works beside it.
+        plan.cwd = "/work/api/.claude/worktrees/cart".into();
+        assert_eq!(works_in(&plan), there);
+        plan.argv.truncate(1);
+        assert_eq!(works_in(&plan), plan.cwd);
     }
 
     #[test]

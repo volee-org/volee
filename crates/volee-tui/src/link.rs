@@ -116,7 +116,15 @@ impl LinkForm {
             choices.push(Choice {
                 label: format!("worker of mission {}", mission.name),
                 detail: coordinator.map_or_else(
-                    || "no coordinator listed yet".to_owned(),
+                    || {
+                        let none = mission.no_session;
+                        let said = if none {
+                            "beside the agents it has"
+                        } else {
+                            "no coordinator listed yet"
+                        };
+                        said.to_owned()
+                    },
                     |c| format!("under its coordinator {c}"),
                 ),
                 role: Role::Worker {
@@ -498,5 +506,29 @@ mod tests {
     fn names_are_cleaned_to_what_files_accept() {
         assert_eq!(clean("Try this! now"), "Try-this--now");
         assert_eq!(clean("--x--"), "x");
+    }
+
+    #[test]
+    fn a_mission_nobody_coordinates_waits_for_no_coordinator() {
+        let mut snapshot = Snapshot {
+            agents: vec![agent("a", "api", Place::Own)],
+            missions: vec![MissionCard {
+                name: "cart".to_owned(),
+                no_session: true,
+                ..MissionCard::default()
+            }],
+            ..Snapshot::default()
+        };
+        let said = |snapshot: &Snapshot| {
+            let form = LinkForm::new(&snapshot.agents[0], snapshot, "a terminal tab");
+            let one = form
+                .choices
+                .into_iter()
+                .find(|c| c.label.ends_with("mission cart"));
+            one.expect("offered").detail
+        };
+        assert_eq!(said(&snapshot), "beside the agents it has");
+        snapshot.missions[0].no_session = false;
+        assert_eq!(said(&snapshot), "no coordinator listed yet");
     }
 }
