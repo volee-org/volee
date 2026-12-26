@@ -557,15 +557,13 @@ fn released_inside(repo: &Path, tip: &str, merged: &[MergedPullRequest]) -> Opti
     let released = |pr: &&MergedPullRequest| pr.state == PrState::Merged && pr.base == default;
     let pulls: Vec<_> = merged.iter().filter(released).collect();
     let heads: Vec<&str> = pulls.iter().map(|pr| pr.head.as_str()).collect();
-    if acts::none_has(repo, &heads, tip) {
-        return None;
-    }
+    let have = acts::that_have(repo, &heads, tip).filter(|have| !have.is_empty())?;
     let [_, at] = commits_of(repo, &default)?;
     let at = at?;
     let pr = pulls.into_iter().find(|pr| {
         // What the branch did is counted from the default branch before it.
         let before = format!("{}^1", pr.merge_commit);
-        acts::part_of_base(repo, &pr.head, tip)
+        have.contains(&pr.head)
             && acts::part_of_base(repo, &at, &pr.merge_commit)
             && volee_git::all_taken_back(repo, &before, tip, &pr.head) == Some(false)
     })?;

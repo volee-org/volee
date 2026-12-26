@@ -1,7 +1,7 @@
 //! The socket methods of `volee_proto::act`: what the terminal interface
 //! does. Each one calls the services the hook server shares.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -1253,18 +1253,26 @@ pub(crate) fn default_of_origin(repo: &Path) -> Option<String> {
     Some(head.strip_prefix("refs/remotes/origin/")?.to_owned())
 }
 
-/// Whether none of these commits has `tip` in its history, asked at once.
-/// `false` also when git does not say.
-pub(crate) fn none_has(repo: &Path, heads: &[&str], tip: &str) -> bool {
-    let mut args = vec![
-        "rev-list",
-        "--max-count=1",
-        "--ignore-missing",
-        tip,
-        "--not",
-    ];
+/// Which of these commits, whole ids, have `tip` in their history, asked at
+/// once: there can be a hundred for each worktree. `None` when git does not
+/// say, which is not that none has.
+pub(crate) fn that_have(repo: &Path, heads: &[&str], tip: &str) -> Option<HashSet<String>> {
+    let mut args = vec!["rev-list", "--ancestry-path", "--ignore-missing"];
     args.extend(heads);
-    ask_git(repo, &args).is_some_and(|(code, out)| code == Some(0) && !out.is_empty())
+    args.extend(["--not", tip]);
+    let (code, after) = ask_git(repo, &args)?;
+    if code != Some(0) {
+        return None;
+    }
+    let after: HashSet<&str> = after.lines().collect();
+    let has = |head: &&&str| **head == tip || after.contains(**head);
+    Some(
+        heads
+            .iter()
+            .filter(has)
+            .map(|&head| head.to_owned())
+            .collect(),
+    )
 }
 
 /// [`held_by_merged`], which searches only `replays` pull requests for
@@ -1282,12 +1290,9 @@ pub(crate) fn held_by_merged_within(
     };
     let mut how = "held by";
     let heads: Vec<&str> = pulls()?.map(|pr| pr.head.as_str()).collect();
-    let mut holding: Vec<&MergedPullRequest> = if none_has(repo, &heads, tip) {
-        Vec::new()
-    } else {
-        let holds = |pr: &&MergedPullRequest| part_of_base(repo, &pr.head, tip);
-        pulls()?.filter(holds).collect()
-    };
+    let have = that_have(repo, &heads, tip).unwrap_or_default();
+    let holds = |pr: &&MergedPullRequest| have.contains(&pr.head);
+    let mut holding: Vec<&MergedPullRequest> = pulls()?.filter(holds).collect();
     if holding.is_empty()
         && replays > 0
         && let Some(own) = volee_git::Replay::of(repo, at, tip)
@@ -2057,6 +2062,35 @@ mod delivery_tests {
         git(&root, &["switch", "-q", "-c", "merged", "work"]);
         git(&root, &["merge", "-q", "--no-ff", "-m", "merge", "main~1"]);
         assert!(judged("merged", &head).is_err());
+    }
+
+    #[test]
+    fn the_commits_that_have_another_are_told_at_once_as_one_by_one() {
+        let dir = repo();
+        let root = dir.path().canonicalize().unwrap();
+        let commit = |message: &str| {
+            git(&root, &["commit", "-q", "--allow-empty", "-m", message]);
+            git(&root, &["rev-parse", "HEAD"])
+        };
+        let before = git(&root, &["rev-parse", "HEAD"]);
+        git(&root, &["switch", "-q", "-c", "work"]);
+        let tip = commit("work");
+        let after = commit("more");
+        git(&root, &["switch", "-q", "-c", "other", "main"]);
+        let other = commit("other");
+        git(&root, &["merge", "-q", "--no-ff", "-m", "merge", "work"]);
+        let merged = git(&root, &["rev-parse", "HEAD"]);
+        let missing = "a".repeat(40);
+        let heads = [&before, &tip, &after, &other, &merged, &missing].map(String::as_str);
+        let have = that_have(&root, &heads, &tip).unwrap();
+        assert_eq!(
+            have,
+            HashSet::from([&tip, &after, &merged].map(Clone::clone))
+        );
+        for head in heads {
+            assert_eq!(have.contains(head), part_of_base(&root, head, &tip));
+        }
+        assert_eq!(that_have(&root, &heads, &missing), None);
     }
 
     /// A branch of two commits, replayed on `release`, on which `then` goes
