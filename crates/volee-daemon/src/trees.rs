@@ -411,10 +411,19 @@ fn make(
         )
     };
     let base = (around.base)(repo);
-    let (base, from) = git
-        .mission_start(repo, base.as_deref())
-        .map_err(said)?
-        .ok_or_else(unknown)?;
+    let known = git.mission_start(repo, base.as_deref()).map_err(said)?;
+    let (base, from) = match (known, base) {
+        (Some(known), _) => known,
+        (None, Some(_)) => return Err(unknown()),
+        // Neither the person nor git names one: what is checked out, as Claude
+        // Code does for a worktree of its own.
+        (None, None) => {
+            let branch = git.current_branch(repo).map_err(said)?;
+            branch
+                .map(|name| (name.clone(), name))
+                .ok_or_else(unknown)?
+        }
+    };
     let start = git.commit_of(repo, &from).map_err(said)?;
     let tree = MissionTree {
         repo: repo.to_owned(),

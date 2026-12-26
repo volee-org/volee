@@ -424,7 +424,8 @@ fn a_worker_whose_worktree_exists_is_refused() {
 #[test]
 fn a_mission_already_open_and_a_live_lead_of_that_name_are_refused() {
     let mut taken_setup = setup();
-    taken_setup.busy.missions = vec!["refunds".into()];
+    let elsewhere = PathBuf::from("/elsewhere");
+    taken_setup.busy.missions = vec![("refunds".into(), vec![elsewhere])];
     taken_setup.busy.agents = vec![busy(Place::Lead, "boss", "api")];
     let mission = Request {
         kind: Kind::Mission,
@@ -444,6 +445,18 @@ fn a_mission_already_open_and_a_live_lead_of_that_name_are_refused() {
     };
     let why = plan(&lead, &taken_setup, "id", Where::Background).unwrap_err();
     assert!(why.contains("lead boss is already running"), "{why}");
+    // A worker of that name may start here: its mission gets a longer name.
+    let mut alone = Request {
+        name: "refunds".into(),
+        mission: None,
+        ..worker()
+    };
+    assert!(plan(&alone, &taken_setup, "id", Where::Background).is_ok());
+    taken_setup.busy.missions[0].1 = vec![alone.repos[0].path.clone()];
+    let why = plan(&alone, &taken_setup, "id", Where::Background).unwrap_err();
+    assert!(why.contains("mission refunds is already open"), "{why}");
+    alone.name = "refunds-2".into();
+    assert!(plan(&alone, &taken_setup, "id", Where::Background).is_ok());
     // A closed mission's name is free again.
     taken_setup.busy.missions.clear();
     assert!(plan(&mission, &taken_setup, "id", Where::Background).is_ok());

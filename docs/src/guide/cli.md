@@ -140,7 +140,8 @@ volee launch lead <name> ["<first task>"] [--repo <repository>]
 ```
 
 `launch worker` opens the mission `<name>`, with one action and the agent that does
-it, on the branch `mission/<name>`. With `--mission M` it adds an agent and an
+it, on the branch `mission/<name>`. When another repository has something of that
+name, the mission is `<repository>-<name>`, and volee says so. With `--mission M` it adds an agent and an
 action to the mission M. `launch mission` starts a coordinator for an objective
 that needs several agents or repositories. `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.

@@ -2335,3 +2335,34 @@ async fn a_fix_whose_first_launch_died_gives_the_next_one_a_launch() {
     assert!(!more.ok && more.message.contains("refused"), "{more:?}");
     drop(as_stranger);
 }
+
+/// What 0.24 launched still starts: a worker of the same name in each of two
+/// repositories, and one in a repository whose main branch has another name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_name_used_in_another_repository_and_an_unknown_base_still_launch() {
+    let world = start().await;
+    world.launched("fix", None, common::a_process()).await;
+    let api = world.repo.with_file_name("api");
+    common::repository(&api);
+    git(&api, &["branch", "-m", "main", "trunk"]);
+    let in_api = |id: &str| LaunchRecord {
+        id: id.to_owned(),
+        session_id: Some(id.to_owned()),
+        cwd: api.clone(),
+        ..world.worker("fix")
+    };
+    let given = world.seat(in_api("fix-b")).await.unwrap();
+    assert_eq!(given.mission.as_deref(), Some("api-fix"));
+    let seat = given.seat.unwrap();
+    assert_eq!(seat.branch, "mission/api-fix");
+    assert!(seat.folder.is_dir());
+    world.mission("api-fix", |m| m.actions.len() == 1).await;
+    // Twice in the same one is refused as before.
+    let same = LaunchRecord {
+        id: "fix-c".to_owned(),
+        session_id: Some("fix-c".to_owned()),
+        ..world.worker("fix")
+    };
+    let why = world.seat(same).await.unwrap_err();
+    assert!(why.contains("already called fix"), "{why}");
+}

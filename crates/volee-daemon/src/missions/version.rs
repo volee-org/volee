@@ -537,7 +537,7 @@ fn above(snapshot: &Snapshot, caller: &Caller) -> Option<String> {
 
 /// `name` as the start of the name of a mission, which is also a branch and a
 /// folder.
-fn plain(name: &str) -> String {
+pub(super) fn plain(name: &str) -> String {
     let kept: String = name
         .chars()
         .map(|c| {

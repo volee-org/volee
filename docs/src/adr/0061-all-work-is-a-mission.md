@@ -127,7 +127,9 @@ unless `repos.<name>.versions = false`.
   mission open when something chosen still waits.
 - An agent is started only in a mission that is open: a name with no mission is
   refused, whoever asks, with the missions that are open there. A name that an agent
-  still bears from an earlier mission is not free either.
+  still bears from an earlier mission is not free either. The mission a worker opens
+  takes the name of its repository too (`api-fix`) when another repository has
+  something of that name, and volee says so.
 - A lead links an agent into a mission, or out of one, only where it may start one.
   The person links any ([0025](0025-roles-and-the-space-menu.md)), and only they
   link one to a mission that is not there. A link counts only for the mission it

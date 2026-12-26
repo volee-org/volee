@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, PoisonError};
 
+use volee_git::{Git as _, GitCli};
 use volee_proto::records::{CloseParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
@@ -48,7 +49,48 @@ fn not_open(launches: &[LaunchRecord], name: &str, repo: &Path) -> String {
     )
 }
 
-/// Opens the mission of a worker launched for none, named after it. `None`: it
+/// The name of the mission `worker` opens: its own, or with its repository when
+/// that one is somebody's in another repository.
+fn free_name(
+    store: &LaunchStore,
+    launches: &[LaunchRecord],
+    worker: &LaunchRecord,
+) -> Result<String, String> {
+    let name = &worker.name;
+    if !is_taken(store, launches, name) {
+        return Ok(name.clone());
+    }
+    let repo = match GitCli::new().repo_info(&worker.cwd) {
+        Ok(Some(info)) => info.main_checkout,
+        _ => worker.cwd.clone(),
+    };
+    let mut its = launches
+        .iter()
+        .filter(|l| l.mission.as_ref() == Some(name))
+        .peekable();
+    let here = |l: &LaunchRecord| {
+        l.cwd.starts_with(&repo) || l.trees.iter().flatten().any(|t| t.repo == repo)
+    };
+    // One that is only linked to that name may be anywhere.
+    if its.peek().is_none() || its.any(here) {
+        return Err(if is_open(store, launches, name) {
+            format!(
+                "an open mission is already called {name}: launch it with --mission {name} to \
+                 work there, or choose another name"
+            )
+        } else {
+            taken(name)
+        });
+    }
+    let folder = repo.file_name().unwrap_or_default().to_string_lossy();
+    let longer = format!("{}-{name}", super::version::plain(&folder));
+    if is_taken(store, launches, &longer) {
+        return Err(taken(name));
+    }
+    Ok(longer)
+}
+
+/// Opens the mission of a worker launched for none, named after it ([`free_name`]). `None`: it
 /// joins one that is there. Returns the id of the mission it opened.
 pub(crate) fn opened(
     store: &LaunchStore,
@@ -58,17 +100,7 @@ pub(crate) fn opened(
     if worker.kind != Place::Worker || worker.mission.is_some() {
         return Ok(None);
     }
-    let name = worker.name.clone();
-    let shown = is_open(store, launches, &name);
-    if !shown && is_taken(store, launches, &name) {
-        return Err(taken(&name));
-    }
-    if shown {
-        return Err(format!(
-            "an open mission is already called {name}: launch it with --mission {name} to work \
-             there, or choose another name"
-        ));
-    }
+    let name = free_name(store, launches, worker)?;
     let task = worker.task.as_deref().unwrap_or(&name);
     let id = super::opened_by(&worker.id);
     let mission = new(id.clone(), &name, task, &worker.cwd, worker.parent.clone());

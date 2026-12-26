@@ -133,13 +133,17 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     if !plan.cwd.is_dir() {
         return failed(format!("{} is not a directory", plan.cwd.display()));
     }
-    let note = plan.fetch.as_deref().and_then(fetch);
+    let mut note: Vec<String> = plan.fetch.as_deref().and_then(fetch).into_iter().collect();
     let mut plan = plan.clone();
     plan.record.branch = new_branch(&plan.record);
     // Before the session starts, so that its first hook finds it linked.
     if plan.record.kind == volee_proto::ui::Place::Worker {
         match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
             Ok(record) => {
+                note = note
+                    .into_iter()
+                    .chain(renamed(&plan.record, &record))
+                    .collect();
                 plan.record = record;
                 if let Some((_, text)) = &mut plan.brief {
                     text.push_str(&super::action_words(&plan.record, &super::launcher(setup)));
@@ -186,6 +190,17 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             failed(why)
         }
     }
+}
+
+/// What is said when the mission a worker opened does not have its name.
+fn renamed(asked: &LaunchRecord, given: &LaunchRecord) -> Option<String> {
+    let mission = given.mission.as_ref()?;
+    (asked.mission.is_none() && *mission != asked.name).then(|| {
+        format!(
+            "mission    {mission}: another repository has something called {}",
+            asked.name
+        )
+    })
 }
 
 /// Starts the session of `plan`, in its tab or in the background.

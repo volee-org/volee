@@ -427,7 +427,7 @@ mod tests {
     fn a_name_in_use_is_an_error_and_a_failing_exit_code() {
         let setup = Setup {
             busy: launch::Busy {
-                missions: vec!["refunds".to_owned()],
+                missions: vec![("refunds".to_owned(), Vec::new())],
                 ..launch::Busy::default()
             },
             ..Setup::default()

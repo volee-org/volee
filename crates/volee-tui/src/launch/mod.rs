@@ -192,8 +192,8 @@ pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
 pub struct Busy {
     /// The live agents: role, name and where they work.
     pub agents: Vec<BusyAgent>,
-    /// The names of the open missions.
-    pub missions: Vec<String>,
+    /// The names of the open missions, with the repositories each has a branch in.
+    pub missions: Vec<(String, Vec<PathBuf>)>,
     /// Whether the person lets a lead answer for them now (ADR 0031), for the
     /// briefs.
     pub lead_answers: bool,
@@ -234,7 +234,10 @@ impl Busy {
                 .missions
                 .iter()
                 .filter(|mission| mission.closed_on.is_none())
-                .map(|mission| mission.name.clone())
+                .map(|mission| {
+                    let repos = mission.trees.iter().map(|tree| tree.repo.clone());
+                    (mission.name.clone(), repos.collect())
+                })
                 .collect(),
         }
     }
@@ -305,7 +308,13 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
 
 /// Why there is no room for a mission of this name.
 fn no_room(request: &Request, busy: &Busy, name: &str) -> Option<String> {
-    let open = busy.missions.iter().any(|m| m == name);
+    // That of a worker takes the name of its repository too, when a mission of
+    // another one has this name.
+    let here = |repos: &[PathBuf]| {
+        request.kind != Kind::Worker || request.repos.iter().any(|r| repos.contains(&r.path))
+    };
+    let mut missions = busy.missions.iter();
+    let open = missions.any(|(mission, repos)| mission == name && here(repos));
     open.then(|| format!("mission {name} is already open"))
         .or_else(|| {
             let mut repos = request.repos.iter();
