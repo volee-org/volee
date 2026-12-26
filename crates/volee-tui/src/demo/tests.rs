@@ -262,3 +262,16 @@ fn a_version_is_released_once_confirmed() {
     let version = demo.agent("web-1.4.1").expect("still there");
     assert_eq!(version.action, Some(3));
 }
+
+#[test]
+fn a_long_result_is_told_on_two_lines_in_the_zoom() {
+    let mut demo = demo();
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, "+");
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let shown = screen(&mut demo, width, height);
+        assert!(shown.contains("The cart asks for each product"), "{shown}");
+        assert!(shown.contains("lines."), "{shown}");
+        assert!(!shown.contains("\\u{"), "{shown}");
+    }
+}

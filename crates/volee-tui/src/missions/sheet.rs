@@ -512,6 +512,8 @@ impl App {
                 let more = words.len() > 2;
                 words.truncate(2);
                 for (at, (text, style)) in words.into_iter().enumerate() {
+                    // A row of its own: the mark of a wrapped line would be written out.
+                    let text = text.trim_end_matches(crate::select::map::SPACE);
                     let cut = if at == 1 && more { " …" } else { "" };
                     say(&format!("{text}{cut}"), style);
                 }

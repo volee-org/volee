@@ -308,9 +308,6 @@ impl App {
                 if row.unread {
                     return no("Not set aside: it is still being read.");
                 }
-                if let Some(mission) = &row.mission {
-                    return no(format!("Not set aside: the mission {mission} is open."));
-                }
                 match (&row.kept_because, row.unproven_only) {
                     (_, true) => Ok(()),
                     (None, _) => no("Its work landed: c removes it."),
@@ -320,10 +317,13 @@ impl App {
             }
             Do::SetAside => {
                 let agent = self.agent_here()?;
-                if self.left_under(agent).is_none() && !self.left_unread(agent) {
+                if self.left_under(agent).is_none()
+                    && !self.left_unread(agent)
+                    && !self.left_whole(agent)
+                {
                     return no(format!(
                         "{} was not left by a closed mission, nor by a lead that is gone.",
-                        Self::name(agent)
+                        self.title(agent)
                     ));
                 }
                 Ok(())
@@ -502,14 +502,14 @@ impl App {
     /// The agent the keys act on: the one whose work is open, else the
     /// selection.
     pub(crate) fn acted_on(&self) -> Option<&UiAgent> {
-        match self.open_work_of() {
-            Some(session) => self.agent(session),
+        if let Some(session) = self.open_work_of() {
+            return self.agent(session);
+        }
+        match &self.act.mode {
             // An open request may be of another agent than the selection.
-            None if matches!(self.act.mode, Mode::Request(_)) => {
-                self.agent(&self.request()?.session_id)
-            }
-            None if let Mode::Next(next) = &self.act.mode => self.agent(&next.session),
-            None => self.selected_agent(),
+            Mode::Request(_) => self.agent(&self.request()?.session_id),
+            Mode::Next(next) => self.agent(&next.session),
+            _ => self.selected_agent(),
         }
     }
 

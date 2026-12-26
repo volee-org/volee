@@ -388,3 +388,34 @@ fn the_number_of_a_version_is_changed_from_its_zoom() {
         }
     );
 }
+
+#[test]
+fn the_work_of_a_mission_that_nobody_took_can_be_set_aside() {
+    use crate::can::Do;
+    let mut app = app("checkout-slow");
+    assert!(app.can(Do::SetAside).is_err(), "its agent runs");
+    change(&mut app, |snapshot| {
+        for agent in &mut snapshot.agents {
+            if agent.session_id == "checkout-slow" {
+                agent.alive = false;
+                agent.wrote = true;
+                agent.parent = None;
+            }
+        }
+    });
+    assert_eq!(app.can(Do::SetAside), Ok(()));
+    app.reply(crate::act::Reply::Aside(volee_proto::act::Aside {
+        ok: true,
+        path: "/work/shop/.claude/worktrees/cart".into(),
+        branch: "mission/cart".to_owned(),
+        tip: "4be19c70aa11".to_owned(),
+        ahead: 1,
+        closes: Some("cart".to_owned()),
+        ..volee_proto::act::Aside::default()
+    }));
+    let shown = screen(&mut app, 80, 24);
+    assert!(
+        shown.contains("The mission cart, which was only"),
+        "{shown}"
+    );
+}

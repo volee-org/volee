@@ -1,10 +1,9 @@
 """Work nobody took is put away by the person, and its branch stays.
 
-A lead (haiku, linked by the person) launches a worker with no mission; the worker commits a
-file. Both end. The worker is not on its own: it is folded under the name of its lead, which
-is gone. The person finds it, reads what setting it aside does (`space a z`), first with a
+A lead (haiku, linked by the person) launches a mission that one agent does; it commits a
+file. Both end. The mission stays in the list, and nobody is above it. The person finds it, reads what setting it aside does (`space a z`), first with a
 file nobody else has, which keeps it, then for real: its worktree goes, its branch stays at
-the same commit, its line leaves, and the command of the Journal brings it back. An agent
+the same commit, its mission closes, its line leaves, and the command of the Journal brings it back. An agent
 that asks for the same is refused by the daemon. Proved by the screen, git and the disk.
 
     python3 journeys/set_aside.py
@@ -88,15 +87,14 @@ def run(j):
     j.require("the lead is gone", j.wait(lambda: boss.name not in listed(j), 90, 1),
               listed(j).get(boss.name))
     ui.keys("Escape", "2")
-    j.require("the worker is under its former lead, not on its own", select()
-              and ui.sees("FORMER LEADS", "left by the former lead " + boss.name, timeout=60),
-              ui.screen())
+    j.require("the mission it was all of stays, and its work can be set aside", select()
+              and ui.sees("MISSIONS", "space a z", timeout=60), ui.screen())
     for cols, rows in SIZES:
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)
         j.check("it is there at {}x{}".format(cols, rows),
-                ui.sees("FORMER LEADS") and "space a z" in ui.screen(), ui.screen())
-        ui.show("the former lead, {}x{}".format(cols, rows))
+                ui.sees(name[:12], "space a z"), ui.screen())
+        ui.show("what the lead left, {}x{}".format(cols, rows))
 
     # ---- what keeps it ------------------------------------------------------------------------
     draft = os.path.join(tree, "draft.txt")
@@ -115,7 +113,7 @@ def run(j):
     j.require("it is selected again", select(), ui.screen())
     ui.keys("Space", "a", "z")
     j.require("the window says what goes and what stays",
-              ui.sees("set this work aside?", "1 commit", timeout=60), ui.screen())
+              ui.sees("set this work aside?", "1 commit", "which was only that", timeout=60), ui.screen())
     for cols, rows in SIZES:
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)

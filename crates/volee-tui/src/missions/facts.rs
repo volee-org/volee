@@ -143,6 +143,16 @@ impl App {
         one.then_some(card)
     }
 
+    /// Whether it was all of an open mission, wrote something, stopped, and has
+    /// nobody that runs above it: the daemon judges the rest.
+    pub(crate) fn left_whole(&self, agent: &UiAgent) -> bool {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        !agent.alive
+            && agent.wrote
+            && self.mission_shown(agent).is_some()
+            && above.is_none_or(|above| !above.alive)
+    }
+
     /// Whether this line is a mission: a coordinator, or [`App::mission_shown`].
     pub(crate) fn is_mission(&self, agent: &UiAgent) -> bool {
         agent.place == Place::Mission || self.mission_shown(agent).is_some()

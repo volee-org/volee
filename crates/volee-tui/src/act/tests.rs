@@ -659,17 +659,22 @@ fn a_worktree_that_only_lacks_a_proof_can_be_set_aside() {
     }));
     assert!(screen(&mut app).contains("sleep (pid 7) runs in it"));
     key(&mut app, KeyCode::Esc);
+    // Work of an open mission: the daemon says whether it goes with it.
     let of = WorktreeRow {
         mission: Some("refunds".to_owned()),
         ..row("left", true)
     };
+    app.reply(list(vec![of]));
+    assert!(matches!(
+        keys(&mut app, "s"),
+        Some(Effect::Call(Call::Aside(_)))
+    ));
     let unread = WorktreeRow {
         unread: true,
         ..row("left", true)
     };
     let cases = [
         (row("left", false), "no proof that its work landed"),
-        (of, "the mission refunds is open"),
         (unread, "still being read"),
     ];
     for (row, why) in cases {

@@ -371,6 +371,10 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
         aside.branch
     );
     wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    if let Some(mission) = &aside.closes {
+        let said = format!("The mission {mission}, which was only that, is closed with it.");
+        wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    }
     let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
     wrapped(&mut lines, &back, width, fg(theme::DIM));
     let title = "set this work aside?";
