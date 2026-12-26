@@ -999,7 +999,13 @@ pub(crate) async fn close_mission(
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
-    may_drop(shared, &snapshot, &params.name, params.undone.clone()).await?;
+    may_drop(
+        shared,
+        &snapshot,
+        &params.name,
+        (params.undone.clone(), params.agents.clone()),
+    )
+    .await?;
     // Whoever asks, for the journal and for what stays.
     let by = match caller {
         crate::delegation::Caller::Agent(session) => Some(session),
@@ -1144,21 +1150,23 @@ pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 
-/// Refuses to close `mission` when it would drop something asked that whoever
-/// closes it was not told of.
+/// Refuses to close `mission` when something asked is not done, or somebody is
+/// there, that whoever closes it was not `told` of.
 async fn may_drop(
     shared: &Arc<Shared>,
     snapshot: &Arc<Snapshot>,
     mission: &str,
-    told: Vec<u32>,
+    told: (Vec<u32>, Option<Vec<String>>),
 ) -> Result<(), DaemonError> {
     let Ok(store) = launch_store(shared) else {
         return Ok(());
     };
     let (snapshot, mission) = (Arc::clone(snapshot), mission.to_owned());
-    crate::support::blocking(move || crate::missions::may_close(&store, &snapshot, &mission, &told))
-        .await?
-        .map_err(DaemonError::InvalidParams)
+    crate::support::blocking(move || {
+        crate::missions::may_close(&store, &snapshot, &mission, &told.0, told.1.as_deref())
+    })
+    .await?
+    .map_err(DaemonError::InvalidParams)
 }
 
 /// `records.ending`: what is ended on purpose is not started again for a
@@ -1181,7 +1189,13 @@ pub(crate) async fn ending(
         .unwrap_or_default();
     // Before the first agent is stopped: once it is, it is late to refuse.
     if let Some(mission) = params.mission.as_ref().filter(|_| params.ends) {
-        may_drop(shared, &snapshot, mission, params.undone.clone()).await?;
+        may_drop(
+            shared,
+            &snapshot,
+            mission,
+            (params.undone.clone(), params.agents.clone()),
+        )
+        .await?;
     }
     let by = crate::reports::Ender {
         client: match peer {

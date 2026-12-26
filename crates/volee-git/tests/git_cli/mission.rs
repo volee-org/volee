@@ -370,30 +370,3 @@ fn a_tag_is_on_origin_only_once_pushed_and_a_commit_names_its_published_branch()
     let own = cli.commit_of(&clone, "HEAD").unwrap().unwrap();
     assert_eq!(cli.published_in(&clone, &own).unwrap(), None);
 }
-
-#[test]
-fn a_tag_holds_the_work_of_a_branch_by_its_commits_or_its_files() {
-    let sandbox = Sandbox::new();
-    let (clone, _) = sandbox.cloned("cloned");
-    let cli = sandbox.cli();
-    let start = cli.commit_of(&clone, "HEAD").unwrap().unwrap();
-    sandbox.git(&clone, &["tag", "before"]);
-    sandbox.git(&clone, &["switch", "-qc", "work"]);
-    let holds = |tag: &str| cli.tag_holds(&clone, tag, "work", &start).unwrap();
-    // Nothing done: no tag is its release.
-    assert!(!holds("before"));
-    sandbox.commit(&clone, "total.rs", "1\n", "total");
-    sandbox.commit(&clone, "tax.rs", "1\n", "tax");
-    sandbox.git(&clone, &["tag", "merged"]);
-    assert!(holds("merged"));
-    assert!(!holds("before"));
-    assert!(!holds("none"));
-    sandbox.git(&clone, &["switch", "-qc", "base", &start]);
-    sandbox.commit(&clone, "other.rs", "1\n", "other");
-    sandbox.git(&clone, &["tag", "elsewhere"]);
-    assert!(!holds("elsewhere"));
-    sandbox.git(&clone, &["merge", "-q", "--squash", "work"]);
-    sandbox.git(&clone, &["commit", "-qm", "all of it"]);
-    sandbox.git(&clone, &["tag", "squashed"]);
-    assert!(holds("squashed"));
-}

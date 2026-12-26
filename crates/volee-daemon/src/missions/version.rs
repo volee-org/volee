@@ -9,7 +9,7 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::{
     ActParams, Action, Answer, Change, FixParams, Origin, Step, Version, frozen, name_from,
-    tests_unknown, waits_for,
+    out_already, tests_unknown, waits_for,
 };
 
 use super::acts::{Did, Here, alone, asked_with, keyed, name as named, new_agent, rewritten};
@@ -56,19 +56,6 @@ pub(super) fn others<'a>(
 pub(super) fn is_tagged(git: &GitCli, repo: &Path, tag: &str) -> Result<bool, GitError> {
     let found = git.commit_of(repo, &format!("refs/tags/{tag}"))?;
     Ok(found.is_some())
-}
-
-/// Whether the tag of the version `mission` prepares holds its work: somebody
-/// made it for this mission, by hand or by its release.
-pub(super) fn is_its_own_tag(git: &GitCli, mission: &LaunchRecord) -> Result<bool, GitError> {
-    let Some(version) = &mission.version else {
-        return Ok(false);
-    };
-    let mut trees = mission.trees.iter().flatten();
-    let Some(tree) = trees.find(|t| t.repo == version.repo && t.made_at > 0) else {
-        return Ok(false);
-    };
-    git.tag_holds(&version.repo, &version.tag(), &tree.branch, &tree.start)
 }
 
 /// The first patch after the number of `version` that has no tag and that no
@@ -137,27 +124,27 @@ pub(super) async fn out_on_origin(
     .await
 }
 
-/// Why the release cannot start: its tag was made already, by somebody else.
+/// Why the release cannot start: its tag is there, and it did not start before.
 pub(super) fn not_free(
     here: &Here,
     mission: &LaunchRecord,
     out: Option<&str>,
 ) -> Result<(), String> {
-    let Some(version) = &mission.version else {
+    // One that stopped after its tag goes on.
+    let of = mission.version.as_ref().filter(|v| v.began_at.is_none());
+    let Some(version) = of else {
         return Ok(());
     };
     let git = GitCli::new();
     let tag = version.tag();
     let said = |error: GitError| error.to_string();
-    let taken = out == Some(tag.as_str()) || is_tagged(&git, &version.repo, &tag).map_err(said)?;
-    // A release that stopped after its tag goes on.
-    if !taken || is_its_own_tag(&git, mission).map_err(said)? {
+    if out != Some(tag.as_str()) && !is_tagged(&git, &version.repo, &tag).map_err(said)? {
         return Ok(());
     }
     let next = after(&git, version, Some(&mission.id), here.launches).map_err(said)?;
     Err(format!(
-        "{tag} was released elsewhere: `volee mission version {} {}` changes the number of this \
-         one first",
+        "{} (volee mission version {} {})",
+        out_already(&tag, next.as_deref()),
         mission.mission.as_deref().unwrap_or_default(),
         next.as_deref().unwrap_or("<x.y.z>")
     ))
@@ -245,7 +232,7 @@ pub(super) fn renumber(
     rewritten(here, mission, |record| {
         if let Some(version) = &mut record.version {
             version.number.clone_from(&wanted);
-            (version.tagged_at, version.instead) = (None, None);
+            (version.began_at, version.tagged_at, version.instead) = (None, None, None);
         }
         for action in record.actions.iter_mut().filter(|a| a.release) {
             action.goal = release_goal(&wanted);
@@ -387,8 +374,8 @@ fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Resul
                 if next {
                     being_released = Some(number);
                 }
-            } else if version.tagged_at.is_some() || is_its_own_tag(git, mission).map_err(said)? {
-                // Released by hand: what comes next goes in the version after it.
+            } else if version.tagged_at.is_some() {
+                // Released, then dropped: what comes next goes in the one after it.
             } else if next || is_tagged(git, &repo.path, &version.tag()).map_err(said)? {
                 // One whose number went out from elsewhere takes the next one: it
                 // is still the mission of what comes after.
@@ -480,10 +467,7 @@ fn answered(
     }
     let number = now.version.as_ref().and_then(|v| {
         let next = v.instead.as_ref()?;
-        let tag = v.tag();
-        Some(format!(
-            " {tag} was released elsewhere: its number has to change, {next} is the next one."
-        ))
+        Some(format!(" {}.", out_already(&v.tag(), Some(next))))
     });
     did.answer.message = format!(
         "in the mission {name}: {}.{}{}",

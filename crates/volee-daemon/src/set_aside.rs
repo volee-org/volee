@@ -241,6 +241,7 @@ async fn close(
     };
     let params = CloseMissionParams {
         undone: given_up,
+        agents: None,
         name: name.to_owned(),
         by: by.cloned(),
         summary: String::new(),

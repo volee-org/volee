@@ -102,6 +102,11 @@ pub(crate) struct Command {
     /// when the exit code of the command does not tell it.
     pub(crate) is_test: bool,
     pub(crate) outcome: Outcome,
+    /// Whether they were all the tests there: a part that passes says nothing of
+    /// the others.
+    pub(crate) whole: bool,
+    /// The command that runs them all.
+    pub(crate) all: Option<String>,
     /// When it was started, in milliseconds since the Unix epoch.
     pub(crate) started_at: Option<i64>,
     /// The folder its tests ran in, when that is known.
@@ -499,6 +504,8 @@ enum Event {
         is_error: bool,
         text: String,
         at: Option<i64>,
+        /// Whether the command still ran when this came; `None` when it is not said.
+        went_on: Option<bool>,
     },
 }
 
@@ -585,6 +592,7 @@ fn collect_user(
                             is_error: block.get("is_error").and_then(Value::as_bool) == Some(true),
                             text: result_text(block.get("content")),
                             at,
+                            went_on: went_on(line.get("toolUseResult")),
                         });
                     }
                     Some("text") => {
@@ -739,9 +747,10 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
             is_error,
             text,
             at,
+            went_on,
         } = event
         {
-            results.insert(id, (*is_error, text, *at));
+            results.insert(id, (*is_error, text, *at, *went_on));
         }
     }
 
@@ -783,7 +792,7 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                             .or_else(|| str_of(input, "content"))
                             .or_else(|| str_of(input, "description"));
                         if let Some(text) = subject {
-                            let made = results.get(id.as_str()).map(|(_, t, _)| *t);
+                            let made = results.get(id.as_str()).map(|(_, t, ..)| *t);
                             let task_id = made
                                 .and_then(task_number)
                                 .unwrap_or_else(|| (tasks.len() + 1).to_string());
@@ -893,8 +902,25 @@ fn final_text(window: &[Event]) -> Option<String> {
     Some(parts.join("\n\n").trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-/// The result of a tool: whether it is an error, its text and when it came.
-type Answered<'a> = (bool, &'a str, Option<i64>);
+/// The result of a tool: whether it is an error, its text, when it came, and
+/// whether the command still ran then.
+type Answered<'a> = (bool, &'a str, Option<i64>, Option<bool>);
+
+/// Whether a command was cut, or sent to the background while it ran, as Claude
+/// Code notes it next to its result.
+fn went_on(noted: Option<&Value>) -> Option<bool> {
+    let noted = noted?.as_object()?;
+    let has = |key: &str| noted.get(key).is_some_and(|value| !value.is_null());
+    let cut = noted.get("interrupted").and_then(Value::as_bool) == Some(true);
+    Some(cut || has("backgroundTaskId") || has("timedOutAfterMs"))
+}
+
+/// What a launcher says first when it has no such command: no test ran.
+const NOT_THERE: &[&str] = &[
+    "no such command",
+    "Missing script",
+    "does not contain recipe",
+];
 
 fn command_of(
     command: &str,
@@ -909,16 +935,21 @@ fn command_of(
         None => true,
     };
     let outcome = match result {
-        // Sent to the background while it ran.
-        Some((_, text, _)) if text.starts_with("Command running in background") => Outcome::Unknown,
-        Some((is_error, text, _)) => {
+        Some((is_error, text, _, went_on)) => {
             let code = exit_code(text).filter(|code| *code != 0);
+            // One that gave its exit code ended.
+            let went_on = code.is_none()
+                && went_on.unwrap_or_else(|| text.to_lowercase().contains("background"));
+            let first = text.lines().nth(1).unwrap_or_default();
+            let there = !NOT_THERE.iter().any(|said| first.contains(said));
             match is_error || code.is_some() {
                 // Tests that were refused, or cut, did not fail.
-                true if tests.is_none() || told(false) && code.is_some_and(|c| c < 126) => {
+                true if tests.is_none()
+                    || told(false) && there && code.is_some_and(|c| c < 126) =>
+                {
                     Outcome::Failed
                 }
-                false if told(true) => Outcome::Ok,
+                false if told(true) && !went_on => Outcome::Ok,
                 _ => Outcome::Unknown,
             }
         }
@@ -929,6 +960,8 @@ fn command_of(
     Command {
         is_test: tests.is_some(),
         outcome,
+        whole: tests.as_ref().is_some_and(|tests| tests.whole),
+        all: tests.and_then(|tests| tests.all),
         started_at,
         folder,
     }

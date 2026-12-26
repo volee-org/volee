@@ -1,9 +1,10 @@
 //! Whether a shell command runs tests, and what its exit code says of them.
 //!
-//! Only a plain form is believed: `cd <folder>` or variables, then a launcher of
-//! the list with options of the list, and `&&` between commands. Everything else
-//! that names tests (a pipe, `;`, a redirection, an option nobody listed) ran
-//! tests whose result is not known: neither a pass nor a failure.
+//! Only a plain form is believed: `cd <folder>` or variables of a short list, then
+//! a launcher of the list with options of the list, and `&&` between commands.
+//! Everything else that names tests (a pipe, `;`, a redirection, an option nobody
+//! listed) ran tests whose result is not known: neither a pass nor a failure.
+//! A part of the tests that passes says nothing of the others.
 
 use std::path::PathBuf;
 
@@ -14,93 +15,181 @@ pub(crate) struct TestRun {
     pub(crate) tells_pass: bool,
     /// The line that fails says that they failed.
     pub(crate) tells_failure: bool,
+    /// The command that runs all of them, where these ran, when they are all of
+    /// them or a part.
+    pub(crate) all: Option<String>,
+    /// They are all of them.
+    pub(crate) whole: bool,
     /// Where they ran, from where the line started; `None` when that is not
     /// known.
     pub(crate) folder: Option<PathBuf>,
 }
 
-const CARGO: &str = "--workspace --all --all-features --no-default-features --features= -F= \
-    --all-targets --tests --lib -p= --package= --locked --offline --frozen --release -r \
-    --no-fail-fast -q --quiet -v --verbose --color= -j= --jobs= --profile= --cargo-profile= -P= \
-    --no-capture -- --nocapture --test-threads=";
-const SCRIPT: &str = "-s --silent -- --run --ci --coverage --workspaces -ws -r --recursive";
-const PYTEST: &str = "-q -qq -v -vv -x -s -ra --tb= -n= --color= --cov --cov= tests tests/ .";
-const GO: &str = "./... -race -v -cover -count= -timeout= -failfast";
-const MAKE: &str = "-s -j= --silent";
-const JVM: &str = "-q -B --batch-mode --no-daemon --info --stacktrace --console= -T=";
-const PLAIN: &str = "-q --quiet -v --verbose";
+/// What launches the tests of a project.
+struct Launcher {
+    /// Its words, in one of its forms.
+    names: &'static [&'static str],
+    /// What it needs to run all of them.
+    all: &'static str,
+    /// The options with which it still runs all of them; one that ends with `=`
+    /// takes a value.
+    whole: &'static str,
+    /// Those that leave a part of them; `*` is any word that is no option.
+    part: &'static str,
+}
 
-/// What launches the tests of a project, and the options known not to change
-/// that; one that ends with `=` takes a value.
-const LAUNCHERS: &[(&str, &str)] = &[
-    ("cargo test", CARGO),
-    ("cargo t", CARGO),
-    ("cargo nextest run", CARGO),
-    ("npm test", SCRIPT),
-    ("npm t", SCRIPT),
-    ("npm run test", SCRIPT),
-    ("npm run check", SCRIPT),
-    ("npm run ci", SCRIPT),
-    ("pnpm test", SCRIPT),
-    ("pnpm run test", SCRIPT),
-    ("pnpm run check", SCRIPT),
-    ("pnpm -r test", SCRIPT),
-    ("yarn test", SCRIPT),
-    ("yarn run test", SCRIPT),
-    ("bun test", SCRIPT),
-    ("bun run test", SCRIPT),
-    ("bun run check", SCRIPT),
-    ("deno test", PLAIN),
-    ("deno task test", PLAIN),
-    ("npx vitest run", SCRIPT),
-    ("pnpm vitest run", SCRIPT),
-    ("yarn vitest run", SCRIPT),
-    ("bunx vitest run", SCRIPT),
-    ("vitest run", SCRIPT),
-    ("npx jest", SCRIPT),
-    ("yarn jest", SCRIPT),
-    ("npx playwright test", ""),
-    ("node --test", ""),
-    ("pytest", PYTEST),
-    ("python -m pytest", PYTEST),
-    ("python3 -m pytest", PYTEST),
-    ("uv run pytest", PYTEST),
-    ("uv run -m pytest", PYTEST),
-    ("uv run python -m pytest", PYTEST),
-    ("poetry run pytest", PYTEST),
-    ("python -m unittest", PLAIN),
-    ("python3 -m unittest", PLAIN),
-    ("python manage.py test", PLAIN),
-    ("python3 manage.py test", PLAIN),
-    ("tox", PLAIN),
-    ("nox", PLAIN),
-    ("go test", GO),
-    ("make test", MAKE),
-    ("make check", MAKE),
-    ("make ci", MAKE),
-    ("just test", MAKE),
-    ("just check", MAKE),
-    ("just ci", MAKE),
-    ("task test", MAKE),
-    ("mvn test", JVM),
-    ("mvn verify", JVM),
-    ("mvnw test", JVM),
-    ("mvnw verify", JVM),
-    ("gradle test", JVM),
-    ("gradle check", JVM),
-    ("gradlew test", JVM),
-    ("gradlew check", JVM),
-    ("bundle exec rspec", ""),
-    ("rspec", ""),
-    ("rails test", ""),
-    ("rake test", ""),
-    ("phpunit", ""),
-    ("composer test", ""),
-    ("mix test", ""),
-    ("swift test", PLAIN),
-    ("dotnet test", ""),
-    ("zig build test", ""),
-    ("ctest", "--output-on-failure -j="),
+const PLAIN: &str = "-q --quiet -v --verbose";
+const SCRIPT: &str = "-s --silent -- --run --ci --coverage --workspaces -ws -r --recursive";
+const CARGO: &str = "--workspace --all --all-features --features= -F= --all-targets --locked \
+    --offline --frozen --release -r --no-fail-fast -q --quiet -v --verbose --color= -j= --jobs= \
+    --no-capture -- --nocapture --test-threads= --cargo-profile=";
+const CARGO_PART: &str = "-p= --package= --lib --bins --tests --doc --test= --bin= \
+    --no-default-features --profile= -P= *";
+
+const LAUNCHERS: &[Launcher] = &[
+    Launcher {
+        names: &["cargo test", "cargo t", "cargo nextest run"],
+        all: " --workspace",
+        whole: CARGO,
+        part: CARGO_PART,
+    },
+    // A script of the project may be named anything: only `test` is believed.
+    Launcher {
+        names: &[
+            "npm test",
+            "npm t",
+            "npm run test",
+            "pnpm test",
+            "pnpm run test",
+            "pnpm -r test",
+            "yarn test",
+            "yarn run test",
+            "bun run test",
+        ],
+        all: "",
+        whole: SCRIPT,
+        part: "",
+    },
+    Launcher {
+        names: &[
+            "bun test",
+            "npx vitest run",
+            "pnpm vitest run",
+            "yarn vitest run",
+            "bunx vitest run",
+            "vitest run",
+            "npx jest",
+            "yarn jest",
+        ],
+        all: "",
+        whole: SCRIPT,
+        part: "*",
+    },
+    Launcher {
+        names: &[
+            "pytest",
+            "python -m pytest",
+            "python3 -m pytest",
+            "uv run pytest",
+            "uv run -m pytest",
+            "uv run python -m pytest",
+            "poetry run pytest",
+        ],
+        all: "",
+        whole: "-q -qq -v -vv -x -s -ra --tb= -n= --color= --cov --cov= .",
+        part: "-k= -m= --lf --last-failed *",
+    },
+    Launcher {
+        names: &["go test"],
+        all: " ./...",
+        whole: "./... -race -v -cover -count= -timeout= -failfast",
+        part: "-run= -short *",
+    },
+    Launcher {
+        names: &["make test"],
+        all: "",
+        whole: "-s -j= --silent",
+        part: "",
+    },
+    Launcher {
+        names: &["just test", "task test"],
+        all: "",
+        whole: "",
+        part: "",
+    },
+    Launcher {
+        names: &[
+            "mvn test",
+            "mvn verify",
+            "mvnw test",
+            "mvnw verify",
+            "gradle test",
+            "gradle check",
+            "gradlew test",
+            "gradlew check",
+        ],
+        all: "",
+        whole: "-q -B --batch-mode --no-daemon --info --stacktrace --console= -T=",
+        part: "",
+    },
+    Launcher {
+        names: &[
+            "deno test",
+            "deno task test",
+            "python -m unittest",
+            "python3 -m unittest",
+            "python manage.py test",
+            "python3 manage.py test",
+            "tox",
+            "nox",
+            "swift test",
+        ],
+        all: "",
+        whole: PLAIN,
+        part: "",
+    },
+    Launcher {
+        names: &[
+            "npx playwright test",
+            "node --test",
+            "bundle exec rspec",
+            "rspec",
+            "phpunit",
+        ],
+        all: "",
+        whole: "",
+        part: "*",
+    },
+    Launcher {
+        names: &[
+            "rails test",
+            "rake test",
+            "composer test",
+            "mix test",
+            "dotnet test",
+            "zig build test",
+        ],
+        all: "",
+        whole: "",
+        part: "",
+    },
+    Launcher {
+        names: &["ctest"],
+        all: "",
+        whole: "--output-on-failure -j=",
+        part: "",
+    },
+];
+
+/// The variables that change nothing of what the tests are.
+const HARMLESS: &[&str] = &[
+    "CI",
+    "RUST_BACKTRACE",
+    "RUST_LOG",
+    "FORCE_COLOR",
+    "NO_COLOR",
+    "CARGO_TERM_COLOR",
+    "TERM",
 ];
 
 /// What may stand before a launcher, or name it, in a form that is not plain.
@@ -141,13 +230,14 @@ const SHELL: &[&str] = &[
 pub(crate) fn of(line: &str) -> Option<TestRun> {
     let (commands, mut plain) = split(line);
     let mut folder = PathBuf::new();
-    let (mut found, mut told, mut others) = (false, false, false);
+    let (mut found, mut told, mut others, mut whole) = (false, false, false, true);
+    let mut all = None;
     for words in &commands {
         let mut words = words.as_slice();
         while let Some((first, rest)) = words.split_first()
             && (assigns(first) || SHELL.contains(&first.as_str()))
         {
-            plain &= assigns(first);
+            plain &= harmless(first);
             words = rest;
         }
         let Some((program, args)) = words.split_first() else {
@@ -161,23 +251,31 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
                 }
                 _ => plain = false,
             },
-            "export" => plain &= args.iter().all(|word| assigns(word)),
+            "export" => plain &= args.iter().all(|word| harmless(word)),
             _ => {
-                if let Some(known) = launches(words) {
-                    found = true;
-                    told |= known;
-                    others |= !known;
-                } else {
-                    // The shell stops at another program when it fails.
-                    others = true;
-                    plain &= is_known(program);
+                match launches(words) {
+                    Some(Run::Known(each, command)) => {
+                        (found, told) = (true, true);
+                        whole &= each;
+                        all = Some(command);
+                    }
+                    Some(Run::Named) => (found, others) = (true, true),
+                    // The shell stops at another program when it fails, and git
+                    // may change what is tested.
+                    None => {
+                        others = true;
+                        plain &= is_known(program) && (found || program != "git");
+                    }
                 }
             }
         }
     }
     found.then(|| TestRun {
         tells_pass: plain && told,
-        tells_failure: plain && told && !others,
+        // `make` ends the same when it has no such target.
+        tells_failure: plain && told && !others && all.as_deref() != Some("make test"),
+        whole: plain && told && whole,
+        all,
         folder: plain.then_some(folder),
     })
 }
@@ -188,6 +286,15 @@ fn assigns(word: &str) -> bool {
     })
 }
 
+/// Whether an assignment changes nothing of the tests: the variables of the list,
+/// and a folder more to find programs in.
+fn harmless(word: &str) -> bool {
+    assigns(word)
+        && word.split_once('=').is_some_and(|(name, value)| {
+            HARMLESS.contains(&name) || name == "PATH" && value.ends_with(":$PATH")
+        })
+}
+
 fn file_name(program: &str) -> &str {
     program.rsplit('/').next().unwrap_or(program)
 }
@@ -195,37 +302,54 @@ fn file_name(program: &str) -> &str {
 /// Whether `program` is one volee knows, which does nothing to the shell.
 fn is_known(program: &str) -> bool {
     let name = file_name(program);
-    let of = |(launcher, _): &(&str, &str)| launcher.split(' ').next() == Some(name);
-    matches!(name, "git" | "echo") || LAUNCHERS.iter().any(of)
+    let mut names = LAUNCHERS.iter().flat_map(|launcher| launcher.names);
+    matches!(name, "git" | "echo") || names.any(|named| named.split(' ').next() == Some(name))
 }
 
-/// Whether a command runs tests: `Some(true)` in a form that is known, and
-/// `Some(false)` when it only names some.
-fn launches(words: &[String]) -> Option<bool> {
+/// The tests of one command.
+enum Run {
+    /// In a form that is known: whether they are all of them, and the command that
+    /// runs them all.
+    Known(bool, String),
+    /// It names some.
+    Named,
+}
+
+/// Whether a command runs tests.
+fn launches(words: &[String]) -> Option<Run> {
     let program = file_name(&words[0]);
     let spoken = |at: usize| if at == 0 { program } else { words[at].as_str() };
-    let rest = LAUNCHERS.iter().filter_map(|(launcher, options)| {
-        let named: Vec<&str> = launcher.split(' ').collect();
-        let same = words.len() >= named.len() && (0..named.len()).all(|at| spoken(at) == named[at]);
-        same.then(|| (&words[named.len()..], *options))
-    });
-    let mut known = false;
     let mut found = false;
-    for (args, options) in rest {
-        found = true;
-        known |= all_known(args, options);
+    for launcher in LAUNCHERS {
+        for name in launcher.names {
+            let named: Vec<&str> = name.split(' ').collect();
+            if words.len() < named.len() || (0..named.len()).any(|at| spoken(at) != named[at]) {
+                continue;
+            }
+            found = true;
+            let args = &words[named.len()..];
+            let all = format!("{name}{}", launcher.all);
+            // Alone, `go test` tests one folder.
+            let whole = all_known(args, launcher.whole, false)
+                && (*name != "go test" || args.iter().any(|arg| arg == "./..."));
+            if whole || all_known(args, &format!("{} {}", launcher.whole, launcher.part), true) {
+                return Some(Run::Known(whole, all));
+            }
+        }
     }
     if found {
-        return Some(known);
+        return Some(Run::Named);
     }
     // `git` and `echo` are known, and run none.
     let may = BEFORE.contains(&program) || is_known(program) && !matches!(program, "git" | "echo");
     let mut spoken = words[1..].iter().flat_map(|word| word.split([' ', '/']));
-    (may && spoken.any(names_tests)).then_some(false)
+    (may && spoken.any(names_tests)).then_some(Run::Named)
 }
 
-/// Whether every word of `args` is an option of `options`, or its value.
-fn all_known(args: &[String], options: &str) -> bool {
+/// Whether every word of `args` is an option of `options`, or its value, or when
+/// `words` is set and `options` has a `*`, a word that is no option.
+fn all_known(args: &[String], options: &str, words: bool) -> bool {
+    let words = words && options.split_whitespace().any(|option| option == "*");
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let takes = |option: &str| option.strip_suffix('=').map(str::to_owned);
@@ -242,6 +366,7 @@ fn all_known(args: &[String], options: &str) -> bool {
             }
             Some(_) => {}
             None if plain && !arg.ends_with('=') => {}
+            None if words && !arg.starts_with('-') => {}
             None => return false,
         }
     }
@@ -339,9 +464,9 @@ mod tests {
         for line in [
             "cargo test",
             "cargo test --workspace --all-features --locked",
-            "cargo test -p volee-daemon -- --nocapture",
+            "cargo test --workspace -- --nocapture",
             "cargo test --features=a,b --jobs 4",
-            "RUST_LOG=debug cargo nextest run -p volee-daemon",
+            "RUST_LOG=debug cargo nextest run --no-fail-fast",
             "PATH=/opt/x/bin:$PATH /opt/bin/cargo t",
             "export PATH=/opt/x/bin:$PATH && cargo nextest run",
             "cd web && npm test",
@@ -349,28 +474,51 @@ mod tests {
             "cargo test # all of them",
             "cargo test \\\n  --workspace",
             "npm t",
-            "npm run check",
-            "just check",
-            "just ci",
-            "make check",
-            "make test -j 8",
+            "just test",
+            "CI=1 npm run test",
             "bun test",
             "npx vitest run",
             "uv run pytest -q",
-            ".venv/bin/pytest -q tests/",
+            ".venv/bin/pytest -q",
             "go test -race ./...",
             "./gradlew check",
             "cargo test && npm test",
         ] {
             assert_eq!(told_of(line), Some((true, true)), "{line}");
+            assert!(of(line).unwrap().whole, "{line}");
         }
         // They passed; or something else of the line failed.
         for line in [
             "cargo fmt --check && cargo clippy && cargo test",
             "cargo test && git push",
-            "cargo nextest run && cargo test --doc",
+            // `make` ends the same with no such target.
+            "make test -j 8",
         ] {
             assert_eq!(told_of(line), Some((true, false)), "{line}");
+            assert!(of(line).unwrap().whole, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_part_of_the_tests_says_nothing_of_the_others() {
+        for (line, all) in [
+            ("cargo test -p volee-core", "cargo test --workspace"),
+            ("cargo test --lib", "cargo test --workspace"),
+            ("cargo test --doc", "cargo test --workspace"),
+            ("cargo test total", "cargo test --workspace"),
+            ("cargo nextest run -p a", "cargo nextest run --workspace"),
+            (
+                "cargo nextest run && cargo test --doc",
+                "cargo test --workspace",
+            ),
+            ("go test", "go test ./..."),
+            ("go test ./total", "go test ./..."),
+            ("pytest tests/total.py -k tax", "pytest"),
+            ("bun test src/total", "bun test"),
+        ] {
+            let run = of(line).unwrap();
+            assert!(!run.whole && run.tells_failure, "{line}: {run:?}");
+            assert_eq!(run.all.as_deref(), Some(all), "{line}");
         }
     }
 
@@ -396,9 +544,17 @@ mod tests {
             // No test may run, or fail.
             "cargo test --no-run",
             "cargo test -h",
-            "cargo test total",
             "cargo test --test",
             "cargo test -- --list",
+            "git stash && cargo test",
+            "git checkout main && cargo test && git checkout -",
+            // A variable may change what runs.
+            "MAKEFLAGS=-n make test",
+            "PYTEST_ADDOPTS=--co pytest",
+            "GOFLAGS=-run=xxx go test ./...",
+            "RUSTC=/usr/bin/true cargo test",
+            "PATH=/opt/none cargo test",
+            "export PYTEST_ADDOPTS=--co && pytest",
             "cargo nextest list tests",
             "go test -c ./...",
             "go test -list . ./...",
@@ -440,6 +596,10 @@ mod tests {
             "grep -rn test src | head",
             "echo cargo test",
             "cargo build --tests",
+            // What a script of that name does, only the project knows.
+            "npm run check",
+            "just check",
+            "make ci",
             "cargo clippy --all-targets",
             "vim test.py",
             "",

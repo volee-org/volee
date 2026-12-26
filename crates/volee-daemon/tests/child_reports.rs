@@ -953,6 +953,7 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
             ends: true,
             by: None,
             undone: Vec::new(),
+            agents: None,
         })
         .await
         .unwrap();
@@ -999,6 +1000,7 @@ async fn a_mission_being_closed_starts_no_coordinator_again() {
         ends,
         by: None,
         undone: Vec::new(),
+        agents: None,
     };
     running
         .client

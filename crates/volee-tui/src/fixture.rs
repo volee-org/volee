@@ -580,6 +580,8 @@ pub(crate) fn missions() -> Snapshot {
         loose: false,
         tagged_at: None,
         instead: None,
+        began_at: None,
+        tests_clear: None,
     };
     version.version = Some(VersionCard::of(of, &version.actions));
     let mut jumps = hand("jumps", &version, "volee", Working, 12);

@@ -817,7 +817,10 @@ async fn a_release_never_starts_by_itself() {
     // Whoever starts it reads first that nobody saw its tests.
     let unread = world.act(name, begin(2)).await;
     assert!(
-        !unread.ok && unread.message.contains("not known: no run seen"),
+        !unread.ok
+            && unread
+                .message
+                .contains("not known: no run of all of them seen"),
         "{unread:?}"
     );
     assert!(unread.message.contains("--untested"), "{unread:?}");
@@ -1017,7 +1020,7 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     let card = slowly(&|m| m.version.as_ref().unwrap().released()).await;
     assert_eq!(
         card.version.unwrap().tests_unknown.as_deref(),
-        Some("no run seen since the last change")
+        Some("no run of all of them seen since the last change")
     );
     assert_eq!(card.closed_on, None, "volee closes nothing by itself");
 }
@@ -1094,7 +1097,8 @@ async fn a_version_released_elsewhere_is_not_the_one_of_the_mission() {
     let said = world.act(name, begin(2)).await;
     assert!(!said.ok, "{said:?}");
     assert!(
-        said.message.starts_with("v1.2.1 was released elsewhere"),
+        said.message
+            .starts_with("v1.2.1 is out, and this mission did not release it here"),
         "{said:?}"
     );
     assert!(!world.act(name, to("1.2.2")).await.ok);
@@ -1112,12 +1116,12 @@ async fn a_version_released_elsewhere_is_not_the_one_of_the_mission() {
     assert!(!version.released(), "{version:?}");
     assert_eq!(
         version.waits_for[0],
-        "v1.2.1 was released elsewhere, 1.2.3 is the next number"
+        "v1.2.1 is out, and this mission did not release it here: close it, or take 1.2.3"
     );
     // One mission for what comes next.
     let more = world.fix("The tax is wrong").await;
     assert!(more.ok && !more.opened, "{more:?}");
-    assert!(more.message.contains("1.2.3 is the next one"), "{more:?}");
+    assert!(more.message.contains("or take 1.2.3"), "{more:?}");
     assert!(world.act(name, to("1.2.3")).await.ok);
     let is = |m: &MissionCard| m.version.as_ref().unwrap().version.number == "1.2.3";
     let card = world.mission(name, is).await;
@@ -1649,6 +1653,7 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
         report: String::new(),
         frozen: false,
         undone: vec![1],
+        agents: None,
     };
     world
         .client
@@ -1851,11 +1856,27 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
     assert!(said.contains("cart is being launched"), "{said}");
     let folder = given.seat.unwrap().folder;
     world.list("cart", &folder, AgentState::Idle, common::a_process());
+    // Known to volee by a hook, and not to whoever closes: it would live on.
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    let by = |agents: &[&str]| {
+        let agents = agents.iter().map(|&a| a.to_owned()).collect();
+        CloseMissionParams {
+            agents: Some(agents),
+            ..close()
+        }
+    };
+    let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("close it again"), "{said}");
     let there = |a: &UiAgent| a.session_id == "cart" && a.alive;
     world.snapshot(|s| s.agents.iter().any(there)).await;
+    let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("cart came in it meanwhile"), "{said}");
     world
         .client
-        .call::<RecordsCloseMission>(close())
+        .call::<RecordsCloseMission>(by(&["cart"]))
         .await
         .unwrap();
 }
@@ -2169,62 +2190,42 @@ async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
     panic!("the same commit was tested");
 }
 
-/// The person merges, tags and pushes by hand: that is the release of the
-/// mission, though nobody started it there.
+/// The person merges, tags and pushes by hand, squashed or not, or another
+/// mission did: volee does not say whose tag it is, and refuses nothing for it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_release_made_by_hand_is_the_one_of_the_mission() {
+async fn a_tag_whose_release_did_not_start_here_is_nobodys() {
     let name = "shop-1.2.1";
-    for remote in [true, false] {
+    for merge in ["--squash", "--no-ff"] {
         let world = start().await;
         world.tag("v1.2.0");
-        if remote {
-            world.origin();
-        }
         let first = world.fix("The total is wrong").await.launch.unwrap();
-        world
-            .follow(*first, "a", common::a_process())
-            .await
-            .unwrap();
+        let agent = common::a_process();
+        world.follow(*first, "a", agent).await.unwrap();
         commit_in(&world, name).await;
         assert!(world.done("Right", &[], Some((name, 1))).await.ok);
-        git(
-            &world.repo,
-            &["merge", "-q", "--squash", "mission/shop-1.2.1"],
-        );
+        let branch = "mission/shop-1.2.1";
+        git(&world.repo, &["merge", "-q", merge, "--no-commit", branch]);
         git(&world.repo, &["commit", "-qm", "total"]);
         world.tag("v1.2.1");
-        if remote {
-            git(&world.repo, &["push", "-q", "origin", "main", "v1.2.1"]);
+        let mut version = world.mission(name, |_| true).await.version.unwrap();
+        for _ in 0..300 {
+            if version.version.instead.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            version = world.mission(name, |_| true).await.version.unwrap();
         }
-        // Right away, before volee looked at the tags.
+        assert!(!version.released() && !version.frozen, "{version:?}");
+        assert_eq!(
+            version.waits_for,
+            ["v1.2.1 is out, and this mission did not release it here: close it, or take 1.2.2"]
+        );
         let more = world.fix("The tax is wrong").await;
-        assert!(more.opened, "{more:?}");
-        assert_eq!(more.action.unwrap().mission, "shop-1.2.2");
-        let version = released(&world, name).await;
-        assert_eq!(version.version.instead, None);
-        assert_eq!(version.waits_for, Vec::<String>::new());
-        assert!(version.frozen);
-        let said = world.act(name, ask("One more")).await;
-        assert!(!said.ok && said.message.contains("is released"), "{said:?}");
+        assert!(more.ok && !more.opened, "{more:?}");
+        assert!(world.act(name, ask("One more")).await.ok);
+        let number = "1.2.2".to_owned();
+        assert!(world.act(name, Change::Version { number }).await.ok);
     }
-}
-
-/// The version of `mission`, once its tag is out.
-async fn released(world: &World, mission: &str) -> volee_proto::work::VersionCard {
-    for _ in 0..300 {
-        let card = world.mission(mission, |_| true).await;
-        if let Some(version) = card
-            .version
-            .filter(volee_proto::work::VersionCard::released)
-        {
-            return version;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!(
-        "never released: {:#?}",
-        world.mission(mission, |_| true).await
-    );
 }
 
 /// The release tagged, then failed: it is dropped, and goes on.
@@ -2246,40 +2247,6 @@ async fn a_release_that_stopped_after_its_tag_starts_again() {
     assert!(world.act(name, Change::Drop { id: 2 }).await.ok);
     let again = world.act(name, untested(2)).await;
     assert!(again.ok, "{again:?}");
-}
-
-/// Its worker never said that it is done, and its work is in the base: nothing is
-/// dropped. Work that is not there, or not committed, still asks.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_work_in_the_base_closes_without_a_word() {
-    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
-    let world = start().await;
-    let given = world.launched("cart", None, common::a_process()).await;
-    let folder = given.seat.unwrap().folder;
-    let close = || {
-        let params = CloseMissionParams {
-            name: "cart".to_owned(),
-            ..CloseMissionParams::default()
-        };
-        world.client.call::<RecordsCloseMission>(params)
-    };
-    let asks = |said: String| assert!(said.contains("--undone 1"), "{said}");
-    // Nothing was written: only the person knows what came of it.
-    asks(close().await.unwrap_err().to_string());
-    std::fs::write(folder.join("total.rs"), "1\n").unwrap();
-    git(&folder, &["add", "."]);
-    git(&folder, &["commit", "-qm", "total"]);
-    asks(close().await.unwrap_err().to_string());
-    git(&world.repo, &["merge", "-q", "--squash", "mission/cart"]);
-    git(&world.repo, &["commit", "-qm", "total"]);
-    std::fs::write(folder.join("tax.rs"), "1\n").unwrap();
-    asks(close().await.unwrap_err().to_string());
-    std::fs::remove_file(folder.join("tax.rs")).unwrap();
-    let card = world
-        .mission("cart", |m| m.actions[0].landed.is_some())
-        .await;
-    assert_eq!(card.actions[0].state, Step::Doing);
-    close().await.unwrap();
 }
 
 /// It was asked to end and still runs: its folder is not given to another.

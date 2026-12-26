@@ -331,7 +331,6 @@ fn nothing_is_said_kept_of_a_worker_that_was_released() {
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
-        landed: Vec::new(),
         mission: "m".to_owned(),
         dry_run: true,
         resumed: false,
@@ -603,6 +602,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
         Some(at_rest(method))
     });
     let found = Plan {
+        agents: vec!["w1".to_owned()],
         mission: "m".to_owned(),
         stop: vec![Stop {
             name: "api".to_owned(),
@@ -620,7 +620,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
     let (first, stopped) = asked.first().unwrap();
     assert_eq!(
         *first,
-        serde_json::json!({"sessions": ["w1"], "mission": "m", "ends": true})
+        serde_json::json!({"sessions": ["w1"], "mission": "m", "agents": ["w1"], "ends": true})
     );
     assert!(!stopped, "said before anything is stopped");
     let (last, stopped) = asked.last().unwrap();
@@ -1015,21 +1015,14 @@ fn what_was_asked_and_is_not_done_is_dropped_only_by_its_number() {
     let rows = [main_row(), row("/r/.wt/api", "api")];
     let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
     let lines = found.expected().lines().join("\n");
-    let asks = "Needs your confirmation: Action 2, asked by the person, did not start: Fix the tax";
+    let asks = "Needs your confirmation: Action 2, asked by the person, not started: Fix the tax";
     assert!(lines.contains(asks), "{lines}");
     assert!(!lines.contains("guide"), "{lines}");
-    // One whose work is in the base is said, and asks nothing.
-    let done = &mut snap.missions[0].actions[0];
-    (done.state, done.landed) = (Step::Doing, Some("merged into main".to_owned()));
+    // Nobody knows what came of one with no result, and volee says no more.
+    snap.missions[0].actions[0].state = Step::Doing;
     let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
-    assert!(found.undone.is_empty());
-    let report = found.expected();
-    let said =
-        "Action 2 has no result, and its work is in the base (merged into main): Fix the tax";
-    let lines = report.lines().join("\n");
-    assert!(lines.contains(&format!("{said}.")), "{lines}");
-    assert!(!lines.contains("confirmation"), "{lines}");
-    assert!(report.line().starts_with(said), "{}", report.line());
+    let said = "Action 2, asked by the person, no result given: Fix the tax";
+    assert!(found.expected().line().starts_with(said));
 }
 
 #[test]

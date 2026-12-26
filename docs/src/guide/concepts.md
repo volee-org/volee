@@ -85,16 +85,19 @@ instead.
   and what is found later goes in the version after. Drop it, and the list opens
   again.
 - **Ready** means that nothing asked waits, nothing is in progress, the work is
-  committed on the branch of the mission, and volee saw the tests pass there since
-  the last change. It believes a plain command only (`cargo test`, not
-  `cargo test | tail`, which ends well whatever the tests do). Otherwise it says
-  that the tests are not known, and you may still release, once you read that.
-  Tests that failed hold the release back; what agents proposed does not.
+  committed on the branch of the mission, and volee saw the whole test suite pass at
+  the root of its worktree since the last change. It believes a plain command only
+  (`cargo test`, not `cargo test | tail`, which ends well whatever the tests do, nor
+  `cargo test -p api`, which is a part). Otherwise it says that the tests are not
+  known, and you may still release, once you read that. Tests that failed, even a
+  part, hold the release back, and volee names the command that clears it; what
+  agents proposed does not.
 - The number may change until the release (`volee mission version`), to one that
-  is not released yet. The name of the mission and its branch stay. When its number
-  goes out from somewhere else, volee says so and names the next free one.
-- Once the tag is on `origin`, volee says that the mission can be closed. You
-  close it.
+  is not released yet. The name of the mission and its branch stay. When a tag has its
+  number and its release did not start in volee before, volee does not say whose it is:
+  close the mission, or take the next free number, which it names.
+- Once the tag of a release started in volee is on `origin`, volee says that the
+  mission can be closed. You close it.
 
 ### One branch for a mission
 

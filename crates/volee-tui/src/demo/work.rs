@@ -189,6 +189,8 @@ pub(super) fn missions(now: i64) -> Vec<(MissionCard, UiAgent)> {
         loose: false,
         tagged_at: None,
         instead: None,
+        began_at: None,
+        tests_clear: None,
     };
     web.version = Some(VersionCard::of(version, &web.actions));
     vec![(docs, writer), (cart, reader), (web, fixer)]

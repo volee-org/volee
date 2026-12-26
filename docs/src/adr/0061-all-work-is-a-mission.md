@@ -77,23 +77,23 @@ unless `repos.<name>.versions = false`.
 - **Nothing holds the release back** when nothing asked waits, nothing is in progress,
   the branch of the mission has something, everything there is committed, and the last
   tests did not fail. What was proposed holds nothing back.
-- **Ready** means that and more: volee saw the tests pass on what is there. It believes
-  a plain command only: a folder or variables, then a launcher it knows with options it
-  knows, alone or with others joined by `&&`. A pipe, a `;`, another option: the result
-  is not known, which is said and is never a pass. The run started after the last
-  change, in the worktree of the mission, or in another one that holds the very same
-  commit and nothing else.
+- **Ready** means that and more: volee saw all the tests pass on what is there. Only one
+  thing changes what it knows of them: a command that runs the whole suite, from a closed
+  list of commands and options, that ended in the foreground, at the root of the
+  worktree of the mission, or of another one that holds the very same commit. A part of
+  the suite that fails is a failure, and one that passes says nothing. Any other form (a
+  pipe, a variable, a script of the project) says nothing either. A failure holds the
+  release back until the files change or the whole suite passes; volee names the command.
 - When the tests are not known, the release may still start, once whoever starts it
   read that (`--untested`, or the confirmation of the window).
-- **A tag that holds the work of the mission is its release**, whoever made it: the
-  commits of its branch, or its files as they are there. So is one that comes after the
-  release started here. Once it is on `origin` (or here, with no `origin`), the version
-  is out: its list is closed, and volee says that the mission can be closed. It closes
-  nothing itself ([0028](0028-closing-a-mission-tidies.md)). A release that stopped
-  after its tag starts again.
-- **Any other tag of that number came from elsewhere.** It is refused as a new number
-  and at the start of the release; volee says so with the next free number, and
-  `volee fix` still goes in the mission.
+- **A version is said to be released only when its release started here, and its tag came
+  after.** Once that tag is on `origin` (or here, with no `origin`), its list is closed,
+  and volee says that the mission can be closed. It closes nothing itself
+  ([0028](0028-closing-a-mission-tidies.md)). A release that stopped after its tag starts
+  again.
+- **volee does not say whose any other tag is**, made by hand, elsewhere or from a squash:
+  "v1.2.1 is out, and this mission did not release it here: close it, or take 1.2.2". The
+  list stays open, and only the release of that number does not start.
 
 ### Who may do what
 
@@ -115,16 +115,15 @@ unless `repos.<name>.versions = false`.
   moment it is asked to end: the action still waits, and its answer says who stopped
   the agent. A new agent does it, or whoever ended the first one, or the person, opens
   it again.
-- Closing a mission asks before it drops what was asked and is not done. An action with
-  no result whose work is all committed and in the base lost nothing: the close only
-  says so.
 - Nothing new goes in a mission while it is being closed: what is asked then is
   refused, with why. A close whose program is gone is over at once, and an agent it
   was to stop, which still runs 15 seconds later, is not said to be ended.
-- Closing a mission drops what was asked, or chosen, and is not done, so it names each
-  of those actions and is refused before anything is stopped when it does not. It is
-  refused too while an agent is being launched there. Setting a work aside leaves its
-  mission open when something chosen still waits.
+- Closing a mission names what was asked, or chosen, and has no result, and waits for
+  one word about all of it (`--undone`, or Enter in the window). volee does not say what
+  became of that work. The close is refused, before anything is stopped, when it does not
+  name one of them, or when an agent is there, or on its way, that whoever closes did not
+  see: close it again. Setting a work aside leaves its mission open when something chosen
+  still waits.
 - An agent is started only in a mission that is open: a name with no mission is
   refused, whoever asks, with the missions that are open there. A name that an agent
   still bears from an earlier mission is not free either. The mission a worker opens

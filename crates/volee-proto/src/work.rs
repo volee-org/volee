@@ -77,10 +77,6 @@ pub struct Action {
     /// that message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub told_at: Option<i64>,
-    /// Nobody said that it is done, and all that was committed on its branch is in
-    /// the base: how, in words, such as `merged into main`. The daemon sees it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub landed: Option<String>,
     /// The release of the version the mission prepares: always the last one,
     /// started only by the person or the lead above.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -174,13 +170,16 @@ pub struct Version {
     /// Whether the tags of the repository start with `v`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub v: bool,
-    /// The last test run volee saw in the mission: `passed`, `failed` or
-    /// `unknown`. `None`: it saw none.
+    /// What volee knows of the tests of the mission: all of them `passed`, or some
+    /// `failed`. `None`: it saw neither.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tests: Option<String>,
     /// When that run started: what changed meanwhile is after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tests_at: Option<i64>,
+    /// The command that runs all of them where they failed: its pass clears that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tests_clear: Option<String>,
     /// When the branch of the mission last changed: a commit or a delivery.
     /// Tests that ran before it say nothing of what is there now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,12 +188,16 @@ pub struct Version {
     /// release takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loose: bool,
-    /// When its tag was seen on `origin`, or here when there is none: a tag that
-    /// holds the branch of the mission, or that came once its release started.
+    /// When its release first started here, while no tag had its number: a tag
+    /// that comes after that is the one of this release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub began_at: Option<i64>,
+    /// When the tag of its release was seen on `origin`, or here when there is
+    /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tagged_at: Option<i64>,
-    /// Its number has a tag that does not hold its work: the version came from
-    /// somewhere else. This is the next number nobody took.
+    /// Its number has a tag, and its release did not start here before: volee
+    /// does not say whose it is. This is the next number nobody took.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instead: Option<String>,
 }
@@ -216,38 +219,17 @@ pub fn frozen(actions: &[Action]) -> bool {
 }
 
 /// What somebody asked for, or chose, and that nobody said to be done: closing
-/// the mission drops it (ADR 0061). The release of a version that is out is
-/// over, whatever its agent said, and so is a work that is in the base.
+/// the mission needs the person's word about it (ADR 0061). The release of a
+/// version that is out is over, whatever its agent said.
 #[must_use]
 pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
     let wanted = |a: &Action| match a.state {
         Step::Done => false,
-        Step::Doing => a.landed.is_none(),
+        Step::Doing => true,
         Step::Next => a.started_by.is_some() || a.origin == Origin::Asked && !a.release,
     };
     let of = |a: &&Action| wanted(a) && !(a.release && released);
     actions.iter().filter(of).collect()
-}
-
-/// What has no result and lost nothing: its work is in the base. A close only
-/// says so.
-#[must_use]
-pub fn landed(actions: &[Action]) -> Vec<&Action> {
-    let of = |a: &&Action| a.state == Step::Doing && a.landed.is_some();
-    actions.iter().filter(of).collect()
-}
-
-/// One of those, in a line.
-#[must_use]
-pub fn landed_line(action: &Action) -> String {
-    let (id, goal) = (action.id, &action.goal);
-    match &action.landed {
-        Some(how) => {
-            format!("Action {id} has no result, and its work is in the base ({how}): {goal}")
-        }
-        // Known only by the daemon, which let the mission close.
-        None => format!("Action {id} is done, or its work is in the base: {goal}"),
-    }
 }
 
 /// Why closing `mission` waits for the word of the person about `undone`, as it
@@ -258,7 +240,7 @@ pub fn drops(mission: &str, undone: &[&Action]) -> String {
     lines.extend(undone.iter().map(|action| undone_line(action)));
     let ids: Vec<String> = undone.iter().map(|a| a.id.to_string()).collect();
     lines.push(format!(
-        "To close anyway, and drop that: {} mission close {mission} --undone {}",
+        "To close anyway: {} mission close {mission} --undone {}",
         crate::command_name(),
         ids.join(",")
     ));
@@ -274,8 +256,8 @@ pub fn undone_line(action: &Action) -> String {
         action.by.spoken()
     };
     let what = match action.state {
-        Step::Doing => "has no result",
-        _ => "did not start",
+        Step::Doing => "no result given",
+        _ => "not started",
     };
     let goal = &action.goal;
     format!("Action {}, asked by {by}, {what}: {goal}", action.id)
@@ -297,10 +279,7 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
         .count();
     let mut waits = Vec::new();
     if let Some(next) = &version.instead {
-        let tag = version.tag();
-        waits.push(format!(
-            "{tag} was released elsewhere, {next} is the next number"
-        ));
+        waits.push(out_already(&version.tag(), Some(next)));
     }
     if doing > 0 {
         waits.push(format!("{doing} in progress"));
@@ -317,9 +296,23 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
         return waits;
     };
     if version.tests.as_deref() == Some("failed") && version.tests_at > Some(changed) {
-        waits.push("the last tests failed".to_owned());
+        let clear = version
+            .tests_clear
+            .as_ref()
+            .map_or_else(String::new, |all| {
+                format!(": `{all}` clears that, once it passes at the root of the worktree")
+            });
+        waits.push(format!("the last tests failed{clear}"));
     }
     waits
+}
+
+/// What is said of a version whose tag is there, and whose release did not start
+/// in volee before: `next` is the number after it.
+#[must_use]
+pub fn out_already(tag: &str, next: Option<&str>) -> String {
+    let next = next.unwrap_or("another number");
+    format!("{tag} is out, and this mission did not release it here: close it, or take {next}")
 }
 
 /// Why nobody knows whether the tests pass on what is there now; `None` when
@@ -328,11 +321,12 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
 pub fn tests_unknown(version: &Version) -> Option<String> {
     let changed = version.changed_at?;
     let why = match version.tests.as_deref() {
-        None => "no run seen",
+        None => "no run of all of them seen",
         // Something that changes while they run is after them.
-        Some(_) if version.tests_at <= Some(changed) => "no run seen since the last change",
-        Some("passed" | "failed") => return None,
-        Some(_) => "they ran, volee did not see their result",
+        Some(_) if version.tests_at <= Some(changed) => {
+            "no run of all of them seen since the last change"
+        }
+        Some(_) => return None,
     };
     Some(why.to_owned())
 }
@@ -712,11 +706,13 @@ mod tests {
         ];
         let passed = || tested(Some("passed"), 20);
         assert_eq!(told(&actions, passed()), (vec![], None, true));
-        let failed = vec!["the last tests failed".to_owned()];
-        assert_eq!(
-            told(&actions, tested(Some("failed"), 20)),
-            (failed, None, false)
-        );
+        let failed = Version {
+            tests_clear: Some("cargo test --workspace".to_owned()),
+            ..tested(Some("failed"), 20)
+        };
+        let why = "the last tests failed: `cargo test --workspace` clears that, once it passes at \
+                   the root of the worktree";
+        assert_eq!(told(&actions, failed), (vec![why.to_owned()], None, false));
         actions[1].state = Step::Doing;
         actions.push(action(4, Origin::Asked, Step::Next));
         assert_eq!(
@@ -728,24 +724,20 @@ mod tests {
     #[test]
     fn tests_nobody_knows_hold_no_release_back_and_are_never_ready() {
         for (version, why) in [
-            (tested(None, 0), "no run seen"),
-            (
-                tested(Some("unknown"), 20),
-                "they ran, volee did not see their result",
-            ),
+            (tested(None, 0), "no run of all of them seen"),
             (
                 tested(Some("passed"), 9),
-                "no run seen since the last change",
+                "no run of all of them seen since the last change",
             ),
             // What failed may be right by now.
             (
                 tested(Some("failed"), 9),
-                "no run seen since the last change",
+                "no run of all of them seen since the last change",
             ),
             // Something that changes while they run is after them.
             (
                 tested(Some("passed"), 10),
-                "no run seen since the last change",
+                "no run of all of them seen since the last change",
             ),
         ] {
             assert_eq!(told(&[], version), (vec![], Some(why.to_owned()), false));

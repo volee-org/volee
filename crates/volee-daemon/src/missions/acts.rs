@@ -510,6 +510,9 @@ fn start(
             action.started_by = Some(here.by.clone());
             // One that was missed goes again, to whoever is free.
             (action.agent, action.started_at, action.missed) = (None, None, None);
+            if let Some(version) = record.version.as_mut().filter(|_| action.release) {
+                version.began_at.get_or_insert(here.now);
+            }
         }
     })?;
     Ok(said(here, &after, id, now, "started"))

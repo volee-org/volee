@@ -11,7 +11,7 @@ use tokio::sync::watch;
 use volee_git::{GitCli, GitError};
 use volee_proto::records::{LaunchRecord, MissionTree, Seat};
 use volee_proto::ui::Place;
-use volee_proto::work::{Step, Version, frozen};
+use volee_proto::work::Version;
 
 use crate::digest::Digest;
 use crate::support::blocking;
@@ -36,8 +36,6 @@ enum Fact {
     Wrote,
     /// What is known of the version.
     Version(Version),
-    /// How the work of this action, which has no result, is in the base.
-    Landed(u32, Option<String>),
 }
 
 /// The test runs of a session, once its turn ended.
@@ -47,8 +45,14 @@ struct Read {
     runs: Vec<transcript::Command>,
 }
 
-/// How tests ended, and when they started.
-type Tested<'a> = (&'a str, i64);
+/// What is known of tests: whether all of them passed, or some failed, when they
+/// started, and the command that runs them all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Tested {
+    passed: bool,
+    at: i64,
+    all: Option<String>,
+}
 
 /// What the watch reads with, and what it read.
 pub(crate) struct Looker {
@@ -133,12 +137,6 @@ impl Looker {
         launches: &[LaunchRecord],
     ) -> Result<Vec<(String, Fact)>, GitError> {
         let mut found = Vec::new();
-        for action in &mission.actions {
-            let landed = super::closes::landed(&self.git, mission, launches, action)?;
-            if landed != action.landed {
-                found.push((mission.id.clone(), Fact::Landed(action.id, landed)));
-            }
-        }
         for tree in mission.trees.iter().flatten().filter(|t| t.made_at > 0) {
             let used = tree.used_at.is_some() || has_something(&self.git, tree)?;
             if used && tree.used_at.is_none() {
@@ -181,19 +179,25 @@ impl Looker {
         }
         // What was known stays, when the agent that ran it is not there any more.
         let known = version.tests.as_deref().zip(version.tests_at);
+        let known = known.map(|(tests, at)| Tested {
+            passed: tests == "passed",
+            at,
+            all: version.tests_clear.clone(),
+        });
         let mut runs: Vec<Tested> = known.into_iter().collect();
         for (launch, digest) in team {
             runs.extend(self.tests(launch, digest, tree, seen.changed_at)?);
         }
-        if let Some((outcome, at)) = last_of(runs) {
-            (seen.tests, seen.tests_at) = (Some(outcome.to_owned()), Some(at));
+        if let Some(last) = runs.into_iter().max_by_key(|run| run.at) {
+            seen.tests = Some(if last.passed { "passed" } else { "failed" }.to_owned());
+            seen.tests_at = Some(last.at);
+            seen.tests_clear = last.all.filter(|_| !last.passed);
         }
         Ok(seen)
     }
 
-    /// What its tag says: this mission released it, or its number went out from
-    /// somewhere else. Its own is one that holds its work, or that came after the
-    /// start of its release, which is refused when another one is there.
+    /// What its tag says: it came after the start of its release here, or volee
+    /// does not know whose it is.
     fn tag(
         &mut self,
         mission: &LaunchRecord,
@@ -206,9 +210,7 @@ impl Looker {
         let tag = version.tag();
         let made = super::version::is_tagged(&self.git, &version.repo, &tag)?;
         version.instead = None;
-        let own =
-            frozen(&mission.actions) || made && super::version::is_its_own_tag(&self.git, mission)?;
-        if !own {
+        if version.began_at.is_none() {
             if made {
                 version.instead =
                     super::version::after(&self.git, version, Some(&mission.id), launches)?;
@@ -240,7 +242,7 @@ impl Looker {
         digest: &Digest,
         tree: &MissionTree,
         changed_at: Option<i64>,
-    ) -> Result<Vec<Tested<'static>>, GitError> {
+    ) -> Result<Vec<Tested>, GitError> {
         let folder = launch.seat.as_ref().map_or(&launch.cwd, |s| &s.folder);
         let Some(session) = launch.session_id.as_deref() else {
             return Ok(Vec::new());
@@ -283,54 +285,39 @@ fn same_commit(git: &GitCli, folder: &Path, tree: &MissionTree) -> Result<Option
     changed_at(git, folder, &tree.start)
 }
 
-/// The runs on what is in the folder `tree`. One that `same` holds, with when it
-/// last changed, is on the commit that came to `tree` at `changed_at`; another
-/// folder says nothing of it; and a run volee cannot place may be about it.
+/// What the runs say of what is in the folder `tree`: all the tests passed at its
+/// root, or some failed anywhere there. Any other run, a part that passes or one
+/// whose result or place is not known, says nothing. One that `same` holds, with
+/// when it last changed, is on the commit that came to `tree` at `changed_at`.
 fn runs_on(
     runs: &[transcript::Command],
     tree: &Path,
     same: Option<(&Path, i64)>,
     changed_at: Option<i64>,
-) -> Vec<Tested<'static>> {
+) -> Vec<Tested> {
     let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
     let tree = real(tree);
     let same = same.map(|(folder, since)| (real(folder), since));
     let on = |run: &transcript::Command| {
-        let at = run.started_at?;
-        let outcome = match run.outcome {
-            Outcome::Ok => "passed",
-            Outcome::Failed => "failed",
-            Outcome::Unknown => "unknown",
+        let (at, folder) = (run.started_at?, real(run.folder.as_deref()?));
+        let says = |root: &Path| match run.outcome {
+            Outcome::Ok => run.whole && folder == root,
+            Outcome::Failed => folder.starts_with(root),
+            Outcome::Unknown => false,
         };
-        let Some(folder) = run.folder.as_deref().map(real) else {
-            return Some(("unknown", at));
+        let tested = |at| Tested {
+            passed: run.outcome == Outcome::Ok,
+            at,
+            all: run.all.clone(),
         };
-        if folder.starts_with(&tree) {
-            return Some((outcome, at));
+        if says(&tree) {
+            return Some(tested(at));
         }
         let (same, since) = same.as_ref()?;
-        let there = folder.starts_with(same) && at > *since;
-        there.then(|| {
-            (
-                outcome,
-                changed_at.map_or(at, |changed| at.max(changed + 1)),
-            )
-        })
+        let there = says(same) && at > *since;
+        there.then(|| tested(changed_at.map_or(at, |changed| at.max(changed + 1))))
     };
     runs.iter().filter_map(on).collect()
-}
-
-/// What the last of `runs` says. One whose result is not known takes a pass
-/// away, never a failure.
-fn last_of(mut runs: Vec<Tested<'_>>) -> Option<Tested<'_>> {
-    runs.sort_by_key(|(_, at)| *at);
-    runs.into_iter().reduce(|before, next| {
-        if (before.0, next.0) == ("failed", "unknown") {
-            before
-        } else {
-            next
-        }
-    })
 }
 
 /// Notes when the branch last changed, and whether something there is not
@@ -401,21 +388,16 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
         Fact::Wrote => {
             record.wrote_at.get_or_insert(now);
         }
-        Fact::Landed(id, how) => {
-            if let Some(action) = record.actions.iter_mut().find(|a| a.id == *id) {
-                action.landed = how.clone().filter(|_| action.state == Step::Doing);
-            }
-        }
         // Its number, or its release, may have changed since it was read.
         Fact::Version(seen) => {
-            let released = frozen(&record.actions);
             if let Some(version) = &mut record.version {
-                let number = std::mem::take(&mut version.number);
+                let (number, began_at) = (std::mem::take(&mut version.number), version.began_at);
                 let same = number == seen.number;
                 *version = Version {
                     number,
+                    began_at,
                     tagged_at: seen.tagged_at.filter(|_| same),
-                    instead: seen.instead.clone().filter(|_| same && !released),
+                    instead: seen.instead.clone().filter(|_| same && began_at.is_none()),
                     ..seen.clone()
                 };
             }
@@ -499,55 +481,86 @@ mod tests {
         transcript::read_str(&text, Some(0)).commands
     }
 
+    /// The last thing they say: whether the tests passed, and when they ran.
+    fn last_of(runs: Vec<Tested>) -> Option<(bool, i64)> {
+        let last = runs.into_iter().max_by_key(|run| run.at);
+        last.map(|run| (run.passed, run.at))
+    }
+
     #[test]
-    fn only_tests_on_what_the_mission_holds_say_something_of_it() {
+    fn only_all_the_tests_on_what_the_mission_holds_passed() {
         let (tree, own) = (Path::new("/w/shop-1.2.1"), Path::new("/w/api"));
         let last =
             |commands: &[(&str, &Path, &str)]| last_of(runs_on(&ran(commands), tree, None, None));
         let failed = "Exit code 101\nfailed";
-        assert_eq!(last(&[("cargo test", tree, "ok")]), Some(("passed", 0)));
-        assert_eq!(
-            last(&[("cd api && cargo test", tree, "ok")]),
-            Some(("passed", 0))
-        );
-        // Tests that failed, then a command with their name in it.
-        let commit = r#"git add tests/a.rs && git commit -m "Fix the test""#;
-        assert_eq!(
-            last(&[("cargo test", tree, failed), (commit, tree, "ok")]),
-            Some(("failed", 0))
-        );
-        // The exit code is the one of `tail`: no pass any more, and still a
-        // failure.
-        let piped = ("cargo test | tail -5", tree, "test result: FAILED");
-        assert_eq!(
-            last(&[("cargo test", tree, "ok"), piped]),
-            Some(("unknown", 1000))
-        );
-        assert_eq!(
-            last(&[("cargo test", tree, failed), piped]),
-            Some(("failed", 0))
-        );
-        // Cut, or not found: they did not fail.
-        for code in ["Exit code 127\nnot found", "Exit code 143\n"] {
-            assert_eq!(last(&[("cargo test", tree, code)]), Some(("unknown", 0)));
+        assert_eq!(last(&[("cargo test", tree, "ok")]), Some((true, 0)));
+        assert_eq!(last(&[("cargo test", tree, failed)]), Some((false, 0)));
+        // What says nothing: alone it is not known, and it changes nothing.
+        let went_on = "Command did not complete within its 2m timeout and was moved to the \
+                       background (ID: b1).";
+        let nothing = [
+            // The exit code is the one of `tail`.
+            ("cargo test | tail -5", tree, "test result: FAILED"),
+            // A part of them, by its options or its folder.
+            ("cargo test -p api", tree, "ok"),
+            ("cd api && cargo test", tree, "ok"),
+            // Still running, cut, or not there.
+            (
+                "cargo test",
+                tree,
+                "Command running in background with ID: b1",
+            ),
+            ("cargo test", tree, went_on),
+            ("cargo test", tree, "Exit code 127\nnot found"),
+            ("cargo test", tree, "Exit code 143\n"),
+            (
+                "cargo nextest run",
+                tree,
+                "Exit code 101\nerror: no such command: `nextest`",
+            ),
+            (
+                "npm test",
+                tree,
+                "Exit code 1\nnpm error Missing script: \"test\"",
+            ),
+            ("make test", tree, "Exit code 2\nmake: *** No rule"),
+            // Nobody knows where.
+            ("cd $D && cargo test", tree, "ok"),
+            // In the worktree of an agent, on what it did not deliver.
+            ("cargo test", own, "ok"),
+            // A command with their name in it.
+            (
+                r#"git add tests/a.rs && git commit -m "Fix the test""#,
+                tree,
+                "ok",
+            ),
+        ];
+        for run in nothing {
+            assert_eq!(last(&[run]), None, "{run:?}");
+            assert_eq!(
+                last(&[("cargo test", tree, "ok"), run]),
+                Some((true, 0)),
+                "{run:?}"
+            );
+            assert_eq!(
+                last(&[("cargo test", tree, failed), run]),
+                Some((false, 0)),
+                "{run:?}"
+            );
         }
-        // In the worktree of an agent, on what it did not deliver.
-        assert_eq!(last(&[("cargo test", own, "ok")]), None);
-        assert_eq!(
-            last(&[("cargo test", tree, failed), ("cargo test", own, "ok")]),
-            Some(("failed", 0))
-        );
+        // A part that fails is a failure, wherever it is there, and it says what
+        // clears it.
+        for part in ["cargo test -p api", "cd api && cargo test"] {
+            let runs = ran(&[("cargo test", tree, "ok"), (part, tree, failed)]);
+            let runs = runs_on(&runs, tree, None, None);
+            assert_eq!(runs[1].all.as_deref(), Some("cargo test --workspace"));
+            assert_eq!(last_of(runs), Some((false, 1000)));
+        }
         // On the commit of the mission: they are tests of what came to it.
         let ran = ran(&[("cargo test", own, failed), ("cargo test", own, "ok")]);
         let on = |since| last_of(runs_on(&ran, tree, Some((own, since)), Some(5000)));
-        assert_eq!(on(-1), Some(("passed", 5001)));
+        assert_eq!(on(-1), Some((true, 5001)));
         assert_eq!(on(1000), None);
-        assert_eq!(
-            last(&[("cd $D && cargo test", tree, "ok")]),
-            Some(("unknown", 0))
-        );
-        let aside = "Command running in background with ID: b1";
-        assert_eq!(last(&[("cargo test", tree, aside)]), Some(("unknown", 0)));
     }
 
     #[test]
