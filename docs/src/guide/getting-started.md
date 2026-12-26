@@ -169,9 +169,11 @@ the diff and `m` merges. See
 
 ## Hand out work
 
-`space a w` starts a **worker** (one task, one repository, its own branch), a
-**mission** (one goal over several repositories) or a **lead** (a session you
-talk to, which starts the others). See [Concepts](concepts.md).
+`space a w` opens a **mission**: say what you want, one agent does it on a
+branch of its own, one [action](concepts.md#actions) after the other. `space a m`
+opens one with a coordinator, for several agents or repositories, and `space a l`
+starts a **lead**, a session you talk to, which opens the others. See
+[Concepts](concepts.md).
 
 ## Tune it
 

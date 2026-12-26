@@ -14,10 +14,12 @@ choice has a [decision record](../adr/index.html).
   ([ADR 0015](../adr/0015-launching-and-proposing.md)). The one exception to
   typing is the [live view](../adr/0017-live-view.md) (also [a terminal of volee's own](../adr/0024-terminal-inside-volee.md)), where you type into an
   agent's pane. Besides what you ask it to send, a fix request or
-  [a message](../adr/0051-writing-to-an-agent.md), the one message the daemon
-  sends is a [report to the agent above](../adr/0030-reports-to-the-parent.md)
+  [a message](../adr/0051-writing-to-an-agent.md), the daemon sends two on its
+  own: a [report to the agent above](../adr/0030-reports-to-the-parent.md)
   a worker or a coordinator, on that agent's socket, or by resuming its stopped
-  session.
+  session; and [the next action](../adr/0061-all-work-is-a-mission.md) of a mission,
+  asked or chosen by somebody, to the agent that is free for it (with one reminder
+  when it rests and does not say that its action is done).
 - **Never get in the way.** A session does not depend on volee being up: an
   unreachable daemon is a non-blocking error for Claude Code.
 - **Keep what was said, raw.** Each hook event is stored as it arrived; what it
