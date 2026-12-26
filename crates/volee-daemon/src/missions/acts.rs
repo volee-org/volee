@@ -8,12 +8,12 @@ use volee_git::GitCli;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::{
-    ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, NewAgent, Origin, Step, frozen,
+    ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, NewAgent, Origin, Step,
 };
 use volee_store::NewJournalEntry;
 
 use super::next::{self, Who};
-use super::{add, asker, may_lead, not_closing, record_of};
+use super::{add, asker, closed_list, may_lead, not_closing, record_of};
 use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -240,7 +240,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         .iter()
         .map(|goal| words(goal, &here.by, "a next step"))
         .collect::<Result<_, _>>()?;
-    let closed = frozen(&mission.actions);
+    let closed = closed_list(mission).is_some();
     let mut after = mission.clone();
     let mut numbers = Vec::new();
     let written = here.store.rewrite(&mission.id, |record| {
@@ -407,9 +407,6 @@ pub(super) fn rewritten(
     }
 }
 
-pub(super) const CLOSED_LIST: &str =
-    "the release of this version started: its list is closed. Drop the release to open it again";
-
 fn ask(
     here: &Here,
     mission: &LaunchRecord,
@@ -417,8 +414,8 @@ fn ask(
     named: (Option<String>, Option<String>),
     now: bool,
 ) -> Result<Did, String> {
-    if frozen(&mission.actions) {
-        return Err(CLOSED_LIST.to_owned());
+    if let Some(why) = closed_list(mission) {
+        return Err(why.to_owned());
     }
     let text = words(text, &here.by, "what you ask")?;
     let mut id = 0;
@@ -483,8 +480,8 @@ fn start(
             ));
         }
         super::version::may_go_out(mission, id, untested)?;
-    } else if frozen(&mission.actions) {
-        return Err(CLOSED_LIST.to_owned());
+    } else if let Some(why) = closed_list(mission) {
+        return Err(why.to_owned());
     }
     let after = rewritten(here, mission, |record| {
         name(record, id, named);

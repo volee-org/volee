@@ -184,8 +184,8 @@ impl Looker {
     }
 
     /// What its tag says: this mission released it, or its number went out from
-    /// somewhere else. Only a tag that came after the start of its release is its
-    /// own: that start is refused when there is one.
+    /// somewhere else. Its own is one that holds its work, or that came after the
+    /// start of its release, which is refused when another one is there.
     fn tag(
         &mut self,
         mission: &LaunchRecord,
@@ -197,22 +197,29 @@ impl Looker {
         }
         let tag = version.tag();
         let made = super::version::is_tagged(&self.git, &version.repo, &tag)?;
-        if !frozen(&mission.actions) {
-            version.instead = if made {
-                super::version::after(&self.git, version, Some(&mission.id), launches)?
-            } else {
-                None
-            };
+        version.instead = None;
+        let own =
+            frozen(&mission.actions) || made && super::version::is_its_own_tag(&self.git, mission)?;
+        if !own {
+            if made {
+                version.instead =
+                    super::version::after(&self.git, version, Some(&mission.id), launches)?;
+            }
             return Ok(());
         }
-        version.instead = None;
-        let every = if made { TAGGED } else { UNTAGGED };
-        let due = |at: &Instant| at.elapsed() >= every;
-        if self.asked.get(&mission.id).is_none_or(due) {
-            self.asked.insert(mission.id.clone(), Instant::now());
-            if self.git.tag_on_origin(&version.repo, &tag)? {
-                version.tagged_at = Some(crate::acts::now_ms());
+        let out = if self.git.has_origin(&version.repo)? {
+            let every = if made { TAGGED } else { UNTAGGED };
+            let due = |at: &Instant| at.elapsed() >= every;
+            if !self.asked.get(&mission.id).is_none_or(due) {
+                return Ok(());
             }
+            self.asked.insert(mission.id.clone(), Instant::now());
+            self.git.tag_on_origin(&version.repo, &tag)?
+        } else {
+            made
+        };
+        if out {
+            version.tagged_at = Some(crate::acts::now_ms());
         }
         Ok(())
     }
@@ -394,7 +401,7 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
                 let same = number == seen.number;
                 *version = Version {
                     number,
-                    tagged_at: seen.tagged_at.filter(|_| same && released),
+                    tagged_at: seen.tagged_at.filter(|_| same),
                     instead: seen.instead.clone().filter(|_| same && !released),
                     ..seen.clone()
                 };

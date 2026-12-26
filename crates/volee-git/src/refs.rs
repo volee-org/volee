@@ -1,8 +1,10 @@
 //! What the tags say of the versions of a repository, and the branches of
 //! `origin` of a commit.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::mission::names;
 use crate::{GitCli, GitError};
 
 impl GitCli {
@@ -31,6 +33,50 @@ impl GitCli {
         Ok(tags.collect())
     }
 
+    /// Whether the tag `tag` holds the work of `branch` since the commit `start`:
+    /// its commits, or its files as they are there, when they were squashed. A
+    /// branch with no commit has no work that a tag could hold.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn tag_holds(
+        &self,
+        repo: &Path,
+        tag: &str,
+        branch: &str,
+        start: &str,
+    ) -> Result<bool, GitError> {
+        let tag = self.commit_of(repo, &format!("refs/tags/{tag}"))?;
+        let tip = self.commit_of(repo, &format!("refs/heads/{branch}"))?;
+        let Some((tag, tip)) = tag.zip(tip).filter(|(_, tip)| tip != start) else {
+            return Ok(false);
+        };
+        if self.is_ancestor(repo, &tip, &tag)? {
+            return Ok(true);
+        }
+        let from = self.merge_base(repo, &tag, &tip)?;
+        let differ = |one: &str, other: &str| {
+            let git = self.git(repo).args(["diff", "--name-only", "-z"]);
+            let out = git
+                .args(["--no-renames", "--no-ext-diff", one, other, "--"])
+                .stdout()?;
+            Ok::<BTreeSet<String>, GitError>(names(&out).into_iter().collect())
+        };
+        let changed = differ(from.as_deref().unwrap_or(start), &tip)?;
+        Ok(!changed.is_empty() && differ(&tip, &tag)?.is_disjoint(&changed))
+    }
+
+    /// Whether this repository has the remote `origin`.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn has_origin(&self, repo: &Path) -> Result<bool, GitError> {
+        let remote = self.git(repo).args(["remote", "get-url", "origin"]);
+        Ok(remote.run()?.code != Some(2))
+    }
+
     /// Whether `origin` has the tag `tag`. Asks it, over the network. A
     /// repository with no `origin` has it nowhere else.
     ///
@@ -38,8 +84,7 @@ impl GitCli {
     ///
     /// When git or `origin` does not answer.
     pub fn tag_on_origin(&self, repo: &Path, tag: &str) -> Result<bool, GitError> {
-        let remote = self.git(repo).args(["remote", "get-url", "origin"]);
-        if remote.run()?.code == Some(2) {
+        if !self.has_origin(repo)? {
             return Ok(false);
         }
         let out = self

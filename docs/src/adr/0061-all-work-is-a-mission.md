@@ -85,13 +85,15 @@ unless `repos.<name>.versions = false`.
   commit and nothing else.
 - When the tests are not known, the release may still start, once whoever starts it
   read that (`--untested`, or the confirmation of the window).
-- **A number has one mission.** One that has a tag, here or on `origin`, is refused
-  as a new number and at the start of the release. So a tag that comes after that
-  start is the release of this mission: once it is on `origin`, volee says that the
-  mission can be closed. It closes nothing itself
-  ([0028](0028-closing-a-mission-tidies.md)). When the number of an open mission is
-  released from elsewhere, volee says so with the next free one, and `volee fix` still
-  goes there.
+- **A tag that holds the work of the mission is its release**, whoever made it: the
+  commits of its branch, or its files as they are there. So is one that comes after the
+  release started here. Once it is on `origin` (or here, with no `origin`), the version
+  is out: its list is closed, and volee says that the mission can be closed. It closes
+  nothing itself ([0028](0028-closing-a-mission-tidies.md)). A release that stopped
+  after its tag starts again.
+- **Any other tag of that number came from elsewhere.** It is refused as a new number
+  and at the start of the release; volee says so with the next free number, and
+  `volee fix` still goes in the mission.
 
 ### Who may do what
 

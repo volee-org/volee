@@ -2165,3 +2165,82 @@ async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
     }
     panic!("the same commit was tested");
 }
+
+/// The person merges, tags and pushes by hand: that is the release of the
+/// mission, though nobody started it there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_release_made_by_hand_is_the_one_of_the_mission() {
+    let name = "shop-1.2.1";
+    for remote in [true, false] {
+        let world = start().await;
+        world.tag("v1.2.0");
+        if remote {
+            world.origin();
+        }
+        let first = world.fix("The total is wrong").await.launch.unwrap();
+        world
+            .follow(*first, "a", common::a_process())
+            .await
+            .unwrap();
+        commit_in(&world, name).await;
+        assert!(world.done("Right", &[], Some((name, 1))).await.ok);
+        git(
+            &world.repo,
+            &["merge", "-q", "--squash", "mission/shop-1.2.1"],
+        );
+        git(&world.repo, &["commit", "-qm", "total"]);
+        world.tag("v1.2.1");
+        if remote {
+            git(&world.repo, &["push", "-q", "origin", "main", "v1.2.1"]);
+        }
+        // Right away, before volee looked at the tags.
+        let more = world.fix("The tax is wrong").await;
+        assert!(more.opened, "{more:?}");
+        assert_eq!(more.action.unwrap().mission, "shop-1.2.2");
+        let version = released(&world, name).await;
+        assert_eq!(version.version.instead, None);
+        assert_eq!(version.waits_for, Vec::<String>::new());
+        assert!(version.frozen);
+        let said = world.act(name, ask("One more")).await;
+        assert!(!said.ok && said.message.contains("is released"), "{said:?}");
+    }
+}
+
+/// The version of `mission`, once its tag is out.
+async fn released(world: &World, mission: &str) -> volee_proto::work::VersionCard {
+    for _ in 0..300 {
+        let card = world.mission(mission, |_| true).await;
+        if let Some(version) = card
+            .version
+            .filter(volee_proto::work::VersionCard::released)
+        {
+            return version;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!(
+        "never released: {:#?}",
+        world.mission(mission, |_| true).await
+    );
+}
+
+/// The release tagged, then failed: it is dropped, and goes on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_release_that_stopped_after_its_tag_starts_again() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    world.origin();
+    let name = "shop-1.2.1";
+    let first = world.fix("The total is wrong").await.launch.unwrap();
+    world
+        .follow(*first, "a", common::a_process())
+        .await
+        .unwrap();
+    commit_in(&world, name).await;
+    assert!(world.done("Right", &[], Some((name, 1))).await.ok);
+    assert!(world.act(name, untested(2)).await.ok);
+    git(&world.repo, &["tag", "v1.2.1", "mission/shop-1.2.1"]);
+    assert!(world.act(name, Change::Drop { id: 2 }).await.ok);
+    let again = world.act(name, untested(2)).await;
+    assert!(again.ok, "{again:?}");
+}

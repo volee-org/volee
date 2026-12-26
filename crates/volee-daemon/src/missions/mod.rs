@@ -15,7 +15,7 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, one_line};
+use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line};
 
 use crate::ui::LaunchStore;
 
@@ -52,6 +52,18 @@ pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str
 pub(crate) fn is_taken(store: &LaunchStore, launches: &[LaunchRecord], mission: &str) -> bool {
     let of = |record: &LaunchRecord| record.mission.as_deref() == Some(mission);
     launches.iter().any(of) || store.is_linked(mission)
+}
+
+/// Why nothing more goes in the version `mission` prepares.
+pub(crate) fn closed_list(mission: &LaunchRecord) -> Option<&'static str> {
+    if frozen(&mission.actions) {
+        return Some(
+            "the release of this version started: its list is closed. Drop the release to open \
+             it again",
+        );
+    }
+    let out = mission.version.as_ref()?.tagged_at.is_some();
+    out.then_some("this version is released: `volee fix` puts what comes next in the next one")
 }
 
 /// Nothing new goes in a mission while it is being closed.

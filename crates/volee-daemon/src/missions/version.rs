@@ -55,6 +55,19 @@ pub(super) fn is_tagged(git: &GitCli, repo: &Path, tag: &str) -> Result<bool, Gi
     Ok(found.is_some())
 }
 
+/// Whether the tag of the version `mission` prepares holds its work: somebody
+/// made it for this mission, by hand or by its release.
+pub(super) fn is_its_own_tag(git: &GitCli, mission: &LaunchRecord) -> Result<bool, GitError> {
+    let Some(version) = &mission.version else {
+        return Ok(false);
+    };
+    let mut trees = mission.trees.iter().flatten();
+    let Some(tree) = trees.find(|t| t.repo == version.repo && t.made_at > 0) else {
+        return Ok(false);
+    };
+    git.tag_holds(&version.repo, &version.tag(), &tree.branch, &tree.start)
+}
+
 /// The first patch after the number of `version` that has no tag and that no
 /// other open mission prepares.
 pub(super) fn after(
@@ -133,7 +146,9 @@ pub(super) fn not_free(
     let git = GitCli::new();
     let tag = version.tag();
     let said = |error: GitError| error.to_string();
-    if out != Some(tag.as_str()) && !is_tagged(&git, &version.repo, &tag).map_err(said)? {
+    let taken = out == Some(tag.as_str()) || is_tagged(&git, &version.repo, &tag).map_err(said)?;
+    // A release that stopped after its tag goes on.
+    if !taken || is_its_own_tag(&git, mission).map_err(said)? {
         return Ok(());
     }
     let next = after(&git, version, Some(&mission.id), here.launches).map_err(said)?;
@@ -169,6 +184,8 @@ pub(super) fn may_go_out(mission: &LaunchRecord, id: u32, untested: bool) -> Res
     }
 }
 
+const RELEASED: &str = "this version is released";
+
 /// Changes the number a mission shows. Its name and its branch stay.
 pub(super) fn renumber(
     here: &Here,
@@ -191,10 +208,13 @@ pub(super) fn renumber(
             .iter()
             .any(|a| a.release && a.state == Step::Done);
         return Err(if released {
-            "this version is released".to_owned()
+            RELEASED.to_owned()
         } else {
             "the release started: drop it to change the number".to_owned()
         });
+    }
+    if version.tagged_at.is_some() {
+        return Err(RELEASED.to_owned());
     }
     let wanted = written(wanted);
     let mut others = others(Some(&mission.id), &version.repo, here.launches);
@@ -335,6 +355,8 @@ fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Resul
                 if next {
                     being_released = Some(number);
                 }
+            } else if version.tagged_at.is_some() || is_its_own_tag(git, mission).map_err(said)? {
+                // Released by hand: what comes next goes in the version after it.
             } else if next || is_tagged(git, &repo.path, &version.tag()).map_err(said)? {
                 // One whose number went out from elsewhere takes the next one: it
                 // is still the mission of what comes after.

@@ -117,8 +117,8 @@ pub(crate) fn joined<'a>(
         }
     };
     let release = named.is_some_and(|action| action.release);
-    if frozen(&mission.actions) && !release {
-        return Err(super::acts::CLOSED_LIST.to_owned());
+    if let Some(why) = super::closed_list(mission).filter(|_| !release) {
+        return Err(why.to_owned());
     }
     // Starting it closes the list, once nothing asked waits: that is not a launch.
     if release && !frozen(&mission.actions) {

@@ -59,7 +59,7 @@ const UNDER_WAY: [(&str, &str); 7] = [
 ];
 
 /// The names of a list separated by NUL.
-fn names(stdout: &[u8]) -> Vec<String> {
+pub(crate) fn names(stdout: &[u8]) -> Vec<String> {
     String::from_utf8_lossy(stdout)
         .split('\0')
         .filter(|name| !name.is_empty())

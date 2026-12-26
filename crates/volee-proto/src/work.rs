@@ -177,12 +177,12 @@ pub struct Version {
     /// release takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loose: bool,
-    /// When its tag was seen on `origin`, once the release of this mission
-    /// started: a tag that was there before is not its own.
+    /// When its tag was seen on `origin`, or here when there is none: a tag that
+    /// holds the branch of the mission, or that came once its release started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tagged_at: Option<i64>,
-    /// Its number has a tag, and its release did not start: the version came
-    /// from somewhere else. This is the next number nobody took.
+    /// Its number has a tag that does not hold its work: the version came from
+    /// somewhere else. This is the next number nobody took.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instead: Option<String>,
 }
@@ -396,7 +396,7 @@ pub struct TreeCard {
 pub struct VersionCard {
     /// The version, with its tests and its tag.
     pub version: Version,
-    /// Its release started: the list is closed.
+    /// Its release started, or it is out: the list is closed.
     #[serde(default)]
     pub frozen: bool,
     /// What holds its release back.
@@ -413,7 +413,7 @@ impl VersionCard {
     #[must_use]
     pub fn of(version: Version, actions: &[Action]) -> Self {
         Self {
-            frozen: frozen(actions),
+            frozen: frozen(actions) || version.tagged_at.is_some(),
             waits_for: waits_for(actions, &version),
             tests_unknown: tests_unknown(&version),
             version,
