@@ -458,7 +458,74 @@ fn with_no_animation_nothing_moves_and_the_picture_is_still_right() {
     assert_eq!(before, draw_at(&mut app, (100, 30)));
     let (from, to) = worker(&app.snapshot);
     app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    // Nobody flies: the words are there, still, for as long as they take to read.
+    let said = draw_at(&mut app, (100, 30));
+    assert!(text(&said).contains("Hello."));
+    assert_eq!(app.frame(), Some(1_000), "only their end is awaited");
+    app.now += 5_000;
+    assert_eq!(said, draw_at(&mut app, (100, 30)));
+    app.now += 2_000;
     assert_eq!(before, draw_at(&mut app, (100, 30)));
+    assert_eq!(app.frame(), None);
+}
+
+#[test]
+fn m_opens_the_message_of_the_bubble_whole() {
+    let mut app = app(snapshot());
+    draw_at(&mut app, (80, 24));
+    let (from, to) = worker(&app.snapshot);
+    let long = "The first line.\n\nA second paragraph.\u{1b}[31m ".to_owned() + &"word ".repeat(90);
+    let whole = message("m7", &from, &to, &long, app.now);
+    app.talked(Ok(page(vec![whole.clone()])));
+    app.now += 100;
+    draw_at(&mut app, (80, 24));
+    app.now += 200;
+    let screen = seen(&mut app, (80, 24));
+    assert!(
+        screen.contains("The first line. · A second paragraph."),
+        "{screen}"
+    );
+    assert!(
+        screen.contains("m whole message") && !screen.contains('\u{1b}'),
+        "{screen}"
+    );
+    let asked = press(&mut app, KeyCode::Char('m'));
+    assert_eq!(asked, Some(Effect::Call(Call::Message("m7".to_owned()))));
+    app.reply(crate::act::Reply::Message(
+        "m7".to_owned(),
+        Ok(page(vec![whole])),
+    ));
+    assert!(matches!(app.act.mode, crate::act::Mode::Message { .. }));
+    press(&mut app, KeyCode::Esc);
+    // Later, the bird still leads to it; one that never wrote says so.
+    app.now += 60_000;
+    app.aviary.stage = None;
+    app.selected = Some(from);
+    let asked = press(&mut app, KeyCode::Char('m'));
+    assert_eq!(asked, Some(Effect::Call(Call::Message("m7".to_owned()))));
+    app.act.busy = None;
+    app.selected = None;
+    assert_eq!(press(&mut app, KeyCode::Char('m')), None);
+}
+
+#[test]
+fn what_the_chosen_bird_says_stays_open() {
+    let mut facts = snapshot();
+    let (from, to) = worker(&facts);
+    // With a question of its own, it is the question that stays.
+    facts.decisions.clear();
+    agent(&mut facts, &from).state = Some(AgentState::Working);
+    let mut app = app(facts);
+    draw_at(&mut app, (100, 30));
+    app.aviary.chosen = Some(from.clone());
+    app.selected = Some(from.clone());
+    app.talked(Ok(page(vec![message("m", &from, &to, "Hello.", app.now)])));
+    run(&mut app, 300);
+    assert!(seen(&mut app, (190, 50)).contains("Hello."));
+    // Selected, but not by a key or a click here: the bubble has its time and goes.
+    app.aviary.chosen = None;
+    run(&mut app, 100);
+    assert!(!seen(&mut app, (190, 50)).contains("Hello."));
 }
 
 #[test]
@@ -687,7 +754,13 @@ fn the_film_holds_goes_back_and_opens_its_moment() {
     app.now += 5_000;
     assert_eq!(held, draw_at(&mut app, (100, 30)));
     press(&mut app, KeyCode::Right);
-    assert!(seen(&mut app, (100, 30)).contains("waited for you"));
+    let screen = seen(&mut app, (100, 30));
+    assert!(screen.contains("waited for you"));
+    // Its bubble too, and no key to answer what is over.
+    assert!(
+        screen.contains("asked you") && !screen.contains(" answer "),
+        "{screen}"
+    );
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.overlay, Some(Overlay::Card));
     assert_eq!(app.selected.as_ref(), Some(&from));

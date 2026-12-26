@@ -2,6 +2,7 @@
 //!
 //! - `flock`: who is there, as the screen is told; `layout`: where everybody sits.
 //! - `scene`: what happens, tick by tick, without a pixel.
+//! - `talk`: whose words are on screen, and for how long.
 //! - `paint`, `look`, one module per plumage, `nest` and `sky`: the drawings.
 //! - `painter` and `canvas`: from the scene to characters.
 //! - [`demo`]: invented agents, for the trials and the guide.
@@ -34,6 +35,7 @@ mod pompon;
 mod scene;
 mod sky;
 mod swallow;
+mod talk;
 
 pub use canvas::Cell;
 pub use flock::{Flock, Member, Mission, State, Worker};
@@ -42,3 +44,4 @@ pub(crate) use paint::hue;
 pub use paint::{Fineness, Ink};
 pub use painter::{Line, Painter};
 pub use scene::{Scene, TICKS, Way};
+pub(crate) use talk::{KEPT, reading};

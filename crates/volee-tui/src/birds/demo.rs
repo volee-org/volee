@@ -225,6 +225,26 @@ pub fn line(scene: &Scene) -> Line {
         .collect(),
         badge: None,
         head: None,
+        whole: "m whole message".to_owned(),
+        answer: "f2 answer".to_owned(),
+    }
+}
+
+/// Three real messages: accents, a long word, a link, paragraphs.
+pub fn long_messages(scene: &mut Scene, flock: &Flock) {
+    let texts = [
+        "La requête est prête : l'index est créé, la page passe de 840 ms à 95 ms. Détail et \
+         chiffres : https://github.com/volee-org/volee/pull/205/files#diff-0123456789abcdef0123456789abcdef\n\n\
+         Reste un cas que je n'ai pas prouvé, les noms anticonstitutionnellement longs : je le \
+         reprends après ta relecture.",
+        "Done: three tests added, all green.\n\n- the route refuses an empty basket\n- the price is \
+         read once\n- the old field still works for the mobile application",
+        "Peux-tu relire la page avant ce soir ?",
+    ];
+    for (mission, text) in flock.missions.iter().zip(texts) {
+        if let (Some(worker), Some(chief)) = (mission.workers.first(), &mission.coordinator) {
+            scene.mail(Some("m"), &worker.member.id, &chief.id, Some(text));
+        }
     }
 }
 
@@ -261,7 +281,7 @@ pub fn story(scene: &mut Scene, flock: &mut Flock, t: u32) {
                 }
                 scene.update(flock.clone());
                 scene.select(Some(&id));
-                scene.say(&id, "Text message or application for the code?", 0);
+                scene.call(&id, "Text message or application for the code?");
             }
         }
         270 => {
@@ -275,7 +295,7 @@ pub fn story(scene: &mut Scene, flock: &mut Flock, t: u32) {
                     m.state = State::Working;
                 }
                 scene.update(flock.clone());
-                scene.say(&id, "Thank you, I go on.", 28);
+                scene.tell(None, &id, None, "Thank you, I go on.");
             }
             scene.select(None);
         }

@@ -328,6 +328,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
         ("  ↑↓←→ hjkl   choose a bird", text),
         ("  ↵            open the agent here", text),
         ("  p  ⇧↵        go to it in your multiplexer", text),
+        ("  m            the whole message of the bubble", text),
         (asks.as_str(), text),
         (
             "  f            feathers: swallow, pompon, nightingale",

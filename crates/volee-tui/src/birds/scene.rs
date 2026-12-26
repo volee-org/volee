@@ -10,6 +10,7 @@ use super::flock::{Flock, Member, Mission, State, chief, coat};
 use super::layout::{Group, Plan, Seat, Spot, plan};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
 use super::paint::{Ink, hash, hue, mix, round};
+use super::talk::{Speech, Talk};
 
 type P = (f64, f64);
 
@@ -56,7 +57,8 @@ pub(crate) struct Bird {
     /// Its own rhythm, so that birds do not move as one.
     pub(crate) phase: i32,
     pub(crate) flight: Option<Flight>,
-    pub(crate) bubble: Option<Bubble>,
+    /// The question it waits with.
+    asks: Option<String>,
     /// It turns to another bird until then.
     turned: Option<(i32, i32)>,
     /// It hops until then.
@@ -67,13 +69,20 @@ pub(crate) struct Bird {
     gone: bool,
 }
 
-/// Words over a bird.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Bubble {
-    pub(crate) text: String,
-    /// Said to the person: red.
+/// What the bubble shows now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Said<'a> {
+    /// The message, for who wants to read it whole.
+    pub(crate) id: Option<&'a str>,
+    pub(crate) speaker: &'a str,
+    pub(crate) reader: Option<&'a str>,
+    /// Who speaks, and to whom.
+    pub(crate) head: &'a str,
+    /// It asks the person something.
     pub(crate) call: bool,
-    until: i32,
+    pub(crate) text: &'a str,
+    /// How many wait for their turn.
+    pub(crate) more: usize,
 }
 
 /// A bird in the air.
@@ -86,7 +95,6 @@ pub(crate) enum Flight {
         t: i32,
         n: i32,
         reader: String,
-        text: String,
     },
     /// Beside the reader, while it speaks.
     Hover { at: P, until: i32 },
@@ -126,7 +134,6 @@ struct Party {
 struct Letter {
     from: String,
     to: String,
-    text: String,
     until: i32,
 }
 
@@ -156,6 +163,11 @@ pub struct Scene {
     pub(crate) papers: Vec<Paper>,
     party: Option<Party>,
     letters: VecDeque<Letter>,
+    talk: Talk,
+    /// What the chosen bird says stays on screen.
+    held: bool,
+    /// How many times everybody took a place.
+    pub(crate) settled: u32,
     flock: Flock,
     /// The bird the keys are on.
     pub(crate) selected: Option<String>,
@@ -174,6 +186,9 @@ impl Scene {
             papers: Vec::new(),
             party: None,
             letters: VecDeque::new(),
+            talk: Talk::default(),
+            held: false,
+            settled: 0,
             flock,
             selected: None,
         };
@@ -228,6 +243,11 @@ impl Scene {
         self.selected = id.map(str::to_owned);
     }
 
+    /// Whether what the chosen bird says stays on screen: the person chose it.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+
     /// Whether something moves that is not a bird at its work: more frames are worth it.
     pub fn is_lively(&self) -> bool {
         self.party.is_some()
@@ -241,20 +261,22 @@ impl Scene {
             })
     }
 
-    /// Whether a bird or a letter is still on its way.
+    /// Whether somebody is on its way, or speaks.
     pub fn in_the_air(&self) -> bool {
         self.party.is_some()
             || !self.letters.is_empty()
+            || !self.talk.is_done()
             || self.birds.iter().any(|b| b.flight.is_some())
     }
 
     /// Whether anything moves at all.
     pub fn is_still(&self) -> bool {
         !self.is_lively()
+            && self.talk.is_quiet()
             && self
                 .birds
                 .iter()
-                .all(|b| matches!(b.state, State::Awake | State::Published) && b.bubble.is_none())
+                .all(|b| matches!(b.state, State::Awake | State::Published))
     }
 
     /// The missions, in the order of the plan.
@@ -268,6 +290,7 @@ impl Scene {
 
     /// Seat everybody again, keeping what each bird was doing.
     fn settle(&mut self) {
+        self.settled += 1;
         let mut before = std::mem::take(&mut self.birds);
         let mut out = Vec::new();
         let flock = std::mem::take(&mut self.flock);
@@ -345,16 +368,131 @@ impl Scene {
         self.birds = out;
     }
 
-    /// A message: the bird flies to the other with an envelope, then a bubble shows `text`.
-    ///
-    /// It waits for both to be on their branch.
+    /// A message: the bird flies to the other with an envelope, and the bubble says it when its
+    /// turn comes. The bird waits for both to be on their branch.
     pub fn message(&mut self, from: &str, to: &str, text: &str) {
+        self.mail(None, from, to, Some(text));
+    }
+
+    /// A message known by its `id`; without `text` the bird flies and nothing is said.
+    pub fn mail(&mut self, id: Option<&str>, from: &str, to: &str, text: Option<&str>) {
         self.letters.push_back(Letter {
             from: from.to_owned(),
             to: to.to_owned(),
-            text: clean(text),
             until: self.now + PATIENCE,
         });
+        if let Some(text) = text {
+            self.words(id, from, Some(to), text, false);
+        }
+    }
+
+    /// Words in the bubble, from somebody who stays on its branch; `to` is `None` for everybody.
+    pub fn tell(&mut self, id: Option<&str>, from: &str, to: Option<&str>, text: &str) {
+        self.words(id, from, to, text, false);
+    }
+
+    /// The question somebody had for the person, as a thing of the past.
+    pub fn asked(&mut self, from: &str, text: &str) {
+        self.words(None, from, None, text, true);
+    }
+
+    fn words(&mut self, id: Option<&str>, from: &str, to: Option<&str>, text: &str, call: bool) {
+        // One line for all of it: a dot says where a paragraph ends.
+        let parts = text.split("\n\n").map(clean).filter(|p| !p.is_empty());
+        let text = parts.collect::<Vec<_>>().join(" · ");
+        self.talk.push(Speech {
+            id: id.map(str::to_owned),
+            speaker: from.to_owned(),
+            reader: to.map(str::to_owned),
+            head: String::new(),
+            text,
+            call,
+        });
+    }
+
+    /// Time goes by for what is said, and for nothing else: a still picture is read too.
+    pub fn read_on(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.speak();
+        }
+    }
+
+    /// Go on with what another scene, of the same birds, was saying.
+    pub fn hear(&mut self, before: Self) {
+        self.talk = before.talk;
+    }
+
+    fn speak(&mut self) {
+        let held = self.selected.as_deref().filter(|_| self.held);
+        self.talk.tick(held);
+        // Who speaks is known by its name for as long as it is said, even if it leaves.
+        while let Some(speech) = self.talk.open().filter(|s| s.head.is_empty()) {
+            let name = |id: &str| {
+                let found = self.birds.iter().find(|b| b.id == id);
+                found.map(|b| b.name.clone())
+            };
+            let head = match (name(&speech.speaker), &speech.reader) {
+                (Some(from), None) if speech.call => Some(format!("{from} asked you")),
+                (Some(from), None) => Some(from),
+                (Some(from), Some(to)) if speech.speaker != *to => {
+                    name(to).map(|to| format!("{from} → {to}"))
+                }
+                _ => None,
+            };
+            match (head, self.talk.open_mut()) {
+                (Some(head), Some(speech)) => speech.head = head,
+                _ => self.talk.skip(),
+            }
+        }
+    }
+
+    /// What the bubble shows: the question of the chosen bird, a message, then the questions in
+    /// turn. The badge says at any time that somebody waits.
+    pub(crate) fn said(&self) -> Option<Said<'_>> {
+        let calls = || {
+            let waits = |b: &&Bird| b.state == State::Waiting && !b.gone;
+            let birds = self.birds.iter().filter(waits);
+            birds.filter_map(|b| Some((b, b.asks.as_deref()?)))
+        };
+        let many = calls().count();
+        let mine = self.selected.as_ref().filter(|_| self.held);
+        let mine = mine.and_then(|id| calls().find(|(b, _)| b.id == *id));
+        if let Some(s) = self.talk.open().filter(|_| mine.is_none()) {
+            return Some(Said {
+                id: s.id.as_deref(),
+                speaker: &s.speaker,
+                reader: s.reader.as_deref(),
+                head: &s.head,
+                call: s.call,
+                text: &s.text,
+                more: self.talk.waiting(),
+            });
+        }
+        let (b, text) = mine.or_else(|| calls().nth(self.talk.turn(many)))?;
+        Some(Said {
+            id: None,
+            speaker: &b.id,
+            reader: None,
+            head: &b.name,
+            call: true,
+            text,
+            more: many - 1,
+        })
+    }
+
+    /// Whether the birds of a mission leave.
+    pub(crate) fn parting(&self) -> bool {
+        self.party.is_some()
+    }
+
+    /// The message in the bubble, if it is one.
+    pub fn message_said(&self) -> Option<&str> {
+        self.said()?.id
+    }
+
+    /// How many messages had no time to be said here.
+    pub fn missed(&self) -> usize {
+        self.talk.missed()
     }
 
     /// The letters whose birds are both there leave.
@@ -397,48 +535,21 @@ impl Scene {
         let x = (bx + s * dx).clamp(edge, f64::from(self.plan.w) - edge);
         let y = (by - dy * ub).max(17. * ua);
         let n = trip((ax, ay), (x, y));
-        self.birds[a].bubble = None;
         self.birds[a].flight = Some(Flight::Carry {
             from: (ax, ay),
             to: (x, y),
             t: 0,
             n,
             reader: letter.to,
-            text: letter.text,
         });
-    }
-
-    /// Words over a bird, for `ticks`.
-    pub fn say(&mut self, id: &str, text: &str, ticks: u32) {
-        if let Some(i) = self.find(id) {
-            let call = self.birds[i].state == State::Waiting;
-            let until = if call {
-                i32::MAX
-            } else {
-                self.now + ticks as i32
-            };
-            self.birds[i].bubble = Some(Bubble {
-                text: clean(text),
-                call,
-                until,
-            });
-        }
     }
 
     /// The question or the permission a bird waits with; it stays until it is answered.
     pub fn call(&mut self, id: &str, text: &str) {
-        let Some(i) = self.find(id) else {
-            return;
-        };
-        let text = clean(text);
-        let b = &mut self.birds[i];
-        let same = b.bubble.as_ref().is_some_and(|w| w.call && w.text == text);
-        if b.state == State::Waiting && !same {
-            b.bubble = Some(Bubble {
-                text,
-                call: true,
-                until: i32::MAX,
-            });
+        if let Some(i) = self.find(id)
+            && self.birds[i].state == State::Waiting
+        {
+            self.birds[i].asks = Some(clean(text));
         }
     }
 
@@ -537,7 +648,6 @@ impl Scene {
         for (n, &i) in birds.iter().enumerate() {
             let rank = first + n;
             let b = &mut self.birds[i];
-            b.bubble = None;
             b.flight = b.home.map(|from| Flight::Formation { from, t: 0, rank });
         }
         let party = self.party.get_or_insert_with(|| Party {
@@ -554,11 +664,9 @@ impl Scene {
         self.now += 1;
         let now = self.now;
         self.post();
+        self.speak();
         let mut arrived = Vec::new();
         for (i, b) in self.birds.iter_mut().enumerate() {
-            if b.bubble.as_ref().is_some_and(|w| w.until <= now) {
-                b.bubble = None;
-            }
             match &mut b.flight {
                 Some(Flight::Carry { t, n, .. }) => {
                     *t += 1;
@@ -598,19 +706,11 @@ impl Scene {
     }
 
     fn deliver(&mut self, i: usize) {
-        let Some(Flight::Carry {
-            to, reader, text, ..
-        }) = self.birds[i].flight.take()
-        else {
+        let Some(Flight::Carry { to, reader, .. }) = self.birds[i].flight.take() else {
             return;
         };
         let until = self.now + 50;
         self.birds[i].flight = Some(Flight::Hover { at: to, until });
-        self.birds[i].bubble = Some(Bubble {
-            text,
-            call: false,
-            until: until - 2,
-        });
         if let Some(r) = self.find(&reader).map(|r| &mut self.birds[r]) {
             let toward = if r.home.is_some_and(|(x, _)| x <= to.0) {
                 1
@@ -653,13 +753,9 @@ impl Scene {
         party.t += 1;
         let t = party.t;
         if t == FORMED && !party.words.is_empty() {
-            let head = |b: &&mut Bird| matches!(b.flight, Some(Flight::Formation { rank: 0, .. }));
-            if let Some(b) = self.birds.iter_mut().find(head) {
-                b.bubble = Some(Bubble {
-                    text: party.words.clone(),
-                    call: false,
-                    until: now + GOES - FORMED,
-                });
+            let head = |b: &&Bird| matches!(b.flight, Some(Flight::Formation { rank: 0, .. }));
+            if let Some(id) = self.birds.iter().find(head).map(|b| b.id.clone()) {
+                self.words(None, &id, None, &party.words, false);
             }
         }
         if t < GONE {
@@ -971,7 +1067,7 @@ impl Bird {
             faces: side,
             phase: (hash(seed) * 40.) as i32,
             flight: None,
-            bubble: None,
+            asks: None,
             turned: None,
             cheers: 0,
             // Merged before this screen looked: it hatched long ago.
@@ -1015,7 +1111,7 @@ impl Bird {
         }
         // A question goes away with its answer.
         let answered = old.state == State::Waiting && self.state != State::Waiting;
-        self.bubble = old.bubble.filter(|_| !answered);
+        self.asks = old.asks.filter(|_| !answered);
         if answered {
             self.cheers = now + 30;
         }
@@ -1120,7 +1216,7 @@ fn groups(flock: &Flock, chicks: usize) -> Vec<Group> {
 /// `text` on one line, with nothing a terminal would obey: it was written by an agent.
 fn clean(text: &str) -> String {
     let plain = |c: char| if c.is_control() { ' ' } else { c };
-    let text: String = text.chars().map(plain).collect();
+    let text: String = text.chars().take(super::talk::KEPT).map(plain).collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -1179,18 +1275,13 @@ mod tests {
         s.tick();
         let p = s.posture(bird(&s, id), Plumage::Swallow).expect("in sight");
         assert!(p.letter && p.look.air);
-        assert!(
-            bird(&s, id).bubble.is_none(),
-            "nothing is said before it arrives"
-        );
-        run(&mut s, 40);
-        assert_eq!(
-            bird(&s, id).bubble.as_ref().map(|b| b.text.as_str()),
-            Some("Ready.")
-        );
-        run(&mut s, 120);
-        let b = bird(&s, id);
-        assert!(b.flight.is_none() && b.bubble.is_none());
+        let said = s.said().expect("said");
+        assert_eq!((said.head, said.text), ("basket-api → basket", "Ready."));
+        // Long enough to be read, wherever the bird is.
+        run(&mut s, 58);
+        assert!(s.said().is_some());
+        run(&mut s, 100);
+        assert!(bird(&s, id).flight.is_none() && s.said().is_none());
     }
 
     #[test]
@@ -1237,11 +1328,11 @@ mod tests {
         let mut flock = small_flock();
         flock.missions[1].workers[0].member.state = State::Waiting;
         s.update(flock);
-        s.say(id, "Which one?", 0);
+        s.call(id, "Which one?");
         run(&mut s, 1000);
-        assert!(bird(&s, id).bubble.as_ref().expect("still asked").call);
+        assert!(s.said().expect("still asked").call);
         s.update(small_flock());
-        assert!(bird(&s, id).bubble.is_none());
+        assert!(s.said().is_none());
     }
 
     #[test]
@@ -1329,11 +1420,7 @@ mod tests {
             s.tick();
             let up = s.birds.iter().filter(|b| b.flight.is_some()).count();
             assert!(up <= LETTERS + 3, "{up} in the air");
-            said.extend(
-                s.birds
-                    .iter()
-                    .filter_map(|b| Some(b.bubble.as_ref()?.text.clone())),
-            );
+            said.extend(s.said().map(|b| b.text.to_owned()));
         }
         assert!(said.contains("One.") && said.contains("Two.") && said.contains("Done."));
     }
@@ -1354,9 +1441,9 @@ mod tests {
     #[test]
     fn what_agents_write_cannot_drive_the_terminal() {
         let mut s = scene();
-        s.say("search/index", "a\x1b[2Jb\n\tc", 10);
-        let said = &bird(&s, "search/index").bubble.as_ref().expect("said").text;
-        assert_eq!(said, "a [2Jb c");
+        s.message("search/index", "lead", "a\x1b[2Jb\n\tc");
+        s.tick();
+        assert_eq!(s.said().expect("said").text, "a [2Jb c");
     }
 
     #[test]

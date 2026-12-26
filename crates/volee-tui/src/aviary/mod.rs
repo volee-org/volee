@@ -24,7 +24,7 @@ use volee_proto::film::What;
 use volee_proto::ui::Place;
 
 use crate::app::{App, Connection, Effect, Overlay, Status};
-use crate::birds::{Fineness, Ink, Line, Painter, Plumage, Scene, TICKS, Way, hue};
+use crate::birds::{Fineness, Ink, KEPT, Line, Painter, Plumage, Scene, TICKS, Way, hue};
 use crate::live::is;
 
 pub use film::Reel;
@@ -37,6 +37,8 @@ const NEWS_MS: i64 = 10_000;
 /// The most ticks one drawing catches up with. What happened while nobody
 /// looked is not played again.
 const CATCH_UP: i64 = 20;
+/// The same for the words, when nothing moves.
+const STILL: i64 = 600;
 /// The file that says when a window of volee was last there.
 const SEEN: &str = "seen";
 /// Frames per second while a bird flies, calls or hatches.
@@ -69,8 +71,18 @@ pub(crate) struct Aviary {
     slots: Slots,
     /// The messages already seen, by id; `None` until a first page.
     heard: Option<HashSet<String>>,
+    /// The bird the person chose here, by a key or a click: what it says stays.
+    chosen: Option<String>,
     /// The missions already closed when last looked at.
     closed: Option<BTreeSet<String>>,
+}
+
+/// A message nobody saw yet.
+struct News {
+    id: String,
+    from: String,
+    to: String,
+    text: String,
 }
 
 /// The scene on screen, for one window.
@@ -120,6 +132,7 @@ impl App {
         self.aviary.film = None;
         self.aviary.since = film::Since::default();
         self.aviary.slots = Slots::default();
+        self.aviary.chosen = None;
     }
 
     /// Whether the birds are what the person looks at.
@@ -162,6 +175,7 @@ impl App {
                 }
                 Err(why) => self.say(why),
             },
+            KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
             KeyCode::Char('+' | '=' | '-') => return self.length_key(key.code),
@@ -206,6 +220,7 @@ impl App {
         };
         if next.is_some() {
             self.selected = next;
+            self.aviary.chosen.clone_from(&self.selected);
         }
     }
 
@@ -219,7 +234,27 @@ impl App {
             self.open_asks();
         } else if let Some((_, id)) = self.hits.iter().rev().find(|(r, _)| r.contains(at)) {
             self.selected = Some(id.clone());
+            self.aviary.chosen.clone_from(&self.selected);
         }
+    }
+
+    /// Opens the message the bubble shows, else the last one of the chosen bird.
+    fn whole_message(&mut self) -> Option<Effect> {
+        let shown = self.aviary.stage.as_ref();
+        let shown = shown.and_then(|s| s.scene.message_said().map(str::to_owned));
+        let chosen = self.selected.as_ref();
+        let last = || {
+            let of = |p: &volee_proto::between::Party| p.session_id.as_ref() == chosen;
+            let messages = &self.talk.page.as_ref()?.said.messages;
+            let own = messages.iter().filter(|m| of(&m.from) || of(&m.to));
+            own.max_by_key(|m| m.at).map(|m| m.id.clone())
+        };
+        let Some(id) = shown.or_else(last) else {
+            self.say("no message of this bird: all of them are in Messages (3)".to_owned());
+            return None;
+        };
+        self.act.busy = Some("reading the message…");
+        Some(Effect::Call(crate::act::Call::Message(id)))
     }
 
     /// What waits and what is to read, as every view counts it.
@@ -293,7 +328,7 @@ impl App {
     }
 
     /// The messages of the last page nobody saw fly yet.
-    fn news(&mut self) -> Vec<(String, String, String)> {
+    fn news(&mut self) -> Vec<News> {
         let Some(page) = &self.talk.page else {
             return Vec::new();
         };
@@ -307,7 +342,9 @@ impl App {
             .filter(|m| m.state != volee_proto::between::Delivery::Failed)
             .filter_map(|m| {
                 let (from, to) = (m.from.session_id.clone()?, m.to.session_id.clone()?);
-                Some((from, to, crate::talk::first_line(m).to_owned()))
+                let text = m.text.chars().take(KEPT).collect();
+                let id = m.id.clone();
+                Some(News { id, from, to, text })
             })
             .collect()
     }
@@ -390,15 +427,30 @@ impl App {
                     stage.scene.leave(&mission, &words);
                 }
                 stage.scene.update(flock);
-                for (from, to, text) in news {
-                    stage.scene.message(&from, &to, &text);
+                for m in news {
+                    stage.scene.mail(Some(&m.id), &m.from, &m.to, Some(&m.text));
                 }
                 stage
             }
             old => {
-                let painter = old.filter(|s| s.fine == fine).map(|s| s.painter);
+                let mut scene = Scene::new(size.0, size.1, flock)?;
+                let mut painter = None;
+                if let Some(old) = old.filter(|s| s.fine == fine) {
+                    painter = Some(old.painter);
+                    // Nobody flies, and what is said is still said long enough.
+                    scene.hear(old.scene);
+                    let gone = (beat - old.beat).clamp(0, STILL);
+                    scene.read_on(u32::try_from(gone).unwrap_or(0));
+                }
+                let some = !news.is_empty();
+                for m in news {
+                    scene.tell(Some(&m.id), &m.from, Some(&m.to), &m.text);
+                }
+                if some && !moves {
+                    scene.read_on(1);
+                }
                 Stage {
-                    scene: Scene::new(size.0, size.1, flock)?,
+                    scene,
                     painter: painter
                         .unwrap_or_else(|| Painter::new(self.aviary.taste.plumage, fine)),
                     size,
@@ -411,6 +463,8 @@ impl App {
             stage.scene.call(&id, &words);
         }
         stage.scene.select(self.selected.as_deref());
+        let chosen = self.selected.is_some() && self.selected == self.aviary.chosen;
+        stage.scene.hold(chosen);
         if moves {
             for _ in 0..(beat - stage.beat).clamp(0, CATCH_UP) {
                 stage.scene.tick();
@@ -632,12 +686,23 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     if missing > 0 {
         counts.push((format!("+{missing} in All"), hue::PEACH));
     }
+    let missed = stage.scene.missed();
+    if missed > 0 {
+        counts.push((format!("+{missed} in Messages"), hue::SOFT));
+    }
     let line = Line {
         head: app.aviary.film.as_ref().map(|_| " FILM ".to_owned()),
         said: app.birds_said(wide),
         counts,
         badge: (waiting > 0 && app.asks.is_none())
             .then(|| format!(" ● {waiting} FOR YOU · {} ", app.requests_key())),
+        whole: "m whole message".to_owned(),
+        // Only a question that waits now has its key: one of the film is over.
+        answer: if waiting > 0 && app.aviary.film.is_none() {
+            format!("{} answer", app.requests_key())
+        } else {
+            String::new()
+        },
     };
     let cells = stage.painter.frame(&stage.scene, &line);
     for (cell, at) in cells.iter().zip(area.positions()) {
@@ -656,6 +721,10 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         Some(player) => player.playing,
         None => app.animates() && !stage.scene.is_still(),
     };
+    if app.aviary.film.is_none() && !app.animates() && stage.scene.message_said().is_some() {
+        // Nothing moves: only the end of a message is awaited.
+        app.moving(1);
+    }
     if runs {
         let fast = stage.scene.is_lively() || app.aviary.film.is_some();
         app.moving(if fast { FAST } else { SLOW });

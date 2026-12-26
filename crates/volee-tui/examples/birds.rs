@@ -1,6 +1,7 @@
 //! The birds screen with invented agents: `cargo run -p volee-tui --example birds`.
 //!
-//! Options: `--crowd` (30 agents), `--missions N`, `--long-names N`, `--shape NAME`, `--half` (half blocks), `--plumage pompon|nightingale|swallow`,
+//! Options: `--crowd` (30 agents), `--missions N`, `--long-names N`, `--shape NAME`,
+//! `--say` (long messages), `--half` (half blocks), `--plumage pompon|nightingale|swallow`,
 //! `--at N` (one still frame, N ticks in, for the window or `--size 80x24`), `--sheet FILE` (every
 //! state at every size, as a PPM image), `--film N` (N frames, a form feed after each), `--time N` (what N frames cost).
 #![allow(clippy::print_stdout, clippy::too_many_lines)]
@@ -60,6 +61,9 @@ fn main() -> io::Result<()> {
         println!("The window is too small: 80x24 at least.");
         return Ok(());
     };
+    if has("--say") {
+        demo::long_messages(&mut scene, &flock);
+    }
     let mut painter = Painter::new(plumage, fine);
     if let Some(at) = value("--at").and_then(|n| n.parse::<u32>().ok()) {
         for t in 0..at {

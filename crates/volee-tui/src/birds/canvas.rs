@@ -117,15 +117,6 @@ impl Canvas {
         }
     }
 
-    /// Remove what is written in a rectangle of characters.
-    pub(crate) fn unwrite(&mut self, x: i32, row: i32, w: i32, h: i32) {
-        for j in row.max(0)..(row + h).min(self.rows) {
-            for i in x.max(0)..(x + w).min(self.cols) {
-                self.text[(j * self.cols + i) as usize] = None;
-            }
-        }
-    }
-
     /// The characters of the frame, row by row.
     pub(crate) fn cells(&self) -> impl Iterator<Item = Cell> + '_ {
         (0..self.text.len()).map(|i| {

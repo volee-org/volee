@@ -58,6 +58,20 @@ the birds and that number are always all that All lists.
 never two that look the same; without room it is left out, and the bottom line says it for the
 bird that is chosen.
 
+**One bubble, that can be read.** A bubble over each bird had room for one cut line. There is one for
+the whole screen, over the birds, with who speaks to whom and three to five lines. It does not follow
+the bird: it stays 6 to 15 seconds, by the length of its text, wherever the bird is by then. It is placed where it hides
+the least, birds weighed by who speaks, who listens, who is chosen and who waits; a name it would cut is
+not drawn. The others wait 30 seconds at most, because a late message reads as a new one, then they
+are counted and Messages has them. A question to the person never leaves that way: it is a state,
+not an event, and the badge shows it all along. `m` opens the window of a message
+([ADR 0044](0044-the-messages-between-agents.md)); no other window was made.
+
+In the film a bubble keeps the same time, so only a few fit: the questions, the messages of a
+lead, the last word of each worker to its coordinator, chosen in that order and never two at once.
+For them `film.read` gives the first 400 characters of a message instead of its first line. In the same
+field, so any interface reads any daemon.
+
 **An agent before what it launched.** When room is short the chicks leave first,
 then the birds shrink. What does not fit is counted on the bottom line.
 
@@ -86,6 +100,18 @@ draws octants (measured on 2026-12-25):
 With half blocks it is a fifth less. A real night with more birds writes more. Once it
 ends, not a byte is written. For it the daemon reads a day in 12 ms out of 20,000 stored events, and a week in
 0.6 s out of 200,000.
+
+The levels and the bubble of 0.24.2 were compared with 0.24.1 on the same story, 1,040 frames in
+octants: bytes written for each frame.
+
+| Terminal | 14 agents, before and after | 30 agents, before and after |
+| --- | --- | --- |
+| 80x24 | 2,294, 2,316 | 2,064, 2,165 |
+| 120x40 | 2,749, 2,868 | 2,196, 4,953 |
+| 190x50 | 4,907, 4,942 | 6,097, 6,379 |
+
+Thirty birds at 120x40 cost more because they are larger: the levels leave room for the size above. A week with 2,100 messages, all long, makes a
+film of 1.2 MB instead of 0.8 MB at most.
 
 ## Consequences
 

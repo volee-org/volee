@@ -1,7 +1,7 @@
 """The birds (`b`): two real agents in the tree, what they do shown as it happens, then the film.
 
 Two haiku sessions, one of them in a worktree of its own. In the tree, both have a bird; a commit is
-made, a message goes from one to the other and its first line is read over a bird; a request
+made, a message goes from one to the other and is read in the bubble, then whole with `m`; a request
 turns the badge on and `f2` answers it over the tree; Enter opens the conversation and `ctrl+q`
 gives the tree back. `esc` closes it, and volee writes nothing more. volee is closed and opened: the
 film of the time since then is empty, the one of the last hour stops on the commit, the message
@@ -66,8 +66,13 @@ def run(j):
     shown = ui.sees("HELLO-OWL", timeout=120, every=0.2)
     j.require("the message was sent", done(j, writer, "SendMessage", "HELLO-OWL"),
               writer.pane.screen()[-1200:])
-    j.check("its first line is read over the bird that carries it", shown, ui.screen())
+    j.check("the bubble says who writes to whom, and all of it",
+            shown and ui.sees("→", SECOND, timeout=3), ui.screen())
     ui.show("a message")
+    ui.keys("m")
+    j.check("m opens the whole message", ui.sees("esc back", SECOND, timeout=10), ui.screen())
+    ui.keys("Escape")
+    j.check("esc gives the tree back", ui.sees(" BIRDS ") and ui.lacks("↑↓ scroll"), ui.screen())
     j.require("both rest again", K.rest(j, writer) and K.rest(j, reader))
 
     name = j.prefix + "-birds.txt"
@@ -135,10 +140,10 @@ def run(j):
         if "HELLO-OWL" in line and not opened:
             ui.show("the film, on the message")
             ui.keys("Enter")
-            opened = ui.sees(SECOND, timeout=5)
+            opened = ui.sees("↑↓ scroll", SECOND, timeout=5)
             j.check("Enter on the message opens the whole text", opened, ui.screen())
             ui.keys("Escape")
-            j.check("esc gives the film back", ui.sees(" FILM ") and ui.lacks(SECOND), ui.screen())
+            j.check("esc gives the film back", ui.sees(" FILM ") and ui.lacks("↑↓ scroll"), ui.screen())
     said = "\n".join(told)
     for what in ("committed: feat: a twig for the nest", "HELLO-OWL", "waited for you"):
         j.check("the film stops on «{}»".format(what), what in said, said)
