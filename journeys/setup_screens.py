@@ -154,7 +154,7 @@ def run(j):
             ui.sees("the whole file", "return {", "review = { auto = false }")
             and "repos = {" not in ui.screen() and "path =" not in ui.screen(), ui.screen()[-600:])
     j.check("o names, in full on its own line, the account file the connection touches",
-            any(re.fullmatch(r"[┃│ ]*([/~]\S*settings\.json)[┃│ ]*", line)
+            any(re.fullmatch(r"[┃│║ ]*([/~]\S*settings\.json)[┃│║ ]*", line)
                 for line in ui.screen().splitlines()), ui.screen()[-700:])
     ui.keys("Escape")
     nothing_written("with the choices on screen")
