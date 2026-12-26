@@ -2244,3 +2244,37 @@ async fn a_release_that_stopped_after_its_tag_starts_again() {
     let again = world.act(name, untested(2)).await;
     assert!(again.ok, "{again:?}");
 }
+
+/// Its worker never said that it is done, and its work is in the base: nothing is
+/// dropped. Work that is not there, or not committed, still asks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_work_in_the_base_closes_without_a_word() {
+    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let close = || {
+        let params = CloseMissionParams {
+            name: "cart".to_owned(),
+            ..CloseMissionParams::default()
+        };
+        world.client.call::<RecordsCloseMission>(params)
+    };
+    let asks = |said: String| assert!(said.contains("--undone 1"), "{said}");
+    // Nothing was written: only the person knows what came of it.
+    asks(close().await.unwrap_err().to_string());
+    std::fs::write(folder.join("total.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "total"]);
+    asks(close().await.unwrap_err().to_string());
+    git(&world.repo, &["merge", "-q", "--squash", "mission/cart"]);
+    git(&world.repo, &["commit", "-qm", "total"]);
+    std::fs::write(folder.join("tax.rs"), "1\n").unwrap();
+    asks(close().await.unwrap_err().to_string());
+    std::fs::remove_file(folder.join("tax.rs")).unwrap();
+    let card = world
+        .mission("cart", |m| m.actions[0].landed.is_some())
+        .await;
+    assert_eq!(card.actions[0].state, Step::Doing);
+    close().await.unwrap();
+}

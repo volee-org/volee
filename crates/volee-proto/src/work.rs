@@ -69,6 +69,10 @@ pub struct Action {
     /// "no result yet".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silent_at: Option<i64>,
+    /// Nobody said that it is done, and all that was committed on its branch is in
+    /// the base: how, in words, such as `merged into main`. The daemon sees it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landed: Option<String>,
     /// The release of the version the mission prepares: always the last one,
     /// started only by the person or the lead above.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -205,16 +209,37 @@ pub fn frozen(actions: &[Action]) -> bool {
 
 /// What somebody asked for, or chose, and that nobody said to be done: closing
 /// the mission drops it (ADR 0061). The release of a version that is out is
-/// over, whatever its agent said.
+/// over, whatever its agent said, and so is a work that is in the base.
 #[must_use]
 pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
     let wanted = |a: &Action| match a.state {
         Step::Done => false,
-        Step::Doing => true,
+        Step::Doing => a.landed.is_none(),
         Step::Next => a.started_by.is_some() || a.origin == Origin::Asked && !a.release,
     };
     let of = |a: &&Action| wanted(a) && !(a.release && released);
     actions.iter().filter(of).collect()
+}
+
+/// What has no result and lost nothing: its work is in the base. A close only
+/// says so.
+#[must_use]
+pub fn landed(actions: &[Action]) -> Vec<&Action> {
+    let of = |a: &&Action| a.state == Step::Doing && a.landed.is_some();
+    actions.iter().filter(of).collect()
+}
+
+/// One of those, in a line.
+#[must_use]
+pub fn landed_line(action: &Action) -> String {
+    let (id, goal) = (action.id, &action.goal);
+    match &action.landed {
+        Some(how) => {
+            format!("Action {id} has no result, and its work is in the base ({how}): {goal}")
+        }
+        // Known only by the daemon, which let the mission close.
+        None => format!("Action {id} is done, or its work is in the base: {goal}"),
+    }
 }
 
 /// Why closing `mission` waits for the word of the person about `undone`, as it

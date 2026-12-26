@@ -11,7 +11,7 @@ use tokio::sync::watch;
 use volee_git::{GitCli, GitError};
 use volee_proto::records::{LaunchRecord, MissionTree, Seat};
 use volee_proto::ui::Place;
-use volee_proto::work::{Version, frozen};
+use volee_proto::work::{Step, Version, frozen};
 
 use crate::digest::Digest;
 use crate::support::blocking;
@@ -36,6 +36,8 @@ enum Fact {
     Wrote,
     /// What is known of the version.
     Version(Version),
+    /// How the work of this action, which has no result, is in the base.
+    Landed(u32, Option<String>),
 }
 
 /// The test runs of a session, once its turn ended.
@@ -131,6 +133,12 @@ impl Looker {
         launches: &[LaunchRecord],
     ) -> Result<Vec<(String, Fact)>, GitError> {
         let mut found = Vec::new();
+        for action in &mission.actions {
+            let landed = super::closes::landed(&self.git, mission, launches, action)?;
+            if landed != action.landed {
+                found.push((mission.id.clone(), Fact::Landed(action.id, landed)));
+            }
+        }
         for tree in mission.trees.iter().flatten().filter(|t| t.made_at > 0) {
             let used = tree.used_at.is_some() || has_something(&self.git, tree)?;
             if used && tree.used_at.is_none() {
@@ -392,6 +400,11 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
         }
         Fact::Wrote => {
             record.wrote_at.get_or_insert(now);
+        }
+        Fact::Landed(id, how) => {
+            if let Some(action) = record.actions.iter_mut().find(|a| a.id == *id) {
+                action.landed = how.clone().filter(|_| action.state == Step::Doing);
+            }
         }
         // Its number, or its release, may have changed since it was read.
         Fact::Version(seen) => {

@@ -270,6 +270,23 @@ impl GitCli {
         self.commit_of(worktree, "HEAD")
     }
 
+    /// Whether a commit that `worktree` has and `from` does not was made since
+    /// `at`, in milliseconds since the Unix epoch.
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn committed_since(&self, worktree: &Path, from: &str, at: i64) -> Result<bool, GitError> {
+        let out = self
+            .git(worktree)
+            .args(["rev-list", "--max-count=1"])
+            .arg(format!("--max-age={}", at / 1000))
+            .arg(format!("{from}..HEAD"))
+            .arg("--")
+            .stdout()?;
+        Ok(!out.is_empty())
+    }
+
     /// The files with changes nobody committed, and the untracked ones that
     /// are not ignored.
     ///

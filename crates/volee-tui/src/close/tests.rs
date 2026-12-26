@@ -331,6 +331,7 @@ fn nothing_is_said_kept_of_a_worker_that_was_released() {
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
+        landed: Vec::new(),
         mission: "m".to_owned(),
         dry_run: true,
         resumed: false,
@@ -995,7 +996,7 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
 
 #[test]
 fn what_was_asked_and_is_not_done_is_dropped_only_by_its_number() {
-    use volee_proto::work::{Action, Origin};
+    use volee_proto::work::{Action, Origin, Step};
     let mut snap = snapshot(vec![agent("w1", "api", Place::Worker, "/r/.wt/api")]);
     let action = |id, goal: &str, origin| Action {
         id,
@@ -1017,15 +1018,18 @@ fn what_was_asked_and_is_not_done_is_dropped_only_by_its_number() {
     let asks = "Needs your confirmation: Action 2, asked by the person, did not start: Fix the tax";
     assert!(lines.contains(asks), "{lines}");
     assert!(!lines.contains("guide"), "{lines}");
-    let reach = Reach {
-        socket: PathBuf::from("/nonexistent.sock"),
-        home: PathBuf::from("/nonexistent"),
-        claude: "/nonexistent/claude".to_owned(),
-        env: std::collections::BTreeMap::default(),
-        machine: programs::read_machine,
-    };
-    let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
-    assert!(refused.contains("mission close m --undone 2"), "{refused}");
+    // One whose work is in the base is said, and asks nothing.
+    let done = &mut snap.missions[0].actions[0];
+    (done.state, done.landed) = (Step::Doing, Some("merged into main".to_owned()));
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    assert!(found.undone.is_empty());
+    let report = found.expected();
+    let said =
+        "Action 2 has no result, and its work is in the base (merged into main): Fix the tax";
+    let lines = report.lines().join("\n");
+    assert!(lines.contains(&format!("{said}.")), "{lines}");
+    assert!(!lines.contains("confirmation"), "{lines}");
+    assert!(report.line().starts_with(said), "{}", report.line());
 }
 
 #[test]

@@ -120,6 +120,8 @@ pub struct Plan {
     pub mission: String,
     /// What was asked in it and is not done: the close drops it.
     pub undone: Vec<Action>,
+    /// What has no result and lost nothing: its work is in the base.
+    pub landed: Vec<Action>,
     /// Agents to stop.
     pub stop: Vec<Stop>,
     /// Agents volee cannot place with certainty: not touched.
@@ -165,6 +167,8 @@ pub struct Report {
     pub resumed: bool,
     /// What was asked and not done, dropped on confirmation.
     pub undone: Vec<Action>,
+    /// What had no result and lost nothing: its work is in the base.
+    pub landed: Vec<Action>,
     /// Agents stopped.
     pub stopped: Vec<String>,
     /// Agents left alone, with why.
@@ -262,7 +266,8 @@ pub fn plan(
         mission: mission.to_owned(),
         resumed: resumed(snapshot, mission),
         frozen: frozen(snapshot, mission),
-        undone: undone_in(snapshot, mission),
+        undone: asked_in(snapshot, mission, work::undone),
+        landed: asked_in(snapshot, mission, |actions, _| work::landed(actions)),
         ..Plan::default()
     };
     // A lead is never part of what closing tidies.
@@ -437,15 +442,20 @@ pub fn plan(
     Ok(plan)
 }
 
-/// What was asked in `mission` and is not done.
-fn undone_in(snapshot: &Snapshot, mission: &str) -> Vec<Action> {
+/// The actions of `mission` that `which` takes, told whether its version is out.
+fn asked_in(
+    snapshot: &Snapshot,
+    mission: &str,
+    which: fn(&[Action], bool) -> Vec<&Action>,
+) -> Vec<Action> {
     let mut cards = snapshot.missions.iter();
     let card = cards.find(|m| m.name == mission && m.closed_on.is_none());
-    let released = |v: &VersionCard| v.released();
     card.map_or_else(Vec::new, |card| {
-        let released = card.version.as_ref().is_some_and(released);
-        let undone = work::undone(&card.actions, released);
-        undone.into_iter().cloned().collect()
+        let released = card.version.as_ref().is_some_and(VersionCard::released);
+        which(&card.actions, released)
+            .into_iter()
+            .cloned()
+            .collect()
     })
 }
 
@@ -605,6 +615,7 @@ impl Plan {
             dry_run: true,
             resumed: self.resumed,
             undone: self.undone.clone(),
+            landed: self.landed.clone(),
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
@@ -662,18 +673,7 @@ impl Report {
                 format!("{name} seemed frozen: closed past it on your confirmation.")
             });
         }
-        for action in &self.undone {
-            let line = work::undone_line(action);
-            lines.push(if self.dry_run {
-                format!(
-                    "Needs your confirmation: {line}. It is dropped only with `--undone {}`, or \
-                     Enter in the window.",
-                    action.id
-                )
-            } else {
-                format!("Dropped on your confirmation: {line}.")
-            });
-        }
+        lines.extend(self.action_lines());
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
         }
@@ -778,6 +778,26 @@ impl Report {
         lines
     }
 
+    /// What is said of the actions nobody said to be done.
+    fn action_lines(&self) -> Vec<String> {
+        let undone = self.undone.iter().map(|action| {
+            let line = work::undone_line(action);
+            if self.dry_run {
+                format!(
+                    "Needs your confirmation: {line}. It is dropped only with `--undone {}`, or \
+                     Enter in the window.",
+                    action.id
+                )
+            } else {
+                format!("Dropped on your confirmation: {line}.")
+            }
+        });
+        let landed = self.landed.iter().map(work::landed_line);
+        undone
+            .chain(landed.map(|line| format!("{line}.")))
+            .collect()
+    }
+
     /// What is said of one branch.
     fn branch_line(&self, branch: &BranchFate) -> String {
         let BranchFate { name, tip, why, .. } = branch;
@@ -798,6 +818,7 @@ impl Report {
         for action in &self.undone {
             parts.push(format!("dropped action {} ({})", action.id, action.goal));
         }
+        parts.extend(self.landed.iter().map(work::landed_line));
         if !self.stopped.is_empty() {
             parts.push(format!("stopped {}", self.stopped.join(", ")));
         }
@@ -855,6 +876,7 @@ impl Report {
             "stopped": self.stopped,
             "frozen": self.frozen,
             "undone": self.undone,
+            "landed": self.landed,
             "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
             "left": self.seem_left().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
@@ -1124,11 +1146,15 @@ pub fn run(
     say: &(dyn Fn(&str) + Sync),
 ) -> Result<Report, String> {
     still_allowed(plan, closing, reach)?;
+    // The daemon refuses the close when one that was not told is not in the base.
+    let (undone, merged): (Vec<Action>, Vec<Action>) =
+        (plan.undone.iter().cloned()).partition(|action| closing.undone.contains(&action.id));
     let mut report = Report {
         mission: plan.mission.clone(),
         resumed: plan.resumed,
         frozen: plan.frozen.clone(),
-        undone: plan.undone.clone(),
+        undone,
+        landed: plan.landed.iter().cloned().chain(merged).collect(),
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
         ..Report::default()
@@ -1262,10 +1288,6 @@ fn still_allowed(plan: &Plan, closing: &Closing, reach: &Reach) -> Result<(), St
         Err(lines.join("\n"))
     };
     confirmed(&plan.frozen)?;
-    let undone: Vec<&Action> = plan.undone.iter().collect();
-    if undone.iter().any(|a| !closing.undone.contains(&a.id)) {
-        return Err(work::drops(&plan.mission, &undone));
-    }
     if plan.stop.is_empty() && plan.tidy.is_empty() && !plan.programs.iter().any(|p| p.proven) {
         // Nothing to end: the daemon judges the close itself.
         return Ok(());

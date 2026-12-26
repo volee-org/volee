@@ -115,6 +115,9 @@ unless `repos.<name>.versions = false`.
   moment it is asked to end: the action still waits, and its answer says who stopped
   the agent. A new agent does it, or whoever ended the first one, or the person, opens
   it again.
+- Closing a mission asks before it drops what was asked and is not done. An action with
+  no result whose work is all committed and in the base lost nothing: the close only
+  says so.
 - Nothing new goes in a mission while it is being closed: what is asked then is
   refused, with why. A close whose program is gone is over at once.
 - Closing a mission drops what was asked, or chosen, and is not done, so it names each

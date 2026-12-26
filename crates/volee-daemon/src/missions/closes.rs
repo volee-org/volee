@@ -2,9 +2,10 @@
 
 use std::sync::PoisonError;
 
+use volee_git::{GitCli, GitError};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
-use volee_proto::work;
+use volee_proto::work::{self, Action, Step};
 
 use super::next::agent_of;
 use super::record_of;
@@ -49,11 +50,59 @@ pub(crate) fn may_close(
     let released = card
         .and_then(|m| m.version.as_ref())
         .is_some_and(work::VersionCard::released);
-    let undone = work::undone(&record.actions, released);
+    // The view may be some seconds late.
+    let (git, mut actions) = (GitCli::new(), record.actions.clone());
+    for action in &mut actions {
+        action.landed = landed(&git, record, &launches, action).unwrap_or_default();
+    }
+    let undone = work::undone(&actions, released);
     if undone.iter().all(|action| told.contains(&action.id)) {
         return Ok(());
     }
     Err(work::drops(mission, &undone))
+}
+
+/// How the work of an action nobody said to be done is in the base: something was
+/// committed where its agent works since it started, nothing there waits for a
+/// commit, and the base has all of it. The release is not a work like that.
+pub(super) fn landed(
+    git: &GitCli,
+    mission: &LaunchRecord,
+    launches: &[LaunchRecord],
+    action: &Action,
+) -> Result<Option<String>, GitError> {
+    if action.state != Step::Doing || action.release {
+        return Ok(None);
+    }
+    let seat = launches
+        .iter()
+        .find(|l| action.agent.as_ref() == Some(&l.id))
+        .and_then(|l| l.seat.as_ref());
+    let Some((seat, since)) = seat.zip(action.started_at) else {
+        return Ok(None);
+    };
+    let mut trees = mission.trees.iter().flatten();
+    let tree = trees.find(|t| t.folder == seat.mission_folder && !t.start.is_empty());
+    let Some(tree) = tree else {
+        return Ok(None);
+    };
+    // One that was released delivered everything there.
+    let mut folders = [&seat.folder, &tree.folder].into_iter();
+    let Some(folder) = folders.find(|f| f.is_dir()) else {
+        return Ok(None);
+    };
+    if !git.committed_since(folder, &tree.start, since)? || !git.uncommitted(folder)?.is_empty() {
+        return Ok(None);
+    }
+    let Some(tip) = git.head(folder)? else {
+        return Ok(None);
+    };
+    Ok(crate::acts::delivery_proof(
+        &tree.repo,
+        Some(&tree.base),
+        &tip,
+        None,
+    ))
 }
 
 /// Whether the agent of this launch, in `mission`, was not seen yet.
