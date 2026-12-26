@@ -17,7 +17,7 @@ expression: "screen(&mut app, 100, 30)"
 │   ● nightly-d║    w  L  A      write to the agent; link it; resume the cut ones   ║    ● 30 min  ┃
 │   ○ try-ratat║    Z  P  z      ignore a project, list projects, take back         ║    ✓ 3 min   ┃
 │              ║    space        the menu: agents, git, interface, search           ║hed      38%  ┃
-│              ║    ␣ a w        new worker (a m mission, a l lead)                 ║ng       22%  ┃
+│              ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║ng       22%  ┃
 │              ║    ␣ a c        close the mission of the agent selected            ║              ┃
 │              ║    ␣ a k        end the agent selected (asks first)                ║              ┃
 │              ║    ␣ u t        theme; u s: setup                                  ║              ┃

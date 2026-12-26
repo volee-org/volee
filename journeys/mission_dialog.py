@@ -38,7 +38,7 @@ def run(j):
     j.check("the coordinator is haiku and its effort low",
             ui.sees("coordinator  ‹ haiku ›", "effort       ‹ low ›"))
     j.check("its workers are haiku and low",
-            ui.sees("its workers  ‹ haiku ›", "their effort ‹ low ›"))
+            ui.sees("its agents   ‹ haiku ›", "their effort ‹ low ›"))
     j.check("it is under the lead", ui.sees("under        ‹ " + lead + " ›"))
     j.check("the dialog shows the command it will run",
             ui.sees("WILL RUN", "claude --bg --name " + mission, "haiku"))

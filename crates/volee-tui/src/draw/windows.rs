@@ -388,7 +388,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,
-        "new worker (a m mission, a l lead)",
+        "new mission (a m: with a coordinator, a l: lead)",
     );
     let close = line(
         crate::leader::Act::CloseMission,
@@ -469,6 +469,15 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  s            Worktrees: set aside work nobody took", text),
+        ("ACTIONS (+ on a mission)", head),
+        (
+            "  ↑↓  o  s     one action; its whole result; start it",
+            text,
+        ),
+        (
+            "  n  v  1      one more; a version: its number, its release",
+            text,
+        ),
         (
             "  f F  p       Worktrees: free its builds, all; its setup",
             text,

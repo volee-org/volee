@@ -114,9 +114,11 @@ def scenes(j, opened, label, back=None):
     ui.card("y allow once")
     select(ui, "docs-fix")
     ui.keys("o")
-    check("o reads the work", ui.sees("SUMMARY", "RISK LOW", "AI REVIEW", "not asked yet"))
+    check("o reads what came of it, with what can come next",
+          ui.sees("The link checker ran and passed", "NEXT", "Close the mission"))
     ui.keys("r")
-    check("r shows the review", ui.sees("points at the page"))
+    check("r shows the work with its review",
+          ui.sees("SUMMARY", "RISK LOW", "AI REVIEW", "points at the page"))
     ui.keys("m")
     check("m asks before merging", ui.sees("merge docs-fix into main?", "y merge"))
     ui.keys("y")
@@ -128,10 +130,10 @@ def scenes(j, opened, label, back=None):
     ui = opened()
     ui.card("y allow once")
     ui.keys("Space", "a", "w")
-    check("+ opens the dialog", ui.sees("new", "worker", "mission", "lead", "WILL RUN"))
-    ui.type("empty-state")
-    ui.keys("Tab")
-    ui.type("show something")
+    check("+ opens the dialog", ui.sees("new mission", "agents", "a coordinator", "WILL RUN"))
+    ui.type("Show the empty state")
+    name = ui.sees("empty-state", "from your words")
+    check("it takes its name from the words", name, ui.screen()[-900:])
     ui.keys("Enter")
     check("a worker appears and nothing is started",
           ui.sees("empty-state is at work in the demo.", "Nothing was started on this machine."))
@@ -160,11 +162,11 @@ def scenes(j, opened, label, back=None):
     ui = opened()
     ui.card("y allow once")
     ui.keys("5")
-    check("5 lists the worktrees with what can go", ui.sees("WORKTREES · 1 can go", "no agent any more"))
+    check("5 lists the worktrees with what can go", ui.sees("WORKTREES · 1 can go", "▾ docs-fix"))
     lines = ui.screen().splitlines()
     first = lambda words: next((n for n, line in enumerate(lines) if words in line), -1)
-    check("the worktrees of the mission are under it, not with the agents on their own",
-          0 <= first("▾ refunds") < first("agents on their own"), ui.screen()[-600:])
+    check("the worktrees of the mission are under it",
+          0 <= first("▾ docs-fix") < first("▾ refunds"), ui.screen()[-600:])
     ui.keys("C")
     check("C names what goes, and what stays with the reason",
           ui.sees("GOES", "old-links", "STAYS", "an agent is in it"))

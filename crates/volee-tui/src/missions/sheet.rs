@@ -426,6 +426,7 @@ impl App {
         }
     }
 
+    #[allow(clippy::too_many_lines)] // One action, from its mark to what it launched.
     fn action_rows(&self, card: &MissionCard, action: &Action, room: usize) -> Vec<Row> {
         let here = self.action_here().is_some_and(|here| here.id == action.id);
         let (mark, color) = mark(action);
@@ -502,10 +503,19 @@ impl App {
             );
         }
         match action.state {
-            Step::Done => say(
-                action.result.as_deref().unwrap_or("no result"),
-                fg(theme::TEXT),
-            ),
+            Step::Done => {
+                // Its beginning, on two lines at most: `o` has the rest.
+                let result = action.result.as_deref().unwrap_or("no result");
+                let result = honest(result.trim().lines().next().unwrap_or_default());
+                let mut words = Vec::new();
+                wrapped(&mut words, &result, under, fg(theme::TEXT));
+                let more = words.len() > 2;
+                words.truncate(2);
+                for (at, (text, style)) in words.into_iter().enumerate() {
+                    let cut = if at == 1 && more { " …" } else { "" };
+                    say(&format!("{text}{cut}"), style);
+                }
+            }
             Step::Doing if action.silent_at.is_some() => {
                 say("no result yet: its agent rests", fg(theme::YELLOW));
             }

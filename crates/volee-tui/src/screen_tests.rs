@@ -1105,7 +1105,7 @@ fn help_scrolls_in_a_terminal_of_24_rows() {
     assert!(top.contains("EVERYWHERE"), "{top}");
     assert!(top.contains("more keys"), "{top}");
     assert!(!top.contains("No key decides"), "{top}");
-    press(&mut app, &[KeyCode::Down; 12]);
+    press(&mut app, &[KeyCode::Down; 15]);
     let end = screen(&mut app, 80, 24);
     assert!(end.contains("e E"), "{end}");
     assert!(end.contains("No key decides"), "{end}");

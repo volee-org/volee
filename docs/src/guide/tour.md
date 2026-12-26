@@ -114,7 +114,7 @@ exact command before <kbd>↵</kbd> runs it, and <kbd>esc</kbd> cancels.
   several repositories: its coordinator splits it and launches the workers.
 
 A name is never used twice, so two agents never edit the same worktree. See
-[New worker, mission or lead](interface.md#new-worker-mission-or-lead) and,
+[New mission or lead](interface.md#new-mission-or-lead) and,
 from a shell, [`volee launch`](cli.md#launching).
 
 ## <span class="step">6</span> Read finished work, then merge it
