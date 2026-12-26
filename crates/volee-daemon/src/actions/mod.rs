@@ -674,15 +674,15 @@ impl Actions {
 
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
     /// before, when nobody else hands it anything: `false` hands nothing
-    /// over. Blocking.
+    /// over. A stopped session is started again only `again`. Blocking.
     pub(crate) fn hand(
         &self,
         subject: &fix::Subject,
-        text: &str,
+        (text, again): (&str, bool),
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
         let _held = self.handing.unless_claimed(&subject.session_id)?;
-        claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
+        claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
     }
 
     /// Where the transcripts are.

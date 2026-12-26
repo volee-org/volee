@@ -516,7 +516,7 @@ impl Post {
         let text = words_of(&snapshot, letter);
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
-        let handed = self.actions.hand(&subject, &text, || {
+        let handed = self.actions.hand(&subject, (&text, !is_reminder), || {
             match self.store().claim_letter(letter.id, now_ms()) {
                 Ok(mine) => mine,
                 Err(error) => {
