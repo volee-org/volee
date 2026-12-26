@@ -73,7 +73,7 @@ pub struct Worker {
     pub slot: usize,
 }
 
-/// A mission: one branch.
+/// A mission: one bough. Without a name, the sessions nobody leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mission {
     /// Its name, under the coordinator.
@@ -86,6 +86,8 @@ pub struct Mission {
     pub workers: Vec<Worker>,
     /// Its place among the others, which gives its colours.
     pub slot: usize,
+    /// The lead its coordinator answers to, when it is there.
+    pub lead: Option<String>,
 }
 
 /// Everybody.

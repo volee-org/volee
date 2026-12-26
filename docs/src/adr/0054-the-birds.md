@@ -44,6 +44,20 @@ turn ended with a finished work only for the last one of an agent, when the
 work is still to read: the daemon does not record it for the earlier ones. The time a
 window was last closed is in `seen`, beside the view file.
 
+**Who leads is higher.** The leads are on the trunk, a coordinator where the bough of its
+mission is born, each of its workers on a twig under it, in one to three rows. The place says the
+rank before the size or the name does. At each size of birds the plan is asked
+whether everybody holds, with the trunk in the middle, then aside when a mission needs a long
+bough, and the biggest size wins. Sessions with nobody above sit on plain boughs, last.
+
+**Only who is there.** A session that ended has a bird while its mission is open. On its own it
+has none: the tree filled with what is over. It is added to the number of the bottom line, so
+the birds and that number are always all that All lists.
+
+**A text can be read or it is not there.** A name of at most 24 characters, never cut under 12,
+never two that look the same; without room it is left out, and the bottom line says it for the
+bird that is chosen.
+
 **An agent before what it launched.** When room is short the chicks leave first,
 then the birds shrink. What does not fit is counted on the bottom line.
 

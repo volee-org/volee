@@ -21,6 +21,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 
 use volee_proto::film::What;
+use volee_proto::ui::Place;
 
 use crate::app::{App, Connection, Effect, Overlay, Status};
 use crate::birds::{Fineness, Ink, Line, Painter, Plumage, Scene, TICKS, Way, hue};
@@ -254,6 +255,11 @@ impl App {
         let mut said = Self::name(agent);
         if let Some(mission) = agent.mission.as_ref().filter(|m| **m != said) {
             said = format!("{said} · {mission}");
+        }
+        // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        if let Some(lead) = above.filter(|a| a.place == Place::Lead && self.perches(a)) {
+            said = format!("{said} · under {}", Self::name(lead));
         }
         said = format!("{said} · {}", self.status(agent).words());
         let launched = crate::tree::drones(self, agent)
@@ -618,9 +624,13 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         Some(_) => Vec::new(),
         None => app.birds_counts(),
     };
-    let unseated = stage.scene.unseated();
-    if unseated > 0 {
-        counts.push((format!("+{unseated} in All"), hue::PEACH));
+    // Nobody is lost: who has no bird, or no place for it, is counted.
+    let missing = match app.aviary.film {
+        Some(_) => stage.scene.unseated(),
+        None => stage.scene.unseated() + app.grounded(),
+    };
+    if missing > 0 {
+        counts.push((format!("+{missing} in All"), hue::PEACH));
     }
     let line = Line {
         head: app.aviary.film.as_ref().map(|_| " FILM ".to_owned()),

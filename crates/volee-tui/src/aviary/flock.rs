@@ -85,9 +85,24 @@ fn branch_of(birds: &BTreeMap<&str, &Perched>, bird: &Perched) -> Branch {
 }
 
 impl App {
-    /// Whether the agent has a bird: it is there, or it left something to read.
+    /// Whether the agent has a bird: it works, it waits for the person or its session is there.
+    /// One that ended keeps its place, with what it left to read, while its mission is open.
     pub(crate) fn perches(&self, agent: &UiAgent) -> bool {
-        self.own_status(agent) != Status::Gone
+        match self.own_status(agent) {
+            Status::Gone => false,
+            Status::Finished | Status::Merged if !agent.alive => {
+                agent.mission.is_some() && self.left_under(agent).is_none()
+            }
+            _ => true,
+        }
+    }
+
+    /// How many agents All (`2`) lists and the tree does not.
+    pub(super) fn grounded(&self) -> usize {
+        let agents = self.snapshot.agents.iter();
+        agents
+            .filter(|a| self.listed(a) && !self.perches(a))
+            .count()
     }
 
     fn bird_state(&self, agent: &UiAgent) -> State {
@@ -208,6 +223,7 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             launched: chief.map(|c| c.launched.clone()).unwrap_or_default(),
             workers,
             slot: 0,
+            lead: chief.and_then(|c| c.parent.clone()),
         };
         if branch != Branch::Own {
             seated.push((key, mission(workers)));

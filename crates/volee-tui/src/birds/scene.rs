@@ -6,8 +6,8 @@
 
 use std::collections::VecDeque;
 
-use super::flock::{Flock, Member, State, chief, coat};
-use super::layout::{Place, Plan, Seat, plan};
+use super::flock::{Flock, Member, Mission, State, chief, coat};
+use super::layout::{Group, Plan, Seat, Spot, plan};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
 use super::paint::{Ink, hash, hue, mix, round};
 
@@ -15,8 +15,8 @@ type P = (f64, f64);
 
 /// Ticks in a second.
 pub const TICKS: u32 = 10;
-/// The characters that tell most names apart.
-const NAMES: usize = 11;
+/// Between two birds, what most names need.
+const NAMES: f64 = 12.;
 /// The most chicks beside one bird: more would only say "many".
 const CHICKS: usize = 4;
 /// How many letters fly at once: more would be a crowd nobody can follow.
@@ -37,6 +37,8 @@ pub(crate) struct Bird {
     pub(crate) id: String,
     /// What is written under it.
     pub(crate) name: String,
+    /// The same without what the name of its mission already says.
+    pub(crate) short: String,
     pub(crate) rank: Rank,
     pub(crate) state: State,
     pub(crate) coat: Ink,
@@ -45,6 +47,8 @@ pub(crate) struct Bird {
     pub(crate) twigs: i32,
     /// Its feet. `None`: no room for it on its branch.
     pub(crate) home: Option<P>,
+    /// The wood it sits on; a lead is on the trunk.
+    pub(crate) spot: Option<Spot>,
     /// The side of the trunk it is on.
     side: i32,
     /// Where it looks when nothing calls it.
@@ -192,7 +196,8 @@ impl Scene {
         if flock == self.flock {
             return;
         }
-        if seats(&flock, usize::MAX) != seats(&self.flock, usize::MAX) {
+        let shape = |f: &Flock| (f.leads.len(), groups(f, usize::MAX));
+        if shape(&flock) != shape(&self.flock) {
             let (cols, rows) = (self.plan.w as u16, (self.plan.h / 2) as u16);
             if let Some((plan, chicks)) = roomy(cols, rows, &flock) {
                 (self.plan, self.chicks) = (plan, chicks);
@@ -252,6 +257,11 @@ impl Scene {
                 .all(|b| matches!(b.state, State::Awake | State::Published) && b.bubble.is_none())
     }
 
+    /// The missions, in the order of the plan.
+    pub(crate) fn missions(&self) -> impl Iterator<Item = &Mission> {
+        self.flock.missions.iter()
+    }
+
     fn find(&self, id: &str) -> Option<usize> {
         self.birds.iter().position(|b| b.id == id)
     }
@@ -263,24 +273,26 @@ impl Scene {
         let flock = std::mem::take(&mut self.flock);
         let crown = self.plan.crown;
         let room = f64::from(self.plan.w - 16) / flock.leads.len().max(1) as f64;
-        let spread = (16. * self.plan.sizes.lead.u()).min(room);
+        let spread = (24. * self.plan.sizes.lead.u()).min(room);
         let middle = (flock.leads.len() as f64 - 1.) / 2.;
         for (i, m) in flock.leads.iter().enumerate() {
-            let x = crown.0 + (i as f64 - middle) * spread;
+            let edge = 9. * self.plan.sizes.lead.u();
+            let x =
+                (crown.0 + (i as f64 - middle) * spread).clamp(edge, f64::from(self.plan.w) - edge);
             let mut b = Bird::new(m, Rank::Lead, hue::MAUVE, Some((x, crown.1)), -1);
             b.faces = if i % 2 == 0 { -1 } else { 1 };
             out.push(b);
         }
+        let stems = stems(&flock.missions);
         for (n, mission) in flock.missions.iter().enumerate() {
-            let (branch, places) = self.plan.missions[n].clone();
-            let side = self.plan.branches[branch].side as i32;
+            let places = self.plan.groups[n].clone();
+            let side = places.iter().flatten().next();
+            let side = side.map_or(1, |spot| self.plan.boughs[spot.bough].side as i32);
             let mut places = places.into_iter();
             let mut seat = |m: &Member, rank, ink, plan: &Plan| {
-                let home = places
-                    .next()
-                    .and_then(|p: Place| p)
-                    .map(|s| plan.on(branch, s));
-                let mut b = Bird::new(m, rank, ink, home, side);
+                let spot = places.next().flatten();
+                let mut b = Bird::new(m, rank, ink, spot.map(|s| plan.at(s)), side);
+                b.spot = spot;
                 b.mission = Some(n);
                 b
             };
@@ -288,6 +300,7 @@ impl Scene {
             if let Some(c) = &mission.coordinator {
                 let mut b = seat(c, Rank::Coordinator, coat_of_chief, &self.plan);
                 b.name = clean(&mission.name);
+                b.short.clone_from(&stems[n]);
                 b.scarf = Some(scarf);
                 out.push(b);
                 for (q, c) in mission.launched.iter().take(self.chicks).enumerate() {
@@ -306,7 +319,16 @@ impl Scene {
                 }
             }
         }
+        shorten(&mut out, &flock.missions);
         for b in &mut out {
+            // Nobody loses its beak at the edge of the window: there, it looks inside.
+            let edge = 14. * self.size(b.rank).u();
+            if let Some((x, _)) = b.home.filter(|_| b.rank != Rank::Lead) {
+                let near = x - edge < 0. && b.faces < 0;
+                if near || (x + edge > f64::from(self.plan.w) && b.faces > 0) {
+                    b.faces = -b.faces;
+                }
+            }
             if let Some(i) = before.iter().position(|o| o.id == b.id) {
                 b.keep(before.swap_remove(i), self.now);
             }
@@ -315,7 +337,8 @@ impl Scene {
         for mut b in before {
             if matches!(b.flight, Some(Flight::Formation { .. })) {
                 b.gone = true;
-                b.mission = None;
+                // The tree is another one now.
+                (b.mission, b.spot) = (None, None);
                 out.push(b);
             }
         }
@@ -420,29 +443,76 @@ impl Scene {
     }
 
     /// The bird the keys go to from another one. Chicks are not chosen: they have no terminal.
+    ///
+    /// Up goes to who leads, down to who is led, left and right along a level.
     pub fn toward(&self, from: &str, way: Way) -> Option<String> {
         let there = |b: &&Bird| b.rank != Rank::Chick && b.home.is_some() && !b.gone;
-        let start = self.birds.iter().filter(there).find(|b| b.id == from);
-        let Some((x, y)) = start.and_then(|b| b.home) else {
+        let Some(start) = self.birds.iter().filter(there).find(|b| b.id == from) else {
             return self.birds.iter().find(there).map(|b| b.id.clone());
         };
+        let (x, y) = start.home?;
+        let level = |b: &Bird| b.spot.map(|spot| self.plan.boughs[spot.bough].level);
+        let mine = level(start);
+        let same_bough = |b: &Bird| level(b).map(|l| l.0) == mine.map(|l| l.0);
+        let same_level = |b: &Bird| {
+            level(b) == mine && b.rank == start.rank && (b.rank == Rank::Lead || mine.is_some())
+        };
+        let trunkward = match way {
+            Way::Left => x > self.plan.crown.0,
+            Way::Right => x < self.plan.crown.0,
+            Way::Up | Way::Down => false,
+        };
+        // The smallest pair goes first: what this way means, then how far.
         let far = |b: &&Bird| {
             let (bx, by) = b.home?;
             let (dx, dy) = (bx - x, by - y);
-            // Two branches are at least 8 steps apart, the wood of one bends by less.
-            let (ahead, aside) = match way {
-                Way::Up => (-dy - 7., dx.abs() * 0.4),
-                Way::Down => (dy - 7., dx.abs() * 0.4),
-                Way::Left => (-dx, dy.abs() * 4.),
-                Way::Right => (dx, dy.abs() * 4.),
+            let own = start.mission.is_some() && b.mission == start.mission;
+            let leads = own && b.rank == Rank::Coordinator;
+            // A lead is above everybody, however little.
+            let over = |up: f64, high: Rank, low: Rank| {
+                let ranks = high == Rank::Lead && low != Rank::Lead;
+                if ranks { up.max(4.) } else { up }
             };
-            (ahead > 0.).then_some(ahead + aside)
+            // Two rows are at least 12 steps apart; the wood of one waves by less than 3.
+            let (rank, ahead, aside) = match way {
+                Way::Up => {
+                    let rank = match (start.rank, b.rank) {
+                        (Rank::Worker, _) if own && dy < -7. && !leads => 0,
+                        (Rank::Worker, _) if leads => 1,
+                        (Rank::Coordinator, Rank::Coordinator | Rank::Lead) => 0,
+                        _ => 2,
+                    };
+                    (rank, over(-dy, b.rank, start.rank) - 3., dx.abs() * 0.4)
+                }
+                Way::Down => {
+                    let rank = match (start.rank, b.rank) {
+                        (Rank::Coordinator, Rank::Worker) if own => 0,
+                        (Rank::Worker, Rank::Worker) if own && dy > 7. => 0,
+                        (Rank::Lead, Rank::Coordinator) => 0,
+                        _ => 1,
+                    };
+                    (rank, over(dy, start.rank, b.rank) - 3., dx.abs() * 0.4)
+                }
+                Way::Left | Way::Right => {
+                    let ahead = if way == Way::Left { -dx } else { dx };
+                    let rank = if same_level(b) && (start.rank == Rank::Lead || same_bough(b)) {
+                        0
+                    } else if trunkward && leads {
+                        1
+                    } else {
+                        2
+                    };
+                    (rank, ahead, dy.abs() * 4.)
+                }
+            };
+            (ahead > 0.).then_some((rank, ahead + aside))
         };
         self.birds
             .iter()
             .filter(there)
+            .filter(|b| b.id != from)
             .filter_map(|b| Some((far(&b)?, b)))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .min_by(|(a, _), (b, _)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
             .map(|(_, b)| b.id.clone())
     }
 
@@ -622,11 +692,11 @@ impl Scene {
 
     /// The middle of the nest of a worker, on the wood.
     pub(crate) fn nest(&self, b: &Bird) -> Option<P> {
-        let (home, mission) = (b.home?, b.mission?);
+        let (home, spot) = (b.home?, b.spot?);
         if b.rank != Rank::Worker {
             return None;
         }
-        let branch = &self.plan.branches[self.plan.missions[mission].0];
+        let bough = &self.plan.boughs[spot.bough];
         // With no room beside the bird, the nest is under it; an egg pushes them apart.
         let away = if self.plan.nest > 0. {
             self.plan.nest
@@ -639,8 +709,10 @@ impl Scene {
         } else {
             0.
         };
-        let x = home.0 + away * branch.side;
-        Some((x, branch.top((x - self.plan.crown.0).abs(), 1.)))
+        // Its rim stays in the window.
+        let half = 8. * self.plan.sizes.worker.u() + 1.;
+        let x = (home.0 + away * bough.side).clamp(half, f64::from(self.plan.w) - half);
+        Some((x, bough.top((x - self.plan.crown.0).abs(), 1.)))
     }
 
     /// Where a bird is and how it stands. `None`: it is out of the picture.
@@ -731,8 +803,8 @@ impl Scene {
         let (t, birds) = self.party.as_ref().map_or((0, 1), |p| (p.t, p.birds));
         let u = self.plan.sizes.worker.u();
         let w = f64::from(self.plan.w);
-        let branches = self.plan.branches.iter().map(|b| b.y);
-        let floor = branches.fold(self.plan.crown.1 + 10., f64::min) - 14. * u;
+        let boughs = self.plan.boughs.iter().map(|b| b.y);
+        let floor = boughs.fold(self.plan.crown.1 + 10., f64::min) - 14. * u;
         let rows = (birds / 2).max(1) as f64;
         let gone = f64::from(t - GOES).max(0.);
         let head = w - 13. * u + gone.powf(1.6) * w / 420.;
@@ -886,6 +958,7 @@ impl Bird {
         Self {
             id: m.id.clone(),
             name: clean(&m.name),
+            short: clean(&m.name),
             rank,
             state: m.state,
             coat,
@@ -893,6 +966,7 @@ impl Bird {
             mission: None,
             twigs: i32::try_from(m.commits).unwrap_or(i32::MAX),
             home,
+            spot: None,
             side,
             faces: side,
             phase: (hash(seed) * 40.) as i32,
@@ -948,19 +1022,71 @@ impl Bird {
     }
 }
 
+/// `volee-0-24-2` is `volee`, as long as no other mission would be too.
+fn stems(missions: &[Mission]) -> Vec<String> {
+    let names: Vec<String> = missions.iter().map(|m| clean(&m.name)).collect();
+    let version = |c: char| c.is_ascii_digit() || matches!(c, '-' | '.');
+    let stem = |name: &str| name.trim_end_matches(version).to_owned();
+    let same = |a: &str| names.iter().filter(|b| stem(b) == a).count() > 1;
+    let short = |name: &String| {
+        let short = stem(name);
+        if short.is_empty() || same(&short) {
+            name.clone()
+        } else {
+            short
+        }
+    };
+    names.iter().map(short).collect()
+}
+
+/// `garde-0-24-2` in the mission `volee-0-24-2` is `garde`, as `refunds-api` in `refunds` is
+/// `api`: when all of a mission still differ.
+fn shorten(birds: &mut [Bird], missions: &[Mission]) {
+    let parts = |name: &str| name.split('-').map(str::to_owned).collect::<Vec<_>>();
+    for (n, mission) in missions.iter().enumerate() {
+        let of = parts(&clean(&mission.name));
+        let short = |name: &str| {
+            let all = parts(name);
+            let same = |(a, b): &(&String, &String)| a == b;
+            let tail = all
+                .iter()
+                .rev()
+                .zip(of.iter().rev())
+                .take_while(same)
+                .count();
+            let head = all.iter().zip(&of).take_while(same).count();
+            // Something is left, or the name stays whole.
+            if head + tail < all.len() {
+                all[head..all.len() - tail].join("-")
+            } else {
+                name.to_owned()
+            }
+        };
+        let mine = |b: &&mut Bird| b.mission == Some(n) && b.rank == Rank::Worker;
+        let mut names: Vec<String> = Vec::new();
+        for b in birds.iter_mut().filter(mine) {
+            b.short = short(&b.name);
+            names.push(b.short.clone());
+        }
+        let many = names.len();
+        names.sort_unstable();
+        names.dedup();
+        if names.len() < many {
+            for b in birds.iter_mut().filter(mine) {
+                b.short.clone_from(&b.name);
+            }
+        }
+    }
+}
+
 /// The tree for a flock, and how many chicks each bird keeps beside it: an agent comes before what
 /// it launched. As many as leave a place to every agent, and to its name if it can be.
 fn roomy(cols: u16, rows: u16, flock: &Flock) -> Option<(Plan, usize)> {
     let mut whole = None;
     for chicks in (0..=CHICKS).rev() {
-        let seats = seats(flock, chicks);
-        let plan = plan(cols, rows, &seats)?;
-        let all = plan
-            .missions
-            .iter()
-            .flat_map(|(_, s)| s)
-            .all(Option::is_some);
-        if all && plan.name_width >= NAMES {
+        let plan = plan(cols, rows, flock.leads.len(), &groups(flock, chicks))?;
+        let all = plan.is_whole();
+        if all && plan.step >= NAMES {
             return Some((plan, chicks));
         }
         if whole.is_none() && (all || chicks == 0) {
@@ -970,23 +1096,25 @@ fn roomy(cols: u16, rows: u16, flock: &Flock) -> Option<(Plan, usize)> {
     whole
 }
 
-/// The seats of each branch, in the order the birds are made.
-fn seats(flock: &Flock, chicks: usize) -> Vec<Vec<Seat>> {
-    flock
-        .missions
-        .iter()
-        .map(|m| {
-            let mut out: Vec<Seat> = m.coordinator.iter().map(|_| Seat::Coordinator).collect();
-            if m.coordinator.is_some() {
-                out.extend(m.launched.iter().take(chicks).map(|_| Seat::Chick));
-            }
-            for w in &m.workers {
-                out.push(Seat::Worker);
-                out.extend(w.launched.iter().take(chicks).map(|_| Seat::Chick));
-            }
-            out
-        })
-        .collect()
+/// The seats of each group, in the order the birds are made.
+fn groups(flock: &Flock, chicks: usize) -> Vec<Group> {
+    let group = |m: &Mission| {
+        let mut seats: Vec<Seat> = m.coordinator.iter().map(|_| Seat::Coordinator).collect();
+        if m.coordinator.is_some() {
+            seats.extend(m.launched.iter().take(chicks).map(|_| Seat::Chick));
+        }
+        for w in &m.workers {
+            seats.push(Seat::Worker);
+            seats.extend(w.launched.iter().take(chicks).map(|_| Seat::Chick));
+        }
+        let above = m.lead.as_ref();
+        Group {
+            seats,
+            led: m.coordinator.is_some() || !m.name.is_empty(),
+            lead: above.and_then(|id| flock.leads.iter().position(|l| l.id == *id)),
+        }
+    };
+    flock.missions.iter().map(group).collect()
 }
 
 /// `text` on one line, with nothing a terminal would obey: it was written by an agent.
@@ -1245,6 +1373,42 @@ mod tests {
                     }
                 }
                 assert!(s.birds.iter().all(|b| b.home.is_some()), "{cols}x{rows}");
+            }
+        }
+    }
+
+    /// Up is who leads, down who is led, at any size and whatever the shape of the tree.
+    #[test]
+    fn up_and_down_follow_who_leads_whom() {
+        use crate::birds::demo::{crowd, long_names};
+        for (cols, rows) in [(80, 24), (120, 40), (190, 50)] {
+            for flock in [small_flock(), crowd(), long_names(1)] {
+                let scene = Scene::new(cols, rows, flock.clone()).expect("a tree");
+                let lead = &flock.leads[0].id;
+                for m in &flock.missions {
+                    let Some(chief) = &m.coordinator else {
+                        continue;
+                    };
+                    let climb = |id: &str| {
+                        let mut at = id.to_owned();
+                        let mut seen = vec![at.clone()];
+                        while let Some(next) = scene.toward(&at, Way::Up) {
+                            seen.push(next.clone());
+                            at = next;
+                        }
+                        seen
+                    };
+                    assert_eq!(climb(&chief.id).last(), Some(lead), "{cols}");
+                    for w in &m.workers {
+                        let path = climb(&w.member.id);
+                        assert!(path.contains(&chief.id), "{cols} {path:?}");
+                        assert_eq!(path.last(), Some(lead));
+                    }
+                    if !m.workers.is_empty() {
+                        let down = scene.toward(&chief.id, Way::Down).expect("a worker");
+                        assert!(m.workers.iter().any(|w| w.member.id == down), "{down}");
+                    }
+                }
             }
         }
     }

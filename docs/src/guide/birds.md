@@ -18,12 +18,24 @@ envelope is a message that was sent.
 | Bird | Agent |
 | --- | --- |
 | The biggest, with a crest, at the top | A lead |
-| Near the trunk, with a scarf in the color of its mission | A coordinator |
-| On the branch, in a color of its own | A worker, or a session on its own |
+| Where a branch is born, with a scarf in the color of its mission | A coordinator |
+| Lower, on a small branch of its own with its nest | A worker |
+| On a plain branch at the bottom, with nobody above | A session on its own |
 | A chick beside a bird | Something it launched, still running or just ended |
 
-A mission is a branch. The sessions outside a mission share the last ones. A bird
+The tree reads from the top: who leads is above who is led. A mission is a branch,
+with its coordinator where it is born and its workers under it, in two or three rows when
+there are many. With two leads, the missions of each are on its side as long as
+the birds do not have to shrink for it. A mission without its coordinator has its name at the
+empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
+
+A session that ended with no mission has no bird: the tree is for who works, waits for you
+or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
+
+A name is there when it can be read. A long one loses what its mission already says
+(`login-tests` in the mission `login` is `tests`), and one with no room is left out:
+the bottom line has the whole name of the bird you choose, and who leads it.
 
 | What it does | What it means |
 | --- | --- |
@@ -42,7 +54,7 @@ A session that said nothing yet just sits there.
 
 | Key | Effect |
 | --- | --- |
-| `↑↓←→` or `hjkl` | The nearest bird that way; a click chooses one too |
+| `↑↓←→` or `hjkl` | `↑` goes to who leads, `↓` to who is led, `←` `→` along the branches; a click chooses a bird too |
 | `↵` | [Open the agent](interface.md#the-live-view); the back key returns to the tree |
 | `p`, `shift+enter` | Its pane, in your multiplexer |
 | `f2`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |

@@ -31,6 +31,7 @@ fn mission(name: &str, workers: &[(&str, State, u32)]) -> Mission {
             .collect(),
         launched: Vec::new(),
         slot: 0,
+        lead: Some("lead".into()),
     }
 }
 
@@ -109,6 +110,82 @@ fn many() -> Flock {
             })
             .collect(),
     }
+}
+
+/// The first `n` missions of the crowd, not all as many: four workers, then two, then three.
+pub fn missions(n: usize) -> Flock {
+    let mut flock = crowd();
+    flock.missions.truncate(n);
+    for (i, mission) in flock.missions.iter_mut().enumerate() {
+        mission.workers.truncate([4, 2, 3][i % 3]);
+    }
+    if let Some(worker) = flock
+        .missions
+        .first_mut()
+        .and_then(|m| m.workers.get_mut(1))
+    {
+        worker.launched = vec![member("launched/1", "Explore", State::Awake, 0)];
+    }
+    flock
+}
+
+/// The crowd, with names as people give them: the version is in each.
+pub fn long_names(n: usize) -> Flock {
+    let mut flock = crowd();
+    flock.missions.truncate(n);
+    for (i, mission) in flock.missions.iter_mut().enumerate() {
+        mission.name = format!("{}-0-2{}-2", ["volee", "search", "sign-in"][i % 3], 4 + i);
+        let names = ["garde", "repris", "oiseaux", "fenetres"];
+        for (worker, name) in mission.workers.iter_mut().zip(names) {
+            worker.member.name = format!("{name}-0-2{}-2", 4 + i);
+        }
+    }
+    flock
+}
+
+/// Flocks that are not the usual one, with their names.
+pub fn shapes() -> Vec<(&'static str, Flock)> {
+    use State::{Finished, Resting, Working};
+    let lead = |id: &str| member(id, id, State::Awake, 0);
+    let mut two = missions(4);
+    two.leads = vec![lead("lead"), lead("night-lead")];
+    two.missions[1].lead = Some("night-lead".into());
+    two.missions[3].lead = Some("night-lead".into());
+    let mut none = missions(2);
+    none.leads.clear();
+    let mut alone = missions(2);
+    alone.missions[0].workers.clear();
+    if let Some(chief) = &mut alone.missions[1].coordinator {
+        chief.state = Resting;
+    }
+    let eight: Vec<(String, State, u32)> = (1..=8)
+        .map(|n| {
+            (
+                format!("chapter-{n}"),
+                [Working, Resting, Finished][n % 3],
+                n as u32,
+            )
+        })
+        .collect();
+    let eight: Vec<(&str, State, u32)> =
+        eight.iter().map(|(n, s, c)| (n.as_str(), *s, *c)).collect();
+    let eight = Flock {
+        leads: vec![lead("lead")],
+        missions: vec![mission("handbook", &eight)],
+    };
+    let mut own = missions(3);
+    let last = &mut own.missions[2];
+    (last.name, last.coordinator, last.lead) = (String::new(), None, None);
+    let mut left = missions(2);
+    left.missions[0].coordinator = None;
+    vec![
+        ("two-leads", two),
+        ("no-lead", none),
+        ("a-coordinator-alone", alone),
+        ("eight-workers", numbered(eight)),
+        ("on-their-own", own),
+        ("no-coordinator", left),
+    ]
 }
 
 fn worker<'a>(flock: &'a mut Flock, id: &str) -> Option<&'a mut Member> {
