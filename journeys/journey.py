@@ -1435,6 +1435,19 @@ def as_the_person():
     os.close(master)
 
 
+def verdict(name, results, seconds, stopped=None):
+    """What a run says at its end, and its exit status. `stopped` is why it could not go on: the
+    checks of its cleaning passed, and they prove nothing of volee, so they are not counted."""
+    failed = [what for what, passed in results if not passed]
+    if stopped is not None:
+        lines = ["{}: NOT RUN to its end, nothing is proven: {}".format(name, stopped)]
+    else:
+        lines = ["{}: {}/{} checks passed in {:.0f} s".format(
+            name, len(results) - len(failed), len(results), seconds)]
+    return (lines + ["failed: " + what for what in failed],
+            1 if failed or not results or stopped is not None else 0)
+
+
 def main(name, run, sandbox=None, description=None, rex=False):
     """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
     passed. It runs inside the fence where there is one, unless it opens panes in `rex`."""
@@ -1466,6 +1479,7 @@ def main(name, run, sandbox=None, description=None, rex=False):
     signal.signal(signal.SIGTERM, _interrupted)
     journey = Journey(name, binary, model=args.model, keep=args.keep)
     started = time.time()
+    stopped = None
     try:
         journey.check_account_isolated()
         # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
@@ -1476,6 +1490,8 @@ def main(name, run, sandbox=None, description=None, rex=False):
         run(journey)
     except Stop:
         pass
+    except SystemExit as cannot:  # Something the journey needs is not there.
+        stopped = cannot
     except KeyboardInterrupt:
         journey.check("the run was stopped at once because the person's settings.json changed"
                       if journey.guard.tripped else "the run was not interrupted",
@@ -1494,12 +1510,10 @@ def main(name, run, sandbox=None, description=None, rex=False):
                                                                        journey.workdir))
         else:
             journey.cleanup()
-        failed = [what for what, passed in journey.results if not passed]
-        journey.say("{}: {}/{} checks passed in {:.0f} s".format(
-            name, len(journey.results) - len(failed), len(journey.results), time.time() - started))
-        for what in failed:
-            journey.say("failed: " + what)
-    sys.exit(1 if failed or not journey.results else 0)
+        lines, status = verdict(name, journey.results, time.time() - started, stopped)
+        for line in lines:
+            journey.say(line)
+    sys.exit(status)
 
 
 def digest(path):
