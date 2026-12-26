@@ -369,9 +369,17 @@ mod tests {
             session_id: Some("b".to_owned()),
             ..LaunchRecord::default()
         };
-        let records = over(&file, &[boss]);
+        let records = over(&file, std::slice::from_ref(&boss));
         let names = crate::ui::records::lasting(&records).map(|r| r.name.as_str());
         assert_eq!(names.collect::<Vec<_>>(), ["boss", "refunds"]);
+        // Closed after the link, which an older volee left in the file: nobody
+        // stays. Linked again since, the mission is open.
+        for (closed, stay) in [(1, 0), (0, 2)] {
+            let mut file = file.clone();
+            of_now(&mut file, &|name| (name == "refunds").then_some(closed));
+            let records = over(&file, std::slice::from_ref(&boss));
+            assert_eq!(crate::ui::records::lasting(&records).count(), stay);
+        }
     }
 
     #[test]

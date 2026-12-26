@@ -1486,10 +1486,7 @@ impl Sources {
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
         // Who stays once its session ended: the links of the person count too.
-        let known = self.files.roles_file.as_deref().map_or_else(
-            || launches.clone(),
-            |path| roles::over(&roles::read(path), &launches),
-        );
+        let known = roles::over(&self.roles(), &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
         let mut decisions = decisions;
