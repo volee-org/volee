@@ -17,6 +17,7 @@ return {
   --     path = "~/code/billing",
   --     base = "develop",      -- pins the base; unset, volee finds it from git (ADR 0018)
   --     merge = "squash",      -- "merge", "squash" or "rebase"
+  --     versions = false,      -- its work is not sorted by version, whatever its tags
   --   },
   -- },
 
@@ -45,6 +46,10 @@ return {
     -- The Claude Code program volee runs itself (the review, the resume of a
     -- stopped session). Set it when `claude` is not on the daemon's PATH.
     -- command = "claude",
+    -- The models volee chooses between when a launch names none: for code and
+    -- anything that needs thought, and for preparing and tidying.
+    -- best = "opus",
+    -- light = "haiku",
   },
 
   notifications = {

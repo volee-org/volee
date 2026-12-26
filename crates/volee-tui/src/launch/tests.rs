@@ -31,8 +31,70 @@ fn setup() -> Setup {
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .into(),
+        models: ("opus".into(), "haiku".into()),
         ..Setup::default()
     }
+}
+
+#[test]
+fn what_a_launch_does_not_name_is_chosen_from_its_words_and_said() {
+    let asked = |kind, model: Option<&str>, effort: Option<&str>| {
+        let mut request = Request {
+            kind,
+            task: "Rename the files of the folder".into(),
+            model: model.map(str::to_owned),
+            effort: effort.map(str::to_owned),
+            ..worker()
+        };
+        let line = choose(&mut request, &setup());
+        (request.model, request.effort, line)
+    };
+    let is = |model: &str, effort: &str, line: Option<&str>| {
+        (
+            Some(model.to_owned()),
+            Some(effort.to_owned()),
+            line.map(str::to_owned),
+        )
+    };
+    assert_eq!(
+        asked(Kind::Worker, None, None),
+        is(
+            "haiku",
+            "low",
+            Some("haiku, low effort: prepares or tidies")
+        )
+    );
+    // What is named is kept.
+    assert_eq!(
+        asked(Kind::Worker, Some("sonnet"), None),
+        is(
+            "sonnet",
+            "low",
+            Some("sonnet, low effort: prepares or tidies")
+        )
+    );
+    assert_eq!(
+        asked(Kind::Worker, None, Some("high")),
+        is(
+            "haiku",
+            "high",
+            Some("haiku, high effort as asked: prepares or tidies")
+        )
+    );
+    assert_eq!(
+        asked(Kind::Worker, Some("sonnet"), Some("high")),
+        is("sonnet", "high", None)
+    );
+    // The task of a coordinator is the mission's: it writes none of it.
+    assert_eq!(
+        asked(Kind::Mission, None, None),
+        is(
+            "opus",
+            "medium",
+            Some("opus, medium effort: coordinates a mission")
+        )
+    );
+    assert_eq!(asked(Kind::Lead, None, None), (None, None, None));
 }
 
 fn worker() -> Request {

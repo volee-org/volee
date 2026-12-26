@@ -233,6 +233,51 @@ pub fn one_line(words: &str) -> String {
     cut
 }
 
+/// Words that say nothing of the subject, in English and in French.
+const EMPTY: &[&str] = &[
+    "a", "an", "the", "of", "to", "in", "on", "at", "for", "and", "or", "with", "when", "that",
+    "is", "are", "it", "its", "my", "our", "le", "la", "les", "un", "une", "des", "du", "de", "d",
+    "l", "s", "n", "c", "qu", "que", "qui", "et", "ou", "au", "aux", "en", "dans", "pour", "avec",
+    "quand", "est", "sont", "ce", "se", "ses", "son", "sa",
+];
+
+/// A name for a mission or an agent, from the words of what is asked: up to
+/// four of them, in lower case, without accents. `work` when they hold none.
+#[must_use]
+pub fn name_from(words: &str) -> String {
+    let bare: String = one_line(words)
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            c => c,
+        })
+        .collect();
+    let mut name = String::new();
+    let kept = bare
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty() && !EMPTY.contains(word));
+    for word in kept.take(4) {
+        if name.len() + word.len() > 30 {
+            break;
+        }
+        if !name.is_empty() {
+            name.push('-');
+        }
+        name.push_str(word);
+    }
+    if name.is_empty() {
+        "work".to_owned()
+    } else {
+        name
+    }
+}
+
 /// The branch of a mission as an interface shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TreeCard {
@@ -539,6 +584,22 @@ mod tests {
         assert!(long.chars().count() <= GOAL && long.ends_with("word…"));
         assert_eq!(one_line(&"é".repeat(300)).chars().count(), GOAL);
         assert_eq!(one_line("  \n"), "");
+    }
+
+    #[test]
+    fn a_name_comes_from_the_words_that_say_the_subject() {
+        for (words, name) in [
+            ("Fix the cart that loses its items", "fix-cart-loses-items"),
+            ("Écarte l'aperçu à l'arrêt", "ecarte-apercu-arret"),
+            ("  \n?!", "work"),
+            ("../../etc; rm -rf ~", "etc-rm-rf"),
+            ("日本語", "work"),
+        ] {
+            assert_eq!(name_from(words), name, "{words}");
+        }
+        let long = "x".repeat(80);
+        assert_eq!(name_from(&long), "work");
+        assert_eq!(name_from(&format!("fix {long}")), "fix");
     }
 
     #[test]

@@ -70,6 +70,7 @@ directory whether it is listed or not; an entry adds a name and settings.
 | `path` | The main checkout. `~` is expanded. Required. |
 | `base` | The branch work is compared with and merged into. When unset, volee reads it from git. |
 | `merge` | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"`. When unset, the first the repository allows. A repository without a remote is merged with a merge commit. |
+| `versions` | Whether what is wrong in it goes in its next version (`volee fix`, [Versions](concepts.md#versions)). When unset, it does when its latest tag is a version: `v1.2.3` or `1.2.3`. |
 
 `repos.json`, beside `config.lua`, holds the repositories added with
 `volee repos add <path>` or by the setup. An entry of `config.lua` wins over one
@@ -136,6 +137,11 @@ under an idle card in the tree. See
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `command` | `"claude"` | The Claude Code program volee runs itself: the review and the resume of a stopped session. Set it when `claude` is not on the daemon's `PATH`. |
+| `best` | `"opus"` | The model of the work that needs the best one: code, a review, an analysis. A name that follows new versions, or an exact one. |
+| `light` | `"haiku"` | The model of what needs no thought: preparing, tidying. |
+
+`best` and `light` are what volee chooses between when a launch names no model
+([how it chooses](cli.md#the-model-and-the-effort)).
 
 ## reports
 

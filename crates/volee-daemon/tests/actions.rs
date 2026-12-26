@@ -188,6 +188,7 @@ async fn start_with(
             path: repo.clone(),
             base: None,
             merge: None,
+            versions: None,
         },
     );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();

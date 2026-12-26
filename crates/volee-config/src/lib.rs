@@ -278,12 +278,19 @@ impl Default for Descriptions {
 pub struct Claude {
     /// The program, a name found on `PATH` or a path.
     pub command: String,
+    /// The model of the work that needs the best one (ADR 0061): a name that
+    /// follows its new versions, or an exact one.
+    pub best: String,
+    /// The model of what needs no thought: preparing, tidying.
+    pub light: String,
 }
 
 impl Default for Claude {
     fn default() -> Self {
         Self {
             command: "claude".to_owned(),
+            best: "opus".to_owned(),
+            light: "haiku".to_owned(),
         }
     }
 }
@@ -514,6 +521,10 @@ pub struct Repo {
     /// method the repository allows when unset.
     #[serde(default)]
     pub merge: Option<MergeMethod>,
+    /// Whether its work is sorted by version (ADR 0061). Unset: when its latest
+    /// tag is one.
+    #[serde(default)]
+    pub versions: Option<bool>,
 }
 
 /// How a pull request is merged into its base branch.
@@ -663,6 +674,7 @@ impl Config {
                 path,
                 base: None,
                 merge: None,
+                versions: None,
             };
             self.repos.insert(name.clone(), repo);
             self.added.insert(name);

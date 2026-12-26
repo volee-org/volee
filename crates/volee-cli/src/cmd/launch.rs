@@ -32,6 +32,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         here: std::env::current_dir().unwrap_or_default(),
         env,
         busy: launch::Busy::default(),
+        models: (config.claude.best, config.claude.light),
     })
 }
 
@@ -122,7 +123,7 @@ fn perform(asked: Asked) -> Result<()> {
             .collect::<Result<_, _>>()
             .map_err(anyhow::Error::msg)?
     };
-    let request = Request {
+    let mut request = Request {
         kind: asked.kind,
         name: asked.name,
         task: asked.task,
@@ -136,13 +137,19 @@ fn perform(asked: Asked) -> Result<()> {
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
     };
+    let chosen = launch::choose(&mut request, &setup);
     let adapters = adapters(&setup);
     let place = launch::Where::typed_in(
         volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name),
     );
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
-    say(&launch::launch(&plan, &setup, &adapters))
+    let mut done = launch::launch(&plan, &setup, &adapters);
+    if done.ok {
+        let chosen = chosen.map(|line| format!("model      {line}"));
+        done.report.lines.extend(chosen);
+    }
+    say(&done)
 }
 
 /// The lead `name`, started in `dir` for the guided start: in Claude Code's

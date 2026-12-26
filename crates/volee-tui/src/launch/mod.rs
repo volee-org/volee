@@ -32,7 +32,7 @@ pub(crate) use view::draw;
 /// The models the dialog offers; the first is the default of a worker.
 pub const MODELS: [&str; 4] = ["sonnet", "opus", "haiku", "default"];
 /// The efforts the dialog offers.
-pub const EFFORTS: [&str; 4] = ["medium", "low", "high", "default"];
+pub const EFFORTS: [&str; 5] = ["medium", "low", "high", "max", "default"];
 /// What the dialog offers for the workers of a lead: unless the person names
 /// one, the lead chooses for each launch.
 pub const LEAD_MODELS: [&str; 4] = [ITS_CHOICE, "sonnet", "opus", "haiku"];
@@ -135,6 +135,37 @@ pub struct Setup {
     pub env: Vars,
     /// What already runs, so that a name is never used twice.
     pub busy: Busy,
+    /// The best and the light model of the configuration, in this order.
+    pub models: (String, String),
+}
+
+/// Gives `request` the model and the effort its words deserve, where it names
+/// none (ADR 0061). Returns the line that says the choice; `None` when nothing
+/// was chosen: a lead is launched on what the person set in Claude Code.
+pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
+    use volee_core::choice::{Choice, choose};
+    let choice = match request.kind {
+        Kind::Lead => return None,
+        Kind::Mission => Choice::COORDINATES,
+        Kind::Worker => choose(&request.task),
+    };
+    if request.model.is_some() && request.effort.is_some() {
+        return None;
+    }
+    let (best, light) = &setup.models;
+    let line = match (&request.model, &request.effort) {
+        (Some(model), _) => choice.line(model, model),
+        (None, Some(effort)) => format!(
+            "{}, {effort} effort as asked: {}",
+            choice.model(best, light),
+            choice.reason
+        ),
+        (None, None) => choice.line(best, light),
+    };
+    let model = choice.model(best, light).to_owned();
+    request.model.get_or_insert(model);
+    request.effort.get_or_insert(choice.effort.to_owned());
+    Some(line)
 }
 
 /// What runs now and cannot be started a second time: the live agents and
