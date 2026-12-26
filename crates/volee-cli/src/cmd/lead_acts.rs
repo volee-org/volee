@@ -63,9 +63,9 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
         })
         .await?;
     let row = named(&list.rows, &worktree)?;
-    // The daemon judges the rest, and looks at programs too: this one may be
-    // older than this command.
-    if row.unread || row.kept_because.is_none() {
+    // The daemon judges who asks, then the programs. Only one older than this
+    // command, which read every row, may not look at programs.
+    if row.kept_because.is_none() {
         let path = row.path.clone();
         let why = tokio::task::spawn_blocking(move || {
             programs::why_occupied(&path, programs::read_machine)
