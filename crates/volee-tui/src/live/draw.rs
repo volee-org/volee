@@ -234,7 +234,7 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     let mut about = Vec::new();
     if let Some(agent) = agent {
         about.push(place_of(agent));
-        about.extend(agent.branch.clone());
+        about.extend(app.branch_of(agent).map(str::to_owned));
         if view.multiplexer.is_empty() {
             about.push(role(agent).to_owned());
         }

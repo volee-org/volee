@@ -18,7 +18,7 @@ use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, window, wrap};
-use crate::draw::{Frame, age, boxed, changes, fit, place_of, put, role};
+use crate::draw::{Frame, age, boxed, fit, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -116,7 +116,7 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
     match app.agent(&card.session_id) {
         Some(agent) => {
             let mut parts = vec![place_of(agent)];
-            parts.extend(agent.branch.clone());
+            parts.extend(app.branch_of(agent).map(str::to_owned));
             parts.push(role(agent).to_owned());
             parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
             (App::name(agent), parts.join(" · "))
@@ -1244,11 +1244,11 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
             Some(agent) => {
                 let what = match card {
                     Some(card) => card.summary.clone(),
-                    None if reading => changes(agent),
+                    None if reading => app.left_to_read(agent),
                     None => agent.waiting_for.clone().unwrap_or_default(),
                 };
                 (
-                    App::name(agent),
+                    app.title(agent),
                     what,
                     place_of(agent),
                     agent.since.map(|at| age(app.now - at)).unwrap_or_default(),

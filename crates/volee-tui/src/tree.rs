@@ -81,6 +81,9 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         .iter()
         .filter(|a| app.shown(a) && alone(app, a))
         .collect();
+    // Missions with nobody above them, or sessions on their own.
+    let mission = app.mission_shown(root).is_some();
+    own.retain(|a| app.mission_shown(a).is_some() == mission);
     own.sort_by_key(|a| (a.background, App::name(a), a.session_id.clone()));
     own
 }

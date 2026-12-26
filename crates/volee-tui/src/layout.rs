@@ -130,7 +130,7 @@ pub(crate) fn cards_width(app: &App) -> i32 {
 
 /// The width of the subtree under `agent`.
 fn span(app: &App, agent: &UiAgent, depth: usize) -> i32 {
-    let own = cards::size(agent).0;
+    let own = cards::size(app, agent).0;
     if depth > 6 {
         return own;
     }
@@ -150,7 +150,7 @@ fn hang<'a>(
     via: Vec<Point>,
     into: &mut Vec<Node<'a>>,
 ) {
-    let (width, height) = cards::size(agent);
+    let (width, height) = cards::size(app, agent);
     let total = span(app, agent, depth);
     let node = Node {
         agent,
@@ -174,7 +174,7 @@ fn hang<'a>(
     let top = end + LINK;
     for child in children {
         let own = span(app, child, depth + 1);
-        let card = cards::size(child).0;
+        let card = cards::size(app, child).0;
         let to = x + (own - card) / 2 + card / 2;
         let via = vec![(from, end - 1), (from, top - 2), (to, top - 2), (to, top)];
         hang(app, child, (x, top), depth + 1, via, into);
@@ -187,7 +187,7 @@ fn rows_of<'a>(app: &'a App, agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>
     let mut nodes = Vec::new();
     let (mut x, mut y, mut tallest) = (0, 0, 0);
     for &agent in agents {
-        let (w, h) = cards::size(agent);
+        let (w, h) = cards::size(app, agent);
         if x > 0 && x + w > width {
             x = 0;
             y += tallest + 1;
@@ -223,19 +223,19 @@ const APART: i32 = 3;
 
 /// The columns a line takes: its mark, its name, and its state for one that
 /// leads, whose mark says what it is.
-fn line_width(agent: &UiAgent) -> i32 {
-    let state = if leads(agent) { 3 } else { 0 };
+fn line_width(app: &App, agent: &UiAgent) -> i32 {
+    let state = if app.leads(agent) { 3 } else { 0 };
     let running = zoom::running(agent);
     let runs = if running > 0 {
         2 + running.to_string().len()
     } else {
         0
     };
-    let wide = 2 + App::name(agent).width() + state + runs;
+    let wide = 2 + app.title(agent).width() + state + runs;
     i32::try_from(wide).unwrap_or(WIDEST).min(WIDEST)
 }
 
-pub(crate) fn leads(agent: &UiAgent) -> bool {
+fn leads(agent: &UiAgent) -> bool {
     matches!(agent.place, Place::Lead | Place::Mission)
 }
 
@@ -281,7 +281,7 @@ fn line(agent: &UiAgent, (x, y): Point, width: i32, via: Vec<Point>) -> Node<'_>
 pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
     let roots = tree::roots(app);
     let [root] = roots.as_slice() else {
-        return Plan::of(grid(&roots, width), width);
+        return Plan::of(grid(app, &roots, width), width);
     };
     let mut seen = vec![root.session_id.as_str()];
     let mut columns: Vec<Vec<Under>> = Vec::new();
@@ -300,10 +300,10 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         // Nothing beside it: the agents hang under its own name.
         let mut column = Vec::new();
         stack(app, root, 0, None, &mut Vec::new(), &mut column);
-        let wide = wide(&column, width - 1);
+        let wide = wide(app, &column, width - 1);
         let mut nodes = Vec::new();
         let left = 1 + (width - 1 - wide) / 2;
-        settle(&column, (left, 0), wide, &[], (0, 0), &mut nodes);
+        settle(app, &column, (left, 0), wide, &[], (0, 0), &mut nodes);
         return Plan::of(nodes, width);
     }
     if let [(_, depth, _)] = loose.as_mut_slice() {
@@ -313,17 +313,20 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
     if !loose.is_empty() {
         columns.push(loose);
     }
-    let whole: Vec<i32> = columns.iter().map(|c| wide(c, width - 1)).collect();
+    let whole: Vec<i32> = columns.iter().map(|c| wide(app, c, width - 1)).collect();
     let total = whole.iter().sum::<i32>() + APART * (count(whole.len()) - 1);
     let one_row = total < width;
     // The trunk that goes down to the other rows runs at the left edge.
     let margin = if one_row { 1 } else { 3 };
-    let sizes: Vec<i32> = columns.iter().map(|c| wide(c, width - margin)).collect();
+    let sizes: Vec<i32> = columns
+        .iter()
+        .map(|c| wide(app, c, width - margin))
+        .collect();
     let bands = bands(&sizes, width - margin, APART);
     let shift = if one_row { (width - 1 - total) / 2 } else { 0 };
     let first = &bands[0];
     let first = sizes[first.clone()].iter().sum::<i32>() + APART * (count(first.len()) - 1);
-    let own = line_width(root).min(width - 1);
+    let own = line_width(app, root).min(width - 1);
     let head = (margin + shift + (first - own) / 2).max(1);
     let mut nodes = vec![line(root, (head, 0), own, Vec::new())];
     let from = nodes[0].centre();
@@ -338,6 +341,7 @@ pub(crate) fn lines(app: &App, width: i32) -> Plan<'_> {
         for (column, at) in range.enumerate() {
             let place = (band + 1, column);
             settle(
+                app,
                 &columns[at],
                 (x, bar + 1),
                 sizes[at],
@@ -358,10 +362,10 @@ fn count(n: usize) -> i32 {
 }
 
 /// The width of a column, within `room`.
-fn wide(column: &[Under], room: i32) -> i32 {
+fn wide(app: &App, column: &[Under], room: i32) -> i32 {
     let widest = column
         .iter()
-        .map(|(agent, depth, _)| depth * INDENT + line_width(agent));
+        .map(|(agent, depth, _)| depth * INDENT + line_width(app, agent));
     widest.max().unwrap_or(0).min(WIDEST).min(room)
 }
 
@@ -383,6 +387,7 @@ fn bands(sizes: &[i32], room: i32, gap: i32) -> Vec<std::ops::Range<usize>> {
 /// Puts the lines of one column from `(left, top)`, linked by `trunk` to what
 /// is above it.
 fn settle<'a>(
+    app: &App,
     column: &[Under<'a>],
     (left, top): Point,
     wide: i32,
@@ -398,7 +403,7 @@ fn settle<'a>(
         let mut node = line(
             agent,
             (x, y),
-            line_width(agent).min(wide - indent),
+            line_width(app, agent).min(wide - indent),
             Vec::new(),
         );
         node.via = match above {
@@ -432,14 +437,14 @@ fn straight(from: i32, to: i32) -> i32 {
 }
 
 /// Sessions on their own, on lines, in columns of one width.
-fn grid<'a>(agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>> {
-    let widest = agents.iter().map(|a| line_width(a)).max().unwrap_or(0);
+fn grid<'a>(app: &App, agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>> {
+    let widest = agents.iter().map(|a| line_width(app, a)).max().unwrap_or(0);
     let wide = widest.min(width - 1);
     let across = usize::try_from((width - 1 + APART) / (wide + APART).max(1)).unwrap_or(1);
     let across = across.max(1);
     let place = |(at, agent): (usize, &&'a UiAgent)| {
         let x = 1 + count(at % across) * (wide + APART);
-        let own = line_width(agent).min(wide);
+        let own = line_width(app, agent).min(wide);
         let mut node = line(agent, (x, count(at / across)), own, Vec::new());
         (node.band, node.column) = (at / across, at % across);
         node
@@ -479,7 +484,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         look
     };
     let own = if look == Look::Line {
-        line_width(on).min(width - 1)
+        line_width(app, on).min(width - 1)
     } else {
         width.min(widest)
     };
@@ -487,7 +492,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     let centre = left + own / 2;
     let above = tree::parent_of(app, on).filter(|_| on.place != Place::Mission);
     if let Some(above) = above {
-        let wide = line_width(above).min(width - 1);
+        let wide = line_width(app, above).min(width - 1);
         let x = (centre - wide / 2).max(1);
         nodes.push(line(above, (x, 0), wide, Vec::new()));
         top = 2;

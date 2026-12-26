@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ 1 to read     leads 1  ·  missions 3  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ lead                                    lead        ○ idle          38%  ┃
+┃   ├─ ◆ checkout-slow  ✓ 1  ● 1  ○ 1         mission     ● working       38%  ┃
+┃   │  ╰─ ◇ Explore: product reads                                   ● 1 min   ┃
+┃   ├─ ◆ volee 0.25.1  ✓ 1  ● 1  ○ 1          mission     ● working       38%  ┃
+┃ ▸ ╰─ ◆ login-times                          mission     ✓ to read       38%  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · login-times · result to read ─────────────────────────── 6 min ─╮
+│ ✓ How long does a login last?                                                │
+│ Thirty days, renewed at each visit.                                          │
+│ … (o opens the whole of it)                                                  │
+│ shop-web · one agent                                                         │
+│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   login-times                ↵ view   o open   ␣ menu   ? help   q quit

@@ -510,7 +510,13 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         }
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }
-    let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
+    let leads = agents.iter().filter(|a| a.place == Place::Lead).count();
+    // One with several agents and no coordinator has no session of its own.
+    let shown = |a: &&UiAgent| a.alive || crate::missions::facts::is_node(a);
+    let listed = app.snapshot.agents.iter().filter(shown);
+    let missions = listed.filter(|a| app.is_mission(a)).count();
+    let worker = |a: &&&UiAgent| a.place == Place::Worker && app.mission_shown(a).is_none();
+    let workers = agents.iter().filter(worker).count();
     let subagents = agents
         .iter()
         .flat_map(|a| &a.drones)
@@ -525,9 +531,9 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
         .count();
     let parts: Vec<String> = [
-        ("leads", place(Place::Lead)),
-        ("missions", place(Place::Mission)),
-        ("workers", place(Place::Worker)),
+        ("leads", leads),
+        ("missions", missions),
+        ("workers", workers),
         ("launched", subagents),
         ("on their own", own),
         ("PR", pull_requests),
@@ -601,7 +607,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Waiting
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
-        Status::Finished => theme::GREEN.into(),
+        Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
     }
@@ -753,7 +759,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
-                let lead = matches!(agent.place, Place::Lead | Place::Mission);
+                let lead = app.leads(agent);
                 let mark = if lead { "◆" } else { glyph(app, status) };
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
@@ -780,7 +786,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     inside.x + 5 + indent,
                     y,
                     inside.width.saturating_sub(8 + indent),
-                    &App::name(agent),
+                    &app.title(agent),
                     name_style,
                 );
                 let (badge, badge_color) = if app.calls(agent) {
@@ -867,7 +873,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::TEXT)
             };
             let status = app.status(agent);
-            put(buffer, inside.x + 1, y, 13, &App::name(agent), style);
+            put(buffer, inside.x + 1, y, 13, &app.title(agent), style);
             put(
                 buffer,
                 inside.x + 15,
@@ -889,7 +895,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     .or_else(|| agent.waiting_for.clone())
                     .unwrap_or_default()
             } else {
-                changes(agent)
+                app.left_to_read(agent)
             };
             put(
                 buffer,
@@ -1006,6 +1012,10 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
     match agent.place {
         Place::Lead => "lead",
         Place::Mission => "mission",
+        // Launched by volee and nothing written yet (ADR 0061).
+        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.before_missions => {
+            "agent"
+        }
         Place::Worker => "worker",
         Place::Own => "on its own",
     }
@@ -1015,6 +1025,9 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
 /// mission has no record any more, and was still its coordinator.
 pub(crate) fn role_in(app: &App, agent: &UiAgent) -> &'static str {
     if agent.place == Place::Own && app.left_by(agent).is_some() {
+        return "mission";
+    }
+    if app.is_mission(agent) {
         return "mission";
     }
     role(agent)
@@ -1106,7 +1119,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {
-        app.selected_agent().map(App::name).unwrap_or_default()
+        app.selected_agent()
+            .map(|agent| app.title(agent))
+            .unwrap_or_default()
     };
     x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
     let mut keys: Vec<String> = Vec::new();

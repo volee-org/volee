@@ -148,6 +148,8 @@ pub enum Status {
     Waiting,
     /// It stopped and left commits to read.
     Finished,
+    /// It said what came of its action, and the person did not read it.
+    Result,
     /// Running a turn.
     Working,
     /// Idle itself, while this many agents under it wait.
@@ -171,12 +173,26 @@ impl Status {
         )
     }
 
+    /// The same, where there is room to say what is to read.
+    pub(crate) fn said(self) -> String {
+        match self {
+            Self::Result => "result to read".to_owned(),
+            _ => self.words(),
+        }
+    }
+
+    /// Whether it left something to read.
+    pub(crate) fn is_to_read(self) -> bool {
+        matches!(self, Self::Finished | Self::Result)
+    }
+
     pub(crate) fn words(self) -> String {
         match self {
             Self::Permission => "permission".to_owned(),
             Self::Question => "question".to_owned(),
             Self::Waiting => "waits for you".to_owned(),
             Self::Finished => "finished".to_owned(),
+            Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
@@ -190,7 +206,7 @@ impl Status {
     pub(crate) fn glyph(self) -> &'static str {
         match self {
             Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
-            Self::Finished | Self::Merged => "✓",
+            Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
@@ -206,11 +222,12 @@ impl Status {
             Self::Waiting => 2,
             Self::Failed => 3,
             Self::Finished => 4,
-            Self::Working => 5,
-            Self::Waits(_) => 6,
-            Self::Merged => 7,
-            Self::Idle => 8,
-            Self::Gone => 9,
+            Self::Result => 5,
+            Self::Working => 6,
+            Self::Waits(_) => 7,
+            Self::Merged => 8,
+            Self::Idle => 9,
+            Self::Gone => 10,
         }
     }
 }
@@ -502,7 +519,7 @@ impl App {
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
-        self.snapshot = snapshot;
+        self.snapshot = crate::missions::facts::with_nodes(snapshot);
         self.connection = Connection::Online;
         self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -609,6 +626,8 @@ impl App {
             // What it left is still to read, whether it runs or not.
             return if agent.finished {
                 Status::Finished
+            } else if self.has_result(agent) {
+                Status::Result
             } else {
                 Status::Gone
             };
@@ -623,6 +642,7 @@ impl App {
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             _ if agent.finished => Status::Finished,
+            _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
             _ if agent.changes.is_some_and(|c| c.merged && !c.dirty)
@@ -659,8 +679,14 @@ impl App {
     }
 
     pub(crate) fn status(&self, agent: &UiAgent) -> Status {
+        if crate::missions::facts::is_node(agent) {
+            return self.state_of_all(agent);
+        }
         let own = self.own_status(agent);
-        if matches!(own, Status::Idle | Status::Merged | Status::Finished) {
+        if matches!(
+            own,
+            Status::Idle | Status::Merged | Status::Finished | Status::Result
+        ) {
             let waiting = self
                 .under(&agent.session_id)
                 .iter()
@@ -680,9 +706,7 @@ impl App {
         let waiting = agents
             .iter()
             .filter(|a| (a.alive || a.preparation.is_some()) && self.status(a).waits_for_you());
-        let to_read = agents
-            .iter()
-            .filter(|a| self.own_status(a) == Status::Finished);
+        let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
         (waiting.count(), to_read.count())
     }
 
@@ -727,6 +751,7 @@ impl App {
                 agent.repo.clone(),
                 agent.branch.clone(),
                 agent.former_lead.clone(),
+                agent.mission.as_ref().map(|_| self.title(agent)),
             ]
             .into_iter()
             .flatten()
@@ -957,6 +982,9 @@ impl App {
         if self.left_under(agent).is_some() {
             return None;
         }
+        if self.mission_shown(agent).is_some() {
+            return Some(Section::Missions);
+        }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
@@ -994,7 +1022,7 @@ impl App {
             urgent
                 .iter()
                 .copied()
-                .filter(|a| self.own_status(a) == Status::Finished)
+                .filter(|a| self.own_status(a).is_to_read())
                 .collect(),
         )
     }

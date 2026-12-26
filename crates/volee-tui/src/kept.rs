@@ -1,8 +1,8 @@
-//! `view.json`, what volee remembers of how the person arranged the views from
-//! one start to the next: the detail of the Tree and what is folded in All. It
-//! is state, not configuration: losing it loses nothing that matters.
+//! `view.json`, what volee remembers of the views from one start to the
+//! next: the detail of the Tree, what is folded in All, and which results of
+//! missions the person read. It is state, not configuration: losing it loses nothing that matters.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
@@ -30,6 +30,9 @@ pub struct Kept {
     pub detail: Option<Detail>,
     /// The rows folded in All: sessions, and the heading of those on their own.
     pub folded: BTreeSet<String>,
+    /// For each mission, when what the person last read of it was done, in
+    /// milliseconds since the Unix epoch.
+    pub read: BTreeMap<String, i64>,
 }
 
 /// What the file says; nothing when it is missing or cannot be read.
@@ -54,6 +57,13 @@ pub fn load(path: &Path) -> Kept {
             .flatten()
             .filter_map(|id| id.as_str().map(str::to_owned))
             .collect(),
+        read: map
+            .get("read")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(mission, at)| Some((mission.clone(), at.as_i64()?)))
+            .collect(),
     }
 }
 
@@ -63,8 +73,9 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
         Detail::Overview => "overview",
         Detail::Cards => "cards",
     });
-    let mut text =
-        serde_json::to_string_pretty(&json!({ "detail": detail, "folded": kept.folded }))?;
+    let mut text = serde_json::to_string_pretty(&json!({
+        "detail": detail, "folded": kept.folded, "read": kept.read,
+    }))?;
     text.push('\n');
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -81,6 +92,14 @@ impl Kept {
         if self.folded.iter().filter(|id| !listed(id)).count() > ABSENT {
             self.folded.retain(|id| listed(id));
         }
+        // The newest reads are those of missions still open.
+        while self.read.len() > ABSENT {
+            let oldest = self.read.iter().min_by_key(|(_, at)| **at);
+            let Some(oldest) = oldest.map(|(mission, _)| mission.clone()) else {
+                break;
+            };
+            self.read.remove(&oldest);
+        }
     }
 }
 
@@ -96,6 +115,7 @@ mod tests {
         for detail in [None, Some(Detail::Overview), Some(Detail::Cards)] {
             let kept = Kept {
                 detail,
+                read: BTreeMap::from([("mission-a".to_owned(), 12)]),
                 folded: ["lead".to_owned(), "mission".to_owned()].into(),
             };
             save(&file, &kept).unwrap();

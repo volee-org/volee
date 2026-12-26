@@ -173,6 +173,8 @@ impl App {
     pub(crate) fn call_of(&self, agent: &UiAgent, status: Status) -> Option<Color> {
         if status.waits_for_you() {
             Some(self.pulse(theme::RED.into(), 1_000))
+        } else if status == Status::Result {
+            Some(theme::GREEN.into())
         } else if status == Status::Finished
             && self.animates()
             && !self.motion.read.contains(&agent.session_id)
@@ -277,6 +279,7 @@ impl App {
                 } else if status != was {
                     match status {
                         Status::Finished if !unread => say(session, parent, Said::Finished),
+                        Status::Result => say(session, parent, Said::Finished),
                         Status::Idle | Status::Merged if was == Status::Working => {
                             say(session, parent, Said::Rested);
                         }

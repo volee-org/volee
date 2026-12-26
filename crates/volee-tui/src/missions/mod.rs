@@ -2,3 +2,7 @@
 //! from the snapshot, in one place for every view.
 
 pub(crate) mod choice;
+pub(crate) mod facts;
+
+#[cfg(test)]
+mod tests;

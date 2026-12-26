@@ -136,7 +136,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 .under(&agent.session_id)
                 .into_iter()
                 .filter(|a| app.status(a).waits_for_you())
-                .map(App::name)
+                .map(|a| app.title(a))
                 .collect();
             lines.push((
                 format!("Under it, waiting for you: {}", waiting.join(", ")),
@@ -166,6 +166,18 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
             }
         }
+        Status::Result => {
+            let action = app.mission_of(agent).and_then(|c| app.result_to_read(c));
+            if let Some(action) = action {
+                lines.push((format!("✓ {}", action.goal), theme::GREEN.into()));
+                let said = action.result.as_deref().unwrap_or_default().lines();
+                let said = said.filter(|line| !line.trim().is_empty()).take(3);
+                lines.extend(said.map(|line| (line.to_owned(), theme::TEXT.into())));
+            }
+        }
+        Status::Idle | Status::Merged if crate::missions::facts::is_node(agent) => {
+            lines.push((app.summary(agent), theme::DIM.into()));
+        }
         Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
                 lines.push((changes(agent), theme::GREEN.into()));
@@ -181,9 +193,13 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
         }
     }
-    if let Some(objective) = &agent.objective {
+    let card = app.mission_shown(agent);
+    let objective = card.and_then(|card| card.objective.as_ref());
+    if let Some(objective) = objective.or(agent.objective.as_ref()) {
         let first = objective.lines().next().unwrap_or_default();
         lines.push((format!("Mission: {first}"), theme::DIM.into()));
+        let counts = app.counts_of(agent, 60);
+        lines.extend((!counts.is_empty()).then(|| (counts, theme::DIM.into())));
     }
     lines
 }
@@ -215,9 +231,10 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
 /// `shop-api · feat/orders · worker of checkout`.
 fn whose(app: &App, agent: &UiAgent) -> String {
     let mut parts = vec![place_of(agent)];
-    parts.extend(agent.branch.clone());
+    parts.extend(app.branch_of(agent).map(str::to_owned));
     parts.push(match (&agent.mission, agent.place) {
-        (Some(mission), Place::Worker) => format!("worker of {mission}"),
+        (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
+        (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
         _ => match (app.left_by(agent), &agent.former_lead) {
             (Some(mission), _) => format!("left by the mission {mission}"),
             (None, Some(lead)) => format!("left by the former lead {lead}"),
@@ -346,8 +363,8 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     let title = format!(
         "▸ {} · {} · {}",
         role_in(app, agent),
-        App::name(agent),
-        app.preparing(agent).unwrap_or_else(|| status.words())
+        app.title(agent),
+        app.preparing(agent).unwrap_or_else(|| status.said())
     );
     let frame = if status.waits_for_you() {
         Frame::Waiting
@@ -444,7 +461,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         boxed(buffer, area, "", Frame::Plain);
         return;
     };
-    let title = format!("{} · {}", role_in(app, agent), App::name(agent));
+    let title = format!("{} · {}", role_in(app, agent), app.title(agent));
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let status = app.status(agent);
     let age = since(app, agent);
@@ -452,7 +469,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ("repo", place_of(agent), theme::TEXT.into()),
         (
             "branch",
-            agent.branch.clone().unwrap_or_default(),
+            app.branch_of(agent).unwrap_or_default().to_owned(),
             theme::TEXT.into(),
         ),
         (
@@ -520,7 +537,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "changes",
-            super::changes_within(agent, inside.width.saturating_sub(10)),
+            app.changes_of(agent, inside.width.saturating_sub(10)),
             theme::TEXT.into(),
         ),
         (

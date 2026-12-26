@@ -225,6 +225,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
         .filter(|a| above(app, a).is_none())
         .partition(|a| {
             matches!(a.place, Place::Own | Place::Worker)
+                && app.mission_shown(a).is_none()
                 && !walk.agents.iter().any(|b| app.hangs(b, a))
         });
     // In a loop of the records nobody is on top: its lead is, or its most

@@ -500,6 +500,14 @@ impl App {
         if self.selected.as_deref() == Some(crate::rows::OWN) && !self.reading_work() {
             return no("This is a heading: select an agent.");
         }
+        if let Some(node) = self.selected_agent().filter(|_| !self.reading_work())
+            && crate::missions::facts::is_node(node)
+        {
+            return no(format!(
+                "{} has several agents: select one of them.",
+                self.title(node)
+            ));
+        }
         self.acted_on()
             .filter(|agent| self.reading_work() || self.shown(agent))
             .ok_or_else(|| "No agent is selected.".to_owned())

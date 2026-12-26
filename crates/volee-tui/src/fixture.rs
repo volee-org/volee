@@ -4,8 +4,9 @@
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::{
     Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
-    Place, Snapshot, UiAgent,
+    MissionCard, Place, Snapshot, UiAgent,
 };
+use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionCard, waits_for};
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
@@ -399,4 +400,218 @@ pub(crate) fn four_missions() -> Snapshot {
     );
     machine.agents.push(fix);
     machine
+}
+
+/// An action asked by the lead `lead`, `ago` minutes ago.
+fn asked(id: u32, goal: &str, ago: i64) -> Action {
+    Action {
+        id,
+        goal: goal.to_owned(),
+        by: Asker::agent("lead", "lead"),
+        at: minutes(ago),
+        ..Action::default()
+    }
+}
+
+fn doing(mut action: Action, agent: &str, ago: i64) -> Action {
+    action.state = Step::Doing;
+    action.agent = Some(format!("launch-{agent}"));
+    action.model = Some("opus".to_owned());
+    action.effort = Some("medium".to_owned());
+    action.started_by = Some(action.by.clone());
+    action.started_at = Some(minutes(ago));
+    action
+}
+
+fn done(action: Action, agent: &str, from: i64, to: i64, result: &str) -> Action {
+    let mut action = doing(action, agent, from);
+    action.state = Step::Done;
+    action.done_by = Some(Asker::agent(agent, agent));
+    action.done_at = Some(minutes(to));
+    action.result = Some(result.to_owned());
+    action
+}
+
+fn proposed(id: u32, goal: &str, by: &str) -> Action {
+    Action {
+        origin: Origin::Proposed,
+        by: Asker::agent(by, by),
+        ..asked(id, goal, 1)
+    }
+}
+
+/// What a mission without a coordinator does, and its branch in `repo`.
+fn mission(name: &str, goal: &str, repo: &str, shown: bool, actions: Vec<Action>) -> MissionCard {
+    MissionCard {
+        name: name.to_owned(),
+        objective: Some(goal.to_owned()),
+        actions,
+        trees: vec![TreeCard {
+            repo: format!("/work/{repo}").into(),
+            branch: format!("mission/{name}"),
+            folder: format!("/work/{repo}/.claude/worktrees/{name}").into(),
+            shown,
+        }],
+        launch: Some(format!("mission-{name}")),
+        parent: Some("lead".to_owned()),
+        no_session: true,
+        ..MissionCard::default()
+    }
+}
+
+/// An agent of such a mission.
+fn hand(name: &str, card: &MissionCard, repo: &str, state: AgentState, since: i64) -> UiAgent {
+    let branch = format!("mission/{}", card.name);
+    let mut agent = agent(
+        name,
+        Place::Worker,
+        Some("lead"),
+        repo,
+        &branch,
+        state,
+        since,
+    );
+    agent.mission = Some(card.name.clone());
+    agent.launch = Some(format!("launch-{name}"));
+    agent.cwd.clone_from(&card.trees[0].folder);
+    agent.wrote = card.trees[0].shown;
+    agent.kept = true;
+    agent.changes = Some(Changes::default());
+    agent
+}
+
+/// Missions and their actions (ADR 0061): one agent that did an action and is
+/// at the next, one that answered a question, a version, and one with several
+/// agents and no coordinator.
+#[allow(clippy::too_many_lines)] // One machine, mission by mission.
+pub(crate) fn missions() -> Snapshot {
+    use AgentState::{Idle, Working};
+    let slow = "checkout-slow";
+    let checkout = mission(
+        slow,
+        "Why is the checkout slow?",
+        "shop-api",
+        true,
+        vec![
+            done(
+                Action {
+                    by: Asker::person(),
+                    ..asked(1, "Find why the checkout is slow", 14)
+                },
+                slow,
+                14,
+                5,
+                "The cart reads each product alone: 41 queries for 40 lines.",
+            ),
+            doing(asked(2, "Read the products in one query", 5), slow, 4),
+            Action {
+                by: Asker::person(),
+                ..asked(3, "Add a test that counts the queries", 2)
+            },
+            proposed(4, "Do the same for the order page", slow),
+        ],
+    );
+    let mut fixer = hand(slow, &checkout, "shop-api", Working, 4);
+    fixer.changes = Some(changes(2, 36, 8, 1));
+    fixer.doing = Some("Edit: src/cart/query.rs".to_owned());
+    fixer.action = Some(2);
+    fixer.drones = vec![subagent("a1", "Explore", "product reads", 1, None)];
+
+    let login = "login-times";
+    let answered = mission(
+        login,
+        "How long does a login last?",
+        "shop-web",
+        false,
+        vec![
+            done(
+                asked(1, "How long does a login last?", 30),
+                login,
+                30,
+                6,
+                "Thirty days, renewed at each visit.\n\nThe cookie is set in `session.ts` with \
+                 `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen \
+                 cookie lives until it runs out.",
+            ),
+            proposed(2, "End the other sessions when the password changes", login),
+            proposed(3, "Say in the settings how long a login lasts", login),
+            proposed(4, "Rename maxAge in the three config files", login),
+        ],
+    );
+    let reader = hand(login, &answered, "shop-web", Idle, 6);
+
+    let next = "volee-0.25.1";
+    let mut version = mission(
+        next,
+        "Fixes after 0.25.0",
+        "volee",
+        true,
+        vec![
+            done(
+                asked(1, "A triple click copies the word", 300),
+                "click",
+                300,
+                200,
+                "The word under the pointer is copied, not the line.",
+            ),
+            doing(
+                asked(2, "The tree jumps when a mission closes", 247),
+                "jumps",
+                12,
+            ),
+            Action {
+                by: Asker::agent("druid", "druid-binds"),
+                ..asked(3, "Two birds on one branch", 221)
+            },
+            Action {
+                release: true,
+                ..asked(4, "Release 0.25.1", 300)
+            },
+        ],
+    );
+    let of = Version {
+        repo: "/work/volee".into(),
+        number: "0.25.1".to_owned(),
+        v: true,
+        tests: Some("passed".to_owned()),
+        tests_at: Some(minutes(6)),
+        changed_at: Some(minutes(9)),
+        tagged_at: None,
+    };
+    version.version = Some(VersionCard {
+        waits_for: waits_for(&version.actions, &of),
+        version: of,
+        frozen: false,
+    });
+    let mut jumps = hand("jumps", &version, "volee", Working, 12);
+    jumps.changes = Some(changes(4, 84, 12, 2));
+    jumps.action = Some(2);
+
+    let several = mission(
+        "search-cart",
+        "Search inside the cart",
+        "shop-api",
+        true,
+        vec![
+            doing(asked(1, "Index the cart lines", 20), "index", 20),
+            doing(asked(2, "Draw the search box", 20), "box", 18),
+        ],
+    );
+    let index = hand("index", &several, "shop-api", Working, 20);
+    let mut search = hand("box", &several, "shop-web", Idle, 3);
+    search.wrote = false;
+    Snapshot {
+        agents: vec![
+            agent("lead", Place::Lead, None, "shop", "main", Idle, 5),
+            fixer,
+            reader,
+            jumps,
+            index,
+            search,
+        ],
+        missions: vec![checkout, answered, version, several],
+        updated_at: Some(NOW),
+        looks_again: true,
+        ..Snapshot::default()
+    }
 }

@@ -8,9 +8,9 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, UiAgent};
 
 use super::cards::{Window, border, subagent_line, subagent_mark};
-use super::{Frame, aside, changes_within, color, glyph, place_of, put, since};
+use super::{Frame, aside, color, glyph, place_of, put, since};
 use crate::app::App;
-use crate::layout::{Look, Node, leads};
+use crate::layout::{Look, Node};
 use crate::theme::{self, bold, fg};
 
 /// How many things it launched still run.
@@ -27,7 +27,7 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     let state = (glyph(app, status), fg(state));
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let mut after = Vec::new();
-    let mark = if leads(agent) {
+    let mark = if app.leads(agent) {
         after.push((format!("  {}", state.0), state.1));
         ("◆", fg(theme::MAUVE))
     } else {
@@ -52,7 +52,7 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     };
     put(&mut own, 1, 0, 1, mark.0, mark.1);
     let room = width.saturating_sub(2 + kept);
-    let mut x = put(&mut own, 3, 0, room, &App::name(agent), name);
+    let mut x = put(&mut own, 3, 0, room, &app.title(agent), name);
     for (text, style) in after {
         x = put(&mut own, x, 0, (width + 1).saturating_sub(x), &text, style);
     }
@@ -94,7 +94,7 @@ fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
         .or_else(|| agent.doing.clone())
         .unwrap_or_else(|| place_of(agent));
     lines.push(Said::of(task, fg(theme::TEXT)));
-    let changes = changes_within(agent, 26);
+    let changes = app.changes_of(agent, 26);
     if !changes.is_empty() {
         lines.push(Said::of(changes, fg(theme::TEXT)));
     }
@@ -160,7 +160,7 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     } else {
         Frame::Plain
     };
-    let name = App::name(agent);
+    let name = app.title(agent);
     aside(&mut own, whole, &name, frame);
     if let Some(call) = app.call_of(agent, status) {
         border(&mut own, call);
