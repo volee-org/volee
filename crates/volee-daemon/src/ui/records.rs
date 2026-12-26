@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use volee_core::AgentState;
 use volee_proto::records::{LaunchRecord, Seat};
 use volee_proto::ui::{MissionCard, OnMission, Place, TakenOver, UiAgent};
-use volee_proto::work::{Action, Step, TreeCard, VersionCard, frozen, waits_for};
+use volee_proto::work::{Action, Step, TreeCard, VersionCard};
 
 impl super::LaunchStore {
     /// Closes an open launch.
@@ -110,11 +110,8 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
     card.parent.clone_from(&record.parent);
     card.no_session = record.no_session;
     card.actions.clone_from(&record.actions);
-    card.version = record.version.as_ref().map(|version| VersionCard {
-        frozen: frozen(&record.actions),
-        waits_for: waits_for(&record.actions, version),
-        version: version.clone(),
-    });
+    let version = record.version.clone();
+    card.version = version.map(|version| VersionCard::of(version, &record.actions));
     card.trees = record
         .trees
         .iter()

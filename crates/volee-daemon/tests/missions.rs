@@ -501,7 +501,38 @@ fn begin(id: u32) -> Change {
         model: None,
         effort: None,
         now: false,
+        untested: false,
     }
+}
+
+/// Starts a release whose tests are not known.
+fn untested(id: u32) -> Change {
+    let mut start = begin(id);
+    if let Change::Start { untested, .. } = &mut start {
+        *untested = true;
+    }
+    start
+}
+
+/// Commits a file on the branch of `mission`; its folder.
+async fn commit_in(world: &World, mission: &str) -> PathBuf {
+    let card = world.mission(mission, |m| !m.trees.is_empty()).await;
+    let folder = card.trees[0].folder.clone();
+    std::fs::write(folder.join("total.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "total"]);
+    folder
+}
+
+/// What an agent ran in `cwd` at `at`, as its transcript has it.
+fn ran_in(cwd: &Path, command: &str, at: &str) -> String {
+    let used = serde_json::json!({"type": "assistant", "timestamp": at, "cwd": cwd,
+        "message": {"content": [{"type": "tool_use", "id": at, "name": "Bash",
+        "input": {"command": command}}]}});
+    let answered = serde_json::json!({"type": "user", "timestamp": "2099-02-01T00:00:00Z",
+        "message": {"content": [{"type": "tool_result", "tool_use_id": at,
+        "content": "ok", "is_error": false}]}});
+    format!("{used}\n{answered}\n")
 }
 
 /// The action `id`, or an empty one.
@@ -774,7 +805,20 @@ async fn a_release_never_starts_by_itself() {
         assert!(!own.ok && own.message.contains("refused"), "{own:?}");
     }
     let _by = common::run_by(boss);
-    assert!(world.act(name, begin(2)).await.ok);
+    let nothing = world.act(name, untested(2)).await;
+    assert!(
+        !nothing.ok && nothing.message.contains("nothing on its branch"),
+        "{nothing:?}"
+    );
+    commit_in(&world, name).await;
+    // Whoever starts it reads first that nobody saw its tests.
+    let unread = world.act(name, begin(2)).await;
+    assert!(
+        !unread.ok && unread.message.contains("not known: no run seen"),
+        "{unread:?}"
+    );
+    assert!(unread.message.contains("--untested"), "{unread:?}");
+    assert!(world.act(name, untested(2)).await.ok);
     let line = world.heard("action 2 of your mission").await;
     let quoted = r#"said by the agent \"boss\":\n> Right"#;
     assert!(line.contains(quoted), "{line}");
@@ -934,26 +978,22 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     assert!(waits(&first).contains(&"nothing on its branch yet".to_owned()));
     std::fs::write(folder.join("total.rs"), "1\n").unwrap();
     assert!(world.done("Right", &[], Some((name, 1))).await.ok);
-    slowly(&|m| waits(m) == ["changes nobody committed", "no test run seen"]).await;
+    slowly(&|m| waits(m) == ["changes nobody committed"]).await;
+    let said = world.act(name, untested(2)).await;
+    assert!(
+        !said.ok && said.message.contains("nobody committed"),
+        "{said:?}"
+    );
     git(&folder, &["add", "."]);
     git(&folder, &["commit", "-qm", "total"]);
     let dir = world.projects.join("any");
     std::fs::create_dir_all(&dir).unwrap();
     // Tests that ran after the change, in the transcript of its agent.
-    let lines = [
-        serde_json::json!({"type": "assistant", "timestamp": "2099-01-01T00:00:00Z",
-            "cwd": folder, "message": {"content": [{"type": "tool_use",
-            "id": "t", "name": "Bash", "input": {"command": "cargo test"}}]}}),
-        serde_json::json!({"type": "user", "timestamp": "2099-01-01T00:09:00Z",
-            "message": {"content": [{"type": "tool_result", "tool_use_id": "t",
-            "content": "ok", "is_error": false}]}}),
-    ];
-    let text = format!("{}\n{}\n", lines[0], lines[1]);
+    let text = ran_in(&folder, "cargo test", "2099-01-01T00:00:00Z");
     std::fs::write(dir.join("a.jsonl"), text).unwrap();
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
-    let card = slowly(&|m| waits(m).is_empty()).await;
-    assert!(card.version.as_ref().unwrap().ready());
+    let card = slowly(&|m| m.version.as_ref().unwrap().ready()).await;
     assert!(card.trees[0].shown, "the branch has a change");
     let worker = world.snapshot(|_| true).await;
     let mut agents = worker.agents.iter();
@@ -966,12 +1006,16 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     git(&folder, &["add", "."]);
     git(&folder, &["commit", "-qm", "tax"]);
     world.origin();
-    let started = world.act(name, begin(2)).await;
+    assert!(!world.act(name, begin(2)).await.ok);
+    let started = world.act(name, untested(2)).await;
     assert!(started.ok, "{started:?}");
     world.tag("v1.2.1");
     git(&world.repo, &["push", "-q", "origin", "v1.2.1"]);
     let card = slowly(&|m| m.version.as_ref().unwrap().released()).await;
-    assert_eq!(waits(&card), ["no test run seen since the last change"]);
+    assert_eq!(
+        card.version.unwrap().tests_unknown.as_deref(),
+        Some("no run seen since the last change")
+    );
     assert_eq!(card.closed_on, None, "volee closes nothing by itself");
 }
 
@@ -1359,7 +1403,8 @@ async fn no_launch_starts_anything_in_a_closed_list() {
         let _by = common::run_by(agent);
         assert!(world.done("Right", &["Write the guide"], None).await.ok);
     }
-    assert!(world.act(name, begin(2)).await.ok);
+    commit_in(&world, name).await;
+    assert!(world.act(name, untested(2)).await.ok);
     assert!(!world.act(name, begin(3)).await.ok, "the list is closed");
     let said = world
         .seat(LaunchRecord {
@@ -2060,4 +2105,63 @@ fn found(dir: &Path, name: &str) -> PathBuf {
         }
     }
     panic!("no {name}")
+}
+
+/// A worker in its own worktree tests the very commit it delivers.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let name = "shop-1.2.1";
+    let first = world.fix("The total is wrong").await.launch.unwrap();
+    world
+        .follow(*first, "a", common::a_process())
+        .await
+        .unwrap();
+    let mission = commit_in(&world, name).await;
+    let joins = LaunchRecord {
+        mission: Some(name.to_owned()),
+        ..world.worker("b")
+    };
+    let own = world.seat(joins).await.unwrap().seat.unwrap().folder;
+    let own_folder = own.to_str().unwrap();
+    git(
+        &world.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "b",
+            own_folder,
+            "mission/shop-1.2.1",
+        ],
+    );
+    std::fs::write(own.join("tax.rs"), "1\n").unwrap();
+    git(&own, &["add", "."]);
+    git(&own, &["commit", "-qm", "tax"]);
+    world.list("b", &own, AgentState::Idle, common::a_process());
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("b.jsonl"),
+        ran_in(&own, "cargo test", "2099-01-01T00:00:00Z"),
+    )
+    .unwrap();
+    world.hook("b", "UserPromptSubmit").await;
+    world.hook("b", "Stop").await;
+    // Not while its commit is only there.
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    let tests = |m: &MissionCard| m.version.as_ref().unwrap().version.tests.clone();
+    assert_eq!(tests(&world.mission(name, |_| true).await), None);
+    git(&mission, &["merge", "-q", "--ff-only", "b"]);
+    for _ in 0..300 {
+        let card = world.mission(name, |_| true).await;
+        if tests(&card).as_deref() == Some("passed") {
+            assert_eq!(card.version.unwrap().tests_unknown, None);
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the same commit was tested");
 }

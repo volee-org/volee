@@ -915,17 +915,17 @@ fn command_of(
             let code = exit_code(text).filter(|code| *code != 0);
             match is_error || code.is_some() {
                 // Tests that were refused, or cut, did not fail.
-                true if told(false) && (tests.is_none() || code.is_some()) => Outcome::Failed,
+                true if tests.is_none() || told(false) && code.is_some_and(|c| c < 126) => {
+                    Outcome::Failed
+                }
                 false if told(true) => Outcome::Ok,
                 _ => Outcome::Unknown,
             }
         }
         None => Outcome::Unknown,
     };
-    let folder = tests.as_ref().and_then(|tests| match &tests.folder {
-        crate::test_run::Folder::At(to) => Some(cwd?.join(to)),
-        crate::test_run::Folder::Unknown => None,
-    });
+    let folder = tests.as_ref().and_then(|tests| tests.folder.as_ref());
+    let folder = folder.and_then(|to| Some(cwd?.join(to)));
     Command {
         is_test: tests.is_some(),
         outcome,

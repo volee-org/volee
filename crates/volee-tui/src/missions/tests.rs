@@ -266,6 +266,7 @@ fn the_end_of_an_action_offers_what_comes_next() {
             model: Some("haiku".to_owned()),
             effort: Some("low".to_owned()),
             now: false,
+            untested: false,
         }
     );
     // The same agent is named nothing.
@@ -458,6 +459,7 @@ fn what_was_said_of_a_mission_goes_with_the_selection() {
             model: None,
             effort: None,
             now: false,
+            untested: false,
         },
         by: None,
     };

@@ -584,9 +584,8 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
          repository means the same file in yours.\n\
          When you are done, or stuck, end your turn with a short last message: what you did, the \
          commits, the tests you ran and their result, and what is left. Run the last tests once \
-         everything is committed, alone in their command: volee reads their exit code, which a \
-         pipe or a command after them hides. volee reports that message \
-         to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
+         everything is committed, as a plain command without a pipe, so that volee sees their \
+         result. volee reports that message to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
          answer in a loop.\n\
          A question about the work goes to {above} by message (SendMessage), and also in your last \
          message; then end your turn. {tool}If you were launched by the person, ask them in your \

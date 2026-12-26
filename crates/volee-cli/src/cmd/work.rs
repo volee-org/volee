@@ -104,7 +104,13 @@ fn shown(card: &MissionCard) -> String {
             "released: the mission can be closed".to_owned()
         } else if version.frozen {
             "its release started".to_owned()
-        } else if version.ready() {
+        } else if let Some(why) = version
+            .tests_unknown
+            .as_ref()
+            .filter(|_| version.can_release())
+        {
+            format!("tests not known: {why}")
+        } else if version.can_release() {
             "ready".to_owned()
         } else {
             format!("waits for: {}", version.waits_for.join(", "))
@@ -248,8 +254,8 @@ mod tests {
                     number: "1.2.1".to_owned(),
                     ..Version::default()
                 },
-                frozen: false,
                 waits_for: vec!["1 in progress".to_owned()],
+                ..VersionCard::default()
             }),
             ..MissionCard::default()
         };

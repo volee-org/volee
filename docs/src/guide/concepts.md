@@ -85,10 +85,11 @@ instead.
   and what is found later goes in the version after. Drop it, and the list opens
   again.
 - **Ready** means that nothing asked waits, nothing is in progress, the work is
-  committed on the branch of the mission, and the last tests volee saw there
-  passed, started after the last change. When it saw none, or cannot tell how
-  they ended (`cargo test | tail` ends well whatever the tests do), it says so.
-  What agents proposed holds nothing back.
+  committed on the branch of the mission, and volee saw the tests pass there since
+  the last change. It believes a plain command only (`cargo test`, not
+  `cargo test | tail`, which ends well whatever the tests do). Otherwise it says
+  that the tests are not known, and you may still release, once you read that.
+  Tests that failed hold the release back; what agents proposed does not.
 - The number may change until the release (`volee mission version`), to one that
   is not released yet. The name of the mission and its branch stay. When its number
   goes out from somewhere else, volee says so and names the next free one.

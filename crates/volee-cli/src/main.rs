@@ -702,6 +702,9 @@ enum MissionCommand {
         mission: String,
         /// The number of the action.
         action: u32,
+        /// Release a version whose tests are not known to pass.
+        #[arg(long)]
+        untested: bool,
         #[command(flatten)]
         who: Who,
     },
@@ -885,10 +888,12 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
         MissionCommand::Start {
             mission,
             action: id,
+            untested,
             who,
         } => {
             let what = Change::Start {
                 id,
+                untested,
                 model: who.model,
                 effort: who.effort,
                 now: who.now,

@@ -398,6 +398,7 @@ impl App {
                         model: None,
                         effort: None,
                         now: false,
+                        untested: false,
                     },
                     by: None,
                 }))));

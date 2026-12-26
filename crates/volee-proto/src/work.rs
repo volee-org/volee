@@ -248,8 +248,8 @@ pub fn undone_line(action: &Action) -> String {
     format!("Action {}, asked by {by}, {what}: {goal}", action.id)
 }
 
-/// What a version still waits for before its release, one line each; empty when
-/// it is ready. What an agent proposed holds nothing back.
+/// What holds the release of a version back, one line each. What an agent
+/// proposed does not, nor tests whose result nobody knows ([`tests_unknown`]).
 #[must_use]
 pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
     let count = |state: Step| {
@@ -283,18 +283,25 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
         waits.push("nothing on its branch yet".to_owned());
         return waits;
     };
-    // A run whose time is not known is not known to be after the change.
-    let before = version.tests_at.is_none_or(|at| at <= changed);
-    match version.tests.as_deref() {
-        Some("passed") if before => {
-            waits.push("no test run seen since the last change".to_owned());
-        }
-        Some("passed") => {}
-        None => waits.push("no test run seen".to_owned()),
-        Some("failed") => waits.push("the last tests failed".to_owned()),
-        Some(_) => waits.push("the last tests ran, their outcome is not known".to_owned()),
+    if version.tests.as_deref() == Some("failed") && version.tests_at > Some(changed) {
+        waits.push("the last tests failed".to_owned());
     }
     waits
+}
+
+/// Why nobody knows whether the tests pass on what is there now; `None` when
+/// volee saw them pass, or fail, or when there is nothing to test yet.
+#[must_use]
+pub fn tests_unknown(version: &Version) -> Option<String> {
+    let changed = version.changed_at?;
+    let why = match version.tests.as_deref() {
+        None => "no run seen",
+        // Something that changes while they run is after them.
+        Some(_) if version.tests_at <= Some(changed) => "no run seen since the last change",
+        Some("passed" | "failed") => return None,
+        Some(_) => "they ran, volee did not see their result",
+    };
+    Some(why.to_owned())
 }
 
 /// The first line of `words` that says something, cut to a line of a screen.
@@ -392,17 +399,38 @@ pub struct VersionCard {
     /// Its release started: the list is closed.
     #[serde(default)]
     pub frozen: bool,
-    /// What it waits for before its release; empty when it is ready.
+    /// What holds its release back.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits_for: Vec<String>,
+    /// Why nobody knows whether its tests pass, when that is so: the release may
+    /// start, once whoever starts it read that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tests_unknown: Option<String>,
 }
 
 impl VersionCard {
-    /// Whether its release may start: nothing asked waits, nothing is in
-    /// progress, and the last tests volee saw passed since the last change.
+    /// The card of `version`, whose mission has `actions`.
+    #[must_use]
+    pub fn of(version: Version, actions: &[Action]) -> Self {
+        Self {
+            frozen: frozen(actions),
+            waits_for: waits_for(actions, &version),
+            tests_unknown: tests_unknown(&version),
+            version,
+        }
+    }
+
+    /// Whether nothing holds its release back. Its tests may not be known.
+    #[must_use]
+    pub fn can_release(&self) -> bool {
+        self.waits_for.is_empty() && !self.frozen
+    }
+
+    /// Whether nothing holds its release back, and volee saw its tests pass
+    /// since the last change.
     #[must_use]
     pub fn ready(&self) -> bool {
-        self.waits_for.is_empty() && !self.frozen
+        self.can_release() && self.tests_unknown.is_none()
     }
 
     /// Whether its tag is on `origin`: the mission can be closed.
@@ -533,6 +561,9 @@ pub enum Change {
         /// It cannot wait for the agent at work.
         #[serde(default)]
         now: bool,
+        /// For a release: whoever starts it read that its tests are not known.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        untested: bool,
     },
     /// Takes one that is not done out of the list. The release goes back to
     /// waiting, and the list opens again.
@@ -612,6 +643,24 @@ mod tests {
         }
     }
 
+    /// What holds a version back, why its tests are not known, and whether it is
+    /// ready.
+    fn told(actions: &[Action], version: Version) -> (Vec<String>, Option<String>, bool) {
+        let card = VersionCard::of(version, actions);
+        assert_eq!(card.can_release(), card.waits_for.is_empty());
+        let ready = card.ready();
+        (card.waits_for, card.tests_unknown, ready)
+    }
+
+    fn tested(tests: Option<&str>, tests_at: i64) -> Version {
+        Version {
+            tests: tests.map(str::to_owned),
+            tests_at: tests.map(|_| tests_at),
+            changed_at: Some(10),
+            ..Version::default()
+        }
+    }
+
     #[test]
     fn a_version_is_ready_once_nothing_asked_waits_and_the_tests_passed() {
         let mut actions = vec![
@@ -622,62 +671,63 @@ mod tests {
                 ..action(3, Origin::Proposed, Step::Next)
             },
         ];
-        let tests = |tests: Option<&str>| Version {
-            tests: tests.map(str::to_owned),
-            tests_at: tests.map(|_| 20),
-            changed_at: Some(10),
-            ..Version::default()
-        };
+        let passed = || tested(Some("passed"), 20);
+        assert_eq!(told(&actions, passed()), (vec![], None, true));
+        let failed = vec!["the last tests failed".to_owned()];
         assert_eq!(
-            waits_for(&actions, &tests(Some("passed"))),
-            Vec::<String>::new()
-        );
-        assert_eq!(waits_for(&actions, &tests(None)), ["no test run seen"]);
-        assert_eq!(
-            waits_for(&actions, &tests(Some("failed"))),
-            ["the last tests failed"]
+            told(&actions, tested(Some("failed"), 20)),
+            (failed, None, false)
         );
         actions[1].state = Step::Doing;
         actions.push(action(4, Origin::Asked, Step::Next));
         assert_eq!(
-            waits_for(&actions, &tests(Some("passed"))),
+            told(&actions, passed()).0,
             ["1 in progress", "1 asked and not started"]
         );
     }
 
     #[test]
-    fn tests_that_ran_before_the_last_change_prove_nothing_of_it() {
-        let at = |tests_at, changed_at| Version {
-            tests: Some("passed".to_owned()),
-            tests_at,
-            changed_at,
-            ..Version::default()
-        };
-        let stale = ["no test run seen since the last change"];
-        assert_eq!(waits_for(&[], &at(Some(20), Some(21))), stale);
-        assert_eq!(waits_for(&[], &at(None, Some(21))), stale);
-        assert_eq!(
-            waits_for(&[], &at(Some(22), Some(21))),
-            Vec::<String>::new()
-        );
-        // Something that changes while they run is after them.
-        assert_eq!(waits_for(&[], &at(Some(21), Some(21))), stale);
+    fn tests_nobody_knows_hold_no_release_back_and_are_never_ready() {
+        for (version, why) in [
+            (tested(None, 0), "no run seen"),
+            (
+                tested(Some("unknown"), 20),
+                "they ran, volee did not see their result",
+            ),
+            (
+                tested(Some("passed"), 9),
+                "no run seen since the last change",
+            ),
+            // What failed may be right by now.
+            (
+                tested(Some("failed"), 9),
+                "no run seen since the last change",
+            ),
+            // Something that changes while they run is after them.
+            (
+                tested(Some("passed"), 10),
+                "no run seen since the last change",
+            ),
+        ] {
+            assert_eq!(told(&[], version), (vec![], Some(why.to_owned()), false));
+        }
     }
 
     #[test]
     fn a_version_needs_something_committed_on_its_branch() {
-        let passed = Version {
-            tests: Some("passed".to_owned()),
-            tests_at: Some(5),
-            ..Version::default()
+        let nothing = Version {
+            changed_at: None,
+            ..tested(Some("passed"), 5)
         };
-        assert_eq!(waits_for(&[], &passed), ["nothing on its branch yet"]);
+        assert_eq!(
+            told(&[], nothing),
+            (vec!["nothing on its branch yet".to_owned()], None, false)
+        );
         let loose = Version {
-            changed_at: Some(4),
             loose: true,
-            ..passed
+            ..tested(Some("passed"), 20)
         };
-        assert_eq!(waits_for(&[], &loose), ["changes nobody committed"]);
+        assert_eq!(told(&[], loose).0, ["changes nobody committed"]);
     }
 
     #[test]

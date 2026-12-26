@@ -197,7 +197,7 @@ somebody works there.
 
 ```sh
 volee mission ask <name> "<what>" [--model M] [--effort E] [--now]
-volee mission start <name> <number> [--model M] [--effort E] [--now]
+volee mission start <name> <number> [--model M] [--effort E] [--now] [--untested]
 volee mission drop <name> <number>
 volee mission move <name> <number> [--before <number>]
 volee mission version <name> <x.y.z>
@@ -207,6 +207,8 @@ ask for one more action, start one that waits, take one out, order them, and
 change the number of the version. `--now` does not wait for the agent at work: a
 new one starts beside it. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
+A release whose tests are not known to pass is refused with why, and starts with
+`--untested`.
 
 ```sh
 volee done "<result>" [--action <mission>/<number>] [--next "<goal>"]...

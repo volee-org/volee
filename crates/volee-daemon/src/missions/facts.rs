@@ -38,15 +38,15 @@ enum Fact {
     Version(Version),
 }
 
-/// The last test run of a session in one folder, once its turn ended.
+/// The test runs of a session, once its turn ended.
 #[derive(Default)]
 struct Read {
     ended: Option<crate::digest::Ended>,
-    tests: Option<Tested>,
+    runs: Vec<transcript::Command>,
 }
 
 /// How tests ended, and when they started.
-type Tested = (&'static str, i64);
+type Tested<'a> = (&'a str, i64);
 
 /// What the watch reads with, and what it read.
 pub(crate) struct Looker {
@@ -169,16 +169,15 @@ impl Looker {
     ) -> Result<Version, GitError> {
         let mut seen = version.clone();
         if used {
-            seen.changed_at = changed_at(&self.git, tree)?;
-            seen.loose = !self.git.uncommitted(&tree.folder)?.is_empty();
+            look_at(&self.git, tree, &mut seen)?;
         }
-        let runs = team
-            .iter()
-            .filter_map(|(launch, digest)| self.tests(launch, digest, &tree.folder));
-        // An agent that is not there any more does not take its run away.
-        if let Some((outcome, at)) = runs.max_by_key(|(_, at)| *at)
-            && version.tests_at.is_none_or(|known| at >= known)
-        {
+        // What was known stays, when the agent that ran it is not there any more.
+        let known = version.tests.as_deref().zip(version.tests_at);
+        let mut runs: Vec<Tested> = known.into_iter().collect();
+        for (launch, digest) in team {
+            runs.extend(self.tests(launch, digest, tree, seen.changed_at)?);
+        }
+        if let Some((outcome, at)) = last_of(runs) {
             (seen.tests, seen.tests_at) = (Some(outcome.to_owned()), Some(at));
         }
         Ok(seen)
@@ -218,45 +217,117 @@ impl Looker {
         Ok(())
     }
 
-    /// The last test run of an agent on what `tree` holds. Its transcript is
-    /// read again only when a turn ended since.
-    fn tests(&mut self, launch: &LaunchRecord, digest: &Digest, tree: &Path) -> Option<Tested> {
-        let session = launch.session_id.as_deref()?;
-        let known = self.read.entry(session.to_owned()).or_default();
-        if known.ended == digest.ended {
-            return known.tests;
-        }
+    /// The test runs of an agent on what `tree` holds. Its transcript is read
+    /// again only when a turn ended since.
+    fn tests(
+        &mut self,
+        launch: &LaunchRecord,
+        digest: &Digest,
+        tree: &MissionTree,
+        changed_at: Option<i64>,
+    ) -> Result<Vec<Tested<'static>>, GitError> {
         let folder = launch.seat.as_ref().map_or(&launch.cwd, |s| &s.folder);
-        let file = transcript::locate(self.projects.as_deref()?, folder, session)?;
-        let read = transcript::read(&file, Some(0)).ok()?;
-        known.ended.clone_from(&digest.ended);
-        known.tests = last_run(&read.commands, tree);
-        known.tests
+        let Some(session) = launch.session_id.as_deref() else {
+            return Ok(Vec::new());
+        };
+        let known = self.read.entry(session.to_owned()).or_default();
+        if known.ended != digest.ended
+            && let Some(projects) = self.projects.as_deref()
+            && let Some(file) = transcript::locate(projects, folder, session)
+            && let Ok(read) = transcript::read(&file, Some(0))
+        {
+            known.ended.clone_from(&digest.ended);
+            known.runs = read.commands;
+            known.runs.retain(|run| run.is_test);
+        }
+        // Its own worktree counts too while it holds the very commit of the
+        // mission: what ran there since its last change ran on that.
+        let own = launch.seat.as_ref().filter(|seat| seat.own);
+        let same = match own {
+            Some(seat) if !known.runs.is_empty() => same_commit(&self.git, &seat.folder, tree)?,
+            _ => None,
+        };
+        Ok(runs_on(
+            &known.runs,
+            &tree.folder,
+            same.map(|since| (folder.as_path(), since)),
+            changed_at,
+        ))
     }
 }
 
-/// The last run on what is in the folder `tree`. One in another folder says
-/// nothing of it; one volee cannot place may be about it, and is not known.
-fn last_run(commands: &[transcript::Command], tree: &Path) -> Option<Tested> {
+/// When the files of `folder` last changed, when it holds the commit of the
+/// branch of `tree` and nothing else.
+fn same_commit(git: &GitCli, folder: &Path, tree: &MissionTree) -> Result<Option<i64>, GitError> {
+    if !folder.is_dir()
+        || git.head(folder)? != git.head(&tree.folder)?
+        || !git.uncommitted(folder)?.is_empty()
+    {
+        return Ok(None);
+    }
+    changed_at(git, folder, &tree.start)
+}
+
+/// The runs on what is in the folder `tree`. One that `same` holds, with when it
+/// last changed, is on the commit that came to `tree` at `changed_at`; another
+/// folder says nothing of it; and a run volee cannot place may be about it.
+fn runs_on(
+    runs: &[transcript::Command],
+    tree: &Path,
+    same: Option<(&Path, i64)>,
+    changed_at: Option<i64>,
+) -> Vec<Tested<'static>> {
     let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
     let tree = real(tree);
-    commands
-        .iter()
-        .rev()
-        .filter(|run| run.is_test)
-        .find_map(|run| {
-            let there = run
-                .folder
-                .as_deref()
-                .map(|folder| real(folder).starts_with(&tree));
-            let outcome = match (there, run.outcome) {
-                (Some(false), _) => return None,
-                (Some(true), Outcome::Ok) => "passed",
-                (Some(true), Outcome::Failed) => "failed",
-                (None, _) | (_, Outcome::Unknown) => "unknown",
-            };
-            Some((outcome, run.started_at?))
+    let same = same.map(|(folder, since)| (real(folder), since));
+    let on = |run: &transcript::Command| {
+        let at = run.started_at?;
+        let outcome = match run.outcome {
+            Outcome::Ok => "passed",
+            Outcome::Failed => "failed",
+            Outcome::Unknown => "unknown",
+        };
+        let Some(folder) = run.folder.as_deref().map(real) else {
+            return Some(("unknown", at));
+        };
+        if folder.starts_with(&tree) {
+            return Some((outcome, at));
+        }
+        let (same, since) = same.as_ref()?;
+        let there = folder.starts_with(same) && at > *since;
+        there.then(|| {
+            (
+                outcome,
+                changed_at.map_or(at, |changed| at.max(changed + 1)),
+            )
         })
+    };
+    runs.iter().filter_map(on).collect()
+}
+
+/// What the last of `runs` says. One whose result is not known takes a pass
+/// away, never a failure.
+fn last_of(mut runs: Vec<Tested<'_>>) -> Option<Tested<'_>> {
+    runs.sort_by_key(|(_, at)| *at);
+    runs.into_iter().reduce(|before, next| {
+        if (before.0, next.0) == ("failed", "unknown") {
+            before
+        } else {
+            next
+        }
+    })
+}
+
+/// Notes when the branch last changed, and whether something there is not
+/// committed.
+pub(super) fn look_at(
+    git: &GitCli,
+    tree: &MissionTree,
+    version: &mut Version,
+) -> Result<(), GitError> {
+    version.changed_at = changed_at(git, &tree.folder, &tree.start)?;
+    version.loose = !git.uncommitted(&tree.folder)?.is_empty();
+    Ok(())
 }
 
 /// Whether the branch of `tree` has a commit or a change.
@@ -290,17 +361,17 @@ fn wrote(
 
 /// When a file of the branch last changed on the disk: a commit changes none, a
 /// delivery does. One that was removed counts as its folder.
-fn changed_at(git: &GitCli, tree: &MissionTree) -> Result<Option<i64>, GitError> {
+fn changed_at(git: &GitCli, folder: &Path, start: &str) -> Result<Option<i64>, GitError> {
     let written = |file: &str| {
-        let path = tree.folder.join(file);
+        let path = folder.join(file);
         let there = path
             .ancestors()
-            .take_while(|p| p.starts_with(&tree.folder))
+            .take_while(|p| p.starts_with(folder))
             .find_map(|p| Path::symlink_metadata(p).ok())?;
         let since = there.modified().ok()?.duration_since(std::time::UNIX_EPOCH);
         i64::try_from(since.ok()?.as_millis()).ok()
     };
-    let files = git.changed_since(&tree.folder, &tree.start)?;
+    let files = git.changed_since(folder, start)?;
     Ok(files.iter().filter_map(|file| written(file)).max())
 }
 
@@ -411,7 +482,8 @@ mod tests {
     #[test]
     fn only_tests_on_what_the_mission_holds_say_something_of_it() {
         let (tree, own) = (Path::new("/w/shop-1.2.1"), Path::new("/w/api"));
-        let last = |commands: &[(&str, &Path, &str)]| last_run(&ran(commands), tree);
+        let last =
+            |commands: &[(&str, &Path, &str)]| last_of(runs_on(&ran(commands), tree, None, None));
         let failed = "Exit code 101\nfailed";
         assert_eq!(last(&[("cargo test", tree, "ok")]), Some(("passed", 0)));
         assert_eq!(
@@ -424,33 +496,38 @@ mod tests {
             last(&[("cargo test", tree, failed), (commit, tree, "ok")]),
             Some(("failed", 0))
         );
-        // The exit code is the one of `tail`.
-        let piped = "test result: FAILED. 3 passed; 1 failed";
+        // The exit code is the one of `tail`: no pass any more, and still a
+        // failure.
+        let piped = ("cargo test | tail -5", tree, "test result: FAILED");
         assert_eq!(
-            last(&[
-                ("cargo test", tree, "ok"),
-                ("cargo test | tail -5", tree, piped)
-            ]),
+            last(&[("cargo test", tree, "ok"), piped]),
             Some(("unknown", 1000))
         );
+        assert_eq!(
+            last(&[("cargo test", tree, failed), piped]),
+            Some(("failed", 0))
+        );
+        // Cut, or not found: they did not fail.
+        for code in ["Exit code 127\nnot found", "Exit code 143\n"] {
+            assert_eq!(last(&[("cargo test", tree, code)]), Some(("unknown", 0)));
+        }
         // In the worktree of an agent, on what it did not deliver.
         assert_eq!(last(&[("cargo test", own, "ok")]), None);
         assert_eq!(
             last(&[("cargo test", tree, failed), ("cargo test", own, "ok")]),
             Some(("failed", 0))
         );
+        // On the commit of the mission: they are tests of what came to it.
+        let ran = ran(&[("cargo test", own, failed), ("cargo test", own, "ok")]);
+        let on = |since| last_of(runs_on(&ran, tree, Some((own, since)), Some(5000)));
+        assert_eq!(on(-1), Some(("passed", 5001)));
+        assert_eq!(on(1000), None);
         assert_eq!(
             last(&[("cd $D && cargo test", tree, "ok")]),
             Some(("unknown", 0))
         );
-        assert_eq!(
-            last(&[(
-                "cargo test",
-                tree,
-                "Command running in background with ID: b1"
-            )]),
-            Some(("unknown", 0))
-        );
+        let aside = "Command running in background with ID: b1";
+        assert_eq!(last(&[("cargo test", tree, aside)]), Some(("unknown", 0)));
     }
 
     #[test]
@@ -494,7 +571,7 @@ mod tests {
             ..Seat::default()
         };
         assert!(!has_something(&git, &tree).unwrap());
-        assert_eq!(changed_at(&git, &tree).unwrap(), None);
+        assert_eq!(changed_at(&git, &tree.folder, &tree.start).unwrap(), None);
         // One that only looks is no worker, whatever the others deliver.
         assert!(!wrote(&git, &seat(&tree.folder, false), false, false, true).unwrap());
         assert!(!wrote(&git, &seat(&own, true), true, false, false).unwrap());
@@ -505,11 +582,16 @@ mod tests {
         std::fs::write(tree.folder.join("c"), "c").unwrap();
         assert!(has_something(&git, &tree).unwrap());
         // A commit is no change: tests that passed right before it still count.
-        let at = changed_at(&git, &tree).unwrap().unwrap();
+        let at = changed_at(&git, &tree.folder, &tree.start)
+            .unwrap()
+            .unwrap();
         std::thread::sleep(Duration::from_millis(20));
         run(&tree.folder, &["add", "c"]);
         run(&tree.folder, &["commit", "-qm", "c"]);
-        assert_eq!(changed_at(&git, &tree).unwrap(), Some(at));
+        assert_eq!(
+            changed_at(&git, &tree.folder, &tree.start).unwrap(),
+            Some(at)
+        );
         assert!(has_something(&git, &tree).unwrap());
     }
 }

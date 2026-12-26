@@ -9,6 +9,7 @@ use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
 use volee_proto::work::{
     ActParams, Action, Answer, Change, FixParams, Origin, Step, Version, frozen, name_from,
+    tests_unknown, waits_for,
 };
 
 use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
@@ -142,6 +143,30 @@ pub(super) fn not_free(
         mission.mission.as_deref().unwrap_or_default(),
         next.as_deref().unwrap_or("<x.y.z>")
     ))
+}
+
+/// Why the release cannot start on what is in the mission now. Tests whose result
+/// is not known only have to be `untested` for who starts it: they read it.
+pub(super) fn may_go_out(mission: &LaunchRecord, id: u32, untested: bool) -> Result<(), String> {
+    let Some(mut version) = mission.version.clone() else {
+        return Ok(());
+    };
+    let mut trees = mission.trees.iter().flatten();
+    if let Some(tree) = trees.find(|t| t.repo == version.repo && t.made_at > 0) {
+        super::facts::look_at(&GitCli::new(), tree, &mut version).map_err(|e| e.to_string())?;
+    }
+    let waits = waits_for(&mission.actions, &version);
+    if !waits.is_empty() {
+        return Err(format!("the release waits: {}", waits.join(", ")));
+    }
+    match tests_unknown(&version).filter(|_| !untested) {
+        Some(why) => Err(format!(
+            "the tests of this version are not known: {why}. To release it anyway, once the \
+             person read that: volee mission start {} {id} --untested",
+            mission.mission.as_deref().unwrap_or_default()
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Changes the number a mission shows. Its name and its branch stay.

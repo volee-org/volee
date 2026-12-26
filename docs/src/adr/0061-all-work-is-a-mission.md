@@ -74,13 +74,17 @@ unless `repos.<name>.versions = false`.
   list, and a later `volee fix` opens the next version. Dropping it puts it back to
   wait and opens the list again. Its task holds what was done, as the base of the
   changelog.
-- **Ready** means that nothing asked waits, nothing is in progress, the branch of the
-  mission has something and everything there is committed, and the last tests volee saw
-  passed on it. A run counts when its command names a program that runs tests, when it
-  started after the last change, and in the worktree of the mission. Its result is the
-  exit code: behind a pipe, before another command or in the background, that is not
-  the one of the tests. No run seen, none since the last change, or a result volee
-  cannot tell is said so, and is never a pass. What was proposed holds nothing back.
+- **Nothing holds the release back** when nothing asked waits, nothing is in progress,
+  the branch of the mission has something, everything there is committed, and the last
+  tests did not fail. What was proposed holds nothing back.
+- **Ready** means that and more: volee saw the tests pass on what is there. It believes
+  a plain command only: a folder or variables, then a launcher it knows with options it
+  knows, alone or with others joined by `&&`. A pipe, a `;`, another option: the result
+  is not known, which is said and is never a pass. The run started after the last
+  change, in the worktree of the mission, or in another one that holds the very same
+  commit and nothing else.
+- When the tests are not known, the release may still start, once whoever starts it
+  read that (`--untested`, or the confirmation of the window).
 - **A number has one mission.** One that has a tag, here or on `origin`, is refused
   as a new number and at the start of the release. So a tag that comes after that
   start is the release of this mission: once it is on `origin`, volee says that the

@@ -4,8 +4,7 @@
 use volee_core::state::AgentState;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{
-    ActParams, Action, Answer, Asker, Change, Origin, Step, TreeCard, Version, VersionCard, frozen,
-    waits_for,
+    ActParams, Action, Answer, Asker, Change, Origin, Step, TreeCard, Version, VersionCard,
 };
 
 use super::scene::path;
@@ -191,11 +190,7 @@ pub(super) fn missions(now: i64) -> Vec<(MissionCard, UiAgent)> {
         tagged_at: None,
         instead: None,
     };
-    web.version = Some(VersionCard {
-        waits_for: waits_for(&web.actions, &version),
-        version,
-        frozen: false,
-    });
+    web.version = Some(VersionCard::of(version, &web.actions));
     vec![(docs, writer), (cart, reader), (web, fixer)]
 }
 
@@ -271,8 +266,7 @@ pub(super) fn change(snapshot: &mut Snapshot, now: i64, asked: &ActParams) -> An
         }
     };
     if let Some(version) = &mut card.version {
-        version.waits_for = waits_for(&card.actions, &version.version);
-        version.frozen = frozen(&card.actions);
+        *version = VersionCard::of(version.version.clone(), &card.actions);
     }
     Answer {
         ok: true,

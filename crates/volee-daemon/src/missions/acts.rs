@@ -369,14 +369,18 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
         ) => ask(here, mission, &words, (model, effort), now),
         (
             Change::Start {
-                model, effort, now, ..
+                model,
+                effort,
+                now,
+                untested,
+                ..
             },
             Some(action),
         ) => {
             if action.release && action.state == Step::Next {
                 super::version::not_free(here, mission, out)?;
             }
-            start(here, mission, action, (model, effort), now)
+            start(here, mission, action, (model, effort), now, untested)
         }
         (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
@@ -449,6 +453,7 @@ fn start(
     action: &Action,
     named: (Option<String>, Option<String>),
     now: bool,
+    untested: bool,
 ) -> Result<Did, String> {
     let id = action.id;
     match action.state {
@@ -477,6 +482,7 @@ fn start(
                 left.join("; ")
             ));
         }
+        super::version::may_go_out(mission, id, untested)?;
     } else if frozen(&mission.actions) {
         return Err(CLOSED_LIST.to_owned());
     }

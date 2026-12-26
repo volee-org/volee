@@ -6,7 +6,7 @@ use volee_proto::ui::{
     Changes, DecisionCard, DecisionKind, DescribedBy, Description, Drone, DroneEnd, DroneSource,
     MissionCard, Place, Snapshot, UiAgent,
 };
-use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionCard, waits_for};
+use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionCard};
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
@@ -581,11 +581,7 @@ pub(crate) fn missions() -> Snapshot {
         tagged_at: None,
         instead: None,
     };
-    version.version = Some(VersionCard {
-        waits_for: waits_for(&version.actions, &of),
-        version: of,
-        frozen: false,
-    });
+    version.version = Some(VersionCard::of(of, &version.actions));
     let mut jumps = hand("jumps", &version, "volee", Working, 12);
     jumps.changes = Some(changes(4, 84, 12, 2));
     jumps.action = Some(2);
