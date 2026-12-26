@@ -199,8 +199,8 @@ pub enum RemovalRefusal {
         /// Untracked files and directories that are not ignored.
         untracked: usize,
     },
-    /// `HEAD` is detached on a commit that no branch, tag or remote-tracking
-    /// branch contains: removing the worktree would lose it.
+    /// `HEAD` is detached on a commit that no local branch contains: removing
+    /// the worktree could lose it.
     UnreachableCommits {
         /// The detached commit.
         head: String,
@@ -221,8 +221,7 @@ impl fmt::Display for RemovalRefusal {
             ),
             Self::UnreachableCommits { head } => write!(
                 f,
-                "HEAD is detached at {head}, which no branch, tag or remote-tracking branch \
-                 contains"
+                "HEAD is detached at {head}, which no local branch contains"
             ),
         }
     }
@@ -316,8 +315,7 @@ mod tests {
                 RemovalRefusal::UnreachableCommits {
                     head: "6adc11f".into(),
                 },
-                "HEAD is detached at 6adc11f, which no branch, tag or remote-tracking branch \
-                 contains",
+                "HEAD is detached at 6adc11f, which no local branch contains",
             ),
         ];
         for (reason, expected) in cases {

@@ -644,7 +644,8 @@ impl GitCli {
         }
         if let (true, Some(head)) = (worktree.detached, &worktree.head) {
             // The worktree's own `HEAD` and reflog go with it: a detached
-            // commit is lost unless a shared reference keeps it.
+            // commit is lost unless a branch here keeps it. What `origin` had at
+            // the last fetch may be gone from there, and a tag moves.
             let keeper = self
                 .git(repo)
                 .args([
@@ -654,7 +655,7 @@ impl GitCli {
                     "--contains",
                 ])
                 .arg(head)
-                .args(["refs/heads/", "refs/tags/", "refs/remotes/"])
+                .arg("refs/heads/")
                 .run()?
                 .success()?
                 .text()?;

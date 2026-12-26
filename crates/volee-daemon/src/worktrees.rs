@@ -514,15 +514,14 @@ impl Reading<'_> {
     }
 
     /// Why nothing is lost with a worktree on no branch: its commit is in the
-    /// base, or in the branch of a mission.
+    /// base here, or in the branch of a mission.
     fn held_detached(&self, root: &Path, base: Option<&str>, tip: &str) -> Option<String> {
         let missions = self.facts.bases.trees();
         let missions = missions.filter(|(_, tree)| tree.repo == root);
         base.into_iter()
             .chain(missions.map(|(_, tree)| tree.branch.as_str()))
-            .find_map(|branch| {
-                acts::has_commit(root, branch, tip).map(|at| format!("its commit is in {at}"))
-            })
+            .find(|branch| acts::has_commit(root, branch, tip))
+            .map(|branch| format!("its commit is in {branch}"))
     }
 
     /// Where the commit of a worktree on no branch was at the last fetch, when

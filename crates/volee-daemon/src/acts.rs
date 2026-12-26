@@ -1482,18 +1482,10 @@ pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> 
     }
 }
 
-/// Where the commit `tip` is, of `branch` and what the remote has of it.
-pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> Option<String> {
-    [
-        (format!("refs/heads/{branch}"), branch.to_owned()),
-        (
-            format!("refs/remotes/origin/{branch}"),
-            format!("origin/{branch}"),
-        ),
-    ]
-    .into_iter()
-    .find(|(reference, _)| part_of_base(root, reference, tip))
-    .map(|(_, name)| name)
+/// Whether the local `branch` has the commit `tip`. What `origin` had of it at
+/// the last fetch is no proof: it may be gone from there.
+pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> bool {
+    part_of_base(root, &format!("refs/heads/{branch}"), tip)
 }
 
 /// Why the work at `tip` counts as delivered, when it does.

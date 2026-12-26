@@ -3190,3 +3190,100 @@ async fn a_commit_pushed_over_on_origin_is_not_published() {
         "removed: {said:?}. After fetch --prune, the commit is named by: {named:?}"
     );
 }
+
+/// A commit made on no branch, pushed to `to` on origin, then taken off there
+/// without this repository hearing of it.
+async fn still_there_after_a_push_to(to: &str) -> (bool, String, String) {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let origin = crew.daemon.root.join("origin.git");
+    git(
+        &crew.daemon.root,
+        &["init", "-q", "--bare", origin.to_str().unwrap()],
+    );
+    git(repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(repo, &["push", "-q", "origin", "main", "mission/refunds"]);
+    git(
+        repo,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
+    let looked = crew.daemon.root.join("looked");
+    git(
+        repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            looked.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::write(looked.join("mine.rs"), "hours of work\n").unwrap();
+    git(&looked, &["add", "."]);
+    git(&looked, &["commit", "-qm", "mine"]);
+    let tip = rev(&looked, "HEAD");
+    git(
+        &looked,
+        &["push", "-q", "origin", &format!("HEAD:refs/heads/{to}")],
+    );
+    git(
+        &origin,
+        &[
+            "update-ref",
+            &format!("refs/heads/{to}"),
+            &rev(repo, "main"),
+        ],
+    );
+    let params = TidyWorktree {
+        repo: repo.clone(),
+        path: looked.clone(),
+        ..TidyWorktree::default()
+    };
+    let mut said = crew
+        .client
+        .call::<WorktreesTidy>(params.clone())
+        .await
+        .unwrap();
+    for _ in 0..20 {
+        if said.ok || !looked.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        said = crew
+            .client
+            .call::<WorktreesTidy>(params.clone())
+            .await
+            .unwrap();
+    }
+    git(repo, &["fetch", "-q", "--prune", "origin"]);
+    (
+        looked.exists(),
+        said.message,
+        git(repo, &["for-each-ref", "--contains", &tip]),
+    )
+}
+
+/// The branch of the mission as `origin` had it at the last fetch.
+#[tokio::test]
+async fn a_commit_the_mission_had_on_origin_only_is_kept() {
+    let (there, said, named) = still_there_after_a_push_to("mission/refunds").await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, named by: {named:?}"
+    );
+}
+
+/// The base as `origin` had it at the last fetch.
+#[tokio::test]
+async fn a_commit_the_base_had_on_origin_only_is_kept() {
+    let (there, said, named) = still_there_after_a_push_to("main").await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, named by: {named:?}"
+    );
+}

@@ -1093,6 +1093,10 @@ fn remove_unused(
     if git.branch_tip(&view.repo, &made.branch).map_err(words)? != Some(made.tip.clone()) {
         return Err("its branch has moved".to_owned());
     }
+    // Whoever works there may have left the branch, with commits of theirs.
+    if git.current_branch(&view.folder).map_err(words)?.as_ref() != Some(&made.branch) {
+        return Err("another branch, or none, is checked out in it".to_owned());
+    }
     let found = volee_git::sensitive::inspect(&view.folder, None);
     if found.unread || found.modified > 0 || found.untracked_total > 0 {
         return Err("it holds changes".to_owned());
