@@ -135,8 +135,9 @@ unless `repos.<name>.versions = false`.
 - A script with no terminal (cron, launchd) may open a mission, and then adds nothing
   to it: volee cannot tell it from an agent
   ([0059](0059-in-doubt-it-is-not-the-person.md)). Earlier it could add a worker.
-- Whoever's words opened a mission nobody coordinates launches its first agent, and
-  only that one. Nothing else starts an agent in a mission, coordinated or not, by
+- Whoever asked for something in a mission nobody coordinates launches its first agent,
+  and only that one: when the client of the first one died, the next `volee fix` launches
+  it, two minutes later. Nothing else starts an agent in a mission, coordinated or not, by
   its record either.
 - The agent placed in the worktree of the mission may bring the published base
   (`origin/<base>`) into its branch, on this machine, with `git merge` and never by a

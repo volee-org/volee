@@ -13,6 +13,8 @@ use volee_proto::work::{
 };
 
 use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
+use super::closes::STARTS_MS;
+use super::launched::never_had_one;
 use super::next::{self, Who};
 use super::{add, is_taken, may_lead, new, not_closing, number, record_of};
 use crate::delegation::{Caller, lead_above};
@@ -410,7 +412,7 @@ fn joins(
 ) -> Result<Did, String> {
     not_closing(here.store, mission.mission.as_deref().unwrap_or_default())?;
     // Read before: two agents are not started for the same mission.
-    let on_its_way = waits_for_one(here, mission);
+    let first = waits_for_one(here, mission);
     let mut id = 0;
     let now = rewritten(here, mission, |record| {
         id = add(record, text, Origin::Asked, here.by.clone(), here.now);
@@ -418,11 +420,15 @@ fn joins(
     })?;
     let mut did = said(here, &now, id, false, "asked");
     let name = now.mission.as_deref().unwrap_or_default();
-    let leads = may_lead(here.snapshot, here.caller, &now, false, "starts work in it").is_ok();
-    if did.answer.launch.is_some() && (on_its_way || !leads) {
+    let leads = never_had_one(&now, here.launches)
+        || may_lead(here.snapshot, here.caller, &now, false, "starts work in it").is_ok();
+    if did.answer.launch.is_some() && (first.is_some() || !leads) {
         did.answer.launch = None;
-        did.answer.message = if on_its_way {
-            format!("action {id} is asked: the agent this mission waits for does it next")
+        did.answer.message = if let Some(first) = first {
+            format!(
+                "action {id} is asked: an agent is being launched for action {first}, and gets it \
+                 next. If none comes, `volee mission start {name} {first}` launches one"
+            )
         } else {
             format!(
                 "action {id} is asked. It waits for an agent, which the person or the lead above \
@@ -447,15 +453,18 @@ fn joins(
     Ok(did)
 }
 
-/// Whether something asked there waits for a new agent already.
-fn waits_for_one(here: &Here, mission: &LaunchRecord) -> bool {
-    mission.actions.iter().any(|a| {
+/// The action a new agent is being launched for already. Whoever does that has
+/// the time a launch takes: then it is taken for dead.
+fn waits_for_one(here: &Here, mission: &LaunchRecord) -> Option<u32> {
+    let mut waiting = mission.actions.iter().filter(|a| {
         next::is_wanted(a)
+            && here.now - a.started_at.unwrap_or(a.at) < STARTS_MS
             && matches!(
                 next::who(here.snapshot, mission, a, here.launches, false),
                 Who::New(_)
             )
-    })
+    });
+    waiting.next().map(|a| a.id)
 }
 
 fn opens(

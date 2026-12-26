@@ -79,6 +79,12 @@ pub(crate) fn opened(
     Ok(Some(id))
 }
 
+/// Whether no agent was ever launched in a mission nobody coordinates.
+pub(super) fn never_had_one(mission: &LaunchRecord, launches: &[LaunchRecord]) -> bool {
+    let its = |l: &LaunchRecord| l.id != mission.id && l.mission == mission.mission;
+    mission.no_session && !launches.iter().any(its)
+}
+
 /// Finds the mission `worker` joins, and whether `caller` may start it there.
 /// In a mission nobody coordinates, it goes under who asked for the mission,
 /// whatever the client says.
@@ -104,7 +110,6 @@ pub(crate) fn joined<'a>(
         worker.action = None;
         return Ok(None);
     };
-    let its = |l: &LaunchRecord| l.id != mission.id && l.mission == mission.mission;
     let named = match worker.action {
         None => None,
         Some(id) => {
@@ -124,14 +129,13 @@ pub(crate) fn joined<'a>(
     if release && !frozen(&mission.actions) {
         return Err("the release did not start: volee mission start starts it".to_owned());
     }
-    // Whoever's words opened a mission starts its first agent, and only that.
-    let opens = mission.no_session
+    // Whoever asked for something starts the first agent of the mission, and
+    // only that: the one of who opened it may never have come.
+    let opens = never_had_one(mission, launches)
         && named.is_some_and(|action| {
             !action.release
                 && action.origin == Origin::Asked
                 && action.by == asker(snapshot, caller)
-                && mission.actions.iter().find(|a| !a.release) == Some(action)
-                && !launches.iter().any(its)
         });
     if !is_new && !opens {
         may_lead(snapshot, caller, mission, release, STARTS).map_err(|why| {

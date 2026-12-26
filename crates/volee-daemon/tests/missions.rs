@@ -2298,3 +2298,40 @@ async fn an_agent_that_did_not_stop_yet_keeps_its_folder() {
     let folder = more.unwrap().seat.unwrap().folder;
     assert_ne!(folder, given.seat.unwrap().folder);
 }
+
+/// The client died before it launched the agent: the next one that asks launches
+/// it, once the first had its time, whoever it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fix_whose_first_launch_died_gives_the_next_one_a_launch() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let stranger = common::a_process();
+    world.launched("elsewhere", None, stranger).await;
+    assert!(world.fix("The total is wrong").await.launch.is_some());
+    let next = world.fix("The tax is wrong").await;
+    assert_eq!(next.launch, None, "one is on its way");
+    assert!(next.message.contains("If none comes"), "{next:?}");
+    let bodies = world.store.open_launches().unwrap();
+    for body in bodies {
+        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+        for action in &mut record.actions {
+            action.at -= 3 * 60_000;
+        }
+        let body = serde_json::to_string(&record).unwrap();
+        assert!(world.store.rewrite_launch(&record.id, &body).unwrap());
+    }
+    let launch = {
+        let _by = common::run_by(stranger);
+        let asked = world.fix("The title is wrong").await;
+        asked.launch.expect("the first never came")
+    };
+    let as_stranger = common::run_by(stranger);
+    world
+        .follow(*launch, "a", world.process.id())
+        .await
+        .unwrap();
+    // And nothing more: it leads nothing there.
+    let more = world.act("shop-1.2.1", begin(1)).await;
+    assert!(!more.ok && more.message.contains("refused"), "{more:?}");
+    drop(as_stranger);
+}
