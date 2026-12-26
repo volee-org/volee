@@ -12,16 +12,16 @@ expression: "sized(&mut app, width, height)"
 │ ▾ MISSIONS ─────────── │ ┃   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  ┃
 │   ◆ auth-refactor    ● │ ┃      ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
-│                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
-│ ▾┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  This request is gone: it was answered in the terminal, or its hold ran out and the        ┃  ┃
-│  ┃  terminal asks now.                                                                        ┃  ┃
-│  ┃  What you wrote is kept here until you close it.                                           ┃  ┃
-│  ┃  │ first no, ask me before you quit or remove any of my files▏                             ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  esc close                                                                                 ┃  ┃
-│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+│  ╔═ gone ═════════════════════════════════════════════════════════════════════════════════════╗  ┃
+│ ▾║                                                                                            ║  ┃
+│  ║  This request is gone: it was answered in the terminal, or its hold ran out and the        ║  ┃
+│  ║  terminal asks now.                                                                        ║  ┃
+│  ║  What you wrote is kept here until you close it.                                           ║  ┃
+│  ║  │ first no, ask me before you quit or remove any of my files▏                             ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  esc close                                                                                 ║  ┃
+│  ║                                                                                            ║  ┃
+╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
 ╭─ ▸ worker · web-checkout · working ────────────────────────────────────────────────────── 3 min ─╮
 │ Edit: src/cart/CartPage.tsx                                                                      │
 │                                                                                                  │

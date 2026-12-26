@@ -9,16 +9,16 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xx┏━ FOR YOU · 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓xx
-xx┃                                                                          ┃xx
-xx┃  ▸ web-checkout   question   1 min                                       ┃xx
-xx┃    Which color?                                                          ┃xx
-xx┃    api-orders   permission   2 min                                       ┃xx
-xx┃    Bash: rm build/cache                                                  ┃xx
-xx┃                                                                          ┃xx
-xx┗━ ↑↓ choose   ↵ open   esc back to lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛xx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xx╔═ FOR YOU · 2 ════════════════════════════════════════════════════════════╗xx
+xx║                                                                          ║xx
+xx║  ▸ web-checkout   question   1 min                                       ║xx
+xx║    Which color?                                                          ║xx
+xx║    api-orders   permission   2 min                                       ║xx
+xx║    Bash: rm build/cache                                                  ║xx
+xx║                                                                          ║xx
+xx║  ↑↓ choose   ↵ open   esc back to lead-shop                              ║xx
+xx║                                                                          ║xx
+xx╚══════════════════════════════════════════════════════════════════════════╝xx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

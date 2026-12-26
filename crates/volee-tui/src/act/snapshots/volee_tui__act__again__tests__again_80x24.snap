@@ -4,25 +4,25 @@ expression: "small(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
  ◉ 1 waits for you · 1 to read   ↺ 3 to resume · A   ◇ 2 without a role
-────────────────────────────────────────────────────────────────────────────────
-┏━ ┏━ to resume · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━┓
-┃ 6┃  CUT · resumed with a                                                  ┃  ┃
-┃  ┃  ▸ worker api · refunds                                                ┃  ┃
-┃  ┃      the machine stopped, 2 h ago                                      ┃  ┃
-┃  ┃    coordinator refunds                                                 ┃  ┃
-┃  ┃      the machine stopped, 2 h ago                                      ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┃  ┃  YOU CHOOSE · volee cannot tell that it was cut                        ┃  ┃
-┃  ┃    worker docs · refunds                                               ┃  ┃
-┃  ┃      you or its terminal ended it, 2 h ago                             ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┃  ┃  CANNOT GO ON                                                          ┃  ┃
-┗━ ┃    worker old · refunds                                                ┃ ━┛
-╭─ ┃      cannot be resumed: its conversation is not found, 2 h ago         ┃ ─╮
-│ B┃                                                                        ┃  │
-│  ┃  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ┃  │
-│ y┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│ shop-api · feat/orders · worker of checkout                                  │
+───╔═ to resume · 3 ════════════════════════════════════════════════════════╗───
+┏━ ║                                                                        ║━━┓
+┃ 6║  CUT · resumed with a                                                  ║  ┃
+┃  ║  ▸ worker api · refunds                                                ║  ┃
+┃  ║      the machine stopped, 2 h ago                                      ║  ┃
+┃  ║    coordinator refunds                                                 ║  ┃
+┃  ║      the machine stopped, 2 h ago                                      ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  YOU CHOOSE · volee cannot tell that it was cut                        ║  ┃
+┃  ║    worker docs · refunds                                               ║  ┃
+┃  ║      you or its terminal ended it, 2 h ago                             ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  CANNOT GO ON                                                          ║  ┃
+┗━ ║    worker old · refunds                                                ║ ━┛
+╭─ ║      cannot be resumed: its conversation is not found, 2 h ago         ║ ─╮
+│ B║                                                                        ║  │
+│  ║  ↵ resume it   a resume the 2 cut   x leave it ended   esc             ║  │
+│ y║                                                                        ║  │
+│ s╚════════════════════════════════════════════════════════════════════════╝  │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   RESUME   api-orders                                                esc close

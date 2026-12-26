@@ -7,25 +7,25 @@ expression: screen(&mut app)
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│  ┏━ to resume · 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│ ▾┃  CUT · resumed with a                                                                      ┃  ┃
-│  ┃  ▸ worker api · refunds                                                                    ┃  ┃
-│  ┃      the machine stopped, 2 h ago                                                          ┃  ┃
-│  ┃    coordinator refunds                                                                     ┃  ┃
-│ ▾┃      the machine stopped, 2 h ago                                                          ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  YOU CHOOSE · volee cannot tell that it was cut                                            ┃  ┃
-│  ┃    worker docs · refunds                                                                   ┃  ┃
-│  ┃      you or its terminal ended it, 2 h ago                                                 ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  CANNOT GO ON                                                                              ┃  ┃
-│  ┃    worker old · refunds                                                                    ┃  ┃
-╰─ ┃      cannot be resumed: its conversation is not found, 2 h ago                             ┃ ━┛
-╭─ ┃                                                                                            ┃ ─╮
-│ B┃  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ┃  │
-│  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│ y allow once  n deny  r reason  t terminal  o whole                                              │
+│  ╔═ to resume · 3 ════════════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│ ▾║  CUT · resumed with a                                                                      ║  ┃
+│  ║  ▸ worker api · refunds                                                                    ║  ┃
+│  ║      the machine stopped, 2 h ago                                                          ║  ┃
+│  ║    coordinator refunds                                                                     ║  ┃
+│ ▾║      the machine stopped, 2 h ago                                                          ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  YOU CHOOSE · volee cannot tell that it was cut                                            ║  ┃
+│  ║    worker docs · refunds                                                                   ║  ┃
+│  ║      you or its terminal ended it, 2 h ago                                                 ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  CANNOT GO ON                                                                              ║  ┃
+│  ║    worker old · refunds                                                                    ║  ┃
+╰─ ║      cannot be resumed: its conversation is not found, 2 h ago                             ║ ━┛
+╭─ ║                                                                                            ║ ─╮
+│ B║  ↵ resume it   a resume the 2 cut   x leave it ended   esc                                 ║  │
+│  ║                                                                                            ║  │
+│ y╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
 │                                                                                                  │
 │                                                                                                  │
 │ shop-api · feat/orders · worker of checkout                                                      │

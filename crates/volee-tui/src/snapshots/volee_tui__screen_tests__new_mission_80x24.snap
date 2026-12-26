@@ -3,26 +3,26 @@ source: crates/volee-tui/src/screen_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees
- ┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓1
-─┃    ○ worker   one task in one repository, on its own branch.               ┃─
-┏┃  ▸ ● mission  one goal over several repositories. A coordinator splits     ┃┓
-┃┃    it.                                                                     ┃┃
-┃┃    ○ lead     a session you talk to. It starts the others and edits        ┃┃
-┃┃      nothing.                                                              ┃┃
-┃┃                                                                            ┃┃
-┃┃    name                                                                    ┃┃
-┃┃    goal                                                                    ┃┃
-┃┃    under        ‹ nobody ›                                                 ┃┃
-┃┃    repositories [ ] api  [ ] web  + a path                                 ┃┃
-┃┃    coordinator  ‹ sonnet ›                                                 ┃┃
-┃┃    effort       ‹ medium ›                                                 ┃┃
-┃┃    its workers  ‹ sonnet ›                                                 ┃┃
-┗┃    their effort ‹ medium ›                                                 ┃┛
-╭┃                                                                            ┃╮
-│┃  WILL RUN  opens here, in volee: a Claude background session               ┃│
-│┃    (choose a repository)                                                   ┃│
-│┃                                                                            ┃│
-│┃                                                                            ┃│
-│┃  tab next field   ←→ change   ↵ launch   esc cancel                        ┃│
-╰┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╯
+ ╔═ new ══════════════════════════════════════════════════════════════════════╗1
+─║    ○ worker   one task in one repository, on its own branch.               ║─
+┏║  ▸ ● mission  one goal over several repositories. A coordinator splits     ║┓
+┃║    it.                                                                     ║┃
+┃║    ○ lead     a session you talk to. It starts the others and edits        ║┃
+┃║      nothing.                                                              ║┃
+┃║                                                                            ║┃
+┃║    name                                                                    ║┃
+┃║    goal                                                                    ║┃
+┃║    under        ‹ nobody ›                                                 ║┃
+┃║    repositories [ ] api  [ ] web  + a path                                 ║┃
+┃║    coordinator  ‹ sonnet ›                                                 ║┃
+┃║    effort       ‹ medium ›                                                 ║┃
+┃║    its workers  ‹ sonnet ›                                                 ║┃
+┗║    their effort ‹ medium ›                                                 ║┛
+╭║                                                                            ║╮
+│║  WILL RUN  opens here, in volee: a Claude background session               ║│
+│║    (choose a repository)                                                   ║│
+│║                                                                            ║│
+│║                                                                            ║│
+│║  tab next field   ←→ change   ↵ launch   esc cancel                        ║│
+╰╚════════════════════════════════════════════════════════════════════════════╝╯
   NEW   api-orders                                                   esc close

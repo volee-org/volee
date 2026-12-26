@@ -13,34 +13,34 @@ expression: shown
 │   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
 │   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      26 min │
 │                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
-│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
-│   ● nightly-deps           ● │ ┃                  ┊                                                        ┊                                         ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refac┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓          ┃│                                    │
-│                              │ ┃  │ ● working ·┃    ○ worker   one task in one repository, on its own branch. Say it in one sentence.     ┃          ┃│                                    │
-│                              │ ┃  │ shop-api   ┃    ● mission  one goal over several repositories. A coordinator splits it.               ┃          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱┃    ○ lead     a session you talk to. It starts the others and edits nothing.             ┃          ┃│                                    │
-╭─ worker · api-orders ────────╮ ┃  ╰────────────┃                                                                                          ┃          ┃│                                    │
-│ repo     shop-api            │ ┃               ┃    name                                                                                  ┃          ┃│                                    │
-│ branch   feat/orders         │ ┃               ┃    goal                                                                                  ┃          ┃│                                    │
-│ model    Opus 5.5            │ ┃               ┃    under        ‹ nobody ›                                                               ┃          ┃│                                    │
-│ ctx      38%                 │ ┃               ┃    repositories +4  [ ] sandbox  [x] one  + a path                                       ┃───────╮  ┃│                                    │
-│ state    ◉ permission 12 min │ ┃               ┃  ▸ path         ▏                                                                        ┃in     │  ┃│                                    │
-│ mission  checkout            │ ┃               ┃    coordinator  ‹ sonnet ›                                                               ┃       │  ┃│                                    │
-│ role     worker              │ ┃               ┃    effort       ‹ medium ›                                                               ┃       │  ┃│                                    │
-│ changes  +212 −18 ↑3         │ ┃               ┃    its workers  ‹ sonnet ›                                                               ┃%      │  ┃│                                    │
-│ where    a terminal          │ ┃               ┃    their effort ‹ medium ›                                                               ┃       │  ┃│                                    │
-│                              │ ┃               ┃    [x] remember the repositories added by their path                                     ┃CartP… │  ┃│                                    │
-│ ◇ cart totals                │ ┃               ┃                                                                                          ┃       │  ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃               ┃  WILL RUN  opens here, in volee: a Claude background session                             ┃───────╯  ┃│                                    │
-│ ◎ watch the build            │ ┃               ┃    '' --bg --name name --model sonnet --effort medium --append-system-prompt-file        ┃          ┃│                                    │
-│ ▫ gate.sh                    │ ┃               ┃    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ┃          ┃│                                    │
-│                              │ ┃               ┃    -- '…'                                                                                ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃  path of one more repository   ↵ launch   tab next field   esc cancel                    ┃          ┃│                                    │
-│                              │ ┃               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛          ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+│ ▾ ON THEIR OWN ───────────── │ ┃               ╔═ new ════════════════════════════════════════════════════════════════════════════════════╗          ┃│                                    │
+│   ● nightly-deps           ● │ ┃               ║                                                                                          ║          ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth-refac║    ○ worker   one task in one repository, on its own branch. Say it in one sentence.     ║          ┃│                                    │
+│                              │ ┃  │ ● working ·║    ● mission  one goal over several repositories. A coordinator splits it.               ║          ┃│                                    │
+│                              │ ┃  │ shop-api   ║    ○ lead     a session you talk to. It starts the others and edits nothing.             ║          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱║                                                                                          ║          ┃│                                    │
+╭─ worker · api-orders ────────╮ ┃  ╰────────────║    name                                                                                  ║          ┃│                                    │
+│ repo     shop-api            │ ┃               ║    goal                                                                                  ║          ┃│                                    │
+│ branch   feat/orders         │ ┃               ║    under        ‹ nobody ›                                                               ║          ┃│                                    │
+│ model    Opus 5.5            │ ┃               ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║          ┃│                                    │
+│ ctx      38%                 │ ┃               ║  ▸ path         ▏                                                                        ║───────╮  ┃│                                    │
+│ state    ◉ permission 12 min │ ┃               ║    coordinator  ‹ sonnet ›                                                               ║in     │  ┃│                                    │
+│ mission  checkout            │ ┃               ║    effort       ‹ medium ›                                                               ║       │  ┃│                                    │
+│ role     worker              │ ┃               ║    its workers  ‹ sonnet ›                                                               ║       │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃               ║    their effort ‹ medium ›                                                               ║%      │  ┃│                                    │
+│ where    a terminal          │ ┃               ║    [x] remember the repositories added by their path                                     ║       │  ┃│                                    │
+│                              │ ┃               ║                                                                                          ║CartP… │  ┃│                                    │
+│ ◇ cart totals                │ ┃               ║  You launch the mission; its coordinator launches one worker per task and reports.       ║       │  ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃               ║  Each worker spends your quota.                                                          ║───────╯  ┃│                                    │
+│ ◎ watch the build            │ ┃               ║                                                                                          ║          ┃│                                    │
+│ ▫ gate.sh                    │ ┃               ║  WILL RUN  opens here, in volee: a Claude background session                             ║          ┃│                                    │
+│                              │ ┃               ║    '' --bg --name name --model sonnet --effort medium --append-system-prompt-file        ║          ┃│                                    │
+│                              │ ┃               ║    'name-….md' --add-dir=/home/ada/code/one --disallowedTools=Edit,Write,NotebookEdit    ║          ┃│                                    │
+│                              │ ┃               ║    -- '…'                                                                                ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ╚══════════════════════════════════════════════════════════════════════════════════════════╝          ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 ╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮

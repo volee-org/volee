@@ -10,14 +10,14 @@ expression: "screen(&mut app, width, height)"
 ┃   ◆ lead-shop                               lead        ◉ 1 waits       38%  ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
 ┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃ ▸┏━ diff · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-┃  ┃                                                                        ┃  ┃
-┃  ┃  ▸ volee      the whole change against main                            ┃  ┃
-┃  ┃    lazygit    what is not committed, and the commits one by one        ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┃  ┃  ↵ open   ↑↓ choose   esc close                                        ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┗━ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
+┃ ▸╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ▸ volee      the whole change against main                            ║  ┃
+┃  ║    lazygit    what is not committed, and the commits one by one        ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ open   ↑↓ choose   esc close                                        ║  ┃
+┃  ║                                                                        ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                 │
 │       Run the order tests                                                    │

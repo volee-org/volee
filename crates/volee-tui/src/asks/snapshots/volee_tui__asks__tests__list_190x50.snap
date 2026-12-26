@@ -22,16 +22,16 @@ expression: shown
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                               ┏━ FOR YOU · 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-                                               ┃                                                                                              ┃
-                                               ┃  ▸ web-checkout   question   1 min                                                           ┃
-                                               ┃    Which color?                                                                              ┃
-                                               ┃    api-orders   permission   2 min                                                           ┃
-                                               ┃    Bash: rm build/cache                                                                      ┃
-                                               ┃                                                                                              ┃
-                                               ┗━ ↑↓ choose   ↵ open   esc back to lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
+                                               ╔═ FOR YOU · 2 ════════════════════════════════════════════════════════════════════════════════╗
+                                               ║                                                                                              ║
+                                               ║  ▸ web-checkout   question   1 min                                                           ║
+                                               ║    Which color?                                                                              ║
+                                               ║    api-orders   permission   2 min                                                           ║
+                                               ║    Bash: rm build/cache                                                                      ║
+                                               ║                                                                                              ║
+                                               ║  ↑↓ choose   ↵ open   esc back to lead-shop                                                  ║
+                                               ║                                                                                              ║
+                                               ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
                                                       │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│

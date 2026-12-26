@@ -199,12 +199,14 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
 
     // Asked before anything reads the terminal.
     let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    let colorless = env.get("NO_COLOR").is_some_and(|set| !set.is_empty());
     app.look = Look::new(
         options.theme.clone(),
         &theme::settings::load(&options.settings),
         theme::rex::installed(&home),
         terminal_is,
     );
+    app.look.colorless = colorless;
     app.note = app.look.refused();
     let last = theme::settings::load_diff(&options.settings);
     app.act.shown = act::diff::Shown::read(last.as_deref());

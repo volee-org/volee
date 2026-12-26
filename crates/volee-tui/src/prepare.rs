@@ -615,13 +615,17 @@ fn agent_window(app: &mut App, buffer: &mut Buffer, area: Rect, launch: &str) {
     let title = format!("prepare {}", App::name(agent));
     let from = usize::from(app.act.scroll);
     let footer = keys_of(keys, width);
-    let (_, from) = framed(buffer, area, &title, &lines, &footer, from);
+    let (_, from) = framed(buffer, area, &title, &lines, &shown(&footer), from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
 }
 
+fn shown(footer: &[String]) -> Vec<&str> {
+    footer.iter().map(String::as_str).collect()
+}
+
 /// The keys, on as many lines as they need.
-fn keys_of(keys: &str, width: usize) -> Vec<Line> {
-    let mut lines = vec![String::new(), String::new()];
+fn keys_of(keys: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
     for key in keys.split("   ") {
         let last = lines.last().map_or(0, |line| line.chars().count());
         if last > 0 && last + 3 + key.chars().count() > width {
@@ -634,9 +638,6 @@ fn keys_of(keys: &str, width: usize) -> Vec<Line> {
         }
     }
     lines
-        .into_iter()
-        .map(|line| (line, fg(theme::LAVENDER)))
-        .collect()
 }
 
 /// What the commands run and obey in the project, and what is not known of it.
@@ -687,7 +688,14 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
     let Some(seen) = &project.seen else {
         lines.push(("reading the project…".to_owned(), fg(theme::DIM)));
         let footer = keys_of("esc close", width);
-        framed(buffer, area, "prepare a project", &lines, &footer, 0);
+        framed(
+            buffer,
+            area,
+            "prepare a project",
+            &lines,
+            &shown(&footer),
+            0,
+        );
         return;
     };
     let said = match (&seen.choice, seen.commands.is_empty()) {
@@ -775,7 +783,7 @@ fn project_window(app: &mut App, buffer: &mut Buffer, area: Rect, project: &Proj
         _ => usize::from(app.act.scroll),
     };
     let footer = keys_of(&keys, width);
-    let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
+    let (whole, from) = framed(buffer, area, &title, &lines, &shown(&footer), from);
     app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
     if let Mode::Prepare(window) = &mut app.act.mode
         && let Window::Project(project) = window

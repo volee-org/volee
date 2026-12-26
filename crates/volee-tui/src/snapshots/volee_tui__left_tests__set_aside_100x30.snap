@@ -11,18 +11,18 @@ expression: shown
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃                                                                       ┃
 │   ◆ auth-refactor    ● │ ┃                                                                       ┃
-│   ▾ closed (1)         │ ┃                                                                       ┃
-│  ┏━ set this work aside? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│  ┃  /home/you/work/shop-web/.claude/worktrees/web-checkout                                    ┃  ┃
-│▸ ┃  2 commits that main does not have. Nothing proves that this work landed.                  ┃  ┃
-│  ┃  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no   ┃  ┃
-│ ▾┃  commit is lost. The daemon checks again first.                                            ┃  ┃
-│  ┃  To take it up again (the Journal keeps it): git worktree add                              ┃  ┃
-│  ┃  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                      ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  y set aside   esc cancel                                                                  ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
-╭─ ▸ worker · web-checkout · ended ──────────────────────────────────────────────────────── 3 min ─╮
+│  ╔═ set this work aside? ═════════════════════════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout                                    ║  ┃
+│▸ ║  2 commits that main does not have. Nothing proves that this work landed.                  ║  ┃
+│  ║  The worktree goes, and its line with it. The branch feat/checkout stays at 4be19c70: no   ║  ┃
+│ ▾║  commit is lost. The daemon checks again first.                                            ║  ┃
+│  ║  To take it up again (the Journal keeps it): git worktree add                              ║  ┃
+│  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                      ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  y set aside   esc cancel                                                                  ║  ┃
+╰─ ║                                                                                            ║ ━┛
+╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
 │ Its process ended.                                                                               │
 │                                                                                                  │
 │                                                                                                  │

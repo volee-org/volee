@@ -203,7 +203,8 @@ pub(super) fn window(
             lines.push((format!("  {}", honest(name)), fg(theme::TEXT)));
         }
         let title = format!("resume {n} {}?", plural(n));
-        let footer = [(format!("y resume {n}   esc back"), fg(theme::LAVENDER))];
+        let keys = format!("y resume {n}   esc back");
+        let footer = [keys.as_str()];
         let from = usize::from(app.act.scroll);
         let (whole, from) = framed(buffer, area, &title, &lines, &footer, from);
         app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
@@ -264,7 +265,7 @@ pub(super) fn window(
         0 => "to resume".to_owned(),
         n => format!("to resume · {n}"),
     };
-    let footer = [(keys, fg(theme::LAVENDER))];
+    let footer = [keys.as_str()];
     // The chosen one stays in sight, with its reason.
     let seen = usize::from(area.height.saturating_sub(8));
     let from = (cursor + 2).saturating_sub(seen);

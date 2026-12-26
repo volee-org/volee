@@ -93,7 +93,7 @@ pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     lines.push((offered.join("      "), false));
     let height = u16::try_from(lines.len() + 3).unwrap_or(u16::MAX);
     let title = "no agent yet · how volee arranges them";
-    let inside = windows::window(buffer, body, 94, height, title);
+    let inside = windows::alone(buffer, body, 94, height, title);
     for (index, (line, drawn)) in lines.iter().enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(u16::MAX - inside.y);
         if y >= inside.bottom() {

@@ -19,22 +19,22 @@ expression: shown
 │                              │ ┃  │ ● working · 7 min            │                         │ ○ idle · 12 min              │                          ┃│                                    │
 │                              │ ┃  │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                          ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                          ┃│                                    │
-╭─ worker · api-orders ────────╮ ┃  ╰──────────────────────────────╯                         ╰──────────────────────────────╯                          ┃│                                    │
-│ repo     shop-api            │ ┃             ┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        ┃│                                    │
-│ branch   feat/orders         │ ┃             ┃  Would stop: checkout, api-orders, web-checkout, docs-api.                                   ┃        ┃│                                    │
-│ model    Opus 5.5            │ ┃             ┃  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                    ┃        ┃│                                    │
-│ ctx      38%                 │ ┃             ┃  api-orders: no proof that its work landed: no merged pull request holds it.                 ┃─────╮  ┃│                                    │
-│ state    ○ idle 12 min       │ ┃             ┃  ▸ remove its worktree: taken over (deduced) by feat/cart                                    ┃     │  ┃│                                    │
-│ mission  checkout            │ ┃             ┃  web-checkout: no proof that its work landed: no merged pull request holds it.               ┃     │  ┃│                                    │
-│ role     worker              │ ┃             ┃    stays, under checkout                                                                     ┃     │  ┃│                                    │
-│ changes  +212 −18 ↑3         │ ┃             ┃                                                                                              ┃     │  ┃│                                    │
-│ where    a terminal          │ ┃             ┃  The mission is marked closed, with today's date and this line:                              ┃     │  ┃│                                    │
-│                              │ ┃             ┃  │ Sell more than one thing▏                                                                 ┃rtP… │  ┃│                                    │
-│                              │ ┃             ┃  No other branch is deleted. A worker that stays is listed under this mission.               ┃     │  ┃│                                    │
-│                              │ ┃             ┃                                                                                              ┃─────╯  ┃│                                    │
-│                              │ ┃             ┃  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                               ┃        ┃│                                    │
-│                              │ ┃             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛        ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+╭─ worker · api-orders ────────╮ ┃  ╰──────────╔═ close mission checkout? ════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ repo     shop-api            │ ┃             ║                                                                                              ║        ┃│                                    │
+│ branch   feat/orders         │ ┃             ║  Would stop: checkout, api-orders, web-checkout, docs-api.                                   ║        ┃│                                    │
+│ model    Opus 5.5            │ ┃             ║  Kept the worktree of docs-api (branch docs/orders): uncommitted changes.                    ║        ┃│                                    │
+│ ctx      38%                 │ ┃             ║  api-orders: no proof that its work landed: no merged pull request holds it.                 ║─────╮  ┃│                                    │
+│ state    ○ idle 12 min       │ ┃             ║  ▸ remove its worktree: taken over (deduced) by feat/cart                                    ║     │  ┃│                                    │
+│ mission  checkout            │ ┃             ║  web-checkout: no proof that its work landed: no merged pull request holds it.               ║     │  ┃│                                    │
+│ role     worker              │ ┃             ║    stays, under checkout                                                                     ║     │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃             ║                                                                                              ║     │  ┃│                                    │
+│ where    a terminal          │ ┃             ║  The mission is marked closed, with today's date and this line:                              ║     │  ┃│                                    │
+│                              │ ┃             ║  │ Sell more than one thing▏                                                                 ║rtP… │  ┃│                                    │
+│                              │ ┃             ║  No other branch is deleted. A worker that stays is listed under this mission.               ║     │  ┃│                                    │
+│                              │ ┃             ║                                                                                              ║─────╯  ┃│                                    │
+│                              │ ┃             ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel                               ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │

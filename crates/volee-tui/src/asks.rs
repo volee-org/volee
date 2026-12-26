@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ratatui::buffer::{Buffer, Cell};
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use volee_core::chord::{Chord, ChordKey};
@@ -16,7 +16,7 @@ use volee_proto::ui::DecisionKind;
 
 use crate::act::{Act, GUARD_MS, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
-use crate::draw::{age, put};
+use crate::draw::{age, put, windows};
 use crate::live::is;
 use crate::theme::{self, bold, fg};
 
@@ -85,8 +85,6 @@ pub(crate) struct Watch {
     closed: Option<i64>,
     /// Where the badge is, for a click.
     pub(crate) at: Option<Rect>,
-    /// Where the window is: a theme colors it, not the screen under it.
-    pub(crate) over: Option<Rect>,
 }
 
 impl App {
@@ -406,43 +404,16 @@ impl App {
     }
 }
 
-/// Draws the window over `body`, and notes where it is.
+/// Draws the window over `body`.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, body: Rect) {
-    app.watch.over = None;
     if app.asks.is_none() {
         return;
     }
-    // Drawn apart, to know which cells are the window's.
-    let mut over = Buffer::empty(buffer.area);
     if matches!(app.act.mode, Mode::None) {
-        list(app, &mut over, body);
+        list(app, buffer, body);
     } else {
-        crate::act::draw::overlay(app, &mut over, body);
+        crate::act::draw::overlay(app, buffer, body);
     }
-    let Some(at) = extent(&over) else {
-        return;
-    };
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)] = over[(x, y)].clone();
-        }
-    }
-    app.watch.over = Some(at);
-}
-
-/// The smallest rectangle that holds every cell written.
-fn extent(buffer: &Buffer) -> Option<Rect> {
-    let blank = Cell::default();
-    let mut found: Option<Rect> = None;
-    for y in buffer.area.top()..buffer.area.bottom() {
-        for x in buffer.area.left()..buffer.area.right() {
-            if buffer[(x, y)] != blank {
-                let cell = Rect::new(x, y, 1, 1);
-                found = Some(found.map_or(cell, |at| at.union(cell)));
-            }
-        }
-    }
-    found
 }
 
 fn list(app: &App, buffer: &mut Buffer, body: Rect) {
@@ -453,13 +424,6 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
     let rows = u16::try_from(waiting.len().max(1) * 2).unwrap_or(u16::MAX);
     let said = u16::from(asks.said.is_some()) * 2;
     let width = body.width.saturating_sub(4).min(96);
-    let height = rows.saturating_add(4 + said).min(body.height);
-    let at = Rect::new(
-        body.x + (body.width - width) / 2,
-        body.y + (body.height - height) / 2,
-        width,
-        height,
-    );
     let to = app
         .live
         .as_ref()
@@ -470,9 +434,19 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         format!("↑↓ choose   ↵ open   esc back to {to}")
     };
     let title = format!("FOR YOU · {}", waiting.len());
-    let inside = crate::popup::frame(buffer, at, &title, &foot, fg(theme::LAVENDER));
+    let rows = rows.saturating_add(2 + said);
+    // All of the body when it is long: a window leaves a line on each side.
+    let around = Rect::new(
+        body.x,
+        body.y.saturating_sub(1),
+        body.width,
+        body.height + 2,
+    );
+    let around = around.intersection(buffer.area);
+    let inside = windows::window(buffer, around, width, rows, &title);
+    windows::foot(buffer, inside, &foot);
     let wide = inside.width.saturating_sub(4);
-    let mut y = inside.y + 1;
+    let mut y = inside.y;
     if let Some(said) = &asks.said {
         put(buffer, inside.x + 2, y, wide, said, fg(theme::YELLOW));
         y += 2;

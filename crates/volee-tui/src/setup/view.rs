@@ -298,8 +298,8 @@ fn wrap_lines(lines: Lines, cursor: usize, wide: usize) -> (Lines, usize) {
 }
 
 fn popup(buffer: &mut Buffer, body: Rect, title: &str, lines: &Lines) {
-    let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);
-    let inside = windows::window(buffer, body, 90, height, title);
+    let rows = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+    let inside = windows::window(buffer, body, 90, rows, title);
     write(buffer, inside, inside.y, lines);
 }
 

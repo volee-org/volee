@@ -6,27 +6,27 @@ expression: by_model
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                                                                       ┃
-│   ◆ lead-shop        ◉ │ ┃   ◆ lead-shop                        lead        ◉ 1 waits       38%  ┃
-│    ┏━ web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓8%  ┃
-│ ▾ M┃                                                                                        ┃8%  ┃
-│   ◆┃  about      Rebuilds the checkout page                                                 ┃8%  ┃
-│   ◆┃  role       worker                                                                     ┃n   ┃
-│    ┃  state      ● working 3 min                                                            ┃n   ┃
-│ ▾ O┃  mission    checkout                                                                   ┃n   ┃
-│   ●┃  repo       shop-web                                                                   ┃in  ┃
-│   ○┃  branch     feat/checkout                                                              ┃n   ┃
-│    ┃  base       main                                                                       ┃8%  ┃
-│    ┃  changes    +96 −4 ↑1                                                                  ┃2%  ┃
-│    ┃  model      Opus 5.5                                                                   ┃    ┃
-│    ┃  ctx        22%                                                                        ┃    ┃
-│    ┃  directory  /work/shop-web                                                             ┃    ┃
-╰─ ? ┃  process    48000                                                                      ┃ow ━┛
-╭─ ▸ ┃  session    web-checkout                                                               ┃in ─╮
-│ Edi┃                                                                                        ┃    │
-│    ┃  Edit: src/cart/CartPage.tsx                                                           ┃    │
-│    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛    │
-│                                                                                                  │
+│ ▾ L╔═ web-checkout ═════════════════════════════════════════════════════════════════════════╗    ┃
+│   ◆║                                                                                        ║8%  ┃
+│    ║  about      Rebuilds the checkout page                                                 ║8%  ┃
+│ ▾ M║  role       worker                                                                     ║8%  ┃
+│   ◆║  state      ● working 3 min                                                            ║8%  ┃
+│   ◆║  mission    checkout                                                                   ║n   ┃
+│    ║  repo       shop-web                                                                   ║n   ┃
+│ ▾ O║  branch     feat/checkout                                                              ║n   ┃
+│   ●║  base       main                                                                       ║in  ┃
+│   ○║  changes    +96 −4 ↑1                                                                  ║n   ┃
+│    ║  model      Opus 5.5                                                                   ║8%  ┃
+│    ║  ctx        22%                                                                        ║2%  ┃
+│    ║  directory  /work/shop-web                                                             ║    ┃
+│    ║  process    48000                                                                      ║    ┃
+│    ║  session    web-checkout                                                               ║    ┃
+╰─ ? ║                                                                                        ║ow ━┛
+╭─ ▸ ║  Edit: src/cart/CartPage.tsx                                                           ║in ─╮
+│ Edi║                                                                                        ║    │
+│    ║  esc close                                                                             ║    │
+│    ║                                                                                        ║    │
+│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    │
 │                                                                                                  │
 │ shop-web · feat/checkout · worker of checkout                                                    │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │

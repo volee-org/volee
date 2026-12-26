@@ -4,31 +4,31 @@ expression: "screen(&mut app, 100, 30)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                               rex
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2
-────────────────────────────────────────────────────────────────────────────────────────────────────
-╭─ R┏━ new ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓━━━┓
-│ ▾ ┃    ● worker   one task in one repository, on its own branch. Say it in one sentence.     ┃   ┃
-│   ┃    ○ mission  one goal over several repositories. A coordinator splits it.               ┃%  ┃
-│   ┃    ○ lead     a session you talk to. It starts the others and edits nothing.             ┃%  ┃
-│ ▾ ┃                                                                                          ┃%  ┃
-│   ┃    repository   ‹ shop-api ›   /work/shop-api                                            ┃%  ┃
-│   ┃  ▸ name         ▏                                                                        ┃   ┃
-│   ┃    task                                                                                  ┃   ┃
-│ ▾ ┃    under        ‹ nobody ›                                                               ┃   ┃
-│   ┃    model        ‹ sonnet ›                                                               ┃n  ┃
-│   ┃    effort       ‹ medium ›                                                               ┃   ┃
-│   ┃                                                                                          ┃%  ┃
-│   ┃  One session, the cheapest: take it when the task fits in one sentence.                  ┃%  ┃
-│   ┃  It gets volee's hooks. The repository's files are not changed.                          ┃   ┃
-│   ┃                                                                                          ┃   ┃
-│   ┃  WILL RUN  opens here, in volee: a Claude background session                             ┃   ┃
-╰─ ?┃    claude --bg -w name --name name --model sonnet --effort medium                        ┃w ━┛
-╭─ ▸┃    --append-system-prompt-file 'name-….md' -- '…'                                        ┃n ─╮
-│ Ba┃                                                                                          ┃   │
-│   ┃                                                                                          ┃   │
-│ y ┃                                                                                          ┃   │
-│   ┃                                                                                          ┃   │
-│   ┃  tab next field   shift+tab back to the kind   ↵ launch   esc cancel                     ┃   │
-│ sh┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
+────╔═ new ════════════════════════════════════════════════════════════════════════════════════╗────
+╭─ R║                                                                                          ║━━━┓
+│ ▾ ║    ● worker   one task in one repository, on its own branch. Say it in one sentence.     ║   ┃
+│   ║    ○ mission  one goal over several repositories. A coordinator splits it.               ║%  ┃
+│   ║    ○ lead     a session you talk to. It starts the others and edits nothing.             ║%  ┃
+│ ▾ ║                                                                                          ║%  ┃
+│   ║    repository   ‹ shop-api ›   /work/shop-api                                            ║%  ┃
+│   ║  ▸ name         ▏                                                                        ║   ┃
+│   ║    task                                                                                  ║   ┃
+│ ▾ ║    under        ‹ nobody ›                                                               ║   ┃
+│   ║    model        ‹ sonnet ›                                                               ║n  ┃
+│   ║    effort       ‹ medium ›                                                               ║   ┃
+│   ║                                                                                          ║%  ┃
+│   ║  One session, the cheapest: take it when the task fits in one sentence.                  ║%  ┃
+│   ║  It gets volee's hooks. The repository's files are not changed.                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  WILL RUN  opens here, in volee: a Claude background session                             ║   ┃
+╰─ ?║    claude --bg -w name --name name --model sonnet --effort medium                        ║w ━┛
+╭─ ▸║    --append-system-prompt-file 'name-….md' -- '…'                                        ║n ─╮
+│ Ba║                                                                                          ║   │
+│   ║                                                                                          ║   │
+│ y ║                                                                                          ║   │
+│   ║                                                                                          ║   │
+│   ║  tab next field   shift+tab back to the kind   ↵ launch   esc cancel                     ║   │
+│ sh║                                                                                          ║   │
+│ ↵ ╚══════════════════════════════════════════════════════════════════════════════════════════╝   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   NEW   api-orders                                                                       esc close

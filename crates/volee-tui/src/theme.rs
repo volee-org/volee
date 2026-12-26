@@ -150,16 +150,14 @@ pub(crate) fn badge(color: impl Into<Color>) -> Style {
 }
 
 /// Gives the theme's own background to every cell that has none, and its text
-/// color to text that has none. `except` holds another program's screen,
-/// which keeps its own colors, but where `over` is a window of volee's on it.
-pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, except: &[Rect], over: Option<Rect>) {
+/// color to text that has none, but where `foreign` says that another
+/// program's screen is: it keeps its own colors.
+pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, foreign: impl Fn(Position) -> bool) {
     let area = buffer.area;
     for y in area.top()..area.bottom() {
         for x in area.left()..area.right() {
             let at = Position::new(x, y);
-            if except.iter().any(|rect| rect.contains(at))
-                && !over.is_some_and(|rect| rect.contains(at))
-            {
+            if foreign(at) {
                 continue;
             }
             let cell = &mut buffer[(x, y)];
@@ -169,6 +167,79 @@ pub(crate) fn paint(buffer: &mut Buffer, palette: &Palette, except: &[Rect], ove
             if cell.fg == Color::Reset {
                 cell.fg = palette.text;
             }
+        }
+    }
+}
+
+/// How far a color behind a window goes toward the ground.
+const FADED: f32 = 0.6;
+
+/// Fades every cell but those of `lit` toward the ground, for the window that
+/// is there. A terminal told to show no color dims them itself. `ground` says which palette is under a cell: the colors of
+/// another program's screen fade toward what that screen is drawn on.
+pub(crate) fn fade(
+    buffer: &mut Buffer,
+    lit: Rect,
+    colorless: bool,
+    ground: impl Fn(Position) -> Palette,
+) {
+    // The last line speaks for the window: it stays as it is.
+    let mut area = buffer.area;
+    area.height = area.height.saturating_sub(1);
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            let at = Position::new(x, y);
+            if lit.contains(at) {
+                continue;
+            }
+            let palette = ground(at);
+            let cell = &mut buffer[(x, y)];
+            let text = exact(cell.fg).unwrap_or(match cell.fg {
+                Color::Reset => palette.text,
+                // One of the sixteen the terminal alone knows.
+                _ => palette.dim,
+            });
+            cell.fg = mix(text, palette.base, FADED);
+            if cell.bg != Color::Reset {
+                let under = exact(cell.bg).unwrap_or(palette.dim);
+                cell.bg = mix(under, palette.base, FADED);
+            }
+            cell.modifier.remove(Modifier::BOLD);
+            if colorless {
+                cell.modifier.insert(Modifier::DIM);
+            }
+        }
+    }
+}
+
+/// Takes every color away, for a terminal told to show none. Left there, each
+/// would be written as an empty sequence, which also ends bold and the rest.
+/// A label is then told by its reversed ground.
+pub(crate) fn uncolor(buffer: &mut Buffer) {
+    for cell in &mut buffer.content {
+        if cell.bg != Color::Reset && cell.modifier.contains(Modifier::BOLD) {
+            cell.modifier.insert(Modifier::REVERSED);
+        }
+        cell.fg = Color::Reset;
+        cell.bg = Color::Reset;
+    }
+}
+
+/// The red, green and blue of a color, unless only the terminal knows them.
+fn exact(color: Color) -> Option<Color> {
+    let Color::Indexed(n) = color else {
+        return matches!(color, Color::Rgb(..)).then_some(color);
+    };
+    let level = |n: u8| if n == 0 { 0 } else { 55 + n * 40 };
+    match n {
+        0..=15 => None,
+        16..=231 => {
+            let n = n - 16;
+            Some(Color::Rgb(level(n / 36), level(n / 6 % 6), level(n % 6)))
+        }
+        232..=255 => {
+            let gray = 8 + (n - 232) * 10;
+            Some(Color::Rgb(gray, gray, gray))
         }
     }
 }
@@ -296,6 +367,8 @@ pub struct Look {
     pub background: Background,
     /// What the terminal said of its own background.
     pub terminal: Appearance,
+    /// Whether the terminal is told to show no color (`NO_COLOR`).
+    pub colorless: bool,
 }
 
 impl Default for Look {
@@ -306,6 +379,7 @@ impl Default for Look {
             config: None,
             background: Background::default(),
             terminal: Appearance::default(),
+            colorless: false,
         }
     }
 }
@@ -328,6 +402,7 @@ impl Look {
             config,
             background: saved.background,
             terminal,
+            colorless: false,
         }
     }
 
@@ -345,6 +420,15 @@ impl Look {
             .find(|theme| theme.id == self.theme && theme.unavailable.is_none())
             .unwrap_or(&themes[0])
             .palette(self.terminal)
+    }
+
+    /// Colors close to the terminal's own, for what another program shows.
+    pub(crate) fn on_terminal(&self) -> Palette {
+        if self.painted() {
+            all(&[])[0].palette(self.terminal)
+        } else {
+            self.palette()
+        }
     }
 
     /// What to say when the theme chosen cannot be had.

@@ -6,10 +6,10 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use crate::app::{App, Effect, Overlay};
-use crate::draw::{Frame, boxed, put, windows::wrap};
+use crate::draw::{put, windows, windows::wrap};
 use crate::theme::{self, Background, Look, bold, fg};
 
-const WIDTH: u16 = 54;
+const WIDTH: u16 = 56;
 
 /// Where the cursor is, and what to go back to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,7 +76,7 @@ impl App {
 pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) {
     let themes = app.look.themes();
     let width = WIDTH.min(area.width);
-    let inner = usize::from(width.saturating_sub(4));
+    let inner = usize::from(width.saturating_sub(6));
     let mut foot = Vec::new();
     let background = app.look.background_words();
     foot.extend(wrap(&format!("b  background: {background}"), inner));
@@ -92,27 +92,17 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
         let said = format!("config.lua sets theme = \"{set}\": it wins, ↵ will not keep yours.");
         foot.extend(wrap(&said, inner));
     }
-    foot.push("↑↓ look   ↵ keep   esc back".to_owned());
-
-    // Borders, a blank line above and below the list.
-    let extra = u16::try_from(foot.len() + 4).unwrap_or(u16::MAX);
+    // The frame, what is said under the list and the keys; then an empty line
+    // before each, when there is room for them and the whole list.
+    let fixed = u16::try_from(foot.len() + 3).unwrap_or(u16::MAX);
     let lines = theme::rows(&themes);
-    let rows = u16::try_from(lines.len())
-        .unwrap_or(u16::MAX)
-        .min(area.height.saturating_sub(extra));
-    let height = (rows + extra).min(area.height);
-    let at = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
-    );
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)].reset();
-        }
-    }
-    let inside = boxed(buffer, at, "theme", Frame::Focused);
+    let all = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+    let left = area.height.saturating_sub(fixed.saturating_add(2));
+    let rows = all.min(left);
+    let gaps = (left - rows).min(2);
+    let height = rows + fixed + gaps - 2;
+    let inside = windows::window(buffer, area, width, height, "theme");
+    windows::keep_the_colors();
     let shown = usize::from(rows);
     // The list scrolls to keep the cursor in it.
     let cursor = lines
@@ -120,10 +110,10 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
         .position(|row| row.index == Some(picker.at))
         .unwrap_or(0);
     let first = cursor.saturating_sub(shown.saturating_sub(1));
-    for (y, row) in (inside.y + 1..).zip(lines.iter().skip(first).take(shown)) {
+    for (y, row) in (inside.y..).zip(lines.iter().skip(first).take(shown)) {
         let here = row.index == Some(picker.at);
         if here {
-            put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
+            put(buffer, inside.x + 2, y, 1, "▸", bold(theme::LAVENDER));
         }
         let style = if here {
             bold(theme::LAVENDER)
@@ -144,22 +134,23 @@ pub(crate) fn draw(app: &App, picker: &Picker, buffer: &mut Buffer, area: Rect) 
         };
         put(
             buffer,
-            inside.x + 3,
+            inside.x + 4,
             y,
-            inside.width.saturating_sub(4),
+            inside.width.saturating_sub(6),
             &name,
             style,
         );
     }
-    let below = inside.y + 2 + rows;
+    let below = inside.y + rows + gaps.min(1);
     for (y, line) in (below..inside.bottom()).zip(&foot) {
         put(
             buffer,
-            inside.x + 1,
+            inside.x + 2,
             y,
-            inside.width.saturating_sub(2),
+            inside.width.saturating_sub(4),
             line,
             fg(theme::DIM),
         );
     }
+    windows::foot(buffer, inside, "↑↓ look   ↵ keep   esc back");
 }

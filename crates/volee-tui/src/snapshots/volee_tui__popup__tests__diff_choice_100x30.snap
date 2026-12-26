@@ -13,14 +13,14 @@ expression: "screen(&mut app, width, height)"
 │   ◆ auth-refactor    ● │ ┃ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  ┃
 │   ◆ checkout         ◉ │ ┃      │  ├─ ◇ Explore: cart totals                           ● 2 min   ┃
 │                        │ ┃      │  ├─ ◎ monitor: watch the build                       ● 4 min   ┃
-│ ▾ ON THEIR ┏━ diff · web-checkout ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ● 5 min   ┃
-│   ● nightly┃                                                                        ┃  ● 30 min  ┃
-│   ○ try-rat┃  ▸ volee      the whole change against main                            ┃  ✓ 3 min   ┃
-│            ┃    lazygit    what is not committed, and the commits one by one        ┃d      38%  ┃
-│            ┃                                                                        ┃       22%  ┃
-│            ┃  ↵ open   ↑↓ choose   esc close                                        ┃            ┃
-│            ┃                                                                        ┃            ┃
-│            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            ┃
+│ ▾ ON THEIR ╔═ diff · web-checkout ══════════════════════════════════════════════════╗  ● 5 min   ┃
+│   ● nightly║                                                                        ║  ● 30 min  ┃
+│   ○ try-rat║  ▸ volee      the whole change against main                            ║  ✓ 3 min   ┃
+│            ║    lazygit    what is not committed, and the commits one by one        ║d      38%  ┃
+│            ║                                                                        ║       22%  ┃
+│            ║  ↵ open   ↑↓ choose   esc close                                        ║            ┃
+│            ║                                                                        ║            ┃
+│            ╚════════════════════════════════════════════════════════════════════════╝            ┃
 ╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

@@ -3,26 +3,26 @@ source: crates/volee-tui/src/left_tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ nothing waits for you   ◇ 2 without a role  ·  L links them     leads 1
-───┏━ close mission checkout? ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓───
-┏━ ┃    ↑ 2 more                                                            ┃━━┓
-┃  ┃    worker-2: set aside: remove its worktree                            ┃  ┃
-┃ ▸┃    worker-3: set aside: remove its worktree                            ┃  ┃
-┃  ┃    worker-4: set aside: remove its worktree                            ┃  ┃
-┃  ┃    worker-5: set aside: remove its worktree                            ┃  ┃
-┃  ┃    worker-6: set aside: remove its worktree                            ┃  ┃
-┃  ┃    worker-7: set aside: remove its worktree                            ┃  ┃
-┃  ┃    worker-8: set aside: remove its worktree                            ┃  ┃
-┃  ┃  worker-9: no proof that its work landed: no merged pull request       ┃  ┃
-┃  ┃  holds it.                                                             ┃  ┃
-┃  ┃  ▸ set aside: remove its worktree                                      ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┗━ ┃  The mission is marked closed, with today's date and this line:        ┃ ━┛
-╭─ ┃  │ Sell more than one thing▏                                           ┃ ─╮
-│ W┃  No other branch is deleted. A worker that stays is listed under this  ┃  │
-│  ┃  mission.                                                              ┃  │
-│  ┃                                                                        ┃  │
-│ s┃  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ┃  │
-│ ↵┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-╰──────────────────────────────────────────────────────────────────────────────╯
+ ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
+───║                                                                        ║───
+┏━ ║    ↑ 2 more                                                            ║━━┓
+┃  ║    worker-2: set aside: remove its worktree                            ║  ┃
+┃ ▸║    worker-3: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-4: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-5: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-6: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-7: set aside: remove its worktree                            ║  ┃
+┃  ║    worker-8: set aside: remove its worktree                            ║  ┃
+┃  ║  worker-9: no proof that its work landed: no merged pull request       ║  ┃
+┃  ║  holds it.                                                             ║  ┃
+┃  ║  ▸ set aside: remove its worktree                                      ║  ┃
+┃  ║                                                                        ║  ┃
+┗━ ║  The mission is marked closed, with today's date and this line:        ║ ━┛
+╭─ ║  │ Sell more than one thing▏                                           ║ ─╮
+│ W║  No other branch is deleted. A worker that stays is listed under this  ║  │
+│  ║  mission.                                                              ║  │
+│  ║                                                                        ║  │
+│ s║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  │
+│ ↵║                                                                        ║  │
+╰──╚════════════════════════════════════════════════════════════════════════╝──╯
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

@@ -9,16 +9,16 @@ expression: "sized(&mut app, width, height)"
 ┃                                                                              ┃
 ┃   ├─ ◆ auth-refactor                        mission     ● working       38%  ┃
 ┃   ╰─ ◆ checkout                             mission     ◉ 1 waits       38%  ┃
-┃      ├─ ● api-orders                        worker      ◉ permission    38%  ┃
-┃  ┏━ gone ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-┃  ┃  This request is gone: it was answered in the terminal, or its hold    ┃  ┃
-┃  ┃  ran out and the terminal asks now.                                    ┃  ┃
-┃  ┃  What you wrote is kept here until you close it.                       ┃  ┃
-┃  ┃  │ first no, ask me before you quit or remove any of my files▏         ┃  ┃
-┃  ┃                                                                        ┃  ┃
-┃ ▸┃  esc close                                                             ┃  ┃
-┗━ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ━┛
-╭─ ▸ worker · web-checkout · working ────────────────────────────────── 3 min ─╮
+┃  ╔═ gone ═════════════════════════════════════════════════════════════════╗  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  This request is gone: it was answered in the terminal, or its hold    ║  ┃
+┃  ║  ran out and the terminal asks now.                                    ║  ┃
+┃  ║  What you wrote is kept here until you close it.                       ║  ┃
+┃  ║  │ first no, ask me before you quit or remove any of my files▏         ║  ┃
+┃  ║                                                                        ║  ┃
+┃ ▸║  esc close                                                             ║  ┃
+┗━ ║                                                                        ║ ━┛
+╭─ ╚════════════════════════════════════════════════════════════════════════╝ ─╮
 │ Edit: src/cart/CartPage.tsx                                                  │
 │                                                                              │
 │                                                                              │

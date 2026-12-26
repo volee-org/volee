@@ -407,27 +407,13 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
     };
     let width = body.width.saturating_sub(4).min(76);
     let inner = usize::from(width.saturating_sub(6));
-    let mut lines = vec![String::new()];
-    lines.extend(crate::draw::windows::wrap(why, inner));
+    let mut lines = crate::draw::windows::wrap(why, inner);
     lines.push(String::new());
     lines.push(format!("{} is not typed into any more.", view.name));
     lines.push(String::new());
-    lines.push(keys);
-    let height = u16::try_from(lines.len() + 3)
-        .unwrap_or(u16::MAX)
-        .min(body.height);
-    let area = Rect::new(
-        body.x + (body.width - width) / 2,
-        body.y + (body.height - height) / 2,
-        width,
-        height,
-    );
-    for y in area.y..area.bottom() {
-        for x in area.x..area.right() {
-            buffer[(x, y)].reset();
-        }
-    }
-    let inside = boxed(buffer, area, title, Box::Focused);
+    let rows = u16::try_from(lines.len() + 1).unwrap_or(u16::MAX);
+    let inside = crate::draw::windows::window(buffer, body, width, rows, title);
+    crate::draw::windows::foot(buffer, inside, &keys);
     for (line, y) in lines.iter().zip(inside.y..inside.bottom()) {
         put(
             buffer,

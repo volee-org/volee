@@ -11,18 +11,18 @@ expression: screen(&mut app)
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃  RISK LOW                                                             ┃
 │   ◆ auth-refactor    ● │ ┃  · documentation only                                                 ┃
-│   ◆ checkout         ◉ │ ┃                                                                       ┃
-│  ┏━ merge docs/orders into main? (docs-api) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ┃
-│ ▾┃  pull request #12 · tip b07d3e8 · risk low                                                 ┃  ┃
-│  ┃  The review found 1 thing(s). It is an opinion, not a gate.                                ┃  ┃
-│  ┃  Nothing says this work goes into main: it is volee's guess. Set repos.<name>.base in      ┃  ┃
-│  ┃  config.lua to choose.                                                                     ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  No branch is deleted. The journal records the result.                                     ┃  ┃
-│  ┃                                                                                            ┃  ┃
-│  ┃  y merge   esc cancel                                                                      ┃  ┃
-╰─ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛━━┛
-╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
+│  ╔═ merge docs/orders into main? (docs-api) ══════════════════════════════════════════════════╗  ┃
+│  ║                                                                                            ║  ┃
+│ ▾║  pull request #12 · tip b07d3e8 · risk low                                                 ║  ┃
+│  ║  The review found 1 thing(s). It is an opinion, not a gate.                                ║  ┃
+│  ║  Nothing says this work goes into main: it is volee's guess. Set repos.<name>.base in      ║  ┃
+│  ║  config.lua to choose.                                                                     ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  No branch is deleted. The journal records the result.                                     ║  ┃
+│  ║                                                                                            ║  ┃
+│  ║  y merge   esc cancel                                                                      ║  ┃
+╰─ ║                                                                                            ║━━┛
+╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
 │                                                                                                  │
 │                                                                                                  │

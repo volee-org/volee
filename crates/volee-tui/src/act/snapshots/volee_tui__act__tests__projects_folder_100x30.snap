@@ -12,15 +12,15 @@ expression: window
 ┃ ▾ MISSIONS ─────────── ┃ │   ╰─ ◆ checkout                      mission     ◉ 1 waits       38%  │
 ┃   ◆ auth-refactor    ● ┃ │ ▸    ├─ ● api-orders                 worker      ◉ permission    38%  │
 ┃   ◆ checkout         ◉ ┃ │      │  ├─ ◇ Explore: cart totals                           ● 2 min   │
-┃                        ┃ │      │  ├─ ◎ monitor: watch the build                       ● 4 min   │
-┃ ▾┏━ projects ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-┃  ┃  ▸ sandbox            ignored · sandbox/ and every project under it (1 known)   /w/sandb…  ┃  │
-┃  ┃    alpha              ignored · test folder   /w/sandbox/alpha                             ┃  │
-┃  ┃    trial              ignored · test folder   /w/trial                                     ┃  │
-┃  ┃                                                                                            ┃  │
-┃  ┃  z take back   esc close                                                                   ┃  │
-┃  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-┃                        ┃ │                                                                       │
+┃  ╔═ projects ═════════════════════════════════════════════════════════════════════════════════╗  │
+┃ ▾║                                                                                            ║  │
+┃  ║  ▸ sandbox            ignored · sandbox/ and every project under it (1 known)   /w/sandb…  ║  │
+┃  ║    alpha              ignored · test folder   /w/sandbox/alpha                             ║  │
+┃  ║    trial              ignored · test folder   /w/trial                                     ║  │
+┃  ║                                                                                            ║  │
+┃  ║  z take back   esc close                                                                   ║  │
+┃  ║                                                                                            ║  │
+┃  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
 ┗━ ? keys ━━━━━━━━━━━━━━━┛ ╰─ + zoom · - overview ───────────────────────────── 4 hidden · . show ─╯
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │

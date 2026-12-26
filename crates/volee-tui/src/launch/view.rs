@@ -6,31 +6,23 @@ use ratatui::style::Style;
 
 use super::form::Field;
 use super::{EFFORTS, Form, Kind, MODELS, Setup, Where, plan};
-use crate::draw::{Frame, boxed, put};
+use crate::draw::{put, windows};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
 
 /// Draws the dialog over the screen.
 pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) {
-    let width = 92.min(area.width.saturating_sub(2));
-    let height = 24.min(area.height.saturating_sub(2));
-    let at = Rect::new(
-        area.x + (area.width - width) / 2,
-        area.y + (area.height - height) / 2,
-        width,
-        height,
-    );
-    for y in at.y..at.bottom() {
-        for x in at.x..at.right() {
-            buffer[(x, y)].reset();
-        }
-    }
-    let inside = boxed(buffer, at, "new", Frame::Focused);
-    let room = usize::from(inside.width.saturating_sub(4));
+    const WIDTH: u16 = 92;
+    // The frame, and two columns on each side.
+    let room = usize::from(WIDTH.min(area.width.saturating_sub(2)).saturating_sub(6));
+    let mut lines = wrapped(body(form, setup, room, true), room);
+    // An empty line above the keys, when there is room; it is no smaller for
+    // a form that says less.
+    let rows = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX).max(22);
+    let inside = windows::window(buffer, area, WIDTH, rows, "new");
     // The keys stay on screen, whatever else does not fit.
     let tall = usize::from(inside.height.saturating_sub(1));
     // A sentence that does not fit goes on the next line, never cut.
-    let mut lines = wrapped(body(form, setup, room, true), room);
     if lines.len() > tall {
         lines = wrapped(body(form, setup, room, false), room);
     }
@@ -59,14 +51,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
             style,
         );
     }
-    put(
-        buffer,
-        inside.x + 2,
-        inside.bottom().saturating_sub(1),
-        inside.width.saturating_sub(4),
-        keys,
-        fg(theme::DIM),
-    );
+    windows::foot(buffer, inside, keys);
 }
 
 /// Each line cut at spaces to `room` columns; what follows the first line is

@@ -17,25 +17,25 @@ expression: "screen(&mut app, width, height)"
 │   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
 │▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃               ┏━ link · try-ratatui ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓          ┃│                                    │
-╭─ on its own · try-ratatui ───╮ ┃               ┃  Claude Code · a terminal · on its own, not linked                                       ┃          ┃│                                    │
-│ repo     sandbox             │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│ branch   main                │ ┃               ┃  WHERE DOES IT GO?                                                                       ┃          ┃│                                    │
-│ model    ?                   │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│ ctx      ?                   │ ┃               ┃  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ┃          ┃│                                    │
-│ state    ○ idle 52 min       │ ┃               ┃    2  new mission under lead-shop           this session becomes its coordinator         ┃          ┃│                                    │
-│ role     on its own · no lea…│ ┃               ┃    3  make it a lead                        you talk to it, it starts the others         ┃          ┃│                                    │
-│ where    a terminal          │ ┃               ┃    4  on its own                            no link (this is also how you unlink)        ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ┃          ┃│                                    │
-│                              │ ┃               ┃  It stays where it is and is not typed in.                                               ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃                                                                                          ┃          ┃│                                    │
-│                              │ ┃               ┃  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ┃          ┃│                                    │
-│                              │ ┃               ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛          ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃               ╔═ link · try-ratatui ═════════════════════════════════════════════════════════════════════╗          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃               ║                                                                                          ║          ┃│                                    │
+╭─ on its own · try-ratatui ───╮ ┃               ║  Claude Code · a terminal · on its own, not linked                                       ║          ┃│                                    │
+│ repo     sandbox             │ ┃               ║                                                                                          ║          ┃│                                    │
+│ branch   main                │ ┃               ║  WHERE DOES IT GO?                                                                       ║          ┃│                                    │
+│ model    ?                   │ ┃               ║                                                                                          ║          ┃│                                    │
+│ ctx      ?                   │ ┃               ║  ▸ 1  worker of lead lead-shop              one task, straight under the lead            ║          ┃│                                    │
+│ state    ○ idle 52 min       │ ┃               ║    2  new mission under lead-shop           this session becomes its coordinator         ║          ┃│                                    │
+│ role     on its own · no lea…│ ┃               ║    3  make it a lead                        you talk to it, it starts the others         ║          ┃│                                    │
+│ where    a terminal          │ ┃               ║    4  on its own                            no link (this is also how you unlink)        ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║          ┃│                                    │
+│                              │ ┃               ║  It stays where it is and is not typed in.                                               ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ║  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ║          ┃│                                    │
+│                              │ ┃               ║                                                                                          ║          ┃│                                    │
+│                              │ ┃               ╚══════════════════════════════════════════════════════════════════════════════════════════╝          ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
