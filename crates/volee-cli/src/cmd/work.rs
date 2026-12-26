@@ -2,7 +2,11 @@
 //! daemon judges who asks. An action that needs a new agent is launched here:
 //! the daemon starts none.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use anyhow::{Context, Result, bail};
+use volee_proto::client::ClientError;
+use volee_proto::methods::Method;
 use volee_proto::ui::MissionCard;
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
@@ -26,6 +30,28 @@ fn action_named(text: &str) -> Result<ActionRef> {
         .with_context(|| format!("{} is not <mission>/<number>", printable(text)))
 }
 
+/// The key of this request: the daemon takes it once, whatever is sent again.
+fn key() -> String {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    let since = since.unwrap_or_default().as_millis();
+    format!("ask-{}-{since}", std::process::id())
+}
+
+/// Asks the daemon, and once more when it stopped before it answered.
+async fn asked<M: Method>(params: M::Params) -> Result<M::Output>
+where
+    M::Params: Clone,
+{
+    let client = connect_or_start().await?;
+    match client.call::<M>(params.clone()).await {
+        Err(ClientError::Closed | ClientError::Io(_)) => {
+            let client = connect_or_start().await?;
+            Ok(client.call::<M>(params).await?)
+        }
+        said => Ok(said?),
+    }
+}
+
 pub(crate) async fn done(result: String, next: Vec<String>, action: Option<String>) -> Result<()> {
     let action = action.as_deref().map(action_named).transpose()?;
     let client = connect_or_start().await?;
@@ -47,25 +73,25 @@ pub(crate) async fn fix(
     let setup = super::launch::setup(&crate::connect::paths()?)?;
     let found =
         volee_tui::launch::repo_named(&setup, &repo, &setup.here).map_err(anyhow::Error::msg)?;
-    let client = connect_or_start().await?;
     let params = FixParams {
         repo: found.path,
         words,
         model,
         effort,
         by: by(),
+        key: key(),
     };
-    said(client.call::<MissionFix>(params).await?).await
+    said(asked::<MissionFix>(params).await?).await
 }
 
 pub(crate) async fn act(mission: String, what: Change) -> Result<()> {
-    let client = connect_or_start().await?;
     let params = ActParams {
         mission,
         what,
         by: by(),
+        key: key(),
     };
-    said(client.call::<MissionAct>(params).await?).await
+    said(asked::<MissionAct>(params).await?).await
 }
 
 pub(crate) async fn show(mission: String, json: bool) -> Result<()> {

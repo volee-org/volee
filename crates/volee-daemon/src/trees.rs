@@ -287,6 +287,14 @@ fn seat(
     let made = known.filter(|tree| tree.made_at != 0);
     let tree = if let Some(tree) = made {
         if !tree.folder.is_dir() {
+            let tip = git.branch_tip(&repo, &tree.branch);
+            if tip.is_ok_and(|tip| tip.is_none()) {
+                return Err(format!(
+                    "the worktree of the mission is gone, and its branch {} too: close the \
+                     mission {} and open another one",
+                    tree.branch, coordinator.name
+                ));
+            }
             return Err(format!(
                 "the worktree of the mission is gone: {}. To bring it back, in {}: git worktree \
                  prune, then git worktree add {0} {}",
@@ -541,6 +549,12 @@ pub(crate) async fn give_seat(
     peer: Option<u32>,
     mut record: LaunchRecord,
 ) -> Result<LaunchRecord, DaemonError> {
+    let (store, asked) = (crate::ui::launch_store(shared)?, record.clone());
+    let known = blocking(move || missions::asked_again(&store, &asked)).await?;
+    if let Some(known) = known.map_err(DaemonError::Unavailable)? {
+        copy_into(shared, &known, None).await?;
+        return Ok(known);
+    }
     crate::ui::may_put_record(shared, peer, &record).await?;
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     // What only the daemon says.
@@ -554,7 +568,7 @@ pub(crate) async fn give_seat(
         .map(|(dir, _)| dir)
         .collect();
     let store = crate::ui::launch_store(shared)?;
-    let config = shared.settings.clone();
+    let (config, machine) = (shared.settings.clone(), shared.programs);
     let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         if store.is_written(&record.id, peer)? {
@@ -564,7 +578,7 @@ pub(crate) async fn give_seat(
             missions::not_closing(&store, mission)?;
         }
         let mut launches = store.open()?;
-        let opened = missions::opened(&store, &launches, &mut record)?;
+        let opened = missions::opened(&store, &snapshot, &launches, &mut record, machine)?;
         if opened.is_some() {
             launches = store.open()?;
         }
@@ -595,18 +609,16 @@ pub(crate) async fn give_seat(
                 let mut as_noted = of.clone();
                 given.action = Some(missions::started(&mut as_noted, &given, by.clone(), now()));
             }
-            if !store.join(&given, of.map(|record| record.id.as_str()), peer)? {
+            let begin = |record: &mut LaunchRecord| {
+                let mut begun = given.clone();
+                begun.action = asked;
+                missions::started(record, &begun, by, now());
+            };
+            if !store.join(&given, of.map(|record| record.id.as_str()), begin, peer)? {
                 if let Some(tree) = made {
                     unmake(&GitCli::new(), &tree);
                 }
                 return Err(CLOSED.to_owned());
-            }
-            if let Some(of) = of {
-                let mut begun = given.clone();
-                begun.action = asked;
-                store.rewrite(&of.id, |record| {
-                    missions::started(record, &begun, by, now());
-                })?;
             }
             Ok((given, made))
         })();

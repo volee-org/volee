@@ -219,6 +219,8 @@ pub(crate) struct Keeper {
     pub(crate) database: std::path::PathBuf,
     pub(crate) ui: Arc<crate::ui::Ui>,
     pub(crate) program: String,
+    pub(crate) machine: volee_mux::programs::ReadMachine,
+    pub(crate) halves: std::sync::Mutex<super::Halves>,
 }
 
 impl Keeper {
@@ -272,13 +274,20 @@ impl Keeper {
             return Ok(false);
         }
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = self.store.open()?;
+        let mut launches = self.store.open()?;
+        let now = crate::acts::now_ms();
+        let mut halves = self.halves.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut changed = halves.clear(&self.store, &snapshot, &launches, self.machine, now)?;
+        drop(halves);
+        if changed {
+            launches = self.store.open()?;
+        }
         let missions: Vec<&LaunchRecord> = launches
             .iter()
             .filter(|l| l.kind == Place::Mission && !l.actions.is_empty())
             .collect();
         if missions.is_empty() {
-            return Ok(false);
+            return Ok(changed);
         }
         let sessions = launches
             .iter()
@@ -286,8 +295,6 @@ impl Keeper {
             .filter_map(|l| l.session_id.as_deref())
             .collect();
         let stops = self.stops(&snapshot, &sessions)?;
-        let now = crate::acts::now_ms();
-        let mut changed = false;
         for mission in missions {
             let ways = self.ways(mission, &launches)?;
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {

@@ -1,17 +1,21 @@
 //! A launch in a repository makes a mission or joins one (ADR 0061). Everything
 //! here runs under the lock that gives the places.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, PoisonError};
 
 use volee_git::{Git as _, GitCli};
+use volee_mux::programs::ReadMachine;
 use volee_proto::records::{CloseParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Origin, Step, frozen};
 
+use super::closes::STARTS_MS;
 use super::rights::open_one;
-use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, put_back, record_of};
+use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by};
+use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
 use crate::error::DaemonError;
 use crate::server::Shared;
@@ -49,12 +53,137 @@ fn not_open(launches: &[LaunchRecord], name: &str, repo: &Path) -> String {
     )
 }
 
+/// The launch `asked` was given already, when it is asked a second time and its
+/// agent did not come yet: its client had no answer from a daemon that stopped.
+pub(crate) fn asked_again(
+    store: &LaunchStore,
+    asked: &LaunchRecord,
+) -> Result<Option<LaunchRecord>, String> {
+    let launches = store.open()?;
+    let mut known = launches.into_iter().filter(|l| l.id == asked.id);
+    Ok(known.find(|known| known.seat.is_some() && is_the_same(store, known, asked)))
+}
+
+fn is_the_same(store: &LaunchStore, known: &LaunchRecord, asked: &LaunchRecord) -> bool {
+    let what = |l: &LaunchRecord| {
+        let words = (l.name.clone(), l.task.clone(), l.options.clone());
+        (l.kind, l.session_id.clone(), l.cwd.clone(), words)
+    };
+    let heard = known.session_id.as_deref();
+    what(known) == what(asked)
+        && (asked.mission.is_none() || asked.mission == known.mission)
+        && !heard.is_some_and(|session| store.was_heard(session))
+}
+
+/// Takes away the mission `mission` when it is only what is left of a launch
+/// that never came: its daemon, or its client, died halfway. Whoever asks again
+/// finds the name free. One whose agent may still come has the time a launch
+/// takes.
+fn cleared(
+    store: &LaunchStore,
+    snapshot: &Snapshot,
+    launches: &[LaunchRecord],
+    mission: &LaunchRecord,
+    machine: ReadMachine,
+) -> Result<bool, String> {
+    let mut its = launches
+        .iter()
+        .filter(|l| l.id != mission.id && l.mission == mission.mission);
+    let (first, more) = (its.next(), its.next());
+    if more.is_some() || !is_a_start(mission, first) {
+        return Ok(false);
+    }
+    if let Some(launch) = first {
+        let heard = launch.session_id.as_deref();
+        let since = crate::acts::now_ms() - STARTS_MS;
+        if next::agent_of(snapshot, launch).is_some()
+            || heard.is_some_and(|session| store.was_heard(session))
+            || store.opened_at(&launch.id)?.is_none_or(|at| at > since)
+        {
+            return Ok(false);
+        }
+    }
+    if !crate::trees::take_back(mission, machine) {
+        return Ok(false);
+    }
+    if let Some(launch) = first {
+        store.close(&launch.id)?;
+    }
+    store.close(&mission.id)?;
+    Ok(true)
+}
+
+/// Whether a mission holds nothing but the start of the launch that opened it,
+/// `launch`, or one that is not written.
+fn is_a_start(mission: &LaunchRecord, launch: Option<&LaunchRecord>) -> bool {
+    let by = |id: &String| opened_by(id) == mission.id;
+    let its = match mission.actions.as_slice() {
+        [] => launch.is_none() && mission.id.starts_with(&opened_by("")),
+        [action] => action.state != Step::Done && action.agent.as_ref().is_some_and(by),
+        _ => false,
+    };
+    mission.no_session && its && launch.is_none_or(|launch| by(&launch.id))
+}
+
+/// How long something half done is left to whoever may be doing it.
+const HALF_MS: i64 = 5_000;
+
+/// The missions where a launch was left half done, and since when they are seen.
+#[derive(Debug, Default)]
+pub(crate) struct Halves(HashMap<String, i64>);
+
+impl Halves {
+    /// Clears what is left of the launches no daemon or client finished: a
+    /// mission with no agent, and an action given to one whose launch is closed.
+    pub(super) fn clear(
+        &mut self,
+        store: &LaunchStore,
+        snapshot: &Snapshot,
+        launches: &[LaunchRecord],
+        machine: ReadMachine,
+        now: i64,
+    ) -> Result<bool, String> {
+        let mut changed = false;
+        let mut seen = HashMap::new();
+        for mission in launches.iter().filter(|l| l.kind == Place::Mission) {
+            let its = |l: &LaunchRecord| l.id != mission.id && l.mission == mission.mission;
+            let start = is_a_start(mission, None) && !launches.iter().any(its);
+            let gone: Vec<&String> = mission
+                .actions
+                .iter()
+                .filter(|a| a.state != Step::Done)
+                .filter_map(|a| a.agent.as_ref())
+                .filter(|id| !launches.iter().any(|l| l.id == **id))
+                .collect();
+            if !start && gone.is_empty() {
+                continue;
+            }
+            // The client of one that got no agent may ask for it again.
+            let wait = if gone.is_empty() { STARTS_MS } else { HALF_MS };
+            let since = *self.0.get(&mission.id).unwrap_or(&now);
+            if now - since < wait {
+                seen.insert(mission.id.clone(), since);
+            } else if start && cleared(store, snapshot, launches, mission, machine)? {
+                changed = true;
+            } else {
+                for launch in gone {
+                    changed |= store.rewrite(&mission.id, |record| put_back(record, launch))?;
+                }
+            }
+        }
+        self.0 = seen;
+        Ok(changed)
+    }
+}
+
 /// The name of the mission `worker` opens: its own, or with its repository when
 /// that one is somebody's in another repository.
 fn free_name(
     store: &LaunchStore,
+    snapshot: &Snapshot,
     launches: &[LaunchRecord],
     worker: &LaunchRecord,
+    machine: ReadMachine,
 ) -> Result<String, String> {
     let name = &worker.name;
     if !is_taken(store, launches, name) {
@@ -73,6 +202,11 @@ fn free_name(
     };
     // One that is only linked to that name may be anywhere.
     if its.peek().is_none() || its.any(here) {
+        if let Some(mission) = record_of(launches, name)
+            && cleared(store, snapshot, launches, mission, machine)?
+        {
+            return Ok(name.clone());
+        }
         return Err(if is_open(store, launches, name) {
             format!(
                 "an open mission is already called {name}: launch it with --mission {name} to \
@@ -94,17 +228,24 @@ fn free_name(
 /// joins one that is there. Returns the id of the mission it opened.
 pub(crate) fn opened(
     store: &LaunchStore,
+    snapshot: &Snapshot,
     launches: &[LaunchRecord],
     worker: &mut LaunchRecord,
+    machine: ReadMachine,
 ) -> Result<Option<String>, String> {
     if worker.kind != Place::Worker || worker.mission.is_some() {
         return Ok(None);
     }
-    let name = free_name(store, launches, worker)?;
+    let id = opened_by(&worker.id);
+    // A daemon that stopped opened it, and its client asks again.
+    if let Some(left) = launches.iter().find(|l| l.id == id) {
+        worker.mission.clone_from(&left.mission);
+        return Ok(Some(id));
+    }
+    let name = free_name(store, snapshot, launches, worker, machine)?;
     let task = worker.task.as_deref().unwrap_or(&name);
-    let id = super::opened_by(&worker.id);
     let mission = new(id.clone(), &name, task, &worker.cwd, worker.parent.clone());
-    if !store.join(&mission, None, None)? {
+    if !store.join(&mission, None, |_| {}, None)? {
         return Err("the mission could not be opened: try again".to_owned());
     }
     worker.mission = Some(name);

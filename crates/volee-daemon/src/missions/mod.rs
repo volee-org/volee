@@ -23,7 +23,9 @@ pub(crate) use acts::{act, done};
 pub(crate) use closes::may_close;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
-pub(crate) use launched::{given_up, joined, linked, not_started, opened, started, told};
+pub(crate) use launched::{
+    Halves, asked_again, given_up, joined, linked, not_started, opened, started, told,
+};
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
 pub(crate) use rights::{asker, may_lead};

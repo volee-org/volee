@@ -69,6 +69,10 @@ pub struct Action {
     /// "no result yet".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silent_at: Option<i64>,
+    /// The key of the request that asked for it: the same request made twice asks
+    /// for it once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
     /// When the coordinator was told that it is asked: once, whatever becomes of
     /// that message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -534,6 +538,9 @@ pub struct FixParams {
     /// The session of the agent that asks, as it says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// Another one for each request ([`Action::key`]). Empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
 }
 
 /// Changes what a mission has to do: the person, the lead above it, or its
@@ -557,6 +564,9 @@ pub struct ActParams {
     /// The session of the agent that asks, as it says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+    /// Another one for each request ([`Action::key`]). Empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
 }
 
 /// One change to what a mission has to do.

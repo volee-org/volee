@@ -366,7 +366,7 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
                 now,
             },
             _,
-        ) => ask(here, mission, &words, (model, effort), now),
+        ) => ask(here, mission, &words, (model, effort), now, &params.key),
         (
             Change::Start {
                 model,
@@ -413,7 +413,13 @@ fn ask(
     text: &str,
     named: (Option<String>, Option<String>),
     now: bool,
+    key: &str,
 ) -> Result<Did, String> {
+    if let Some(id) = asked_with(mission, key, &here.by) {
+        let mut did = said(here, mission, id, now, "asked");
+        did.noted = None;
+        return Ok(did);
+    }
     if let Some(why) = closed_list(mission) {
         return Err(why.to_owned());
     }
@@ -422,6 +428,7 @@ fn ask(
     let after = rewritten(here, mission, |record| {
         id = add(record, &text, Origin::Asked, here.by.clone(), here.now);
         name(record, id, named);
+        keyed(record, id, key);
         // Who coordinates asks for what is to be done: it says it once.
         let asks = here.by.session.as_ref();
         let own = !record.no_session && asks.is_some() && asks == record.session_id.as_ref();
@@ -430,6 +437,20 @@ fn ask(
         }
     })?;
     Ok(said(here, &after, id, now, "asked"))
+}
+
+/// The action `by` asked for with the request `key` already: a client that had
+/// no answer from a daemon that stopped asks again.
+pub(super) fn asked_with(mission: &LaunchRecord, key: &str, by: &Asker) -> Option<u32> {
+    let same = |a: &&Action| a.key.as_deref() == Some(key) && a.by.session == by.session;
+    mission.actions.iter().find(same).map(|a| a.id)
+}
+
+/// Notes the request an action comes from.
+pub(super) fn keyed(record: &mut LaunchRecord, id: u32, key: &str) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.key = (!key.is_empty()).then(|| key.to_owned());
+    }
 }
 
 /// Notes the model and the effort somebody named for an action.

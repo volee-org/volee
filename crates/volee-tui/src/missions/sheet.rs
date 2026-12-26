@@ -332,6 +332,7 @@ impl App {
                     untested: false,
                 },
                 by: None,
+                key: String::new(),
             },
         ))))
     }

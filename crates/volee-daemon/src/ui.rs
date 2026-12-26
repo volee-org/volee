@@ -715,15 +715,17 @@ impl LaunchStore {
         self.with(|store| crate::launches::told(store, record, from, crate::acts::now_ms()))
     }
 
-    /// Opens the launch of a worker, unless `coordinator` was closed.
+    /// Opens the launch of a worker, unless `coordinator` was closed: what it is
+    /// started for is noted there by `begin`, in the same write.
     pub(crate) fn join(
         &self,
         record: &LaunchRecord,
         coordinator: Option<&str>,
+        begin: impl FnOnce(&mut LaunchRecord),
         from: Option<u32>,
     ) -> Result<bool, String> {
         let now = crate::acts::now_ms();
-        self.with(|store| crate::launches::join(store, record, coordinator, from, now))
+        self.with(|store| crate::launches::join(store, record, coordinator, begin, from, now))
     }
 }
 

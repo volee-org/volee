@@ -323,6 +323,7 @@ impl App {
             mission: ask.mission.clone(),
             what,
             by: None,
+            key: String::new(),
         }))))
     }
 
@@ -403,6 +404,7 @@ impl App {
                         untested,
                     },
                     by: None,
+                    key: String::new(),
                 }))));
             }
             _ => {}

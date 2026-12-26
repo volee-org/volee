@@ -587,6 +587,7 @@ fn what_was_said_of_a_mission_goes_with_the_selection() {
             untested: false,
         },
         by: None,
+        key: String::new(),
     };
     let answer = Answer {
         ok: true,

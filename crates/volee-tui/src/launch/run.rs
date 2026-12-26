@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
-use volee_proto::blocking;
+use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{
     CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut, Seat,
 };
@@ -138,7 +138,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     plan.record.branch = new_branch(&plan.record);
     // Before the session starts, so that its first hook finds it linked.
     if plan.record.kind == volee_proto::ui::Place::Worker {
-        match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
+        match a_seat(setup, &plan.record) {
             Ok(record) => {
                 note = note
                     .into_iter()
@@ -190,6 +190,22 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             failed(why)
         }
     }
+}
+
+/// Asks for the place of a worker, and once more when the daemon stopped before
+/// it answered: the launch is the same one, so it gets one place.
+fn a_seat(setup: &Setup, record: &LaunchRecord) -> Result<LaunchRecord, BlockingError> {
+    let ask = || blocking::call::<MissionSeat>(&setup.socket, record.clone(), SEAT);
+    let said = ask();
+    if !matches!(said, Err(BlockingError::Closed | BlockingError::Io(_))) {
+        return said;
+    }
+    let mut again = Command::new(&setup.program);
+    again.args(["daemon", "start"]);
+    if let Err(why) = exec::run(again, "", FETCH) {
+        tracing::warn!(why, "cannot start the daemon again");
+    }
+    ask()
 }
 
 /// What is said when the mission a worker opened does not have its name.
@@ -735,5 +751,49 @@ mod tests {
         assert_eq!(own[OsStr::new("TUIOS_PANE_TOKEN")], None);
         // A session that is no recorded launch carries none.
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
+    }
+
+    /// A daemon that stops before it answers is asked again, for the same launch.
+    #[test]
+    fn a_place_is_asked_again_when_the_daemon_stopped() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("s");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let daemon = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answers in [false, true] {
+                let (stream, _) = listener.accept().unwrap();
+                let mut line = String::new();
+                BufReader::new(&stream).read_line(&mut line).unwrap();
+                let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+                if answers {
+                    let answer = serde_json::json!({
+                        "jsonrpc": "2.0", "id": request["id"], "result": request["params"],
+                    });
+                    writeln!(&stream, "{answer}").unwrap();
+                }
+                asked.push(request["params"].clone());
+            }
+            asked
+        });
+        let setup = Setup {
+            program: "/usr/bin/true".into(),
+            socket,
+            ..Setup::default()
+        };
+        let record = LaunchRecord {
+            id: "cart".to_owned(),
+            ..LaunchRecord::default()
+        };
+        assert_eq!(a_seat(&setup, &record).unwrap(), record);
+        let asked = daemon.join().unwrap();
+        assert_eq!(asked[0], asked[1]);
+        // A daemon that is not there, or that refuses, is not asked twice.
+        assert!(matches!(
+            a_seat(&setup, &record),
+            Err(BlockingError::Unreachable(_))
+        ));
     }
 }

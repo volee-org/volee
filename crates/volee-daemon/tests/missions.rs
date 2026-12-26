@@ -184,6 +184,7 @@ impl World {
             mission: mission.to_owned(),
             what,
             by: None,
+            key: String::new(),
         };
         self.client.call::<MissionAct>(params).await.unwrap()
     }
@@ -2410,4 +2411,102 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
         .await
         .unwrap();
     assert!(listed.is_empty(), "written again: {listed:?}");
+}
+
+/// A client that had no answer from a daemon that stopped asks again: the same
+/// launch has one place, and the same request asks once. Two requests with the
+/// same words are two.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_is_sent_twice_is_done_once() {
+    let world = start().await;
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    assert_eq!(world.seat(world.worker("cart")).await.unwrap(), given);
+    let other = LaunchRecord {
+        task: Some("Something else".to_owned()),
+        ..world.worker("cart")
+    };
+    let why = world.seat(other).await.unwrap_err();
+    assert!(why.contains("refused"), "{why}");
+    world.mission("cart", |m| m.actions.len() == 1).await;
+
+    let ask = |key: &str| ActParams {
+        mission: "cart".to_owned(),
+        what: ask("Then the tax"),
+        by: None,
+        key: key.to_owned(),
+    };
+    for (key, action) in [("k1", 2), ("k1", 2), ("k2", 3), ("k1", 2)] {
+        let said = world.client.call::<MissionAct>(ask(key)).await.unwrap();
+        assert_eq!(said.action.map(|a| a.id), Some(action), "{key}");
+    }
+
+    let fix = |key: &str| FixParams {
+        repo: world.repo.clone(),
+        words: "The total is wrong".to_owned(),
+        key: key.to_owned(),
+        ..FixParams::default()
+    };
+    world.tag("v1.2.0");
+    for (key, action, launches) in [("f1", 1, true), ("f1", 1, true), ("f2", 3, false)] {
+        let said = world.client.call::<MissionFix>(fix(key)).await.unwrap();
+        let at = said.action.as_ref().map(|a| (a.mission.as_str(), a.id));
+        assert_eq!(at, Some(("shop-1.2.1", action)), "{key}: {said:?}");
+        assert_eq!(said.launch.is_some(), launches, "{key}: {said:?}");
+    }
+}
+
+/// What a daemon that stopped halfway left of a launch: the next launch of that
+/// name takes its place, and nothing empty stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_is_left_of_a_launch_that_stopped_halfway_goes() {
+    let world = start().await;
+    let left = |name: &str| LaunchRecord {
+        id: format!("mission-dead-{name}"),
+        session_id: Some(format!("mission-dead-{name}")),
+        kind: Place::Mission,
+        name: name.to_owned(),
+        mission: Some(name.to_owned()),
+        cwd: world.repo.clone(),
+        no_session: true,
+        trees: Some(Vec::new()),
+        ..LaunchRecord::default()
+    };
+    let write = |record: &LaunchRecord, at: i64| {
+        let body = serde_json::to_string(record).unwrap();
+        world.store.put_launch(&record.id, &body, at).unwrap();
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let now = i64::try_from(now.as_millis()).unwrap();
+    write(&left("cart"), now);
+    // The client of this one went on to close the launch, and died there.
+    let closed = LaunchRecord {
+        actions: vec![Action {
+            id: 1,
+            goal: "Do tax".to_owned(),
+            agent: Some("dead-tax".to_owned()),
+            ..Default::default()
+        }],
+        ..left("tax")
+    };
+    write(&closed, now);
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    assert_eq!(given.mission.as_deref(), Some("cart"));
+    world.mission("cart", |m| m.actions.len() == 1).await;
+    // Nobody asks for this one again.
+    let names = || -> Vec<String> {
+        let open = world.store.open_launches().unwrap();
+        let open = open
+            .iter()
+            .map(|body| serde_json::from_str::<LaunchRecord>(body).unwrap().id);
+        open.collect()
+    };
+    for _ in 0..(2 * TRIES) {
+        if names().len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(names(), ["mission-cart", "cart"]);
 }

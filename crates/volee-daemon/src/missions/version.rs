@@ -12,7 +12,8 @@ use volee_proto::work::{
     tests_unknown, waits_for,
 };
 
-use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
+use super::acts::{Did, Here, alone, asked_with, keyed, name as named, new_agent, rewritten};
+use super::acts::{said, words};
 use super::closes::STARTS_MS;
 use super::launched::never_had_one;
 use super::next::{self, Who};
@@ -331,6 +332,20 @@ pub(crate) async fn fix(
     .await
 }
 
+/// The request something was asked with, and what it names.
+struct Asked {
+    key: String,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+impl Asked {
+    fn noted(self, record: &mut LaunchRecord, id: u32) {
+        named(record, id, (self.model, self.effort));
+        keyed(record, id, &self.key);
+    }
+}
+
 /// Adds what is wrong to the open mission of the next version, or opens it.
 /// Whoever asks gets no right there: it starts at most the first agent.
 fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Result<Did, String> {
@@ -342,7 +357,19 @@ fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Resul
                 .to_owned(),
         );
     }
-    let names = (params.model, params.effort);
+    for mission in here.launches {
+        if let Some(id) = asked_with(mission, &params.key, &here.by) {
+            let first = waits_for_one(here, mission).filter(|first| *first != id);
+            let mut did = answered(here, mission, id, first, None);
+            did.noted = None;
+            return Ok(did);
+        }
+    }
+    let names = Asked {
+        key: params.key,
+        model: params.model,
+        effort: params.effort,
+    };
     let latest = repo.latest.as_deref().and_then(parse);
     let said = |error: GitError| error.to_string();
     let mut being_released = None;
@@ -407,7 +434,7 @@ fn joins(
     here: &Here,
     mission: &LaunchRecord,
     text: &str,
-    names: (Option<String>, Option<String>),
+    names: Asked,
     being_released: Option<[u64; 3]>,
 ) -> Result<Did, String> {
     not_closing(here.store, mission.mission.as_deref().unwrap_or_default())?;
@@ -416,12 +443,24 @@ fn joins(
     let mut id = 0;
     let now = rewritten(here, mission, |record| {
         id = add(record, text, Origin::Asked, here.by.clone(), here.now);
-        named(record, id, names);
+        names.noted(record, id);
     })?;
-    let mut did = said(here, &now, id, false, "asked");
+    Ok(answered(here, &now, id, first, being_released))
+}
+
+/// What is said of the action `id`, asked in `now`. `first`: the one a new agent
+/// is on its way for.
+fn answered(
+    here: &Here,
+    now: &LaunchRecord,
+    id: u32,
+    first: Option<u32>,
+    being_released: Option<[u64; 3]>,
+) -> Did {
+    let mut did = said(here, now, id, false, "asked");
     let name = now.mission.as_deref().unwrap_or_default();
-    let leads = never_had_one(&now, here.launches)
-        || may_lead(here.snapshot, here.caller, &now, false, "starts work in it").is_ok();
+    let leads = never_had_one(now, here.launches)
+        || may_lead(here.snapshot, here.caller, now, false, "starts work in it").is_ok();
     if did.answer.launch.is_some() && (first.is_some() || !leads) {
         did.answer.launch = None;
         did.answer.message = if let Some(first) = first {
@@ -450,7 +489,7 @@ fn joins(
         number.unwrap_or_default()
     );
     did.noted = Some(did.answer.message.clone());
-    Ok(did)
+    did
 }
 
 /// The action a new agent is being launched for already. Whoever does that has
@@ -472,7 +511,7 @@ fn opens(
     git: &GitCli,
     repo: &Repository,
     text: &str,
-    names: (Option<String>, Option<String>),
+    names: Asked,
     version: Option<Version>,
     being_released: Option<[u64; 3]>,
 ) -> Result<Did, String> {
@@ -486,10 +525,10 @@ fn opens(
         None => text.to_owned(),
     };
     let parent = above(here.snapshot, here.caller);
-    let id = format!("mission-{name}-{}", here.now);
+    let id = format!("fix-{name}-{}", here.now);
     let mut mission = new(id, &name, &goal, &repo.path, parent);
     let first = add(&mut mission, text, Origin::Asked, here.by.clone(), here.now);
-    named(&mut mission, first, names);
+    names.noted(&mut mission, first);
     if let Some(version) = version {
         let id = number(&mission.actions);
         mission.actions.push(Action {
@@ -504,7 +543,7 @@ fn opens(
         });
         mission.version = Some(version);
     }
-    if !here.store.join(&mission, None, None)? {
+    if !here.store.join(&mission, None, |_| {}, None)? {
         return Err("the mission could not be opened: try again".to_owned());
     }
     let mut did = Did::done(

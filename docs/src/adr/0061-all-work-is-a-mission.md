@@ -149,6 +149,13 @@ unless `repos.<name>.versions = false`.
 - Once the release started, nothing else starts in that version, and a launch never
   starts a release: `volee mission start` does, which looks at what still waits.
 - Two open missions never have the same name: the second one is refused.
+- **A request sent twice is done once.** It has a key, as a letter of
+  [0051](0051-writing-to-an-agent.md): the one of a launch is its id. When the daemon
+  stops before it answers, the client starts it again and sends the same request once
+  more. The same words typed twice are two requests.
+- A launch is written whole, the agent with its action. What a daemon that stopped
+  halfway leaves, a mission with no agent and an untouched branch, holds no name: the
+  next launch takes its place, and volee clears it after two minutes.
 - Words that copy the signature of volee are refused, as in
   [0051](0051-writing-to-an-agent.md).
 - The daemon alone writes actions, versions and what goes with them. What a client

@@ -592,6 +592,8 @@ fn spawn_post(
                     database: database.to_path_buf(),
                     ui,
                     program: crate::reports::program(),
+                    machine: shared.programs,
+                    halves: std::sync::Mutex::default(),
                 },
                 stop.clone(),
             ));

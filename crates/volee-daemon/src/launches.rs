@@ -34,23 +34,33 @@ pub(crate) fn rewrite(
 
 /// Opens the launch of a worker given a place by the launch `coordinator`.
 /// `false`, and nothing written, when that one was closed, or when the worker
-/// has a launch already: it is written once.
+/// has a launch already: it is written once. `begin` notes on `coordinator` what
+/// the worker is started for, written with it.
 pub(crate) fn join(
     store: &Store,
     record: &LaunchRecord,
     coordinator: Option<&str>,
+    begin: impl FnOnce(&mut LaunchRecord),
     from: Option<u32>,
     now: i64,
 ) -> Result<bool, StoreError> {
-    if let Some(id) = coordinator
-        && !open(store)?.iter().any(|record| record.id == id)
-    {
-        return Ok(false);
-    }
+    let of = match coordinator {
+        Some(id) => match open(store)?.into_iter().find(|record| record.id == id) {
+            Some(of) => Some(of),
+            None => return Ok(false),
+        },
+        None => None,
+    };
     if is_written(store, &record.id, from)? {
         return Ok(false);
     }
-    store.put_launch(&record.id, &body(record)?, now)?;
+    let own = body(record)?;
+    if let Some(mut of) = of {
+        begin(&mut of);
+        store.put_launch_with((&record.id, &own), (&of.id, &body(&of)?), now)?;
+    } else {
+        store.put_launch(&record.id, &own, now)?;
+    }
     Ok(true)
 }
 
@@ -138,12 +148,12 @@ mod tests {
     #[test]
     fn a_closed_launch_is_never_opened_again_by_a_change() {
         let (_dir, store) = store();
-        assert!(join(&store, &launch("c"), None, None, 1).unwrap());
+        assert!(join(&store, &launch("c"), None, |_| {}, None, 1).unwrap());
         assert!(rewrite(&store, "c", |r| r.done_at = Some(5)).unwrap());
         assert_eq!(open(&store).unwrap()[0].done_at, Some(5));
         store.close_launch("c", 6).unwrap();
         assert!(!rewrite(&store, "c", |r| r.done_at = None).unwrap());
-        assert!(!join(&store, &launch("w"), Some("c"), None, 7).unwrap());
+        assert!(!join(&store, &launch("w"), Some("c"), |_| {}, None, 7).unwrap());
         assert!(!told(&store, launch("c"), None, 8).unwrap());
         assert_eq!(open(&store).unwrap(), Vec::new());
     }
@@ -153,7 +163,7 @@ mod tests {
         let (_dir, store) = store();
         assert!(never(&store, "w", 7, 1).unwrap());
         assert!(!told(&store, launch("w"), Some(7), 2).unwrap());
-        assert!(!join(&store, &launch("w"), None, Some(7), 2).unwrap());
+        assert!(!join(&store, &launch("w"), None, |_| {}, Some(7), 2).unwrap());
         assert_eq!(open(&store).unwrap(), Vec::new());
         assert!(told(&store, launch("w"), Some(8), 3).unwrap());
         // It is there: only the call that looks at who asks closes it.
