@@ -169,7 +169,10 @@ the task, in English or in French, and prints its choice with the reason:
 | analyse in depth, in so many words | best | max |
 | prepare, tidy, do something mechanical | light | low |
 
-In doubt it is code. `max` is never chosen without words that ask for depth.
+In doubt it is code. The words are those of the action alone, never what was done
+before it. `max` is chosen only when you or a lead ask for a deep analysis in so
+many words: not for "fix the deep research screen", nor when they say it is not
+wanted, nor when another agent asks (`volee fix`), which cannot name it either.
 `best` and `light` are `opus` and `haiku` unless
 [`claude`](configuration.md#claude) of `config.lua` says otherwise. `--model` and
 `--effort` always win. A choice volee made never replaces the agent at work: only

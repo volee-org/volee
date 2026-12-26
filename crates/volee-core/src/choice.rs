@@ -38,6 +38,16 @@ impl Choice {
     /// For an agent that hands out the work of a mission and writes none.
     pub const COORDINATES: Self = Self::row(Tier::Best, "medium", "coordinates a mission");
 
+    /// The same for a request of an agent that leads nothing: the most is spent
+    /// only when the person or a lead asks for it.
+    #[must_use]
+    pub fn without_the_most(self) -> Self {
+        if self.effort == "max" {
+            return Self::row(self.tier, "high", "an analysis in depth, asked by an agent");
+        }
+        self
+    }
+
     /// The name of its model, between the two the settings give.
     #[must_use]
     pub const fn model<'a>(&self, best: &'a str, light: &'a str) -> &'a str {
@@ -268,16 +278,51 @@ fn is(word: &str, among: &[&str]) -> bool {
     })
 }
 
-/// Whether the words ask for depth, in so many words.
-fn asks_for_depth(words: &[String]) -> bool {
-    words.windows(2).enumerate().any(|(at, pair)| {
-        let (one, two) = (pair[0].as_str(), pair[1].as_str());
-        let phrase = matches!((one, two), ("in", "depth") | ("en", "profondeur"));
-        // `in depth 3` is a place in a tree.
-        let number = words
-            .get(at + 2)
-            .is_some_and(|next| next.starts_with(|c: char| c.is_ascii_digit()));
-        phrase && !number || is(one, DEEP) && is(two, STUDIES) || is(one, STUDIES) && is(two, DEEP)
+/// The words of [`WRITES`] that also ask for an analysis, or name what it is
+/// about: `do an analysis of the code`.
+const ALSO_SAID: &[&str] = &[
+    "fais", "faire", "make", "write*", "writing", "ecri*", "code*", "change", "changes", "bug*",
+    "build", "builds",
+];
+/// What may follow an analysis that is asked for. Another word makes one name of
+/// both: `the deep research screen`.
+const GOES_ON: &[&str] = &[
+    "of", "on", "into", "about", "in", "the", "this", "that", "these", "how", "why", "what",
+    "before", "and", "with", "to", "for", "from", "de", "du", "des", "d", "sur", "dans", "le",
+    "la", "les", "l", "ce", "cette", "ces", "et", "avant", "pour", "avec", "comment", "pourquoi",
+    "a", "au", "aux",
+];
+/// What says that it is not wanted, a few words before.
+const NOT: &[&str] = &[
+    "no", "not", "without", "never", "don", "dont", "pas", "sans", "aucun*", "ni", "non", "jamais",
+];
+
+/// Whether an analysis in depth is asked for, in so many words. Not when the
+/// request is to change something, when the words are a name, or when they say
+/// that it is not wanted.
+fn asks_for_depth(text: &str) -> bool {
+    let all = words_of(text);
+    let studied = all.iter().any(|word| is(word, STUDIES) || is(word, LOOKS));
+    let changes = |word: &String| is(word, WRITES) && !is(word, ALSO_SAID);
+    if all.iter().any(changes) {
+        return false;
+    }
+    let mut sentences = text.split(['.', ',', ';', ':', '!', '?', '\n', '(', ')']);
+    sentences.any(|sentence| {
+        let words = words_of(sentence);
+        words.windows(2).enumerate().any(|(at, pair)| {
+            let (one, two) = (pair[0].as_str(), pair[1].as_str());
+            let phrase = matches!((one, two), ("in", "depth") | ("en", "profondeur")) && studied;
+            let named = is(one, DEEP) && is(two, STUDIES) || is(one, STUDIES) && is(two, DEEP);
+            // `an in-depth analysis`.
+            let next = words
+                .get(at + 2)
+                .filter(|next| !(phrase && is(next, STUDIES)));
+            let refused = words[at.saturating_sub(4)..at]
+                .iter()
+                .any(|word| is(word, NOT));
+            (phrase || named) && !refused && next.is_none_or(|next| is(next, GOES_ON))
+        })
     })
 }
 
@@ -298,7 +343,7 @@ pub fn choose(text: &str) -> Choice {
         is(word, HARD) && !(word == "hard" && thing)
     });
     let writes = first(WRITES);
-    if asks_for_depth(&words) {
+    if asks_for_depth(text) {
         return Choice::row(Tier::Best, "max", "an analysis in depth, as asked");
     }
     let review = first(REVIEWS).filter(|at| writes.is_none_or(|writes| *at < writes));
@@ -357,6 +402,8 @@ mod tests {
             ("Do an in-depth analysis of the scheduler", Best, "max"),
             ("Fais une analyse approfondie du planificateur", Best, "max"),
             ("Étudie le code en profondeur", Best, "max"),
+            ("Analyse approfondie : où passe le temps ?", Best, "max"),
+            ("Look into the locks in depth, then report", Best, "max"),
             ("Rename the files of the folder", Light, "low"),
             ("Prépare les notes de la version", Light, "low"),
             ("Fix a typo in the README", Light, "low"),
@@ -388,6 +435,15 @@ mod tests {
             "Show the nodes in depth 3 of the tree",
             "A complete rewrite of the parser, very hard and risky",
             "Refactor the analysis module",
+            "Fix the title of the deep research screen",
+            "Look at the deep research screen",
+            "Ajoute la recherche complète dans la barre du haut",
+            "Corrige la revue complète qui plante au démarrage",
+            "Fix the crash in the thorough review command",
+            "No deep analysis, just fix the typo",
+            "Look at the scheduler, without a deep analysis",
+            "Pas d'analyse approfondie : corrige juste le bouton",
+            "Regarde le planificateur, mais pas en profondeur",
         ] {
             assert_ne!(choose(text).effort, "max", "{text}");
         }

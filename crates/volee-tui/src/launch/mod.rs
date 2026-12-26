@@ -117,6 +117,11 @@ pub struct Request {
     /// The action of its mission a worker is started for (ADR 0061). Without
     /// one, its task is a new action.
     pub action: Option<u32>,
+    /// The words the model and the effort are chosen from, when the task holds
+    /// more than them.
+    pub words: Option<String>,
+    /// Whether they are of an agent that leads nothing.
+    pub from_outside: bool,
 }
 
 /// What launching needs from the program that was started.
@@ -153,7 +158,14 @@ pub fn choose(request: &mut Request, setup: &Setup) -> Option<String> {
     let choice = match request.kind {
         Kind::Lead => return None,
         Kind::Mission => Choice::COORDINATES,
-        Kind::Worker => choose(&request.task),
+        Kind::Worker => {
+            let choice = choose(request.words.as_ref().unwrap_or(&request.task));
+            if request.from_outside {
+                choice.without_the_most()
+            } else {
+                choice
+            }
+        }
     };
     if request.model.is_some() && request.effort.is_some() {
         return None;

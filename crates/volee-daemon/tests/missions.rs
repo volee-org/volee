@@ -818,6 +818,18 @@ async fn a_fix_gives_no_right_to_the_agent_that_asks() {
     assert!(!world.fix(signed).await.ok);
     let opened = world.fix("The total is wrong").await;
     assert!(opened.opened, "{opened:?}");
+    // It names neither the most, nor chooses it by its words.
+    let params = FixParams {
+        repo: world.repo.clone(),
+        words: "Another one".to_owned(),
+        effort: Some("max".to_owned()),
+        ..FixParams::default()
+    };
+    let most = world.client.call::<MissionFix>(params).await.unwrap();
+    assert!(!most.ok && most.message.contains("max effort"), "{most:?}");
+    let first = opened.launch.as_ref().unwrap();
+    assert!(first.from_outside);
+    assert_eq!(first.words, "The total is wrong");
     // It launches the first agent. The one above it is the lead, whatever the
     // client says, and it is told whose words it reads.
     let mut launch = *opened.launch.unwrap();

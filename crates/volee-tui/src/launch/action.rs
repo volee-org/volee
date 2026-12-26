@@ -43,6 +43,8 @@ pub(super) fn request(agent: &NewAgent, setup: &Setup, above: Option<String>) ->
         model: agent.model.clone(),
         effort: agent.effort.clone(),
         action: record.action,
+        words: Some(agent.words.clone()).filter(|words| !words.is_empty()),
+        from_outside: agent.from_outside,
         ..Request::default()
     }
 }
@@ -97,6 +99,34 @@ mod tests {
     use super::super::taken;
     use super::*;
     use volee_proto::records::LaunchRecord;
+
+    /// Neither from the result before it, which its task holds, nor the most from
+    /// the words of an agent that leads nothing.
+    #[test]
+    fn the_model_is_chosen_from_the_words_of_the_action_alone() {
+        let chosen = |words: &str, from_outside: bool| {
+            let agent = NewAgent {
+                record: LaunchRecord {
+                    name: "cart-2".to_owned(),
+                    task: Some(format!(
+                        "{words}\n\nWhat was done right before:\nDid a deep analysis of the cart"
+                    )),
+                    cwd: "/shop".into(),
+                    ..LaunchRecord::default()
+                },
+                words: words.to_owned(),
+                from_outside,
+                ..NewAgent::default()
+            };
+            let mut request = request(&agent, &Setup::default(), None);
+            choose(&mut request, &Setup::default());
+            request.effort.unwrap()
+        };
+        assert_eq!(chosen("Fix the total", false), "medium");
+        assert_eq!(chosen("Rename the files of the folder", true), "low");
+        assert_eq!(chosen("Do a deep analysis of the cart", false), "max");
+        assert_eq!(chosen("Do a deep analysis of the cart", true), "high");
+    }
 
     #[test]
     fn the_agent_of_an_action_is_launched_on_what_the_daemon_said() {

@@ -531,6 +531,18 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
     }
 }
 
+/// Whether it is the person, a lead or a coordinator: who may spend the most.
+pub(super) fn leads(snapshot: &Snapshot, who: &Asker) -> bool {
+    let place = |id: &String| {
+        let mut agents = snapshot.agents.iter();
+        agents.find(|a| a.session_id == *id).map(|a| a.place)
+    };
+    match &who.session {
+        None => true,
+        Some(id) => matches!(place(id), Some(Place::Lead | Place::Mission)),
+    }
+}
+
 /// The launch of the agent an action needs.
 pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) -> NewAgent {
     let name = mission.mission.clone().unwrap_or_default();
@@ -566,6 +578,13 @@ pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) ->
     };
     NewAgent {
         record,
+        words: action
+            .words
+            .as_ref()
+            .filter(|_| !action.release)
+            .unwrap_or(&action.goal)
+            .clone(),
+        from_outside: action.started_by.is_none() && !leads(here.snapshot, &action.by),
         model: action.model.clone(),
         effort: action.effort.clone(),
         release_first: release_first(here, mission),

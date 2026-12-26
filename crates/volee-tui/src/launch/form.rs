@@ -587,6 +587,8 @@ impl Form {
                 .then(|| chosen(self.worker_efforts(), self.worker_effort))
                 .flatten(),
             action: None,
+            words: None,
+            from_outside: false,
         }
     }
 

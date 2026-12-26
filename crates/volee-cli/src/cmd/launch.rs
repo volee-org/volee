@@ -147,6 +147,8 @@ fn perform(asked: Asked) -> Result<()> {
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
         action: None,
+        words: None,
+        from_outside: false,
     };
     let chosen = launch::choose(&mut request, &setup);
     let adapters = adapters(&setup);

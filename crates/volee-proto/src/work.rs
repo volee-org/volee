@@ -579,6 +579,14 @@ pub struct NewAgent {
     /// Its launch: name, mission, action, folder and task are set. The client
     /// gives it an id and its options.
     pub record: LaunchRecord,
+    /// The words of the action alone, from which the model and the effort are
+    /// chosen: its task also holds what came before.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub words: String,
+    /// Whether those words are of an agent that leads nothing, and that nobody
+    /// above said yes to: they never choose the most.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_outside: bool,
     /// The model the action names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,

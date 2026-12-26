@@ -288,6 +288,13 @@ pub(crate) async fn fix(
 /// Whoever asks gets no right there: it starts at most the first agent.
 fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Result<Did, String> {
     let text = words(&params.words, &here.by, "what is wrong")?;
+    if params.effort.as_deref() == Some("max") && !super::acts::leads(here.snapshot, &here.by) {
+        return Err(
+            "refused: max effort is for the person or a lead to ask for. Name another one, or \
+             none"
+                .to_owned(),
+        );
+    }
     let names = (params.model, params.effort);
     let latest = repo.latest.as_deref().and_then(parse);
     let said = |error: GitError| error.to_string();
