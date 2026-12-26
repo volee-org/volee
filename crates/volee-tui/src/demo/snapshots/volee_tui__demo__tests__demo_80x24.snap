@@ -16,7 +16,7 @@ expression: "screen(&mut demo, width, height)"
 ┃   │  │  ├─ ▫ gate.sh                                               ● 40 min  ┃
 ┃   │  │  ╰─ ✗ bash: npm run lint                                    ✗ 1 min   ┃
 ┃   │  ╰─ ● refunds-web                       worker      ● working       27%  ┃
-┃   ╰─ ● docs-fix                             worker      ✓ finished      9%   ┃
+┃   ╰─ ◆ docs-fix                             mission     ✓ finished      14%  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · refunds-api · permission ──────────────────────────── DEMO only ─╮
 │ Bash  make migrate                                                           │

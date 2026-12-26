@@ -84,15 +84,19 @@ fn the_worktrees_of_the_mission_are_under_it() {
             .find(word)
             .unwrap_or_else(|| panic!("{word}: {shown}"))
     };
-    assert!(at("▾ refunds") < at("▾ agents on their own"));
+    assert!(at("▾ docs-fix") < at("▾ refunds"));
     let groups = demo.tree_groups();
-    let of = |n: usize| {
-        let rows = groups[n].1.iter();
-        rows.map(|at| crate::act::trees::name_of(&demo.act.worktrees.rows[*at]))
+    let of = |name: &str| {
+        let (_, rows, _) = groups
+            .iter()
+            .find(|(group, ..)| format!("{group:?}").contains(name))
+            .unwrap_or_else(|| panic!("{name}: {groups:?}"));
+        rows.iter()
+            .map(|at| crate::act::trees::name_of(&demo.act.worktrees.rows[*at]))
             .collect::<Vec<_>>()
     };
-    assert_eq!(of(0), ["refunds-api", "refunds-web"]);
-    assert_eq!(of(1), ["docs-fix"]);
+    assert_eq!(of("refunds"), ["refunds-api", "refunds-web"]);
+    assert_eq!(of("docs-fix"), ["docs-fix"]);
 }
 
 #[test]
@@ -123,7 +127,7 @@ fn finished_work_is_read_reviewed_and_merged() {
     let mut demo = demo();
     demo.selected = Some("docs-fix".to_owned());
     keys(&mut demo, "o");
-    assert!(screen(&mut demo, 190, 50).contains("dead links"));
+    assert!(screen(&mut demo, 190, 50).contains("The link checker ran and passed"));
     keys(&mut demo, "r");
     assert!(screen(&mut demo, 190, 50).contains("points at the page"));
     keys(&mut demo, "my");
@@ -220,4 +224,41 @@ fn every_message_of_the_film_opens() {
         }
     }
     assert!(opened > 3);
+}
+
+#[test]
+fn what_an_agent_proposes_is_started_from_the_end_of_an_action() {
+    let mut demo = demo();
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, "o");
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("41 requests for 40 lines"), "{shown}");
+    assert!(shown.contains("new agent · haiku low"), "{shown}");
+    assert_eq!(press(&mut demo, KeyCode::Char('1')), None);
+    let cart = demo.agent("slow-cart").expect("still there");
+    assert_eq!(cart.action, Some(2));
+    // Its mission is its actions.
+    keys(&mut demo, "+");
+    let shown = screen(&mut demo, 190, 50);
+    assert!(
+        shown.contains("● 2  Ask for the products in one request"),
+        "{shown}"
+    );
+    keys(&mut demo, "n");
+    keys(&mut demo, "add a test");
+    press(&mut demo, KeyCode::Enter);
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("○ 5  add a test"), "{shown}");
+}
+
+#[test]
+fn a_version_is_released_once_confirmed() {
+    let mut demo = demo();
+    demo.selected = Some("web-1.4.1".to_owned());
+    keys(&mut demo, "+");
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("web 1.4.1 · ready · 2 fixes"), "{shown}");
+    keys(&mut demo, "1y");
+    let version = demo.agent("web-1.4.1").expect("still there");
+    assert_eq!(version.action, Some(3));
 }

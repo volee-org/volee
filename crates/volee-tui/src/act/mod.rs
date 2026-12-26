@@ -1969,7 +1969,12 @@ impl App {
                 }
                 if let Some(work) = self.act.work.as_mut().filter(|w| w.session_id == session) {
                     work.review = review;
-                } else if !self.hands_full() && matches!(self.act.mode, Mode::None) {
+                } else if match &self.act.mode {
+                    Mode::None => !self.hands_full(),
+                    // Asked from what came of its action.
+                    Mode::Next(next) => next.session == session,
+                    _ => false,
+                } {
                     return Some(self.open_work(session));
                 }
             }

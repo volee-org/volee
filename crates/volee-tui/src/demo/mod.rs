@@ -5,6 +5,7 @@
 
 mod film;
 mod scene;
+mod work;
 
 #[cfg(test)]
 mod tests;
@@ -403,7 +404,14 @@ impl App {
                 self.reply(Reply::Disk(view))
             }
             Call::Clean(_) => self.done("free room", "The demo removes nothing.".to_owned()),
-            Call::Act(_) => self.done("mission", "Nothing is asked in the demo.".to_owned()),
+            Call::Act(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, now| {
+                    answer = work::change(snapshot, now, &asked);
+                });
+                self.reply(Reply::Changed(asked, Box::new(answer)))
+                    .or(moved)
+            }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

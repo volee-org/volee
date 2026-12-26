@@ -8,35 +8,35 @@ expression: "screen(&mut demo, width, height)"
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead · Opus 5.5 ────────────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 2              │
 │   ◆ lead                   ◉ │ ┃                                    │ ● working · 24 min                       │                                     ┃│ refunds-api   permission    2 min  │
-│                              │ ┃                                    │ missions 1  workers 3                    │                                     ┃│   Bash: make migrate               │
+│                              │ ┃                                    │ missions 2  workers 2                    │                                     ┃│   Bash: make migrate               │
 │ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▱▱▱▱▱▱▱▱ 31%                     │                                     ┃│ search-spike  question      4 min  │
-│   ◆ refunds                ◉ │ ┃                                    │ api                                      │                                     ┃│   Which search index should I try… │
-│                              │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
-│ ▾ ON THEIR OWN ───────────── │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 1                      │
-│   ○ notes                  ○ │ ┃                                             •┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix      finished      9 min  │
-│   ◉ search-spike           ◉ │ ┃                                             ┊                                       ┊                               ┃│   +15 −12 ↑1                       │
-│                              │ ┃                             ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ────────────╮                   ┃│                                    │
-│                              │ ┃                             │ ● working · 17 min           │            │ ✓ finished · 9 min    │                   ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                             │ api, web                     │            │ docs-fix              │                   ┃│                                    │
-╭─ worker · refunds-api ───────╮ ┃                             │ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%         │            │ Haiku 4.5             │                   ┃│                                    │
-│ repo     api                 │ ┃                             ╰──────────────────────────────╯            │ ctx ▰▱▱▱▱▱▱▱ 9%       │                   ┃│                                    │
-│ branch   refunds-api         │ ┃                                             ┊                           │ +15 −12 ↑1            │                   ┃│                                    │
-│ model    Sonnet 5.5          │ ┃                               •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │ Fixes broken links i… │                   ┃│                                    │
-│ ctx      48%                 │ ┃                               ┊                          ┊              │                       │                   ┃│                                    │
-│ state    ◉ permission 2 min  │ ┃                   ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  ╰───────────────────────╯                   ┃│                                    │
-│ mission  refunds             │ ┃                   ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │                                              ┃│                                    │
-│ role     worker              │ ┃                   ┃ refunds-api           ┃  │ refunds-web           │                                              ┃│                                    │
-│ changes  +184 −12 ↑2         │ ┃                   ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                              ┃│                                    │
-│ where    a terminal          │ ┃                   ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                              ┃│                                    │
-│                              │ ┃                   ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                              ┃│                                    │
-│ ◇ how orders are paid        │ ┃                   ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                              ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃                   ┃                       ┃  │                       │                                              ┃│                                    │
-│ ◎ watch the migration        │ ┃                   ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                              ┃│                                    │
-│ ▫ gate.sh                    │ ┃                     ╰─◎ watch the… ● 1 min                                                                          ┃│                                    │
-│                              │ ┃                     ╰─▷ cargo tes… ● 2 min                                                                          ┃│                                    │
-│                              │ ┃                     ╰─◇ how order… ● 3 min                                                                          ┃│                                    │
-│                              │ ┃                     ╰─▫ gate.sh    ● 40 min                                                                         ┃│                                    │
-│                              │ ┃                     ╰─✗ npm run l… ✗ 1 min                                                                          ┃│                                    │
+│   ◆ docs-fix               ○ │ ┃                                    │ api                                      │                                     ┃│   Which search index should I try… │
+│   ◆ refunds                ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│   ◆ slow-cart              ○ │ ┃                                                          ┊                                                          ┃│ ✓ TO READ · 3                      │
+│   ◆ web 1.4.1              ○ │ ┃                                          •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                               ┃│ docs-fix      finished      9 min  │
+│                              │ ┃                                          ┊                                          ┊                               ┃│   +15 −12 ↑1                       │
+│ ▾ ON THEIR OWN ───────────── │ ┃                          ╭─ refunds · Sonnet 5.5 ───────╮            ╭─ docs-fix ─────────────────╮                 ┃│ slow-cart     to read       7 min  │
+│   ○ notes                  ○ │ ┃                          │ ● working · 17 min           │            │ ✓ finished · 9 min         │                 ┃│   Find why the cart is slow        │
+│   ◉ search-spike           ◉ │ ┃                          │ api, web                     │            │ Fix the dead links of the… │                 ┃│ web 1.4.1     to read       12 min │
+│                              │ ┃                          │ ctx ▰▰▰▱▱▱▱▱▱▱▱▱ 22%         │            │ docs-fix                   │                 ┃│   The menu stays open on a phone   │
+│                              │ ┃                          ╰──────────────────────────────╯            │ Haiku 4.5                  │                 ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                          ┊                           │ ctx ▰▱▱▱▱▱▱▱ 14%           │                 ┃│                                    │
+╭─ worker · refunds-api ───────╮ ┃                            •┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈•              │ +15 −12 ↑1                 │                 ┃│                                    │
+│ repo     api                 │ ┃                            ┊                          ┊              │                            │                 ┃│                                    │
+│ branch   refunds-api         │ ┃                ┏━ refunds-api ━━━━━━━━━┓  ╭─ refunds-web ─────────╮  │                            │                 ┃│                                    │
+│ model    Sonnet 5.5          │ ┃                ┃ ◉ permission · 2 min  ┃  │ ● working · 6 min     │  ╰────────────────────────────╯                 ┃│                                    │
+│ ctx      48%                 │ ┃                ┃ refunds-api           ┃  │ refunds-web           │                                                 ┃│                                    │
+│ state    ◉ permission 2 min  │ ┃                ┃ Sonnet 5.5            ┃  │ Sonnet 5.5            │                                                 ┃│                                    │
+│ mission  refunds             │ ┃                ┃ ctx ▰▰▰▰▱▱▱▱ 48%      ┃  │ ctx ▰▰▱▱▱▱▱▱ 27%      │                                                 ┃│                                    │
+│ role     worker              │ ┃                ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                                 ┃│                                    │
+│ changes  +184 −12 ↑2         │ ┃                ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                                 ┃│                                    │
+│ where    a terminal          │ ┃                ┃                       ┃  │                       │                                                 ┃│                                    │
+│                              │ ┃                ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                 ┃│                                    │
+│ ◇ how orders are paid        │ ┃                  ╰─◎ watch the… ● 1 min                                                                             ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                  ╰─▷ cargo tes… ● 2 min                                                                             ┃│                                    │
+│ ◎ watch the migration        │ ┃                  ╰─◇ how order… ● 3 min                                                                             ┃│                                    │
+│ ▫ gate.sh                    │ ┃                  ╰─▫ gate.sh    ● 40 min                                                                            ┃│                                    │
+│                              │ ┃                  ╰─✗ npm run l… ✗ 1 min                                                                             ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃  A worker under a mission is launched by its coordinator.                                                           ┃│                                    │
