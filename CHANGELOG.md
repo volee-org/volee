@@ -24,7 +24,7 @@ Upgrading:
 - **daemon**: No longer take for you an agent volee does not list yet, nor a command an agent left in the background: either could merge, answer a permission or write in your name. You are known by your terminal with no AI above it, or by `ssh`; in doubt it is not you, and the refusal says why (ADR 0059)
 - **daemon**: Give the rights of a lead only to what its own session runs, and no longer to whoever gives its session id
 - **daemon**: Let only you change the risk of a work, which a rule may use to merge by itself, and choose the projects volee ignores. Any agent could
-- **daemon**: Write what a launch runs once. An agent could change the options of its own launches, or launch over an old conversation, and your next `volee resume` ran them
+- **daemon**: Write what a launch runs once. Any agent, or a program it left behind, could change the options another agent was launched with, or launch over an old conversation, and your next `volee resume` ran them
 - **daemon**: Let only you or a lead launch a lead
 
 ### Added
