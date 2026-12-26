@@ -31,12 +31,17 @@ impl GitCli {
         Ok(tags.collect())
     }
 
-    /// Whether `origin` has the tag `tag`. Asks it, over the network.
+    /// Whether `origin` has the tag `tag`. Asks it, over the network. A
+    /// repository with no `origin` has it nowhere else.
     ///
     /// # Errors
     ///
     /// When git or `origin` does not answer.
     pub fn tag_on_origin(&self, repo: &Path, tag: &str) -> Result<bool, GitError> {
+        let remote = self.git(repo).args(["remote", "get-url", "origin"]);
+        if remote.run()?.code == Some(2) {
+            return Ok(false);
+        }
         let out = self
             .git(repo)
             .args(["ls-remote", "--tags", "--end-of-options", "origin"])

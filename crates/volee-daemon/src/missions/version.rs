@@ -4,10 +4,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use volee_git::{Git as _, GitCli};
+use volee_git::{Git as _, GitCli, GitError};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
-use volee_proto::work::{Action, Answer, FixParams, Origin, Step, Version, frozen, name_from};
+use volee_proto::work::{
+    ActParams, Action, Answer, Change, FixParams, Origin, Step, Version, frozen, name_from,
+};
 
 use super::acts::{Did, Here, alone, name as named, new_agent, rewritten, said, words};
 use super::next::{self, Who};
@@ -15,6 +17,7 @@ use super::{add, may_lead, new, not_closing, number, record_of};
 use crate::delegation::{Caller, lead_above};
 use crate::error::DaemonError;
 use crate::server::Shared;
+use crate::support::blocking;
 
 /// `1.2.3`, with or without its `v`, as numbers.
 pub(crate) fn parse(number: &str) -> Option<[u64; 3]> {
@@ -45,8 +48,109 @@ pub(super) fn others<'a>(
         .filter(move |(_, version)| version.repo == repo)
 }
 
+/// Whether the repository has this tag, as far as it heard.
+pub(super) fn is_tagged(git: &GitCli, repo: &Path, tag: &str) -> Result<bool, GitError> {
+    let found = git.commit_of(repo, &format!("refs/tags/{tag}"))?;
+    Ok(found.is_some())
+}
+
+/// The first patch after the number of `version` that has no tag and that no
+/// other open mission prepares.
+pub(super) fn after(
+    git: &GitCli,
+    version: &Version,
+    mission: Option<&str>,
+    launches: &[LaunchRecord],
+) -> Result<Option<String>, GitError> {
+    let Some([major, minor, patch]) = parse(&version.number) else {
+        return Ok(None);
+    };
+    for more in 1..1000 {
+        let next = Version {
+            number: written([major, minor, patch + more]),
+            ..version.clone()
+        };
+        let mut others = others(mission, &version.repo, launches);
+        if others.all(|(_, v)| v.number != next.number)
+            && !is_tagged(git, &version.repo, &next.tag())?
+        {
+            return Ok(Some(next.number));
+        }
+    }
+    Ok(None)
+}
+
+/// The tag a call needs free, when `origin` has it already: that of a new
+/// number, or of a release that starts. Asked before anything waits for it.
+pub(super) async fn out_on_origin(
+    shared: &Arc<Shared>,
+    params: &ActParams,
+) -> Result<Result<Option<String>, String>, DaemonError> {
+    let store = crate::ui::launch_store(shared)?;
+    let (mission, what) = (params.mission.clone(), params.what.clone());
+    blocking(move || {
+        let launches = store.open()?;
+        let found = record_of(&launches, &mission);
+        let Some((record, version)) = found.and_then(|m| Some((m, m.version.as_ref()?))) else {
+            return Ok(None);
+        };
+        let starts = |id: u32| record.actions.iter().any(|a| a.id == id && a.release);
+        let (number, needed) = match what {
+            Change::Version { number } => match parse(number.trim()) {
+                Some(number) => (written(number), false),
+                None => return Ok(None),
+            },
+            Change::Start { id, .. } if starts(id) => (version.number.clone(), true),
+            _ => return Ok(None),
+        };
+        let tag = Version {
+            number,
+            ..version.clone()
+        }
+        .tag();
+        match GitCli::new().tag_on_origin(&version.repo, &tag) {
+            Ok(there) => Ok(there.then_some(tag)),
+            // The start of the release asks again.
+            Err(_) if !needed => Ok(None),
+            Err(error) => Err(format!(
+                "origin does not say whether {tag} is released already: {error}"
+            )),
+        }
+    })
+    .await
+}
+
+/// Why the release cannot start: its tag was made already, by somebody else.
+pub(super) fn not_free(
+    here: &Here,
+    mission: &LaunchRecord,
+    out: Option<&str>,
+) -> Result<(), String> {
+    let Some(version) = &mission.version else {
+        return Ok(());
+    };
+    let git = GitCli::new();
+    let tag = version.tag();
+    let said = |error: GitError| error.to_string();
+    if out != Some(tag.as_str()) && !is_tagged(&git, &version.repo, &tag).map_err(said)? {
+        return Ok(());
+    }
+    let next = after(&git, version, Some(&mission.id), here.launches).map_err(said)?;
+    Err(format!(
+        "{tag} was released elsewhere: `volee mission version {} {}` changes the number of this \
+         one first",
+        mission.mission.as_deref().unwrap_or_default(),
+        next.as_deref().unwrap_or("<x.y.z>")
+    ))
+}
+
 /// Changes the number a mission shows. Its name and its branch stay.
-pub(super) fn renumber(here: &Here, mission: &LaunchRecord, number: &str) -> Result<Did, String> {
+pub(super) fn renumber(
+    here: &Here,
+    mission: &LaunchRecord,
+    number: &str,
+    out: Option<&str>,
+) -> Result<Did, String> {
     let name = mission.mission.clone().unwrap_or_default();
     let Some(version) = &mission.version else {
         return Err(format!("the mission {name} prepares no version"));
@@ -75,11 +179,25 @@ pub(super) fn renumber(here: &Here, mission: &LaunchRecord, number: &str) -> Res
             other.mission.as_deref().unwrap_or_default()
         ));
     }
+    let git = GitCli::new();
+    let changed = Version {
+        number: wanted.clone(),
+        ..version.clone()
+    };
+    let tag = changed.tag();
+    let said = |error: GitError| error.to_string();
+    if out == Some(tag.as_str()) || is_tagged(&git, &version.repo, &tag).map_err(said)? {
+        let next = after(&git, &changed, Some(&mission.id), here.launches).map_err(said)?;
+        return Err(format!(
+            "{tag} is released already{}",
+            next.map_or_else(String::new, |next| format!(": {next} is the next one"))
+        ));
+    }
     let before = version.number.clone();
     rewritten(here, mission, |record| {
         if let Some(version) = &mut record.version {
             version.number.clone_from(&wanted);
-            version.tagged_at = None;
+            (version.tagged_at, version.instead) = (None, None);
         }
         for action in record.actions.iter_mut().filter(|a| a.release) {
             action.goal = release_goal(&wanted);
@@ -171,37 +289,51 @@ fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Resul
     let text = words(&params.words, &here.by, "what is wrong")?;
     let names = (params.model, params.effort);
     let latest = repo.latest.as_deref().and_then(parse);
+    let said = |error: GitError| error.to_string();
     let mut being_released = None;
     if let Some(latest) = latest {
         let mut waiting = Vec::new();
         for (mission, version) in others(None, &repo.path, here.launches) {
-            match parse(&version.number).filter(|number| *number > latest) {
-                Some(number) if frozen(&mission.actions) => being_released = Some(number),
-                Some(number) if version.tagged_at.is_none() => waiting.push((number, mission)),
-                _ => {}
+            let Some(number) = parse(&version.number) else {
+                continue;
+            };
+            let next = number > latest;
+            if frozen(&mission.actions) {
+                if next {
+                    being_released = Some(number);
+                }
+            } else if next || is_tagged(git, &repo.path, &version.tag()).map_err(said)? {
+                // One whose number went out from elsewhere takes the next one: it
+                // is still the mission of what comes after.
+                waiting.push((!next, number, mission));
             }
         }
-        if let Some((_, mission)) = waiting.into_iter().min_by_key(|(number, _)| *number) {
+        waiting.sort_by_key(|(out, number, _)| (*out, *number));
+        if let Some((_, _, mission)) = waiting.first() {
             return joins(here, mission, &text, names, being_released);
         }
     }
-    let version = latest.map(|latest| Version {
-        repo: repo.path.clone(),
-        number: written(next_patch(latest, repo, here.launches)),
-        v: repo
-            .latest
-            .as_deref()
-            .is_some_and(|tag| tag.starts_with('v')),
-        ..Version::default()
-    });
+    let version = match latest {
+        Some(latest) => {
+            let mut version = Version {
+                repo: repo.path.clone(),
+                number: written(highest(latest, repo, here.launches)),
+                v: repo.latest.as_deref().is_some_and(|t| t.starts_with('v')),
+                ..Version::default()
+            };
+            let next = after(git, &version, None, here.launches).map_err(said)?;
+            version.number = next.ok_or("no number is free for the next version")?;
+            Some(version)
+        }
+        None => None,
+    };
     opens(here, git, repo, &text, names, version, being_released)
 }
 
-/// The patch after the latest version, and after those being prepared.
-fn next_patch(latest: [u64; 3], repo: &Repository, launches: &[LaunchRecord]) -> [u64; 3] {
+/// The latest version, or the last one being prepared.
+fn highest(latest: [u64; 3], repo: &Repository, launches: &[LaunchRecord]) -> [u64; 3] {
     let prepared = others(None, &repo.path, launches).filter_map(|(_, v)| parse(&v.number));
-    let [major, minor, patch] = prepared.fold(latest, Ord::max);
-    [major, minor, patch + 1]
+    prepared.fold(latest, Ord::max)
 }
 
 /// Why it does not go in the version somebody may expect.
@@ -225,20 +357,13 @@ fn joins(
     // Read before: two agents are not started for the same mission.
     let on_its_way = waits_for_one(here, mission);
     let mut id = 0;
-    let after = rewritten(here, mission, |record| {
+    let now = rewritten(here, mission, |record| {
         id = add(record, text, Origin::Asked, here.by.clone(), here.now);
         named(record, id, names);
     })?;
-    let mut did = said(here, &after, id, false, "asked");
-    let name = after.mission.as_deref().unwrap_or_default();
-    let leads = may_lead(
-        here.snapshot,
-        here.caller,
-        &after,
-        false,
-        "starts work in it",
-    )
-    .is_ok();
+    let mut did = said(here, &now, id, false, "asked");
+    let name = now.mission.as_deref().unwrap_or_default();
+    let leads = may_lead(here.snapshot, here.caller, &now, false, "starts work in it").is_ok();
     if did.answer.launch.is_some() && (on_its_way || !leads) {
         did.answer.launch = None;
         did.answer.message = if on_its_way {
@@ -250,10 +375,18 @@ fn joins(
             )
         };
     }
+    let number = now.version.as_ref().and_then(|v| {
+        let next = v.instead.as_ref()?;
+        let tag = v.tag();
+        Some(format!(
+            " {tag} was released elsewhere: its number has to change, {next} is the next one."
+        ))
+    });
     did.answer.message = format!(
-        "in the mission {name}: {}.{}",
+        "in the mission {name}: {}.{}{}",
         did.answer.message,
-        because(being_released)
+        because(being_released),
+        number.unwrap_or_default()
     );
     did.noted = Some(did.answer.message.clone());
     Ok(did)

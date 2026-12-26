@@ -105,7 +105,7 @@ impl Looker {
                 })
                 .collect();
             // One repository git does not answer for hides nothing of the others.
-            match self.look(mission, &team) {
+            match self.look(mission, &team, &launches) {
                 Ok(facts) => found.extend(facts),
                 Err(error) => {
                     tracing::debug!(%error, mission = %mission.name, "cannot look at a mission");
@@ -128,6 +128,7 @@ impl Looker {
         &mut self,
         mission: &LaunchRecord,
         team: &[(&LaunchRecord, Arc<Digest>)],
+        launches: &[LaunchRecord],
     ) -> Result<Vec<(String, Fact)>, GitError> {
         let mut found = Vec::new();
         for tree in mission.trees.iter().flatten().filter(|t| t.made_at > 0) {
@@ -148,7 +149,8 @@ impl Looker {
                 }
             }
             if let Some(version) = mission.version.as_ref().filter(|v| v.repo == tree.repo) {
-                let seen = self.version(mission, version, tree, used, team)?;
+                let mut seen = self.version(version, tree, used, team)?;
+                self.tag(mission, &mut seen, launches)?;
                 if seen != *version {
                     found.push((mission.id.clone(), Fact::Version(seen)));
                 }
@@ -160,7 +162,6 @@ impl Looker {
     /// The version with what is seen of it now.
     fn version(
         &mut self,
-        mission: &LaunchRecord,
         version: &Version,
         tree: &MissionTree,
         used: bool,
@@ -180,22 +181,41 @@ impl Looker {
         {
             (seen.tests, seen.tests_at) = (Some(outcome.to_owned()), Some(at));
         }
-        if version.tagged_at.is_none() {
-            let tag = version.tag();
-            let made = self
-                .git
-                .commit_of(&version.repo, &format!("refs/tags/{tag}"))?
-                .is_some();
-            let every = if made { TAGGED } else { UNTAGGED };
-            let due = |at: &Instant| at.elapsed() >= every;
-            if (made || frozen(&mission.actions)) && self.asked.get(&mission.id).is_none_or(due) {
-                self.asked.insert(mission.id.clone(), Instant::now());
-                if self.git.tag_on_origin(&version.repo, &tag)? {
-                    seen.tagged_at = Some(crate::acts::now_ms());
-                }
+        Ok(seen)
+    }
+
+    /// What its tag says: this mission released it, or its number went out from
+    /// somewhere else. Only a tag that came after the start of its release is its
+    /// own: that start is refused when there is one.
+    fn tag(
+        &mut self,
+        mission: &LaunchRecord,
+        version: &mut Version,
+        launches: &[LaunchRecord],
+    ) -> Result<(), GitError> {
+        if version.tagged_at.is_some() {
+            return Ok(());
+        }
+        let tag = version.tag();
+        let made = super::version::is_tagged(&self.git, &version.repo, &tag)?;
+        if !frozen(&mission.actions) {
+            version.instead = if made {
+                super::version::after(&self.git, version, Some(&mission.id), launches)?
+            } else {
+                None
+            };
+            return Ok(());
+        }
+        version.instead = None;
+        let every = if made { TAGGED } else { UNTAGGED };
+        let due = |at: &Instant| at.elapsed() >= every;
+        if self.asked.get(&mission.id).is_none_or(due) {
+            self.asked.insert(mission.id.clone(), Instant::now());
+            if self.git.tag_on_origin(&version.repo, &tag)? {
+                version.tagged_at = Some(crate::acts::now_ms());
             }
         }
-        Ok(seen)
+        Ok(())
     }
 
     /// The last test run of an agent on what `tree` holds. Its transcript is
@@ -295,14 +315,16 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
         Fact::Wrote => {
             record.wrote_at.get_or_insert(now);
         }
-        // Its number may have changed since it was read.
+        // Its number, or its release, may have changed since it was read.
         Fact::Version(seen) => {
+            let released = frozen(&record.actions);
             if let Some(version) = &mut record.version {
                 let number = std::mem::take(&mut version.number);
                 let same = number == seen.number;
                 *version = Version {
                     number,
-                    tagged_at: seen.tagged_at.filter(|_| same),
+                    tagged_at: seen.tagged_at.filter(|_| same && released),
+                    instead: seen.instead.clone().filter(|_| same && !released),
                     ..seen.clone()
                 };
             }

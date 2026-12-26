@@ -189,6 +189,7 @@ pub(super) fn missions(now: i64) -> Vec<(MissionCard, UiAgent)> {
         changed_at: Some(now - 14 * MINUTE),
         loose: false,
         tagged_at: None,
+        instead: None,
     };
     web.version = Some(VersionCard {
         waits_for: waits_for(&web.actions, &version),

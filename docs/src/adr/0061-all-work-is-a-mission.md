@@ -74,8 +74,13 @@ unless `repos.<name>.versions = false`.
   exit code: behind a pipe, before another command or in the background, that is not
   the one of the tests. No run seen, none since the last change, or a result volee
   cannot tell is said so, and is never a pass. What was proposed holds nothing back.
-- Once the tag of the version is on `origin`, volee says that the mission can be
-  closed. It closes nothing itself ([0028](0028-closing-a-mission-tidies.md)).
+- **A number has one mission.** One that has a tag, here or on `origin`, is refused
+  as a new number and at the start of the release. So a tag that comes after that
+  start is the release of this mission: once it is on `origin`, volee says that the
+  mission can be closed. It closes nothing itself
+  ([0028](0028-closing-a-mission-tidies.md)). When the number of an open mission is
+  released from elsewhere, volee says so with the next free one, and `volee fix` still
+  goes there.
 
 ### Who may do what
 

@@ -164,9 +164,14 @@ pub struct Version {
     /// release takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loose: bool,
-    /// When its tag was seen on `origin`.
+    /// When its tag was seen on `origin`, once the release of this mission
+    /// started: a tag that was there before is not its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tagged_at: Option<i64>,
+    /// Its number has a tag, and its release did not start: the version came
+    /// from somewhere else. This is the next number nobody took.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instead: Option<String>,
 }
 
 impl Version {
@@ -200,6 +205,12 @@ pub fn waits_for(actions: &[Action], version: &Version) -> Vec<String> {
         .filter(|a| !a.release && a.state == Step::Doing)
         .count();
     let mut waits = Vec::new();
+    if let Some(next) = &version.instead {
+        let tag = version.tag();
+        waits.push(format!(
+            "{tag} was released elsewhere, {next} is the next number"
+        ));
+    }
     if doing > 0 {
         waits.push(format!("{doing} in progress"));
     }

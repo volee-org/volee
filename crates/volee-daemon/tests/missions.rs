@@ -227,6 +227,19 @@ impl World {
         git(&self.repo, &["tag", name]);
     }
 
+    /// Gives the repository an `origin` of its own, with its main branch and its
+    /// tags.
+    fn origin(&self) -> PathBuf {
+        let origin = self.repo.with_file_name("origin.git");
+        let path = origin.to_str().unwrap();
+        git(&self.repo, &["init", "-q", "--bare", path]);
+        git(&self.repo, &["config", "remote.origin.url", path]);
+        let fetched = "+refs/heads/*:refs/remotes/origin/*";
+        git(&self.repo, &["config", "remote.origin.fetch", fetched]);
+        git(&self.repo, &["push", "-q", "--tags", "origin", "main"]);
+        origin
+    }
+
     /// Waits until the stand-in process read `words`, and returns that line.
     async fn heard(&self, words: &str) -> String {
         for _ in 0..(4 * TRIES) {
@@ -905,25 +918,90 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     file.set_modified(later).unwrap();
     git(&folder, &["add", "."]);
     git(&folder, &["commit", "-qm", "tax"]);
-    let origin = world.repo.with_file_name("origin.git");
-    git(
-        &world.repo,
-        &["init", "-q", "--bare", origin.to_str().unwrap()],
-    );
-    let _ = std::process::Command::new("git")
-        .arg("-C")
-        .arg(&world.repo)
-        .args(["remote", "remove", "origin"])
-        .output();
-    git(
-        &world.repo,
-        &["remote", "add", "origin", origin.to_str().unwrap()],
-    );
+    world.origin();
+    let started = world.act(name, begin(2)).await;
+    assert!(started.ok, "{started:?}");
     world.tag("v1.2.1");
     git(&world.repo, &["push", "-q", "origin", "v1.2.1"]);
     let card = slowly(&|m| m.version.as_ref().unwrap().released()).await;
     assert_eq!(waits(&card), ["no test run seen since the last change"]);
     assert_eq!(card.closed_on, None, "volee closes nothing by itself");
+}
+
+/// A number that is out is nobody's any more: neither a new number, nor one that
+/// two missions share, nor the release of a mission that did not start it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_version_released_elsewhere_is_not_the_one_of_the_mission() {
+    let world = start().await;
+    let name = "shop-1.2.1";
+    world.tag("v1.1.0");
+    git(
+        &world.repo,
+        &["commit", "-q", "--allow-empty", "-m", "more"],
+    );
+    let at = [("GIT_COMMITTER_DATE", "2040-01-01T00:00:00Z")];
+    let made = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&world.repo)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t.invalid"])
+        .args(["tag", "-a", "v1.2.0", "-m", "1.2.0"])
+        .envs(at)
+        .status();
+    assert!(made.unwrap().success());
+    let origin = world.origin();
+    let opened = world.fix("The total is wrong").await;
+    let agent = common::a_process();
+    let launch = *opened.launch.unwrap();
+    world.follow(launch, "a", agent).await.unwrap();
+    let to = |number: &str| Change::Version {
+        number: number.to_owned(),
+    };
+    let said = world.act(name, to("1.1.0")).await;
+    assert!(!said.ok, "{said:?}");
+    assert_eq!(
+        said.message,
+        "v1.1.0 is released already: 1.1.1 is the next one"
+    );
+    // Released from another machine: this repository did not hear of it.
+    let elsewhere = world.repo.with_file_name("elsewhere");
+    let (from, into) = (origin.to_str().unwrap(), elsewhere.to_str().unwrap());
+    git(&world.repo, &["clone", "-q", "-b", "main", from, into]);
+    git(&elsewhere, &["tag", "v1.2.1"]);
+    git(&elsewhere, &["tag", "v1.2.2"]);
+    git(&elsewhere, &["push", "-q", "--tags", "origin"]);
+    assert!(world.done("Right", &[], Some((name, 1))).await.ok);
+    let said = world.act(name, begin(2)).await;
+    assert!(!said.ok, "{said:?}");
+    assert!(
+        said.message.starts_with("v1.2.1 was released elsewhere"),
+        "{said:?}"
+    );
+    assert!(!world.act(name, to("1.2.2")).await.ok);
+    // Every launch fetches.
+    git(&world.repo, &["fetch", "-q", "--tags", "origin"]);
+    let mut card = world.mission(name, |_| true).await;
+    for _ in 0..300 {
+        if card.version.as_ref().unwrap().version.instead.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        card = world.mission(name, |_| true).await;
+    }
+    let version = card.version.unwrap();
+    assert!(!version.released(), "{version:?}");
+    assert_eq!(
+        version.waits_for[0],
+        "v1.2.1 was released elsewhere, 1.2.3 is the next number"
+    );
+    // One mission for what comes next.
+    let more = world.fix("The tax is wrong").await;
+    assert!(more.ok && !more.opened, "{more:?}");
+    assert!(more.message.contains("1.2.3 is the next one"), "{more:?}");
+    assert!(world.act(name, to("1.2.3")).await.ok);
+    let is = |m: &MissionCard| m.version.as_ref().unwrap().version.number == "1.2.3";
+    let card = world.mission(name, is).await;
+    assert_eq!(card.actions.len(), 3);
+    assert_eq!(card.version.unwrap().version.instead, None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

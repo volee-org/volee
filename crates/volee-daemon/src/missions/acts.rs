@@ -307,10 +307,18 @@ pub(crate) async fn act(
     params: ActParams,
 ) -> Result<Answer, DaemonError> {
     let says = params.by.clone();
-    alone(shared, peer, says, move |here| change(here, params)).await
+    let out = match super::version::out_on_origin(shared, &params).await? {
+        Ok(out) => out,
+        Err(why) => return Ok(Did::refused(why).answer),
+    };
+    alone(shared, peer, says, move |here| {
+        change(here, params, out.as_deref())
+    })
+    .await
 }
 
-fn change(here: &Here, params: ActParams) -> Result<Did, String> {
+/// `out`: the tag this change needs, when `origin` has it already.
+fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, String> {
     let mission = open(here, &params.mission)?;
     let id = match &params.what {
         Change::Start { id, .. } | Change::Drop { id } | Change::Move { id, .. } => Some(*id),
@@ -342,10 +350,15 @@ fn change(here: &Here, params: ActParams) -> Result<Did, String> {
                 model, effort, now, ..
             },
             Some(action),
-        ) => start(here, mission, action, (model, effort), now),
+        ) => {
+            if action.release && action.state == Step::Next {
+                super::version::not_free(here, mission, out)?;
+            }
+            start(here, mission, action, (model, effort), now)
+        }
         (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
-        (Change::Version { number }, _) => super::version::renumber(here, mission, &number),
+        (Change::Version { number }, _) => super::version::renumber(here, mission, &number, out),
         _ => Err("this action is gone".to_owned()),
     }
 }
@@ -555,6 +568,14 @@ fn drop_one(here: &Here, mission: &LaunchRecord, action: &Action) -> Result<Did,
         return Err(format!(
             "action {id} is done: what was done stays in the list"
         ));
+    }
+    if action.release
+        && mission
+            .version
+            .as_ref()
+            .is_some_and(|v| v.tagged_at.is_some())
+    {
+        return Err("this version is released: its mission can be closed".to_owned());
     }
     if action.release && action.state == Step::Next && action.started_by.is_none() {
         return Err("the release did not start: it only waits".to_owned());

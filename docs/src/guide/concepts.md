@@ -85,8 +85,9 @@ instead.
   passed, started after the last change. When it saw none, or cannot tell how
   they ended (`cargo test | tail` ends well whatever the tests do), it says so.
   What agents proposed holds nothing back.
-- The number may change until the release (`volee mission version`). The name of
-  the mission and its branch stay.
+- The number may change until the release (`volee mission version`), to one that
+  is not released yet. The name of the mission and its branch stay. When its number
+  goes out from somewhere else, volee says so and names the next free one.
 - Once the tag is on `origin`, volee says that the mission can be closed. You
   close it.
 

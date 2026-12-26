@@ -579,6 +579,7 @@ pub(crate) fn missions() -> Snapshot {
         changed_at: Some(minutes(9)),
         loose: false,
         tagged_at: None,
+        instead: None,
     };
     version.version = Some(VersionCard {
         waits_for: waits_for(&version.actions, &of),
