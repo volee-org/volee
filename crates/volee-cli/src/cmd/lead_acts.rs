@@ -92,38 +92,68 @@ pub(crate) async fn set_aside(names: Vec<String>, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
     let snapshot = client.call::<UiSubscribe>(Empty {}).await?;
     let mut rows = None;
+    // Each one found before any is removed: the last may be the first again.
+    let mut works: Vec<(String, Result<PathBuf>)> = Vec::new();
+    for name in names {
+        let found = folder(&client, &snapshot.agents, &mut rows, &name).await;
+        works.push((name, found));
+    }
+    let works = once(works);
+    let all = works.len();
     let mut kept = Vec::new();
-    for (at, name) in names.iter().enumerate() {
-        if names[..at].contains(name) {
-            continue;
-        }
-        let done = match folder(&client, &snapshot.agents, &mut rows, name).await {
+    for (name, found) in works {
+        let done = match found {
             Ok(path) => one_aside(&client, path, dry_run).await,
             Err(error) => Err(error),
         };
         match done {
-            Ok(said) => println!("{}: {}", printable(name), printable(&said)),
+            Ok(said) => println!("{}: {}", printable(&name), printable(&said)),
             Err(why) => {
-                println!(
-                    "{}: NOT set aside. {}",
-                    printable(name),
-                    printable(&format!("{why:#}"))
-                );
-                kept.push(printable(name).into_owned());
+                let why = format!("{why:#}");
+                println!("{}: NOT set aside. {}", printable(&name), printable(&why));
+                kept.push((name, why));
             }
         }
     }
     if !kept.is_empty() {
-        let would = if dry_run { "would not be" } else { "were not" };
-        bail!(
-            "refused: {} of {} {would} set aside: {}. Only the person, or a lead they asked, \
-             sets work aside",
-            kept.len(),
-            names.len(),
-            kept.join(", ")
-        );
+        bail!("{}", printable(&not_aside(&kept, all, dry_run)));
     }
     Ok(())
+}
+
+/// Each work once, by the first name given for it.
+fn once(works: Vec<(String, Result<PathBuf>)>) -> Vec<(String, Result<PathBuf>)> {
+    let mut one: Vec<(String, Result<PathBuf>)> = Vec::new();
+    for (name, found) in works {
+        let same = |(known, at): &(String, Result<PathBuf>)| match (at, &found) {
+            (Ok(at), Ok(found)) => at == found,
+            _ => *known == name,
+        };
+        if !one.iter().any(same) {
+            one.push((name, found));
+        }
+    }
+    one
+}
+
+/// The last line, when some of `all` works were not set aside. Why is said for
+/// each above. Here too when it is who asks, which has a command to type.
+fn not_aside(kept: &[(String, String)], all: usize, dry_run: bool) -> String {
+    let would = if dry_run { "would not be" } else { "were not" };
+    let names: Vec<&str> = kept.iter().map(|(name, _)| name.as_str()).collect();
+    let mut line = format!(
+        "{} of {all} {would} set aside: {}",
+        kept.len(),
+        names.join(", ")
+    );
+    let mut said: Vec<&str> = Vec::new();
+    for (_, why) in kept {
+        if why.starts_with("refused:") && !said.contains(&why.as_str()) {
+            line = format!("{line}. {why}");
+            said.push(why);
+        }
+    }
+    line
 }
 
 /// The folder where the agent `name` works, else the worktree of that name.
@@ -142,7 +172,11 @@ async fn folder(
         many => bail!("{} agents are called so: give the path", many.len()),
     }
     if rows.is_none() {
-        let list = client.call::<WorktreesList>(ListWorktrees::default());
+        // Only to find it: the daemon reads that one again, whole, and judges.
+        let list = client.call::<WorktreesList>(ListWorktrees {
+            names: true,
+            ..ListWorktrees::default()
+        });
         *rows = Some(list.await?.rows);
     }
     Ok(named(rows.as_deref().unwrap_or_default(), name)?
@@ -351,6 +385,34 @@ mod tests {
             "would remove the worktree /code/api/.claude/worktrees/cart. The branch worktree-cart \
              stays at abc123, with 2 commits main does not have. To take it up again: git worktree \
              add /code/api/.claude/worktrees/cart worktree-cart"
+        );
+    }
+
+    #[test]
+    fn a_work_named_twice_is_one() {
+        let at = |name: &str, path: &str| (name.to_owned(), Ok(PathBuf::from(path)));
+        let gone = |name: &str| (name.to_owned(), Err(anyhow::anyhow!("not found")));
+        let works = once(vec![
+            at("cart", "/w/cart"),
+            gone("x"),
+            at("11aa", "/w/cart"),
+            at("api", "/w/api"),
+            gone("x"),
+        ]);
+        let names: Vec<&str> = works.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, ["cart", "x", "api"]);
+    }
+
+    #[test]
+    fn the_last_line_gives_no_reason_but_the_true_one() {
+        let kept = |why: &str| ("cart".to_owned(), why.to_owned());
+        let line = not_aside(&[kept("Kept: it holds .env")], 2, false);
+        assert_eq!(line, "1 of 2 were not set aside: cart");
+        // Who asks is the reason: the command to type is then given after it.
+        let who = "refused: api is a worker. Only the person, or a lead they asked, does";
+        assert_eq!(
+            not_aside(&[kept(who), kept("Kept: it runs"), kept(who)], 3, true),
+            format!("3 of 3 would not be set aside: cart, cart, cart. {who}")
         );
     }
 
