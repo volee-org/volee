@@ -12,7 +12,7 @@ mod version;
 
 use std::path::Path;
 
-use volee_proto::records::LaunchRecord;
+use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
@@ -126,6 +126,20 @@ pub(crate) fn is_only(record: &LaunchRecord, launch: &str, launches: &[LaunchRec
         .any(|l| l.id != record.id && l.id != launch && l.mission == record.mission);
     let asked = record.actions.iter().filter(|a| !a.release).count();
     record.id == opened_by(launch) && !others && asked <= 1
+}
+
+/// The branch and the worktree made with the mission that the launch of `worker`
+/// opened, while that launch is all there is in it.
+pub(crate) fn made_with<'a>(
+    worker: &LaunchRecord,
+    launches: &'a [LaunchRecord],
+) -> Option<&'a MissionTree> {
+    let mission = record_of(launches, worker.mission.as_deref()?)?;
+    let folder = &worker.seat.as_ref()?.folder;
+    let mut trees = mission.trees.iter().flatten();
+    trees
+        .find(|tree| tree.folder == *folder)
+        .filter(|_| is_only(mission, &worker.id, launches))
 }
 
 /// Whether the work in `folder` is all there is of the mission of `record`:

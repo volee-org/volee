@@ -27,6 +27,7 @@ use volee_proto::act::{Aside, SetAside, WorktreesSetAside};
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
 use volee_proto::records::{CloseParams, LaunchRecord, RecordsClose, RecordsPut};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::MissionSeat;
@@ -1002,4 +1003,26 @@ async fn work_that_is_a_whole_mission_is_set_aside_with_it() {
         s.missions.iter().all(|m| m.closed_on.is_some()) && s.agents.iter().all(|a| !a.kept)
     };
     world.snapshot(gone).await;
+}
+
+/// An agent that could not start is given up: the mission that was only that
+/// goes with it, its worktree and its branch too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_given_up_takes_its_mission_with_it() {
+    let world = start().await;
+    let before = world.branches();
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    let folder = given.seat.unwrap().folder;
+    let launch = "cart".to_owned();
+    let params = UnstartedParams {
+        launch: launch.clone(),
+        why: "no such program".to_owned(),
+    };
+    world.client.call::<PrepareUnstarted>(params).await.unwrap();
+    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+    let said = said.await.unwrap();
+    assert!(said.ok && said.message.contains("is removed"), "{said:?}");
+    assert!(!folder.exists());
+    assert_eq!(world.branches(), before);
+    assert_eq!(world.store.open_launches().unwrap(), Vec::<String>::new());
 }

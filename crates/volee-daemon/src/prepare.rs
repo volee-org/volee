@@ -1024,11 +1024,26 @@ pub(crate) async fn abandon(
         return Ok(acted(false, why));
     }
     let job = lock(&all.jobs).get(&params.launch).cloned();
-    let Some(job) = job else {
+    let Some(mut job) = job else {
         return Ok(acted(false, "nothing is being prepared for it"));
     };
     if job.view.phase.goes_on() {
         return Ok(acted(false, "it still runs: stop it first"));
+    }
+    if job.made.is_none() {
+        let store = crate::ui::launch_store(shared)?;
+        let launches = blocking(move || store.open())
+            .await?
+            .map_err(DaemonError::Unavailable)?;
+        // The worktree of the mission that this launch opened (ADR 0061).
+        if let Some(tree) = crate::missions::made_with(&record, &launches) {
+            job.view.repo.clone_from(&tree.repo);
+            job.view.folder.clone_from(&tree.folder);
+            job.made = Some(Made {
+                branch: tree.branch.clone(),
+                tip: tree.start.clone(),
+            });
+        }
     }
     let machine = shared.programs;
     let copies = {
