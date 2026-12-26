@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.24.1"
+version = "0.24.2"
 edition = "2024"
 rust-version = "1.90"
 license = "MIT OR Apache-2.0"
@@ -15,21 +15,21 @@ categories = ["command-line-utilities", "development-tools"]
 
 [workspace.dependencies]
 # Internal crates.
-volee-config = { path = "crates/volee-config", version = "0.24.1" }
-volee-core = { path = "crates/volee-core", version = "0.24.1" }
-volee-daemon = { path = "crates/volee-daemon", version = "0.24.1" }
-volee-git = { path = "crates/volee-git", version = "0.24.1" }
-volee-harness = { path = "crates/volee-harness", version = "0.24.1" }
-volee-live = { path = "crates/volee-live", version = "0.24.1" }
-volee-mcp = { path = "crates/volee-mcp", version = "0.24.1" }
-volee-mux = { path = "crates/volee-mux", version = "0.24.1" }
-volee-prepare = { path = "crates/volee-prepare", version = "0.24.1" }
-volee-proto = { path = "crates/volee-proto", version = "0.24.1" }
-volee-rules = { path = "crates/volee-rules", version = "0.24.1" }
-volee-setup = { path = "crates/volee-setup", version = "0.24.1" }
-volee-sound = { path = "crates/volee-sound", version = "0.24.1" }
-volee-store = { path = "crates/volee-store", version = "0.24.1" }
-volee-tui = { path = "crates/volee-tui", version = "0.24.1" }
+volee-config = { path = "crates/volee-config", version = "0.24.2" }
+volee-core = { path = "crates/volee-core", version = "0.24.2" }
+volee-daemon = { path = "crates/volee-daemon", version = "0.24.2" }
+volee-git = { path = "crates/volee-git", version = "0.24.2" }
+volee-harness = { path = "crates/volee-harness", version = "0.24.2" }
+volee-live = { path = "crates/volee-live", version = "0.24.2" }
+volee-mcp = { path = "crates/volee-mcp", version = "0.24.2" }
+volee-mux = { path = "crates/volee-mux", version = "0.24.2" }
+volee-prepare = { path = "crates/volee-prepare", version = "0.24.2" }
+volee-proto = { path = "crates/volee-proto", version = "0.24.2" }
+volee-rules = { path = "crates/volee-rules", version = "0.24.2" }
+volee-setup = { path = "crates/volee-setup", version = "0.24.2" }
+volee-sound = { path = "crates/volee-sound", version = "0.24.2" }
+volee-store = { path = "crates/volee-store", version = "0.24.2" }
+volee-tui = { path = "crates/volee-tui", version = "0.24.2" }
 
 # External crates. Keep this list sorted.
 alacritty_terminal = { version = "0.26.0", default-features = false }
