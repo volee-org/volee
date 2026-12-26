@@ -50,7 +50,8 @@ pub(crate) fn is_taken(launches: &[LaunchRecord], mission: &str) -> bool {
 pub(crate) fn not_closing(store: &LaunchStore, mission: &str) -> Result<(), String> {
     if store.is_closing(mission) {
         return Err(format!(
-            "the mission {mission} is being closed: ask again once that is over"
+            "the mission {mission} is being closed: ask again once that is over. `volee mission \
+             close {mission}` takes up a close that stopped halfway"
         ));
     }
     Ok(())

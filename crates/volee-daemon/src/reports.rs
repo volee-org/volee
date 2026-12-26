@@ -83,6 +83,8 @@ pub(crate) const CLOSING_MS: i64 = 10 * 60_000;
 /// How long after volee was told that it ends a session, that session may
 /// still say something.
 pub(crate) const ENDING_MS: i64 = 15_000;
+/// How long an agent that was asked to end may still run.
+const QUITS_MS: i64 = 4 * ENDING_MS;
 /// How long a session the person ended is remembered.
 const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
@@ -207,6 +209,48 @@ pub(crate) struct Report {
 pub(crate) struct Closing {
     pub(crate) until: i64,
     pub(crate) sessions: BTreeSet<String>,
+    /// The program that closes it: once it is gone, nobody does any more.
+    #[serde(default)]
+    pub(crate) client: Option<Client>,
+}
+
+/// A program that asked something, told apart from one that has its pid later.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Client {
+    pid: u32,
+    start: String,
+}
+
+impl Client {
+    /// The program `pid`, as it runs now.
+    pub(crate) fn of(pid: u32) -> Option<Self> {
+        let rows = volee_mux::process::list(false)?;
+        let row = rows.into_iter().find(|row| row.pid == pid)?;
+        Some(Self {
+            pid,
+            start: row.start,
+        })
+    }
+}
+
+/// Who ends sessions.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Ender {
+    /// The program they do it with.
+    pub(crate) client: Option<Client>,
+    /// The session and the name of an agent; the person when empty.
+    pub(crate) agent: Option<(String, String)>,
+}
+
+/// An agent that was asked to end, until its program is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Order {
+    /// Its program then: with another one, it was opened again.
+    #[serde(default)]
+    pub(crate) pid: Option<u32>,
+    /// The agent that ended it; the person when empty.
+    #[serde(default)]
+    pub(crate) by: Option<(String, String)>,
 }
 
 /// The file.
@@ -238,6 +282,9 @@ pub(crate) struct File {
     /// started again to read a report.
     #[serde(default)]
     pub(crate) ended: BTreeMap<String, i64>,
+    /// More of those: what a volee before 0.25 does not write.
+    #[serde(default)]
+    pub(crate) orders: BTreeMap<String, Order>,
     /// When the newest report that was let go was made: of what was asked
     /// before, nothing here says any more whether it was reported.
     #[serde(default)]
@@ -996,20 +1043,31 @@ impl File {
         self.closing.get(mission).is_some_and(|c| now < c.until)
     }
 
-    /// Why nothing but the person starts `session` again: the one rule of the
-    /// reports, the messages and the actions.
+    /// Why nothing but who ended `session`, or the person, starts it again: the
+    /// one rule of the reports, the messages and the actions. It holds from the
+    /// word to end it. `alive` is its program, while it runs.
     pub(crate) fn left_ended(
         &self,
         session: &str,
-        alive: bool,
+        alive: Option<u32>,
         sign: impl Fn(&str) -> Option<i64>,
         now: i64,
     ) -> Option<LeftEnded> {
         if self.closes(session, now) {
             return Some(LeftEnded::WithItsMission);
         }
-        let known = !alive && self.ended.contains_key(session);
-        (known && self.ended_by_person(session, sign(session))).then_some(LeftEnded::ByThePerson)
+        let at = self.ended.get(session)?;
+        let order = self.orders.get(session);
+        let quits = alive.is_none_or(|pid| {
+            now < at + QUITS_MS && order.is_some_and(|order| order.pid == Some(pid))
+        });
+        if !quits || !self.ended_by_person(session, sign(session)) {
+            return None;
+        }
+        Some(match order.and_then(|order| order.by.clone()) {
+            Some((session, name)) => LeftEnded::ByAnAgent { session, name },
+            None => LeftEnded::ByThePerson,
+        })
     }
 
     /// Says it on each agent.
@@ -1020,7 +1078,9 @@ impl File {
         now: i64,
     ) {
         for agent in agents {
-            agent.ended = self.left_ended(&agent.session_id, agent.alive, &sign, now);
+            // One with no known program is alive all the same.
+            let alive = agent.alive.then(|| agent.pid.unwrap_or(0));
+            agent.ended = self.left_ended(&agent.session_id, alive, &sign, now);
         }
     }
 
@@ -1030,7 +1090,13 @@ impl File {
     }
 
     /// What volee is about to end, or did not end after all.
-    pub(crate) fn ending(&mut self, params: &EndingParams, snapshot: &Snapshot, now: i64) {
+    pub(crate) fn ending(
+        &mut self,
+        params: &EndingParams,
+        snapshot: &Snapshot,
+        by: &Ender,
+        now: i64,
+    ) {
         if let Some(mission) = &params.mission {
             self.closing.remove(mission);
             if params.ends {
@@ -1042,17 +1108,38 @@ impl File {
                     .chain(params.sessions.iter().cloned())
                     .collect();
                 let until = now + CLOSING_MS;
-                self.closing
-                    .insert(mission.clone(), Closing { until, sessions });
+                let closing = Closing {
+                    until,
+                    sessions,
+                    client: by.client.clone(),
+                };
+                self.closing.insert(mission.clone(), closing);
             }
         }
         for session in &params.sessions {
             if params.ends {
+                let mut agents = snapshot.agents.iter();
+                let its = agents.find(|a| a.session_id == *session && a.alive);
+                let order = Order {
+                    pid: its.and_then(|a| a.pid),
+                    by: by.agent.clone(),
+                };
                 self.ended.insert(session.clone(), now);
+                self.orders.insert(session.clone(), order);
             } else {
                 self.ended.remove(session);
+                self.orders.remove(session);
             }
         }
+    }
+
+    /// Forgets the closes whose program is gone, stopped before it could say
+    /// that it is over.
+    fn let_go(&mut self, now_is: impl Fn(u32) -> Option<Client>) {
+        self.closing.retain(|_, closing| {
+            let client = closing.client.as_ref();
+            client.is_none_or(|client| now_is(client.pid).as_ref() == Some(client))
+        });
     }
 
     /// The mission is closed: what waits about its agents is taken back.
@@ -1074,8 +1161,10 @@ impl File {
                 .agents
                 .iter()
                 .any(|a| &a.session_id == session && a.alive);
-            now - *at < if lives { 4 * ENDING_MS } else { ENDED_KEPT_MS }
+            now - *at < if lives { QUITS_MS } else { ENDED_KEPT_MS }
         });
+        let ended = &self.ended;
+        self.orders.retain(|session, _| ended.contains_key(session));
     }
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
@@ -1321,7 +1410,8 @@ impl File {
                 Parent::Busy | Parent::Ended { up: false } => {}
                 Parent::Ended { up: true } => steps.push(Step::GiveUp {
                     ids: fresh.iter().map(|r| r.id.clone()).collect(),
-                    why: "the person ended it in volee, which does not start it again".to_owned(),
+                    why: "it was ended on purpose in volee, which does not start it again"
+                        .to_owned(),
                 }),
                 Parent::Rests | Parent::Stopped => {
                     if !wake || !fresh.iter().any(|r| r.what.wakes()) {
@@ -1488,10 +1578,26 @@ impl File {
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn read_file(path: &Path) -> File {
-    std::fs::read_to_string(path)
+    let mut file: File = std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // The programs are read only while something is being closed.
+    if file
+        .closing
+        .values()
+        .any(|closing| closing.client.is_some())
+        && let Some(rows) = volee_mux::process::list(false)
+    {
+        file.let_go(|pid| {
+            let row = rows.iter().find(|row| row.pid == pid)?;
+            Some(Client {
+                pid,
+                start: row.start.clone(),
+            })
+        });
+    }
+    file
 }
 
 fn write_file(path: &Path, file: &File) -> std::io::Result<()> {
@@ -1703,10 +1809,11 @@ pub(crate) async fn ending(
     path: PathBuf,
     params: EndingParams,
     snapshot: Arc<Snapshot>,
+    by: Ender,
 ) -> std::io::Result<()> {
     tokio::task::spawn_blocking(move || {
         update(&path, |file| {
-            file.ending(&params, &snapshot, now_ms());
+            file.ending(&params, &snapshot, &by, now_ms());
             ((), true)
         })
     })
@@ -2048,8 +2155,8 @@ fn subject_of(
     sign: Option<i64>,
 ) -> Option<(crate::actions::fix::Subject, Parent, bool)> {
     let stopped = || {
-        let left = file.left_ended(parent, false, |_| sign, now_ms());
-        if left == Some(LeftEnded::ByThePerson) {
+        let left = file.left_ended(parent, None, |_| sign, now_ms());
+        if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
             Parent::Ended {
                 up: lead_of(snapshot, parent).is_some(),
             }

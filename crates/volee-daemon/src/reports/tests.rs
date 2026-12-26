@@ -1156,7 +1156,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
         mission: Some("refunds".to_owned()),
         ends,
     };
-    file.ending(&close(true), &tree, NOW);
+    file.ending(&close(true), &tree, &Ender::default(), NOW);
     let parents = HashMap::from([
         ("coord".to_owned(), Parent::Stopped),
         ("lead".to_owned(), Parent::Rests),
@@ -1167,7 +1167,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
     assert_eq!(file.depart("coord", &["r1".to_owned()], at), Vec::new());
     // The close failed, or the client died: they leave.
     let mut failed = file.clone();
-    failed.ending(&close(false), &tree, at);
+    failed.ending(&close(false), &tree, &Ender::default(), at);
     assert_eq!(failed.plan(&parents, true, at).len(), 2);
     assert_eq!(file.plan(&parents, true, NOW + CLOSING_MS).len(), 2);
     // It is closed: nothing is left to say, and what moved is said anew.
@@ -1188,7 +1188,7 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
         mission: None,
         ends,
     };
-    file.ending(&ended(true), &tree, NOW);
+    file.ending(&ended(true), &tree, &Ender::default(), NOW);
     assert!(file.ended_by_person("coord", None));
     assert!(
         file.ended_by_person("coord", Some(NOW + 1_000)),
@@ -1205,11 +1205,11 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
         panic!("{steps:?}");
     };
     assert_eq!(ids, &[id]);
-    assert!(why.contains("the person ended it in volee"), "{why}");
+    assert!(why.contains("it was ended on purpose in volee"), "{why}");
     // Nobody above to hear: it waits for whoever opens it again.
     assert_eq!(file.plan(&up(false), true, at), Vec::new());
     // It could not be ended after all.
-    file.ending(&ended(false), &tree, at);
+    file.ending(&ended(false), &tree, &Ender::default(), at);
     assert!(!file.ended_by_person("coord", None));
 }
 
@@ -1305,4 +1305,58 @@ fn a_turn_that_ended_without_a_result_is_reported_after_the_reminder() {
     );
     // It never arrived: what the agent did is reported all the same.
     assert!(said(Some(NOW - 80_000), NOW - 90_000).is_some());
+}
+
+/// The window or the command that closes is killed half-way: nobody says that it
+/// is over.
+#[test]
+fn a_close_whose_program_is_gone_is_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join(FILE);
+    let tree = mission_tree(rested("api", "coord", 10_000));
+    let mut program = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let by = Ender {
+        client: Client::of(program.id()),
+        agent: None,
+    };
+    assert!(by.client.is_some());
+    let close = EndingParams {
+        mission: Some("refunds".to_owned()),
+        ends: true,
+        ..EndingParams::default()
+    };
+    let now = now_ms();
+    update(&path, |file| (file.ending(&close, &tree, &by, now), true)).unwrap();
+    assert!(read(&path).is_closing("refunds", now));
+    program.kill().unwrap();
+    program.wait().unwrap();
+    assert!(!read(&path).is_closing("refunds", now));
+}
+
+#[test]
+fn an_agent_is_left_ended_from_the_word_until_it_is_opened_again() {
+    let mut coord = agent("coord", Place::Mission, Some("lead"), AgentState::Idle);
+    coord.pid = Some(7);
+    let tree = snapshot(vec![coord]);
+    let mut file = File::default();
+    let by = Ender {
+        client: None,
+        agent: Some(("lead".to_owned(), "boss".to_owned())),
+    };
+    file.ending(&EndingParams::ends("coord"), &tree, &by, NOW);
+    let left = |file: &File, alive, now| file.left_ended("coord", alive, |_| None, now);
+    let by_boss = Some(LeftEnded::ByAnAgent {
+        session: "lead".to_owned(),
+        name: "boss".to_owned(),
+    });
+    assert_eq!(left(&file, Some(7), NOW + 1_000), by_boss, "it quits");
+    assert_eq!(left(&file, None, NOW + QUITS_MS), by_boss);
+    // Opened again, in another program, or never ended.
+    assert_eq!(left(&file, Some(8), NOW + 1_000), None);
+    assert_eq!(left(&file, Some(7), NOW + QUITS_MS), None);
+    file.ending(&EndingParams::kept("coord"), &tree, &by, NOW + 2_000);
+    assert_eq!(left(&file, Some(7), NOW + 3_000), None);
 }

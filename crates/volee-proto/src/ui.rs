@@ -341,7 +341,7 @@ pub struct UiAgent {
     /// (ADR 0051).
     #[serde(default)]
     pub letter: Option<crate::letters::Letter>,
-    /// Nothing but the person starts it again or gives it work, and why.
+    /// Nothing but who ended it, or the person, starts it again or gives it work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Ended>,
     /// It waits and volee has received no hook from it: why, when the
@@ -392,11 +392,18 @@ impl UiAgent {
 }
 
 /// Why an agent is left as it is (ADR 0030).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Ended {
-    /// The person ended it in volee, and did not open it again.
+    /// The person ended it in volee, or is ending it, and did not open it again.
     ByThePerson,
+    /// The same, by an agent above it.
+    ByAnAgent {
+        /// The session of that agent.
+        session: String,
+        /// Its name.
+        name: String,
+    },
     /// Its mission is being closed.
     WithItsMission,
 }

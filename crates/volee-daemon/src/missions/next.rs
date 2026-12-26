@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
 use crate::transcript::model_label;
@@ -110,11 +110,17 @@ pub(crate) fn who<'a>(
     let mut why = "the mission has no agent left".to_owned();
     let mut fit = Vec::new();
     for (launch, agent) in there {
-        if agent.ended.is_some() {
-            why = format!(
-                "{} was stopped, and only the person opens it again",
-                launch.name
-            );
+        if let Some(ended) = &agent.ended {
+            let name = &launch.name;
+            why = match ended {
+                Ended::ByAnAgent { name: by, .. } => {
+                    format!("{by} stopped {name}, and only they or the person open it again")
+                }
+                Ended::ByThePerson => {
+                    format!("the person stopped {name}, and only they open it again")
+                }
+                Ended::WithItsMission => format!("{name} is stopped with its mission"),
+            };
             continue;
         }
         match other(action, launch, agent) {

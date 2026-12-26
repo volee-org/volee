@@ -1129,7 +1129,16 @@ pub(crate) async fn ending(
         .get()
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
-    crate::reports::ending(path, params, snapshot)
+    let by = crate::reports::Ender {
+        client: match peer {
+            Some(pid) if params.ends => {
+                crate::support::blocking(move || crate::reports::Client::of(pid)).await?
+            }
+            _ => None,
+        },
+        agent: crate::release::agent_of(&seen, &caller),
+    };
+    crate::reports::ending(path, params, snapshot, by)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
     // What the person leaves ended is no longer to resume.

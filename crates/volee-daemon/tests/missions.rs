@@ -1386,7 +1386,7 @@ async fn what_the_person_ended_is_not_started_again_by_an_agent() {
     let said = world.act(name, begin(3)).await;
     assert!(said.launch.is_some(), "{said:?}");
     assert!(said.message.contains("a new agent does it"), "{said:?}");
-    assert!(said.message.contains("was stopped"), "{said:?}");
+    assert!(said.message.contains("the person stopped"), "{said:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1581,4 +1581,122 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
     let card = world.mission("shop-1.2.1", |_| true).await;
     let taken = card.actions.iter().any(|a| a.state == Step::Doing);
     assert!(said.is_err() && !taken, "{:?}", card.actions);
+}
+
+/// The person ended it, then opened it again: it gets the next action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_the_person_opened_again_gets_the_next_action() {
+    let (world, stranger) = stopped(EndingParams::ends("a")).await;
+    let ended = |a: &UiAgent| a.session_id == "a" && a.ended.is_some();
+    let agent = world.snapshot(|s| s.agents.iter().any(ended)).await;
+    let folder = agent
+        .agents
+        .iter()
+        .find(|a| a.session_id == "a")
+        .unwrap()
+        .cwd
+        .clone();
+    world.list("a", &folder, AgentState::Idle, common::a_process());
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == "a" && a.alive && a.ended.is_none())
+        })
+        .await;
+    let _by = common::run_by(stranger);
+    let said = world.fix("The tax is wrong too").await;
+    assert!(said.message.contains("shop-1.2.1 gets it now"), "{said:?}");
+    world
+        .mission("shop-1.2.1", |m| step(m, 3) == Some(Step::Doing))
+        .await;
+}
+
+/// Between the person's word and the end of the process, nothing is given.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_being_ended_gets_no_action() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let first = world.fix("The total is wrong").await.launch.unwrap();
+    world.follow(*first, "a", world.process.id()).await.unwrap();
+    let stranger = common::a_process();
+    world.launched("elsewhere", None, stranger).await;
+    assert!(world.done("Right", &[], Some(("shop-1.2.1", 1))).await.ok);
+    world
+        .client
+        .call::<RecordsEnding>(EndingParams::ends("a"))
+        .await
+        .unwrap();
+    {
+        let _by = common::run_by(stranger);
+        let said = world.fix("The tax is wrong too").await;
+        assert!(said.message.contains("waits for an agent"), "{said:?}");
+    }
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    let card = world.mission("shop-1.2.1", |m| m.actions.len() == 3).await;
+    let letters = world.store.newest_letters(0).unwrap();
+    assert_eq!(
+        step(&card, 3),
+        Some(Step::Next),
+        "given while it quits: {letters:?}"
+    );
+}
+
+/// A lead ends an agent under it, then writes to it: ADR 0051 says a stopped
+/// one is started with the message, unless the person ended it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_a_lead_ended_it_opens_again() {
+    use volee_proto::letters::{LettersSend, SendLetter};
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let agent = world.process.id();
+    let _by = common::run_by(boss);
+    let given = world.launched("cart", Some("boss"), agent).await;
+    world
+        .client
+        .call::<RecordsEnding>(EndingParams::ends("cart"))
+        .await
+        .unwrap();
+    world.list(
+        "cart",
+        &given.seat.unwrap().folder,
+        AgentState::Stopped,
+        agent,
+    );
+    let by = Some(Ended::ByAnAgent {
+        session: "boss".to_owned(),
+        name: "boss".to_owned(),
+    });
+    world
+        .snapshot(|s| {
+            s.agents
+                .iter()
+                .any(|a| a.session_id == "cart" && !a.alive && a.ended == by)
+        })
+        .await;
+    let params = SendLetter {
+        to: "cart".to_owned(),
+        text: "Go on with the tax".to_owned(),
+        ..SendLetter::default()
+    };
+    let said = world.client.call::<LettersSend>(params).await.unwrap();
+    assert!(said.refused.is_none(), "{said:?}");
+    let mut why = None;
+    for _ in 0..200 {
+        why = world
+            .store
+            .newest_letters(0)
+            .unwrap()
+            .first()
+            .and_then(|l| l.why.clone());
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let why = why.unwrap_or_default();
+    assert!(
+        why.contains("--resume"),
+        "the lead ended it itself, and is told: {why}"
+    );
 }

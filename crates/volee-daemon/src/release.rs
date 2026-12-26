@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use volee_core::AgentState;
 use volee_git::GitCli;
 use volee_proto::methods::Empty;
+use volee_proto::mission::display_name;
 use volee_proto::records::{EndingParams, LaunchRecord, Seat};
 use volee_proto::trees::{Looking, Release, ReleaseParams, ReleaseStep};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
@@ -209,7 +210,7 @@ pub(crate) async fn release(
     if matches!(step, ReleaseStep::Kept | ReleaseStep::Tidied) {
         let_go();
         if step == ReleaseStep::Kept {
-            tell_reports(shared, &session, false, &snapshot).await?;
+            tell_reports(shared, &caller, &session, false, &snapshot).await?;
         }
     } else {
         if let Some(why) = holds(
@@ -228,7 +229,7 @@ pub(crate) async fn release(
             return refused(not(&why));
         }
         match step {
-            ReleaseStep::Ends => tell_reports(shared, &session, true, &snapshot).await?,
+            ReleaseStep::Ends => tell_reports(shared, &caller, &session, true, &snapshot).await?,
             ReleaseStep::Done => {
                 done(shared, &caller, &snapshot, &session, (&record, taken_by)).await?;
             }
@@ -313,9 +314,19 @@ async fn holds(
     blocking(move || undelivered(&GitCli::new(), &seat, taken).err()).await
 }
 
+/// The session and the name of the agent that asks; `None`: the person.
+pub(crate) fn agent_of(snapshot: &Snapshot, caller: &Caller) -> Option<(String, String)> {
+    let Caller::Agent(id) = caller else {
+        return None;
+    };
+    let known = snapshot.agents.iter().find(|a| a.session_id == *id);
+    Some((id.clone(), known.map_or_else(|| id.clone(), display_name)))
+}
+
 /// The reports must not start it again (ADR 0030).
 async fn tell_reports(
     shared: &Arc<Shared>,
+    caller: &Caller,
     session: &str,
     ends: bool,
     snapshot: &Arc<Snapshot>,
@@ -327,7 +338,11 @@ async fn tell_reports(
         ends,
         ..EndingParams::ends(session)
     };
-    crate::reports::ending(path, params, Arc::clone(snapshot))
+    let by = crate::reports::Ender {
+        client: None,
+        agent: agent_of(snapshot, caller),
+    };
+    crate::reports::ending(path, params, Arc::clone(snapshot), by)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))
 }

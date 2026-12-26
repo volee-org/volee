@@ -133,7 +133,7 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
     if snapshot.error.is_some() || snapshot.updated_at.is_none() {
         return Step::Hold("Claude Code does not list its sessions now".to_owned());
     }
-    match agent.ended {
+    match &agent.ended {
         Some(Ended::WithItsMission) => {
             return Step::Hold("its mission is being closed".to_owned());
         }
@@ -143,6 +143,16 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
                 "the person ended it, and it gets this once they open it again".to_owned(),
             );
         }
+        // So does one of the agent that ended it.
+        Some(Ended::ByAnAgent { session, name })
+            if letter.sender.as_ref().is_some_and(|(id, _)| id != session) =>
+        {
+            return Step::Hold(format!(
+                "{name} ended it, and it gets this once they or the person open it again"
+            ));
+        }
+        // Its program quits: what it is handed now would go with it.
+        Some(_) if agent.alive => return Step::Hold("it is being ended".to_owned()),
         _ => {}
     }
     if let Some(what) = asks(snapshot, agent) {
