@@ -182,6 +182,7 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             }
             agent.launch = Some(record.id.clone());
             agent.wrote = record.wrote_at.is_some();
+            agent.effort = crate::missions::effort_of(record).map(str::to_owned);
             agent.action = doing(records, record);
             agent.before_missions = record.kind == Place::Worker
                 && record.mission.is_none()

@@ -92,6 +92,16 @@ pub(crate) struct Asked {
     pub(crate) worker_effort: Option<String>,
 }
 
+/// Where what is launched from this terminal runs.
+pub(super) fn typed_in(
+    setup: &Setup,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+) -> launch::Where {
+    launch::Where::typed_in(
+        volee_mux::current(adapters, &setup.env).map(volee_mux::Multiplexer::name),
+    )
+}
+
 pub(crate) fn run(asked: Asked) -> ExitCode {
     crate::report(perform(asked))
 }
@@ -136,12 +146,11 @@ fn perform(asked: Asked) -> Result<()> {
         effort: asked.effort,
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
+        action: None,
     };
     let chosen = launch::choose(&mut request, &setup);
     let adapters = adapters(&setup);
-    let place = launch::Where::typed_in(
-        volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name),
-    );
+    let place = typed_in(&setup, &adapters);
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
     let mut done = launch::launch(&plan, &setup, &adapters);

@@ -42,6 +42,13 @@ pub struct Done {
     pub open: Option<Attach>,
 }
 
+impl Done {
+    /// Nothing was launched, and why.
+    pub(super) fn refused(title: String, why: String) -> Self {
+        done(title, false, vec![why])
+    }
+}
+
 fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
     Done {
         ok,

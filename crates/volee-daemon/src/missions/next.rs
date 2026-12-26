@@ -46,7 +46,7 @@ pub(crate) fn is_wanted(action: &Action) -> bool {
 }
 
 /// The value of `--effort` in the options of a launch.
-fn effort_of(launch: &LaunchRecord) -> Option<&str> {
+pub(crate) fn effort_of(launch: &LaunchRecord) -> Option<&str> {
     let at = launch.options.iter().position(|word| word == "--effort")?;
     launch.options.get(at + 1).map(String::as_str)
 }

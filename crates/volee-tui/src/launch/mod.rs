@@ -6,6 +6,7 @@
 //! environment, record), so that the person sees it before it runs and a
 //! test can read it. [`launch()`] performs it.
 
+mod action;
 mod form;
 mod lead;
 pub(crate) mod paths;
@@ -22,6 +23,7 @@ use volee_mux::Vars;
 use volee_proto::records::{LAUNCH_VARIABLE, LaunchRecord};
 use volee_proto::ui::Place;
 
+pub use action::for_action;
 pub use form::{Form, FormKey, Parents};
 pub use run::{Done, launch, new_session_id, propose};
 pub(crate) use run::{SETTLE, about_a_session, background, with_own_settings};
@@ -111,6 +113,9 @@ pub struct Request {
     pub worker_model: Option<String>,
     /// And their effort.
     pub worker_effort: Option<String>,
+    /// The action of its mission a worker is started for (ADR 0061). Without
+    /// one, its task is a new action.
+    pub action: Option<u32>,
 }
 
 /// What launching needs from the program that was started.
@@ -270,10 +275,10 @@ fn why_taken(request: &Request, setup: &Setup, name: &str) -> Option<String> {
                 // It opens a mission of its own (ADR 0061).
                 return no_room(request, busy, name);
             }
-            repo.path
-                .join(".claude/worktrees")
-                .join(name)
-                .exists()
+            let folder = repo.path.join(".claude/worktrees").join(name);
+            // The first agent of a mission has its name, and works in its folder.
+            let of_it = request.action.is_some() && request.mission.as_deref() == Some(name);
+            (folder.exists() && !of_it)
                 .then(|| format!("worktree {name} already exists in {}", repo.name))
         }
         Kind::Mission => no_room(request, busy, name),
@@ -862,6 +867,7 @@ pub fn plan(request: &Request, setup: &Setup, id: &str, place: Where) -> Result<
             task: (!task.is_empty()).then(|| task.to_owned()),
             cwd: first.path.clone(),
             options,
+            action: request.action,
             // Its branches are made with the first worker of each repository.
             trees: (request.kind == Kind::Mission).then(Vec::new),
             ..LaunchRecord::default()

@@ -580,6 +580,7 @@ impl Form {
             worker_effort: coordinates
                 .then(|| chosen(self.worker_efforts(), self.worker_effort))
                 .flatten(),
+            action: None,
         }
     }
 
