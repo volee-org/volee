@@ -429,6 +429,8 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         .as_ref()
         .map(|actions| actions.crew(&agent.session_id))
         .unwrap_or_default();
+    let held = services.actions.as_ref().zip(target.as_ref());
+    let held = held.is_some_and(|(actions, target)| actions.held(target).is_some());
     let projects = services.projects.as_deref();
     let work = crate::work::build(agent, &crew, projects, tip.as_deref());
     let risk = services
@@ -503,7 +505,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             .and_then(|git| git.pull_request.as_ref())
             .map(|pr| pr.number),
         diff_error: work.diff.error,
-        mergeable: agent.finished_work,
+        mergeable: agent.finished_work && !held,
     }
 }
 

@@ -24,9 +24,9 @@ use volee_daemon::{
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
-use volee_proto::act::{Aside, SetAside, WorktreesSetAside};
+use volee_proto::act::{Aside, Merge, MergeParams, SetAside, WorktreesSetAside};
 use volee_proto::client::Client;
-use volee_proto::methods::Empty;
+use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
 use volee_proto::records::{
@@ -2509,4 +2509,133 @@ async fn what_is_left_of_a_launch_that_stopped_halfway_goes() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(names(), ["mission-cart", "cart"]);
+}
+
+/// Whether volee gives the branch of the agent `a` as finished work, once that
+/// has been `wanted`, or for the last time it looks.
+async fn finished_work(world: &World, wanted: bool) -> bool {
+    let mut is = !wanted;
+    for _ in 0..TRIES {
+        let view = world.client.call::<ViewAgents>(ViewParams::default());
+        let agents = view.await.unwrap().agents;
+        is = agents
+            .iter()
+            .any(|a| a.session_id == "a" && a.finished_work);
+        if is == wanted {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    is
+}
+
+/// The branch of a mission is work to read once nothing asked waits, and only
+/// its release merges a version (ADR 0050, 0061).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_branch_is_finished_work_once_nothing_asked_waits() {
+    let world = start().await;
+    let merge = async || {
+        let tip = git(&world.repo, &["rev-parse", "mission/a"]);
+        let params = MergeParams {
+            session_id: "a".to_owned(),
+            tip,
+            dry_run: true,
+            ..MergeParams::default()
+        };
+        world.client.call::<Merge>(params).await.unwrap()
+    };
+    let pid = world.process.id();
+    let worker = LaunchRecord {
+        options: vec!["--effort".to_owned(), "medium".to_owned()],
+        ..world.worker("a")
+    };
+    let folder = world.seat(worker).await.unwrap().seat.unwrap().folder;
+    world.list("a", &folder, AgentState::Idle, pid);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(pid)))
+        .await;
+    std::fs::write(folder.join("total.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "total"]);
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!finished_work(&world, false).await, "it is not said done");
+    let refused = merge().await;
+    assert!(!refused.ok, "{refused:?}");
+    assert!(refused.message.contains("is not said done"), "{refused:?}");
+    {
+        let _by = common::run_by(pid);
+        assert!(world.done("the total is right", &[], None).await.ok);
+    }
+    assert!(finished_work(&world, true).await);
+    let free = merge().await;
+    assert!(free.ok, "{free:?}");
+
+    let asked = Change::Ask {
+        words: "Then the tax".to_owned(),
+        model: None,
+        effort: Some("high".to_owned()),
+        now: false,
+    };
+    assert!(world.act("a", asked).await.launch.is_some());
+    assert!(!finished_work(&world, false).await, "something waits");
+    let refused = merge().await;
+    assert!(refused.message.contains("action 2, asked"), "{refused:?}");
+    assert!(world.act("a", Change::Drop { id: 2 }).await.ok);
+    assert!(finished_work(&world, true).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_its_release_merges_a_version() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let agent = world.fix("The total is wrong").await.launch.unwrap();
+    let pid = world.process.id();
+    let given = world.follow(*agent, "a", pid).await.unwrap();
+    let folder = given.seat.unwrap().folder;
+    std::fs::write(folder.join("total.rs"), "1\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "total"]);
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    {
+        let _by = common::run_by(pid);
+        assert!(world.done("the total is right", &[], None).await.ok);
+    }
+    assert!(finished_work(&world, true).await, "it is there to read");
+    let params = MergeParams {
+        session_id: "a".to_owned(),
+        tip: git(&world.repo, &["rev-parse", "mission/shop-1.2.1"]),
+        dry_run: true,
+        ..MergeParams::default()
+    };
+    let refused = world.client.call::<Merge>(params).await.unwrap();
+    assert!(!refused.ok, "{refused:?}");
+    let how = "volee mission start shop-1.2.1 2";
+    assert!(refused.message.contains(how), "{refused:?}");
+}
+
+/// Whoever volee cannot tell writes to no agent, by `volee fix` either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fix_from_who_volee_cannot_tell_is_refused() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    // An agent it does not list, by what its environment says.
+    let params = FixParams {
+        repo: world.repo.clone(),
+        words: "The total is wrong".to_owned(),
+        by: Some("nobody-it-knows".to_owned()),
+        ..FixParams::default()
+    };
+    let said = world.client.call::<MissionFix>(params).await.unwrap();
+    assert!(!said.ok && said.launch.is_none(), "{said:?}");
+    assert!(said.message.contains("cannot tell who asks"), "{said:?}");
+    assert_eq!(world.store.open_launches().unwrap(), Vec::<String>::new());
+    // The person in their terminal, and an agent elsewhere volee lists.
+    assert!(world.fix("The total is wrong").await.ok);
+    let stranger = common::a_process();
+    world.launched("elsewhere", None, stranger).await;
+    let _by = common::run_by(stranger);
+    assert!(world.fix("The tax is wrong").await.ok);
 }

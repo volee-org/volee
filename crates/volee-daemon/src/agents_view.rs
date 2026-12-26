@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Notify, watch};
 use volee_core::delivery::PrState;
 use volee_core::finished::{BranchWork, is_finished_work};
+use volee_proto::work::undone;
 use volee_rules::FinishedFacts;
 
 use crate::digest::{Digest, Digests};
@@ -686,7 +687,10 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
             if !card.alive {
                 note_landed(&mut card, &tree.folder, sources, memory);
             }
-            card.finished_work = finished(&card, sources) && at_rest(cards, &bases, tree, now);
+            let open = bases.open_mission(&tree.repo, &tree.branch);
+            card.finished_work = finished(&card, sources)
+                && at_rest(cards, &bases, tree, now)
+                && open.is_none_or(|of| undone(&of.actions, false).is_empty());
             let some = card.git.as_ref().is_some_and(|g| g.ahead > 0 && !g.merged);
             if some || read.is_none() {
                 read = Some(card);

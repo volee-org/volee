@@ -2,6 +2,7 @@
 //! with the first worker, gives each worker its place, and moves the branch
 //! forward when one delivers.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -63,6 +64,8 @@ pub(crate) struct Bases {
     trees: Vec<(LaunchRecord, MissionTree)>,
     /// The open launches of the workers that have a place.
     workers: Vec<(LaunchRecord, Seat)>,
+    /// The missions that are open.
+    open: HashSet<String>,
 }
 
 /// How many branches of closed missions are followed, one made on the other.
@@ -115,11 +118,25 @@ impl Bases {
                     trees.into_iter().map(move |tree| (record.clone(), tree))
                 })
                 .collect(),
+            open: parsed(open.clone(), "\"trees\":[{")
+                .into_iter()
+                .map(|record| record.id)
+                .collect(),
             workers: parsed(open, "\"seat\":")
                 .into_iter()
                 .filter_map(|record| record.seat.clone().map(|seat| (record, seat)))
                 .collect(),
         }
+    }
+
+    /// The open mission whose branch `branch` of `repo` is.
+    pub(crate) fn open_mission(&self, repo: &Path, branch: &str) -> Option<&LaunchRecord> {
+        let mut trees = self.trees.iter().rev();
+        trees
+            .find(|(of, tree)| {
+                tree.branch == branch && tree.repo == repo && self.open.contains(&of.id)
+            })
+            .map(|(record, _)| record)
     }
 
     /// What `branch` of `repo` is compared with: the base of a mission, or the

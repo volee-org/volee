@@ -349,6 +349,9 @@ impl Asked {
 /// Adds what is wrong to the open mission of the next version, or opens it.
 /// Whoever asks gets no right there: it starts at most the first agent.
 fn put(here: &Here, git: &GitCli, repo: &Repository, params: FixParams) -> Result<Did, String> {
+    if let Caller::Unknown(doubt) = here.caller {
+        return Err(format!("refused: volee cannot tell who asks: {doubt}"));
+    }
     let text = words(&params.words, &here.by, "what is wrong")?;
     if params.effort.as_deref() == Some("max") && !super::acts::leads(here.snapshot, &here.by) {
         return Err(

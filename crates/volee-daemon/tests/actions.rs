@@ -46,6 +46,7 @@ use volee_proto::trees::{
     ReleaseParams, ReleaseStep,
 };
 use volee_proto::ui::Place;
+use volee_proto::work::{ActionRef, DoneParams, MissionDone};
 use volee_store::{NewHookEvent, Store};
 
 const TOKEN: &str = "actions-test-token";
@@ -2263,6 +2264,9 @@ async fn two_workers_share_the_branch_of_their_mission() {
         }
         panic!("never {want:?}");
     };
+    // Nor while what was asked is not said done.
+    cards(&[("s-coord", false)]).await;
+    said_done(&client, &[1, 2]).await;
     let view = cards(&[("s-coord", true), ("s-one", false), ("s-two", false)]).await;
     let card = view
         .agents
@@ -2548,6 +2552,30 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
 
 /// A mission with two workers, both listed: the first works in its worktree,
 /// the second beside it with a commit of its own.
+/// The person says that what each worker of the mission was launched for is done.
+async fn said_done(client: &volee_proto::client::Client, actions: &[u32]) {
+    for &id in actions {
+        let params = DoneParams {
+            result: "it works".to_owned(),
+            next: Vec::new(),
+            action: Some(ActionRef {
+                mission: "refunds".to_owned(),
+                id,
+            }),
+            by: None,
+        };
+        let mut said = client.call::<MissionDone>(params.clone()).await.unwrap();
+        for _ in 0..TRIES {
+            if said.ok {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            said = client.call::<MissionDone>(params.clone()).await.unwrap();
+        }
+        assert!(said.ok, "{said:?}");
+    }
+}
+
 struct Crew {
     daemon: Running,
     client: volee_proto::client::Client,
@@ -2671,6 +2699,7 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
         crew.hook(id, "Stop", dir).await;
     }
     crew.hook("s-two", "SessionEnd", &crew.second).await;
+    said_done(&crew.client, &[1, 2]).await;
     assert!(crew.finishes().await);
     crew.list(&["s-coord", "s-one"]);
     let mut gone = None;

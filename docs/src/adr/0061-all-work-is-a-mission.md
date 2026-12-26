@@ -148,6 +148,11 @@ unless `repos.<name>.versions = false`.
   for the release action it was given.
 - Once the release started, nothing else starts in that version, and a launch never
   starts a release: `volee mission start` does, which looks at what still waits.
+- **A branch is finished work, to read and to merge, once nothing asked waits or is in
+  progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
+  The branch of a version is there to read, and only its release merges it.
+- `volee fix` writes to an agent, so it is refused to whoever volee cannot tell, with
+  what to do, as in [0051](0051-writing-to-an-agent.md).
 - Two open missions never have the same name: the second one is refused.
 - **A request sent twice is done once.** It has a key, as a letter of
   [0051](0051-writing-to-an-agent.md): the one of a launch is its id. When the daemon

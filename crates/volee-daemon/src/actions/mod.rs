@@ -447,6 +447,13 @@ impl Actions {
             .map(|(_, method)| *method)
     }
 
+    /// Why its mission keeps `target` from being merged.
+    pub(crate) fn held(&self, target: &Target) -> Option<String> {
+        let bases = self.bases();
+        let mission = bases.open_mission(&target.repo_root, &target.branch)?;
+        crate::missions::not_merged(mission)
+    }
+
     /// Merges the agent's finished work, or with `dry_run` only checks that
     /// it can be. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
@@ -459,6 +466,9 @@ impl Actions {
         let Some(tip) = target.tip() else {
             return fail("the branch has no commit to merge".to_owned());
         };
+        if let Some(why) = self.held(&target) {
+            return fail(why);
+        }
         if !agent.finished_work {
             return fail(
                 "this agent has no finished work to merge: it is working, or has nothing the base lacks"
