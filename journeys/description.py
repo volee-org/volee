@@ -26,7 +26,7 @@ FRENCH = {"le", "la", "les", "de", "du", "des", "un", "une", "et", "en", "sans",
 
 def about_line(screen):
     """The text after `about` on the card, or None."""
-    found = re.search(r"about\s+(\S.*?)\s*[\u2503|]", screen)
+    found = re.search(r"about\s+(\S.*?)\s*[\u2551\u2503|]", screen)
     return found.group(1).strip() if found else None
 
 
