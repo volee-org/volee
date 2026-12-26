@@ -193,6 +193,12 @@ pub(crate) async fn list(
     shared: &Arc<Shared>,
     params: ListWorktrees,
 ) -> Result<WorktreeList, DaemonError> {
+    if params.names {
+        let facts = acts::facts(shared).await?;
+        let git = crate::support::git(shared)?;
+        let programs = shared.programs;
+        return blocking(move || names(git.as_ref(), &facts, programs)).await;
+    }
     if !params.now {
         return read(shared, None).await;
     }
@@ -257,6 +263,26 @@ pub(crate) async fn read(
         rows_with(git.as_ref(), forge.as_deref(), &facts, only, programs)
     })
     .await
+}
+
+/// The worktrees git lists, with nothing read of them: a command that is given
+/// one by its name finds it here, and only that one is then read.
+fn names(git: &dyn Git, facts: &Facts, machine: volee_mux::programs::ReadMachine) -> WorktreeList {
+    let table = Mutex::new(Table::default());
+    let reading = Reading {
+        git,
+        forge: None,
+        facts,
+        only: None,
+        pulls: &|_| Arc::default(),
+        occupants: None,
+        machine: Occupants::new(machine),
+    };
+    reading.list_all(&table);
+    table
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner)
+        .list
 }
 
 /// The worktrees of every repository, or only the one at `only`, as git and
@@ -394,10 +420,16 @@ struct Reading<'a> {
 }
 
 impl Reading<'_> {
-    fn run(&self, into: &Mutex<Table>) {
+    /// The rows as git lists them.
+    fn list_all(&self, into: &Mutex<Table>) -> Vec<Repository<'_>> {
         let repos = self.repositories();
         lock(into).begin(&repos);
         each(LISTED_AT_ONCE, &repos, |repo| self.list(repo, into));
+        repos
+    }
+
+    fn run(&self, into: &Mutex<Table>) {
+        let repos = self.list_all(into);
         let jobs: Vec<(usize, usize)> = repos
             .iter()
             .enumerate()

@@ -716,6 +716,10 @@ pub struct ListWorktrees {
     /// With `now`: read everything again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub again: bool,
+    /// Only which worktrees there are, by path and branch: nothing is read of
+    /// them, and every row is [`WorktreeRow::unread`] and stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub names: bool,
 }
 
 /// The result of [`WorktreesList`].

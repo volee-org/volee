@@ -112,6 +112,25 @@ fn row<'a>(list: &'a WorktreeList, branch: &str) -> &'a WorktreeRow {
 }
 
 #[test]
+fn the_names_of_the_worktrees_are_told_without_reading_them() {
+    let (dir, root) = repository(&["cart", "login"]);
+    // This git only lists.
+    let program = odd_git(
+        dir.path(),
+        "case \"$*\" in *\"worktree list\"*) ;; *) exit 1;; esac",
+    );
+    let list = names(&GitCli::with_program(program), &facts(&root), || {
+        Ok(Vec::new())
+    });
+    assert_eq!(list.errors, Vec::<String>::new());
+    assert_eq!(list.rows.len(), 3);
+    for branch in ["main", "cart", "login"] {
+        let row = row(&list, branch);
+        assert!(row.unread && row.kept_because.is_some(), "{branch} stays");
+    }
+}
+
+#[test]
 fn the_forge_is_asked_once_for_a_repository_and_not_once_for_each_worktree() {
     let (_dir, root) = repository(&["a", "b", "c", "d"]);
     let facts = facts(&root);

@@ -1368,7 +1368,11 @@ async fn a_worktree_where_a_session_of_an_ignored_project_works_is_kept() {
 
 /// The list as it stands, without waiting for it to be whole.
 async fn listed_now(client: &volee_proto::client::Client, again: bool) -> WorktreeList {
-    let params = ListWorktrees { now: true, again };
+    let params = ListWorktrees {
+        now: true,
+        again,
+        ..ListWorktrees::default()
+    };
     client.call::<WorktreesList>(params).await.unwrap()
 }
 

@@ -1144,6 +1144,7 @@ fn follow_worktrees<E>(
         let params = ListWorktrees {
             now: true,
             again: before.is_none(),
+            ..ListWorktrees::default()
         };
         let list = blocking::call::<WorktreesList>(socket, params, quick)?;
         if !list.reading {

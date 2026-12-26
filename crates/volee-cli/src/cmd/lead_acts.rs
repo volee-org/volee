@@ -55,13 +55,17 @@ pub(crate) async fn merge(agent: String, dry_run: bool) -> Result<()> {
 
 pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     let client = connect_or_start().await?;
+    // Only to find it: the daemon reads that one again, whole, and judges.
     let list = client
-        .call::<WorktreesList>(ListWorktrees::default())
+        .call::<WorktreesList>(ListWorktrees {
+            names: true,
+            ..ListWorktrees::default()
+        })
         .await?;
     let row = named(&list.rows, &worktree)?;
     // The daemon judges the rest, and looks at programs too: this one may be
     // older than this command.
-    if row.kept_because.is_none() {
+    if row.unread || row.kept_because.is_none() {
         let path = row.path.clone();
         let why = tokio::task::spawn_blocking(move || {
             programs::why_occupied(&path, programs::read_machine)
