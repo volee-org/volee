@@ -171,9 +171,8 @@ impl Picture {
         if text.trim().is_empty() || text.starts_with(|c| ('\u{2500}'..='\u{259f}').contains(&c)) {
             return None;
         }
-        let (start, end) = address(&line, here)
-            .map(|found| (found.start, found.end))
-            .unwrap_or_else(|| {
+        let (start, end) = address(&line, here).map_or_else(
+            || {
                 let part = |glyph: &Glyph<'_>| glyph.at.is_some() && in_word(glyph.text);
                 if !part(&line[here]) {
                     return (here, here);
@@ -185,7 +184,9 @@ impl Picture {
                     end -= 1;
                 }
                 (here - before, end)
-            });
+            },
+            |found| (found.start, found.end),
+        );
         line[start].at.zip(line[end].at)
     }
 

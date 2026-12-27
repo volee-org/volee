@@ -35,8 +35,9 @@ agent, or it is lost.
    cursor, drawn only in INSERT. A click never changes it.
 5. **What is typed goes to one place, whole.** After `i` everything waits for the
    agent, in order, while its screen is being reached, and volee says so when it could
-   not be sent. A text that arrives in one go in NORMAL acts on nothing, reaches
-   nobody, and is said. When the mode changes without the person, the guard of
+   not be sent. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
+   nobody, and is said. Only the first letter of a typed text is a key like any
+   other, since nothing tells it from one: an `i` there begins to write. When the mode changes without the person, the guard of
    0059 holds what they were typing.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
    mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL

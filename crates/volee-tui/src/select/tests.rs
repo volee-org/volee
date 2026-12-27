@@ -477,7 +477,7 @@ fn a_link_opens_only_when_it_reads_as_its_target() {
         shown(&mut select, |b| {
             printed(b, &[&format!("{text} {text}")]);
             let width = u16::try_from(text.chars().count()).unwrap();
-            for x in (0..width).chain(width + 1..2 * width + 1) {
+            for x in (0..width).chain((width + 1)..=(2 * width)) {
                 map::link(x, 0, &target.into());
             }
         });

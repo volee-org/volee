@@ -469,8 +469,9 @@ frame, and the cursor, drawn only in INSERT. A click never changes it.
 **What you type goes to one place, whole.** After `i`, everything goes to the
 agent in the order you typed it, even while its screen is still being reached; if
 it cannot be reached in the end, volee says that what you typed was not sent. A
-text that arrives in one go in NORMAL, a paste for example, acts on nothing and
-does not reach the agent, and volee says so.
+paste in NORMAL acts on nothing and does not reach the agent, and volee says so. The
+same goes for a text typed in one go, but for its first letter, which is a key like
+any other: volee cannot know yet that more follows.
 
 **The history** is the agent's own when its program reads the mouse, as Claude Code
 does on the whole screen: volee turns the wheel for you, and types nothing.
