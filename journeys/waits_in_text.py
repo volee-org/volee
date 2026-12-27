@@ -8,7 +8,8 @@ sentence; `w` writes the answer, which reaches it as the person's, and it no lon
 It says it again: `x` sets that aside, and nothing reaches the agent. A second agent runs
 `volee waits`: it is shown as said, not guessed, and `x` does nothing on it. Then a
 question is held while the daemon is restarted: volee still shows it, says that only the
-agent's terminal takes the answer, and the answer given there takes it away.
+agent's terminal takes the answer; `i` on it, in Messages, opens that terminal in volee, in
+INSERT, and the answer given there takes the question away.
 
 Two more agents ask, and end before anybody answers. One is killed (`SIGKILL`: Claude Code
 lists it no more and says nothing): its question stays, the answer given in volee starts the
@@ -29,6 +30,7 @@ import signal
 import time
 
 import journey as J
+import nomux as N
 import ours
 from clear_keeps_role import rows
 from common import REST, listed, state
@@ -177,10 +179,21 @@ def run(j):
             ui.sees("volee no longer holds this question", timeout=40))
     ui.show("the question after a restart of the daemon")
     j.check("the dialog is still open in the agent's terminal", asks.pane.sees("Which tree?", DIALOG))
-    asks.pane.keys("Down", "Enter")
+    # Messages takes the person there, to write: the dialog has their keys (ADR 0064).
+    ui.keys("3")
+    j.require("Messages shows it", ui.sees("Which tree?", asks.name, "i write"), ui.screen())
+    j.require("i opens the agent's conversation, in INSERT", N.write(ui, asks.name), ui.screen())
+    j.require("with its dialog", ui.sees("Which tree?", DIALOG), ui.screen())
+    ui.show("the dialog, in volee")
+    ui.keys("Down", "Enter")
     call = lambda: next(iter(asks.tool_calls("AskUserQuestion")), {})
     j.check("the answer given there reaches it, Pine",
             j.wait(lambda: "Pine" in str(call().get("result")), 40), call())
+    j.check("and is no message", len(asks.prompts()) == 1, asks.prompts())
+    j.require("ctrl+q, twice, goes back to Messages", N.leave(ui, asks.name))
+    time.sleep(1)
+    ui.keys("q")
+    j.require("and q to the Tree", ui.sees("[1 Tree]"), ui.screen()[:300])
     j.check("and the question leaves volee", ui.lacks("volee no longer holds this question",
                                                       timeout=30))
 
