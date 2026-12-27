@@ -142,8 +142,16 @@ unless `repos.<name>.versions = false`.
   need the person's yes, or the answer of a lead they let answer for them
   ([0031](0031-the-lead-answers-for-the-person.md)): a coordinator does it on that yes,
   a worker only for the release action it was given.
-- **A branch is finished work, to read and to merge, once nothing asked waits or is in
-  progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
+- **A branch is finished work, to read and to merge, once its agents rest and nothing
+  asked waits to start** ([0050](0050-one-branch-per-mission.md)). What was proposed holds
+  nothing, and the silence of an agent neither: one that commits and ends its turn, or its
+  process, without `volee done` leaves work to read like any other, and its action stays
+  without a result. That silence gives no right: no rule merges that work by itself, the
+  release of a version still waits for that action, and closing the mission still asks
+  about it. It holds no agent either: once volee noted it (after the reminder, or a minute
+  after its process ended or failed), the next action goes to that agent when it can take
+  it, else to a new one, and the first stays without a result until somebody says it. While something asked did
+  not start, the first line of the terminal interface counts it (`1 next`).
   The branch of a version is there to read, and only its release merges it.
 - An agent that only the person's word unblocks asks for it with the question tool, never
   in its text, which nothing shows them. A technical question goes to the agent above, by

@@ -558,7 +558,8 @@ fn actions_of(
                 let by = by.map_or_else(|| "whoever did it".to_owned(), whose);
                 let _ = write!(text, " Its result, said by {by}: \"{}\".", quote(result));
             }
-        } else if action.state == ActionStep::Doing {
+        } else if action.state == ActionStep::Doing && action.silent_at.is_none_or(|at| at >= turn)
+        {
             let _ = write!(text, " It did not say what came of {}.", cited(action));
         }
     }
