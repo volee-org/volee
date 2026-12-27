@@ -3,7 +3,8 @@
 //! Options: `--crowd` (30 agents), `--missions N`, `--long-names N`, `--shape NAME`,
 //! `--say` (long messages), `--half` (half blocks), `--plumage pompon|nightingale|swallow`,
 //! `--at N` (one still frame, N ticks in, for the window or `--size 80x24`), `--sheet FILE` (every
-//! state at every size, as a PPM image), `--film N` (N frames, a form feed after each), `--time N` (what N frames cost).
+//! state at every size, as a PPM image), `--film N` (N frames, a form feed after each), `--time N`
+//! (what N frames cost).
 #![allow(clippy::print_stdout, clippy::too_many_lines)]
 
 use std::fmt::Write as _;

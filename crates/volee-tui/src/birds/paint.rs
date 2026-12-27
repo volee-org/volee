@@ -42,6 +42,7 @@ pub(crate) mod hue {
     pub(crate) const LAVENDER: Ink = 0x00b4_befe;
     pub(crate) const MAUVE: Ink = 0x00cb_a6f7;
     pub(crate) const PINK: Ink = 0x00f5_c2e7;
+    pub(crate) const TEXT: Ink = 0x00cd_d6f4;
     pub(crate) const SOFT: Ink = 0x00ba_c2de;
     pub(crate) const FAINT: Ink = 0x0093_99b2;
 }

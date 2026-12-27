@@ -53,11 +53,34 @@ turn ended with a finished work only for the last one of an agent, when the
 work is still to read: the daemon does not record it for the earlier ones. The time a
 window was last closed is in `seen`, beside the view file.
 
-**Who leads is higher.** The leads are on the trunk, a coordinator where the bough of its
-mission is born, each of its workers on a twig under it, in one to three rows. The place says the
-rank before the size or the name does. At each size of birds the plan is asked
-whether everybody holds, with the trunk in the middle, then aside when a mission needs a long
-bough, and the biggest size wins. Sessions with nobody above sit on plain boughs, last.
+**Who leads is higher, and nobody moves without a reason** (since 0.29.0). The tree is an oak with its
+trunk in the middle, always. The leads are in its crown. A mission is one bough, on one side: its
+coordinator where the bough leaves the trunk, its workers further along it, in one to three rows. Whoever is
+of a mission is on that bough, even when nobody coordinates it, or when volee does not know who launched
+them: a coordinator that goes and comes back finds its bough on the same side.
+A mission has a key, what it was created as, and a name. The bough, its side, its cut, the saved shape, the farewell
+and the film go by the key; the name is only read, and a new one moves nothing.
+Sessions with nobody above have a bough of their own. Before, the whole tree was planned again at each
+change, so a bird that came could send ten others elsewhere, and the eye had to find everybody again.
+Now the places are kept (`birds/oak`): a worker that leaves frees its perch, one that comes takes a
+perch or lengthens its bough, a mission that closes takes its bough with it, a new one goes where
+there is room. Its shape is written as text, so the tree is the same when the screen opens again.
+
+The whole tree is drawn again only when somebody has no place left, when a mission starts and the birds
+could be much larger, when folded teams have room again, when the number of leads changes, since the
+crown is made for it, or when a coordinator comes to a bough that has no room for one; even then, and in
+a window of another size, a mission changes side only if everybody would have to be folded otherwise,
+and the birds may be smaller for it. The search is bounded: beyond three missions that come together
+they are placed one by one, so a place that exists can be missed. When the window cannot hold the
+perches, the teams are folded: the workers are in the nest of their coordinator, and come out once there
+is room again.
+
+A closed mission leaves a cut on the trunk: pale with its rings, then brown, then a knot in the bark. It
+bears no name, and is never drawn over a bird or a name. A new mission may grow from an old one.
+
+**A change never delays what is known.** Names, states and counts are those of now from the first
+frame; only wood and leaves take a moment to follow. Each pixel that differs changes once, and the last
+frame is exactly the new drawing, so any key can end it there.
 
 **Only who is there.** A lead with work under it, and whoever is of an open mission, keeps its bird once its session
 ended, asleep: Claude Code stops a background session that rested for hours, and the work goes on
@@ -70,7 +93,8 @@ the birds and that number are always all that All lists.
 never two that look the same; without room it is left out, and the bottom line says it for the
 bird that is chosen. The name of a coordinator is that of its mission, so it goes before those of
 the workers: it loses its version (`volee`, or `volee-24` beside `volee-25`), then the worker beside
-it loses its name, then only its first words are left. It is never cut inside a word.
+it loses its name, then only its first words are left. It is never cut inside a word. Short of a column
+or two, it goes past its place on the side of the sky and stays whole.
 
 **One bubble, that can be read.** A bubble over each bird had room for one cut line. There is one for
 the whole screen, over the birds, with who speaks to whom and three to five lines. It does not follow
@@ -78,7 +102,10 @@ the bird: it stays 6 to 15 seconds, by the length of its text, wherever the bird
 the least, birds weighed by who speaks, who listens, who is chosen and who waits; a name it would cut is
 not drawn. The others wait 30 seconds at most, because a late message reads as a new one, then they
 are counted and Messages has them. A question to the person never leaves that way: it is a state,
-not an event, and the badge shows it all along. `m` opens the window of a message
+not an event, and the badge shows it all along. Since a wait may last for hours
+([ADR 0065](0065-an-agent-never-waits-in-silence.md)), it does not hide what the person looks at: the card of another bird they
+chose is shown beside the bubble, and in its place where the bubble would cover the card, that bird or
+who waits. The bottom line then says who waits and why. The birds never move for that. `m` opens the window of a message
 ([ADR 0044](0044-the-messages-between-agents.md)); no other window was made.
 
 In the film a bubble keeps the same time, so only a few fit: the questions, the messages of a
@@ -86,8 +113,41 @@ lead, the last word of each worker to its coordinator, chosen in that order and 
 For them `film.read` gives the first 400 characters of a message instead of its first line. In the same
 field, so any interface reads any daemon.
 
-**An agent before what it launched.** When room is short the chicks leave first,
-then the birds shrink. What does not fit is counted on the bottom line.
+**What an agent launched is in its nest** (since 0.29.0; before, chicks beside it). The nest is the
+work, so who works on it is there: what failed first, then what runs, then what ended, then the egg. A
+chick beside a bird took the room of an agent, and was the first to go. The panel of the bird that is
+chosen says each in words, with how long it has run and the true number of those not listed.
+
+**At work, upright** (since 0.29.0; from 0.24.0 a swallow at work leaned over its nest). Leaning, it hid the first
+little one. It bends down only to lay a twig.
+
+**A change is played after it is told** (since 0.29.0). While the whole tree is drawn again, the names
+of now are written over the old one. The scene knows two trees: the one of now, which gives
+the names, the states and the counts, and the one on its way. Changes that come together are one
+movement, those that follow wait for their turn, and when several wait they go twice as fast, then
+at once. None is lost: the last picture is the one of the facts.
+
+Before the whole tree is drawn again, the names are still at the places of the tree on screen: at their next
+ones they would be on the wrong birds. So **a name never waits more than one second**. When that change brings
+somebody who has no place yet, what comes before it ends at once and the new tree starts at the next tick
+(a tenth of a second), with the birds of a closed mission leaving over it. When somebody waits for the
+person, nothing moves: the tree of now is there directly. The counts and the bottom line are right from the
+first frame in every case.
+
+What a full redraw replaces is not played first: when a closed mission makes room for folded teams, its bough
+does not go back before the new tree comes, which has the cut. The eggs of a mission open one after the
+other, within a second. Its last words wait for them, since a bubble as wide as the window would cover them, and
+leave when its birds take off, once there was time to read them: only then do they stay under 6 seconds.
+
+A question that arrives while everything moves ends the movement. So does any key, which still does its own work: a key that only
+skipped would be a key lost.
+
+**The same tree tomorrow** (since 0.29.0). Its shape is in `tree`, beside the view file, written whole
+when the window closes. A file that is missing, damaged, too long or of another version gives a fresh
+tree; one of another window size gives its cuts, and its sides by the same rule. The film starts from the same tree without the cuts of
+what it tells, and a jump in it shows the tree of that moment without playing it. Only a mission that
+was closed by then has a cut, not one that had yet to begin. A window that never showed the birds
+writes no `tree`: another one may have kept a newer one.
 
 ## What it costs
 
@@ -127,18 +187,50 @@ octants: bytes written for each frame.
 Thirty birds at 120x40 cost more because they are larger: the levels leave room for the size above. A week with 2,100 messages, all long, makes a
 film of 1.2 MB instead of 0.8 MB at most.
 
+The great oak of 0.29.0, measured on 2026-12-27 on a loaded M1 Max, with release builds without
+link-time optimization. First volee itself, about ten sessions with birds at work, some five frames in a
+second, its daemon reading them each second; octants, then half blocks:
+
+| Terminal | Of a core | One frame | Written |
+| --- | --- | --- | --- |
+| 80x24 | 0.25 %, 0.25 % | 0.5 ms, 0.5 ms | 11 kB/s, 8 kB/s |
+| 120x40 | 1.0 %, 0.4 % | 2.0 ms, 0.75 ms | 16 kB/s, 15 kB/s |
+| 190x50 | 1.9 %, 0.75 % | 3.75 ms, 1.5 ms | 49 kB/s, 44 kB/s |
+
+The most expensive moment is a mission that starts and has the whole tree drawn again: 4.4 % of a core
+during 9 seconds, at 190x50 in octants. With everybody at rest the open screen takes 0.1 to 0.5 %; once
+it is closed, not a byte is written. The first picture comes 13 to 180 ms after `b`, by the size of the window.
+
+Then the drawing alone, with 30 agents, the median:
+
+| Terminal | Octants | Half blocks |
+| --- | --- | --- |
+| 80x24 | 1.0 ms | 0.3 ms |
+| 120x40 | 2.4 ms | 0.6 ms |
+| 190x50 | 2.8 ms | 1.0 ms |
+| 254x78 | 4.0 ms | 1.3 ms |
+
+To find the places after a change takes 0 to 1.1 ms. One to six missions that come together in a tree of
+one to fourteen boughs take 29 ms at worst, 39 ms on a busier machine. This is paid once for each change.
+
 ## Consequences
 
 - The badge and the window of the requests work over the tree as over an agent
   ([ADR 0040](0040-requests-over-the-live-view.md)).
 - The messages between agents are read every few seconds while the screen is open
   ([ADR 0044](0044-the-messages-between-agents.md)), and not otherwise.
+- An agent has the color the daemon chose ([ADR 0062](0062-one-colour-per-agent.md)), through the function
+  that gives the one of its portrait and of its name. With a daemon that chose none, that function follows the order of
+  the agents: a color may then change when one comes or leaves, and that moves nothing in the tree. Only
+  a film gives colors by place, to the agents that are gone.
 - `animations = false` applies here: each fact makes a new still picture.
 - At 80x24 two leads are partly hidden by their first coordinators. Their names, beside them, are not.
 - A terminal that draws octants but is not on the list needs `x` once.
 
 ## Alternatives considered
 
+- **The tree planned again at each change** (until 0.28). Always the best use of the room, and
+  nobody where they were.
 - **Images in the terminal (Kitty, Sixel).** Finer, but lost in most multiplexers,
   and a frame weighs far more.
 - **Birds in the Tree view.** The view where one decides would move all the

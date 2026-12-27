@@ -5,12 +5,13 @@ use ratatui::Terminal as Screen;
 use ratatui::backend::TestBackend;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::between::{AgentMessage, Delivery, Party};
+use volee_proto::plumage::Hue;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, Drone, MissionCard, Snapshot, UiAgent};
 
 use super::*;
 use crate::act::Call;
 use crate::birds::State;
-use crate::fixture::{NOW, big, four_missions, snapshot};
+use crate::fixture::{NOW, big, four_missions, missions, snapshot};
 use crate::talk::Page;
 
 const SIZES: [(u16, u16); 3] = [(80, 24), (100, 30), (190, 50)];
@@ -85,7 +86,7 @@ fn worker(snapshot: &Snapshot) -> (String, String) {
         .expect("a worker under a mission")
 }
 
-fn state_of(app: &App, id: &str) -> State {
+fn member_of(app: &App, id: &str) -> crate::birds::Member {
     let flock = flock::of(app, &mut Slots::default());
     let workers = flock.missions.iter().flat_map(|m| &m.workers);
     workers
@@ -93,7 +94,11 @@ fn state_of(app: &App, id: &str) -> State {
         .chain(&flock.leads)
         .find(|m| m.id == id)
         .expect("a bird")
-        .state
+        .clone()
+}
+
+fn state_of(app: &App, id: &str) -> State {
+    member_of(app, id).state
 }
 
 fn page(messages: Vec<AgentMessage>) -> Page {
@@ -491,6 +496,15 @@ fn messages_are_read_while_it_is_shown_only() {
 
 #[test]
 fn a_mission_closed_while_it_is_open_flies_away() {
+    a_mission_closes(true);
+}
+
+#[test]
+fn the_last_words_of_a_mission_are_said_even_when_nothing_moves() {
+    a_mission_closes(false);
+}
+
+fn a_mission_closes(moves: bool) {
     let mut facts = snapshot();
     let (_, chief) = worker(&facts);
     let name = agent(&mut facts, &chief)
@@ -503,6 +517,7 @@ fn a_mission_closed_while_it_is_open_flies_away() {
         ..MissionCard::default()
     }];
     let mut app = app(facts.clone());
+    app.act.settings.animations = moves;
     draw_at(&mut app, (190, 50));
     facts.missions[0].closed_on = Some("2026-12-24".to_owned());
     facts.missions[0].summary = Some("Shipped to everybody.".to_owned());
@@ -626,6 +641,11 @@ fn a_flock_of_any_shape_is_drawn_at_any_size() {
     }
     shapes.extend([no_lead, alone, many]);
     for shape in shapes {
+        // volee has its own words for a window this small; nothing here counts on it.
+        for (width, height) in (1..=4).flat_map(|w| (1..=3).map(move |h| (w, h))) {
+            let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+            text::draw(&mut app(shape.clone()), &mut buffer);
+        }
         for size in [
             (30, 10),
             (79, 24),
@@ -884,6 +904,176 @@ fn the_last_time_is_kept_beside_the_view() {
     assert_eq!(super::seen(&view, NOW), None);
     leave(&view, NOW).expect("written");
     assert_eq!(super::seen(&view, NOW + 1), Some(NOW));
+    assert_eq!(shape(&view), None, "no tree was shown");
+}
+
+/// The places of the birds: the row and the column where a click finds each.
+fn places(app: &mut App, size: (u16, u16)) -> Vec<(Rect, String)> {
+    draw_at(app, size);
+    app.hits.clone()
+}
+
+#[test]
+fn the_same_tree_comes_back_after_a_key_and_after_a_restart() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("state").join("view.json");
+    for size in SIZES {
+        let mut first = app(four_missions());
+        places(&mut first, size);
+        // One mission leaves: its bough goes, and the others stay where they are.
+        let (_, chief) = worker(&first.snapshot);
+        let mut facts = first.snapshot.clone();
+        let own = |a: &UiAgent| a.session_id == chief || a.parent.as_ref() == Some(&chief);
+        facts.agents.retain(|a| !own(a));
+        first.take(facts.clone());
+        for _ in 0..400 {
+            first.now += 100;
+            draw_at(&mut first, size);
+        }
+        let tree = first.aviary.shape_now().expect("a tree");
+        for key in ['x', 'b', 'b'] {
+            press(&mut first, KeyCode::Char(key));
+            draw_at(&mut first, size);
+            assert_eq!(first.aviary.shape_now().as_ref(), Some(&tree), "{key}");
+        }
+        keep_shape(&view, &tree).expect("written");
+        let mut again = app(facts);
+        again.aviary.shape = shape(&view);
+        again.now = first.now;
+        draw_at(&mut again, size);
+        assert_eq!(again.aviary.shape_now(), Some(tree), "{size:?}");
+    }
+    let files = std::fs::read_dir(view.parent().expect("a directory")).expect("listed");
+    assert_eq!(files.count(), 1, "nothing half written is left");
+}
+
+#[test]
+fn a_tree_that_cannot_be_used_gives_a_fresh_one() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let view = dir.path().join("view.json");
+    let file = dir.path().join(TREE);
+    let size = (120, 40);
+    let shown = |kept: Option<String>| {
+        let mut app = app(four_missions());
+        app.aviary.shape = kept;
+        let screen = seen(&mut app, size);
+        assert!(screen.contains(" BIRDS "), "{screen}");
+        let stage = app.aviary.stage.as_ref().expect("a tree");
+        assert_eq!(stage.scene.unseated(), 0);
+        app.aviary.shape_now().expect("a tree")
+    };
+    assert_eq!(shape(&view), None, "missing");
+    let fresh = shown(None);
+    let half = &fresh[..fresh.len() / 2];
+    let old = fresh.replacen("oak-1", "oak-0", 1);
+    for bad in ["", "\0\u{1}", "oak-1", half, &old] {
+        std::fs::write(&file, bad).expect("written");
+        assert_eq!(shown(shape(&view)), fresh, "{bad:?}");
+    }
+    std::fs::write(&file, [0xff, 0xfe, 0x00]).expect("written");
+    assert_eq!(shape(&view), None, "no text");
+    let long = "oak-1 ".repeat(100_000);
+    std::fs::write(&file, long).expect("written");
+    assert_eq!(shape(&view), None, "too long to be one");
+    // The tree of a larger window: everybody has a place in this one.
+    let mut large = app(four_missions());
+    draw_at(&mut large, (190, 50));
+    std::fs::write(&file, large.aviary.shape_now().expect("a tree")).expect("written");
+    shown(shape(&view));
+    std::fs::remove_file(&file).expect("removed");
+    std::fs::create_dir(&file).expect("a directory in its place");
+    assert_eq!(shape(&view), None);
+    // It cannot be written there: that is said, and nothing half written is left.
+    assert!(keep_shape(&view, &fresh).is_err());
+    assert_eq!(std::fs::read_dir(dir.path()).expect("listed").count(), 1);
+}
+
+/// Another window may have kept a newer tree: this one keeps its own only if it showed it.
+#[test]
+fn a_window_that_never_showed_the_birds_keeps_no_tree() {
+    let mut first = app(four_missions());
+    draw_at(&mut first, (120, 40));
+    let tree = first.aviary.shape_now().expect("a tree");
+    let mut app = App::new("volee");
+    app.now = NOW;
+    app.aviary.terminal = FINE;
+    app.aviary.shape = Some(tree.clone());
+    app.take(four_missions());
+    draw_at(&mut app, (120, 40));
+    assert_eq!(app.aviary.shape_now(), None);
+    press(&mut app, KeyCode::Char('b'));
+    draw_at(&mut app, (120, 40));
+    press(&mut app, KeyCode::Char('b'));
+    assert_eq!(app.aviary.shape_now(), Some(tree), "shown, then closed");
+}
+
+/// The fixture, then the same without its first mission: the tree has a bough to take back.
+fn while_it_changes(size: (u16, u16)) -> App {
+    let mut app = app(four_missions());
+    draw_at(&mut app, size);
+    let (_, chief) = worker(&app.snapshot);
+    let mut facts = app.snapshot.clone();
+    let own = |a: &UiAgent| a.session_id == chief || a.parent.as_ref() == Some(&chief);
+    facts.agents.retain(|a| !own(a));
+    app.take(facts);
+    for _ in 0..3 {
+        app.now += 100;
+        draw_at(&mut app, size);
+    }
+    assert!(plays(&app));
+    app
+}
+
+fn plays(app: &App) -> bool {
+    let stage = app.aviary.stage.as_ref().expect("drawn");
+    stage.scene.is_playing()
+}
+
+#[test]
+fn a_key_ends_the_animation_and_still_does_its_work() {
+    let size = (190, 50);
+    // Any key, even one that means nothing here.
+    let mut idle = while_it_changes(size);
+    assert_eq!(press(&mut idle, KeyCode::Char('z')), None);
+    assert!(!plays(&idle));
+    let mut app = while_it_changes(size);
+    let before = app.selected.clone();
+    press(&mut app, KeyCode::Down);
+    assert!(!plays(&app));
+    assert_ne!(app.selected, before, "the arrow chose a bird");
+    let mut app = while_it_changes(size);
+    let effect = press(&mut app, KeyCode::Char('f'));
+    assert!(matches!(effect, Some(Effect::KeepBirds(_))) && !plays(&app));
+    let mut app = while_it_changes(size);
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.aviary.on);
+    // And a click chooses the bird it is on.
+    let mut app = while_it_changes(size);
+    let (place, id) = app.hits.last().cloned().expect("a bird");
+    app.aviary_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: place.x,
+        row: place.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert!(!plays(&app));
+    assert_eq!(app.selected, Some(id));
+}
+
+#[test]
+fn a_resize_shows_the_right_tree_at_once() {
+    for to in SIZES {
+        let mut app = while_it_changes((120, 40));
+        draw_at(&mut app, to);
+        let stage = app.aviary.stage.as_ref().expect("drawn");
+        assert!(!stage.scene.is_playing(), "{to:?}");
+        assert_eq!(stage.scene.unseated(), 0);
+        // Too small for a tree, then back: the sides are kept.
+        let tree = app.aviary.shape_now();
+        assert!(seen(&mut app, (60, 20)).contains("BIRDS"));
+        draw_at(&mut app, to);
+        assert_eq!(app.aviary.shape_now(), tree, "{to:?}");
+    }
 }
 
 #[test]
@@ -941,7 +1131,7 @@ fn the_clock_of_the_film_never_leaves_the_bottom_line() {
 
 #[test]
 fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
-    let mut app = app(crate::fixture::missions());
+    let mut app = app(missions());
     let mut slots = Slots::default();
     let flock = flock::of(&app, &mut slots);
     let of = |name: &str| {
@@ -986,7 +1176,7 @@ fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
 /// the name of the mission.
 #[test]
 fn a_worker_named_as_its_mission_is_not_its_coordinator() {
-    let mut machine = crate::fixture::missions();
+    let mut machine = missions();
     let card = &mut machine.missions[1];
     assert_eq!(card.name, "login-times");
     card.no_session = false;
@@ -996,4 +1186,160 @@ fn a_worker_named_as_its_mission_is_not_its_coordinator() {
     let mission = missions.find(|m| m.name == "login-times").unwrap();
     assert!(mission.coordinator.is_none());
     assert_eq!(mission.workers.len(), 1);
+}
+
+/// What each agent wears in the tree, by session.
+fn worn(app: &App) -> BTreeMap<String, crate::birds::Dress> {
+    let flock = flock::of(app, &mut Slots::default());
+    let leads = flock
+        .leads
+        .iter()
+        .map(|l| (l.id.clone(), l.dress.expect("told")));
+    let boughs = flock.missions.iter().flat_map(|m| {
+        let chief = m
+            .coordinator
+            .iter()
+            .map(|c| (c.id.clone(), m.chief_dress()));
+        chief.chain(m.workers.iter().map(|w| (w.member.id.clone(), m.dress(w))))
+    });
+    leads.chain(boughs).collect()
+}
+
+#[test]
+fn an_agent_has_one_colour_in_the_tree_and_in_its_portrait() {
+    for told in [true, false] {
+        // In the last one, an agent is all of its mission, and coordinates nobody.
+        for mut facts in [snapshot(), big(), four_missions(), missions()] {
+            for agent in &mut facts.agents {
+                if agent.mission.is_some() {
+                    agent.plumage.get_or_insert(volee_proto::plumage::Plumage {
+                        coat: Hue::Green,
+                        scarf: Some(Hue::Peach),
+                        cap: false,
+                    });
+                }
+                // A daemon from before the colours says none.
+                agent.plumage = agent.plumage.filter(|_| told);
+            }
+            if told && let Some(worn) = &mut facts.agents[1].plumage {
+                worn.cap = true;
+            }
+            let app = app(facts);
+            let birds = worn(&app);
+            assert!(birds.len() > 2);
+            for (id, dress) in birds {
+                let agent = app.agent(&id).expect("an agent");
+                let photo = app.pictured(agent);
+                assert_eq!(
+                    (dress.coat, dress.cap),
+                    (photo.coat, photo.cap),
+                    "{id} {told}"
+                );
+                // Its name, wherever it is written.
+                let Color::Rgb(r, g, b) = app.color_of(agent) else {
+                    panic!("a colour of the theme");
+                };
+                assert_eq!(dress.coat, u32::from_be_bytes([0, r, g, b]), "{id} {told}");
+                let chief = agent.place == Place::Mission;
+                // Without one of its own, a coordinator has the one of its bough.
+                if !chief || photo.scarf.is_some() {
+                    assert_eq!(dress.scarf, photo.scarf, "{id}");
+                }
+                assert!(chief || dress.scarf.is_none(), "{id}: a scarf on a worker");
+            }
+        }
+    }
+}
+
+#[test]
+fn why_an_agent_waits_is_said_also_once_its_session_ended() {
+    for (alive, declared) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut facts = snapshot();
+        facts.decisions.clear();
+        let (id, _) = worker(&facts);
+        let one = agent(&mut facts, &id);
+        one.alive = alive;
+        one.state = Some(AgentState::Idle);
+        one.waiting_for = Some("input needed".to_owned());
+        one.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+            since: NOW,
+            why: "the word on the palette".to_owned(),
+            declared,
+        });
+        let mut app = app(facts);
+        assert_eq!(state_of(&app, &id), State::Waiting, "{alive} {declared}");
+        let said = &app.asked()[&id];
+        // The bubble and the card of its coordinator say the same.
+        let words = member_of(&app, &id).words;
+        let guess = words.is_some_and(|words| said.starts_with(&format!("{words}: ")));
+        assert!(
+            said.ends_with("the word on the palette") && guess != declared,
+            "{said}"
+        );
+        let screen = seen(&mut app, (190, 50));
+        assert!(screen.contains("palette"), "{alive} {declared}\n{screen}");
+    }
+}
+
+/// A wait may last for hours: it does not hide what the person looks at meanwhile.
+#[test]
+fn a_key_opens_the_card_of_a_bird_while_another_waits() {
+    for size in [(80, 24), (120, 40), (254, 78)] {
+        let mut facts = snapshot();
+        facts.decisions.clear();
+        let (id, chief) = worker(&facts);
+        let one = agent(&mut facts, &id);
+        one.state = Some(AgentState::Idle);
+        one.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+            since: NOW,
+            why: "the word on the palette".to_owned(),
+            declared: false,
+        });
+        let mut app = app(facts);
+        let card = format!("? {} · seems to wait", member_of(&app, &id).name);
+        app.selected = Some(id.clone());
+        let screen = seen(&mut app, size);
+        assert!(screen.contains("palette"), "{size:?}\n{screen}");
+        assert!(!screen.contains(&card), "{size:?}\n{screen}");
+        press(&mut app, KeyCode::Up);
+        assert_eq!(app.selected.as_deref(), Some(&*chief));
+        let screen = seen(&mut app, size);
+        // Its words are in the bubble, or in the bottom line.
+        for words in [&*card, "seems to wait: the word"] {
+            assert!(screen.contains(words), "{size:?} {words}\n{screen}");
+        }
+    }
+}
+
+/// An agent that did not start asks for something too: in the words of the other views.
+#[test]
+fn an_agent_that_did_not_start_says_what_it_needs() {
+    use volee_proto::prepare::{Phase, Preparation};
+    for (phase, words) in [
+        (Phase::Asks, "needs your yes"),
+        (Phase::Cancelled, "stopped by you"),
+    ] {
+        let mut facts = snapshot();
+        facts.decisions.clear();
+        let (id, _) = worker(&facts);
+        agent(&mut facts, &id).preparation = Some(Preparation {
+            launch: "l1".to_owned(),
+            repo: "/work/shop".into(),
+            folder: "/work/shop/.claude/worktrees/fix".into(),
+            phase,
+            step: "bun install".to_owned(),
+            since: NOW,
+            why: None,
+            tail: Vec::new(),
+        });
+        let mut app = app(facts);
+        assert_eq!(state_of(&app, &id), State::Waiting);
+        assert_eq!(app.asked()[&id], words);
+        assert_eq!(member_of(&app, &id).words.as_deref(), Some(words));
+        app.selected = Some(id);
+        let screen = seen(&mut app, (190, 50));
+        let last = screen.lines().last().unwrap_or_default();
+        assert!(last.contains(words), "{last}");
+        assert!(screen.matches(words).count() > 1, "{screen}");
+    }
 }

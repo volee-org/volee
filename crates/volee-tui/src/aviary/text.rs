@@ -86,7 +86,7 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
             buffer,
             area.x + 1,
             area.y,
-            area.width - 1,
+            area.width.saturating_sub(1),
             words,
             fg(theme::DIM),
         );
@@ -99,7 +99,7 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
                     buffer,
                     area.x + 2 + level,
                     y,
-                    area.width - 2 - level,
+                    area.width.saturating_sub(2 + level),
                     name,
                     bold(theme::MAUVE),
                 );
@@ -156,6 +156,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
             fg(theme::PEACH),
         ) + 2;
     }
-    let said = app.birds_said(area.width >= 100);
+    let news = app.birds_news(area.width >= 100, None);
+    let said = news.unwrap_or_else(|| app.birds_said());
     put(buffer, x, y, left(x), &said, fg(theme::TEXT));
 }

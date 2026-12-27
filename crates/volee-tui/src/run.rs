@@ -252,6 +252,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     );
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
+    app.aviary.shape = crate::aviary::shape(&options.view_file);
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     let drafts_file = options.view_file.with_file_name(crate::write::FILE);
@@ -803,6 +804,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     ratatui::restore();
     if !alone && let Err(error) = crate::aviary::leave(&options.view_file, now()) {
         tracing::warn!("{}: {error}", options.view_file.display());
+    }
+    if !alone
+        && let Some(tree) = app.aviary.shape_now()
+        && let Err(error) = crate::aviary::keep_shape(&options.view_file, &tree)
+    {
+        tracing::warn!("the tree of the birds is not kept: {error}");
     }
     result
 }

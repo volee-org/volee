@@ -1,5 +1,5 @@
-//! The birds' screen: every agent as a bird in a tree, opened with `b` and
-//! never by itself (ADR 0054).
+//! The birds' screen: every agent as a bird in a tree, opened with `b`, or as
+//! a screen saver after some minutes without a key (ADR 0054).
 //!
 //! [`crate::birds`] draws and moves; this module says who is there and what
 //! happened, from the same snapshot and the same statuses as the other views.
@@ -41,6 +41,10 @@ const CATCH_UP: i64 = 20;
 const STILL: i64 = 600;
 /// The file that says when a window of volee was last there.
 const SEEN: &str = "seen";
+/// The file that keeps the shape of the tree.
+const TREE: &str = "tree";
+/// A longer file is no tree of ours: hundreds of agents take less.
+const LONGEST: u64 = 256 * 1024;
 /// Frames per second while a bird flies, calls or hatches.
 const FAST: u8 = 10;
 /// Frames per second while the birds only work or sleep.
@@ -63,7 +67,12 @@ pub(crate) struct Aviary {
     pub(crate) taste: Taste,
     /// What the terminal can draw.
     pub(crate) terminal: Terminal,
-    stage: Option<Stage>,
+    /// Large: apart, so that an [`App`] stays cheap to move.
+    stage: Option<Box<Stage>>,
+    /// The tree as it was last seen, for the next time it is: this run or another.
+    pub(crate) shape: Option<String>,
+    /// Whether this window showed it.
+    shown: bool,
     /// When a window of volee was last there, before this one.
     pub(crate) seen: Option<i64>,
     since: film::Since,
@@ -97,6 +106,35 @@ struct Stage {
 }
 
 impl Aviary {
+    /// Ends at once what changes in the tree. A film has its own keys.
+    fn cut_short(&mut self) {
+        if self.film.is_none()
+            && let Some(stage) = &mut self.stage
+            && stage.scene.is_playing()
+        {
+            stage.scene.finish();
+        }
+    }
+
+    /// Forgets what is drawn, not the tree: whoever is still there finds the same place.
+    fn clear(&mut self) {
+        self.shape = self.drawn().or_else(|| self.shape.take());
+        self.stage = None;
+    }
+
+    /// The tree on screen. The one of a film is not the one of now.
+    fn drawn(&self) -> Option<String> {
+        let live = self.stage.as_ref().filter(|_| self.film.is_none());
+        live.map(|s| s.scene.shape())
+    }
+
+    /// The tree to keep, if this window showed one: another window may have kept a newer one than
+    /// what was read when this one began.
+    pub(crate) fn shape_now(&self) -> Option<String> {
+        self.drawn()
+            .or_else(|| self.shape.clone().filter(|_| self.shown))
+    }
+
     /// What to draw with; `None` is the list in words.
     pub(crate) fn fineness(&self) -> Option<Fineness> {
         match self.taste.pixels {
@@ -128,7 +166,7 @@ impl App {
     /// Closes it and forgets what it drew: nothing is left to run.
     pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
-        self.aviary.stage = None;
+        self.aviary.clear();
         self.aviary.film = None;
         self.aviary.since = film::Since::default();
         self.aviary.slots = Slots::default();
@@ -141,7 +179,10 @@ impl App {
     }
 
     /// A key of the screen, once no window is over it.
+    ///
+    /// Any key ends what is being shown, and still does what it does.
     pub(crate) fn aviary_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        self.aviary.cut_short();
         // A message opened from the film.
         if matches!(self.act.mode, crate::act::Mode::Message { .. }) {
             return self.act_key(key).flatten();
@@ -190,7 +231,7 @@ impl App {
             }
             KeyCode::Char('x') => {
                 self.aviary.taste.pixels = self.aviary.taste.pixels.next();
-                self.aviary.stage = None;
+                self.aviary.clear();
                 self.say(format!("drawn with: {}", self.aviary.taste.pixels.words()));
                 return Some(Effect::KeepBirds(self.aviary.taste));
             }
@@ -229,6 +270,7 @@ impl App {
         if mouse.kind != MouseEventKind::Down(MouseButton::Left) || self.overlay.is_some() {
             return;
         }
+        self.aviary.cut_short();
         let at = Position::new(mouse.column, mouse.row);
         if self.watch.at.is_some_and(|badge| badge.contains(at)) {
             self.open_asks();
@@ -273,26 +315,35 @@ impl App {
         counts
     }
 
-    /// The left of the bottom line: what was just said, else the selection.
-    fn birds_said(&self, wide: bool) -> String {
+    /// The left of the bottom line: what was just said, what changes in the tree while it is
+    /// shown.
+    /// `None`: nothing new, it is for [`Self::birds_said`].
+    fn birds_news(&self, wide: bool, news: Option<&str>) -> Option<String> {
         if let Connection::Offline(_) = self.connection {
-            return "daemon unreachable: this is the last picture".to_owned();
+            return Some("daemon unreachable: this is the last picture".to_owned());
         }
         if self.saver.shown() {
-            return "any key brings volee back".to_owned();
+            return Some("any key brings volee back".to_owned());
         }
         if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
-            return words;
+            return Some(words);
         }
         if let Some(player) = &self.aviary.film {
-            return Self::film_said(player, wide, &self.aviary.since.words(self.aviary.seen));
+            let since = self.aviary.since.words(self.aviary.seen);
+            return Some(Self::film_said(player, wide, &since));
         }
+        news.map(str::to_owned)
+    }
+
+    /// The left of the bottom line when nothing is new: the selection.
+    fn birds_said(&self) -> String {
         let Some(agent) = self.selected_agent().filter(|a| self.perches(a)) else {
             return "arrows choose a bird   r film   ? keys   esc back".to_owned();
         };
         let mut said = self.title(agent);
         let whole = self.mission_shown(agent).is_some();
-        if let Some(mission) = agent.mission.as_ref().filter(|m| !whole && **m != said) {
+        let mission = agent.mission.as_deref().map(flock::shown);
+        if let Some(mission) = mission.filter(|m| !whole && *m != said) {
             said = format!("{said} · {mission}");
         }
         // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.
@@ -301,7 +352,7 @@ impl App {
         if let Some(lead) = above.filter(|a| a.place == Place::Lead && self.perches(a)) {
             said = format!("{said} · under {}", Self::name(lead));
         }
-        said = format!("{said} · {}", self.status(agent).words());
+        said = format!("{said} · {}", self.words(agent, self.status(agent)));
         let launched = crate::tree::drones(self, agent)
             .iter()
             .filter(|i| agent.drones[**i].ended_at.is_none())
@@ -317,7 +368,7 @@ impl App {
         said
     }
 
-    /// The question or the permission an agent waits with, in one line.
+    /// What an agent waits for the person with, in one line, also once its session ended.
     fn asked(&self) -> BTreeMap<String, String> {
         let waiting = self.snapshot.agents.iter().filter(|a| {
             let status = self.own_status(a);
@@ -326,8 +377,17 @@ impl App {
         waiting
             .filter_map(|a| {
                 let card = self.decision(&a.session_id).map(|card| &card.summary);
-                let words = card.or(a.waiting_for.as_ref()).filter(|w| !w.is_empty())?;
-                Some((a.session_id.clone(), words.clone()))
+                let wait = a.waits_for_person.as_ref().filter(|w| !w.why.is_empty());
+                let why = wait.map(|w| {
+                    let declared = w.declared;
+                    match flock::guess(Status::InWords { declared }) {
+                        Some(guess) => format!("{guess}: {}", w.why),
+                        None => w.why.clone(),
+                    }
+                });
+                let words = card.cloned().or(why).or_else(|| self.preparing_short(a));
+                let words = words.or_else(|| a.waiting_for.clone());
+                Some((a.session_id.clone(), words.filter(|w| !w.is_empty())?))
             })
             .collect()
     }
@@ -376,7 +436,7 @@ impl App {
         size: (u16, u16),
         fine: Fineness,
         player: &mut film::Player,
-    ) -> Option<Stage> {
+    ) -> Option<Box<Stage>> {
         let beat = self.now * i64::from(TICKS) / 1_000;
         let mut stage = match self.aviary.stage.take() {
             Some(mut stage) if stage.fine == fine => {
@@ -386,13 +446,19 @@ impl App {
                 stage.size = size;
                 stage
             }
-            _ => Stage {
-                scene: Scene::new(size.0, size.1, player.flock())?,
+            _ => Box::new(Stage {
+                // The tree of now, as it was before what the film tells.
+                scene: Scene::told(
+                    size,
+                    player.flock(),
+                    self.aviary.shape.as_deref(),
+                    &player.story(),
+                )?,
                 painter: Painter::new(self.aviary.taste.plumage, fine),
                 size,
                 fine,
                 beat,
-            },
+            }),
         };
         for _ in 0..(beat - stage.beat).clamp(0, CATCH_UP) {
             if player.playing {
@@ -406,7 +472,7 @@ impl App {
     }
 
     /// Brings the scene to now: who is there, what happened, the time spent.
-    fn stage(&mut self, size: (u16, u16), fine: Fineness) -> Option<Stage> {
+    fn stage(&mut self, size: (u16, u16), fine: Fineness) -> Option<Box<Stage>> {
         if let Some(mut player) = self.aviary.film.take() {
             let stage = self.film_stage(size, fine, &mut player);
             self.aviary.film = Some(player);
@@ -419,51 +485,55 @@ impl App {
         let left = self.just_closed();
         let news = self.news();
         let moves = self.animates();
+        let mut spoke = false;
         let mut stage = match self.aviary.stage.take() {
-            // With no animation, the picture is made again from the facts:
-            // an egg is hatched or not, and nobody is halfway.
-            Some(mut stage) if stage.fine == fine && moves => {
+            Some(mut stage) if stage.fine == fine => {
                 if stage.size != size && !stage.scene.resize(size.0, size.1) {
+                    self.aviary.shape = Some(stage.scene.shape());
                     return None;
                 }
                 stage.size = size;
-                // They leave before the list forgets them.
+                // With no animation the picture is the facts: an egg is hatched or not, and
+                // nobody is halfway.
+                stage.scene.animate(moves);
+                // They leave before the list forgets them; their last words are said even when nothing moves.
+                spoke = !left.is_empty();
                 for (mission, words) in left {
                     stage.scene.leave(&mission, &words);
                 }
                 stage.scene.update(flock);
-                for m in news {
-                    stage.scene.mail(Some(&m.id), &m.from, &m.to, Some(&m.text));
+                if !moves {
+                    // What is said is still said long enough.
+                    let gone = (beat - stage.beat).clamp(0, STILL);
+                    stage.scene.read_on(u32::try_from(gone).unwrap_or(0));
                 }
                 stage
             }
-            old => {
-                let mut scene = Scene::new(size.0, size.1, flock)?;
-                let mut painter = None;
-                if let Some(old) = old.filter(|s| s.fine == fine) {
-                    painter = Some(old.painter);
-                    // Nobody flies, and what is said is still said long enough.
-                    scene.hear(old.scene);
-                    let gone = (beat - old.beat).clamp(0, STILL);
-                    scene.read_on(u32::try_from(gone).unwrap_or(0));
-                }
-                let some = !news.is_empty();
-                for m in news {
-                    scene.tell(Some(&m.id), &m.from, Some(&m.to), &m.text);
-                }
-                if some && !moves {
-                    scene.read_on(1);
-                }
-                Stage {
+            _ => {
+                let shape = self.aviary.shape.as_deref();
+                let mut scene = Scene::planted(size.0, size.1, flock, shape)?;
+                scene.animate(moves);
+                Box::new(Stage {
                     scene,
-                    painter: painter
-                        .unwrap_or_else(|| Painter::new(self.aviary.taste.plumage, fine)),
+                    painter: Painter::new(self.aviary.taste.plumage, fine),
                     size,
                     fine,
                     beat,
-                }
+                })
             }
         };
+        let some = spoke || !news.is_empty();
+        for m in news {
+            if moves {
+                let text = Some(m.text.as_str());
+                stage.scene.mail(Some(&m.id), &m.from, &m.to, text);
+            } else {
+                stage.scene.tell(Some(&m.id), &m.from, Some(&m.to), &m.text);
+            }
+        }
+        if some && !moves {
+            stage.scene.read_on(1);
+        }
         for (id, words) in self.asked() {
             stage.scene.call(&id, &words);
         }
@@ -475,7 +545,9 @@ impl App {
                 stage.scene.tick();
             }
         }
+        stage.scene.at(self.now);
         stage.beat = beat;
+        self.aviary.shown = true;
         Some(stage)
     }
 }
@@ -510,15 +582,21 @@ impl App {
             .collect();
         let Some(mut player) = film::Player::new(reel, &finished) else {
             let since = self.aviary.since.words(self.aviary.seen);
+            self.aviary.clear();
             self.aviary.film = None;
-            self.aviary.stage = None;
             return self.say(format!("nothing happened {since}   + longer   r again"));
         };
+        let agents = self.snapshot.agents.iter();
+        player.wear(
+            agents
+                .map(|a| (a.session_id.clone(), self.feathers(a)))
+                .collect(),
+        );
         self.note = None;
         // A still screen stays still: the arrows go through it.
         player.playing = self.animates();
+        self.aviary.clear();
         self.aviary.film = Some(player);
-        self.aviary.stage = None;
     }
 
     /// Leaves the film: the birds are where they are now.
@@ -577,8 +655,8 @@ impl App {
         let Some(player) = &mut self.aviary.film else {
             return;
         };
-        let (w, h) = stage.size;
-        match player.seek(forward, |flock| Scene::new(w, h, flock)) {
+        let now = &stage.scene;
+        match player.seek(forward, |flock, story| now.jump(flock, story)) {
             Some(scene) => stage.scene = scene,
             None => self.say(if forward {
                 "nothing more happened".to_owned()
@@ -653,6 +731,32 @@ pub(crate) fn seen(view: &std::path::Path, now: i64) -> Option<i64> {
     (seen < now).then_some(seen)
 }
 
+/// The tree of the last window, from a file beside `view`. Whatever is wrong with that file, there
+/// is a tree: the scene grows another one from what it cannot read.
+pub(crate) fn shape(view: &std::path::Path) -> Option<String> {
+    let file = view.with_file_name(TREE);
+    let kept = std::fs::metadata(&file).ok()?;
+    if !kept.is_file() || kept.len() > LONGEST {
+        return None;
+    }
+    std::fs::read_to_string(file).ok()
+}
+
+/// Keeps the tree for the next window, whole or not at all: a cut leaves the one before.
+pub(crate) fn keep_shape(view: &std::path::Path, tree: &str) -> std::io::Result<()> {
+    if let Some(dir) = view.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let file = view.with_file_name(TREE);
+    // Another window may write at the same moment.
+    let half = file.with_extension(format!("{}.tmp", std::process::id()));
+    let wrote = std::fs::write(&half, tree).and_then(|()| std::fs::rename(&half, &file));
+    if wrote.is_err() {
+        let _ = std::fs::remove_file(&half);
+    }
+    wrote
+}
+
 /// Notes that this window was there until now.
 pub(crate) fn leave(view: &std::path::Path, now: i64) -> std::io::Result<()> {
     if let Some(dir) = view.parent() {
@@ -671,7 +775,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         .fineness()
         .and_then(|fine| app.stage((area.width, area.height), fine));
     let Some(mut stage) = drawn else {
-        app.aviary.stage = None;
+        app.aviary.clear();
         text::draw(app, buffer);
         over(app, buffer);
         return;
@@ -695,9 +799,11 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     if missed > 0 {
         counts.push((format!("+{missed} in Messages"), hue::SOFT));
     }
+    let news = app.birds_news(wide, stage.scene.news());
     let line = Line {
         head: app.aviary.film.as_ref().map(|_| " FILM ".to_owned()),
-        said: app.birds_said(wide),
+        idle: news.is_none(),
+        said: news.unwrap_or_else(|| app.birds_said()),
         counts,
         badge: (waiting > 0 && app.asks.is_none())
             .then(|| format!(" ● {waiting} FOR YOU · {} ", app.requests_key())),

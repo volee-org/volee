@@ -89,6 +89,17 @@ impl Talk {
         self.open = self.waiting.pop_front().map(|(s, _)| (s, self.now));
     }
 
+    /// One of `team` speaks and they take off: its bubble would hide them. It closes as soon as its
+    /// words had the time to be read, without the margin the others have.
+    pub(super) fn take_off(&mut self, team: &[String]) {
+        if let Some((speech, since)) = &mut self.open
+            && team.contains(&speech.speaker)
+        {
+            let letters = i32::try_from(speech.text.chars().count()).unwrap_or(i32::MAX);
+            *since -= (reading(&speech.text) - letters / 2).max(0);
+        }
+    }
+
     pub(super) fn waiting(&self) -> usize {
         self.waiting.len()
     }
