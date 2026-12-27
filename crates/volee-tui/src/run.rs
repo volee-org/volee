@@ -454,13 +454,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Terminal(attach, then)) => {
                     let size = view_size(terminal.size().ok(), app.kept.full);
                     let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
-                    viewed.handle = Some(live::io::open_program(
-                        attach.program,
-                        size,
-                        move |said| {
+                    viewed.handle =
+                        Some(live::io::open_program(attach.program, size, move |said| {
                             let _ = feed.send(Message::Live(number, said));
-                        },
-                    ));
+                        }));
                     if let (Some(ask), Some(host)) = (then, &options.host) {
                         set_up(host, ask, &sender);
                     }
@@ -2184,7 +2181,11 @@ mod tests {
         for c in "before ".chars() {
             hears(&mut app, &mut viewed, key(KeyCode::Char(c)));
         }
-        while app.live.as_ref().is_some_and(|view| view.phase != live::Phase::Live) {
+        while app
+            .live
+            .as_ref()
+            .is_some_and(|view| view.phase != live::Phase::Live)
+        {
             let message = next();
             assert_eq!(read(&first), "", "nothing goes before the screen");
             hears(&mut app, &mut viewed, message);
@@ -2204,7 +2205,10 @@ mod tests {
         for c in "lost".chars() {
             hears(&mut app, &mut viewed, key(KeyCode::Char(c)));
         }
-        while !matches!(next(), Message::Live(2, live::Said::Update(Update::Frame(_)))) {}
+        while !matches!(
+            next(),
+            Message::Live(2, live::Said::Update(Update::Frame(_)))
+        ) {}
         for _ in 0..2 {
             let back = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
             let back = Message::Input(Event::Key(back));

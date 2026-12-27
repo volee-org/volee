@@ -288,8 +288,8 @@ impl Picture {
     pub(super) fn joined(&self, region: Region, at: Position) -> Option<Join> {
         let at = self.whole(region, at);
         let area = region.area;
-        let rows = at.y.saturating_sub(ROWS).max(area.y)
-            ..at.y.saturating_add(ROWS).min(area.bottom());
+        let rows =
+            at.y.saturating_sub(ROWS).max(area.y)..at.y.saturating_add(ROWS).min(area.bottom());
         let mut all: Vec<Join> = rows.flat_map(|y| self.joins(region, y)).collect();
         let on = |join: &Join| join.cells.contains(&at);
         let mine = all.swap_remove(all.iter().position(on)?);

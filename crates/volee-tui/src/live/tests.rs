@@ -208,11 +208,7 @@ fn a_smaller_pane_is_framed_until_rex_gives_its_size() {
 #[test]
 fn a_rex_pane_takes_the_size_of_the_view_and_a_tmux_pane_does_not() {
     let rex = viewing(80, 24);
-    assert!(
-        rex.live
-            .as_ref()
-            .is_some_and(LiveView::takes_the_size)
-    );
+    assert!(rex.live.as_ref().is_some_and(LiveView::takes_the_size));
     let mut tmux = app();
     press(&mut tmux, KeyCode::Enter, KeyModifiers::NONE);
     tmux.live_said(Said::Found("tmux"));
@@ -1257,11 +1253,11 @@ fn what_is_typed_for_a_program_that_ends_without_a_screen_is_said_not_sent() {
             panic!("{sent:?}");
         };
         early.push(input);
-        assert!(early.ready(app.live.as_ref()).is_empty());
+        assert_eq!(early.ready(app.live.as_ref()), []);
     }
     let gone = Update::Gone("the program ended (exit status: 1)".to_owned());
     app.by_itself(|app| app.live_said(Said::Update(gone)));
-    assert!(early.ready(app.live.as_ref()).is_empty());
+    assert_eq!(early.ready(app.live.as_ref()), []);
     assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
 }
 
@@ -1286,7 +1282,7 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
         early.push(input);
         let screen = screen(&mut app, 100, 30);
         assert!(screen.contains("keys wait for api-orders"), "{screen}");
-        assert!(early.ready(app.live.as_ref()).is_empty());
+        assert_eq!(early.ready(app.live.as_ref()), []);
         (app, early)
     };
     // It was only the reason why it ended.
@@ -1294,7 +1290,7 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
     let gone = Update::Gone("the program ended (exit status: 1)".to_owned());
     app.by_itself(|app| app.live_said(Said::Update(gone)));
     assert!(app.live.as_ref().is_some_and(LiveView::unsent));
-    assert!(early.ready(app.live.as_ref()).is_empty());
+    assert_eq!(early.ready(app.live.as_ref()), []);
     assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
     // It reads now.
     let (mut app, mut early) = typed();

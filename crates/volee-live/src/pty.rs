@@ -1184,7 +1184,11 @@ mod tests {
             }
         }
         assert!(screens.iter().all(|f| f.waits), "{screens:?}");
-        assert!(screens.last().is_some_and(|f| text(f).contains("no such session")));
+        assert!(
+            screens
+                .last()
+                .is_some_and(|f| text(f).contains("no such session"))
+        );
     }
 
     #[test]

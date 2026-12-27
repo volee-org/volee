@@ -440,12 +440,11 @@ impl App {
     fn ended_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let view = self.live.as_ref()?;
         match key.code {
-            KeyCode::Esc => self.leave_view(key),
             // A letter of a word meant for something else, or its Enter.
             KeyCode::Enter | KeyCode::Char('q' | 'r') if !self.starts_a_word() => {
                 self.dropped("key");
             }
-            KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
+            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
             KeyCode::Char('r') if matches!(view.phase, Phase::Unreachable(_)) => {
                 let session = view.session.clone();
                 let opened = self.view_agent(session, ViewMode::Normal);

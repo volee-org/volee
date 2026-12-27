@@ -427,10 +427,7 @@ fn a_second_click_opens_the_rows_that_were_lit() {
     assert_eq!(lit(&screen), rows);
     assert_eq!(asked_at(&mut select, (10, 0), NOW + 1_000), open);
     // That was for once.
-    assert_eq!(
-        asked_at(&mut select, (10, 0), NOW + 2_000),
-        offered(WHOLE)
-    );
+    assert_eq!(asked_at(&mut select, (10, 0), NOW + 2_000), offered(WHOLE));
     // From one of the rows under the first, with a hand that trembles.
     assert_eq!(asked_at(&mut select, (4, 2), NOW + 10_000), offered(WHOLE));
     assert_eq!(asked_at(&mut select, (5, 2), NOW + 11_000), open);
