@@ -5,7 +5,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_proto::ui::MissionCard;
-use volee_proto::work::{ActParams, Action, Asker, Change, Step};
+use volee_proto::work::{ActParams, Action, Answer, Asker, Change, RenameParams, Step, check_name};
 
 use super::choice::{NAMED_EFFORTS, named_models};
 use super::doer::{Doer, Named, is_offered};
@@ -34,12 +34,25 @@ pub(crate) struct Next {
     chosen: Vec<(u32, Named)>,
 }
 
-/// The words of an action being asked, or the number of a version.
+/// What a window with one box asks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Typed {
+    /// The words of one more action.
+    #[default]
+    Words,
+    /// The number of the version.
+    Number,
+    /// The name of the mission.
+    Name,
+}
+
+/// The words of an action being asked, the number of a version, or the name of a
+/// mission.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Ask {
     pub(crate) mission: String,
-    /// It is the number of the version that is typed.
-    number: bool,
+    /// What is typed.
+    typed: Typed,
     pub(crate) text: String,
     /// The line the keys are on: the words, the model, the effort.
     on: usize,
@@ -264,11 +277,35 @@ impl App {
             .unwrap_or_default();
         self.act.mode = Mode::Ask(Ask {
             mission: mission.to_owned(),
-            number: true,
+            typed: Typed::Number,
             text,
             back: Box::new(std::mem::take(&mut self.act.mode)),
             ..Ask::default()
         });
+    }
+
+    /// `space a n`: another name for this mission.
+    pub(crate) fn ask_name(&mut self, mission: &str) {
+        let called = self.card(mission).map(|card| card.called().to_owned());
+        self.act.mode = Mode::Ask(Ask {
+            mission: mission.to_owned(),
+            typed: Typed::Name,
+            text: called.unwrap_or_default(),
+            back: Box::new(std::mem::take(&mut self.act.mode)),
+            ..Ask::default()
+        });
+    }
+
+    /// What came of another name.
+    pub(crate) fn name_answered(&mut self, asked: &RenameParams, answer: Answer) {
+        self.act.busy = None;
+        self.act.asking = false;
+        if answer.ok {
+            self.mention(answer.message);
+            return;
+        }
+        let title = format!("name {}", self.mission_called(&asked.mission));
+        self.give_back(title, vec![answer.message], asked.name.clone());
     }
 
     fn asked_doer(&self, ask: &Ask) -> Option<Doer> {
@@ -280,7 +317,7 @@ impl App {
     /// What the words of one more action are about: with who would do it, so that
     /// no key asks for what is not what was read.
     pub(crate) fn ask_about(&self, ask: &Ask) -> String {
-        let doer = self.asked_doer(ask).filter(|_| !ask.number);
+        let doer = self.asked_doer(ask).filter(|_| ask.typed == Typed::Words);
         let doer = doer.map(|doer| doer.words());
         format!("{} {doer:?}", ask.mission)
     }
@@ -315,7 +352,7 @@ impl App {
         };
         let mut ask = ask.clone();
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
-        let lines = if ask.number { 1 } else { 3 };
+        let lines = if ask.typed == Typed::Words { 3 } else { 1 };
         match key.code {
             KeyCode::Esc => {
                 self.act.mode = *ask.back;
@@ -349,7 +386,25 @@ impl App {
             self.say(crate::can::UNREACHABLE.to_owned());
             return None;
         }
-        let what = if ask.number {
+        if ask.typed == Typed::Name {
+            // The window says what is wrong with it.
+            if check_name(&text).is_err() {
+                return None;
+            }
+            if self.act.asking {
+                self.say("Your last request is on its way: its answer comes first.".to_owned());
+                return None;
+            }
+            self.act.asking = true;
+            self.act.busy = Some("naming it…");
+            self.act.mode = Mode::None;
+            return Some(Effect::Call(Call::Rename(Box::new(RenameParams {
+                mission: ask.mission.clone(),
+                name: text,
+                by: None,
+            }))));
+        }
+        let what = if ask.typed == Typed::Number {
             let number = text.strip_prefix('v').unwrap_or(&text).to_owned();
             Change::Version { number }
         } else {
@@ -387,11 +442,7 @@ impl App {
     }
 
     /// What came of a change to a mission: the agent it needs is launched.
-    pub(crate) fn change_answered(
-        &mut self,
-        asked: &ActParams,
-        answer: volee_proto::work::Answer,
-    ) -> Option<Effect> {
+    pub(crate) fn change_answered(&mut self, asked: &ActParams, answer: Answer) -> Option<Effect> {
         self.act.busy = None;
         self.act.asking = false;
         if answer.ok {
@@ -410,7 +461,7 @@ impl App {
             self.act.said_of = Some((asked.mission.clone(), answer.message));
             return answer.launch.map(Effect::ForAction);
         }
-        let title = format!("mission {}", asked.mission);
+        let title = format!("mission {}", self.mission_called(&asked.mission));
         let text = match &asked.what {
             Change::Ask { words, .. } => Some(words.clone()),
             _ => None,
@@ -729,13 +780,54 @@ fn next_keys(app: &App, next: &Next, width: u16) -> String {
     keys.join("   ")
 }
 
+/// The new name, what is wrong with it, and what does not move with it.
+fn name_lines(card: Option<&MissionCard>, ask: &Ask, lines: &mut Vec<Line>, width: usize) {
+    typed_box(lines, &ask.text, width);
+    if let Err(why) = check_name(ask.text.trim())
+        && !ask.text.is_empty()
+    {
+        wrapped(lines, &why, width, fg(theme::YELLOW));
+    }
+    let Some(card) = card else {
+        return;
+    };
+    blank(lines);
+    let branch = card.trees.iter().find(|tree| tree.shown);
+    let branch = branch.map_or_else(String::new, |tree| format!(" {}", tree.branch));
+    let said =
+        format!("Its agents, its journal, its folder and its branch{branch} stay as they are.");
+    wrapped(lines, &said, width, fg(theme::DIM));
+    let mut known = vec![card.name.as_str()];
+    known.extend(card.before.iter().map(String::as_str));
+    known.extend(card.shown.as_deref());
+    let known: Vec<&str> = known
+        .into_iter()
+        .filter(|n| *n != ask.text.trim())
+        .collect();
+    if !known.is_empty() {
+        let mean = if known.len() == 1 { "means" } else { "mean" };
+        let said = format!(
+            "{} still {mean} it, in a command or for an agent.",
+            known.join(", ")
+        );
+        wrapped(lines, &said, width, fg(theme::DIM));
+    }
+}
+
 pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
     let width = text_width(area);
     let mut lines = Vec::new();
     let title = app
         .card(&ask.mission)
         .map_or_else(|| ask.mission.clone(), title_of);
-    if ask.number {
+    if ask.typed == Typed::Name {
+        name_lines(app.card(&ask.mission), ask, &mut lines, width);
+        let title = format!("another name for {title}");
+        let keys = "↵ rename   ^u clear   esc cancel";
+        small(buffer, area, &title, &lines, keys);
+        return;
+    }
+    if ask.typed == Typed::Number {
         typed_box(&mut lines, &ask.text, width);
         let said = "The name and the branch of the mission stay as they are.";
         wrapped(&mut lines, said, width, fg(theme::DIM));

@@ -145,6 +145,14 @@ pub(crate) struct ClosedMission<'a> {
     pub(crate) agents: Vec<&'a UiAgent>,
 }
 
+impl ClosedMission<'_> {
+    /// Its name on screen.
+    pub(crate) fn title(&self) -> String {
+        let called = self.card.map(|card| card.called().to_owned());
+        called.unwrap_or_else(|| self.from.title())
+    }
+}
+
 /// What is selected on the rail's line of closed missions: no session id
 /// looks like this.
 pub(crate) const CLOSED: &str = "\u{1}closed";
@@ -851,6 +859,7 @@ impl App {
                 agent.branch.clone(),
                 agent.former_lead.clone(),
                 agent.mission.as_ref().map(|_| self.title(agent)),
+                Some(self.mission_named(agent).to_owned()),
             ]
             .into_iter()
             .flatten()
@@ -899,7 +908,9 @@ impl App {
             // Two missions of one name: the last one has them.
             let from = Left::Mission(&card.name);
             let agents = left.remove(&from).unwrap_or_default();
-            if !agents.is_empty() || card.name.to_lowercase().contains(&wanted) {
+            let named = [card.name.as_str(), card.called()];
+            let named = named.iter().any(|n| n.to_lowercase().contains(&wanted));
+            if !agents.is_empty() || named {
                 closed.push(ClosedMission {
                     from,
                     card: Some(card),
@@ -1513,6 +1524,10 @@ impl App {
             Act::Write => self.open_write(),
             Act::Again => self.open_again(),
             Act::CloseMission => return self.close_key(),
+            Act::Rename => {
+                let mission = self.selected_mission()?.to_owned();
+                self.ask_name(&mission);
+            }
             Act::Prepare => {
                 let dir = self.acted_on()?.cwd.clone();
                 return Some(self.open_project(dir, None));

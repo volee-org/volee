@@ -121,7 +121,8 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
                     .map(|branch| format!("branch {branch}")),
             );
             parts.push(role(agent).to_owned());
-            parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
+            let mission = agent.mission.as_deref();
+            parts.extend(mission.map(|m| format!("of {}", app.mission_called(m))));
             (App::name(agent), parts.join(" · "))
         }
         None => (
@@ -844,6 +845,7 @@ fn close_mission(
     plan: Option<&crate::close::Plan>,
 ) {
     let width = text_width(area);
+    let name = app.mission_called(name);
     let mut lines = Vec::new();
     let Some(plan) = plan else {
         wrapped(

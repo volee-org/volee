@@ -825,6 +825,15 @@ enum MissionCommand {
         #[arg(long, value_name = "ACTION")]
         before: Option<u32>,
     },
+    /// Give a mission another name to show: you, or the lead above it. Its agents,
+    /// its branch, its folder and its journal stay as they are, and every name it
+    /// had still means it. The name it was opened with takes the other one away.
+    Rename {
+        /// The mission, by any of its names.
+        mission: String,
+        /// The new name: up to 40 letters, digits, `-`, `_` or `.`.
+        name: String,
+    },
     /// Change the number of the version a mission prepares, until its release.
     /// The name and the branch of the mission stay.
     Version {
@@ -1030,6 +1039,7 @@ async fn mission(what: MissionCommand) -> anyhow::Result<()> {
             action: id,
             before,
         } => cmd::work::act(mission, Change::Move { id, before }).await,
+        MissionCommand::Rename { mission, name } => cmd::work::rename(mission, name).await,
         MissionCommand::Version { mission, number } => {
             cmd::work::act(mission, Change::Version { number }).await
         }

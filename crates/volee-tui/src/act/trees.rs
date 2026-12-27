@@ -94,6 +94,14 @@ fn proof_of(row: &WorktreeRow) -> Option<&str> {
 }
 
 impl App {
+    /// Its name on screen: that of a mission is the one it is called by now.
+    fn group_title<'a>(&'a self, group: &'a Group) -> &'a str {
+        match group {
+            Group::Mission(name) => self.mission_called(name),
+            _ => group.title(),
+        }
+    }
+
     fn group_of(&self, row: &WorktreeRow) -> Group {
         if row.main {
             return Group::Main;
@@ -428,7 +436,7 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
         let mut head = format!(
             "{} {}",
             if folded { "▹" } else { "▾" },
-            honest(group.title())
+            honest(app.group_title(group))
         );
         if folded {
             let _ = write!(head, " · {}", rows.len());

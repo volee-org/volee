@@ -38,7 +38,7 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
             [
                 App::name(agent),
                 role(agent).to_owned(),
-                agent.mission.clone().unwrap_or_default(),
+                app.mission_named(agent).to_owned(),
                 app.words(agent, app.status(agent)),
                 place_of(agent),
                 agent.branch.clone().unwrap_or_default(),
@@ -52,6 +52,15 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
         ["NAME", "ROLE", "MISSION", "STATE", "REPOSITORY", "BRANCH"],
         &rows,
     )
+}
+
+/// `volee-0.28 (proto)`: what it is called, and what its branch and its folder are,
+/// when that is another name.
+fn named(mission: &MissionCard) -> String {
+    match &mission.shown {
+        Some(called) => format!("{called} ({})", mission.name),
+        None => mission.name.clone(),
+    }
 }
 
 /// The open missions, and the closed ones when `all`, else how many there
@@ -85,7 +94,7 @@ pub fn missions(snapshot: &Snapshot, all: bool, command: &str) -> String {
                 };
                 let objective = mission.objective.as_deref().unwrap_or_default();
                 [
-                    mission.name.clone(),
+                    named(mission),
                     count,
                     fit(objective.lines().next().unwrap_or_default(), 70),
                 ]
@@ -109,7 +118,7 @@ pub fn missions(snapshot: &Snapshot, all: bool, command: &str) -> String {
         .map(|mission| {
             [
                 mission.closed_on.clone().unwrap_or_default(),
-                mission.name.clone(),
+                named(mission),
                 mission.summary.clone().unwrap_or_default(),
             ]
         })

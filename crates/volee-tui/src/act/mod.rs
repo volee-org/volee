@@ -97,6 +97,8 @@ pub enum Call {
     Restore(PathBuf),
     /// Change what a mission has to do.
     Act(Box<volee_proto::work::ActParams>),
+    /// Give a mission another name.
+    Rename(Box<volee_proto::work::RenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -163,6 +165,11 @@ pub enum Reply {
     /// What came of a change to a mission.
     Changed(
         Box<volee_proto::work::ActParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a mission, with that name.
+    Renamed(
+        Box<volee_proto::work::RenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -1200,7 +1207,7 @@ impl App {
             // One line per agent in the way: a window holds them all.
             Err((Some(mission), lines)) => {
                 self.overlay = Some(Overlay::Told(Report {
-                    title: format!("close mission {mission}"),
+                    title: format!("close mission {}", self.mission_called(&mission)),
                     lines,
                 }));
                 return None;
@@ -2089,6 +2096,7 @@ impl App {
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
+            Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.act.removing = None;

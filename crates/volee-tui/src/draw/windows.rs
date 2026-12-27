@@ -534,6 +534,15 @@ fn listed(
 }
 
 #[allow(clippy::too_many_lines)] // One line per field, in reading order.
+/// The mission of an agent, with the name its branch has when that is another one.
+fn mission_line(app: &App, agent: &UiAgent) -> String {
+    let called = app.mission_named(agent);
+    match agent.mission.as_deref() {
+        Some(name) if name != called => format!("{called} (opened as {name})"),
+        _ => called.to_owned(),
+    }
+}
+
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;
@@ -569,7 +578,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 since(app, agent)
             ),
         ),
-        ("mission", agent.mission.clone().unwrap_or_default()),
+        ("mission", mission_line(app, agent)),
         ("repo", place_of(agent)),
         (
             "branch",

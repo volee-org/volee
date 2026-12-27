@@ -450,6 +450,14 @@ impl App {
                 self.reply(Reply::Changed(asked, Box::new(answer)))
                     .or(moved)
             }
+            Call::Rename(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, _| {
+                    answer = work::rename(snapshot, &asked);
+                });
+                self.reply(Reply::Renamed(asked, Box::new(answer)))
+                    .or(moved)
+            }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }

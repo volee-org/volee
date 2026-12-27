@@ -1145,6 +1145,20 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
+            Call::Rename(asked) => {
+                let said = blocking::call::<volee_proto::work::MissionRename>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::Renamed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
+                return;
+            }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
                 .map(|work| Reply::MergeWork(Box::new(work))),
             Call::Worktrees => {
@@ -1679,7 +1693,7 @@ fn close_over(
                 Ok(report) => said.extend(report.lines()),
                 Err(why) => {
                     ok = false;
-                    said.push(format!("{} is not closed: {why}", plan.mission));
+                    said.push(format!("{} is not closed: {why}", plan.named()));
                 }
             }
         }
