@@ -2,17 +2,22 @@
 
 Real leads, coordinators and workers, launched by volee in the background (haiku), changed with
 `volee tune`. Each case runs REPEAT times (3), on a new agent each time:
-- proof: first of all, since the recovery of a killed daemon rests on it. Without volee's change, by
-  hand: a worker is stopped and goes on in a copy, started without --permission-mode, once with the
+- proof: what a copy can be known by, which the recovery of a killed daemon rests on. By hand,
+  without volee's change: a worker is stopped and goes on in a copy, started without --permission-mode, once with the
   settings file of its launch and once without. Measured: does the process of the copy carry
   `--resume <old id>`, `--settings ...-<launch>.json` or VOLEE_LAUNCH, and does the copy keep the
   permission mode of its conversation?
 - lead, coordinator, worker: at rest, its effort and mode change, then its model. The same session
   for the first two, a copy for the worker; the word it was given before is still known; its
   hooks say the new values; one process of it runs; the old session of a copy runs no more.
+  Two changes one after the other, then: the worker goes on in a copy of its copy, still in its
+  mission, with its role, its parent and its branch.
 - busy: asked in the middle of a turn, the turn ends first and its command was done.
 - letter: a message written while the agent is stopped arrives once.
-- killed: the daemon is killed between the stop and the start; the next one finishes it.
+- killed: the daemon is killed at three moments, each on a new worker: once the agent is stopped,
+  while `claude --bg` works, and after its answer, before volee wrote it down. The person starts a
+  session in the same folder meanwhile. The next daemon finishes the change: never two sessions of
+  the agent, and the one of the person is neither taken nor stopped.
 - unknown: a model nobody saw is refused. One that Claude Code does not know, written in the file of
   the changes while the daemon is stopped, is tried: its first turn fails, the settings before come
   back and the message is handed over again.
@@ -58,13 +63,23 @@ def journal(j):
     return [m for (m,) in rows(j, "SELECT message FROM journal WHERE kind = 'settings' ORDER BY id")]
 
 
-def stage(j, session):
-    """The step the daemon wrote down for the change of `session`."""
+def entry(j, session):
+    """What the daemon wrote down of the change of `session`."""
     try:
         kept = json.loads(J.read_text(os.path.join(j.state_dir, "tune.json")) or "{}")
     except json.JSONDecodeError:
+        return {}
+    return (kept.get("changes") or {}).get(session) or {}
+
+
+def answer(j, session):
+    """What `claude` wrote in the file of the last start; None while there is no file."""
+    files = (entry(j, session).get("plan") or {}).get("answers") or []
+    try:
+        with open(files[-1], encoding="utf-8", errors="replace") as file:
+            return file.read()
+    except (IndexError, FileNotFoundError):
         return None
-    return ((kept.get("changes") or {}).get(session) or {}).get("stage")
 
 
 class Tuned:
@@ -338,24 +353,96 @@ def letter(j, repo, n):
     agent.is_one(what, True)
 
 
+MOMENTS = ("stopped", "starting", "answered")
+
+
+def reached(j, agent, moment):
+    """Waits for `moment` of the change, and kills the daemon there. Says what was on disk."""
+    first = agent.first
+    if moment == "stopped":
+        there = j.wait(lambda: entry(j, first).get("stage") == "stopping" and not agent.running(),
+                       60, 0.02)
+    else:
+        there = j.wait(lambda: answer(j, first) is not None, 90, 0.005)
+    if moment == "answered" and there:
+        # Held still, it cannot write down what `claude` answers meanwhile.
+        J.ours.send(j.daemon, signal.SIGSTOP)
+        there = j.wait(lambda: "backgrounded" in (answer(j, first) or ""), 60, 0.05)
+    J.ours.send(j.daemon, signal.SIGKILL)
+    said, kept = answer(j, first), entry(j, first)
+    j.say("killed, {}: step {}, started {}, its file says {!r}".format(
+        moment, kept.get("stage"), (kept.get("plan") or {}).get("started"), said))
+    as_meant = {
+        "stopped": said is None,
+        "starting": said is not None and "backgrounded" not in said,
+        "answered": "backgrounded" in (said or "") and not (kept.get("plan") or {}).get("started"),
+    }
+    return bool(there) and as_meant[moment]
+
+
 def killed(j, repo, n):
+    for moment in MOMENTS:
+        try:
+            killed_when(j, repo, n, moment)
+        except J.Stop:
+            j.say("killed {}, {}: stopped there".format(n, moment))
+
+
+def killed_when(j, repo, n, moment):
     """The daemon is the journey's own: `ours.send` refuses any other process."""
-    what = "killed {}".format(n)
-    agent = worker(j, repo, "killed{}".format(n))
+    what = "killed {}, {}".format(n, moment)
+    agent = worker(j, repo, "killed{}-{}".format(n, moment))
     j.daemon_status()
     agent.tune("--effort", "high", "--yes")
-    between = ("stopping", "starting")
-    reached = j.wait(lambda: stage(j, agent.first) in between and stage(j, agent.first), 60, 0.05)
-    J.ours.send(j.daemon, signal.SIGKILL)
-    j.require(what + ": killed between the stop and the return", reached, reached)
-    j.say("{}: killed at the step {}".format(what, reached))
-    time.sleep(3)
+    # Missed, the daemon is dead all the same: what follows still holds.
+    j.check(what + ": the daemon is killed right then", reached(j, agent, moment))
+    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
+    j.run([j.claude_program, "--bg", "--name", agent.name + "-mine", "--model", "haiku", READY],
+          cwd=agent.cwd)
+    mine = j.wait(lambda: [s["sessionId"] for s in j.claude_sessions(unfiltered=True)
+                           if s.get("sessionId") not in before and s.get("pid")
+                           and s.get("name") == agent.name + "-mine"], 30, 1)
+    j.require(what + ": the person starts a session there", mine)
+    mine = mine[0]
+    j.ids.append(mine)
     j.require(what + ": another daemon starts", j.start_daemon())
-    end = agent.becomes("back", "failed", timeout=120)
+    most, strayed, read = [], {}, []
+
+    def over():
+        runs = agent.running()
+        most.append(len(runs))
+        for session in (s for s in runs if s.get("sessionId") != agent.first):
+            strayed.setdefault(session["sessionId"], []).append(
+                (time.time(), session.get("cwd")))
+        doubt = (agent.read().get("change") or {}).get("doubt")
+        if doubt and doubt not in read:
+            read.append(doubt)
+        return agent.progress().get("state") in ("back", "failed")
+
+    j.wait(over, 180, 0.5)
+    end = agent.progress()
     back = end.get("state") == "back"
+    for session, looks in strayed.items():
+        # Looked at twice a second at best, from when the other daemon runs.
+        away = [at for at, cwd in looks
+                if os.path.realpath(cwd or "/") != os.path.realpath(agent.cwd)]
+        j.say("MEASURE {}: the copy {} was listed outside its folder in {} looks of {}, over "
+              "{:.1f} s, last in {}".format(what, session[:8], len(away), len(looks),
+                                            away[-1] - looks[0][0] if away else 0, looks[-1][1]))
+    j.say("MEASURE {}: the person read meanwhile: {}".format(what, read or "nothing but stopped"))
+    if not back:
+        j.say("{}: {}".format(what, agent.read().get("change")))
     j.check(what + ": the agent runs again", back or end.get("restored") is True, end)
+    j.check(what + ": the change is made", back, end)
+    j.check(what + ": never two sessions of it", max(most) <= 1, most)
+    j.check(what + ": the session of the person is not taken", agent.now().session_id != mine, mine)
+    j.check(what + ": the session of the person still runs", any(
+        s.get("sessionId") == mine and s.get("pid") for s in j.claude_sessions(unfiltered=True)))
     agent.is_one(what, back)
     agent.recalls(what)
+    left = os.path.join(j.state_dir, "tune-answers")
+    j.check(what + ": no answer is left on disk", not os.listdir(left), os.listdir(left))
+    j.run([j.claude_program, "stop", mine[:8]])
 
 
 def unknown(j, repo, n):
