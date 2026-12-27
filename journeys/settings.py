@@ -15,6 +15,7 @@ No agent: two interfaces side by side, a small one, the commands and the files.
 """
 import json
 import os
+import subprocess
 
 import journey as J
 
@@ -51,13 +52,23 @@ def down_to(ui, name):
     return False
 
 
+def script(j, *args):
+    """A command of a script of the person's: it has no terminal, unlike the journey."""
+    return subprocess.run([j.binary, *args], env=j.env, cwd=j.workdir, stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, check=False, timeout=60,
+                          start_new_session=True)
+
+
 def run(j):
     settings = os.path.join(j.config_dir, "settings.json")
     # The journey's own config.lua says notifications, sounds and reviews: held lines.
     j.config()
     written = J.read_text(j.config_file)
     j.require("the journey's daemon starts", j.start_daemon())
-    one, two, small = j.interface(), j.interface(cols=120, rows=40), j.interface(cols=80, rows=24)
+    one, two, small = j.interface(), j.interface(), j.interface()
+    # The windows share the size of the first one until each has its own.
+    for ui, cols, rows in ((two, 120, 40), (small, 80, 24)):
+        j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
     for ui in (one, two, small):
         j.require("an interface is up", ui.sees("Tree"))
         ui.keys(",")
@@ -132,14 +143,13 @@ def run(j):
     j.check("and does", j.wait(lambda: row(j, "reports")[1:2] == ["wait"], 10), row(j, "reports"))
 
     # ---- 4. a script of the person's ------------------------------------------------------------
-    # The journey runs its commands without a terminal.
     j.require("both windows are on the theme", down_to(one, "theme") and down_to(two, "theme"))
-    done = j.volee("theme", "set", "nord")
+    done = script(j, "theme", "set", "nord")
     j.check("a script with no terminal changes the theme", done.returncode == 0, done.stderr)
     for ui in (one, two):
         j.check("an open interface follows it",
                 j.wait(lambda ui=ui: "nord" in line_of(ui, "▸ theme"), 10), ui.screen())
-    done = j.volee("config", "set", "reports", "none")
+    done = script(j, "config", "set", "reports", "none")
     j.check("it changes nothing that decides", done.returncode == 1
             and row(j, "reports")[1:2] == ["wait"], done.stderr)
 

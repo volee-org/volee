@@ -35,7 +35,8 @@ def run(j):
     before = set(j.sandbox.read_branches())
     first, second, third = (j.prefix + end for end in ("-proto", "-basket", "-trolley"))
     j.require("the journey's daemon starts", j.start_daemon())
-    one, two = j.interface(), j.interface(cols=100, rows=30)
+    one, two = j.interface(), j.interface()
+    j.tmux("resize-window", "-t", two.window, "-x", "100", "-y", "30")
 
     done = j.volee("launch", "worker", sandbox, first, "Create the file trials/{}.txt with the "
                    "line `one` and commit only that file. Nothing else.".format(first),
@@ -129,4 +130,4 @@ def run(j):
 
 
 if __name__ == "__main__":
-    J.main("rename-mission", run, description=__doc__)
+    J.main("rename-mission", run, sandbox="gamma", description=__doc__)
