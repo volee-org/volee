@@ -126,7 +126,7 @@ pub(super) async fn alone(
     let store = crate::ui::launch_store(shared)?;
     let did = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = store.open()?;
+        let launches = crate::trees::with_links(store.open()?, &snapshot);
         let by = asker(&snapshot, &caller);
         let now = crate::acts::now_ms();
         let did = work(&Here {

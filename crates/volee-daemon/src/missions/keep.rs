@@ -290,6 +290,7 @@ impl Keeper {
         if changed {
             launches = self.store.open()?;
         }
+        let launches = crate::trees::with_links(launches, &snapshot);
         let missions: Vec<&LaunchRecord> = launches
             .iter()
             .filter(|l| l.kind == Place::Mission && !l.actions.is_empty())

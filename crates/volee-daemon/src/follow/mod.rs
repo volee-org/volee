@@ -33,6 +33,8 @@ pub(crate) enum Via {
     Background,
     /// The person went back to an earlier one.
     Resume,
+    /// It was started again with other settings: Claude Code makes a copy.
+    Settings,
 }
 
 impl Via {
@@ -41,6 +43,7 @@ impl Via {
             Self::Clear => "clear",
             Self::Background => "background",
             Self::Resume => "resume",
+            Self::Settings => "settings",
         }
     }
 
@@ -49,6 +52,7 @@ impl Via {
             Self::Clear => "you cleared its conversation",
             Self::Background => "you moved its conversation to the background",
             Self::Resume => "you went back to an earlier conversation of it",
+            Self::Settings => "it was started again with other settings",
         }
     }
 }

@@ -758,6 +758,31 @@ pub(crate) fn launches_changed(shared: &Shared) {
     }
 }
 
+/// The agent of the session `from` goes on in the session `into`, which the
+/// caller knows to be the same agent (ADR 0063): everything kept for it goes
+/// with it, before anything is handed to it. Whether something moved.
+pub(crate) async fn go_on(
+    shared: &Arc<Shared>,
+    from: String,
+    into: String,
+    via: crate::follow::Via,
+) -> Result<bool, DaemonError> {
+    let none = || DaemonError::Unavailable(NO_RECORDS.to_owned());
+    let sources = shared.ui.get().map(|ui| Arc::clone(&ui.sources));
+    let sources = sources.ok_or_else(none)?;
+    let roles_file = sources.files.roles_file.clone().ok_or_else(none)?;
+    let moved = tokio::task::spawn_blocking(move || {
+        let dir = roles_file.parent().ok_or(NO_RECORDS)?;
+        let store = sources.store().ok_or(NO_RECORDS)?;
+        crate::follow::go_on(&store, dir, &from, &into, via, crate::acts::now_ms())
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    launches_changed(shared);
+    Ok(moved.is_some())
+}
+
 /// `roles.link`: records the role of a session in `roles.json` and tells the
 /// interfaces. Nothing is typed into the session and it is not moved.
 pub(crate) async fn link_role(
@@ -1603,7 +1628,16 @@ impl Sources {
         preparations: Option<&Preparations>,
     ) -> Snapshot {
         self.follow(view);
-        let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
+        let store = self.store();
+        let ways = store.as_deref().map(crate::follow::Ways::read);
+        drop(store);
+        // Claude Code may list the session before for a while: it is one agent.
+        let past = |card: &&AgentCard| {
+            let left = |ways: &crate::follow::Ways| ways.left(&card.session_id);
+            !card.alive && ways.as_ref().is_some_and(left)
+        };
+        let cards = view.agents.iter().filter(|card| !past(card));
+        let mut agents: Vec<UiAgent> = cards.map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
             && let Ok(value) = serde_json::from_str::<Value>(&text)
