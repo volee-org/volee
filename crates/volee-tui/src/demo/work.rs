@@ -301,7 +301,7 @@ pub(super) fn change(snapshot: &mut Snapshot, now: i64, asked: &ActParams) -> An
                     };
                     card.actions.push(release);
                     let version = Version {
-                        repo: agent.cwd.clone(),
+                        repo: path(agent.repo.as_deref().unwrap_or_default()).into(),
                         number: number.clone(),
                         ..Version::default()
                     };

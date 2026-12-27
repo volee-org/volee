@@ -281,6 +281,16 @@ fn a_long_result_is_told_on_two_lines_in_the_zoom() {
 }
 
 #[test]
+fn a_mission_prepares_a_version_of_its_repository() {
+    let mut demo = demo();
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, "+v2.0.0");
+    press(&mut demo, KeyCode::Enter);
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("web 2.0.0"), "{shown}");
+}
+
+#[test]
 fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
     let mut demo = demo();
     demo.selected = Some("slow-cart".to_owned());
