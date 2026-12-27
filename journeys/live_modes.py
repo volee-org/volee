@@ -16,6 +16,7 @@ which volee, in no multiplexer, shows in a terminal of its own.
     python3 journeys/live_modes_nomux.py
 """
 import os
+import re
 import time
 
 import journey as J
@@ -53,6 +54,11 @@ def rests(j, agent):
 def body(ui):
     """What is in sight of the agent: the screen without the title and the bottom line."""
     return "\n".join(ui.screen().splitlines()[3:-1])
+
+
+def rows(ui):
+    """The numbers of the agent's lines in sight. Only them: volee moves behind the window."""
+    return [int(n) for n in re.findall(r"^(?:.*?║)?  row (\d+) *(?:║.*)?$", ui.screen(), re.M)]
 
 
 def inside(cols, rows):
@@ -190,12 +196,16 @@ def run(j, nomux=False):
     j.check("ctrl+u goes up in what it wrote, or volee says why it cannot", moved or none,
             ui.screen()[-1500:])
     if moved:
-        up = body(ui)
+        # Claude Code itself, asked with no volee, ignores the first turn of the wheel the other way
+        # for about a second and a half after the last one.
+        time.sleep(2)
+        up = rows(ui)
         ui.keys("j", pause=0.8)
+        down = rows(ui)
+        j.check("j goes down one line", up and down == [n + 1 for n in up], (up, down))
+        time.sleep(2)
         ui.keys("k", pause=0.8)
-        j.check("j then k come back to the same lines",
-                [line.strip("║ ") for line in up.splitlines() if "row " in line][:5]
-                == [line.strip("║ ") for line in body(ui).splitlines() if "row " in line][:5])
+        j.check("k comes back to the same lines", rows(ui) == up, (up, rows(ui)))
         middle = body(ui)
         M.send(ui, M.report(64, (70, 20)) * 3)
         j.check("the wheel goes up too", j.wait(lambda: body(ui) != middle, 5))

@@ -483,6 +483,9 @@ any other: volee cannot know yet that more follows.
 
 **The history** is the agent's own when its program reads the mouse, as Claude Code
 does on the whole screen: volee turns the wheel for you, and types nothing.
+How far one turn goes is then the program's choice: half a screen is about that.
+Claude Code also ignores the first turn the other way when it comes within a second
+and a half of the last one: press the key again.
 Otherwise volee moves in the lines the terminal kept, at most 10,000, without
 touching the pane, and what the agent prints meanwhile does not move what you
 read. A program that draws the whole screen and reads no mouse keeps no history

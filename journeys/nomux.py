@@ -48,9 +48,10 @@ MUX_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ")
 def mode(ui, name=""):
     """The mode of the conversation open in volee, `NORMAL` or `INSERT`, or None: with a
     `name`, None too when it is the one of another agent. The title is on the first rows, in a
-    window or on the whole screen; the words of the foot give way to the red badge, not the mode."""
+    window or on the whole screen; the words of the foot give way to the red badge, not the mode,
+    and `NORMAL: that key went to nobody` is still the mode."""
     lines = [line for line in ui.screen().splitlines() if line.strip()]
-    first = (lines[-1].split() or [""])[0] if lines else ""
+    first = (lines[-1].split() or [""])[0].rstrip(":") if lines else ""
     there = any(name in line for line in lines[:4])
     return first if first in MODES and there else None
 
