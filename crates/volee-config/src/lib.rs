@@ -110,7 +110,7 @@ pub struct Config {
     /// home directory, to see one written since.
     #[serde(skip)]
     pub absent: Option<(PathBuf, PathBuf)>,
-    /// The settings of [`settings::ALL`] that the file says, as it says them:
+    /// The settings of [`settings::ROWS`] that the file says, as it says them:
     /// what tells a value the person wrote from a default.
     #[serde(skip)]
     pub written: settings::Written,
