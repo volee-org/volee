@@ -687,7 +687,7 @@ impl App {
     /// goes on with the same agent (Claude Code started again, for instance).
     /// Nothing happens when another one is in front, or none. It opens in
     /// NORMAL and no key goes with it: what is being typed is for the old one,
-    /// so it is held (ADR 0059), and what the old one never got is said.
+    /// so it is held (ADR 0041), and what the old one never got is said.
     /// A window open over the conversation stays. The effect opens the new
     /// screen, which closes the old one.
     #[allow(dead_code)] // For the settings of an agent.
