@@ -11,6 +11,7 @@ use std::cell::Cell;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use unicode_width::UnicodeWidthStr;
 
 use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
@@ -194,6 +195,20 @@ pub(crate) fn foot(buffer: &mut Buffer, room: Rect, words: &str) {
     }
 }
 
+/// As much of the start of `text` as `width` columns hold, one character at
+/// least, then the rest. A character can take two columns, or none.
+pub(crate) fn split_columns(text: &str, width: usize) -> (&str, &str) {
+    let mut end = 0;
+    for (at, c) in text.char_indices() {
+        let next = at + c.len_utf8();
+        if end > 0 && text[..next].width() > width {
+            break;
+        }
+        end = next;
+    }
+    text.split_at(end)
+}
+
 /// `text` cut into lines of `width` columns, at spaces where possible. A line
 /// that goes on ends with a mark of no width, for the selection.
 pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
@@ -202,22 +217,23 @@ pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
         // One of an agent's own would join what is not one line.
         let paragraph = paragraph.trim_end_matches([map::SPACE, map::CUT]);
         let mut line = String::new();
-        for word in paragraph.split(' ') {
-            let mut word = word.to_owned();
-            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+        for mut word in paragraph.split(' ') {
+            if !line.is_empty() && line.width() + 1 + word.width() > width {
                 line.push(map::SPACE);
                 lines.push(std::mem::take(&mut line));
             }
-            while word.chars().count() > width && width > 0 {
-                let mut head: String = word.chars().take(width).collect();
-                head.push(map::CUT);
-                word = word.chars().skip(width).collect();
-                lines.push(head);
+            while width > 0 {
+                let (head, rest) = split_columns(word, width);
+                if rest.is_empty() {
+                    break;
+                }
+                lines.push(format!("{head}{}", map::CUT));
+                word = rest;
             }
             if !line.is_empty() {
                 line.push(' ');
             }
-            line.push_str(&word);
+            line.push_str(word);
         }
         lines.push(line);
     }

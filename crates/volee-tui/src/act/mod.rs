@@ -346,7 +346,7 @@ impl Act {
 pub struct Act {
     pub(crate) mode: Mode,
     pub(crate) form: Option<Form>,
-    /// The request under the cursor, and since when.
+    /// What a key answers, a request or a line without one, and since when.
     pub(crate) armed: Option<(String, i64)>,
     /// The request whose whole text is on screen, as last drawn.
     pub(crate) whole: Option<String>,
@@ -510,12 +510,21 @@ impl App {
         }
     }
 
-    /// Starts the 500 ms again when the request under the cursor is another
-    /// one. Called after every key, click and snapshot.
+    /// What a key would answer now: the request, or the line of « For you » that
+    /// has none.
+    fn subject(&self) -> Option<String> {
+        if self.act.mode == Mode::None && self.on_the_inbox() {
+            return self.inbox_item().map(|item| item.subject());
+        }
+        self.request().map(|card| card.id.clone())
+    }
+
+    /// Starts the 500 ms again when what is under the cursor is another one.
+    /// Called after every key, click and snapshot.
     pub(crate) fn arm(&mut self) {
         self.follow_lines();
         self.settle_inbox();
-        let id = self.request().map(|card| card.id.clone());
+        let id = self.subject();
         match (id, &self.act.armed) {
             (Some(id), Some((armed, _))) if *armed == id => {}
             (Some(id), _) => self.act.armed = Some((id, self.now)),
@@ -636,7 +645,14 @@ impl App {
     /// nothing to decide or read.
     pub(crate) fn open_selected(&mut self) -> Option<Option<Effect>> {
         let selected = self.selected.clone()?;
-        if let Some(id) = self.decision(&selected).map(|card| card.id.clone()) {
+        // An agent can ask twice, and what was just answered on « For you » is
+        // still held for a moment.
+        let card = if self.on_the_inbox() {
+            self.inbox_card(&selected)
+        } else {
+            self.decision(&selected)
+        };
+        if let Some(id) = card.map(|card| card.id.clone()) {
             self.open_card(&id);
             return Some(None);
         }
@@ -817,6 +833,12 @@ impl App {
             form.ticked.clear();
             form.typing = None;
             self.act.form = Some(form);
+            // Another question under the same request: it is read first, from
+            // its top, like one that just came.
+            self.act.armed = Some((card.id.clone(), self.now));
+            self.act.whole = None;
+            self.act.scroll = 0;
+            self.inbox.scroll = 0;
             return None;
         }
         let answers = form.answers;
@@ -941,6 +963,14 @@ impl App {
         }
     }
 
+    /// Takes back the text written for the request `id`, which did not leave:
+    /// left there, it would be joined to the next one.
+    pub(crate) fn unsent_text(&mut self, id: &str) -> Option<String> {
+        let mut sent = self.act.sent.iter();
+        let at = sent.position(|sent| sent.title == "decision" && sent.about == id)?;
+        Some(self.act.sent.remove(at).text)
+    }
+
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
@@ -1003,6 +1033,10 @@ impl App {
                     .chain(std::iter::once(typed))
                     .collect::<Vec<_>>()
                     .join(", ");
+                if form.answers.is_empty() {
+                    // The first part: what an attempt given up left is not it.
+                    self.unsent_text(&card.id);
+                }
                 self.sent("decision", &card.id, &answer);
                 self.answered(&card, &questions, form, answer)
             }

@@ -7,6 +7,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use unicode_width::UnicodeWidthStr;
 use volee_proto::between::{AgentMessage, Party};
 use volee_proto::ui::Place;
 
@@ -288,9 +289,9 @@ impl App {
             KeyCode::Esc | KeyCode::Char('q') if self.talk.filter.is_some() => {
                 self.filter_story(None);
             }
-            KeyCode::Esc | KeyCode::Char('q') if self.filter.is_empty() => {
-                self.view = View::Tree;
-            }
+            // `esc` clears the filter of the agents first.
+            KeyCode::Esc if !self.filter.is_empty() => return None,
+            KeyCode::Esc | KeyCode::Char('q') => self.view = View::Tree,
             // The card of who wrote it.
             KeyCode::Char('o') => {
                 let session = self.story_writer()?.session_id.clone()?;
@@ -376,7 +377,7 @@ fn nobody_wrote(app: &App, buffer: &mut Buffer, area: Rect) {
     let room = area.width.saturating_sub(4);
     let y = area.y + area.height / 3;
     for (line, y) in lines(&said, room.into()).iter().zip(y..area.bottom()) {
-        let columns = u16::try_from(line.chars().count()).unwrap_or(room);
+        let columns = u16::try_from(line.width()).unwrap_or(room);
         let x = area.x + area.width.saturating_sub(columns) / 2;
         put(buffer, x, y, room, line, soft());
     }
