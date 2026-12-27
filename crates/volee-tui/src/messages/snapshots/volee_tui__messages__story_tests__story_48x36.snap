@@ -1,0 +1,40 @@
+---
+source: crates/volee-tui/src/messages/story_tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Jour…
+  For you 3, 2 to read   ▌ Between agents 11 ✗1
+
+  All 11   ✗ not delivered 1           f filter
+
+  05:30  •>   Sixth pass: 4 blocking, 3    2 ▸
+         RD   important
+
+  06:20  O>   A lead left by /exit comes   2 ▸
+         AD   back
+
+  06:46  O>   The nests are ready to be    1 ▸
+         BN   seen
+
+  07:06  •>   One blocking, three          3 ▸
+         RD   important, seven minor
+
+  07:12  ->   Where is the design?      ✗1 1 ▸
+         L    lead
+
+ ▌07:47  O>   Fixed and delivered, 42      2 ▸
+ ▌       AD   trials out of 42
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MESSAGES                            ↵ unfold

@@ -113,7 +113,7 @@ def run(j):
     base = git("rev-parse", "main").stdout.strip()
     K.clear_filter(ui)
     ui.keys("3")
-    j.require("Messages shows the finished work to read", ui.sees("TO READ", timeout=40))
+    j.require("Messages shows the finished work to read", ui.sees("1 to read", timeout=40))
     ui.keys("1")
     j.require("the worker is selected", select(work))
     ui.keys("o")

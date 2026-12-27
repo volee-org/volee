@@ -126,7 +126,7 @@ from a shell, [`volee launch`](cli.md#launching).
 </figure>
 
 An agent that stopped with commits its base does not have is **finished**. It
-waits under *To read* in Messages. <kbd>o</kbd> opens a page with the
+waits in Messages, under the requests. <kbd>o</kbd> opens a page with the
 summary, the **risk** and its reasons (from your [rules](../reference/rules.md)),
 the files, the commits and what the agent left open. <kbd>d</kbd> reads the
 diff in a popup, <kbd>r</kbd> asks Claude Code for a read-only review

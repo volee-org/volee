@@ -93,6 +93,7 @@
   - [0062. Each agent has one colour, chosen once by the daemon](adr/0062-one-colour-per-agent.md)
   - [0063. An agent keeps its role when its conversation has a new session](adr/0063-an-agent-keeps-its-role-in-a-new-session.md)
   - [0065. An agent never waits for the person in silence](adr/0065-an-agent-never-waits-in-silence.md)
+  - [0069. Messages is a box to answer in, and a story to read](adr/0069-messages-is-a-box-and-a-story.md)
   - [Template](adr/template.md)
 
 # Project

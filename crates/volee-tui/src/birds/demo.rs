@@ -373,6 +373,7 @@ pub fn sheet(plumage: Plumage, fine: Fineness) -> (usize, usize, Vec<Ink>) {
                 lamp: state.lamp(),
                 rank,
                 scarf: (rank == Rank::Coordinator).then_some(hue::PEACH),
+                cap: false,
                 dir: 1,
                 beat: 0,
                 air: false,

@@ -5,7 +5,9 @@
 //! The breast is the lamp: it takes the colour of the state.
 
 use super::look::{LAMP_AWAKE, Look, Pose, Rank};
-use super::paint::{CREAM, DARK, Fineness, GOLD, Grid, Ink, WHITE, deep_ramp, hue, mix, ramp};
+use super::paint::{
+    CLEAR, CREAM, DARK, Fineness, GOLD, Grid, Ink, WHITE, deep_ramp, hue, mix, ramp,
+};
 
 type Art = &'static [&'static str];
 
@@ -209,6 +211,19 @@ pub(crate) fn draw(o: &Look, fine: Fineness) -> Grid {
         for p in &mut g.px {
             if *p == lamp {
                 *p = c;
+            }
+        }
+    }
+    if o.cap {
+        // The first step of the head: there is no room for more.
+        let first = (g.ay - high + down).max(0) * g.w;
+        for p in
+            g.px.iter_mut()
+                .skip(first as usize)
+                .take((g.w * k) as usize)
+        {
+            if *p != CLEAR {
+                *p = CREAM[4];
             }
         }
     }

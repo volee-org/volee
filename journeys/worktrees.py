@@ -162,7 +162,7 @@ def run(j):
     # worker is still in the rail (on its own, nobody is above it).
     ui.keys("3")
     j.check("the ended worker's unmerged work is still to read, and listed",
-            ui.sees("TO READ", commits, timeout=20), ui.screen()[:1500])
+            ui.sees("to read, when you want", commits, timeout=20), ui.screen()[:1500])
     ui.keys("5")
     j.require("the cursor goes to the row", select(ui, "mission/" + commits))
     ui.keys("c")

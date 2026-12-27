@@ -69,6 +69,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0062](0062-one-colour-per-agent.md) | Each agent has one colour, chosen once by the daemon |
 | [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) | An agent keeps its role when its conversation has a new session |
 | [0065](0065-an-agent-never-waits-in-silence.md) | An agent never waits for the person in silence |
+| [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

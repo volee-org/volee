@@ -29,9 +29,38 @@ asked with [`ask_human`](../reference/mcp.md) appear among them and wait without
 limit. What becomes of a question volee can no longer hold, and of an agent that waits
 without asking one, is in [the interface](interface.md#a-question-volee-no-longer-holds).
 
+## For you
+
+`3` opens Messages on what waits for you: a line for each request on the left,
+and the whole of the chosen one on the right, with **what each answer does**. The
+effect of a command comes from volee's own reading of it, and it says that it does
+not know when it does not. The effect of an answer to a question is what the agent
+wrote about it; when it wrote nothing, nothing is said.
+
+| Key | Effect |
+| --- | --- |
+| `1` to `9` | Give that answer, and go to the next request |
+| `u` | Take the last answer back, during three seconds |
+| `i` | Answer in your own words |
+| `x` | The agent does not wait for you: only where volee guessed it from its text |
+| `j` `k`, `J` `K` | Move; scroll a long request |
+| `l` | [What the agents wrote to one another](interface.md#between-agents) |
+
+- During the three seconds the answer has not left: **the agent still waits**, and
+  the line says so. A refusal leaves at once, and so does an answer to a request
+  about to end. Going to another screen, or quitting, sends what waits.
+- What you type as a request arrives never answers it.
+- A command that is not whole on the screen is not allowed by the first key: that
+  key only shows the rest.
+- A question whose time ran out stays there. It is answered the same way, unless
+  only the agent's terminal can still take the answer: the line then opens it.
+- `y`, `a`, `n`, `r`, `t` and the keys of finished work below do here what they do
+  everywhere.
+- What you settled in the last day is folded at the end; `↵` shows it.
+
 ## Finished work
 
-Finished work stays to read (Messages, **To read**) until you merge it or tidy
+Finished work stays to read (Messages, under what waits for you) until you merge it or tidy
 its worktree, whether its agent still runs or not: ending the agent (`space a k`) does
 not make it disappear. Work of an ended agent that reached its base through
 another branch, such as a release, leaves the list within a few minutes, once

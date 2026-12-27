@@ -26,7 +26,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 pub(crate) use again::Named;
 
-use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
+use crate::app::{App, Effect, Overlay, Report, Status, View};
 use crate::can::Do;
 use crate::end::Target;
 
@@ -1479,6 +1479,7 @@ impl App {
             .ask_key(key)
             .or_else(|| self.text_key(key))
             .or_else(|| self.prepare_key(key))
+            .or_else(|| self.conversation_key(key))
             .or_else(|| self.inbox_key(key))
         {
             return Some(done);
@@ -1795,23 +1796,8 @@ impl App {
             self.act.project_row = 0;
             return Some(Some(Effect::Call(Call::Projects)));
         }
-        if self.view == View::Messages && self.zone == Zone::View {
-            match code {
-                KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
-                KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
-                _ => {}
-            }
-        }
-        if self.on_the_talk() {
-            match code {
-                KeyCode::Up | KeyCode::Char('k') => self.talk_step(-1),
-                KeyCode::Down | KeyCode::Char('j') => self.talk_step(1),
-                KeyCode::Char('g') => self.talk_step(isize::MIN),
-                KeyCode::Char('G') => self.talk_step(isize::MAX),
-                KeyCode::Enter => self.open_talk(),
-                _ => return self.other_key(code, offline),
-            }
-            return Some(None);
+        if self.talking() {
+            return self.other_key(code, offline);
         }
         if self.on_a_list() {
             let rows = match self.view {

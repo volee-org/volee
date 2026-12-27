@@ -2,9 +2,9 @@
 
 Two haiku sessions in windows of their own: the first sends a message to the second, whose
 transcript has it, then one to a session that does not exist. A mission is launched too: its
-worker ends, and volee reports it to the coordinator. The tab shows a line for each, the
-mission in a thread of its own, the lost one as not delivered, the report as volee's; Enter
-opens the whole text; `volee ls` never carries a text. What was sent is read from the
+worker ends, and volee reports it to the coordinator. The tab shows them as steps: Enter
+unfolds one into its messages, the lost one as not delivered, the report as a grey line of
+volee; Enter again opens the conversation; `volee ls` never carries a text. What was sent is read from the
 transcripts, never from what an agent says of it.
 
     python3 journeys/between_agents.py
@@ -53,27 +53,37 @@ def run(j):
     print("what Claude Code answered: {}".format(str(lost)[:600]))
 
     ui.keys("3")
-    j.check("For you opens first", ui.sees("[For you]"), ui.screen()[:600])
+    j.check("For you opens first", ui.sees("nothing waits for you", "l between agents"),
+            ui.screen()[:600])
     j.check("no message of an agent is there", "HELLO-" not in ui.screen())
     ui.keys("Right")
-    j.require("the second tab opens", ui.sees("[Between agents]"), ui.screen()[:600])
-    j.require("the message is there", ui.sees("HELLO-READER", timeout=20), ui.screen())
+    j.require("the second tab opens on the last step, folded",
+              ui.sees("h for you", "↵ unfold", timeout=20), ui.screen())
     ui.show("between agents")
-    row = line(ui, "HELLO-READER")
-    j.check("its line says who wrote to whom, on one line",
-            writer.name in row and reader.name in row and SECOND not in ui.screen(), row)
-    j.check("and does not call it lost", "not delivered" not in row, row)
-    row = line(ui, "HELLO-NOBODY")
-    j.check("the message to nobody says not delivered", "not delivered" in row, row)
-    j.check("both are outside a mission", "outside a mission" in ui.screen())
-    ui.keys("g")
-    if "▸" not in line(ui, "HELLO-READER"):
-        ui.keys("Down")
+    j.check("the step says that a message did not arrive", "1 not delivered" in ui.screen(), ui.screen())
+    j.check("and does not show the texts", SECOND not in ui.screen())
     ui.keys("Enter")
-    j.check("Enter opens the whole text", ui.sees(SECOND), ui.screen())
-    ui.show("the whole message")
+    j.require("Enter unfolds the messages, whole", ui.sees("HELLO-READER", "HELLO-NOBODY", SECOND),
+              ui.screen())
+    ui.show("the step unfolded")
+    lines = ui.screen().splitlines()
+
+    def said(words):
+        """The line above `words` that says who wrote to whom."""
+        at = next(i for i, row in enumerate(lines) if words in row)
+        return next((row for row in reversed(lines[:at]) if "→" in row), "")
+
+    row = said("HELLO-READER")
+    j.check("it says who wrote to whom, and does not call it lost",
+            writer.name in row and reader.name in row and "not delivered" not in row, row)
+    j.check("the message to nobody says not delivered", "not delivered" in said("HELLO-NOBODY"),
+            said("HELLO-NOBODY"))
+    ui.keys("Down", "Enter")
+    j.check("Enter on a message opens the conversation of the two",
+            ui.sees("⇄", SECOND, "tab"), ui.screen())
+    ui.show("the conversation")
     ui.keys("Escape")
-    j.check("esc closes it", j.wait(lambda: SECOND not in ui.screen(), 5))
+    j.check("esc closes it", ui.lacks("⇄"), ui.screen())
     j.check("`volee ls --json` carries no text", "HELLO-" not in j.volee("ls", "--json").stdout)
 
     # ---- a mission: volee's own report, in its thread -----------------------------------------
@@ -89,17 +99,15 @@ def run(j):
         j.ids.append(found["sessionId"])
         j._write_allowed()
     ui.keys("3", "Right")
-    j.check("the report of volee arrives in the open tab, by itself",
-            j.wait(lambda: "volee · " in ui.screen(), 240, 2), ui.screen())
+    j.require("the step of the mission arrives in the open tab, by itself",
+              j.wait(lambda: mission in ui.screen(), 240, 2), ui.screen())
+    ui.keys("G")
     ui.show("with the mission")
-    rows = ui.screen().splitlines()
-    threads = [i for i, r in enumerate(rows) if "┃ " + mission in r]
-    outside = [i for i, r in enumerate(rows) if "┃ outside a mission" in r]
-    j.check("the mission has its thread, before what is outside a mission",
-            threads and outside and threads[0] < outside[0], ui.screen())
-    row = line(ui, "volee · ")
-    j.check("the report goes from the worker to the coordinator",
-            worker in row and mission in row.split("→")[-1], row)
+    if "↵ unfold" in ui.screen():
+        ui.keys("Enter")
+    report = line(ui, "┄")
+    j.check("the report of volee is a grey line, not a message of the worker",
+            worker in report or "reports of volee" in report, ui.screen())
 
 
 if __name__ == "__main__":

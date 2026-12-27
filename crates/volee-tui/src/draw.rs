@@ -36,7 +36,6 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
-    app.talk_hits.clear();
     app.inbox.hits.clear();
     app.still();
     app.act.whole = None;
@@ -1167,9 +1166,17 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let here = app.message_keys(area.right().saturating_sub(x + 2));
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
-    } else if here.is_some() {
-        // The request on screen says whose it is.
+    } else if here.is_some() || app.conversing() {
+        // The request on screen says whose it is, and a conversation whose two.
         String::new()
+    } else if let act::Mode::Write { session, .. } = &app.act.mode {
+        // Not always the agent selected: a message can be answered.
+        let agent = app
+            .snapshot
+            .agents
+            .iter()
+            .find(|a| a.session_id == *session);
+        agent.map(|agent| app.title(agent)).unwrap_or_default()
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {

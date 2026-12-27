@@ -106,11 +106,11 @@ fn the_main_screen_in_each_theme() {
 
 /// Whether `color` is `from` on its way to `base`.
 fn toward(from: Color, base: Color, color: Color) -> bool {
-    let near = |a: Color, b: Color| match (a, b) {
-        (Color::Rgb(r, g, b), Color::Rgb(x, y, z)) => {
-            r.abs_diff(x).max(g.abs_diff(y)).max(b.abs_diff(z)) <= 1
+    let near = |one: Color, other: Color| match (one, other) {
+        (Color::Rgb(red, green, blue), Color::Rgb(r, g, b)) => {
+            red.abs_diff(r).max(green.abs_diff(g)).max(blue.abs_diff(b)) <= 1
         }
-        _ => a == b,
+        _ => one == other,
     };
     (0..=100u8).any(|step| near(super::mix(from, base, f32::from(step) / 100.0), color))
 }

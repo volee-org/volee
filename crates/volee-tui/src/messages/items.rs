@@ -224,18 +224,16 @@ impl App {
                 item.since = Some(wait.since);
                 item.title = honest(sentence(&wait.why));
                 item.ask = honest(&wait.why);
+                item.choices = vec![open("You read what it did, and you answer there.")];
                 if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
-                }
-                item.choices = vec![
-                    open("You read what it did, and you answer there."),
-                    choice(
+                    item.choices.push(choice(
                         "It does not wait for me",
                         "This line goes, until its next turn ends.",
                         Go::NotWaiting(wait.since),
-                    ),
-                ];
+                    ));
+                }
             }
             Status::Failed => {
                 item.kind = Kind::Failed;

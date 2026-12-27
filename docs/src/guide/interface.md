@@ -24,6 +24,8 @@ are on, and the bar at the bottom shows those that work right now.
   its room. It opens by itself, moves no selection, and a key typed as it opens
   answers nothing.
 
+Messages (`3`) takes the whole screen: neither the rail nor the panel is there.
+
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
@@ -63,7 +65,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | --- | --- | --- |
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
 | `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
-| `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
+| `3` | **Messages** | Two tabs, `h` and `l` go from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
@@ -375,15 +377,30 @@ one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents
 
-The second tab of Messages (`3`, then `→`) shows what the agents wrote to one
-another, to read only: nothing there answers or sends. One thread per mission,
-the one that spoke last first, and one at the end for what belongs to no
-mission. Each line has the time, who wrote, to whom, and the first line of the
-text; `↵` opens the whole text.
+The second tab of Messages (`3`, then `l`) tells what the agents wrote to one
+another as a story: one line for each **step** of a mission, the last one at the
+bottom. A step ends when its mission is silent for ten minutes.
 
-- `volee ·` marks a report volee wrote and delivered itself.
-- `not delivered ·` marks a message that is known not to have arrived. When
-  nothing tells whether it did, the open message says so.
+Its title is what the agents wrote themselves, never the words of another AI: the
+summary Claude Code asks for with each message, taken from the last message that
+goes up to who leads; without one, the first sentence of that message.
+
+| Key | Effect |
+| --- | --- |
+| `j` `k`, `g` `G` | Move, first, last |
+| `↵` | Unfold the step into its messages; on a message, open the whole conversation of the two agents |
+| `i` | Write to who wrote the message. In a conversation, `tab` chooses the other one |
+| `f` | Show one mission, one agent, or only what did not arrive |
+| `o` | The card of who wrote the message |
+| `q` | Close the conversation, then the filter, then the screen |
+
+- Each agent has the face and the color of its bird in the [tree](birds.md), and its
+  mission is the color behind it. A terminal that cannot draw them shows a face in
+  characters.
+- A grey line is volee itself, which reports that an agent ended its turn. Several
+  in a row are one line; `↵` unfolds them.
+- `not delivered` marks a message that is known not to have arrived. When nothing
+  tells whether it did, the open message says so.
 
 The texts are read from the daemon only when the tab opens, then again when
 something moves while it is open: the last 200 messages, for as long as

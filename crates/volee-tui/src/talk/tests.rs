@@ -110,95 +110,11 @@ fn nothing_is_read_before_the_tab_opens_and_never_twice_at_once() {
 }
 
 #[test]
-fn a_thread_for_each_mission_the_last_to_speak_first_and_the_rest_at_the_end() {
-    let thread = |name: &str| Row::Thread(name.to_owned());
-    let page = some();
-    assert_eq!(
-        page.rows(NOW),
-        [
-            thread("volee-0-22-0"),
-            Row::Day(page.day(1)),
-            Row::Message(1),
-            Row::Day("today".to_owned()),
-            Row::Message(2),
-            thread("drones"),
-            Row::Day(page.day(0)),
-            Row::Message(0),
-            thread("outside a mission"),
-            Row::Message(3),
-        ]
-    );
-}
-
-#[test]
 fn a_time_is_the_one_of_this_machine_that_day() {
     let mut page = page(vec![message("a", 0, None, "x"), message("b", 0, None, "y")]);
     page.shifts = vec![3600, 7200, 7200];
     let hour = |place: usize| page.time(place)[..2].parse::<i64>().unwrap();
     assert_eq!((hour(0) + 1) % 24, hour(1));
-}
-
-#[test]
-fn the_first_line_that_says_something_is_the_one_shown() {
-    assert_eq!(first_line(&some().said.messages[1]), "Publish: yes");
-    assert_eq!(first_line(&message("a", 0, None, " \n")), "");
-}
-
-#[test]
-fn arrows_walk_the_threads_and_the_choice_survives_a_new_read() {
-    let mut app = messages();
-    key(&mut app, KeyCode::Right);
-    app.reply(Reply::Between(Ok(some())));
-    let at = |app: &App| {
-        let place = app.talk_at().unwrap();
-        app.talk.page.as_ref().unwrap().said.messages[place]
-            .id
-            .clone()
-    };
-    assert_eq!(at(&app), "c", "the newest of the first thread");
-    key(&mut app, KeyCode::Down);
-    assert_eq!(at(&app), "a");
-    let mut newer = some();
-    newer
-        .said
-        .messages
-        .push(message("e", 0, Some("drones"), "More."));
-    app.reply(Reply::Between(Ok(newer)));
-    assert_eq!(at(&app), "a");
-    key(&mut app, KeyCode::Char('G'));
-    assert_eq!(at(&app), "d");
-    key(&mut app, KeyCode::Char('g'));
-    assert_eq!(at(&app), "a", "drones spoke last: its thread is first");
-}
-
-#[test]
-fn enter_opens_the_whole_text_and_nothing_acts_on_an_agent() {
-    let mut app = messages();
-    let selected = app.selected.clone();
-    key(&mut app, KeyCode::Right);
-    app.reply(Reply::Between(Ok(some())));
-    for c in ['y', 'a', 'n', 'm', 'd'] {
-        assert_eq!(key(&mut app, KeyCode::Char(c)), None);
-        assert_eq!(app.act.mode, Mode::None, "{c}");
-        assert!(
-            app.note
-                .as_ref()
-                .is_some_and(|n| n.contains("only read here"))
-        );
-    }
-    key(&mut app, KeyCode::Up);
-    assert_eq!(key(&mut app, KeyCode::Enter), None);
-    let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("lead → volee-0-22-0") && shown.contains("and install"));
-    key(&mut app, KeyCode::Esc);
-    assert_eq!(app.act.mode, Mode::None);
-    assert!(app.talking());
-    // `o` stays what the panel under the list says: the agent's card.
-    key(&mut app, KeyCode::Char('o'));
-    assert!(!matches!(app.act.mode, Mode::Message { .. }));
-    assert!(app.overlay.is_some());
-    key(&mut app, KeyCode::Esc);
-    assert_eq!(app.selected, selected);
 }
 
 #[test]
@@ -215,30 +131,5 @@ fn a_daemon_that_cannot_answer_is_said_in_the_tab() {
     app.reply(Reply::Between(Ok(some())));
     app.reply(Reply::Between(Err("no answer".to_owned())));
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("Tests finished.") && shown.contains("not up to date: no answer"));
-}
-
-#[test]
-fn a_long_thread_keeps_its_name_in_sight() {
-    let mut app = messages();
-    key(&mut app, KeyCode::Right);
-    let many = (0..60).map(|n| message(&n.to_string(), (60 - n) * 1000, Some("long"), "x"));
-    app.reply(Reply::Between(Ok(page(many.collect()))));
-    let shown = screen(&mut app, 80, 24);
-    assert!(
-        shown.contains(" long\n") || shown.contains(" long "),
-        "{shown}"
-    );
-    assert!(shown.contains('▸'));
-}
-
-#[test]
-fn the_tab_at_three_sizes() {
-    let mut app = messages();
-    key(&mut app, KeyCode::Right);
-    app.reply(Reply::Between(Ok(some())));
-    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
-        let shown = screen(&mut app, width, height);
-        insta::assert_snapshot!(format!("between_{width}x{height}"), shown);
-    }
+    assert!(shown.contains("Tests finished") && shown.contains("not up to date: no answer"));
 }

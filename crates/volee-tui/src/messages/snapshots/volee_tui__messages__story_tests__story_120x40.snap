@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/messages/story_tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                             daemon ok
+  For you  3 wait for you · 2 to read   ▌ Between agents  11 messages · 1 not delivered
+
+  All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1   shop-design 1                                  f filter
+
+   05:30    •>     Sixth pass: 4 blocking, 3 important                                                    2 messages ▸
+            RD     review-daemon  Four of them block, among which two live agents in one folder…
+                   with volee-0-25-0 and actions-daemon   mission volee-0-25-0
+
+   06:20    O>     A lead left by /exit comes back                                                        2 messages ▸
+            AD     actions-daemon  The person leaves its lead by /exit, and ten seconds later volee starts it again…
+                   with volee-0-25-0
+
+   06:46    O>     The nests are ready to be seen                                                          1 message ▸
+            BN     birds-nests  What an agent launched, its commits and its egg are all in its nest…
+                   with lead   mission birds-nests
+
+   07:06    •>     One blocking, three important, seven minor                                             3 messages ▸
+            RD     review-daemon  The screen saver holds, and the thirteen points of before are fixed…
+                   with volee-0-25-0 and actions-daemon   mission volee-0-25-0
+
+   07:12    ->     Where is the design?                                                 ✗ 1 not delivered  1 message ▸
+            L      lead  The document has waited to be read for nine days. Tell me whether it still holds.
+                   with shop-design   mission shop-design
+
+ ▌ 07:47    O>     Fixed and delivered, 42 trials out of 42                                               2 messages ▸
+ ▌          AD     actions-daemon  "Delivered" now asks that git was read on the branch of the mission…
+ ▌                 with volee-0-25-0 and review-daemon   mission volee-0-25-0
+
+
+
+
+
+
+
+
+
+
+
+  MESSAGES                                 ↵ unfold   i write to actions-daemon   h for you   ␣ menu   ? help   q tree
