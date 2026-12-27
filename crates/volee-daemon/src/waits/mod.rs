@@ -379,7 +379,11 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
             && !closed
             && let Some(why) = volee_proto::mission::doubt_of(agent)
         {
-            let last = (scene.digest)(session).last.as_ref().map(|last| last.at);
+            // Its last turn, and not its last hook: Claude Code says later that its
+            // terminal waits, and what the person set aside would come back.
+            let digest = (scene.digest)(session);
+            let turn = digest.ended.as_ref().map(|ended| ended.at);
+            let last = turn.or(digest.prompted).or(digest.pane_at);
             let since = last.or(agent.since).unwrap_or_default();
             if scene.kept.aside.get(session) != Some(&since) {
                 agent.waits_for_person = Some(WaitsForPerson {

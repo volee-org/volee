@@ -806,6 +806,17 @@ fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside(
         kept.aside.insert("s".to_owned(), wait.since);
         assert_eq!(shown(away(place), &kept), None);
     }
+    // Claude Code says a minute later that its terminal waits: that is no turn.
+    let mut later = Session::default();
+    later.prompt(PERSON).says("The export is done.");
+    let mut kept = Kept::default();
+    let wait = later.marked(away(Place::Lead), &kept).0.unwrap();
+    kept.aside.insert("s".to_owned(), wait.since);
+    let idle = json!({ "notification_type": "idle_prompt" });
+    later.hook("Notification", &idle);
+    assert_eq!(later.marked(away(Place::Lead), &kept).0, None);
+    later.prompt(PERSON).says("Published.");
+    assert!(later.marked(away(Place::Lead), &kept).0.is_some());
     let kept = Kept::default();
     assert_eq!(
         shown(away(Place::Own), &kept),
