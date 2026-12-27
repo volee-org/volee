@@ -694,7 +694,8 @@ which runs `volee mission close` only when you ask it to.
 ### The missions that are over
 
 A mission with no coordinator is over when nothing asked waits or is in progress, you read
-what came last of it, its sessions ended and all they committed is merged. What was proposed
+what came last of it, its sessions ended, and they left nothing: no file that is not committed, no commit that is
+not merged. When no session is left to say what became of its branch, it is not over. What was proposed
 and never chosen does not hold it. It then leaves the Tree of its lead and
 [the birds](birds.md), and stays under **Missions** and in **All**, where it says `to close`. A
 mission nobody gave a result for stays where it is.

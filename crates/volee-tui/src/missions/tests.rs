@@ -994,6 +994,43 @@ fn a_mission_that_still_has_something_is_not_over() {
         });
         assert_eq!(app.over(), ["search-cart"]);
     }
+    // Cut in the middle of a turn: files not committed, commits not merged.
+    let left = |dirty: bool, ahead: u32, merged: bool| {
+        let mut app = ended("lead");
+        read_all(&mut app);
+        end_two(&mut app, |machine| {
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.changes = Some(volee_proto::ui::Changes {
+                ahead,
+                dirty,
+                merged,
+                ..volee_proto::ui::Changes::default()
+            });
+        });
+        app.over().contains(&"login-times".to_owned())
+    };
+    assert!(!left(true, 0, false), "not committed");
+    assert!(!left(true, 1, true), "merged, then changed");
+    assert!(!left(false, 2, false), "not merged");
+    assert!(left(false, 2, true), "merged");
+    // No agent is left to say what its branch became.
+    let alone = |shown: bool| {
+        let mut app = ended("lead");
+        read_all(&mut app);
+        end_two(&mut app, |machine| {
+            machine.agents.retain(|a| a.session_id != "login-times");
+            let mut cards = machine.missions.iter_mut();
+            let card = cards.find(|c| c.name == "login-times").unwrap();
+            card.trees = vec![volee_proto::work::TreeCard {
+                shown,
+                ..volee_proto::work::TreeCard::default()
+            }];
+        });
+        app.over().contains(&"login-times".to_owned())
+    };
+    assert!(!alone(true), "a branch that was used");
+    assert!(alone(false), "nothing was ever on it");
 }
 
 #[test]

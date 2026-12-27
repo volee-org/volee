@@ -305,8 +305,20 @@ impl App {
         {
             return false;
         }
-        let mut team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
-        team.all(|agent| !agent.alive && self.own_status(agent) == Status::Gone)
+        let team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        let team: Vec<&UiAgent> = team.collect();
+        // Nobody is left to say what became of what its branch holds.
+        if team.is_empty() && card.trees.iter().any(|tree| tree.shown) {
+            return false;
+        }
+        // An agent cut in the middle of a turn did not finish, and may have left
+        // work all the same.
+        let holds = |c: volee_proto::ui::Changes| c.dirty || c.ahead > 0 && !c.merged;
+        team.iter().all(|agent| {
+            !agent.alive
+                && self.own_status(agent) == Status::Gone
+                && !agent.changes.is_some_and(holds)
+        })
     }
 
     /// The missions that are over, by name.
