@@ -838,6 +838,61 @@ fn a_held_request_is_answered_in_words_from_the_list() {
     }
 }
 
+/// As in Messages, a reason leaves only once the request was whole on screen:
+/// it is above the field, or it opens and the words wait.
+#[test]
+fn a_reason_written_from_the_list_waits_until_its_request_is_read() {
+    let listed = |command: &str| {
+        let mut card = permission("p1", "api-orders");
+        card.tool_input = json!({ "command": command });
+        let mut app = viewing(vec![card, question("q1", "web-checkout")]);
+        press(&mut app, F2);
+        screen(&mut app, 80, 24);
+        app.now += GUARD_MS;
+        assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+        app
+    };
+    let denied = |message: Option<&str>| {
+        let message = message.map(str::to_owned);
+        Some(Effect::Call(Call::Decide(
+            "p1".to_owned(),
+            Decision::Deny { message },
+        )))
+    };
+    // `↵` at once is no answer.
+    let mut app = listed("rm build/cache");
+    app.now += 50;
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("rm build/cache") && shown.contains("deny with a reason"));
+    app.now += GUARD_MS;
+    assert_eq!(press(&mut app, KeyCode::Enter), denied(None));
+
+    let long: Vec<String> = (1..=60).map(|n| format!("rm part-{n}")).collect();
+    let mut app = listed(&long.join("\n"));
+    screen(&mut app, 80, 24);
+    for c in "not all".chars() {
+        app.now += 100;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None);
+        screen(&mut app, 80, 24);
+    }
+    app.now += GUARD_MS;
+    assert_eq!(press(&mut app, KeyCode::Enter), None);
+    assert!(matches!(&app.act.mode, Mode::Request(id) if id == "p1"));
+    let shown = screen(&mut app, 80, 24);
+    assert!(shown.contains("rm part-1 "), "{shown}");
+    assert!(shown.contains("Read it to its end first"), "{shown}");
+    app.now += GUARD_MS;
+    for _ in 0..60 {
+        app.now += 600;
+        assert_eq!(press(&mut app, KeyCode::Down), None);
+        screen(&mut app, 80, 24);
+    }
+    assert_eq!(press(&mut app, KeyCode::Char('r')), None);
+    assert!(screen(&mut app, 80, 24).contains("not all"));
+    assert_eq!(press(&mut app, KeyCode::Enter), denied(Some("not all")));
+}
+
 /// When no field opens, the sentence neither opens the request with its `o` nor
 /// answers it with its `a`, its `t` or its `x`, however slowly it is typed.
 #[test]

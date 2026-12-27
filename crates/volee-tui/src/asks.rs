@@ -71,6 +71,18 @@ pub(crate) struct Asks {
     said: Option<String>,
     /// When the list last changed under the person's fingers.
     changed: Option<i64>,
+    /// The reason written from the list, for a request nobody opened yet.
+    words: Option<Words>,
+}
+
+/// A reason written before its request was read.
+#[derive(Clone, Debug)]
+struct Words {
+    id: String,
+    /// What was typed, while the request itself is on screen.
+    text: String,
+    /// The whole request was on screen, above the field.
+    seen: bool,
 }
 
 impl Asks {
@@ -530,7 +542,16 @@ impl App {
     fn words_from_the_list(&mut self, id: &str) -> Option<Effect> {
         self.open_ask(id);
         match self.words_for_it() {
-            Ok(effect) => effect,
+            Ok(effect) => {
+                if let Some(asks) = &mut self.asks {
+                    asks.words = Some(Words {
+                        id: id.to_owned(),
+                        text: String::new(),
+                        seen: false,
+                    });
+                }
+                effect
+            }
             Err(why) => {
                 if !why.is_empty() {
                     self.close();
@@ -542,6 +563,66 @@ impl App {
                 None
             }
         }
+    }
+
+    fn words_of(&mut self, id: &str) -> Option<&mut Words> {
+        let words = self.asks.as_mut()?.words.as_mut()?;
+        (words.id == id).then_some(words)
+    }
+
+    /// Whether the reason being written is for a request that was not opened:
+    /// it is then drawn above the field.
+    pub(crate) fn written_unread(&self, id: &str) -> bool {
+        let words = self.asks.as_ref().and_then(|asks| asks.words.as_ref());
+        words.is_some_and(|words| words.id == id)
+    }
+
+    /// Notes that the request `id` was whole on screen above its field.
+    pub(crate) fn read_above(&mut self, id: &str) {
+        if let Some(words) = self.words_of(id) {
+            words.seen = true;
+        }
+    }
+
+    /// Whether `text`, a reason for the request `id`, has to wait: as in
+    /// Messages, nobody answers what was not whole on screen for a moment. The
+    /// request opens, and `r` there gives the text back.
+    pub(crate) fn read_first(&mut self, id: &str, text: &str) -> bool {
+        let armed = self.armed(id);
+        let Some(seen) = self.words_of(id).map(|words| words.seen) else {
+            return false;
+        };
+        if !armed {
+            self.dropped("key");
+        } else if !seen {
+            self.keep_words(id, text);
+            self.act.mode = Mode::Request(id.to_owned());
+            self.arm();
+            self.say("Read it to its end first: j goes down, r has your words.".to_owned());
+            self.hold_the_sentence();
+        }
+        !armed || !seen
+    }
+
+    /// Keeps a reason written before its request was read, which shows now.
+    pub(crate) fn keep_words(&mut self, id: &str, text: &str) {
+        let Some(words) = self.words_of(id) else {
+            return;
+        };
+        text.clone_into(&mut words.text);
+        if !words.seen {
+            self.act.whole = None;
+            self.act.armed = None;
+        }
+    }
+
+    /// The reason kept for the request `id`, now that it was read.
+    pub(crate) fn take_words(&mut self, id: &str) -> String {
+        if !self.written_unread(id) {
+            return String::new();
+        }
+        let words = self.asks.as_mut().and_then(|asks| asks.words.take());
+        words.map(|words| words.text).unwrap_or_default()
     }
 
     /// The wheel moves the window's list or text, and nothing under it.

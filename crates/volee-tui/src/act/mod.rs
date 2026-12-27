@@ -747,8 +747,8 @@ impl App {
             'r' => {
                 self.close();
                 self.act.mode = Mode::Reason {
+                    text: self.take_words(&card.id),
                     id: card.id,
-                    text: String::new(),
                 };
                 None
             }
@@ -990,7 +990,11 @@ impl App {
 
     fn back_from_text(&mut self) {
         match self.act.mode.clone() {
-            Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
+            Mode::Reason { id, text } => {
+                self.keep_words(&id, &text);
+                self.act.mode = Mode::Request(id);
+                self.arm();
+            }
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
             Mode::Write { back, .. } => self.act.mode = *back,
             Mode::CloseMission { .. } => self.close(),
@@ -1029,6 +1033,9 @@ impl App {
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
+                if self.read_first(&id, &text) {
+                    return None;
+                }
                 let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
                 if let Some(text) = &message {
                     self.sent("decision", &id, text);

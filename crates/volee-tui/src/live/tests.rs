@@ -332,6 +332,50 @@ fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
 }
 
 #[test]
+fn a_letter_held_down_after_a_refused_enter_moves_and_the_others_still_wait() {
+    let refused = || {
+        let mut app = app();
+        app.lost();
+        pause(&mut app);
+        assert_eq!(press(&mut app, KeyCode::Enter, KeyModifiers::NONE), None);
+        app
+    };
+    let held = |app: &mut App, code: KeyCode, times: u32| {
+        for _ in 0..times {
+            app.now += 40;
+            assert_eq!(press(app, code, KeyModifiers::NONE), None);
+        }
+    };
+    // Not twice, which a word may have; then it moves as long as it is held.
+    let mut app = refused();
+    let on = app.selected.clone();
+    held(&mut app, KeyCode::Char('j'), 2);
+    assert_eq!(app.selected, on);
+    held(&mut app, KeyCode::Char('j'), 1);
+    let next = app.selected.clone();
+    assert_ne!(next, on);
+    held(&mut app, KeyCode::Char('j'), 1);
+    assert_ne!(app.selected, next);
+    // What else is typed is still a sentence.
+    nothing_acts(&mut app, "no, quit jj any 2", "after a held key");
+
+    // An arrow is in no sentence: it waits half a second, however it is held.
+    let mut app = refused();
+    held(&mut app, KeyCode::Down, 12);
+    assert_eq!(app.selected, on);
+    held(&mut app, KeyCode::Down, 1);
+    assert_ne!(app.selected, on);
+
+    // Any other letter held down waits: `y` would answer, `q` would quit.
+    for c in ['y', 'q', 'n', 'h'] {
+        let mut app = refused();
+        held(&mut app, KeyCode::Char(c), 40);
+        assert_eq!(app.selected, on, "{c}");
+        assert!(app.asks.is_none(), "{c}");
+    }
+}
+
+#[test]
 fn a_conversation_that_fails_to_open_later_holds_what_was_for_its_agent() {
     let gone = || Said::Update(Update::Gone("claude ended".to_owned()));
     for (end, closes) in [(instead(), true), (gone(), false)] {

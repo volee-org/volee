@@ -651,7 +651,8 @@ you are where you were, in the same mode.
   [wait in its words](#an-agent-that-waits-in-its-words): on their line, `↵` opens that
   agent to read it, `i` to write to it, and `x` sets aside what volee only guessed.
 - On a request volee holds, `i` opens the field for your own words: the reason of a
-  refusal, or your answer.
+  refusal, or your answer. A reason leaves only once the whole request was on screen.
+  When it is too long to be above the field, `↵` opens it, and `r` there has your words.
 - An agent keeps its conversation open through a `/clear`. When it goes on in another
   terminal instead, volee says so: close this one, and `↵` opens the agent there.
 - A key you set with `view.requests` is volee's while the badge shows. The rest

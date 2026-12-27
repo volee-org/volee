@@ -111,6 +111,8 @@ struct Run {
     letters: u32,
     /// The same without the moves (`j`, `k`) before the first other one.
     words: u32,
+    /// How many times in a row the last one came: no word has it three times.
+    same: u32,
 }
 
 /// The keys held since something changed by itself.
@@ -391,6 +393,12 @@ impl App {
         }
         let sentence = same && self.guard.held == Held::Text;
         self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
+        // Held down, `j` and `k` are no part of a sentence: they move, and all
+        // the others still wait.
+        let walks = matches!(key.code, KeyCode::Char('j' | 'k')) && self.guard.run.same > 2;
+        if sentence && walks && !level && !self.writes() {
+            return false;
+        }
         self.dropped("key")
     }
 
@@ -411,6 +419,10 @@ impl App {
         let run = &mut self.guard.run;
         run.letters += u32::from(!held);
         run.words += u32::from(run.words > 0 || !moves(key));
+        let again = last.is_some_and(|(before, at)| {
+            (before.code, before.modifiers) == (key.code, key.modifiers) && self.now - at < BURST_MS
+        });
+        run.same = if again { run.same + 1 } else { 1 };
     }
 
     /// Whether the last key is the first letter after a pause, or the same one

@@ -70,7 +70,8 @@ Half a dozen places had a delay of their own, and others had none.
   click, wherever it is asked from, and when volee learns only later that there is no
   way in. What is typed next was for that agent, and does nothing until a pause. Then
   the keys of what is there instead (a preparation, a request) work. One that opens,
-  even late, holds nothing more than NORMAL does.
+  even late, holds nothing more than NORMAL does. A `j` or a `k` held down is no
+  sentence: it moves from its third repeat, and the other letters still wait.
 - The first screen of the setup takes `Enter` at once: it writes nothing.
 - A chord with the command key is dropped. Terminals that tell the keys apart
   send it, and it would otherwise act as its plain letter.
