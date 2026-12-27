@@ -273,6 +273,8 @@ pub enum Overlay {
     Themes(crate::picker::Picker),
     /// The sound window.
     Sound(crate::chime::Window),
+    /// After how long the birds come by themselves.
+    Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
     Link(Box<crate::link::LinkForm>),
     /// The menu `␣` opens, at the end of the keys pressed so far.
@@ -350,6 +352,8 @@ pub enum Effect {
     KeepLook(crate::theme::settings::Settings),
     /// Remember how the birds are drawn.
     KeepBirds(crate::aviary::Taste),
+    /// Remember after how long they come by themselves.
+    KeepWait(crate::idle::After),
     /// Write the sound chosen.
     KeepSound(volee_config::Sound),
     /// Play a sound once, to hear it.
@@ -489,6 +493,8 @@ pub struct App {
     pub look: crate::theme::Look,
     /// The birds' screen.
     pub(crate) aviary: crate::aviary::Aviary,
+    /// When it comes by itself.
+    pub(crate) saver: crate::saver::Saver,
     /// The sound settings the sound window works on.
     pub sound: crate::chime::Setup,
 }
@@ -1445,7 +1451,7 @@ impl App {
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
-            Act::Birds => return self.open_birds(),
+            Act::Birds => self.choose_wait(),
             Act::Demo => {
                 return Some(Effect::Demo);
             }
@@ -1836,6 +1842,9 @@ impl App {
         }
         if let Some(Overlay::Sound(window)) = self.overlay.clone() {
             return self.sound_key(window, key.code);
+        }
+        if let Some(Overlay::Wait(window)) = self.overlay {
+            return self.wait_key(window, key.code);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);

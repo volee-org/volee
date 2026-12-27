@@ -227,7 +227,7 @@ const INTERFACE: &[Entry] = &[
     go(
         'b',
         "birds",
-        "every agent a bird in a tree (also b)",
+        "after how long they come (b: now)",
         Act::Birds,
     ),
     go('d', "demo", "the interface on invented agents", Act::Demo),

@@ -209,7 +209,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [the birds](birds.md), demo |
+| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |

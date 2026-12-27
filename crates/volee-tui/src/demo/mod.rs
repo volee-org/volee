@@ -208,6 +208,7 @@ impl App {
                 | Effect::KeepLook(_)
                 | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)
+                | Effect::KeepWait(_)
                 | Effect::PlaySound { .. }
                 | Effect::Setup(_)
                 | Effect::UpdateConnection

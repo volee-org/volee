@@ -1107,6 +1107,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Wait(_))) => ("BIRDS".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
@@ -1158,7 +1159,11 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("esc close   ⌫ back".to_owned());
     } else if matches!(
         app.overlay,
-        Some(crate::app::Overlay::Themes(_) | crate::app::Overlay::Sound(_))
+        Some(
+            crate::app::Overlay::Themes(_)
+                | crate::app::Overlay::Sound(_)
+                | crate::app::Overlay::Wait(_)
+        )
     ) {
         keys.push("↵ keep   esc back".to_owned());
     } else if app.overlay.is_some() {

@@ -14,8 +14,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-    Event,
+    self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture, Event,
 };
 use ratatui::crossterm::execute;
 use ratatui::layout::Rect;
@@ -37,12 +37,15 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
 use crate::close::programs;
+use crate::idle::After;
 use crate::launch::{self, Repo, Setup};
+use crate::saver::{self, Saver, Waits};
 use crate::select::{self, Act, Select};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
 use crate::theme::{self, Look};
 use crate::{act, draw, end, live, see};
+use volee_config::BirdsAfter;
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
 /// lag by this much. Nothing is written when none of them moved, and each
@@ -70,6 +73,8 @@ pub struct Options {
     pub settings: PathBuf,
     /// The `theme` of `config.lua`.
     pub theme: Option<String>,
+    /// The `birds_after` of `config.lua`, which wins over what `tui.json` keeps.
+    pub birds_after: Option<BirdsAfter>,
     /// `sound.json`, where the sound chosen is kept.
     pub sound_file: PathBuf,
     /// `view.json`, where what is folded is kept.
@@ -140,11 +145,23 @@ struct Here {
 
 /// The terminal, with the mouse and pastes reported.
 fn capture() -> bool {
-    execute!(io::stdout(), EnableMouseCapture, EnableBracketedPaste).is_ok()
+    // The birds are drawn seldom while the terminal is not looked at.
+    execute!(
+        io::stdout(),
+        EnableMouseCapture,
+        EnableBracketedPaste,
+        EnableFocusChange
+    )
+    .is_ok()
 }
 
 fn release() {
-    let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
+    let _ = execute!(
+        io::stdout(),
+        DisableFocusChange,
+        DisableMouseCapture,
+        DisableBracketedPaste
+    );
 }
 
 pub(crate) fn now() -> i64 {
@@ -166,6 +183,7 @@ pub fn demo(
     settings: PathBuf,
     theme: Option<String>,
     mouse: volee_config::MouseSettings,
+    birds_after: Option<BirdsAfter>,
 ) -> Result<(), RunError> {
     let nothing = Options {
         socket: PathBuf::new(),
@@ -173,6 +191,7 @@ pub fn demo(
         launching: Setup::default(),
         settings,
         theme,
+        birds_after,
         sound_file: PathBuf::new(),
         view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
@@ -220,6 +239,17 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     };
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
+    app.saver = Saver::new(
+        Waits {
+            config: options.birds_after.map(|after| match after {
+                BirdsAfter::Never => After::Never,
+                BirdsAfter::Minutes(minutes) => After::Minutes(minutes),
+            }),
+            chosen: theme::settings::load_birds_after(&options.settings),
+            trial: env.get(saver::TRIAL).and_then(|wait| wait.parse().ok()),
+        },
+        now(),
+    );
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.kept = crate::kept::load(&options.view_file);
@@ -324,6 +354,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             // What is typed goes to the demo while it is open.
             if let Some(demo) = demo.as_deref_mut() {
                 demo.now = app_now;
+            }
+            if let Message::Input(event) = &message {
+                if demo.is_some() {
+                    app.saver.elsewhere(app_now);
+                }
+                if front(&mut demo, &mut app).touched(event) {
+                    let _ = go_on.send(());
+                    continue;
+                }
             }
             if matches!(message, Message::Input(Event::Resize(..))) {
                 on_screen = None;
@@ -535,6 +574,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         ));
                     }
                 }
+                Some(Effect::KeepWait(after)) => {
+                    app.note = Some(
+                        match theme::settings::save_birds_after(&options.settings, after) {
+                            Ok(()) => "kept: when the birds come by themselves".to_owned(),
+                            Err(error) => {
+                                format!("not kept: {}: {error}", options.settings.display())
+                            }
+                        },
+                    );
+                }
                 Some(Effect::KeepSound(chosen)) => {
                     if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
                         app.note = Some(format!(
@@ -644,6 +693,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
+        if let Some(Effect::Call(asked)) = shown.idles() {
+            call(&asked, &options.socket, &sender);
+        }
         shown.sample();
         let size = match terminal.size() {
             Ok(size) => size,
@@ -704,11 +756,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             on_screen = Some(next);
             cursor = at;
         }
+        shown.saver.drawn(now());
         let wait = if shown.reviewing() {
             Duration::from_secs(2)
         } else {
             shown.pace_ms().map_or(TICK, Duration::from_millis)
         };
+        let wait = shown
+            .idle_ms()
+            .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         // A frame clock only while something on screen moves.
         let wait = shown
             .frame()
@@ -835,6 +891,7 @@ fn over(app: &App) -> Box<App> {
     demo.look = app.look.clone();
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
+    demo.saver = Saver::new(app.saver.waits, now());
     Box::new(demo)
 }
 

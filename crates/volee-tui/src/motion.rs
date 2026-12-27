@@ -136,7 +136,9 @@ impl App {
         // Aligned on the steps, so that none is skipped or drawn twice.
         let next = self.now * fps / 1_000 + 1;
         let at = (next * 1_000 + fps - 1) / fps;
-        u64::try_from(at - self.now).ok().map(|ms| ms.max(1))
+        u64::try_from(at - self.now)
+            .ok()
+            .map(|ms| self.saver.slowed(ms.max(1)))
     }
 
     /// The spinner of an agent at work, or `still` when nothing moves.

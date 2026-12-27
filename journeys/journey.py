@@ -913,7 +913,7 @@ class Journey:
         environment it is typed in. Both names a person could type reach it."""
         kept = ["HOME", "CLAUDE_CONFIG_DIR", "VOLEE_CONFIG_DIR", "VOLEE_STATE_DIR",
                 "VOLEE_SOCKET", "VOLEE_COMMAND", "VOLEE_AGENT_REGISTRY", "VOLEE_SETUP_MODEL",
-                "VOLEE_LOG", "XDG_RUNTIME_DIR"]
+                "VOLEE_LOG", "XDG_RUNTIME_DIR", "VOLEE_BIRDS_AFTER_MS"]
         lines = ["#!/bin/sh"]
         lines += ["export {}={}".format(key, shlex.quote(self.env[key])) for key in kept
                   if key in self.env]
@@ -944,6 +944,8 @@ class Journey:
                     # The repository lists of this machine are not the journey's.
                     VOLEE_AGENT_REGISTRY="",
                     VOLEE_SETUP_MODEL="haiku",
+                    # The birds do not come by themselves while a journey waits for an agent.
+                    VOLEE_BIRDS_AFTER_MS="0",
                     # VOLEE_JOURNEY_LOG=volee_live=debug asks the interface for its log, which
                     # a failed run prints with its screens.
                     **({"VOLEE_LOG": os.environ["VOLEE_JOURNEY_LOG"]}

@@ -126,7 +126,7 @@ impl App {
     }
 
     /// Closes it and forgets what it drew: nothing is left to run.
-    fn close_birds(&mut self) {
+    pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
         self.aviary.stage = None;
         self.aviary.film = None;
@@ -277,6 +277,9 @@ impl App {
     fn birds_said(&self, wide: bool) -> String {
         if let Connection::Offline(_) = self.connection {
             return "daemon unreachable: this is the last picture".to_owned();
+        }
+        if self.saver.shown() {
+            return "nobody here for a while   any key brings volee back".to_owned();
         }
         if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
             return words;

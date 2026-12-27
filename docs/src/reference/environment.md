@@ -21,6 +21,7 @@ To run a second, separate daemon, set both directories and give it another
 | --- | --- |
 | `VOLEE_LOG` | The daemon's log filter, such as `debug`. The default is `info`. |
 | `VOLEE_COMMAND` | The name volee writes in the commands it suggests or types. A second installation behind a wrapper of another name sets it to that name; the default is `volee`. |
+| `VOLEE_BIRDS_AFTER_MS` | For trials: how long the [birds](../guide/birds.md#by-themselves) wait before they come, in milliseconds; `0` for never. A choice of "never" stays never. |
 | `VOLEE_AGENT_REGISTRY` | The path of an [external agent registry](#external-agent-registry). Unset or empty: none is read. |
 
 volee sets `VOLEE_REVIEW=1` in the Claude Code sessions of its own reviews and

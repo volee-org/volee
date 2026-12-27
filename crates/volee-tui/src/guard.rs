@@ -197,7 +197,7 @@ impl App {
     }
 
     /// Whether the keys write text now.
-    fn writes(&self) -> bool {
+    pub(crate) fn writes(&self) -> bool {
         match self.surface() {
             Surface::Popup | Surface::Filter(_) => true,
             Surface::Live(_, typing) => typing,

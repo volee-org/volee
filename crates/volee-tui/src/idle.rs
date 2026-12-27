@@ -122,12 +122,15 @@ pub enum Fate {
 }
 
 /// Since when nobody touched volee, and whether the birds came for that.
+#[allow(clippy::struct_excessive_bools)] // Four facts, each true or not by itself.
 #[derive(Clone, Debug)]
 pub struct Idle {
     last: i64,
     shown: bool,
     /// The last thing dropped: what follows without a pause goes with it.
     burst: Option<i64>,
+    /// It was not followed by a drawing yet.
+    undrawn: bool,
     /// The button that brought the screen back is still down.
     pressed: bool,
     /// The terminal said that it lost the focus.
@@ -141,6 +144,7 @@ impl Idle {
             last: now,
             shown: false,
             burst: None,
+            undrawn: false,
             pressed: false,
             away: false,
         }
@@ -186,6 +190,16 @@ impl Idle {
         after.filter(|_| !self.shown).map(|after| self.last + after)
     }
 
+    /// The screen was drawn. What was typed meanwhile waited for it: a burst
+    /// is counted from there, once for each gesture.
+    pub fn drawn(&mut self, now: i64) {
+        if let Some(burst) = &mut self.burst
+            && std::mem::take(&mut self.undrawn)
+        {
+            *burst = now;
+        }
+    }
+
     /// The person did something. `waits` is whether a question or a permission
     /// waits for them.
     pub fn gesture(&mut self, now: i64, gesture: Gesture, waits: bool) -> Fate {
@@ -201,6 +215,7 @@ impl Idle {
             }
             self.pressed = gesture == Gesture::Press;
             self.burst = Some(now);
+            self.undrawn = true;
             return Fate::Returns;
         }
         // The rest of the click that brought the screen back, however long.
@@ -220,6 +235,7 @@ impl Idle {
             .is_some_and(|last| (0..BURST_MS).contains(&(now - last)))
         {
             self.burst = Some(now);
+            self.undrawn = true;
             self.pressed = gesture == Gesture::Press;
             return Fate::Dropped;
         }

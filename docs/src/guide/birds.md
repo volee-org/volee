@@ -2,8 +2,8 @@
 
 `b` opens another way to look at your agents: a tree at night, where each one is
 a small bird. It is there for the pleasure of it, and it says nothing the other
-views do not. volee never opens it by itself, and nothing of it runs once it is
-closed.
+views do not. It also comes [by itself](#by-themselves) when nobody has touched volee for a
+while. Nothing of it runs once it is closed.
 
 <figure class="tour">
   <img src="../images/tour/birds.gif" alt="volee demo: the birds, then the film of a night, from a mission at work to the dawn">
@@ -18,7 +18,7 @@ envelope is a message that was sent.
 | Bird | Agent |
 | --- | --- |
 | The biggest, with a crest, at the top | A lead |
-| Where a branch is born, with a scarf in the color of its mission | A coordinator |
+| Where a branch is born, with a scarf in the color of its mission | A coordinator, or the one agent of a mission |
 | Lower, on a small branch of its own with its nest | A worker |
 | On a plain branch at the bottom, with nobody above | A session on its own |
 | A chick beside a bird | Something it launched, still running or just ended |
@@ -84,8 +84,24 @@ chose. It never expires, and the badge says all along that somebody waits.
 | `?` | These keys, and what a bird says |
 | `b`, `q`, `esc` | Back to the views |
 
-It is in the menu too: `space u b`. The feathers and the pixels are remembered
+The feathers and the pixels are remembered
 in [`tui.json`](configuration.md#tuijson).
+
+## By themselves
+
+After five minutes without a key or the mouse, the birds come, as a screen saver does.
+What you do then only brings back the screen that was there, as it was: a key, a click,
+the wheel or a paste does nothing else, and neither does the rest of what you type in one go. A
+mouse that is only pushed aside brings nothing back.
+
+They never come over a window, a text you are writing, a question, or the view of an agent. A
+request that arrives while they are there does not close them: its bird calls you, the badge counts
+it, and `f2` opens it over them; they go with it. A window that opens by itself is shown.
+
+`space u b` says after how long: 1, 5, 10 or 30 minutes, or never. The choice is kept in
+[`tui.json`](configuration.md#tuijson); `birds_after` in
+[`config.lua`](configuration.md#animations-and-theme) wins over it. While the terminal does not have
+the focus, they are drawn once every two seconds at most.
 
 ## The film
 
