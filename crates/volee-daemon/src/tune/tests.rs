@@ -1,0 +1,224 @@
+use volee_proto::ui::{DecisionCard, Drone, Ended, MissionCard};
+
+use super::*;
+
+/// A lead, a coordinator under it, and a worker under that one, at rest.
+fn scene() -> Snapshot {
+    let agent = |id: &str, place, parent: Option<&str>| UiAgent {
+        session_id: id.to_owned(),
+        name: Some(id.to_owned()),
+        place,
+        parent: parent.map(str::to_owned),
+        state: Some(AgentState::Idle),
+        background: true,
+        alive: true,
+        ..UiAgent::default()
+    };
+    Snapshot {
+        agents: vec![
+            agent("lead", Place::Lead, None),
+            agent("coord", Place::Mission, Some("lead")),
+            agent("worker", Place::Worker, Some("coord")),
+            agent("alone", Place::Own, None),
+        ],
+        ..Snapshot::default()
+    }
+}
+
+fn worker(snapshot: &mut Snapshot) -> &mut UiAgent {
+    snapshot
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "worker")
+        .unwrap()
+}
+
+fn model() -> Wanted {
+    Wanted {
+        model: Some("sonnet".to_owned()),
+        ..Wanted::default()
+    }
+}
+
+fn agreed(seen: &[String]) -> Agreed<'_> {
+    Agreed {
+        session: "worker",
+        seen,
+        asks_again: false,
+        missing_ms: 0,
+        claimed: false,
+    }
+}
+
+fn runs(id: &str, source: DroneSource) -> Drone {
+    Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        task: Some("npm run dev".to_owned()),
+        source,
+        started_at: 1,
+        ended_at: None,
+        end: volee_proto::ui::DroneEnd::default(),
+        last: None,
+        command: None,
+    }
+}
+
+#[test]
+fn only_the_person_and_the_lead_above_change_an_agent() {
+    let snapshot = scene();
+    let may = |who: &str, of: &str| {
+        may_change(&snapshot, &Caller::Agent(who.to_owned()), of, &model()).is_ok()
+    };
+    assert!(may_change(&snapshot, &Caller::Person, "worker", &model()).is_ok());
+    assert!(may("lead", "worker") && may("lead", "coord"));
+    assert!(!may("lead", "lead") && !may("worker", "worker"));
+    assert!(!may("coord", "worker"), "a coordinator is not a lead");
+    assert!(!may("lead", "alone"), "not under it");
+    assert!(!may("nobody", "worker"));
+}
+
+#[test]
+fn a_lead_widens_no_right() {
+    let snapshot = scene();
+    let lead = Caller::Agent("lead".to_owned());
+    for wanted in [
+        Wanted {
+            permission_mode: Some("auto".to_owned()),
+            ..model()
+        },
+        Wanted {
+            lead_answers: Some(volee_proto::tune::Answers::Yes),
+            ..Wanted::default()
+        },
+    ] {
+        assert!(may_change(&snapshot, &lead, "worker", &wanted).is_err());
+        assert!(may_change(&snapshot, &Caller::Person, "worker", &wanted).is_ok());
+    }
+}
+
+#[test]
+fn only_what_claude_code_takes_is_asked() {
+    let model = |name: &str| Wanted {
+        model: Some(name.to_owned()),
+        ..Wanted::default()
+    };
+    assert!(valid(&model("opus"), &[]).is_ok());
+    assert!(valid(&model("opus[1m]"), &[]).is_ok());
+    assert!(valid(&model("claude-opus-9"), &[]).is_err());
+    assert!(valid(&model("claude-opus-9"), &["claude-opus-9".to_owned()]).is_ok());
+    assert!(valid(&Wanted::default(), &[]).is_err());
+    let mode = Wanted {
+        permission_mode: Some("bypassPermissions".to_owned()),
+        ..Wanted::default()
+    };
+    assert!(valid(&mode, &[]).is_err());
+}
+
+#[test]
+fn what_cannot_be_changed_says_why() {
+    let mut snapshot = scene();
+    let record = LaunchRecord::default();
+    let why =
+        |snapshot: &Snapshot, record, field| fixed(snapshot, &snapshot.agents[2], record, field);
+    assert_eq!(why(&snapshot, Some(&record), Field::Model), None);
+    assert!(
+        why(&snapshot, None, Field::Model)
+            .unwrap()
+            .contains("did not launch")
+    );
+    assert_eq!(why(&snapshot, None, Field::LeadAnswers), None);
+    worker(&mut snapshot).background = false;
+    let terminal = why(&snapshot, Some(&record), Field::Effort).unwrap();
+    assert!(terminal.contains("terminal"), "{terminal}");
+    let lead = fixed(&snapshot, &snapshot.agents[0], None, Field::LeadAnswers);
+    assert!(lead.unwrap().contains("it is a lead"));
+}
+
+#[test]
+fn only_a_launch_written_without_a_worktree_keeps_its_session() {
+    let written = |in_worktree| LaunchRecord {
+        in_worktree,
+        ..LaunchRecord::default()
+    };
+    assert_eq!(way(&written(Some(false))), Way::Same);
+    assert_eq!(way(&written(Some(true))), Way::Copy);
+    assert_eq!(way(&written(None)), Way::Copy, "in doubt, a copy");
+}
+
+#[test]
+fn a_change_waits_until_nothing_is_pending() {
+    let mut snapshot = scene();
+    assert_eq!(next(&snapshot, agreed(&[])), Next::Go);
+
+    worker(&mut snapshot).state = Some(AgentState::Working);
+    assert!(matches!(next(&snapshot, agreed(&[])), Next::Wait(_)));
+
+    worker(&mut snapshot).state = Some(AgentState::Idle);
+    worker(&mut snapshot).drones = vec![runs("sub", DroneSource::Subagent)];
+    assert!(matches!(next(&snapshot, agreed(&[])), Next::Wait(_)));
+
+    worker(&mut snapshot).drones.clear();
+    snapshot.decisions.push(DecisionCard {
+        id: "d".to_owned(),
+        kind: volee_proto::ui::DecisionKind::Permission,
+        session_id: "worker".to_owned(),
+        tool_name: "Bash".to_owned(),
+        summary: String::new(),
+        tool_input: serde_json::Value::Null,
+        suggestions: Vec::new(),
+        questions: serde_json::Value::Null,
+        created_at: 1,
+        expires_at: 2,
+        asked_by: None,
+    });
+    assert!(matches!(next(&snapshot, agreed(&[])), Next::Wait(_)));
+
+    snapshot.decisions.clear();
+    let claimed = Agreed {
+        claimed: true,
+        ..agreed(&[])
+    };
+    assert!(matches!(next(&snapshot, claimed), Next::Wait(_)));
+}
+
+#[test]
+fn a_program_that_was_shown_holds_nothing_and_a_new_one_asks_again() {
+    let mut snapshot = scene();
+    worker(&mut snapshot).drones = vec![runs("7", DroneSource::Command)];
+    assert_eq!(next(&snapshot, agreed(&["7".to_owned()])), Next::Go);
+    let Next::AskAgain(why) = next(&snapshot, agreed(&[])) else {
+        panic!("a program nobody was shown");
+    };
+    assert!(why.contains("npm run dev"), "{why}");
+}
+
+#[test]
+fn a_change_is_dropped_with_its_agent_or_its_mission() {
+    let dropped = |snapshot: &Snapshot| matches!(next(snapshot, agreed(&[])), Next::Drop(_));
+
+    let mut ended = scene();
+    worker(&mut ended).ended = Some(Ended::ByThePerson);
+    assert!(dropped(&ended));
+
+    let mut stopped = scene();
+    worker(&mut stopped).alive = false;
+    assert!(dropped(&stopped));
+
+    let mut closed = scene();
+    worker(&mut closed).mission = Some("m".to_owned());
+    closed.missions.push(MissionCard {
+        name: "m".to_owned(),
+        closed_on: Some("2026-12-27".to_owned()),
+        ..MissionCard::default()
+    });
+    assert!(dropped(&closed));
+
+    let gone = Snapshot::default();
+    assert!(!dropped(&gone), "one listing can miss it");
+    let long = Agreed {
+        missing_ms: GONE_MS + 1,
+        ..agreed(&[])
+    };
+    assert!(matches!(next(&gone, long), Next::Drop(_)));
+}

@@ -73,6 +73,10 @@ pub struct LaunchRecord {
     /// (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// Whether it was launched with `-w`, in a worktree Claude Code removes with
+    /// its session (ADR 0067). `None`: nobody wrote it down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_worktree: Option<bool>,
     /// On the launch of a mission: nobody coordinates it in a session of its
     /// own, whoever asked for it does (ADR 0061). Its `session_id` is then its
     /// own id, which no session has.
