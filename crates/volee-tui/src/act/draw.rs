@@ -1593,6 +1593,10 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
+        Mode::CloseOver {
+            looked: Some(looked),
+            ..
+        } if !super::over::some_go(looked) => ("CLOSE", theme::LAVENDER.into(), "esc close"),
         Mode::Again { ask, .. } if ask.is_empty() => {
             ("RESUME", theme::LAVENDER.into(), "esc close")
         }

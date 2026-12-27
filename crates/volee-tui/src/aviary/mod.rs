@@ -279,7 +279,7 @@ impl App {
             return "daemon unreachable: this is the last picture".to_owned();
         }
         if self.saver.shown() {
-            return "nobody here for a while   any key brings volee back".to_owned();
+            return "any key brings volee back".to_owned();
         }
         if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
             return words;

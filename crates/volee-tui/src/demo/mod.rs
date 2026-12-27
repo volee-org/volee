@@ -550,11 +550,23 @@ impl App {
         let name = self.agent(session).map(Self::name)?;
         self.act.busy = None;
         self.noted(session, "end", format!("Ended {name}."));
+        for row in self.demo.iter_mut().flat_map(|d| &mut d.worktrees) {
+            let before = row.agents.len();
+            row.agents.retain(|agent| agent != session);
+            if row.main || row.agents.len() == before {
+                continue;
+            }
+            // Nobody is in it any more: what it holds decides.
+            let nothing = row.ahead == 0;
+            row.delivered = nothing.then(|| "no commit of its own".to_owned());
+            row.kept_because = (!nothing).then(|| "its work is not in main".to_owned());
+        }
         let moved = self.changed(|snapshot, now| {
             snapshot.decisions.retain(|d| d.session_id != session);
             if let Some(agent) = find(snapshot, session) {
                 agent.alive = false;
-                agent.kept = false;
+                // As the daemon says it: who is of an open mission stays listed.
+                agent.kept = agent.mission.is_some();
                 agent.state = Some(AgentState::Stopped);
                 agent.since = Some(now);
             }

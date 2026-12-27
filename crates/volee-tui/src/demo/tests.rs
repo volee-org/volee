@@ -275,3 +275,23 @@ fn a_long_result_is_told_on_two_lines_in_the_zoom() {
         assert!(!shown.contains("\\u{"), "{shown}");
     }
 }
+
+#[test]
+fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
+    let mut demo = demo();
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, "o");
+    press(&mut demo, KeyCode::Esc);
+    keys(&mut demo, " aky");
+    press(&mut demo, KeyCode::Esc);
+    demo.now += 10_000;
+    assert_eq!(demo.over(), ["slow-cart"]);
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, " az");
+    let shown = screen(&mut demo, 100, 30);
+    assert!(shown.contains("3 proposed, never chosen"), "{shown}");
+    assert!(shown.contains("y yes"), "{shown}");
+    demo.now += 10_000;
+    keys(&mut demo, "y");
+    assert_eq!(demo.over(), Vec::<String>::new());
+}

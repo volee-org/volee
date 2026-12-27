@@ -35,6 +35,11 @@ fn sorted(looked: &[Looked]) -> (Vec<&Plan>, Vec<(&str, Vec<String>)>) {
     (go, stay)
 }
 
+/// Whether a yes would close one of them.
+pub(super) fn some_go(looked: &[Looked]) -> bool {
+    !sorted(looked).0.is_empty()
+}
+
 impl App {
     /// `␣ a z` on a mission that is to close: all of them at once.
     pub(crate) fn ask_close_over(&mut self) -> Effect {
