@@ -567,6 +567,105 @@ def cleanrm8(t):
     t.j.say("folder there: {}".format(os.path.isdir(a.cwd)))
 
 
+def moved(t, label, *more, prompt=RECALL):
+    """A worker of today, everything pushed to a remote of the run, then its copy."""
+    a = t.launch(label)
+    t.rest(a)
+    bare = os.path.join(t.j.workdir, "remote.git")
+    if not os.path.isdir(bare):
+        subprocess.run(["git", "clone", "-q", "--bare", t.repo, bare], check=True)
+        subprocess.run(["git", "-C", t.repo, "remote", "add", "origin", bare], check=True)
+    git(a, "push", "-q", "-u", "origin", "HEAD")
+    t.claude("stop", a.session_id[:8])
+    time.sleep(7)
+    known = {s["sessionId"] for s in t.rows()}
+    t.claude("--bg", "--resume", a.session_id, "--name", a.name + "-copy", "--settings", t.settings(a),
+             "--append-system-prompt-file", brief(t, a), "--allowedTools", "Bash", *more, "--model",
+             "haiku", "--effort", "medium", "--", prompt, cwd=t.repo if more else a.cwd)
+    row = t.j.wait(lambda: [s for s in t.rows() if s["sessionId"] not in known], 20, 0.5)[0]
+    b = adopt(t, a, row["sessionId"])
+    b.name = a.name + "-copy"
+    turned(t, b, 0)
+    return a, b
+
+
+def folder(t, a, what):
+    t.j.say(">> {}: folder {} · ignored file {} · uncommitted file {}".format(
+        what, os.path.isdir(a.cwd), os.path.exists(os.path.join(a.cwd, "secret.env")),
+        os.path.exists(os.path.join(a.cwd, "new.txt"))))
+
+
+def ignored(t, a):
+    path = subprocess.run(["git", "-C", a.cwd, "rev-parse", "--git-path", "info/exclude"],
+                          capture_output=True, text=True).stdout.strip()
+    J.write_text(os.path.join(a.cwd, path), "secret.env\n")
+    J.write_text(os.path.join(a.cwd, "secret.env"), "only here\n")
+
+
+def oldrm(t):
+    """`claude rm` of the first session, pushed and clean, but for an ignored file."""
+    a, b = moved(t, "oldrm")
+    ignored(t, a)
+    J.write_text(os.path.join(a.cwd, "new.txt"), "not committed\n")
+    t.claude("rm", a.session_id[:8])
+    folder(t, a, "the copy runs, a file is not committed")
+    t.claude("stop", b.session_id[:8])
+    time.sleep(7)
+    t.claude("rm", a.session_id[:8])
+    folder(t, a, "the copy is stopped, a file is not committed")
+    os.remove(os.path.join(a.cwd, "new.txt"))
+    git(a, "worktree", "lock", "--reason", "volee: an agent works here", a.cwd)
+    t.j.say(git(a, "worktree", "list", "--porcelain")[-400:])
+    t.claude("rm", a.session_id[:8])
+    folder(t, a, "the copy is stopped, all is committed, locked by volee")
+    if os.path.isdir(a.cwd):
+        git(a, "worktree", "unlock", a.cwd)
+        t.claude("rm", a.session_id[:8])
+        folder(t, a, "the same, not locked")
+
+
+def view(t, label, lock):
+    a, b = moved(t, label)
+    ignored(t, a)
+    J.write_text(os.path.join(a.cwd, "new.txt"), "not committed\n")
+    if lock:
+        t.j.say("lock: " + subprocess.run(["git", "-C", t.repo, "worktree", "lock", "--reason",
+                "volee: an agent works here", a.cwd], capture_output=True, text=True).stderr)
+    pane = t.j.window([t.j.claude_program, "agents"], cwd=t.repo, name="agents")
+    time.sleep(6)
+    pane.show("the agents view")
+    for _ in range(6):
+        if any(line.lstrip().startswith("❯") and a.name in line and a.name + "-copy" not in line
+               for line in pane.screen().splitlines()):
+            break
+        pane.keys("Down")
+    pane.keys("C-x", pause=1)
+    pane.show("ctrl+x once")
+    pane.keys("C-x", pause=4)
+    pane.show("ctrl+x twice")
+    folder(t, a, "ctrl+x twice on the first session, the copy runs, locked: {}".format(lock))
+    t.j.say("left: {}".format([(s["name"], s.get("pid")) for s in t.rows()]))
+
+
+def ctrlx(t):
+    view(t, "ctrlx", False)
+
+
+def ctrlxlock(t):
+    view(t, "ctrlxlock", True)
+
+
+def dashw(t):
+    """The copy, with `-w <folder>` given again: is the guard on git there?"""
+    a, b = None, None
+    name = t.j.prefix + "-dashw"
+    a, b = moved(t, "dashw", "-w", name,
+                 prompt="Use the Bash tool to run exactly: git -C " + t.repo + " status --short")
+    t.j.say("calls: " + json.dumps(b.tool_calls("Bash"))[:900])
+    t.facts(b, "copy with -w")
+    t.job(b)
+
+
 NEW = ["--model", "sonnet", "--effort", "high", "--permission-mode", "acceptEdits"]
 IN_FILE = {"model": "sonnet", "effortLevel": "high", "permissions": {"defaultMode": "acceptEdits"}}
 
