@@ -2,6 +2,7 @@
 //! draws, and nothing here decides.
 
 use serde_json::Value;
+use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
 
 use super::effect::{self, Effect};
@@ -28,6 +29,8 @@ pub(crate) enum Kind {
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
+    /// What prepares its worktree asks, or failed: it did not start.
+    Unstarted,
     ToRead,
 }
 
@@ -99,6 +102,14 @@ impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
         self.kind != Kind::ToRead
+    }
+
+    /// What a key answers on this line: another one starts the wait again.
+    pub(crate) fn subject(&self) -> String {
+        self.card.clone().unwrap_or_else(|| {
+            let since = self.since.unwrap_or_default();
+            format!("{} {:?} {since}", self.session, self.kind)
+        })
     }
 }
 
@@ -193,6 +204,15 @@ impl App {
                 item.name = card.asked_by.clone().unwrap_or_default();
             }
             item.since = Some(card.created_at);
+            if card.id.starts_with(CARD_PREFIX) {
+                // No answer goes to it: its window says what can be done.
+                item.kind = Kind::Unstarted;
+                item.title = honest(&card.summary);
+                item.ask = honest(&card.summary);
+                let does = "You see why, and choose what becomes of it.";
+                item.choices = vec![choice("Open it", does, Go::Open)];
+                return Some(item);
+            }
             item.card = Some(card.id.clone());
             let held = self.snapshot.decisions.iter().any(|d| d.id == card.id);
             item.ends = (held && card.expires_at > 0).then_some(card.expires_at);
@@ -216,13 +236,19 @@ impl App {
             }
             return Some(item);
         }
-        let open = |effect: &str| choice("Open its conversation", effect, Go::Open);
+        // One that ended has no screen to open.
+        let screen = agent.is_some_and(Self::has_a_screen);
+        let open = |label: &str, does: &str| -> Vec<Choice> {
+            let open = choice(label, does, Go::Open);
+            screen.then_some(open).into_iter().collect()
+        };
         if let Some(late) = late.filter(|late| !self.inbox.answered(&late.card.id)) {
             self.question_item(&mut item, &late.card);
             item.kind = Kind::Elsewhere;
             item.since = Some(late.card.created_at);
             item.why = late.only_there.clone().unwrap_or_default();
-            item.choices = vec![open("Its own terminal takes the answer.")];
+            let does = "Its own terminal takes the answer.";
+            item.choices = open("Open its conversation", does);
             return Some(item);
         }
         let agent = agent?;
@@ -233,7 +259,8 @@ impl App {
                 item.since = Some(wait.since);
                 item.title = honest(sentence(&wait.why));
                 item.ask = honest(&wait.why);
-                item.choices = vec![open("You read what it did, and you answer there.")];
+                let does = "You read what it did, and you answer there.";
+                item.choices = open("Open its conversation", does);
                 if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
@@ -249,7 +276,7 @@ impl App {
                 "It stopped on an error".clone_into(&mut item.title);
                 "It stopped on an error.".clone_into(&mut item.ask);
                 item.why = honest(&agent.waiting_for.clone().unwrap_or_default());
-                item.choices = vec![choice("Open it", "You see what happened.", Go::Open)];
+                item.choices = open("Open it", "You see what happened.");
             }
             Status::Finished | Status::Result => self.finished_item(&mut item, agent),
             status if status.waits_for_you() => {
@@ -257,7 +284,7 @@ impl App {
                 item.title = honest(&what);
                 item.ask = format!("It waits for {}.", honest(&what));
                 "Its own terminal asks, and only it can take the answer.".clone_into(&mut item.why);
-                item.choices = vec![choice("Open it", "You answer there.", Go::Open)];
+                item.choices = open("Open it", "You answer there.");
             }
             _ if self.own_status(agent).is_to_read() => self.finished_item(&mut item, agent),
             _ => return None,

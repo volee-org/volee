@@ -33,6 +33,7 @@ use std::collections::VecDeque;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use volee_proto::act::{Acted, Decision};
+use volee_proto::waits::Lapsed;
 
 use crate::act::{Call, Form, Mode, asked};
 use crate::app::{App, Connection, Effect, View};
@@ -69,6 +70,8 @@ struct Gone {
     session: String,
     /// Until when its session is left out, once the request is gone.
     until: Option<i64>,
+    /// When an answer to it had been lost, as known when this one was given.
+    lost: Option<i64>,
 }
 
 /// What was just done, in one line.
@@ -122,6 +125,12 @@ pub(crate) struct Inbox {
     pub(crate) hits: Vec<(Rect, Click)>,
     /// A banner has the first line under the header: the tabs are one lower.
     pub(crate) low: bool,
+}
+
+/// When the answer to the question `id` was found not to have arrived.
+fn lost_at(lapsed: &[Lapsed], id: &str) -> Option<i64> {
+    let late = lapsed.iter().find(|late| late.card.id == id)?;
+    late.lost.as_ref().map(|lost| lost.at)
 }
 
 impl Inbox {
@@ -213,15 +222,26 @@ impl App {
             .map(|card| card.id.clone())
             .collect();
         // Answered in the terminal, or its time ran out, before this left.
-        let before = self.inbox.answers.len();
-        self.inbox
-            .answers
-            .retain(|answer| held.contains(&answer.id));
-        if self.inbox.answers.len() < before {
+        let answers = std::mem::take(&mut self.inbox.answers);
+        let (kept, lost): (VecDeque<Answer>, VecDeque<Answer>) = answers
+            .into_iter()
+            .partition(|answer| held.contains(&answer.id));
+        self.inbox.answers = kept;
+        for answer in lost {
             self.inbox.said = None;
-            self.note = Some("Your answer was not sent: the request was gone first.".to_owned());
+            let why = "Your answer was not sent: the request was gone first.".to_owned();
+            match self.unsent_text(&answer.id) {
+                Some(text) => self.give_back("not sent".to_owned(), vec![why], text),
+                None => self.mention(why),
+            }
         }
         let waiting: Vec<String> = self.inbox.answers.iter().map(|a| a.id.clone()).collect();
+        // The answer was taken, then did not arrive: the question is asked again.
+        let lapsed = &self.snapshot.lapsed;
+        self.inbox.gone.retain(|gone| {
+            let lost = lost_at(lapsed, &gone.id);
+            lost.is_none() || lost == gone.lost || waiting.contains(&gone.id)
+        });
         for gone in &mut self.inbox.gone {
             if !held.contains(&gone.id) && !waiting.contains(&gone.id) {
                 gone.until.get_or_insert(now + SETTLES_MS);
@@ -272,7 +292,9 @@ impl App {
             due: if undo { now + UNDO_MS } else { now },
             undo,
         });
+        let lost = lost_at(&self.snapshot.lapsed, &id);
         self.inbox.gone.push(Gone {
+            lost,
             id,
             session: session.clone(),
             until: None,
@@ -326,6 +348,21 @@ impl App {
         Some(Effect::Call(Call::Decide(answer.id, answer.decision)))
     }
 
+    /// Before a program takes the terminal, and with it this loop: what waits
+    /// to leave does now, since nothing would send it until that program ends.
+    pub(crate) fn step_aside<T>(
+        &mut self,
+        mut send: impl FnMut(&Call),
+        run: impl FnOnce() -> T,
+    ) -> T {
+        while let Some(left) = self.answer_left() {
+            if let Some(Effect::Call(call)) = self.played(Some(left)) {
+                send(&call);
+            }
+        }
+        run()
+    }
+
     /// What the daemon said of the answer to `id`: a refused one is asked again.
     pub(crate) fn answer_said(&mut self, id: &str, acted: &Acted) {
         if !acted.ok {
@@ -359,8 +396,13 @@ impl App {
             words: "taken back, nothing was sent".to_owned(),
             at: self.now,
         });
+        let text = self.unsent_text(&answer.id);
         self.selected = Some(answer.session);
         self.arm();
+        if let Some(text) = text {
+            let why = "You took your answer back: it was not sent.".to_owned();
+            self.give_back("taken back".to_owned(), vec![why], text);
+        }
     }
 
     /// What was just done, while it is news.
@@ -401,7 +443,9 @@ impl App {
                 return Some(None);
             }
             _ if self.talk.on => return self.story_key(key),
-            KeyCode::Esc | KeyCode::Char('q') if self.filter.is_empty() => {
+            // `esc` clears the filter first; `q` does what the bottom line says.
+            KeyCode::Esc if !self.filter.is_empty() => {}
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.view = View::Tree;
                 self.settle_inbox();
                 return Some(None);
@@ -430,7 +474,14 @@ impl App {
                     .iter()
                     .any(|choice| choice.ticked == Some(true))
                 {
-                    return None;
+                    // The next part was just drawn: `↵` was for the one before,
+                    // and does not open the agent.
+                    let ticks = item.choices.iter().any(|choice| choice.ticked.is_some());
+                    let early = ticks && !self.armed(&item.subject());
+                    return early.then(|| {
+                        self.dropped("key");
+                        None
+                    });
                 }
                 return Some(self.send_ticked(&item));
             }
@@ -475,10 +526,13 @@ impl App {
                 let verb = if item.waits() { "answer" } else { "choose" };
                 match item.choices.len().min(9) {
                     0 => {}
-                    1 => key(1, "1 open"),
+                    1 if item.choices[0].go == Go::Open => key(1, "1 open"),
+                    1 => key(1, &format!("1 {verb}")),
                     n => key(1, &format!("1-{n} {verb}")),
                 }
-                key(3, "i write");
+                if !matches!(item.kind, Kind::Elsewhere | Kind::Failed | Kind::Unstarted) {
+                    key(3, "i write");
+                }
             }
             if self.selected.as_deref() == Some(SETTLED) {
                 let fold = if self.inbox.unfolded {
@@ -598,14 +652,11 @@ impl App {
             self.say(UNREACHABLE.to_owned());
             return false;
         }
-        let Some(card) = &item.card else {
-            return true;
-        };
-        if !self.armed(card) {
+        if !self.armed(&item.subject()) {
             self.dropped("key");
             return false;
         }
-        if self.act.whole.as_ref() != Some(card) {
+        if item.card.is_some() && self.act.whole != item.card {
             self.say("Read it to its end first: J goes down.".to_owned());
             return false;
         }
@@ -619,6 +670,11 @@ impl App {
             self.say(format!("It has {all} answers: esc goes back to the tree."));
             return None;
         };
+        // The digit may be meant for the line that was there.
+        if !self.armed(&item.subject()) {
+            self.dropped("key");
+            return None;
+        }
         match choice.go {
             Go::Read => return self.open_selected()?,
             Go::Merge => return self.act_key(KeyCode::Char('m').into())?,
@@ -752,7 +808,7 @@ impl App {
                 };
                 None
             }
-            (Kind::Elsewhere | Kind::Failed, _) => self.open_it(),
+            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(),
             _ => {
                 self.open_write();
                 None

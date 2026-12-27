@@ -178,9 +178,7 @@ impl App {
         match what {
             Do::View => {
                 if let Some(agent) = self.acted_on()
-                    && !agent.alive
-                    && !agent.background
-                    && agent.preparation.is_none()
+                    && !Self::has_a_screen(agent)
                 {
                     return no(format!(
                         "{} has ended: it has no screen.",
@@ -513,6 +511,11 @@ impl App {
             }
             _ => None,
         }
+    }
+
+    /// Whether `agent` runs, or can be shown all the same.
+    pub(crate) fn has_a_screen(agent: &UiAgent) -> bool {
+        agent.alive || agent.background || agent.preparation.is_some()
     }
 
     /// The agent the keys act on: the one whose work is open, else the

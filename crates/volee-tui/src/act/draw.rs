@@ -16,7 +16,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
-use crate::draw::windows::{self, Title, window, wrap};
+use crate::draw::windows::{self, Title, split_columns, window, wrap};
 use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
@@ -190,12 +190,12 @@ pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     let shown = format!("{text}▏");
     for line in shown.split('\n') {
         // The end of a long line is what is being typed: it wraps.
-        let chars: Vec<char> = honest(line).chars().collect();
-        for piece in chars.chunks(width.max(3) - 2) {
-            lines.push((
-                format!("│ {}", piece.iter().collect::<String>()),
-                fg(theme::TEXT),
-            ));
+        let line = honest(line);
+        let mut rest = line.as_str();
+        while !rest.is_empty() {
+            let (piece, after) = split_columns(rest, width.max(3) - 2);
+            lines.push((format!("│ {piece}"), fg(theme::TEXT)));
+            rest = after;
         }
     }
 }
