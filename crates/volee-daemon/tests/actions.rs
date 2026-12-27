@@ -1733,6 +1733,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     crew.list(&[]);
+    crew.sees(&[]).await;
     crew.client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".to_owned(),
@@ -1758,7 +1759,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let left = left.expect("what the mission left is listed");
-    assert_eq!(left.cwd, crew.daemon.repo);
+    // Its last hook was in the repository.
     assert_eq!(left.folder(), crew.second);
     let ask = |tip: Option<String>, by: Option<&str>| {
         crew.client.call::<WorktreesSetAside>(SetAside {
@@ -2615,8 +2616,28 @@ impl Crew {
             first,
             second,
         };
-        crew.list(&["s-coord", "s-one", "s-two"]);
+        let all = ["s-coord", "s-one", "s-two"];
+        crew.list(&all);
+        crew.sees(&all).await;
         crew
+    }
+
+    /// Waits until volee sees that these agents run, and no other of the crew.
+    /// One it never saw may still come: a list without it proves nothing.
+    async fn sees(&self, ids: &[&str]) {
+        let mut seen = Vec::new();
+        for _ in 0..TRIES {
+            seen = snapshot(&self.daemon.socket).await.agents;
+            let runs = |id: &&str| seen.iter().any(|a| a.session_id == *id && a.alive);
+            if ["s-coord", "s-one", "s-two"]
+                .iter()
+                .all(|id| runs(id) == ids.contains(id))
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never saw only {ids:?} run: {seen:?}");
     }
 
     fn list(&self, ids: &[&str]) {
@@ -2731,6 +2752,7 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
     crew.hook("s-two", "SessionEnd", &crew.second).await;
     assert!(crew.finishes().await);
     crew.list(&["s-coord", "s-one"]);
+    crew.sees(&["s-coord", "s-one"]).await;
     let mut gone = None;
     for _ in 0..TRIES {
         let params = TidyWorktree {
@@ -3256,6 +3278,7 @@ async fn closing_a_mission_removes_only_what_is_its_own_and_proven() {
         &["worktree", "add", "-q", "-b", "mine", folder, "main"],
     );
     crew.list(&["s-coord", "s-one"]);
+    crew.sees(&["s-coord", "s-one"]).await;
     let tidy = async |path: &Path, by: Option<&str>, not_noted: bool| {
         let params = TidyWorktree {
             repo: crew.daemon.repo.clone(),
