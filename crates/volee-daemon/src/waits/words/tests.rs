@@ -273,10 +273,12 @@ const VOLEE_WRITES: &[&str] = &[
     include_str!("../../reports.rs"),
 ];
 
-/// Those that say that somebody waits for the person, and are read so.
+/// Those that say of another agent that it waits for the person: it does.
 const SAYS_SO: &[&str] = &[
     "waits for the person's permission",
-    "waits for your permission",
+    "says that it waits for the person",
+    "thinks that it waits for the person",
+    "seems to wait for the person",
 ];
 
 /// Every sentence in the strings of a Rust file, outside its tests.
@@ -324,18 +326,22 @@ fn what_volee_writes_to_an_agent_is_no_wait_when_it_repeats_it() {
     for source in VOLEE_WRITES {
         for sentence in sentences(source) {
             read += 1;
+            if SAYS_SO.iter().any(|so| sentence.contains(so)) {
+                continue;
+            }
             // As it is, and turned to the person, as an agent speaks to them.
             let turned = sentence
                 .replace("the person's", "your")
                 .replace("the person", "you")
                 .replace("a yes", "your yes")
                 .replace("The person", "You");
-            for text in [sentence, turned] {
-                if let Some(said) = found(&text, Speaks::ToThePerson, Some("jeff"))
-                    && !SAYS_SO.iter().any(|so| said.contains(so))
-                {
-                    wrong.push(said);
-                }
+            // And with another subject: "what you propose waits for a yes" became
+            // "it waits for your yes".
+            let waits = turned.match_indices("waits ").map(|(at, _)| &turned[at..]);
+            let waits = waits.map(|rest| format!("I have not done it: it {rest}"));
+            let texts: Vec<_> = waits.chain([sentence, turned.clone()]).collect();
+            for text in texts {
+                wrong.extend(found(&text, Speaks::ToThePerson, Some("jeff")));
             }
         }
     }

@@ -593,7 +593,7 @@ fn where_to_ask(above: Above, volee: &str, lead_answers: bool) -> String {
          `{volee} waits \"<what you wait for>\"` before you end your turn: it calls the \
          person, and `{volee} waits --over` takes it back. When volee refuses it, say what you \
          wait for in your last message.\n\
-         {whose} A tool permission always waits for the person.\n"
+         {whose} A tool permission is always the person's own.\n"
     )
 }
 
