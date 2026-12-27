@@ -147,19 +147,47 @@ fn agent_of<'a>(
     }
 }
 
+/// Whether git was read where `seat` says the agent works, on the branch it was
+/// given there: what it commits is then on the branch of its mission, or
+/// compared with it. An agent may go to another folder or another branch, and
+/// what it commits there is on no branch of the mission.
+fn at_its_seat(seat: &Seat, agent: &UiAgent) -> bool {
+    let real = |path: &std::path::Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let on = if seat.own {
+        // Its base is that branch only for the branch made to deliver there.
+        agent.branch.is_some() && agent.base.as_ref() == Some(&seat.branch)
+    } else {
+        agent.branch.as_ref() == Some(&seat.branch)
+    };
+    on && (agent.cwd.starts_with(&seat.folder) || real(&agent.cwd).starts_with(real(&seat.folder)))
+}
+
 /// Whether a worker has something left to deliver. Only one that somebody
 /// coordinates can be ended once it has not (ADR 0050): the branch of a mission
 /// is in no base yet.
-fn on_mission(seat: &Seat, agent: &UiAgent, coordinated: bool) -> OnMission {
+///
+/// `None` when it has no open mission, or works elsewhere than on its branch:
+/// the numbers are then its own, and nothing is said to be delivered.
+fn on_mission(
+    records: &[LaunchRecord],
+    record: &LaunchRecord,
+    agent: &UiAgent,
+) -> Option<OnMission> {
+    let seat = record.seat.as_ref()?;
+    let mission = crate::missions::record_of(records, record.mission.as_deref()?)?;
+    if !at_its_seat(seat, agent) {
+        return None;
+    }
+    let coordinated = !mission.no_session;
     let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
     let delivered = agent
         .changes
         .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
-    match (coordinated && rests && delivered, seat.own) {
+    Some(match (coordinated && rests && delivered, seat.own) {
         (true, _) => OnMission::Delivered,
         (false, true) => OnMission::Beside,
         (false, false) => OnMission::Shared,
-    }
+    })
 }
 
 /// The number of the action the agent of `record` does now.
@@ -201,17 +229,15 @@ pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<Stri
             agent.before_missions = record.kind == Place::Worker
                 && record.mission.is_none()
                 && record.left_by.is_none();
+            agent.on_mission = on_mission(records, record, agent);
             // The branch of its own is only how it delivers: the work is on the
             // mission's.
-            if let Some(seat) = record.seat.as_ref().filter(|seat| seat.own) {
+            if let Some(seat) = record.seat.as_ref().filter(|seat| seat.own)
+                && agent.on_mission.is_some()
+            {
                 agent.branch = Some(seat.branch.clone());
                 agent.base = Some(seat.branch.clone());
             }
-            agent.on_mission = record.seat.as_ref().map(|seat| {
-                let mission = record.mission.as_deref();
-                let mission = mission.and_then(|m| crate::missions::record_of(records, m));
-                on_mission(seat, agent, mission.is_none_or(|m| !m.no_session))
-            });
             agent.parent = None;
         }
     }
@@ -446,32 +472,100 @@ mod tests {
         assert_eq!(agents[0].place, Place::Own);
     }
 
+    const TREE: &str = "/work/.claude/worktrees/cart";
+
+    /// A worker at rest with one commit, its mission, and its seat; `change`
+    /// says what differs.
+    fn rests(own: bool, change: impl Fn(&mut Vec<LaunchRecord>, &mut UiAgent)) -> UiAgent {
+        let mut one = agent("w", "cart", TREE);
+        one.alive = true;
+        one.state = Some(AgentState::Idle);
+        one.changes = Some(volee_proto::ui::Changes {
+            ahead: u32::from(!own),
+            ..Default::default()
+        });
+        let of_it = Some("cart".to_owned());
+        (one.branch, one.base) = if own {
+            (Some("worktree-cart".into()), Some("mission/cart".into()))
+        } else {
+            (Some("mission/cart".into()), Some("main".into()))
+        };
+        let mut records = vec![
+            LaunchRecord {
+                mission: of_it.clone(),
+                ..record(Place::Mission, "mission", None)
+            },
+            LaunchRecord {
+                mission: of_it,
+                seat: Some(Seat {
+                    branch: "mission/cart".to_owned(),
+                    folder: TREE.into(),
+                    own,
+                    ..Seat::default()
+                }),
+                ..record(Place::Worker, "cart", Some("w"))
+            },
+        ];
+        change(&mut records, &mut one);
+        let mut agents = [one];
+        link(&records, &mut agents);
+        let [one] = agents;
+        one
+    }
+
     #[test]
     fn only_a_coordinated_worker_is_said_to_be_done_with_its_mission() {
-        for (no_session, said) in [(true, OnMission::Shared), (false, OnMission::Delivered)] {
-            let mut agents = vec![agent("w", "cart", "/work/.claude/worktrees/cart")];
-            agents[0].state = Some(AgentState::Idle);
-            agents[0].changes = Some(volee_proto::ui::Changes {
+        for (own, alone) in [(false, OnMission::Shared), (true, OnMission::Beside)] {
+            let said = rests(own, |_, _| {}).on_mission;
+            assert_eq!(said, Some(OnMission::Delivered), "{own}");
+            let said = rests(own, |records, _| records[0].no_session = true);
+            assert_eq!(said.on_mission, Some(alone), "{own}");
+        }
+        let late = rests(true, |_, agent| {
+            agent.changes = Some(volee_proto::ui::Changes {
                 ahead: 1,
                 ..Default::default()
             });
-            let records = [
-                LaunchRecord {
-                    mission: Some("cart".to_owned()),
-                    no_session,
-                    ..record(Place::Mission, "mission", None)
-                },
-                LaunchRecord {
-                    mission: Some("cart".to_owned()),
-                    seat: Some(Seat {
-                        branch: "mission/cart".to_owned(),
-                        ..Seat::default()
-                    }),
-                    ..record(Place::Worker, "cart", Some("w"))
-                },
-            ];
-            link(&records, &mut agents);
-            assert_eq!(agents[0].on_mission, Some(said), "{no_session}");
+        });
+        assert_eq!(late.on_mission, Some(OnMission::Beside));
+    }
+
+    #[test]
+    fn nothing_is_said_delivered_when_the_commit_is_on_no_branch_of_the_mission() {
+        type Change = fn(&mut Vec<LaunchRecord>, &mut UiAgent);
+        let ways: [(&str, Change); 6] = [
+            ("its mission was closed", |records, _| {
+                records.remove(0);
+                records[0].mission = None;
+                records[0].left_by = Some("cart".to_owned());
+            }),
+            ("its mission is no longer open", |records, _| {
+                records.remove(0);
+            }),
+            ("it went to another branch", |_, agent| {
+                agent.branch = Some("try".to_owned());
+                agent.base = Some("main".to_owned());
+            }),
+            ("it is on no branch", |_, agent| {
+                (agent.branch, agent.base) = (None, Some("mission/cart".to_owned()));
+            }),
+            ("it works in another folder", |_, agent| {
+                agent.cwd = "/work/other".into();
+            }),
+            ("git was not read", |_, agent| {
+                (agent.branch, agent.base, agent.changes) = (None, None, None);
+            }),
+        ];
+        for own in [false, true] {
+            for (why, change) in &ways {
+                let before = rests(own, |_, _| {});
+                let after = rests(own, change);
+                assert_eq!(after.on_mission, None, "{own} {why}");
+                // Nor in words, for its lead: these are not the mission's.
+                let shown = after.branch.is_some() && after.branch == after.base;
+                assert!(!shown, "{own} {why}");
+                assert_eq!(before.branch.as_deref(), Some("mission/cart"));
+            }
         }
     }
 }

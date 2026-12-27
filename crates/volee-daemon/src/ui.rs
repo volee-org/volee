@@ -1525,6 +1525,15 @@ impl Sources {
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
             roles::apply(&self.roles(), &mut agents, &mut missions);
+            // Linked elsewhere since, it hands nothing over there.
+            for agent in agents.iter_mut().filter(|a| a.on_mission.is_some()) {
+                let launch = launches
+                    .iter()
+                    .find(|r| Some(&r.id) == agent.launch.as_ref());
+                if launch.is_none_or(|record| record.mission != agent.mission) {
+                    agent.on_mission = None;
+                }
+            }
             let notices = crate::notices::read(&notices_path(path));
             let now = i64::try_from(
                 SystemTime::now()
