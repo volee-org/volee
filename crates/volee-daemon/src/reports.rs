@@ -707,7 +707,7 @@ pub(crate) fn events(
                             format!(
                                 "{asked} Only the person answers it, there or in the terminal of \
                                  {name}: an answer from you is refused. If you know something they \
-                                 need for it, tell them with ask_human."
+                                 need for it, say it in your last message."
                             ),
                         ));
                         continue;
@@ -720,8 +720,9 @@ pub(crate) fn events(
                             What::Question,
                             summary.clone(),
                             format!(
-                                "{asked} The person lets you answer it for them, and your answer \
-                                 counts as theirs: {program} answer {called} --question \
+                                "{asked} The person lets you answer it for them, unless it asks \
+                                 for a yes to a push, a publication, an installation or to losing \
+                                 something, which stays theirs: {program} answer {called} --question \
                                  {} \"<answer>\" (one answer per question, in order: the words, \
                                  or the number of the choice). They may answer first; volee \
                                  tells you then.",
@@ -774,8 +775,8 @@ pub(crate) fn events(
                         format!(
                             "The {who} waits for an answer to a question in its own terminal; \
                              volee no longer holds it. The person answers it there (it is in \
-                             their For you). If you know the answer, tell the person with \
-                             ask_human."
+                             their For you). If you know the answer, say it in your last \
+                             message."
                         ),
                     )
                 });

@@ -512,7 +512,7 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
              (the diff, the tests, what the person asked for), and say no or ask for a proof when \
              they are missing. The agent reads that it is yours, and the Journal shows the person \
              each answer you gave. They may answer first: volee tells you then, and theirs stands. \
-             Ask them (`ask_human`) only what you cannot decide from what they told you. {theirs}\n\
+             Ask them only what you cannot decide from what they told you. {theirs}\n\
              THREE THINGS STAY THE PERSON'S\n\
              - A tool permission: volee refuses it from you, and never try another way.\n\
              - A yes to a push, a publication or an installation: your answer never gives it, and \
@@ -521,7 +521,7 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
              files (a `.env`, a database), a branch not proven to be elsewhere, anything that \
              cannot be brought back.\n\
              volee cannot tell these last two from an ordinary question, so you do: do not answer \
-             them, leave the card to the person and tell them with `ask_human` what waits for \
+             them, leave the card to the person and tell them with the question tool what waits for \
              their yes, or what would be lost. For the same reason, a consent volee itself asks \
              for (`mission close` with `--remove` or `--frozen`) needs the person's own yes. When \
              in doubt, it is theirs.\n\
@@ -548,10 +548,10 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
     }
 }
 
-/// Where a lead asks: it has nobody above it, and `ask_human` is its question
-/// tool.
-const LEAD_ASKS: &str = "Your own questions go to the person with `ask_human`, its choices \
-                         written, never in your text.";
+/// Where a lead asks: as every agent does. `ask_human` is only there when the person
+/// added volee's MCP server.
+const LEAD_ASKS: &str = "Your own questions go to the person with the question tool \
+                         (AskUserQuestion), its choices written, never in your text.";
 
 /// Where an agent under a lead asks, and whose yes counts. The same rule in
 /// every brief and reminder: what only the person can decide goes through the
@@ -753,7 +753,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
          agent is done and nothing is asked any more):\n\
          1. Write the person a mini report of three lines at most: what is done (per repository: \
          branch, commit), the proof or state (tests, diff), what is left.\n\
-         2. If the subject is truly finished, ask \"Close the mission?\" with `ask_human`, \
+         2. If the subject is truly finished, ask \"Close the mission?\" with the question tool, \
          \"yes, close it\" first and \"not yet\" second. Remind them they can also close it \
          themselves with {close}.\n\
          3. If it is not finished (a fix not pushed, a branch not reviewed, tests failing, a \
@@ -771,7 +771,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
          `--frozen` only on their yes (a coordinator really at work always blocks). If it names actions that \
          were asked and are not done, tell them which, and add `--undone` only on their yes too. \
          Never add `--remove <worktree>` on your own: ask the person, per worktree, with \
-         `ask_human`; a yes to closing the mission is not that consent. With a worktree goes the local branch volee created for it, when its work is proven in the base; every other branch stays. You delete none yourself. A worker \
+         the question tool; a yes to closing the mission is not that consent. With a worktree goes the local branch volee created for it, when its work is proven in the base; every other branch stays. You delete none yourself. A worker \
          that stays moves under you. Then check with `{volee} ls` and `{volee} mission ls --all` \
          and tell the person in one line what was stopped, tidied and kept.\n"
     )

@@ -659,7 +659,7 @@ fn who_pushes_does_it_on_the_yes_of_the_person() {
 /// is written.
 #[test]
 fn no_instruction_says_the_old_rules() {
-    const OLD: [&str; 12] = [
+    const OLD: [&str; 15] = [
         "say for what in your last message",
         "say for what and end your turn",
         "also in your last message",
@@ -670,6 +670,9 @@ fn no_instruction_says_the_old_rules() {
         "(or the askuserquestion tool)",
         "counts as the person's",
         "counts as yours",
+        "counts as theirs",
+        "tell them with ask_human",
+        "tell the person with ask_human",
         "for a publication or an installation too",
         "a publication or an installation included",
     ];
@@ -759,6 +762,17 @@ fn the_briefs_say_whose_yes_counts() {
             assert_eq!(lets, lead_answers, "{told}");
             let ordinary = told.contains("it counts for an ordinary question, never for a push");
             assert_eq!(ordinary, lead_answers, "{told}");
+        }
+    }
+    // A tool that only some sessions have is no way to ask.
+    for kind in [Kind::Worker, Kind::Mission, Kind::Lead] {
+        for lead_answers in [false, true] {
+            let told = told(kind, lead_answers);
+            assert!(!told.contains("ask_human"), "{told}");
+            assert!(
+                told.contains("the question tool (AskUserQuestion)"),
+                "{told}"
+            );
         }
     }
     let off = told(Kind::Lead, false);

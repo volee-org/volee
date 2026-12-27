@@ -136,8 +136,8 @@ and chose to have volee wake the parent.
   tool since [0061](0061-all-work-is-a-mission.md), which replaces what this record
   said of it.
   A lead and a coordinator are told that volee reports to them and wakes them,
-  so they end their turn instead of waiting. A lead asks the person with
-  `ask_human`, a coordinator as a worker does.
+  so they end their turn instead of waiting. A lead and a coordinator
+  ask the person as a worker does.
 - **State is true.** A session whose process is at rest shows `idle`, whatever
   its task state says; one with no process shows `ended`.
 - **The person decides.** `reports = { enabled = false }` turns reports off,

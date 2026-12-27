@@ -402,8 +402,8 @@ impl Default for Disk {
 #[serde(default, deny_unknown_fields)]
 pub struct Lead {
     /// Whether the lead above an agent may answer, for the person, a question
-    /// that agent asks them. Its yes counts as theirs, a publication or an
-    /// installation included; a tool permission stays theirs.
+    /// that agent asks them. A yes to a push, a publication or an installation
+    /// stays theirs, and so does a tool permission.
     pub answers: bool,
 }
 
