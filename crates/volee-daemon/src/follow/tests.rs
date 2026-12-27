@@ -559,3 +559,134 @@ fn a_snapshot_made_before_shows_the_session_that_has_the_work() {
     ways.on(&mut snapshot);
     assert_eq!(snapshot.agents[2].session_id, "a");
 }
+
+/// The new session is seen, and dressed as another agent, before anything says
+/// whose work it goes on with.
+#[test]
+fn whatever_the_way_there_the_agent_keeps_its_own_colours() {
+    let dressed = |desk: &Desk| {
+        desk.mission();
+        let row = volee_store::StoredPlumage {
+            session_id: "b".to_owned(),
+            mission: None,
+            rank: "worker".to_owned(),
+            body: "{}".to_owned(),
+        };
+        desk.store.put_plumage(&row, T).unwrap();
+    };
+    let own = |desk: &Desk| {
+        assert_eq!(desk.boss(), "b");
+        assert_eq!(desk.store.plumage_of("b").unwrap(), None);
+    };
+    let desk = Desk::new();
+    dressed(&desk);
+    desk.clear("a", "b", 10, T + 1000);
+    own(&desk);
+    // The left arrow.
+    let desk = Desk::new();
+    dressed(&desk);
+    let eyes = Fake::default().from("b", forked("a")).runs(10, T - 500);
+    desk.look(&mut Memory::default(), &[("b", 11)], &eyes, T + 20_000);
+    own(&desk);
+    // A change of its settings.
+    let desk = Desk::new();
+    dressed(&desk);
+    go_on(&desk.store, desk.path(), "a", "b", Via::Settings, T + 1000).unwrap();
+    own(&desk);
+}
+
+/// The settings of one worker, changed several times: each change makes a copy.
+#[test]
+fn from_one_copy_to_the_next_everything_follows() {
+    // Whether the caller names the copy before, or the first session.
+    for named in ["b", "s-w1"] {
+        let desk = Desk::new();
+        desk.mission();
+        let mine = volee_store::StoredPlumage {
+            session_id: "s-w1".to_owned(),
+            mission: Some("cart".to_owned()),
+            rank: "worker".to_owned(),
+            body: "mine".to_owned(),
+        };
+        desk.store.put_plumage(&mine, T).unwrap();
+        let roles = desk.path().join(volee_proto::roles::FILE);
+        let role = Role::Worker {
+            mission: Some("cart".to_owned()),
+            lead: Some("a".to_owned()),
+        };
+        roles::change(&roles, |file| {
+            file.set(RoleRecord {
+                session_id: "s-w1".to_owned(),
+                name: None,
+                role: role.clone(),
+                source: RoleSource::Linked,
+                at: T,
+            });
+            true
+        })
+        .unwrap();
+        desk.report("s-w1");
+        let waits = desk.letter("s-w1", None);
+        let step = |from: &str, into: &str, at: i64| {
+            go_on(&desk.store, desk.path(), from, into, Via::Settings, at).unwrap()
+        };
+        let all_in = |session: &str| {
+            let launch = desk.launched("w1");
+            assert_eq!(launch.session_id.as_deref(), Some(session), "{named}");
+            assert_eq!(launch.mission.as_deref(), Some("cart"));
+            assert_eq!(launch.parent.as_deref(), Some("a"));
+            let file: RolesFile = roles::read(&roles);
+            assert_eq!(file.roles.len(), 1);
+            assert_eq!(file.roles[0].session_id, session);
+            assert_eq!(file.roles[0].role, role);
+            let coat = desk.store.plumage_of(session).unwrap().unwrap();
+            assert_eq!(
+                (coat.body.as_str(), coat.mission.as_deref()),
+                ("mine", Some("cart"))
+            );
+            let letter = desk.store.letter(waits).unwrap().unwrap();
+            assert_eq!(letter.session_id, session);
+            assert_eq!(desk.reports().reports[0].parent, session);
+        };
+        assert!(step("s-w1", "b", T + 1000).is_some());
+        all_in("b");
+        assert!(step(named, "c", T + 2000).is_some());
+        all_in("c");
+        // Said again, whichever is named: it is there already.
+        for from in ["s-w1", "b", "c"] {
+            assert_eq!(step(from, "c", T + 3000), None);
+        }
+        all_in("c");
+        // The change is undone in the first session itself.
+        assert!(step("s-w1", "s-w1", T + 4000).is_some());
+        all_in("s-w1");
+        assert_eq!(step("s-w1", "s-w1", T + 5000), None);
+    }
+}
+
+#[test]
+fn a_copy_that_was_cleared_before_volee_said_whose_it_is_keeps_nothing_for_itself() {
+    let desk = Desk::new();
+    desk.mission();
+    let step = |from: &str, into: &str| {
+        go_on(
+            &desk.store,
+            desk.path(),
+            from,
+            into,
+            Via::Settings,
+            T + 2000,
+        )
+        .unwrap()
+    };
+    desk.start("b", "resume", 11, T + 1000);
+    desk.clear("b", "c", 11, T + 1100);
+    assert!(step("a", "b").is_some());
+    assert_eq!(desk.boss(), "c");
+    assert_eq!(step("a", "b"), None);
+    assert_eq!(desk.boss(), "c");
+    // Any other way, a session whose work went on has nothing to give.
+    let other = go_on(&desk.store, desk.path(), "a", "z", Via::Clear, T + 3000);
+    assert_eq!(other.unwrap(), None);
+    assert_eq!(desk.boss(), "c");
+}

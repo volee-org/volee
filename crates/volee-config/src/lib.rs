@@ -457,8 +457,8 @@ pub struct Sound {
     /// still waits for the person; 0 never does (ADR 0065).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remind_after: Option<u32>,
-    /// The hours with no such reminder, such as `"22:00-08:00"`: one that falls
-    /// in them comes at their end.
+    /// The hours with neither sound nor notification, such as `"22:00-08:00"`.
+    /// At their end, one of each says that something still waits.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quiet_hours: Option<QuietHours>,
     /// Whether the system notification also shows while an interface is open

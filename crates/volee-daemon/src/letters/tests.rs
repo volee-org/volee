@@ -307,33 +307,9 @@ async fn a_message_is_signed_with_the_role_its_author_has_now() {
     };
     let launches = Store::open(&database).unwrap();
     let ui = Arc::new(crate::ui::Ui::late(snapshot, files, launches));
-    let rules = crate::rules::RulesService::new(dir.path().join("config"));
     let resumer = Arc::new(Kept::default());
-    let parts = crate::actions::Parts {
-        git: None,
-        forge: None,
-        methods: Vec::new(),
-        resumer: Arc::clone(&resumer) as Arc<dyn fix::Resumer>,
-        timing: fix::Timing {
-            settle: Duration::ZERO,
-            ..fix::Timing::default()
-        },
-        assessments: Arc::new(crate::assess::Assessments::open(rules, &database).unwrap()),
-        agents: Arc::new(crate::agents_view::Agents::new(
-            Arc::new(
-                volee_harness::ClaudeCode::new(volee_harness::SystemRunner)
-                    .with_program("/nowhere/claude"),
-            ),
-            None,
-            None,
-            &database,
-            None,
-            volee_config::Config::default(),
-            Arc::new(crate::ignored::Ignored::load(dir.path().join("ignored"))),
-        )),
-        projects: None,
-    };
-    let actions = Arc::new(Actions::open(parts, &database).unwrap());
+    let again = Arc::clone(&resumer) as Arc<dyn fix::Resumer>;
+    let actions = Arc::new(crate::actions::tests::opened(dir.path(), &database, again));
     let post = Post::open(&database, actions, ui).unwrap();
     let written = post.store().put_letter(&NewLetter {
         key: "k1".to_owned(),

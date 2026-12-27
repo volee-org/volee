@@ -170,9 +170,8 @@ impl Kept {
     /// Whether something moved.
     pub(crate) fn carry(store: &Store, ways: &crate::follow::Ways) -> Result<bool, StoreError> {
         let mut kept = Self::read(store);
-        let gone = |session: &String| ways.left(session);
-        let declared: Vec<_> = kept.declared.extract_if(.., |id, _| gone(id)).collect();
-        let aside: Vec<_> = kept.aside.extract_if(.., |id, _| gone(id)).collect();
+        let declared = ways.take(&mut kept.declared);
+        let aside = ways.take(&mut kept.aside);
         if declared.is_empty() && aside.is_empty() {
             return Ok(false);
         }

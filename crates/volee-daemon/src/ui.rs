@@ -33,7 +33,7 @@ use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
 use crate::agents_view::Agents;
-use crate::chime::{Chime, GitRead, Heard, Moment};
+use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -393,9 +393,10 @@ async fn feed(
     let mut published = Snapshot::default();
     let started = shared.started_at.as_millis();
     let mut told = Told::new(started);
-    let mut heard = Heard::new(started);
+    let quiet_ended = sources.store().map(|store| crate::chime::read_end(&store));
+    let mut heard = Heard::new(started).since(quiet_ended.unwrap_or_default());
     // When a question left to its lead starts to call the person, or one that
-    // nobody answered calls again.
+    // nobody answered calls again, or the quiet hours end.
     let mut rings_at = None::<i64>;
     loop {
         // Seen now: what changes while building wakes the loop again.
@@ -472,15 +473,21 @@ async fn feed(
                     shared.settings.reports,
                     crate::acts::now_ms(),
                 );
-                rings_at = next;
+                let mut rung = Rung::default();
+                if let Some(chime) = &chime {
+                    let before = heard.ended();
+                    rung = heard.hear(chime, &calls, &git, Moment::now());
+                    if heard.ended() != before
+                        && let Some(store) = sources.store()
+                    {
+                        crate::chime::keep_end(&store, heard.ended());
+                    }
+                }
+                rings_at = next.into_iter().chain(rung.next).min();
                 if let Some(notifier) = &notifier {
                     let anywhere = chime.as_ref().is_none_or(Chime::notifies_unfocused);
                     let watching = open.any() && (open.looked_at() || !anywhere);
-                    told.tell(notifier, &calls, watching);
-                }
-                if let Some(chime) = &chime {
-                    let reminds = heard.hear(chime, &calls, &git, Moment::now());
-                    rings_at = rings_at.into_iter().chain(reminds).min();
+                    told.tell(notifier, &calls, watching, rung.quiet);
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -509,8 +516,14 @@ async fn until(at: Option<i64>) {
     let Some(at) = at else {
         return std::future::pending().await;
     };
-    let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
-    tokio::time::sleep(Duration::from_millis(left)).await;
+    // By the minute: the timer stops while the computer sleeps, the time does not.
+    loop {
+        let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
+        if left == 0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(left).min(Duration::from_secs(60))).await;
+    }
 }
 
 /// `ui.subscribe`: the current snapshot, then each new one.
@@ -818,7 +831,8 @@ pub(crate) fn launches_changed(shared: &Shared) {
 
 /// The agent of the session `from` goes on in the session `into`, which the
 /// caller knows to be the same agent (ADR 0063): everything kept for it goes
-/// with it, before anything is handed to it. Whether something moved.
+/// with it, before anything is handed to it. Whether something moved: `false`
+/// with [`crate::follow::Via::Settings`] says that it is there already.
 #[allow(dead_code)] // Its caller comes with the settings of a running agent.
 pub(crate) async fn go_on(
     shared: &Arc<Shared>,

@@ -73,7 +73,7 @@ pub struct Settings {
     /// How many minutes after the first sound it plays once more for what still
     /// waits; 0 never does.
     pub remind_after: u32,
-    /// The hours with no such reminder.
+    /// The hours with neither sound nor notification.
     pub quiet_hours: Option<QuietHours>,
     /// Whether a system notification shows while an interface is open without
     /// the focus.

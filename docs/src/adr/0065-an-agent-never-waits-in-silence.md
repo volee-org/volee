@@ -48,7 +48,26 @@ even behind other windows.
    While its dialog is still open, no message can answer it: volee says that only
    the terminal can, and never types there.
 6. **The sound comes back once**, after `sound.remind_after` (30 minutes), for what still
-   waits, never in `sound.quiet_hours`: it waits for their end.
+   waits.
+
+   **In `sound.quiet_hours`, neither sound nor notification**, the first one of a call
+   included, and for every kind. What waits stays on the screen: marks, counts and
+   lists do not change. Their end is one sound and one notification, each by its own
+   settings, whatever the number of things that wait, and nothing when nothing does.
+   There are none by default. Four choices go with it:
+
+   - what had its reminder before these hours does not ring at their end: an old wait would
+     ring every morning;
+   - what came during them rings once, at their end, with no reminder after: that alert is
+     the only one;
+   - work that finished during them is not told at their end: it waits for no answer;
+   - without reminders (`remind_after = 0`), their end tells only what came during them.
+
+   The daemon looks at the clock and at the settings every five minutes while they last,
+   so that a daylight saving change or other hours apply. It keeps when they
+   ended: a daemon that starts later tells an end that none told, and never one twice. It
+   waits for any such time by steps of a minute, because its timer should stop while the
+   computer sleeps; that was not measured.
 7. **An open volee nobody looks at does not count.** The interface tells the daemon when its
    terminal gains or loses the focus, and the notification is sent when no open one has
    it (`sound.notify_unfocused`).

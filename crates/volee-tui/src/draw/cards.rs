@@ -268,10 +268,10 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
         _ => "o detail",
     };
     let mut keys = Vec::new();
-    if app.on_one_over() {
+    if app.on_one_over() && app.can_press(Do::SetAside).is_ok() {
         keys.push(("space a z close", Do::SetAside));
     } else if agent.is_some_and(|agent| app.to_close(agent)) {
-        // Nobody leads it: only the mission itself can be closed.
+        // On the line of the mission itself, that key has no agent to act on.
         keys.push(("space a c close", Do::CloseMission));
     }
     keys.extend([(closer, Do::ZoomIn), (open, Do::Open), ("↵ open", Do::View)]);

@@ -1,5 +1,6 @@
 //! Telling the person that an agent waits, when no terminal interface is open,
-//! or none has the focus: one system notification per call.
+//! or none has the focus: one system notification per call, and one for all that
+//! waits when the quiet hours end.
 //!
 //! The daemon has no notifier unless its caller gives one, so that a test
 //! never shows anything.
@@ -10,6 +11,7 @@ use volee_proto::ui::{Snapshot, UiAgent};
 use volee_sound::Kind;
 
 use crate::calls::{self, Call, Seen};
+use crate::chime::Quiet;
 
 /// The longest line of a notification.
 const BODY: usize = 120;
@@ -99,39 +101,83 @@ impl Told {
     }
 
     /// Notifies the new calls of `snapshot`, unless somebody `watching` has
-    /// them on screen.
-    pub(crate) fn tell(&mut self, notifier: &Notifier, snapshot: &Snapshot, watching: bool) {
-        for call in self.fresh(snapshot) {
-            if !watching {
-                let (title, body) = words(&call, &snapshot.agents);
-                notifier.show(&title, &body);
-            }
+    /// them on screen, or as the quiet hours say.
+    pub(crate) fn tell(
+        &mut self,
+        notifier: &Notifier,
+        snapshot: &Snapshot,
+        watching: bool,
+        quiet: Quiet,
+    ) {
+        for (title, body) in self.says(snapshot, watching, quiet) {
+            notifier.show(&title, &body);
+        }
+    }
+
+    /// The title and the line of each notification.
+    fn says(&mut self, snapshot: &Snapshot, watching: bool, quiet: Quiet) -> Vec<(String, String)> {
+        // Read whatever is told: what came meanwhile is not new afterwards.
+        let fresh = self.fresh(snapshot);
+        let agents = &snapshot.agents;
+        if watching {
+            return Vec::new();
+        }
+        match quiet {
+            Quiet::During => Vec::new(),
+            Quiet::Over => Vec::from_iter(together(&calls::of(snapshot), agents)),
+            Quiet::No => fresh.iter().map(|call| words(call, agents)).collect(),
         }
     }
 }
 
-fn words(call: &Call<'_>, agents: &[UiAgent]) -> (String, String) {
-    let name = agents
+/// One notification for all that waits, if something does.
+fn together(calls: &[Call<'_>], agents: &[UiAgent]) -> Option<(String, String)> {
+    match calls {
+        [] => None,
+        [call] => Some(words(call, agents)),
+        _ => {
+            let mut names: Vec<String> = Vec::new();
+            for call in calls {
+                let name = name_of(call, agents);
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            let title = format!("volee: {} things wait for you", calls.len());
+            Some((title, one_line(&names.join(", "))))
+        }
+    }
+}
+
+fn name_of(call: &Call<'_>, agents: &[UiAgent]) -> String {
+    agents
         .iter()
         .find(|agent| agent.session_id == call.session)
         .and_then(|agent| agent.name.clone())
-        .unwrap_or_else(|| "an agent".to_owned());
+        .unwrap_or_else(|| "an agent".to_owned())
+}
+
+/// `text` on one line, cut when it is long.
+fn one_line(text: &str) -> String {
+    let line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if line.chars().count() > BODY {
+        format!("{}…", line.chars().take(BODY - 1).collect::<String>())
+    } else {
+        line
+    }
+}
+
+fn words(call: &Call<'_>, agents: &[UiAgent]) -> (String, String) {
+    let name = name_of(call, agents);
     let what = match call.kind {
         _ if call.in_words => "waits for you",
         Kind::Permission => "waits for a permission",
         _ => "waits for a question",
     };
-    let line: String = call
-        .line
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect();
-    let body = if line.chars().count() > BODY {
-        format!("{}…", line.chars().take(BODY - 1).collect::<String>())
-    } else {
-        line
-    };
-    (format!("volee: {name} {what}"), body)
+    (format!("volee: {name} {what}"), one_line(call.line))
 }
 
 #[cfg(test)]
@@ -189,6 +235,47 @@ mod tests {
         let fresh = told.fresh(&cards);
         assert_eq!(fresh.len(), 1);
         assert_eq!(fresh[0].id, "new");
+    }
+
+    #[test]
+    fn the_quiet_hours_are_told_once_at_their_end() {
+        let mut told = Told::default();
+        let one = with(vec![card("a", "ls")]);
+        assert_eq!(told.says(&one, false, Quiet::No).len(), 1);
+        let mut two = with(vec![card("a", "ls"), card("b", "rm")]);
+        two.decisions[1].session_id = "t".to_owned();
+        two.agents = ["s", "t"].map(named).to_vec();
+        assert_eq!(told.says(&two, false, Quiet::During), []);
+        let end = told.says(&two, false, Quiet::Over);
+        let title = "volee: 2 things wait for you".to_owned();
+        assert_eq!(end, [(title, "the s, the t".to_owned())]);
+        assert_eq!(told.says(&two, false, Quiet::No), []);
+    }
+
+    #[test]
+    fn one_thing_left_at_the_end_is_told_in_its_words() {
+        let mut told = Told::default();
+        let one = with(vec![card("a", "ls")]);
+        told.says(&one, false, Quiet::During);
+        let end = told.says(&one, false, Quiet::Over);
+        let title = "volee: an agent waits for a permission".to_owned();
+        assert_eq!(end, [(title, "ls".to_owned())]);
+    }
+
+    #[test]
+    fn nothing_is_told_at_the_end_to_somebody_who_looks() {
+        let mut told = Told::default();
+        let one = with(vec![card("a", "ls")]);
+        assert_eq!(told.says(&one, true, Quiet::Over), []);
+        assert_eq!(told.says(&one, false, Quiet::No), []);
+    }
+
+    fn named(session: &str) -> UiAgent {
+        UiAgent {
+            session_id: session.to_owned(),
+            name: Some(format!("the {session}")),
+            ..UiAgent::default()
+        }
     }
 
     #[test]
