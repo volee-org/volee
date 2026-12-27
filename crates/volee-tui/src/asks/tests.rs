@@ -296,13 +296,16 @@ fn no_key_reaches_the_agent_while_the_window_is_open() {
                 assert_ne!(effect, Some(Effect::Quit), "{before:?} {code:?}");
                 assert!(!matches!(effect, Some(Effect::See(_) | Effect::Where(_))));
                 // Nor the next one, when that one closed the window. After an
-                // `i` it is for the agent it opened, which is the one that asks.
+                // `i` it is for the agent it opened, which is the one that asks,
+                // and after `ctrl+q`, which only leaves, for the one in front.
                 if app.asks.is_none() {
                     let view = app.live.as_ref().expect("a conversation");
                     let opened = view.typing() && view.session != "lead-shop";
                     assert!(!opened || (code == KeyCode::Char('i') && held.is_empty()));
+                    let left = code == KeyCode::Char('q') && held == KeyModifiers::CONTROL;
                     let next = press(&mut app, KeyCode::Char('x'));
-                    assert_eq!(next, opened.then(|| typed('x')), "{before:?} {code:?}");
+                    let wanted = (opened || left).then(|| typed('x'));
+                    assert_eq!(next, wanted, "{before:?} {code:?} {held:?}");
                 }
             }
         }
@@ -487,16 +490,14 @@ fn an_agent_just_answered_is_not_counted_while_claude_code_still_says_it_asks() 
 fn an_i_on_a_request_writes_to_the_agent_that_asks_from_the_first_letter() {
     let sentence = "yes, but keep the old cache until quite sure of it";
     // Typed at once or slowly, for longer than any wait of the window closed.
-    // The agent in front may be the one that asks.
-    let asks = ["api-orders", "lead-shop"];
-    for (session, every) in asks.into_iter().flat_map(|s| [1, 40, 120, 400].map(|e| (s, e))) {
-        let mut app = viewing(vec![permission("p1", session)]);
+    for every in [1, 40, 120, 400] {
+        let mut app = viewing(vec![permission("p1", "api-orders")]);
         press(&mut app, F2);
         screen(&mut app, 100, 30);
         app.now += GUARD_MS;
         assert_eq!(
             press(&mut app, KeyCode::Char('i')),
-            Some(Effect::View(session.to_owned()))
+            Some(Effect::View("api-orders".to_owned()))
         );
         assert!(app.asks.is_none());
         for c in sentence.chars() {
@@ -511,4 +512,59 @@ fn an_i_on_a_request_writes_to_the_agent_that_asks_from_the_first_letter() {
     app.now += GUARD_MS;
     press(&mut app, KeyCode::Char('i'));
     assert!(relayed(app.paste("all of it").as_ref()));
+}
+
+/// The window over `lead-shop` in INSERT, on one permission, read.
+fn asked() -> App {
+    let mut app = viewing(vec![permission("p1", "api-orders")]);
+    press(&mut app, F2);
+    screen(&mut app, 100, 30);
+    app.now += GUARD_MS;
+    app
+}
+
+#[test]
+fn what_is_written_once_the_window_was_left_reaches_the_agent_whole() {
+    let ctrl_q = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+    for leaving in [KeyEvent::from(KeyCode::Esc), ctrl_q] {
+        for every in [1, 40, 120] {
+            let mut app = asked();
+            assert_eq!(app.key(leaving), None);
+            assert!(app.asks.is_none());
+            // The same key once more would interrupt the agent, or leave it.
+            app.now += every;
+            assert_eq!(app.key(leaving), None);
+            assert!(app.live.as_ref().is_some_and(LiveView::typing));
+            for c in "yes, go on".chars() {
+                app.now += every;
+                assert_eq!(press(&mut app, KeyCode::Char(c)), Some(typed(c)));
+            }
+        }
+        let mut app = asked();
+        app.key(leaving);
+        assert!(relayed(app.paste("all of it").as_ref()));
+    }
+    // A moment later `esc` is the agent's again.
+    let mut app = asked();
+    press(&mut app, KeyCode::Esc);
+    app.now += LATE_MS;
+    assert!(relayed(press(&mut app, KeyCode::Esc).as_ref()));
+}
+
+#[test]
+fn what_follows_an_answer_at_once_is_not_for_the_agent() {
+    for answer in ['y', 'n'] {
+        let mut app = asked();
+        let sent = press(&mut app, KeyCode::Char(answer));
+        assert!(matches!(sent, Some(Effect::Call(Call::Decide(..)))));
+        assert!(app.asks.is_none());
+        assert_eq!(app.paste("all of it"), None);
+        // With all that goes on from it without a pause.
+        for c in "es, go on with it".chars() {
+            app.now += 40;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{answer} {c}");
+        }
+        app.now += LATE_MS;
+        assert_eq!(press(&mut app, KeyCode::Char('g')), Some(typed('g')));
+    }
 }

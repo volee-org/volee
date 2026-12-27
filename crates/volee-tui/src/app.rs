@@ -1744,7 +1744,7 @@ impl App {
             self.arm();
             return self.played(effect);
         }
-        if self.late_for_the_asks() && self.drops_late(key) {
+        if self.late_for_the_asks(Some(key)) && self.drops_late(key) {
             return None;
         }
         let effect = if self.live.is_some() {

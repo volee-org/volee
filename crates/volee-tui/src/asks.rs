@@ -81,8 +81,8 @@ pub(crate) struct Watch {
     news: Option<(String, i64)>,
     /// When something last waited.
     waited: Option<i64>,
-    /// When the window closed.
-    closed: Option<i64>,
+    /// When the window closed, and whether by a key that only leaves.
+    closed: Option<(i64, bool)>,
     /// Where the badge is, for a click.
     pub(crate) at: Option<Rect>,
 }
@@ -293,19 +293,29 @@ impl App {
         self.arm();
     }
 
-    /// Back to the agent: its keys are its own again in a moment.
-    fn close_asks(&mut self) {
+    /// Back to the agent, by `key`: its keys are its own again in a moment.
+    fn close_asks(&mut self, key: KeyEvent) {
         if let Some(asks) = self.asks.take() {
             self.act.take_back(asks.kept);
         }
-        self.watch.closed = Some(self.now);
+        self.watch.closed = Some((self.now, self.only_leaves(key)));
     }
 
-    /// Whether a key still belongs to the window that just closed.
-    pub(crate) fn late_for_the_asks(&self) -> bool {
-        self.watch
-            .closed
-            .is_some_and(|closed| (0..LATE_MS).contains(&(self.now - closed)))
+    /// Whether `key` does nothing but leave the window: no text has it.
+    fn only_leaves(&self, key: KeyEvent) -> bool {
+        key.code == KeyCode::Esc || is(self.back_key(), key)
+    }
+
+    /// Whether `key`, or a paste, still belongs to the window that just closed.
+    /// Once the person left it on purpose, what they write is for the agent,
+    /// from the first letter; the same key again would interrupt or leave it.
+    pub(crate) fn late_for_the_asks(&self, key: Option<KeyEvent>) -> bool {
+        self.watch.closed.is_some_and(|(at, left)| {
+            let writes = left
+                && self.live.as_ref().is_some_and(LiveView::typing)
+                && !key.is_some_and(|key| self.only_leaves(key));
+            (0..LATE_MS).contains(&(self.now - at)) && !writes
+        })
     }
 
     /// The open request left without an answer of this window: the window
@@ -327,7 +337,7 @@ impl App {
             if matches!(self.act.mode, Mode::Gone { .. }) {
                 return None;
             }
-            self.close_asks();
+            self.close_asks(key);
             // Its own key says that the window is over: what follows, however
             // fast, is for the agent.
             if is(self.requests_key(), key) {
@@ -358,7 +368,6 @@ impl App {
         if let Some(asks) = &mut self.asks {
             asks.said = said;
         }
-        // The one in front may be the one that asked: it opens again.
         let opened = matches!(effect, Some(Effect::View(_) | Effect::Terminal(..)));
         let listed = if dead {
             !self.asks_waiting().is_empty()
@@ -366,11 +375,11 @@ impl App {
             back && self.asks.as_ref().is_some_and(|asks| !asks.direct)
         };
         if opened {
-            self.close_asks();
+            self.close_asks(key);
             // What is typed next, however fast, is for the agent just opened.
             self.watch.closed = None;
         } else if matches!(self.act.mode, Mode::None) && !listed {
-            self.close_asks();
+            self.close_asks(key);
         }
         effect
     }
@@ -394,7 +403,7 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => {
                 asks.on = waiting.get((at + 1).min(last)).map(|a| a.id.clone());
             }
-            KeyCode::Esc | KeyCode::Char('q') => self.close_asks(),
+            KeyCode::Esc | KeyCode::Char('q') => self.close_asks(key),
             KeyCode::Enter | KeyCode::Char('o') => {
                 if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
                     return None;
@@ -404,7 +413,7 @@ impl App {
                     self.open_ask(&ask.id);
                 } else {
                     let session = ask.session.clone();
-                    self.close_asks();
+                    self.close_asks(key);
                     let opened = self.view_agent(session, ViewMode::Normal);
                     if opened.is_some() {
                         self.watch.closed = None;
