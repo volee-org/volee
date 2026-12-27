@@ -91,6 +91,7 @@
   - [0060. Every window has one frame, over a screen that fades](adr/0060-one-frame-for-every-window.md)
   - [0061. All work is a mission, and a mission is a list of actions](adr/0061-all-work-is-a-mission.md)
   - [0062. Each agent has one colour, chosen once by the daemon](adr/0062-one-colour-per-agent.md)
+  - [0063. An agent keeps its role when its conversation has a new session](adr/0063-an-agent-keeps-its-role-in-a-new-session.md)
   - [Template](adr/template.md)
 
 # Project
