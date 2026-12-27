@@ -24,6 +24,9 @@ Real leads, coordinators and workers, launched by volee in the background (haiku
   back and the message is handed over again.
 - stranger: a session of the person with the same name and folder is neither taken nor stopped.
 - rights: an agent is refused, the lead above it may change the effort and not the mode.
+- window: the person renames the session in Claude Code, then changes the effort in the window that
+  `,` then tab opens, at three sizes: the window says the name of the session, the agent is reached
+  by both names, and a change made there is the one the hooks say.
 - ctrlx: ctrl+x on the old session, the copy stopped but listed: is the folder still there? A
   measure, never a failure.
 - typed: words typed in `claude attach` and not sent, when the change is made: are they still in the
@@ -46,8 +49,8 @@ import journey as J
 from common import listed, state
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
-RECALL = "Reply with only the word I asked you to remember."
-CASES = "proof,lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,ctrlx,typed,cache"
+RECALL = "At the start I gave you one word to keep in mind. Which one? Answer with that word alone."
+CASES = "proof,lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,window,ctrlx,typed,cache"
 
 
 def rows(j, query, *values):
@@ -500,29 +503,33 @@ def rights(j, repo, n):
     boss, under = "{}-boss{}".format(j.prefix, n), "{}-under{}".format(j.prefix, n)
     launch(j, "lead", boss, READY, "--repo", repo)
     above = Tuned(j, boss, repo)
+    launch(j, "worker", repo, under, READY)
+    agent = Tuned(j, under, repo)
+    linked = j.volee("link", under, "worker", "--lead", boss)
+    j.require(what + ": the person puts the worker under the lead", linked.returncode == 0,
+              linked.stdout + linked.stderr)
+
+    pane = j.window([j.claude_program, "attach", above.first[:8]], cwd=repo, name="lead" + str(n))
+    time.sleep(6)
 
     def typed(command):
-        """The lead types it: who calls is read from the processes, not from what is said.
-        Returns what the command printed, or None when it was not run."""
-        j.volee("tell", boss, "Use the Bash tool to run exactly this, then stop: " + command,
-                "--wait", "60")
+        """Typed with `!` in the session of the lead, whose process calls: who calls is read from
+        the processes, not from what is said."""
         above.rests()
-        calls = [c for c in above.now().tool_calls("Bash")
-                 if command in (c["input"].get("command") or "")]
-        return (calls[-1]["result"] or "") if calls else None
+        pane.keys("!")
+        pane.type(command, pause=1)
+        pane.keys("Enter")
 
-    ran = typed("{} launch worker {} {} 'Reply with the single word ready.' --model haiku "
-                "--effort low".format(j.binary, repo, under))
-    j.require(what + ": the lead launches a worker", ran is not None, ran)
-    agent = Tuned(j, under, repo)
     for asked, of, which in (("--permission-mode plan", under, "the permission mode of its worker"),
                              ("--lead-answers yes", under, "who answers for its worker"),
                              ("--effort high", boss, "its own settings")):
-        said = typed("{} tune {} {}".format(j.binary, of, asked))
-        j.check("{}: the lead does not change {}".format(what, which), "refused" in (said or ""), said)
+        before = pane.screen().count("refused")
+        typed("{} tune {} {}".format(j.command, of, asked))
+        j.check("{}: the lead does not change {}".format(what, which),
+                j.wait(lambda: pane.screen().count("refused") > before, 60, 1), pane.screen())
     change = agent.read().get("change")
     j.check(what + ": nothing was written down", not change, change)
-    typed("{} tune {} --effort high --yes".format(j.binary, under))
+    typed("{} tune {} --effort high --yes".format(j.command, under))
     end = agent.becomes("back", "failed")
     j.check(what + ": it changes the effort of its worker", end.get("state") == "back", end)
     lines = journal(j)
@@ -550,6 +557,56 @@ def stranger(j, repo, n):
     j.run([j.claude_program, "stop", mine[:8]])
 
 
+def window(j, repo, n):
+    what = "window {}".format(n)
+    agent, other = worker(j, repo, "window{}".format(n)), "{}-river{}".format(j.prefix, n)
+    pane = j.window([j.claude_program, "attach", agent.first[:8]], cwd=repo, name="rename" + str(n))
+    time.sleep(6)
+    pane.type("/rename " + other)
+    pane.keys("Enter")
+    j.require(what + ": Claude Code calls its session " + other, j.wait(lambda: any(
+        s.get("sessionId") == agent.first and s.get("name") == other
+        for s in j.claude_sessions(unfiltered=True)), 60, 1), pane.screen())
+    pane.keys("ctrl+z")
+    j.check(what + ": volee knows the two names", j.wait(
+        lambda: agent.row().get("session_name") == other, 30, 1), agent.row())
+    ui = j.interface()
+    j.require(what + ": volee opens", ui.sees("Tree"))
+    ui.keys("/")
+    ui.type(agent.name)
+    ui.keys("Enter", ",", "Tab")
+    said = "called {} in Claude Code".format(other)
+    for cols, rows_ in ((190, 50), (120, 40), (80, 24)):
+        j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows_))
+        j.check("{}: at {}x{} the window says its settings and its other name".format(
+            what, cols, rows_), ui.sees("settings of " + agent.name[:12], said, "the lead answers",
+                                        "esc"), ui.screen())
+        ui.show("the window, {}x{}".format(cols, rows_))
+    ui.keys("Down", "Right")
+    chosen = [line for line in ui.screen().splitlines() if "▸ effort" in line]
+    j.check(what + ": another effort is chosen", any("‹ medium ›" in line for line in chosen), chosen)
+    ui.show("an effort is chosen")
+    ui.keys("Enter")
+    end = agent.becomes("back", "failed", "dropped")
+    ui.show("after the change")
+    j.check(what + ": it is back", end.get("state") == "back", end)
+    j.check(what + ": Claude Code still calls its session " + other, j.wait(lambda: any(
+        s.get("sessionId") == end.get("session_id") and s.get("name") == other
+        for s in j.claude_sessions(unfiltered=True)), 20, 1), agent.row())
+    j.check(what + ": the window does not say any more that it waits",
+            ui.lacks("waits for the end"), ui.screen())
+    turns = agent.turns()
+    j.volee("tell", other, RECALL, "--wait", "90")
+    j.check(what + ": a message to that name reaches it", j.wait(
+        lambda: agent.turns() > turns, 180, 1))
+    agent.ran_with(what, effort="medium")
+    ui.keys("Escape")
+    ui.show("the tree after it")
+    for name in (agent.name, other):
+        done = j.volee("tune", name)
+        j.check("{}: it answers to {}".format(what, name), done.returncode == 0, done.stderr)
+
+
 def ctrlx(j, repo, n):
     """A measure for ADR 0067, on throwaway agents."""
     agent = worker(j, repo, "ctrlx{}".format(n))
@@ -564,15 +621,22 @@ def ctrlx(j, repo, n):
     pane = j.window([j.claude_program, "agents"], cwd=repo, name="agents{}".format(n))
     time.sleep(6)
     # Both have the name: what is left afterwards says which one it was.
-    for _ in range(8):
-        if any(line.lstrip().startswith("❯") and agent.name in line
-               for line in pane.screen().splitlines()):
+    seen = 0
+    for _ in range(12):
+        # The copy comes first: the old one is the second of that name.
+        seen += any(line.lstrip().startswith("❯") and agent.name in line
+                    for line in pane.screen().splitlines())
+        if seen == 2:
             break
         pane.keys("Down")
     pane.keys("C-x", pause=1)
     pane.show("ctrl+x once")
-    pane.keys("C-x", pause=4)
-    pane.show("ctrl+x twice")
+    # It warns of what would be lost, up to twice: a person who goes on is not stopped.
+    for time_ in ("twice", "three times", "four times"):
+        if "ctrl+x again" not in pane.screen():
+            break
+        pane.keys("C-x", pause=4)
+        pane.show("ctrl+x " + time_)
     left = [s.get("sessionId") for s in j.claude_sessions(unfiltered=True)
             if s.get("name") == agent.name]
     j.say("MEASURE ctrlx {}: old one listed {}, copy listed {}, folder there {}, file there {}".format(
@@ -620,7 +684,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     cases = {"proof": proof, "lead": lead, "coordinator": coordinator, "worker": worker_changes,
              "busy": busy, "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
-             "rights": rights, "ctrlx": ctrlx, "typed": typed, "cache": cache}
+             "rights": rights, "window": window, "ctrlx": ctrlx, "typed": typed, "cache": cache}
     for name in os.environ.get("CASES", CASES).split(","):
         for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
             j.say("######## {} {}".format(name, n))
