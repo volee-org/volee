@@ -139,6 +139,8 @@ def run(j):
 
     # ---- 5. a question held while the daemon is restarted ------------------------------------------
     asks = j.agent("asks", ASK)
+    # The panel shows what the selected agent asks, and only it.
+    j.require("the agent that asks is selected", select(ui, asks.name))
     j.require("the question shows as a card", ui.card("Which tree?", "Pine"))
     j.require("and in the agent's terminal", asks.pane.sees("Which tree?", DIALOG, timeout=15))
     j.stop_daemon()
