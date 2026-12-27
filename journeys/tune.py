@@ -2,6 +2,11 @@
 
 Real leads, coordinators and workers, launched by volee in the background (haiku), changed with
 `volee tune`. Each case runs REPEAT times (3), on a new agent each time:
+- proof: first of all, since the recovery of a killed daemon rests on it. Without volee's change, by
+  hand: a worker is stopped and goes on in a copy, started without --permission-mode, once with the
+  settings file of its launch and once without. Measured: does the process of the copy carry
+  `--resume <old id>`, `--settings ...-<launch>.json` or VOLEE_LAUNCH, and does the copy keep the
+  permission mode of its conversation?
 - lead, coordinator, worker: at rest, its effort and mode change, then its model. The same session
   for the first two, a copy for the worker; the word it was given before is still known; its
   hooks say the new values; one process of it runs; the old session of a copy runs no more.
@@ -35,7 +40,7 @@ from common import listed, state
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
 RECALL = "Reply with only the word I asked you to remember."
-CASES = "lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,ctrlx,typed,cache"
+CASES = "proof,lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,ctrlx,typed,cache"
 
 
 def rows(j, query, *values):
@@ -196,6 +201,55 @@ def both_changes(agent, what, copy):
     moved = {k: (before.get(k), after.get(k)) for k in ("mission", "parent", "role", "branch", "cwd")
              if before.get(k) != after.get(k)}
     j.check(what + ": its mission, role, parent and branch are the same", not moved, moved)
+
+
+def proof(j, repo, n):
+    """A measure. Only what the copy is known by is printed, never its environment."""
+    label = "{}-proof{}".format(j.prefix, n)
+    # Another mode than the default one: a copy that forgot it is seen.
+    done = j.volee("launch", "worker", repo, label, READY, "--model", "haiku", "--effort", "low",
+                   "--permission-mode", "acceptEdits")
+    j.require("proof {}: a worker in acceptEdits".format(n), done.returncode == 0, done.stderr[-300:])
+    agent = Tuned(j, label, repo)
+    agent.ran_with("proof {}, before".format(n), mode="acceptEdits")
+    briefs = os.path.join(j.state_dir, "briefs")
+    own = [f for f in os.listdir(briefs) if f.startswith(label + "-") and f.endswith(".json")]
+    j.require("proof {}: its settings file".format(n), len(own) == 1, own)
+    launched = own[0][len(label) + 1:-len(".json")]
+    source = agent.first
+    for given in (["--settings", os.path.join(briefs, own[0])], []):
+        how = "with its settings file" if given else "without it"
+        j.run([j.claude_program, "stop", source[:8]])
+        j.wait(lambda: not agent.running(), 30, 0.5)
+        time.sleep(6)
+        before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
+        said = j.run([j.claude_program, "--bg", "--resume", source, "-w",
+                      os.path.basename(agent.cwd), "--name", label, "--model", "haiku"] + given,
+                     cwd=repo)
+        new = j.wait(lambda: [s for s in agent.running() if s.get("sessionId") not in before], 30, 1)
+        j.require("proof {} {}: a copy runs".format(n, how), new, said.stdout + said.stderr)
+        copy, pid = new[0]["sessionId"], str(new[0]["pid"])
+        j.ids.append(copy)
+        j._write_allowed()
+        words = j.run(["ps", "-ww", "-o", "command=", "-p", pid]).stdout.split()
+        # `eww` shows the environment too: only whether one variable is there is kept.
+        carried = "VOLEE_LAUNCH=" + launched in j.run(
+            ["ps", "eww", "-o", "command=", "-p", pid]).stdout.split()
+        j.say("MEASURE proof {} {}: --resume <old id> {}, --settings of its launch {}, "
+              "VOLEE_LAUNCH {}, folder {}".format(n, how, source in words,
+                                 any(w.endswith("-{}.json".format(launched)) for w in words), carried,
+                                 new[0].get("cwd") == agent.cwd))
+        one = J.Agent(j, label, copy, None)
+        # On its own session: volee may still show the old one under this name.
+        j.volee("tell", copy, "Reply with only the word go.", "--wait", "60")
+        mode = j.wait(lambda: [json.loads(p).get("permission_mode") for (p,) in rows(
+            j, "SELECT payload FROM hook_events WHERE session_id = ? AND event = 'Stop'", copy)], 90, 1)
+        j.say("MEASURE proof {} {}: started without --permission-mode, its turn ran in {} "
+              "(acceptEdits before); its transcript says {}".format(
+                  n, how, mode, [e["permissionMode"] for e in one.transcript()
+                                 if e.get("permissionMode")]))
+        source = copy
+    j.run([j.claude_program, "stop", source[:8]])
 
 
 def lead(j, repo, n):
@@ -420,8 +474,8 @@ def run(j):
     j.config("agents = { poll_interval = 2 },\n")
     j.volee("repos", "add", repo)
     j.require("the journey's daemon starts", j.start_daemon())
-    cases = {"lead": lead, "coordinator": coordinator, "worker": worker_changes, "busy": busy,
-             "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
+    cases = {"proof": proof, "lead": lead, "coordinator": coordinator, "worker": worker_changes,
+             "busy": busy, "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
              "rights": rights, "ctrlx": ctrlx, "typed": typed, "cache": cache}
     for name in os.environ.get("CASES", CASES).split(","):
         for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
