@@ -24,20 +24,20 @@ expression: "screen(app, width, height)"
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │ tool, change this setting, or answer for   ║     ┃
 │     ║    theme                        auto                default │ the agent of another lead.                 ║     ┃
 │     ║    animations                   on                  default │                                            ║     ┃
-│     ║    birds at rest                after 5 min         default │ Only you can turn it on in volee, never an ║     ┃
-│     ║    plumage                      swallow             default │ agent. Written in settings.json by a       ║     ┃
+│     ║    birds at rest                after 5 min         default │ Only you can turn it on in volee, never    ║     ┃
+│     ║    plumage                      swallow             default │ an agent. Written in settings.json by a    ║     ┃
 │     ║                                                             │ program, it does not count; in config.lua  ║     ┃
 │     ║                                                             │ it does, and the Journal says so.          ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
+│     ║                                                             │                                            ║     ┃
 ╰─ ? k║                                                             │                                            ║how ━┛
 ╭─ ▸ w║                                                             │                                            ║min ─╮
-│ Bash║                                                             │                                            ║     │
-│     ║                                                                                                          ║     │
-│ y al║  ↑↓ line   e open config.lua   esc close                                                                 ║     │
-│     ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     │
+│ Bash║                                                                                                          ║     │
+│     ║  ↑↓ line   e open config.lua   esc close                                                                 ║     │
+│ y al╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     │
 │ repo shop-api · branch feat/orders · worker of checkout                                                              │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
