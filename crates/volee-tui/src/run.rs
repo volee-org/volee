@@ -124,7 +124,7 @@ enum Message {
     /// What closing a mission would do, or why it cannot be closed.
     CanClose(String, Box<Result<crate::close::Plan, Vec<String>>>),
     /// The same for each mission that is over.
-    CanCloseOver(Vec<(String, Result<crate::close::Plan, Vec<String>>)>),
+    CanCloseOver(u32, Vec<(String, Result<crate::close::Plan, Vec<String>>)>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -551,11 +551,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Close(plan, text)) => {
                     close_mission(&app, *plan, text, &options.socket, &home, &sender);
                 }
-                Some(Effect::PlanOver(missions)) => {
-                    plan_over(&app, missions, &options.socket, &home, &sender);
+                Some(Effect::PlanOver(look, missions)) => {
+                    plan_over(&app, look, missions, &options.socket, &home, &sender);
                 }
-                Some(Effect::CloseOver(plans)) => {
-                    close_over(&app, plans, &options.socket, &home, &sender);
+                Some(Effect::CloseOver(plans, left)) => {
+                    close_over(&app, (plans, left), &options.socket, &home, &sender);
                 }
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
@@ -968,8 +968,8 @@ fn received(
             None
         }
         Message::CanClose(mission, found) => app.can_close(&mission, *found),
-        Message::CanCloseOver(found) => {
-            app.can_close_over(found);
+        Message::CanCloseOver(look, found) => {
+            app.can_close_over(look, found);
             None
         }
         Message::Saw(report) => {
@@ -1530,7 +1530,7 @@ fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
 /// Looks at what closing a mission does, off the loop.
 fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
     let (snapshot, reach, sender) = (
-        app.snapshot.clone(),
+        crate::missions::facts::without_nodes(&app.snapshot),
         reach(app, socket, home),
         sender.clone(),
     );
@@ -1581,28 +1581,33 @@ fn close_mission(
 /// Looks at what closing each of these would do, off the loop.
 fn plan_over(
     app: &App,
+    look: u32,
     missions: Vec<String>,
     socket: &Path,
     home: &Path,
     sender: &Sender<Message>,
 ) {
-    let (snapshot, reach) = (app.snapshot.clone(), reach(app, socket, home));
+    let (snapshot, reach) = (
+        crate::missions::facts::without_nodes(&app.snapshot),
+        reach(app, socket, home),
+    );
     let sender = sender.clone();
     thread::spawn(move || {
-        let look = |mission: String| {
+        let one = |mission: String| {
             let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
             (mission, found)
         };
-        let found = missions.into_iter().map(look).collect();
-        let _ = sender.send(Message::CanCloseOver(found));
+        let found = missions.into_iter().map(one).collect();
+        let _ = sender.send(Message::CanCloseOver(look, found));
     });
 }
 
-/// Closes these one after the other, off the loop. One that fails does not hold
-/// the next.
+/// Closes these one after the other, off the loop, each judged again right
+/// before. One that fails or went on does not hold the next. `left` says which
+/// ones went on already.
 fn close_over(
     app: &App,
-    plans: Vec<crate::close::Plan>,
+    (plans, left): (Vec<crate::close::Plan>, Vec<String>),
     socket: &Path,
     home: &Path,
     sender: &Sender<Message>,
@@ -1617,9 +1622,24 @@ fn close_over(
             undone: Vec::new(),
         };
         let mut ok = true;
-        let mut said = Vec::new();
+        let mut said = left;
         for plan in &plans {
-            match crate::close::run(plan, &closing, &reach, &|_| {}) {
+            let name = &plan.mission;
+            let quick = Duration::from_secs(5);
+            let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
+                .map_err(|error| error.to_string())
+                .and_then(|now| {
+                    let found = crate::close::plan_for(&now, name, None, &[], &reach);
+                    act::over::again(&now, plan, found)
+                });
+            let plan = match judged {
+                Ok(plan) => plan,
+                Err(why) => {
+                    said.push(act::over::stays_open(name, &why));
+                    continue;
+                }
+            };
+            match crate::close::run(&plan, &closing, &reach, &|_| {}) {
                 Ok(report) => said.extend(report.lines()),
                 Err(why) => {
                     ok = false;

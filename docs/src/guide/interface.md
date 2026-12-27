@@ -564,7 +564,8 @@ A mission that one agent does is one card and one line: its name, its goal, the 
 of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `result to read`
 when one ended. `next` counts what was asked and what is proposed, never the release of a
 version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
-called a worker.
+called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+the last one left), that line stays and says so.
 
 `+` on it shows its actions, each with its number:
 
@@ -702,8 +703,9 @@ mission nobody gave a result for stays where it is.
 
 `space a z` on one of them looks at **all** of them at once. A window says what closing each
 does, and `y` closes those that lose nothing. The others stay open, each with the reason: `space a c`
-closes one of them, and asks you about what it holds. Selected, they are drawn
-together in the Tree.
+closes one of them, and asks you about what it holds. Each is looked at again right before
+it closes: one whose agent runs again, or that changed since you read the window, stays open, and
+volee says why. Selected, they are drawn together in the Tree.
 
 ## Ending an agent
 

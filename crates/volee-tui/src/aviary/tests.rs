@@ -981,3 +981,19 @@ fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
         assert_eq!(shown.matches(name).count(), 1, "{name}: {shown}");
     }
 }
+
+/// Its coordinator is not listed: a worker does not take its place for having
+/// the name of the mission.
+#[test]
+fn a_worker_named_as_its_mission_is_not_its_coordinator() {
+    let mut machine = crate::fixture::missions();
+    let card = &mut machine.missions[1];
+    assert_eq!(card.name, "login-times");
+    card.no_session = false;
+    let app = app(machine);
+    let flock = flock::of(&app, &mut Slots::default());
+    let mut missions = flock.missions.iter();
+    let mission = missions.find(|m| m.name == "login-times").unwrap();
+    assert!(mission.coordinator.is_none());
+    assert_eq!(mission.workers.len(), 1);
+}

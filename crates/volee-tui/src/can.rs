@@ -532,10 +532,12 @@ impl App {
         if let Some(node) = self.selected_agent().filter(|_| !self.reading_work())
             && crate::missions::facts::is_node(node)
         {
-            return no(format!(
-                "{} has several agents: select one of them.",
-                self.title(node)
-            ));
+            let title = self.title(node);
+            return no(if self.under(&node.session_id).is_empty() {
+                format!("{title} has no agent now.")
+            } else {
+                format!("{title} is a mission: select one of its agents.")
+            });
         }
         self.acted_on()
             .filter(|agent| self.reading_work() || self.shown(agent))

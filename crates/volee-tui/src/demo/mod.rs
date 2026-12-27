@@ -166,16 +166,16 @@ impl App {
                     let found = self.would_close(&mission)?;
                     self.can_close(&mission, found)
                 }
-                Effect::PlanOver(missions) => {
+                Effect::PlanOver(asked, missions) => {
                     let look = |mission: String| {
                         let found = self.would_close(&mission)?;
                         Some((mission, found))
                     };
                     let found = missions.into_iter().filter_map(look).collect();
-                    self.can_close_over(found);
+                    self.can_close_over(asked, found);
                     None
                 }
-                Effect::CloseOver(plans) => {
+                Effect::CloseOver(plans, _) => {
                     let said: Vec<String> = plans.iter().map(|p| self.closed(p, "")).collect();
                     self.done("close", said.join("\n"))
                 }

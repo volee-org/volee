@@ -102,7 +102,7 @@ fn several_agents_hang_from_a_line_that_is_no_agent() {
         app.note = None;
         press(&mut app, key);
         let why = app.note.clone().unwrap_or_default();
-        assert!(why.contains("select one of them"), "{key}: {why}");
+        assert!(why.contains("select one of its agents"), "{key}: {why}");
     }
 }
 
@@ -188,10 +188,13 @@ fn the_zoom_on_a_mission_is_its_actions() {
 }
 
 #[test]
-fn a_mission_whose_agent_is_starting_has_no_line_yet() {
+fn a_mission_whose_agent_is_starting_says_so_on_its_line() {
     let mut app = app("checkout-slow");
-    let nodes = |app: &App| app.snapshot.agents.iter().filter(|a| is_node(a)).count();
-    let before = nodes(&app);
+    let said = |app: &App| {
+        let line = app.line_of("login-times").expect("a line");
+        assert!(is_node(line));
+        app.summary(line)
+    };
     let starting = |app: &mut App, missed: Option<&str>| {
         change(app, |machine| {
             machine
@@ -206,9 +209,9 @@ fn a_mission_whose_agent_is_starting_has_no_line_yet() {
         });
     };
     starting(&mut app, None);
-    assert_eq!(nodes(&app), before, "it is there in a moment");
+    assert_eq!(said(&app), "its agent starts");
     starting(&mut app, Some("it was launched, and never came"));
-    assert_eq!(nodes(&app), before + 1, "nobody comes: the mission says it");
+    assert_eq!(said(&app), "no agent yet", "nobody comes");
 }
 
 #[test]
@@ -1041,7 +1044,7 @@ fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
     press(&mut app, " a");
     assert!(screen(&mut app, 100, 30).contains("close finished"));
     let asked = key(&mut app, KeyCode::Char('z'));
-    assert_eq!(asked, Some(Effect::PlanOver(names.clone())));
+    assert_eq!(asked, Some(Effect::PlanOver(1, names.clone())));
     // Nothing goes before the machine was looked at.
     app.now += 1_000;
     assert_eq!(key(&mut app, KeyCode::Char('y')), None);
@@ -1061,12 +1064,12 @@ fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
         (names[0].clone(), Ok(plan(&names[0]))),
         (names[1].clone(), Ok(held)),
     ];
-    app.by_itself(|app| app.can_close_over(found));
+    app.by_itself(|app| app.can_close_over(1, found));
     look(&mut app, "over_asked");
     assert_eq!(key(&mut app, KeyCode::Char('y')), None, "too early");
     app.now += 1_000;
     screen(&mut app, 100, 30);
-    // One that went on while the window was read stops it all.
+    // One that went on while the window was read stays open, and is named.
     let mut other = app.clone();
     end_two(&mut other, |machine| {
         machine.missions[1].actions[1].origin = Origin::Asked;
@@ -1075,5 +1078,201 @@ fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
     screen(&mut other, 100, 30);
     assert_eq!(key(&mut other, KeyCode::Char('y')), None);
     let yes = key(&mut app, KeyCode::Char('y'));
-    assert_eq!(yes, Some(Effect::CloseOver(vec![plan("login-times")])));
+    assert_eq!(
+        yes,
+        Some(Effect::CloseOver(vec![plan("login-times")], vec![]))
+    );
+}
+
+#[test]
+fn a_mission_is_judged_again_right_before_the_grouped_close() {
+    use crate::act::over::again;
+    let plan = |name: &str| crate::close::Plan {
+        mission: name.to_owned(),
+        ..crate::close::Plan::default()
+    };
+    let mut app = ended("login-times");
+    end_two(&mut app, |_| {});
+    let read = plan("login-times");
+    let now = |change: &dyn Fn(&mut volee_proto::ui::Snapshot)| {
+        let mut now = app.snapshot.clone();
+        change(&mut now);
+        now
+    };
+    let still = now(&|_| {});
+    assert_eq!(again(&still, &read, Ok(read.clone())), Ok(read.clone()));
+    let runs = now(&|now| {
+        let mut agents = now.agents.iter_mut();
+        agents
+            .find(|a| a.session_id == "login-times")
+            .unwrap()
+            .alive = true;
+    });
+    let why = again(&runs, &read, Ok(read.clone())).unwrap_err();
+    assert_eq!(why, "its agent login-times runs");
+    let started = now(&|now| {
+        let mut cards = now.missions.iter_mut();
+        cards.find(|c| c.name == "login-times").unwrap().actions[1].state = Step::Doing;
+    });
+    let why = again(&started, &read, Ok(read.clone())).unwrap_err();
+    assert_eq!(why, "an action was started");
+    let gone = now(&|now| now.missions.retain(|c| c.name != "login-times"));
+    assert!(again(&gone, &read, Ok(read.clone())).is_err());
+    let holds = crate::close::Plan {
+        kept: vec![crate::close::Note {
+            name: "box".to_owned(),
+            why: "it has uncommitted changes".to_owned(),
+            ..crate::close::Note::default()
+        }],
+        ..read.clone()
+    };
+    let why = again(&still, &read, Ok(holds)).unwrap_err();
+    assert!(why.contains("uncommitted"), "{why}");
+    let other = crate::close::Plan {
+        tidy: vec![crate::close::Tidy::default()],
+        ..read.clone()
+    };
+    assert!(again(&still, &read, Ok(other)).is_err(), "it was not read");
+}
+
+#[test]
+fn the_window_says_which_agent_runs_and_takes_only_its_own_look() {
+    let mut app = ended("login-times");
+    read_all(&mut app);
+    press(&mut app, " az");
+    key(&mut app, KeyCode::Esc);
+    app.now += 60_000;
+    screen(&mut app, 80, 24);
+    press(&mut app, " az");
+    let found = |stop: bool| {
+        let looked = app.over().into_iter().map(|name| {
+            let stop = stop.then(|| crate::close::Stop {
+                name: name.clone(),
+                session: name.clone(),
+                cwd: "/shop".into(),
+                target: crate::end::Target::Pane {
+                    multiplexer: "tmux",
+                    pid: 4242,
+                },
+            });
+            let plan = crate::close::Plan {
+                mission: name.clone(),
+                stop: stop.into_iter().collect(),
+                ..crate::close::Plan::default()
+            };
+            (name, Ok(plan))
+        });
+        looked.collect::<Vec<_>>()
+    };
+    let (old, new) = (found(false), found(true));
+    app.by_itself(|app| app.can_close_over(1, old));
+    assert!(screen(&mut app, 80, 24).contains("Looking at what closing"));
+    app.by_itself(|app| app.can_close_over(2, new));
+    let shown = screen(&mut app, 80, 24);
+    assert!(
+        shown.contains("Its agent login-times runs: closing would stop it."),
+        "{shown}"
+    );
+}
+
+/// Every open mission has one line, whoever is there to do it.
+#[test]
+fn an_open_mission_has_one_line_and_keeps_the_selection_and_the_zoom() {
+    type Change = fn(&mut volee_proto::ui::Snapshot);
+    fn its(m: &mut volee_proto::ui::Snapshot) -> &mut volee_proto::ui::UiAgent {
+        let mut agents = m.agents.iter_mut();
+        agents.find(|a| a.session_id == "login-times").unwrap()
+    }
+    fn ended(m: &mut volee_proto::ui::Snapshot) {
+        let agent = its(m);
+        (agent.alive, agent.state, agent.finished, agent.kept) = (false, None, false, false);
+    }
+    let ways: [(&str, Change); 6] = [
+        ("its next agent is on its way", |m| {
+            ended(m);
+            let next = &mut m.missions[1].actions[1];
+            (next.origin, next.agent) = (Origin::Proposed, Some("launch-2".to_owned()));
+        }),
+        ("its agent is listed no more", |m| {
+            m.agents.retain(|a| a.session_id != "login-times");
+        }),
+        ("its agent was linked elsewhere", |m| {
+            let agent = its(m);
+            (agent.mission, agent.place) = (None, volee_proto::ui::Place::Own);
+        }),
+        ("its first agent starts", |m| {
+            m.agents.retain(|a| a.session_id != "login-times");
+            m.missions[1].actions.truncate(1);
+            let first = &mut m.missions[1].actions[0];
+            (first.state, first.agent) = (Step::Next, Some("launch-1".to_owned()));
+        }),
+        ("nothing was ever asked of it", |m| {
+            m.agents.retain(|a| a.session_id != "login-times");
+            m.missions[1].actions.clear();
+        }),
+        ("another one took over beside the first", |m| {
+            ended(m);
+            let mut next = its(m).clone();
+            (next.alive, next.kept) = (true, true);
+            next.session_id = "login-times-2".to_owned();
+            m.agents.push(next);
+        }),
+    ];
+    for (why, then) in ways {
+        for zoom in [true, false] {
+            let mut app = if zoom {
+                zoomed("login-times")
+            } else {
+                app("login-times")
+            };
+            let elsewhere = why.contains("elsewhere") && !zoom;
+            app.result_is_read("login-times", 1);
+            change(&mut app, then);
+            let agents = app.snapshot.agents.iter();
+            let lines: Vec<&str> = agents
+                .filter(|a| app.shown(a))
+                .filter_map(|a| Some(app.mission_shown(a)?.name.as_str()))
+                .filter(|name| *name == "login-times")
+                .collect();
+            assert_eq!(lines.len(), 1, "{why}");
+            let on = app.selected_agent().map(|a| app.title(a));
+            assert_eq!(on.as_deref(), Some("login-times"), "{why} {zoom}");
+            if !elsewhere {
+                let line = app.line_of("login-times").map(|a| a.session_id.clone());
+                assert_eq!(app.selected, line, "{why} {zoom}");
+            }
+            if zoom {
+                assert_eq!(
+                    app.zoom.on,
+                    app.selected.iter().cloned().collect::<Vec<_>>()
+                );
+            }
+            for (width, height) in SIZES {
+                screen(&mut app, width, height);
+            }
+        }
+    }
+}
+
+/// Its coordinator was linked elsewhere: what is under it stays in one place,
+/// and the window of `L` does not name a coordinator nobody is.
+#[test]
+fn a_mission_whose_coordinator_left_keeps_a_line() {
+    let mut app = app("checkout-slow");
+    change(&mut app, |m| {
+        let card = MissionCard {
+            name: "taxes".to_owned(),
+            launch: Some("launch-taxes".to_owned()),
+            ..MissionCard::default()
+        };
+        m.missions.push(card);
+    });
+    let line = app.line_of("taxes").expect("a line");
+    assert!(app.shown(line));
+    assert_eq!(app.status(line), Status::Idle);
+    let one = app.agent("checkout-slow").unwrap();
+    let form = crate::link::LinkForm::new(one, &app.snapshot, "a terminal");
+    let mut choices = form.choices.iter();
+    let taxes = choices.find(|c| c.label.contains("taxes")).unwrap();
+    assert_eq!(taxes.detail, "no coordinator listed yet");
 }

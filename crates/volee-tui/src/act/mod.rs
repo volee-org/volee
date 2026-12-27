@@ -358,6 +358,8 @@ pub struct Act {
     pub(crate) sent: Vec<Sent>,
     /// When the window that closes a mission said what closing does.
     pub(crate) planned_at: i64,
+    /// Which look at the missions that are over was asked last.
+    pub(crate) look: u32,
     /// The mission that closes without a window when nothing would be lost.
     pub(crate) at_once: Option<String>,
     /// The mission the last word is about, and that word.

@@ -5,11 +5,13 @@ use super::draw::{Line, blank, framed, text_width, wrapped};
 use super::{Mode, loses_nothing};
 use crate::app::{App, Effect};
 use crate::close::Plan;
-use crate::missions::facts::{proposals, title_of};
+use crate::missions::facts::{proposals, runs_again, title_of};
 use crate::theme::{self, bold, fg};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
+use volee_proto::ui::Snapshot;
+use volee_proto::work::Step;
 
 /// What closing one mission would do, or why it cannot be closed.
 pub(crate) type Looked = (String, Result<Plan, Vec<String>>);
@@ -19,6 +21,14 @@ fn sorted(looked: &[Looked]) -> (Vec<&Plan>, Vec<(&str, Vec<String>)>) {
     let (mut go, mut stay) = (Vec::new(), Vec::new());
     for (name, found) in looked {
         match found {
+            // It was over: nobody was to run in it any more.
+            Ok(plan) if !plan.stop.is_empty() => {
+                let runs = plan
+                    .stop
+                    .iter()
+                    .map(|stop| format!("Its agent {} runs: closing would stop it.", stop.name));
+                stay.push((name.as_str(), runs.collect()));
+            }
             Ok(plan) if loses_nothing(plan) => go.push(plan),
             Ok(plan) => {
                 let said = plan.expected().lines().into_iter().skip(1);
@@ -35,9 +45,49 @@ fn sorted(looked: &[Looked]) -> (Vec<&Plan>, Vec<(&str, Vec<String>)>) {
     (go, stay)
 }
 
+/// Judges one again right before it closes: `read` is what the person agreed to,
+/// `now` what the daemon says then, and `found` what closing it would do. Why it
+/// stays open, if it does.
+pub(crate) fn again(
+    now: &Snapshot,
+    read: &Plan,
+    found: Result<Plan, Vec<String>>,
+) -> Result<Plan, String> {
+    let name = read.mission.as_str();
+    let mut open = now.missions.iter().filter(|c| c.closed_on.is_none());
+    let Some(card) = open.find(|c| c.name == name) else {
+        return Err("it is closed already".to_owned());
+    };
+    if let Some(who) = runs_again(now, name) {
+        return Err(who);
+    }
+    if card
+        .actions
+        .iter()
+        .any(|a| a.state == Step::Doing || a.on_its_way())
+    {
+        return Err("an action was started".to_owned());
+    }
+    let looked = [(name.to_owned(), found)];
+    if let Some((_, why)) = sorted(&looked).1.first() {
+        return Err(why.join(" "));
+    }
+    let [(_, found)] = looked;
+    let plan = found.map_err(|why| why.join(" "))?;
+    if plan.expected().lines() != read.expected().lines() {
+        return Err("what closing it does is not what you read any more".to_owned());
+    }
+    Ok(plan)
+}
+
 /// Whether a yes would close one of them.
 pub(super) fn some_go(looked: &[Looked]) -> bool {
     !sorted(looked).0.is_empty()
+}
+
+/// What is said of one that is not closed after all.
+pub(crate) fn stays_open(name: &str, why: &str) -> String {
+    format!("{name} stays open: {}.", why.trim_end_matches('.'))
 }
 
 impl App {
@@ -50,13 +100,15 @@ impl App {
             names: names.clone(),
             looked: None,
         };
-        Effect::PlanOver(names)
+        self.act.look = self.act.look.wrapping_add(1);
+        Effect::PlanOver(self.act.look, names)
     }
 
     /// The machine was looked at: the window can say what goes.
-    pub(crate) fn can_close_over(&mut self, found: Vec<Looked>) {
-        if let Mode::CloseOver { names, looked } = &mut self.act.mode
-            && names.iter().eq(found.iter().map(|(name, _)| name))
+    /// Only the window that asked for this look: another may be open since.
+    pub(crate) fn can_close_over(&mut self, look: u32, found: Vec<Looked>) {
+        if let Mode::CloseOver { looked, .. } = &mut self.act.mode
+            && look == self.act.look
         {
             *looked = Some(found);
         }
@@ -72,14 +124,19 @@ impl App {
                 }
                 self.act.mode = Mode::None;
                 // One may have gone on while the window was read.
-                let over = self.over();
-                if let Some(plan) = plans.iter().find(|plan| !over.contains(&plan.mission)) {
-                    let said = format!("{} went on meanwhile: nothing was closed.", plan.mission);
-                    self.told("close", &said);
+                let (mut go, mut left) = (Vec::new(), Vec::new());
+                for plan in plans {
+                    match self.went_on(&plan.mission) {
+                        Some(why) => left.push(stays_open(&plan.mission, &why)),
+                        None => go.push(plan),
+                    }
+                }
+                if go.is_empty() {
+                    self.told("close", &left.join("\n"));
                     return None;
                 }
                 self.act.busy = Some("closing the missions, tidying what is done…");
-                return Some(Effect::CloseOver(plans));
+                return Some(Effect::CloseOver(go, left));
             }
             code => {
                 self.scrolled(code);

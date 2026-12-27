@@ -105,6 +105,7 @@ impl LinkForm {
             let coordinator = snapshot
                 .agents
                 .iter()
+                .filter(|a| !crate::missions::facts::is_node(a))
                 .find(|a| a.place == Place::Mission && a.mission.as_ref() == Some(&mission.name));
             // Not under a mission it leads.
             if coordinator

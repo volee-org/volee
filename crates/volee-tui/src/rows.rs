@@ -166,11 +166,28 @@ impl<'a> Walk<'a> {
         }
         let (before, others): (Vec<&UiAgent>, Vec<&UiAgent>) =
             children.into_iter().partition(|a| a.before_missions);
-        for child in others {
+        let heading = format!("{BEFORE}{}", agent.session_id);
+        let at = self.rank(&before, &others);
+        for child in &others[..at] {
             self.add(child, depth + 1);
         }
-        let heading = format!("{BEFORE}{}", agent.session_id);
         self.add_under(heading, &before, depth + 1);
+        for child in &others[at..] {
+            self.add(child, depth + 1);
+        }
+    }
+
+    /// Before which of `others` the group goes: the first one less urgent than it
+    /// when one of the group calls the person, else after them all.
+    fn rank(&self, group: &[&UiAgent], others: &[&UiAgent]) -> usize {
+        let app = self.app;
+        let first = group.iter().find(|a| app.calls(a)).map(|a| app.urgency(a));
+        first
+            .and_then(|first| {
+                let less = |a: &&UiAgent| !app.calls(a) || first < app.urgency(a);
+                others.iter().position(less)
+            })
+            .unwrap_or(others.len())
     }
 
     /// What closed missions left, by mission, under a heading that is folded
@@ -275,10 +292,16 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
         _ => 2,
     });
     // Alone in the list, they need no heading.
-    let heading = !(own.is_empty() || trees.is_empty() && looped.is_empty());
+    let alone = trees.is_empty() && looped.is_empty();
+    let heading = !(own.is_empty() || alone);
     let first = own.first().filter(|a| app.calls(a));
     let mut waits = first.map(|a| app.urgency(a));
-    for tree in trees.into_iter().chain(looped) {
+    let trees: Vec<&UiAgent> = trees.into_iter().chain(looped).collect();
+    let before_at = walk.rank(&before, &trees);
+    for (at, tree) in trees.into_iter().enumerate() {
+        if at == before_at {
+            walk.add_under(BEFORE.to_owned(), &before, 0);
+        }
         if waits
             .as_ref()
             .is_some_and(|own| !app.calls(tree) || *own < app.urgency(tree))
@@ -288,7 +311,12 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
         }
         walk.add(tree, 0);
     }
-    walk.add_under(BEFORE.to_owned(), &before, 0);
+    if before
+        .iter()
+        .any(|a| !walk.placed.contains(a.session_id.as_str()))
+    {
+        walk.add_under(BEFORE.to_owned(), &before, 0);
+    }
     if !own
         .iter()
         .any(|a| walk.placed.contains(a.session_id.as_str()))
@@ -356,8 +384,11 @@ impl App {
     /// Forgets the folds of sessions that are gone for good.
     pub(crate) fn prune_folds(&mut self) {
         let agents = &self.snapshot.agents;
-        self.kept
-            .prune(|id| heads(id).is_some() || agents.iter().any(|a| a.session_id == id));
+        // The heading under a lead goes with it.
+        self.kept.prune(|id| {
+            let of = id.strip_prefix(BEFORE).unwrap_or(id);
+            id == OWN || of.is_empty() || agents.iter().any(|a| a.session_id == of)
+        });
     }
 
     /// `↵` on a heading: folds what it heads, or unfolds it.

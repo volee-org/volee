@@ -232,7 +232,7 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             (Branch::Led(id), _) => known.get(id.as_str()).copied(),
             // The one agent of a mission is that mission: its bird is where the
             // branch is born, and the name is there once.
-            (Branch::Left(name), [one]) if one.whole || one.member.name == *name => {
+            (Branch::Left(_), [one]) if one.whole => {
                 workers.clear();
                 Some(*one)
             }

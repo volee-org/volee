@@ -340,10 +340,12 @@ pub enum Effect {
     PlanClose(String),
     /// Close the mission as planned and confirmed, keeping this line.
     Close(Box<crate::close::Plan>, String),
-    /// Look at what closing each of these missions would do.
-    PlanOver(Vec<String>),
-    /// Close these missions, each as planned.
-    CloseOver(Vec<crate::close::Plan>),
+    /// Look at what closing each of these missions would do, for the window that
+    /// has this number.
+    PlanOver(u32, Vec<String>),
+    /// Close these missions, each as planned; the words are of those that went
+    /// on and stay open.
+    CloseOver(Vec<crate::close::Plan>, Vec<String>),
     /// Ask the daemon.
     Call(Call),
     /// Prepare a worktree, or read what prepares it.
@@ -546,9 +548,10 @@ impl App {
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
-        let missions = self.missions_zoomed();
+        let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
         self.follow_missions(missions);
+        self.follow_selected(on);
         self.connection = Connection::Online;
         self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.

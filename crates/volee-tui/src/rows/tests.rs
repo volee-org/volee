@@ -506,3 +506,46 @@ fn the_heading_is_not_there_when_nobody_is_under_it() {
     assert!(!read(&app).iter().any(|row| row.contains("before:")));
     assert!(!screen(&mut app, 190, 50).contains("NO MISSION"));
 }
+
+#[test]
+fn a_worker_of_before_the_missions_that_waits_goes_up_as_the_others() {
+    let place = |name: &str, waits: bool| {
+        let mut snapshot = before();
+        // Nobody else waits.
+        snapshot.decisions.clear();
+        for agent in &mut snapshot.agents {
+            agent.finished = false;
+            agent.state = Some(AgentState::Idle);
+        }
+        let mut agents = snapshot.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == name).unwrap();
+        if waits {
+            let request = InputRequest::Question;
+            agent.state = Some(AgentState::NeedsInput { request });
+        }
+        let list = read(&on("lead-shop", snapshot));
+        list.iter().position(|row| row.contains(name)).unwrap()
+    };
+    // Under its heading, right at the top, or right under its lead.
+    assert_eq!(place("old-alone", true), 1);
+    assert_eq!(place("old-under", true), 2);
+    assert!(place("old-alone", false) > 2 && place("old-under", false) > 2);
+}
+
+#[test]
+fn a_folded_heading_goes_with_the_lead_it_is_under() {
+    let mut app = on("lead-shop", before());
+    let gone = (0..300).map(|n| format!("{BEFORE}gone-{n}"));
+    app.kept.folded.extend(gone);
+    let kept = [
+        OWN.to_owned(),
+        BEFORE.to_owned(),
+        format!("{BEFORE}lead-shop"),
+    ];
+    app.kept.folded.extend(kept.clone());
+    app.prune_folds();
+    let left: Vec<&String> = app.kept.folded.iter().collect();
+    let mut kept: Vec<&String> = kept.iter().collect();
+    kept.sort();
+    assert_eq!(left, kept);
+}

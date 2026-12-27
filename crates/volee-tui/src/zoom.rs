@@ -215,6 +215,27 @@ impl App {
             .collect()
     }
 
+    /// The mission the selection is of, and that line.
+    pub(crate) fn mission_selected(&self) -> Option<(String, String)> {
+        let agent = self.selected_agent()?;
+        let card = self.mission_of(agent)?;
+        Some((card.name.clone(), agent.session_id.clone()))
+    }
+
+    /// Stays on it when that line left the list.
+    pub(crate) fn follow_selected(&mut self, on: Option<(String, String)>) {
+        let Some((mission, was)) = on.filter(|(_, was)| self.selected.as_ref() == Some(was)) else {
+            return;
+        };
+        let there = self.agent(&was).is_some_and(|a| self.shown(a));
+        if there || self.decision(&was).is_some() {
+            return;
+        }
+        if let Some(now) = self.line_of(&mission).filter(|a| self.shown(a)) {
+            self.selected = Some(now.session_id.clone());
+        }
+    }
+
     /// The missions zoomed on, and the line each one is.
     pub(crate) fn missions_zoomed(&self) -> Vec<(String, String)> {
         let on = self.zoom.on.iter().filter_map(|id| {
