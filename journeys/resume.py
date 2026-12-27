@@ -22,7 +22,11 @@ import subprocess
 
 import journey as J
 import ours
-from common import listed, state
+from common import card, listed, state
+
+
+READY = ("There is nothing to do. Say so with the `volee done` command of your instructions, with the "
+         "result `ready`, then reply with the single word ready.")
 
 
 def to_resume(j):
@@ -90,12 +94,12 @@ def run(j):
             lambda: state(listed(j).get(name)) in ("idle", "done"), 90, 1), listed(j).get(name))
         return agent
 
-    tab = launched(mission, "Reply with the single word ready.", "tab")
-    back = launched(j.prefix + "-back", "Reply with the single word ready.", "background",
+    tab = launched(mission, READY, "tab")
+    back = launched(j.prefix + "-back", READY, "background",
                     "--mission", mission)
-    lost = launched(j.prefix + "-lost", "Reply with the single word ready.", "background",
+    lost = launched(j.prefix + "-lost", READY, "background",
                     "--mission", mission)
-    idle = launched(j.prefix + "-idle", "Reply with the single word ready.", "background")
+    idle = launched(j.prefix + "-idle", READY, "background")
     cwd = {a.name: listed(j)[a.name]["cwd"] for a in (lead, tab, back, lost)}
     for a in (tab, back, lost):
         git = ["git", "-C", cwd[a.name]]
@@ -103,6 +107,21 @@ def run(j):
             work.write("work of " + a.name + "\n")
         for words in (["add", "."], ["commit", "-q", "-m", "work of " + a.name]):
             subprocess.run(git + words, check=True, capture_output=True)
+
+    # Claude Code brings back by itself the sessions it still said `working` when they were cut,
+    # a few seconds after the end of a turn too: only those it says `done` stay ended.
+    def settled(name, mission):
+        named = [a for a in card(j, mission).get("actions", []) if a.get("agent")]
+        return (named and all(a["state"] == "done" or a.get("silent_at") for a in named)
+                and state(listed(j).get(name)) in ("idle", "done")
+                and all(row.get("state") in (None, "done") for row in j.claude_sessions()
+                        if row.get("name") == name))
+    for a, of in ((tab, mission), (back, mission), (lost, mission), (idle, idle.name)):
+        j.require(a.name + " has nothing left to say", j.wait(
+            lambda: settled(a.name, of), 120, 1), card(j, of))
+
+    j.say("Before the cut: " + str([(row.get("name"), row.get("state"), row.get("status"))
+                                    for row in j.claude_sessions()]))
 
     # ---- the cut ------------------------------------------------------------------------------
     ended.pane.keys("Escape")
@@ -173,13 +192,15 @@ def run(j):
     j.check("the workers are still in their mission", all(
         now[a.name].get("mission") == mission for a in (tab, back)),
         [now[a.name].get("mission") for a in (tab, back)])
+    turns = {a.name: len(efforts(j, a.session_id)) for a in (tab, back)}
     for a in (lead, tab, back):
         before = len(a.prompts())
         sent = j.volee("tell", a.name, "Reply with the single word pear.", "--wait", "60")
         j.require(a.name + " takes a message", sent.returncode == 0
                   and len(a.prompts()) == before + 1, (sent.stdout, sent.stderr[-300:]))
     j.check("each turn of the workers has the effort it had, and its hooks reach volee", j.wait(
-        lambda: all(efforts(j, a.session_id) == ["low", "low"] for a in (tab, back)), 90, 1),
+        lambda: all(len(efforts(j, a.session_id)) > turns[a.name]
+                    and set(efforts(j, a.session_id)) == {"low"} for a in (tab, back)), 90, 1),
         [efforts(j, a.session_id) for a in (tab, back)])
 
     # ---- left ended, and not the person ----------------------------------------------------------
