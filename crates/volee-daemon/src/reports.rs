@@ -1211,20 +1211,11 @@ impl File {
     /// session was ended stays with it. Whether something moved.
     fn carry(&mut self, ways: &crate::follow::Ways) -> bool {
         let mut moved = false;
-        // A key names its sessions between colons.
-        let rename = |key: &mut String| {
-            let names = key.split(':').any(|part| ways.left(part));
-            if names {
-                let parts: Vec<&str> = key.split(':').map(|part| ways.end(part)).collect();
-                *key = parts.join(":");
-            }
-            names
-        };
         for (key, _) in &mut self.said {
-            moved |= rename(key);
+            moved |= rename(ways, key);
         }
         for report in &mut self.reports {
-            moved |= rename(&mut report.key);
+            moved |= rename(ways, &mut report.key);
             moved |= ways.lead(&mut report.parent);
             moved |= ways.lead(&mut report.child);
         }
@@ -1720,6 +1711,17 @@ pub(crate) fn update<T>(
     Ok(out)
 }
 
+/// Puts in the key of an event, which names its sessions between colons, those
+/// that have the work now.
+fn rename(ways: &crate::follow::Ways, key: &mut String) -> bool {
+    let names = key.split(':').any(|part| ways.left(part));
+    if names {
+        let parts: Vec<&str> = key.split(':').map(|part| ways.end(part)).collect();
+        *key = parts.join(":");
+    }
+    names
+}
+
 /// Gives the reports to the sessions that have the work now (ADR 0063). Whether
 /// something moved.
 ///
@@ -2003,6 +2005,66 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     }
 }
 
+fn ways_of(store: &Mutex<volee_store::Store>) -> crate::follow::Ways {
+    crate::follow::Ways::read(&store.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// The events, as they are for the sessions that have the work now.
+fn on_their_way(ways: &crate::follow::Ways, mut events: Vec<Event>) -> Vec<Event> {
+    for event in &mut events {
+        rename(ways, &mut event.key);
+        ways.lead(&mut event.parent);
+        ways.lead(&mut event.child);
+    }
+    events
+}
+
+/// What a look at the machine changed in the reports.
+struct Kept {
+    added: Vec<Report>,
+    taken: Vec<Report>,
+    /// Handed over, and read by nobody.
+    back: Vec<Report>,
+    lost: Vec<Report>,
+}
+
+/// Writes what was found in `whole`. An agent may have gone on in another
+/// session since (ADR 0063), with its reports: where it is now is read with the
+/// file held, so that nothing is written for the one before. `store` is the one
+/// of the reports: nobody waits for the file with it.
+fn keep(
+    path: &Path,
+    store: &Mutex<volee_store::Store>,
+    whole: &mut Snapshot,
+    signs: HashMap<String, i64>,
+    found: Vec<Event>,
+    wake: bool,
+    now: i64,
+) -> std::io::Result<Kept> {
+    update(path, |file| {
+        let ways = ways_of(store);
+        ways.on(whole);
+        let signs = signs.into_iter().map(|(mut session, at)| {
+            ways.lead(&mut session);
+            (session, at)
+        });
+        let before = file.clone();
+        let (back, lost) = file.unread_again(&signs.collect(), now);
+        file.started_at.get_or_insert(now);
+        file.forget(whole, now);
+        let taken = file.withdraw(whole, now);
+        let added = file.record(on_their_way(&ways, found), wake, now);
+        let changed = *file != before;
+        let kept = Kept {
+            added,
+            taken,
+            back,
+            lost,
+        };
+        (kept, changed)
+    })
+}
+
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn round(
     path: &Path,
@@ -2023,8 +2085,7 @@ fn round(
     // was seen before.
     let as_now = |snapshot: &Snapshot| {
         let mut snapshot = snapshot.clone();
-        crate::follow::Ways::read(&store.lock().unwrap_or_else(PoisonError::into_inner))
-            .on(&mut snapshot);
+        ways_of(store).on(&mut snapshot);
         snapshot
     };
     let snapshot = &as_now(snapshot);
@@ -2060,7 +2121,7 @@ fn round(
             },
         });
     }
-    let (whole, stops, with_workers, launches) = {
+    let (mut whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
             .open_launches()
@@ -2120,16 +2181,13 @@ fn round(
         .filter(|a| at_rest(a.state.as_ref()))
         .filter_map(|a| Some((a.session_id.clone(), stops.get(&a.session_id)?.sign()?)))
         .collect();
-    let Ok((added, taken, back, lost)) = update(path, |file| {
-        let before = file.clone();
-        let (back, lost) = file.unread_again(&signs, now);
-        file.started_at.get_or_insert(now);
-        file.forget(&whole, now);
-        let taken = file.withdraw(&whole, now);
-        let added = file.record(found, wake, now);
-        let changed = *file != before;
-        ((added, taken, back, lost), changed)
-    }) else {
+    let Ok(Kept {
+        added,
+        taken,
+        back,
+        lost,
+    }) = keep(path, store, &mut whole, signs, found, wake, now)
+    else {
         return;
     };
     for report in &lost {
@@ -2216,7 +2274,9 @@ fn round(
                     continue;
                 }
                 let Ok((taken, reports)) = update(path, |file| {
-                    let taken = file.withdraw(fresh, now);
+                    let mut fresh = fresh.clone();
+                    ways_of(store).on(&mut fresh);
+                    let taken = file.withdraw(&fresh, now);
                     let reports = file.depart(&parent, &ids, now);
                     let changed = !taken.is_empty() || !reports.is_empty();
                     ((taken, reports), changed)
@@ -2256,7 +2316,7 @@ fn round(
     }
     let up = escalate(&unheard, &whole, now);
     let added = update(path, |file| {
-        let added = file.record(up, wake, now);
+        let added = file.record(on_their_way(&ways_of(store), up), wake, now);
         let changed = !added.is_empty();
         (added, changed)
     })
