@@ -625,7 +625,7 @@ mod tests {
         let lapsed = |only_there: Option<&str>| {
             let card = serde_json::from_value(json!({"id": "lapsed:api:7", "kind": "question",
                 "session_id": "api", "tool_name": "AskUserQuestion", "summary": "Which color?",
-                "created_at": NOW - 20 * MINUTE, "expires_at": 0}))
+                "tool_input": {}, "suggestions": [], "questions": [], "created_at": NOW - 20 * MINUTE, "expires_at": 0}))
             .unwrap();
             volee_proto::waits::Lapsed {
                 card,
