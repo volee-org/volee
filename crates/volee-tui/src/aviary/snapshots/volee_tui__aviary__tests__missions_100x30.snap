@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/aviary/tests.rs
+expression: shown
+---
+  ○ lead  idle                                                                                      
+    ● checkout-slow  working                                                                        
+▸   ✓ login-times  to read                                                                          
+    search-cart                                                                                     
+      ○ box  idle                                                                                   
+      ● index  working                                                                              
+    ● volee 0.25.1  working                                                                         
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+ BIRDS  login-times · under lead · to read

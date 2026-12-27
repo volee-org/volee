@@ -938,3 +938,46 @@ fn the_clock_of_the_film_never_leaves_the_bottom_line() {
         assert!(last.contains('▶') || last.contains('‖'), "{last}");
     }
 }
+
+#[test]
+fn a_mission_nobody_coordinates_has_one_bird_for_each_agent_and_no_other() {
+    let mut app = app(crate::fixture::missions());
+    let mut slots = Slots::default();
+    let flock = flock::of(&app, &mut slots);
+    let of = |name: &str| {
+        let mission = flock.missions.iter().find(|m| m.name == name);
+        let mission = mission.unwrap_or_else(|| panic!("{name} has a branch"));
+        assert_eq!(mission.lead.as_deref(), Some("lead"), "{name}");
+        let workers = mission.workers.iter().map(|w| w.member.id.clone());
+        let head = mission.coordinator.as_ref().map(|c| c.name.clone());
+        (head, workers.collect::<Vec<_>>())
+    };
+    let alone = |name: &str| (Some(name.to_owned()), Vec::new());
+    assert_eq!(of("checkout-slow"), alone("checkout-slow"));
+    assert_eq!(of("volee-0.25.1"), alone("volee 0.25.1"));
+    assert_eq!(
+        of("search-cart"),
+        (None, vec!["box".to_owned(), "index".to_owned()])
+    );
+    assert_eq!(flock.missions.len(), 4);
+    // Its line above them is no agent: nobody looks for it in All.
+    assert_eq!(app.grounded(), 0);
+    app.aviary.terminal = Terminal::default();
+    for (width, height) in SIZES {
+        let shown = seen(&mut app, (width, height));
+        insta::assert_snapshot!(format!("missions_{width}x{height}"), shown);
+    }
+    app.aviary.terminal = FINE;
+    let shown = seen(&mut app, (190, 50));
+    // The bottom line names the bird that is chosen.
+    let shown = shown.lines().take(49).collect::<String>();
+    for name in [
+        "checkout-slow",
+        "login-times",
+        "search-cart",
+        "index",
+        "box",
+    ] {
+        assert_eq!(shown.matches(name).count(), 1, "{name}: {shown}");
+    }
+}

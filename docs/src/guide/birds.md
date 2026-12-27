@@ -26,7 +26,8 @@ envelope is a message that was sent.
 The tree reads from the top: who leads is above who is led. A mission is a branch,
 with its coordinator where it is born and its workers under it, in two or three rows when
 there are many. With two leads, the missions of each are on its side as long as
-the birds do not have to shrink for it. A mission without its coordinator has its name at the
+the birds do not have to shrink for it. The one agent of a mission is alone on its branch, where a coordinator
+would be. A mission of several agents without a coordinator has its name at the
 empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
 
