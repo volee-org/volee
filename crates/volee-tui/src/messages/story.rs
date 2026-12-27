@@ -652,6 +652,7 @@ impl Look {
     }
 
     /// The lines of a step.
+    #[allow(clippy::too_many_lines)] // Its three lines, from left to right.
     fn step(
         &self,
         app: &App,
@@ -749,7 +750,7 @@ impl Look {
                     to = end.saturating_sub(u16::try_from(width(&words)).unwrap_or(0));
                     second = second.say(to, end, words);
                 }
-                let used = text + u16::try_from(width(&[who.clone()])).unwrap_or(0);
+                let used = text + u16::try_from(width(std::slice::from_ref(&who))).unwrap_or(0);
                 let mut spans = vec![who];
                 let room = usize::from(to.saturating_sub(used + 3));
                 if room > 14 {

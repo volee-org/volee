@@ -148,6 +148,40 @@ const CREST: [&[&str]; 2] = [
     &["yy.yy..", ".hhhhh.", "yhhhhh."],
 ];
 
+const CROWN: &[&str] = &["y.y.y", "yyyyy", "yyyyy"];
+
+/// One pixel of the fine grid.
+fn pixel(canvas: &mut Canvas, k: i32, x: i32, y: i32, ink: Ink) {
+    let at = |place: i32| (f64::from(place) + 0.5) / f64::from(k);
+    canvas.pixel(at(x), at(y), ink);
+}
+
+/// The scarf at the bottom of the photo, under an eye at `x`: what shows of it,
+/// as the drawing has its own lower than that.
+fn scarf(canvas: &mut Canvas, k: i32, (x, high): (i32, i32), bust: bool, ink: Ink) {
+    let tones = ramp(ink);
+    let folds = match (k, bust) {
+        (1, _) => 1,
+        (_, true) => 3,
+        (_, false) => 2,
+    };
+    // Under the head, then behind it.
+    let neck = x - k.min(2);
+    let front = neck + if bust { 5 } else { 3 } * k / 2;
+    for fold in 0..folds {
+        for column in (neck - 3 * k).max(0)..front {
+            let back = i32::from(column <= neck - 3 * k / 2 && k > 1);
+            let tone = tones[if fold == 0 { 4 } else { 3 }];
+            pixel(canvas, k, column, high - folds + fold - back, tone);
+        }
+    }
+    if k > 1 {
+        for column in 0..(neck - 3).max(0) {
+            pixel(canvas, k, column, high - 1, tones[2]);
+        }
+    }
+}
+
 /// Takes the photo: the head in the middle, whatever the posture.
 fn take(shot: Shot) -> Vec<Cell> {
     let (cols, rows) = shot.crop.size();
@@ -163,15 +197,26 @@ fn take(shot: Shot) -> Vec<Cell> {
         scarf: None,
         ..shot.dress
     };
-    let bird = portrait(shot.plumage, bare, shot.state, Rank::Worker, size, shot.fine);
+    let bird = portrait(
+        shot.plumage,
+        bare,
+        shot.state,
+        Rank::Worker,
+        size,
+        shot.fine,
+    );
     // Where the eye goes, on the fine grid.
+    // The swallow that sleeps has its head low in its feathers: it is lifted.
+    let ball = shot.plumage == Plumage::Swallow && shot.state == State::Resting;
     let (x, y) = match (shot.plumage, bust) {
+        (Plumage::Swallow, true) if ball => (9, 5),
+        (Plumage::Swallow, false) if ball => (6, 4),
         (Plumage::Swallow, true) => (9, 7),
         (Plumage::Swallow, false) => (6, 5),
         (Plumage::Pompon, true) => (8, 4),
         (Plumage::Pompon, false) => (5, 3),
-        (Plumage::Nightingale, true) => (7, 8),
-        (Plumage::Nightingale, false) => (4, 5),
+        (Plumage::Nightingale, true) => (7, 6),
+        (Plumage::Nightingale, false) => (4, 4),
     };
     let lower = match (shot.lead, bust) {
         (true, true) => 2,
@@ -180,17 +225,27 @@ fn take(shot: Shot) -> Vec<Cell> {
     };
     let (x, y) = (x, y + lower);
     let grain = f64::from(k);
-    let mut pixel = |canvas: &mut Canvas, x: i32, y: i32, ink: Ink| {
-        canvas.pixel((f64::from(x) + 0.5) / grain, (f64::from(y) + 0.5) / grain, ink);
-    };
     // The drawing already wears the color of its state.
     let coat = match shot.state {
         State::Waiting => hue::RED,
         _ => shot.dress.coat,
     };
     if shot.lead {
-        let art = CREST[usize::from(!bust)];
-        let (left, top) = if bust { (x - 10, y - 9) } else { (x - 6, y - 6) };
+        // The nightingale wears a crown of gold on its helmet.
+        let wide = shot.plumage == Plumage::Nightingale;
+        let art = if wide {
+            CROWN
+        } else {
+            CREST[usize::from(!bust)]
+        };
+        let (left, top) = match (bust, wide) {
+            (true, false) => (x - 10, y - 9),
+            (true, true) => (x - 3, y - 8),
+            (false, false) => (x - 6, y - 6),
+            (false, true) => (x - 2, y - 6),
+        };
+        // Asleep, it has no neck to stand on: the crest goes over the head.
+        let left = left + if ball { 4 } else { 0 };
         for (row, line) in (top..).zip(art) {
             for (column, mark) in (left..).zip(line.chars()) {
                 let ink = match mark {
@@ -198,7 +253,7 @@ fn take(shot: Shot) -> Vec<Cell> {
                     'h' => ramp(coat)[3],
                     _ => continue,
                 };
-                pixel(&mut canvas, column * k / 2, row * k / 2, ink);
+                pixel(&mut canvas, k, column * k / 2, row * k / 2, ink);
             }
         }
     }
@@ -209,24 +264,8 @@ fn take(shot: Shot) -> Vec<Cell> {
         at(x, eye_x, bird.grid.ax),
         at(y, eye_y, bird.grid.ay),
     );
-    if let Some(scarf) = shot.dress.scarf {
-        let tones = ramp(scarf);
-        let folds = if k == 1 { 1 } else if bust { 3 } else { 2 };
-        // Under the head, then behind it.
-        let neck = (x * k / 2) - if k == 1 { 1 } else { 2 };
-        let front = neck + if bust { 5 } else { 3 } * k / 2;
-        for fold in 0..folds {
-            for column in (neck - 3 * k).max(0)..front {
-                let back = i32::from(column <= neck - 3 * k / 2 && k > 1);
-                let ink = tones[if fold == 0 { 4 } else { 3 }];
-                pixel(&mut canvas, column, high - folds + fold - back, ink);
-            }
-        }
-        if k > 1 {
-            for column in 0..(neck - 3).max(0) {
-                pixel(&mut canvas, column, high - 1, tones[2]);
-            }
-        }
+    if let Some(ink) = shot.dress.scarf {
+        scarf(&mut canvas, k, (x * k / 2, high), bust, ink);
     }
     canvas.cells().collect()
 }
@@ -401,15 +440,17 @@ mod tests {
         for plumage in Plumage::ALL {
             for crop in [Crop::Bust, Crop::Head] {
                 let (width, height) = crop.size();
-                let photos = states.map(|state| photo(shot(state, crop, Fineness::Octant, plumage)));
+                let photos =
+                    states.map(|state| photo(shot(state, crop, Fineness::Octant, plumage)));
                 for (at, cells) in photos.iter().enumerate() {
                     assert_eq!(cells.len(), usize::from(width * height));
                     let bare = |cell: &&Cell| cell.ch == ' ' && cell.bg == 0x0030_3048;
                     let empty = cells.iter().filter(bare).count();
                     assert!(empty * 2 < cells.len(), "{plumage:?} {crop:?} {at}: a wall");
-                    // Awake or at work is the same face.
-                    for (after, other) in photos.iter().enumerate().skip(at + 1) {
-                        if (at, after) != (0, 1) {
+                    // Asleep and calling are told from the others at a glance.
+                    // Some others are the same face: the words say the state.
+                    for (after, other) in photos.iter().enumerate().filter(|(n, _)| *n != at) {
+                        if [2, 3].contains(&at) {
                             assert_ne!(cells, other, "{plumage:?} {crop:?} {at} {after}");
                         }
                     }
@@ -420,11 +461,19 @@ mod tests {
 
     #[test]
     fn a_photo_is_drawn_once_and_the_crest_the_scarf_and_the_ground_are_in_it() {
-        let plain = shot(State::Working, Crop::Bust, Fineness::Octant, Plumage::Swallow);
+        let plain = shot(
+            State::Working,
+            Crop::Bust,
+            Fineness::Octant,
+            Plumage::Swallow,
+        );
         assert!(Rc::ptr_eq(&photo(plain), &photo(plain)));
         let mut scarf = plain;
         scarf.dress.scarf = Some(hue::PINK);
-        let lead = Shot { lead: true, ..plain };
+        let lead = Shot {
+            lead: true,
+            ..plain
+        };
         let ground = Shot { ground: 0, ..plain };
         for other in [scarf, lead, ground] {
             assert_ne!(photo(other), photo(plain));

@@ -21,9 +21,9 @@ pub(crate) mod for_you;
 pub(crate) mod header;
 mod items;
 #[cfg(test)]
-pub(crate) mod night_talk;
-#[cfg(test)]
 pub(crate) mod night;
+#[cfg(test)]
+pub(crate) mod night_talk;
 pub(crate) mod spans;
 pub(crate) mod steps;
 pub(crate) mod story;

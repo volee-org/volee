@@ -19,10 +19,12 @@ fn story(page: Page) -> App {
     app
 }
 
+#[allow(clippy::unnecessary_wraps)] // Compared with what is under the cursor.
 fn step(id: &str) -> Option<Node> {
     Some(Node::Step(id.to_owned()))
 }
 
+#[allow(clippy::unnecessary_wraps)] // As above.
 fn message(id: &str) -> Option<Node> {
     Some(Node::Message(id.to_owned()))
 }
@@ -67,7 +69,7 @@ fn it_opens_on_the_newest_step_folded_and_told_by_what_went_up() {
     ] {
         assert!(shown.contains(told), "{told}\n{shown}");
     }
-    assert!(!shown.contains("One rule for the four"), "{shown}");
+    assert!(!shown.contains("733 tests pass"), "{shown}");
 }
 
 #[test]
@@ -77,14 +79,17 @@ fn enter_unfolds_a_step_then_opens_the_conversation() {
     assert_eq!(app.node(), step("m1"));
     key(&mut app, KeyCode::Enter);
     let shown = screen(&mut app, SIZES[0]);
-    assert!(shown.contains("One rule for the four"), "{shown}");
+    assert!(shown.contains("733 tests pass"), "{shown}");
     key(&mut app, KeyCode::Down);
     key(&mut app, KeyCode::Down);
     assert_eq!(app.node(), message("m2"));
     key(&mut app, KeyCode::Enter);
     let shown = screen(&mut app, SIZES[0]);
     assert!(shown.contains("volee-0-25-0 ⇄ actions-daemon"), "{shown}");
-    assert!(shown.contains("What the person leaves stays left"), "{shown}");
+    assert!(
+        shown.contains("What the person leaves stays left"),
+        "{shown}"
+    );
     key(&mut app, KeyCode::Char('q'));
     assert_eq!(app.act.mode, Mode::None);
     assert_eq!(app.node(), message("m2"), "the cursor did not move");
@@ -92,7 +97,7 @@ fn enter_unfolds_a_step_then_opens_the_conversation() {
     key(&mut app, KeyCode::Up);
     key(&mut app, KeyCode::Enter);
     let shown = screen(&mut app, SIZES[0]);
-    assert!(!shown.contains("One rule for the four"), "folded: {shown}");
+    assert!(!shown.contains("733 tests pass"), "folded: {shown}");
 }
 
 #[test]
@@ -145,7 +150,10 @@ fn what_the_person_wrote_is_in_the_conversation_as_you() {
     app.reply(Reply::Between(Ok(talked())));
     app.open_conversation("m13");
     let shown = screen(&mut app, SIZES[0]);
-    assert!(shown.contains(" you  you → actions-daemon  ✗ not delivered"), "{shown}");
+    assert!(
+        shown.contains(" you   you → actions-daemon  ✗ not delivered"),
+        "{shown}"
+    );
     assert!(shown.contains("Take your time."), "{shown}");
 }
 
@@ -163,7 +171,11 @@ fn i_writes_to_the_agent_of_the_line_and_says_why_it_cannot() {
     app.reply(Reply::Between(Ok(page)));
     key(&mut app, KeyCode::Char('i'));
     assert_eq!(app.act.mode, Mode::None);
-    assert!(app.note.as_ref().is_some_and(|n| n.contains("no longer listed")));
+    assert!(
+        app.note
+            .as_ref()
+            .is_some_and(|n| n.contains("no longer listed"))
+    );
 }
 
 #[test]
@@ -180,7 +192,10 @@ fn a_filter_shows_one_mission_one_agent_or_what_was_lost() {
     assert!(shown.contains("Where is the design?"), "{shown}");
     assert!(!shown.contains("Sixth pass"), "{shown}");
     key(&mut app, KeyCode::Char('q'));
-    assert!(app.talk.filter.is_none() && app.talking(), "q shows all again");
+    assert!(
+        app.talk.filter.is_none() && app.talking(),
+        "q shows all again"
+    );
     key(&mut app, KeyCode::Char('q'));
     assert_eq!(app.view, View::Tree);
 }
@@ -191,10 +206,10 @@ fn the_mouse_opens_a_step_filters_and_the_wheel_moves() {
     let mut app = story(talked());
     click(&mut app, size, "Sixth pass");
     assert!(app.talk.open.contains("m1"));
-    click(&mut app, size, "One rule for the four");
+    click(&mut app, size, "733 tests pass");
     assert_eq!(app.node(), message("m2"));
     assert_eq!(app.act.mode, Mode::None, "the first click chooses");
-    click(&mut app, size, "One rule for the four");
+    click(&mut app, size, "733 tests pass");
     assert!(app.conversing(), "the second one opens");
     key(&mut app, KeyCode::Esc);
     click(&mut app, size, " birds-nests 1 ");
@@ -236,7 +251,10 @@ fn two_hundred_messages_unfold_and_every_one_is_reached() {
             if let Some(Node::Message(id)) = app.node() {
                 met += 1;
                 let shown = screen(&mut app, size);
-                assert!(shown.contains('▌') || shown.contains("volee"), "{id}\n{shown}");
+                assert!(
+                    shown.contains('▌') || shown.contains("volee"),
+                    "{id}\n{shown}"
+                );
             }
             let before = app.node();
             app.story_step(1);

@@ -24,6 +24,7 @@ pub struct Page {
 
 /// The state of the tab.
 #[derive(Clone, Debug, Default)]
+#[allow(clippy::struct_excessive_bools)] // They do not go together.
 pub(crate) struct Talk {
     /// Whether the tab is the one shown.
     pub(crate) on: bool,

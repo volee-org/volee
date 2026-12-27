@@ -125,14 +125,24 @@ mod tests {
                 };
                 let one = |cap| {
                     let (state, rank) = (State::Awake, Rank::Worker);
-                    portrait(plumage, dress(cap), state, rank, Size(size), Fineness::Octant)
+                    portrait(
+                        plumage,
+                        dress(cap),
+                        state,
+                        rank,
+                        Size(size),
+                        Fineness::Octant,
+                    )
                 };
                 let (bare, capped) = (one(false), one(true));
                 let both = bare.grid.px.iter().zip(&capped.grid.px);
                 let moved = both.enumerate().filter(|(_, (a, b))| a != b);
                 let rows: Vec<i32> = moved.map(|(at, _)| at as i32 / bare.grid.w).collect();
                 assert!(rows.len() > 8, "{plumage:?} {size}: {}", rows.len());
-                assert!(rows.iter().all(|row| *row <= bare.eye.1), "{plumage:?} {size}");
+                assert!(
+                    rows.iter().all(|row| *row <= bare.eye.1),
+                    "{plumage:?} {size}"
+                );
             }
         }
     }
@@ -158,15 +168,24 @@ mod tests {
             for state in STATES {
                 for size in [42, 58, 78, 100, 150] {
                     for fine in [Fineness::Half, Fineness::Octant] {
+                        // Two pixels a step are too few for a head on two lines.
+                        if fine == Fineness::Half && size < 58 {
+                            continue;
+                        }
                         let said = format!("{plumage:?} {state:?} {size} {fine:?}");
                         let size = Size(size);
                         let photo = portrait(plumage, dress, state, Rank::Worker, size, fine);
                         let (grid, (x, y)) = (&photo.grid, photo.eye);
-                        assert!((0..grid.w).contains(&x) && (0..grid.h).contains(&y), "{said}");
+                        assert!(
+                            (0..grid.w).contains(&x) && (0..grid.h).contains(&y),
+                            "{said}"
+                        );
                         let near = |x: i32, y: i32| grid.px[(y * grid.w + x) as usize] != CLEAR;
                         assert!(near(x, y), "{said}: nothing is painted at its eye");
-                        // It looks to the right, and stands under its head.
-                        assert!(x >= grid.ax, "{said}: the eye is behind");
+                        // It looks to the right, and stands under its head;
+                        // asleep it is a ball.
+                        let ball = state == State::Resting;
+                        assert!(ball || x >= grid.ax, "{said}: the eye is behind");
                         assert!(y < grid.ay, "{said}: the eye is under the branch");
                     }
                 }

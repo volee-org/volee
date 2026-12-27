@@ -10,7 +10,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
@@ -1221,38 +1221,6 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
             fg(theme::YELLOW),
         );
     }
-}
-
-/// `keys`, then one more when the line has room for it.
-fn with_more(keys: &str, more: &str, width: u16) -> String {
-    let whole = if keys.is_empty() {
-        more.to_owned()
-    } else {
-        format!("{keys}   {more}")
-    };
-    if whole.width() <= usize::from(width) {
-        whole
-    } else {
-        keys.to_owned()
-    }
-}
-
-/// `text` in exactly `width` columns, cut with `…`.
-fn fitted(text: &str, width: usize) -> String {
-    let mut out = String::new();
-    let whole = text.width() <= width;
-    for c in text.chars() {
-        let next = c.width().unwrap_or(0);
-        if out.width() + next > width - usize::from(!whole) {
-            break;
-        }
-        out.push(c);
-    }
-    if !whole {
-        out.push('…');
-    }
-    let pad = width.saturating_sub(out.width());
-    out + &" ".repeat(pad)
 }
 
 fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
