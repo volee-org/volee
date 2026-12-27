@@ -23,7 +23,7 @@ use volee_proto::methods::HookFacts;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
 use volee_store::{HookEvent, Store, StoreError};
 
-use crate::waits::{Asked, Opener, Said};
+use crate::waits::{self, Asked, Opener};
 
 /// How many of the newest messages sent are kept.
 const SENDS: usize = 5;
@@ -245,7 +245,7 @@ pub(crate) struct Digest {
     /// question of its question tool.
     pub(crate) person_at: Option<i64>,
     /// Its last words say that it waits for the person (ADR 0065).
-    pub(crate) waits: Option<Said>,
+    pub(crate) waits: Option<waits::Said>,
     /// The question of its question tool that nothing answered.
     pub(crate) asked: Option<Asked>,
     /// Who started the turn that runs, or the last one.
@@ -428,7 +428,8 @@ impl Digest {
                     .get("last_assistant_message")
                     .and_then(Value::as_str);
                 let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
-                let found = words.and_then(|words| Said::read(words, self.opened_by, runs, at));
+                let found =
+                    words.and_then(|words| waits::Said::read(words, self.opened_by, runs, at));
                 self.waits = match (found, self.waits.take()) {
                     // The same wait, told again after a word that was not theirs.
                     (Some(new), Some(old)) => Some(new.since(old.at)),
