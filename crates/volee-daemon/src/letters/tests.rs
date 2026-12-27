@@ -355,3 +355,30 @@ async fn a_message_is_signed_with_the_role_its_author_has_now() {
     assert_eq!(handed.len(), 1, "{handed:?}");
     assert!(handed[0].contains("the lead \"scratch\""), "{handed:?}");
 }
+
+#[test]
+fn what_waited_for_an_agent_that_is_gone_is_not_delivered() {
+    use volee_proto::tune::{Change, Progress, Wanted};
+
+    let mut snapshot = scene(AgentState::Stopped);
+    let agent = snapshot.agents.iter_mut().find(|a| a.session_id == "s-api");
+    let agent = agent.unwrap();
+    agent.ended = Some(Ended::ByThePerson);
+    agent.change = Some(Change {
+        wanted: Wanted::default(),
+        by: None,
+        asked_at: 0,
+        since: NOW - 1_000,
+        progress: Progress::Failed {
+            why: "gone".to_owned(),
+            restored: false,
+        },
+        doubt: None,
+        gone: true,
+    });
+    let before = letter(LetterState::Waiting, 2_000);
+    assert!(matches!(step(&snapshot, &before, NOW), Step::GiveUp(_)));
+    // Written since, it opens the agent again, as for any the person ended.
+    let after = letter(LetterState::Waiting, 500);
+    assert_eq!(step(&snapshot, &after, NOW), Step::Hand);
+}

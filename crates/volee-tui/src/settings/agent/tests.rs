@@ -74,6 +74,7 @@ fn with(session: &str, progress: Progress) -> Snapshot {
         since: 2,
         progress,
         doubt: None,
+        gone: false,
     });
     next
 }
@@ -316,4 +317,22 @@ fn the_name_its_session_has_in_claude_code_is_said() {
     app.overlay = Some(Overlay::Card);
     let text = screen(&mut app, 120, 40);
     assert!(text.contains(said), "{text}");
+}
+
+#[test]
+fn a_lost_agent_is_let_go_by_x() {
+    let (mut app, session) = open(|_| {});
+    app.take(with(&session, Progress::Stopped));
+    assert_eq!(key(&mut app, KeyCode::Char('x')), None, "it comes back");
+    let mut lost = with(&session, Progress::Stopped);
+    let mut agents = lost.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == session).unwrap();
+    agent.change.as_mut().unwrap().doubt = Some("no answer".to_owned());
+    app.take(lost);
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("x it is gone"), "{text}");
+    assert_eq!(
+        key(&mut app, KeyCode::Char('x')),
+        Some(Effect::Call(Call::TuneCancel(session)))
+    );
 }

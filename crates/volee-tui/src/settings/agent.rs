@@ -198,7 +198,7 @@ impl App {
                 self.open_settings();
                 return None;
             }
-            KeyCode::Char('x') if open.is_some_and(|c| c.progress.can_be_cancelled()) => {
+            KeyCode::Char('x') if open.is_some_and(|c| c.can_be_let_go()) => {
                 effect = Some(Effect::Call(Call::TuneCancel(window.session.clone())));
             }
             // The same change, agreed on what runs now.
@@ -396,6 +396,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     let does = match open.map(|change| &change.progress) {
         Some(Progress::AskAgain { .. }) => "↵ yes, even so   x let it go   ",
         Some(Progress::Waiting { .. }) => "x cancel the change   ",
+        Some(_) if open.is_some_and(Change::is_lost) => "x it is gone, let it go   ",
         Some(_) => "",
         None if wanted.fields().is_empty() => "↑↓ line   ←→ choose   ",
         None => "↑↓ line   ←→ choose   ↵ apply   r put back   ",
@@ -557,6 +558,9 @@ fn waits(text: &mut Text<'_>, change: &Change, tuning: &Tuning) {
                 bold(theme::YELLOW),
             );
             text.say(("·", fg(theme::DIM)), doubt, fg(theme::TEXT));
+            let gone = "If it is gone, x lets it go: the change fails, what waits for it is not \
+                        delivered, and its mission can be closed.";
+            text.say(none, gone, fg(theme::DIM));
         }
         _ => {
             text.say(mark, "Stopped for the change", bold(theme::YELLOW));

@@ -13,6 +13,7 @@
 
 use volee_core::state::{AgentState, InputRequest};
 
+use crate::tune::Change;
 use crate::ui::{DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 /// The first line of every refusal, whoever is refused.
@@ -191,6 +192,12 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 return Some(format!(
                     "{name} did not start: its project is not prepared, and it waits for you. \
                      To give it up: volee prepare give-up {name}."
+                ));
+            }
+            if agent.change.as_ref().is_some_and(Change::is_lost) {
+                return Some(format!(
+                    "{name} was stopped for a change of its settings, and was not seen since. \
+                     If it is gone, say so: volee tune {name} --cancel."
                 ));
             }
             let running = agent.alive && agent.runs_a_subagent();
@@ -495,5 +502,27 @@ mod tests {
         let snap = snapshot(vec![coordinator(true), worker]);
         assert_eq!(holds_open(&snap, "m"), ["worker is working."]);
         assert_eq!(refusal(&snap, "m", true).unwrap()[1], "worker is working.");
+    }
+
+    #[test]
+    fn an_agent_lost_in_a_change_holds_the_mission_and_says_the_way_out() {
+        let mut lost = agent("a", "api");
+        lost.state = Some(AgentState::Launching);
+        lost.change = Some(Change {
+            wanted: crate::tune::Wanted::default(),
+            by: None,
+            asked_at: 0,
+            since: 0,
+            progress: crate::tune::Progress::Stopped,
+            doubt: None,
+            gone: false,
+        });
+        assert_eq!(
+            holds_open(&snapshot(vec![lost.clone()]), "m"),
+            ["api is working."]
+        );
+        lost.change.as_mut().unwrap().doubt = Some("no answer".to_owned());
+        let lines = holds_open(&snapshot(vec![lost]), "m");
+        assert!(lines[0].contains("volee tune api --cancel"), "{lines:?}");
     }
 }

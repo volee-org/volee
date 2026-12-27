@@ -12,8 +12,9 @@ use std::time::Duration;
 use tokio::sync::watch;
 use volee_mux::process;
 use volee_proto::act::{Acted, AgentRef};
+use volee_proto::methods::AgentCard;
 use volee_proto::mission::display_name;
-use volee_proto::records::LaunchRecord;
+use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::tune::{
     AskParams, CancelParams, Change, ModeMoved, Progress, Tuning, Wanted, Way,
 };
@@ -42,6 +43,9 @@ const LOOK: Duration = Duration::from_secs(2);
 
 /// How long a change that is over is still shown on its agent.
 const SHOWN_MS: i64 = 10 * 60_000;
+
+/// The same when the person said that the agent is gone: as long as a message waits.
+const GONE_MS: i64 = 24 * 60 * 60_000;
 
 /// For how long an agent may be out of sight after its stop before the person is
 /// told, and how often it is looked for from then on.
@@ -268,6 +272,67 @@ pub(crate) async fn ask(
     })
 }
 
+/// The person says that the agent of `session` is gone. The sessions are listed once
+/// more: those that may be it are shown before anything is let go. The task that makes
+/// the change ends it.
+async fn say_gone(
+    shared: &Arc<Shared>,
+    path: PathBuf,
+    session: String,
+    name: String,
+) -> Result<Acted, DaemonError> {
+    let services = shared.services.get();
+    let services = services
+        .ok_or_else(|| DaemonError::Unavailable("this daemon changes no agent".to_owned()))?;
+    let actions = actions(shared)?;
+    let view = services.agents.get(Duration::ZERO).await;
+    if let Some(why) = &view.error {
+        let why = format!("nothing was let go: Claude Code does not list its sessions ({why})");
+        return Ok(acted(false, why));
+    }
+    let done = blocking(move || {
+        let kept = kept::read(&path)?;
+        let plan = kept
+            .changes
+            .get(&session)
+            .and_then(|entry| entry.plan.as_ref())
+            .ok_or("volee does not know what it was stopped for")?;
+        let may_be = |card: &&AgentCard| {
+            let started = plan.started.as_deref().filter(|short| !short.is_empty());
+            card.alive
+                && (card.cwd.starts_with(&plan.folder)
+                    || started.is_some_and(|short| card.session_id.starts_with(short)))
+        };
+        let there: Vec<&AgentCard> = view.agents.iter().filter(may_be).collect();
+        let ids: Vec<String> = there.iter().map(|card| card.session_id.clone()).collect();
+        let let_go = kept::update(&path, |kept| kept.gone(&session, &ids))?;
+        if !let_go {
+            let one = |card: &&AgentCard| {
+                let short: String = card.session_id.chars().take(8).collect();
+                format!("{} ({short})", card.name.as_deref().unwrap_or("no name"))
+            };
+            let named: Vec<String> = there.iter().map(one).collect();
+            return Err(format!(
+                "nothing was let go yet. This runs in its folder, or is the one that was \
+                 started, and may be it: {}. Look at it; if it is not {name}, say again that \
+                 {name} is gone",
+                named.join(", ")
+            ));
+        }
+        journal(&actions, &name, true, "the person said that it is gone");
+        Ok::<_, String>(format!(
+            "volee lets go of {name}: in a moment the change ends as failed, what waited for it \
+             is in Messages, not delivered, and its mission can be closed"
+        ))
+    })
+    .await?;
+    crate::ui::launches_changed(shared);
+    Ok(match done {
+        Ok(said) => acted(true, said),
+        Err(why) => acted(false, why),
+    })
+}
+
 /// `tune.cancel`.
 pub(crate) async fn cancel(
     shared: &Arc<Shared>,
@@ -291,6 +356,15 @@ pub(crate) async fn cancel(
         _ => None,
     };
     let name = name_of(&snapshot, &session);
+    let lost = snapshot
+        .agents
+        .iter()
+        .find(|agent| agent.session_id == session)
+        .and_then(|agent| agent.change.as_ref())
+        .is_some_and(Change::is_lost);
+    if by.is_none() && lost {
+        return say_gone(shared, path, session, name).await;
+    }
     let done = blocking(move || {
         let let_go = |kept: &mut kept::Kept| kept.cancel(&session, by.as_deref(), now_ms());
         let wanted = kept::update(&path, let_go)?;
@@ -359,7 +433,9 @@ pub(crate) fn show(
             own_answers(&kept, &agent.session_id, record)
         };
         let change = kept.changes.get(&agent.session_id).map(|e| &e.change);
-        let new = |c: &&Change| c.progress.open() || now - c.since < SHOWN_MS;
+        // What waited for one that is gone is given up by what is shown here.
+        let shown = |c: &Change| if c.gone { GONE_MS } else { SHOWN_MS };
+        let new = |c: &&Change| c.progress.open() || now - c.since < shown(c);
         agent.change = change.filter(new).cloned();
         // Stopped by volee for a few seconds, it did not end: nobody is told so,
         // and nobody starts it again meanwhile.
@@ -494,6 +570,10 @@ impl Tuner {
                 continue;
             }
             drop(busy);
+            if entry.change.gone && entry.change.progress.open() {
+                self.ends_gone(session, entry);
+                continue;
+            }
             match (&entry.change.progress, &entry.plan) {
                 // The daemon before this one was cut, or nobody could see yet
                 // what became of the agent.
@@ -515,6 +595,32 @@ impl Tuner {
                 _ => {}
             }
         }
+    }
+
+    /// Ends the change of an agent the person said is gone. It is marked as ended by
+    /// them before anything can reach it again: a message would start it.
+    fn ends_gone(&self, session: &str, entry: &Entry) {
+        let Some(snapshot) = self.snapshot() else {
+            return;
+        };
+        let name = name_of(&snapshot, session);
+        if let Some(path) = crate::ui::reports_file(&self.shared) {
+            let by = crate::reports::Ender {
+                client: None,
+                agent: None,
+            };
+            let ending = EndingParams::ends(session);
+            let noted = crate::reports::ending(path, ending, snapshot, by);
+            if let Err(error) = self.runtime.block_on(noted) {
+                // Still held: the next round tries again.
+                tracing::warn!(%error, session, "cannot note that an agent is gone");
+                return;
+            }
+        }
+        let name = entry.plan.as_ref().map_or(name, |plan| plan.name.clone());
+        let why = "the person said that it is gone".to_owned();
+        let restored = false;
+        self.over(session, &name, Progress::Failed { why, restored }, None);
     }
 
     /// Notes where the change of `session` is, and says it in the Journal when
@@ -739,6 +845,10 @@ impl Tuner {
             kept::update(&self.path, |kept| {
                 let there = kept.changes.get_mut(session);
                 let there = there.ok_or("the request is gone")?;
+                // Nothing more is started for it: the next round ends it.
+                if there.change.gone {
+                    return Err("the person said that it is gone".to_owned());
+                }
                 // The last moment: cancelled, or asked otherwise, it is not made.
                 if stage == Stage::Stopping && there.change != entry.change {
                     superseded = true;
@@ -753,6 +863,7 @@ impl Tuner {
                 *there = Entry {
                     stage,
                     plan: Some(plan.clone()),
+                    shown: there.shown.clone(),
                     ..entry.clone()
                 };
                 there.change.progress = Progress::Stopped;
@@ -927,6 +1038,9 @@ impl Tuner {
                 entry.stage = Stage::Untouched;
                 entry.plan = None;
                 entry.change.doubt = None;
+                entry.shown = None;
+                // Seen after all, it is not gone.
+                entry.change.gone &= new.is_none();
             }
             if let Some(new) = new {
                 kept.follow(session, new);

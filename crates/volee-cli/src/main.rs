@@ -444,7 +444,8 @@ struct TuneArgs {
     /// Agree to what runs with it and ends when it is stopped.
     #[arg(long)]
     yes: bool,
-    /// Let go of the change that waits.
+    /// Let go of the change that waits, or say that an agent not seen since it was
+    /// stopped for a change is gone.
     #[arg(long, conflicts_with_all = ["model", "effort", "permission_mode", "lead_answers", "yes", "json"])]
     cancel: bool,
     /// Without a change: print JSON.

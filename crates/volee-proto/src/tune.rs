@@ -357,6 +357,25 @@ pub struct Change {
     /// and what the person can do. volee goes on looking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doubt: Option<String>,
+    /// The person said that this agent is gone: the change ends, and what waited for
+    /// the agent is not delivered.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gone: bool,
+}
+
+impl Change {
+    /// Whether the agent was stopped for it and was not seen since: only the person
+    /// can say that it is gone.
+    #[must_use]
+    pub fn is_lost(&self) -> bool {
+        self.progress == Progress::Stopped && self.doubt.is_some()
+    }
+
+    /// Whether the change can be let go.
+    #[must_use]
+    pub fn can_be_let_go(&self) -> bool {
+        self.progress.can_be_cancelled() || self.is_lost()
+    }
 }
 
 /// The settings of an agent today.
