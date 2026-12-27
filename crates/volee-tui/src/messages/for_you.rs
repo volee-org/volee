@@ -698,6 +698,17 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
             ])
         });
     }
+    // The digits of a question are its answers: this one is a letter only.
+    let ended = app
+        .agent(&item.session)
+        .filter(|_| item.kind == Kind::Lapsed);
+    if ended.is_some_and(|agent| app.may_set_aside(agent).is_some()) {
+        out.push(Line::of(vec![
+            span(" x ", bold(theme::TEXT).bg(theme::FAINT.into())),
+            span("  ", soft()),
+            span("It does not wait for me", soft()),
+        ]));
+    }
     out
 }
 

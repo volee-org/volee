@@ -625,14 +625,59 @@ fn a_session_that_ended_has_no_conversation_to_open() {
         assert!(!shown.contains("Open its conversation"), "{shown}");
         assert!(!shown.contains("1 open"), "{shown}");
         assert_eq!(digit(&mut app, '1'), None);
-        if !declared {
-            assert!(shown.contains(" 2   It does not wait for me"), "{shown}");
-            assert!(shown.contains("2 answer"), "{shown}");
-            assert!(matches!(
-                digit(&mut app, '2'),
-                Some(Effect::Call(Call::NotWaiting(..)))
-            ));
-        }
+        // Declared or not: nobody is there any more to say it again.
+        assert!(shown.contains(" 2   It does not wait for me"), "{shown}");
+        assert!(shown.contains("2 answer"), "{shown}");
+        assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
+        assert!(matches!(
+            digit(&mut app, '2'),
+            Some(Effect::Call(Call::NotWaiting(..)))
+        ));
+    }
+}
+
+#[test]
+fn a_question_whose_session_ended_can_be_set_aside() {
+    for (only_there, alive) in [(false, true), (false, false), (true, true), (true, false)] {
+        let mut snapshot = night();
+        let card = snapshot.decisions.remove(2);
+        let since = card.created_at;
+        let mut agents = snapshot.agents.iter_mut();
+        let asks = agents.find(|a| a.session_id == "birds-nests").unwrap();
+        (asks.alive, asks.background) = (alive, false);
+        snapshot.lapsed = vec![Lapsed {
+            card,
+            at: NOW - 60_000,
+            only_there: only_there.then(|| "Its terminal asks.".to_owned()),
+            typed: BTreeMap::new(),
+            lost: None,
+        }];
+        let mut app = inbox(snapshot);
+        select(&mut app, "birds-nests");
+        let shown = screen(&mut app, SIZES[1]);
+        let words = " It does not wait for me";
+        assert_eq!(shown.contains(words), !alive, "{shown}");
+        // What can still be answered keeps its digits for the answers.
+        let row = shown.lines().find(|line| line.contains(words));
+        let its = if only_there { " 2 " } else { " x " };
+        assert!(row.is_none_or(|row| row.contains(its)), "{shown}");
+        let aside = Some(Effect::Call(Call::NotWaiting(
+            "birds-nests".to_owned(),
+            since,
+        )));
+        let mut by_digit = app.clone();
+        assert_eq!(
+            digit(&mut by_digit, '2') == aside,
+            only_there && !alive,
+            "{only_there} {alive}"
+        );
+        let by_letter = key(&mut app, KeyCode::Char('x'));
+        assert_eq!(
+            by_letter == aside,
+            !alive,
+            "{only_there} {alive} {by_letter:?} {:?}",
+            app.note
+        );
     }
 }
 

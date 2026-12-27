@@ -557,7 +557,12 @@ impl App {
             });
         }
         self.acted_on()
-            .filter(|agent| self.reading_work() || self.shown(agent))
+            // « For you » has lines of agents that ended and left the list.
+            .filter(|agent| {
+                self.reading_work()
+                    || self.shown(agent)
+                    || self.on_the_inbox() && self.inbox_item().is_some()
+            })
             .ok_or_else(|| "No agent is selected.".to_owned())
     }
 

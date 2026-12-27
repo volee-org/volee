@@ -253,6 +253,9 @@ impl App {
             item.why = late.only_there.clone().unwrap_or_default();
             let does = "Its own terminal takes the answer.";
             item.choices = open("Open its conversation", does);
+            if let Some(agent) = agent {
+                self.aside(&mut item, agent);
+            }
             return Some(item);
         }
         let agent = agent?;
@@ -268,14 +271,8 @@ impl App {
                 if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
-                    // It is `2`, with a conversation to open or not.
-                    item.first = 2 - item.choices.len();
-                    item.choices.push(choice(
-                        "It does not wait for me",
-                        "This line goes, until its next turn ends.",
-                        Go::NotWaiting(wait.since),
-                    ));
                 }
+                self.aside(&mut item, agent);
             }
             Status::Failed => {
                 item.kind = Kind::Failed;
@@ -296,6 +293,19 @@ impl App {
             _ => return None,
         }
         Some(item)
+    }
+
+    /// The line that sets a wait aside, when the person may. It is `2`, with a
+    /// conversation to open or not.
+    fn aside(&self, item: &mut Item, agent: &UiAgent) {
+        if let Some(since) = self.may_set_aside(agent) {
+            item.first = 2 - item.choices.len();
+            item.choices.push(choice(
+                "It does not wait for me",
+                "This line goes, until its next turn ends.",
+                Go::NotWaiting(since),
+            ));
+        }
     }
 
     fn question_item(&self, item: &mut Item, card: &DecisionCard) {
