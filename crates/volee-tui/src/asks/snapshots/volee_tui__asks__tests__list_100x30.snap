@@ -21,14 +21,14 @@ expression: shown
 │ ║  ║  ↑↓ choose   ↵ open   esc back to lead-shop                                           ║  ║  ┃
 │ ║  ║                                                                                       ║  ║  ┃
 │ ║  ╚═══════════════════════════════════════════════════════════════════════════════════════╝  ║  ┃
-╰─║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║ ━┛
-╭─║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║ ─╮
-│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  │
-│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  │
-│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  │
-│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  │
-│ ║     ╰────────────────────────────────────────────────────────────────────────────────╯      ║  │
-│ ║      the terminal is 80x22: its new size is on its way                                      ║  │
-│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│      ║  ┃
+│ ║     ╰────────────────────────────────────────────────────────────────────────────────╯      ║  ┃
+│ ║      the terminal is 80x22: its new size is on its way                                      ║  ┃
+│ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
   FOR YOU   keys answer here, none goes to the agent                      ctrl+q back to lead-shop

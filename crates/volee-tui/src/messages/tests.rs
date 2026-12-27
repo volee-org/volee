@@ -654,6 +654,7 @@ fn a_conversation_opened_from_a_line_comes_back_to_it() {
 #[test]
 fn a_sentence_after_an_i_that_was_refused_does_nothing() {
     let mut just_come = inbox(night());
+    select(&mut just_come, "birds-nests");
     just_come.selected = Some("actions-daemon".to_owned());
     just_come.arm();
     for mut app in [just_come, inbox(nothing_to_do())] {
