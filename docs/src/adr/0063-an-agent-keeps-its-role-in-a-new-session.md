@@ -88,7 +88,6 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    Only a recorded link counts, never what the caller says. A session the person opened
    themselves and linked to a mission delivers and says what it did as well, naming the
    action, since volee gave it none. `volee release` refuses it: only the person ends it.
-
 7. **What it started before is its own.** A program carries the session of the moment it
    was started in. Closing a mission and releasing a worker know the earlier sessions of
    each agent, those of proven steps only, and ask for the same proofs before any signal.
@@ -114,6 +113,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - A step is written only when volee keeps something for the session: a launch, a role, a
   message, its colours, its description. Each row names the session that has the work now,
   and goes with the history of the hooks once Claude Code no longer has that transcript.
+- When the person ends a worker themselves (`X`), a program it started before a `/clear` is
+  not known as its own: it keeps the worktree there, and the person ends it. Nothing is
+  lost. Closing the mission does know it.
 - The confirmation is not a wall against a hostile program of the same user, which can
   write in volee's files anyway. It is one against an agent that says something wrong.
 

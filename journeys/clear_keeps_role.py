@@ -1,11 +1,17 @@
-"""One coordinator, whatever the person does with its conversation.
+"""One coordinator, whatever the person does with its conversation, and across the update.
 
-A lead and a coordinator of a mission, both opened by hand in a terminal (haiku), and a worker
-linked under the coordinator. The person clears the conversation of the coordinator twice, then
-in the middle of a turn, then while the daemon is stopped; goes back to an earlier conversation
-with `/resume`; and moves it to the background with the left arrow. Each time the new session is
-the coordinator: same mission, same lead, same colour, its worker under it. A report of the
-worker reaches that one, and the session before is not listed by volee, nor running, nor started
+A lead, a coordinator of a mission and a worker under it, all opened by hand in a terminal
+(haiku). With `VOLEE_JOURNEY_OLDER`, they start and are linked under that older volee, the
+person clears the worker there, and volee is then updated while the three run: the program is
+replaced, the daemon restarted. That is what a person has on the day of the update.
+
+The worker cleared before the update is the worker again; the lead moves to the background with
+the left arrow, before volee heard anything new of it. Then the person clears the conversation
+of the coordinator twice, once more in the middle of a turn, once more while the daemon is
+stopped; goes back to an earlier conversation with `/resume`; and moves it to the background
+too. Each time the new session has the place, the mission, the agent above, the agents under and
+the colours, once Claude Code lists it. A report of the worker reaches that one, which is told
+its role at its first turn. The session before is not listed by volee, nor running, nor started
 again by a report, a message or `volee resume`. Then the person ends the last one: the report
 waits, and nobody is started. Last, a session that was launched for a mission of its own and
 linked since as a worker of another one delivers there and is released from it.
@@ -13,7 +19,10 @@ linked since as a worker of another one delivers there and is released from it.
 Proved by the hooks volee stored, `claude agents --json`, the transcripts, `volee ls --json` and
 git; never by what an agent says.
 
-    python3 journeys/clear_keeps_role.py
+    VOLEE_JOURNEY_OLDER=<a copy of volee 0.25> python3 journeys/clear_keeps_role.py
+
+Without `VOLEE_JOURNEY_OLDER` the same is done on this build alone, and the run says that the
+update is not checked.
 """
 import json
 import os
@@ -21,34 +30,91 @@ import subprocess
 import time
 
 import journey as J
-from child_report import REPORT, turns_with
+from child_report import REPORT, report_of, turns_with
 from common import REST, listed, state
+from stale_window import install, version_of
+
+# The longest wait of a report before it leaves: at most one wake a minute for each agent.
+WAKE = 75
 
 
 def running(j, session):
     return [s for s in j.claude_sessions() if s.get("sessionId") == session and s.get("pid")]
 
 
-def starts(j, source):
-    """The sessions that started with `source`, the oldest first, with the hooks volee stored."""
+def rows(j):
+    """Every agent `volee ls --json` lists: `listed` has one for each name, and two sessions of
+    the same agent have the same name."""
+    try:
+        return json.loads(j.volee("ls", "--json").stdout or "[]")
+    except json.JSONDecodeError:
+        return []
+
+
+def fresh(j, source):
+    """The session that started with `source`, by the hooks volee stored, that Claude Code lists
+    and that the journey does not know yet, or None. The spare one it prepares is never listed."""
     found = []
     for event in j.events():
         payload = event.get("payload")
         if isinstance(payload, str):
             payload = json.loads(payload)
-        if event.get("event") == "SessionStart" and (payload or {}).get("source") == source:
-            found.append(event.get("session_id") or payload.get("session_id"))
-    return found
+        session = event.get("session_id") or (payload or {}).get("session_id")
+        if event.get("event") == "SessionStart" and (payload or {}).get("source") == source \
+                and session not in j.ids:
+            found.append(session)
+    if not found:
+        return None
+    there = [s.get("sessionId") for s in j.claude_sessions(unfiltered=True) if s.get("pid")]
+    return next((session for session in found if session in there), None)
+
+
+def take(j, session):
+    j.ids.append(session)
+    j._write_allowed()
+    return session
+
+
+def told(j, session, role):
+    """Whether `session` was told its role: a hook's words, in its transcript."""
+    words = "now follows this session as " + role
+    return any(words in json.dumps(entry) for entry in J.Agent(j, "", session, None).transcript())
+
+
+def start(j):
+    """Starts the daemon: that of the older volee when there is one. Returns what updates it."""
+    given = os.environ.get("VOLEE_JOURNEY_OLDER")
+    if not given:
+        j.say("NOT CHECKED: agents that ran before the update (VOLEE_JOURNEY_OLDER is not set)")
+        j.require("the journey's daemon starts", j.start_daemon())
+        return lambda: None
+    newer, older = j.binary, os.path.abspath(given)
+    old, new = version_of(older), version_of(newer)
+    j.require("the two builds have versions that differ", old and new and old != new,
+              "{} / {}".format(old, new))
+    # One path, whose file is replaced, as an installer does: the hooks of the sessions that
+    # run call the new program after that.
+    installed = os.path.join(j.workdir, "install", "volee")
+    install(older, installed)
+    j.binary = j.guard.own = installed
+    j._write_wrapper()
+    j.require("the daemon of volee " + old + " starts", j.start_daemon())
+
+    def update():
+        j.require("the older daemon stops", j.stop_daemon())
+        j.daemon_pid = j.daemon = None
+        install(newer, installed)
+        j.require("volee " + new + " starts on what the older one left", j.start_daemon(),
+                  j.volee("daemon", "status").stdout)
+    return update
 
 
 def run(j):
     j.config("agents = { poll_interval = 2 },\n  reports = { wake = true },\n")
-    j.require("the journey's daemon starts", j.start_daemon())
-    ui = j.interface()
-    j.require("the interface is up", ui.sees("1 Tree"))
+    update = start(j)
     mission = j.prefix + "-clear"
 
-    # ---- the agents ---------------------------------------------------------------------------
+    # ---- the agents ------------------------------------------------------------------------------
     lead = j.agent("lead", "Reply with the single word ready.")
     boss = j.agent("boss", "Reply with the single word ready.", mode="auto")
     worker = j.agent("worker", "Reply with the single word ready.")
@@ -60,29 +126,81 @@ def run(j):
     j.require("the lead is linked", linked(lead.session_id, "lead"))
     j.require("the coordinator is", linked(boss.session_id, "mission", mission, "--lead", lead.name))
     j.require("and its worker", linked(worker.session_id, "worker", "--mission", mission))
-    first = j.wait(lambda: listed(j).get(boss.name), 30, 1)
-    j.require("volee has the coordinator in its mission", first and first.get("mission") == mission,
-              first)
-    colours = j.wait(lambda: (listed(j).get(boss.name) or {}).get("plumage"), 30, 1)
-    j.check("it has colours", colours, first)
-    pane = boss.pane
+    row = lambda agent: listed(j).get(agent.name) or {}
+    for agent in (boss, worker):
+        j.require("volee has " + agent.name + " in the mission", j.wait(
+            lambda: row(agent).get("mission") == mission, 30, 1), row(agent))
+    places = {agent.name: row(agent).get("place") for agent in (lead, boss, worker)}
 
-    def follows(now, before, how):
-        """The session `now` is the coordinator, and `before` is nothing any more."""
-        row = lambda: listed(j).get(boss.name) or {}
-        j.check(how + ": the new session is the coordinator of the mission", j.wait(
-            lambda: row().get("session_id") == now and row().get("mission") == mission, 60, 1), row())
-        j.check(how + ": under the same lead, with the same colours",
-                row().get("parent") == lead.session_id and row().get("plumage") == colours, row())
-        j.check(how + ": the worker is under it", j.wait(
-            lambda: (listed(j).get(worker.name) or {}).get("parent") == now, 30, 1),
-            listed(j).get(worker.name))
-        j.check(how + ": the one before is in no list of volee",
-                before not in {a.get("session_id") for a in listed(j).values()}, sorted(listed(j)))
+    def rests(agent):
+        """It rests, and goes on resting: a report on its way wakes it a few seconds later."""
+        def quiet():
+            return j.wait(lambda: state(row(agent)) in REST, 180, 2) and not j.wait(
+                lambda: state(row(agent)) not in REST, 12, 1)
+        j.require(agent.name + " rests", j.wait(quiet, 240, 1), row(agent))
 
-    def hears(now, before, how):
-        """A turn of the worker is reported to `now` alone."""
-        new, old = (J.Agent(j, boss.name, session, None) for session in (now, before))
+    def clear(agent):
+        agent.pane.type("/clear", pause=1)
+        agent.pane.keys("Enter")
+
+    def cleared(agent, timeout=30):
+        """The session a `/clear` gave."""
+        found = j.wait(lambda: fresh(j, "clear"), timeout, 1)
+        j.require("Claude Code cleared the conversation of " + agent.name, found,
+                  agent.pane.screen()[-600:])
+        return take(j, found)
+
+    def moved(agent):
+        """The session the left arrow gave."""
+        rests(agent)
+        agent.pane.keys("Left")
+        found = j.wait(lambda: fresh(j, "fork"), 30, 1)
+        j.require("the conversation of " + agent.name + " is in the background", found,
+                  agent.pane.screen()[-600:])
+        return take(j, found)
+
+    # ---- before the update, and the update -------------------------------------------------------
+    clear(worker)
+    hand = cleared(worker)
+    time.sleep(6)  # Two listings: the older volee saw the worker with its new session.
+    rests(boss)
+    update()
+    ui = j.interface()
+    j.require("the interface is up", ui.sees("1 Tree"))
+    now = {lead.name: lead.session_id, boss.name: boss.session_id}
+    colours = {}
+    for agent in (lead, boss):
+        colours[agent.name] = j.wait(lambda: row(agent).get("plumage"), 60, 1)
+        j.check(agent.name + " has colours", colours[agent.name], row(agent))
+
+    def under(name, session, how):
+        """The agent `name` is under `session`."""
+        parent = lambda: (listed(j).get(name) or {}).get("parent")
+        j.check(how + ": " + name + " is under it", j.wait(
+            lambda: parent() == session, 30, 1), listed(j).get(name))
+
+    def follows(agent, session, before, how):
+        """`session` is the agent now, and `before` is nothing any more."""
+        j.check(how + ": the new session has its place", j.wait(
+            lambda: row(agent).get("session_id") == session
+            and row(agent).get("place") == places[agent.name], 60, 1), row(agent))
+        j.check(how + ": the one before is in no list of volee", j.wait(
+            lambda: before not in [a.get("session_id") for a in rows(j)], 15, 1),
+            [(a.get("name"), a.get("session_id")) for a in rows(j)])
+        if agent.name in colours:
+            j.check(how + ": with the same colours", j.wait(
+                lambda: row(agent).get("plumage") == colours[agent.name], 15, 1), row(agent))
+            now[agent.name] = session
+
+    def boss_follows(session, before, how):
+        follows(boss, session, before, how)
+        j.check(how + ": in the same mission", row(boss).get("mission") == mission, row(boss))
+        under(boss.name, now[lead.name], how)
+        under(worker.name, session, how)
+
+    def hears(session, before, how):
+        """A turn of the worker is reported to `session` alone."""
+        new, old = (J.Agent(j, boss.name, one, None) for one in (session, before))
         had, was = len(turns_with(new, REPORT)), len(turns_with(old, REPORT))
         sent = j.volee("tell", worker.name, "Reply with the single word pear.", "--wait", "60")
         j.require(how + ": the worker does a turn", sent.returncode == 0, sent.stderr[-300:])
@@ -90,89 +208,107 @@ def run(j):
             lambda: len(turns_with(new, REPORT)) > had, 180, 2), len(turns_with(new, REPORT)))
         j.check(how + ": not the one before, which nobody started",
                 len(turns_with(old, REPORT)) == was and not running(j, before), running(j, before))
-        j.require(how + ": it rests again", j.wait(
-            lambda: state(listed(j).get(boss.name)) in REST, 180, 2), listed(j).get(boss.name))
+        rests(boss)
 
-    def cleared(count, timeout=30):
-        """The session of the `count`th `/clear`."""
-        found = j.wait(lambda: starts(j, "clear")[count - 1:count], timeout, 1)
-        j.require("Claude Code cleared the conversation, time " + str(count), found,
-                  pane.screen()[-600:])
-        j.ids.append(found[0])
-        j._write_allowed()
-        return found[0]
+    # ---- the worker, cleared before the update ---------------------------------------------------
+    follows(worker, hand, worker.session_id, "the worker, cleared before the update")
+    j.check("it is in the mission again", row(worker).get("mission") == mission, row(worker))
+    under(worker.name, boss.session_id, "the worker, cleared before the update")
 
-    def clear():
-        pane.type("/clear", pause=1)
-        pane.keys("Enter")
+    # ---- the lead, to the background: nothing was heard of it since the update -------------------
+    away = moved(lead)
+    follows(lead, away, lead.session_id, "the lead, moved to the background")
+    under(boss.name, away, "the lead, moved to the background")
+    ui.show("the lead, in the background")
 
-    # ---- cleared, twice in a row ----------------------------------------------------------------
-    clear()
-    one = cleared(1)
-    clear()
-    two = cleared(2)
-    follows(two, boss.session_id, "cleared twice")
+    # ---- the coordinator, cleared twice in a row -------------------------------------------------
+    rests(boss)
+    clear(boss)
+    one = cleared(boss)
+    clear(boss)
+    two = cleared(boss)
+    boss_follows(two, boss.session_id, "cleared twice")
     hears(two, boss.session_id, "cleared twice")
+    j.check("at its first turn it is told that it is the coordinator",
+            told(j, two, "the coordinator of the mission"))
+    j.check("and so was the worker, at its own", told(j, hand, "a worker of the mission"))
     ui.show("the coordinator, cleared twice")
 
-    # ---- in the middle of a turn ------------------------------------------------------------------
+    # ---- in the middle of a turn -----------------------------------------------------------------
+    pane = boss.pane
     pane.type("Use the Bash tool to run exactly: sleep 12. Then reply with the single word done.")
     pane.keys("Enter")
     j.require("it works", j.wait(
-        lambda: state(listed(j).get(boss.name)) == "working", 30, .5), listed(j).get(boss.name))
-    clear()
-    j.check("nothing moves before the end of the turn", len(starts(j, "clear")) == 2
-            and (listed(j).get(boss.name) or {}).get("session_id") == two)
-    three = cleared(3, timeout=90)
-    follows(three, two, "cleared during a turn")
+        lambda: state(row(boss)) == "working", 30, .5), row(boss))
+    clear(boss)
+    j.check("nothing moves before the end of the turn", not fresh(j, "clear")
+            and row(boss).get("session_id") == two, row(boss))
+    three = cleared(boss, timeout=90)
+    boss_follows(three, two, "cleared during a turn")
 
-    # ---- with the daemon stopped --------------------------------------------------------------------
+    # ---- with the daemon stopped -----------------------------------------------------------------
+    rests(boss)
     j.require("the daemon stops", j.stop_daemon())
-    clear()
-    fresh = j.wait(lambda: next((s["sessionId"] for s in j.claude_sessions(unfiltered=True)
+    clear(boss)
+    alone = j.wait(lambda: next((s["sessionId"] for s in j.claude_sessions(unfiltered=True)
                                  if s.get("name") == boss.name and s.get("sessionId") != three
                                  and s.get("pid")), None), 30, 1)
-    j.require("Claude Code cleared the conversation with no daemon", fresh)
-    j.ids.append(fresh)
-    j._write_allowed()
+    j.require("Claude Code cleared the conversation with no daemon", alone)
+    take(j, alone)
     j.require("the daemon starts again", j.start_daemon())
-    follows(fresh, three, "cleared without the daemon")
-    hears(fresh, three, "cleared without the daemon")
+    boss_follows(alone, three, "cleared without the daemon")
+    hears(alone, three, "cleared without the daemon")
+    j.check("it is told its role too", told(j, alone, "the coordinator of the mission"))
 
-    # ---- back to an earlier conversation --------------------------------------------------------------
+    # ---- back to an earlier conversation ---------------------------------------------------------
     pane.type("/resume " + two, pause=1)
     pane.keys("Enter")
     j.require("the person goes back to an earlier conversation", j.wait(
         lambda: running(j, two), 30, 1), pane.screen()[-600:])
-    follows(two, fresh, "taken back")
-    refused = j.volee("resume", fresh)
+    boss_follows(two, alone, "taken back")
+    refused = j.volee("resume", alone)
     j.check("volee resume does not start the one it left", refused.returncode != 0
-            and not running(j, fresh), (refused.stdout, refused.stderr))
+            and not running(j, alone), (refused.stdout, refused.stderr))
 
-    # ---- the left arrow -------------------------------------------------------------------------------
-    j.require("it rests", j.wait(lambda: state(listed(j).get(boss.name)) in REST, 60, 1))
-    pane.keys("Left")
-    moved = j.wait(lambda: starts(j, "fork")[-1:], 30, 1)
-    j.require("the conversation is in the background", moved, pane.screen()[-600:])
-    j.ids.append(moved[0])
-    j._write_allowed()
-    follows(moved[0], two, "moved to the background")
-    hears(moved[0], two, "moved to the background")
+    # ---- the left arrow --------------------------------------------------------------------------
+    last = moved(boss)
+    boss_follows(last, two, "moved to the background")
+    hears(last, two, "moved to the background")
     ui.show("the coordinator, in the background")
-    j.check("one coordinator of the mission, in all", len(
-        [a for a in listed(j).values() if a.get("mission") == mission
-         and a.get("session_id") != worker.session_id]) == 1, sorted(listed(j)))
+    for agent in (lead, boss, worker):
+        same = [a for a in rows(j) if a.get("name") == agent.name]
+        j.check("volee lists one " + agent.name + ", in all", len(same) == 1, same)
+    sent = j.volee("tell", boss.name, "Reply with the single word plum.", "--wait", "60")
+    j.check("a message by its name reaches the session in the background", sent.returncode == 0
+            and any("plum" in p for p in J.Agent(j, boss.name, last, None).prompts()),
+            sent.stderr[-300:])
+    before = (boss.session_id, one, two, three, alone)
+    j.check("none of the five sessions before it runs", not [s for s in before if running(j, s)])
 
-    # ---- the person ends it -------------------------------------------------------------------------------
-    pane.keys("Escape", "Escape")
-    ended = j.volee("tell", boss.name, "Reply with the single word plum.", "--wait", "60")
-    j.check("a message by its name reaches the session in the background", ended.returncode == 0
-            and any("plum" in p for p in J.Agent(j, boss.name, moved[0], None).prompts()),
-            ended.stderr[-300:])
-    j.check("none of the four sessions before it runs",
-            not [s for s in (one, two, three, fresh) if running(j, s)])
+    # ---- the person ends it ----------------------------------------------------------------------
+    rests(boss)
+    short = running(j, last)[0].get("id") or "?"
+    ui.keys("2")
+    ui.keys("Escape")
+    ui.keys("/")
+    ui.type(boss.name)
+    ui.keys("Enter")
+    j.require("it is selected", ui.sees(boss.name))
+    ui.keys("Space", "a", "k")
+    j.require("the window names the session in the background",
+              ui.sees("claude stop " + short, timeout=20), ui.screen()[-900:])
+    time.sleep(1.2)
+    ui.keys("y")
+    j.require("the person ends it", j.wait(lambda: not running(j, last), 40, 1), running(j, last))
+    sent = j.volee("tell", worker.name, "Reply with the single word fig.", "--wait", "60")
+    j.require("the worker does one more turn", sent.returncode == 0, sent.stderr[-300:])
+    waits = lambda: report_of(j, boss.name).get("state") == "waiting"
+    j.check("its report waits", j.wait(waits, 60, 1), report_of(j, boss.name))
+    started = j.wait(lambda: [s for s in (*before, last) if running(j, s)], WAKE, 3)
+    j.check("and nobody is started for it, the last one nor those before", not started, started)
+    j.check("it still waits, for the person", waits(), report_of(j, boss.name))
 
-    # ---- linked elsewhere than where it was launched ---------------------------------------------------------
+    # ---- linked elsewhere than where it was launched ---------------------------------------------
     launched_elsewhere(j, mission)
     ui.keys("Escape", "q")
 
