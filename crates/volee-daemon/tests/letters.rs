@@ -476,7 +476,7 @@ async fn a_daemon_that_starts_again_never_hands_a_message_twice() {
     };
     let running = start(AgentState::Idle, |store| {
         let marked = store.put_letter(&new("marked")).unwrap();
-        assert!(store.claim_letter(marked.id, now).unwrap());
+        assert!(store.claim_letter(marked.id, "s-api", now).unwrap());
         store.put_letter(&new("kept")).unwrap();
     })
     .await;

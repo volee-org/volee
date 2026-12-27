@@ -2097,10 +2097,15 @@ async fn an_action_its_agent_missed_is_to_do_again_and_said() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let letter = letter.expect("no letter").id;
+    let letter = letter.expect("no letter");
     world
         .store
-        .letter_lost(letter, "its session ended before it read it", 1)
+        .letter_lost(
+            letter.id,
+            &letter.session_id,
+            "its session ended before it read it",
+            1,
+        )
         .unwrap();
     let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
     assert_eq!(step(&card, 2), Some(Step::Next));

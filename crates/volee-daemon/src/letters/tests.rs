@@ -289,39 +289,71 @@ impl fix::Resumer for Kept {
     }
 }
 
-/// Linked as a lead after the last snapshot, which still says it has no role.
-#[tokio::test]
-async fn a_message_is_signed_with_the_role_its_author_has_now() {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("db");
-    let roles_file = dir.path().join("roles.json");
-    let linked = serde_json::json!({"version": 1, "roles": [
-        {"session_id": "s-own", "role": {"kind": "lead"}, "source": "linked", "at": NOW},
-    ]});
-    std::fs::write(&roles_file, linked.to_string()).unwrap();
-    let mut snapshot = scene(AgentState::Stopped);
-    snapshot.agents[2].cwd = dir.path().to_path_buf();
+/// A daemon's post over `snapshot`, and what it hands over.
+fn post_over(dir: &Path, snapshot: Snapshot) -> (Post, Arc<Kept>) {
+    let database = dir.join("db");
     let files = crate::ui::UiFiles {
-        roles_file: Some(roles_file),
+        roles_file: Some(dir.join("roles.json")),
         ..crate::ui::UiFiles::default()
     };
     let launches = Store::open(&database).unwrap();
     let ui = Arc::new(crate::ui::Ui::late(snapshot, files, launches));
     let resumer = Arc::new(Kept::default());
     let again = Arc::clone(&resumer) as Arc<dyn fix::Resumer>;
-    let actions = Arc::new(crate::actions::tests::opened(dir.path(), &database, again));
-    let post = Post::open(&database, actions, ui).unwrap();
-    let written = post.store().put_letter(&NewLetter {
+    let actions = Arc::new(crate::actions::tests::opened(dir, &database, again));
+    (Post::open(&database, actions, ui).unwrap(), resumer)
+}
+
+fn for_api(sender: Option<(String, String)>, at: i64) -> NewLetter {
+    NewLetter {
         key: "k1".to_owned(),
         session_id: "s-api".to_owned(),
         name: "api".to_owned(),
-        sender: Some(("s-own".to_owned(), "scratch".to_owned())),
+        sender,
         text: "Use the new client.".to_owned(),
         nonce: "n1".to_owned(),
-        at: now_ms(),
-    });
+        at,
+    }
+}
+
+/// Linked as a lead after the last snapshot, which still says it has no role.
+#[tokio::test]
+async fn a_message_is_signed_with_the_role_its_author_has_now() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = serde_json::json!({"version": 1, "roles": [
+        {"session_id": "s-own", "role": {"kind": "lead"}, "source": "linked", "at": NOW},
+    ]});
+    std::fs::write(dir.path().join("roles.json"), linked.to_string()).unwrap();
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].cwd = dir.path().to_path_buf();
+    let (post, resumer) = post_over(dir.path(), snapshot);
+    let sender = Some(("s-own".to_owned(), "scratch".to_owned()));
+    let written = post.store().put_letter(&for_api(sender, now_ms()));
     post.carry(&written.unwrap()).unwrap();
     let handed = resumer.0.lock().unwrap().clone();
     assert_eq!(handed.len(), 1, "{handed:?}");
     assert!(handed[0].contains("the lead \"scratch\""), "{handed:?}");
+}
+
+/// A round read it before a `/clear` gave it to the new session, and the old
+/// one is gone from what is listed.
+#[tokio::test]
+async fn a_message_that_followed_its_agent_is_not_lost_by_a_round_that_read_it_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut snapshot = scene(AgentState::Idle);
+    snapshot.agents.remove(2);
+    let (post, resumer) = post_over(dir.path(), snapshot);
+    let at = now_ms() - MISSING_MS;
+    let before = post.store().put_letter(&for_api(None, at)).unwrap();
+    post.store().go_on("s-api", "s-new", "clear", at).unwrap();
+    assert!(matches!(post.carry(&before), Ok(Carried::Next)));
+    post.lost(&before, "volee no longer sees its session")
+        .unwrap();
+    assert!(!post.store().claim_letter(before.id, "s-api", at).unwrap());
+    let now = post.store().letter(before.id).unwrap().unwrap();
+    assert_eq!(
+        (now.session_id.as_str(), now.state),
+        ("s-new", LetterState::Waiting)
+    );
+    assert!(resumer.0.lock().unwrap().is_empty());
 }

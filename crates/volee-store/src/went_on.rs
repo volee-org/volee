@@ -172,7 +172,7 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let waits = letter(&store, "a", None);
         let sent = letter(&store, "a", None);
-        assert!(store.claim_letter(sent, 6).unwrap());
+        assert!(store.claim_letter(sent, "a", 6).unwrap());
         let wrote = letter(&store, "w", Some("a"));
         let colours = StoredPlumage {
             session_id: "a".to_owned(),
