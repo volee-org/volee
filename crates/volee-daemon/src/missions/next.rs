@@ -697,11 +697,11 @@ mod tests {
                 ..yes.clone()
             };
             assert!(!given(&guess, &others));
-            let asked = Action {
+            let other_words = Action {
                 origin: Origin::Asked,
                 ..yes.clone()
             };
-            assert!(!given(&guess, &asked));
+            assert!(!given(&guess, &other_words));
         }
     }
 
@@ -802,7 +802,7 @@ mod tests {
             let text = letter(&m, &action, "volee");
             assert!(text.contains(says), "{text}");
             assert!(text.contains("that is the yes it waited for"), "{text}");
-            assert!(text.contains("a push, a publication"), "{text}");
+            assert!(text.contains("covers no push, no publication"), "{text}");
         }
         action.release = true;
         let text = task(&m, &action);
