@@ -13,7 +13,7 @@ pub(crate) mod proof;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use volee_proto::notice::NoticeState;
@@ -105,6 +105,17 @@ impl Ways {
     /// Whether the work of `session` went elsewhere.
     pub(crate) fn left(&self, session: &str) -> bool {
         self.next.contains_key(session)
+    }
+
+    /// Takes out of `kept` what is there for the sessions whose work went
+    /// elsewhere. (`BTreeMap::extract_if` is newer than the oldest Rust volee
+    /// builds with.)
+    pub(crate) fn take<V>(&self, kept: &mut BTreeMap<String, V>) -> Vec<(String, V)> {
+        let gone = kept.keys().filter(|session| self.left(session));
+        let gone: Vec<String> = gone.cloned().collect();
+        gone.iter()
+            .filter_map(|session| kept.remove_entry(session))
+            .collect()
     }
 
     /// Whether `session` has the work of one before it.

@@ -1228,10 +1228,7 @@ impl File {
             moved |= ways.lead(&mut report.parent);
             moved |= ways.lead(&mut report.child);
         }
-        let woken: Vec<(String, i64)> = self
-            .wakes
-            .extract_if(.., |session, _| ways.left(session))
-            .collect();
+        let woken = ways.take(&mut self.wakes);
         moved |= !woken.is_empty();
         for (session, at) in woken {
             let last = self
