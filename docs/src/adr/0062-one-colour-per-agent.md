@@ -41,7 +41,9 @@ of the messages be the bird of the tree, the same from one day to the next.
    linked elsewhere than where it was launched. A session given another role or another
    mission is chosen again; one whose mission was closed keeps its coat, without the
    scarf.
-4. `UiAgent.plumage` is absent from an older daemon, and read as absent when a newer one
+4. **Where it is shown.** On the birds and in Messages. The cards of the Tree and the
+   lists show the state of an agent, not its colours.
+5. `UiAgent.plumage` is absent from an older daemon, and read as absent when a newer one
    names a colour this client does not know. The rest of the agent is read.
 
 ## Consequences
