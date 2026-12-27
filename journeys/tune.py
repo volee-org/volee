@@ -9,7 +9,8 @@ Real leads, coordinators and workers, launched by volee in the background (haiku
   permission mode of its conversation?
 - lead, coordinator, worker: at rest, its effort and mode change, then its model. The same session
   for the first two, a copy for the worker; the word it was given before is still known; its
-  hooks say the new values; one process of it runs; the old session of a copy runs no more.
+  hooks say the new values; one process of it runs; the old session of a copy runs no more. After
+  the return and after the next turn, volee and `claude agents` still call it by its name.
   Two changes one after the other, then: the worker goes on in a copy of its copy, still in its
   mission, with its role, its parent and its branch.
 - busy: asked in the middle of a turn, the turn ends first and its command was done.
@@ -141,12 +142,34 @@ class Tuned:
 
     def recalls(self, what):
         """The word given before the change is in what it answers after it."""
-        before = len(self.now().transcript())
+        before, turns = len(self.now().transcript()), self.turns()
         self.j.volee("tell", self.name, RECALL, "--wait", "90")
+        # Its state can still be the one before the turn: the hook says that it ended.
+        self.j.check(what + ": its turn ends", self.j.wait(lambda: self.turns() > turns, 180, 1))
         self.rests()
-        new = [e for e in self.now().transcript()[before:] if e.get("type") == "assistant"]
-        self.j.check(what + ": it still knows its conversation", "heron" in json.dumps(new).lower(),
-                     json.dumps(new)[-300:])
+        said = [part.get("text") for e in self.now().transcript()[before:]
+                if e.get("type") == "assistant"
+                for part in (e.get("message") or {}).get("content") or [] if part.get("text")]
+        self.j.check(what + ": it still knows its conversation", "heron" in " ".join(said).lower(),
+                     said)
+        self.is_called(what + ", after its turn")
+
+    def turns(self):
+        """How many turns the session volee shows for it ended."""
+        return rows(self.j, "SELECT COUNT(*) FROM hook_events WHERE session_id = ? AND "
+                            "event IN ('Stop', 'StopFailure')", self.now().session_id)[0][0]
+
+    def is_called(self, what):
+        """Its name is the one it was launched with, for volee and for Claude Code: the session
+        is found by its id."""
+        session = self.now().session_id
+        lists = {"volee": json.loads(self.j.volee("ls", "--json").stdout or "[]"),
+                 "claude agents": self.j.claude_sessions(unfiltered=True)}
+        for where, every in lists.items():
+            names = [s.get("name") for s in every
+                     if session == (s.get("session_id") or s.get("sessionId"))]
+            self.j.check("{}: {} calls it by its name".format(what, where), names == [self.name],
+                         names)
 
     def ran_with(self, what, **wanted):
         """The hooks and the transcript of its last turn say these values."""
@@ -176,6 +199,7 @@ class Tuned:
                  if a.get("name") == self.name]
         self.j.check(what + ": volee lists it once", len(alone) == 1,
                      [(a.get("session_id"), state(a)) for a in alone])
+        self.is_called(what)
 
 
 def launch(j, *words, model="haiku"):
