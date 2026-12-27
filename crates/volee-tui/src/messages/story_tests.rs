@@ -6,7 +6,7 @@ use volee_proto::letters::{Letter, LetterState};
 use super::night::night;
 use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
-use super::tests::{SIZES, inbox, key, screen};
+use super::tests::{SIZES, inbox, key, screen, slowly};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
 use crate::fixture::minutes;
@@ -190,6 +190,42 @@ fn i_writes_to_the_agent_of_the_line_and_says_why_it_cannot() {
             .as_ref()
             .is_some_and(|n| n.contains("no longer listed"))
     );
+}
+
+/// The strip of a conversation that writes: refused, the sentence that follows
+/// does not close it, nor act on what is under it.
+#[test]
+fn a_sentence_after_a_refused_click_to_write_does_nothing() {
+    let size = SIZES[1];
+    for closed in [false, true] {
+        let mut app = story(talked());
+        app.open_node();
+        while !app.conversing() {
+            key(&mut app, KeyCode::Down);
+            app.open_node();
+        }
+        let at = place_of(&mut app, size, "Write to ");
+        let mouse = ratatui::crossterm::event::MouseEvent {
+            kind: ratatui::crossterm::event::MouseEventKind::Down(
+                ratatui::crossterm::event::MouseButton::Left,
+            ),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        };
+        app.pressed(mouse);
+        if closed {
+            app.close();
+        } else {
+            app.snapshot.agents.clear();
+        }
+        assert_eq!(app.mouse(mouse), None);
+        let mode = app.act.mode.clone();
+        assert_eq!(app.conversing(), !closed);
+        slowly(&mut app, "yes, n, a quiet 1 or 2");
+        assert_eq!(app.act.mode, mode);
+        assert!(app.talking() && app.overlay.is_none());
+    }
 }
 
 #[test]

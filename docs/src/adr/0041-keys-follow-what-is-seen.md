@@ -30,9 +30,13 @@ Half a dozen places had a delay of their own, and others had none.
   commands of the letters of a filter. For the same reason `/` is never refused,
   even with no agent to filter yet.
 - In the middle of a sentence, each letter dropped starts the half second again,
-  for three seconds at most. That is only where text is written: an agent that
-  left, or one that opens by itself, which must not get the end of a sentence
-  without its beginning.
+  for as long as the person types on: only a pause ends it. That is only where text is
+  written: an agent that left, or one that opens by itself, which must not get the end of
+  a sentence without its beginning.
+- **A key or a click that asks for a line of text, and gets none, holds the text too**:
+  `i`, `w`, `f`, `r` on a permission, the free answer of a question. volee says why
+  nothing opened, and what is typed next does nothing until a pause: on what is there,
+  its `y` would allow and its `m` would merge.
 - **The keys that leave always pass**: the back key, the key of the requests while their
   window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An
   `esc` in the middle of a sentence closes what had just ended, and the rest of the
@@ -62,9 +66,9 @@ Half a dozen places had a delay of their own, and others had none.
 - Right after something opened by itself, a quick key is lost and must be typed
   again, a `y` pressed the instant the merge confirmation comes included. This
   is the price of never acting on the wrong thing.
-- Someone who types for more than three seconds without looking may still have
-  the end of the sentence taken as keys, or sent to an agent that just opened by
-  itself.
+- Someone who types on without looking loses all of it until they pause, and the
+  bottom line says so all along. Half a second without a key in the middle of a
+  sentence is a pause: what follows is taken as keys.
 - `ctrl+c` meant for an agent, pressed just after its view ended by itself and
   was left, or gave way to a message, quits volee. The agents go on.
 - A script that drives volee must pause after what opens by itself.

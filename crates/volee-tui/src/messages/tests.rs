@@ -613,6 +613,90 @@ fn a_preparation_opens_its_own_window() {
     }
 }
 
+/// What follows an `i` that opened nothing was for an agent: no letter of it
+/// allows, merges or leaves.
+#[test]
+fn a_sentence_after_an_i_that_was_refused_does_nothing() {
+    let mut just_come = inbox(night());
+    select(&mut just_come, "birds-nests");
+    just_come.selected = Some("actions-daemon".to_owned());
+    just_come.arm();
+    for mut app in [just_come, inbox(nothing_to_do())] {
+        let (lines, on) = (app.messages(), app.selected.clone());
+        assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+        assert_eq!(app.act.mode, Mode::None);
+        slowly(&mut app, "yes 1, merge it now q");
+        assert_eq!((app.messages(), app.selected.clone()), (lines, on));
+        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert!(!app.can_undo() && app.overlay.is_none());
+    }
+}
+
+/// Types `text` one letter at a time, and nothing comes of it.
+pub(super) fn slowly(app: &mut App, text: &str) {
+    for c in text.chars() {
+        app.now += 400;
+        assert_eq!(key(app, KeyCode::Char(c)), None, "{c}");
+    }
+}
+
+/// The same for a click on the line that `i` is written on.
+#[test]
+fn a_sentence_after_a_click_that_was_refused_does_nothing() {
+    let on = |app: &mut App| {
+        select(app, "birds-nests");
+        app.selected = Some("actions-daemon".to_owned());
+        app.arm();
+        screen(app, SIZES[1]);
+        let wanted = Click::Reply("actions-daemon".to_owned());
+        let hits = app.inbox.hits.clone();
+        let (area, _) = hits.iter().find(|(_, click)| *click == wanted).unwrap();
+        MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: area.x + 1,
+            row: area.y,
+            modifiers: KeyModifiers::NONE,
+        }
+    };
+    // It just came; the daemon left; its line went away under the button.
+    for case in 0..3 {
+        let mut app = inbox(night());
+        let mouse = on(&mut app);
+        app.pressed(mouse);
+        match case {
+            0 => {}
+            1 => {
+                later(&mut app, GUARD_MS);
+                app.lost();
+            }
+            _ => {
+                app.selected = Some("volee-0-25-0".to_owned());
+                app.arm();
+                later(&mut app, GUARD_MS);
+            }
+        }
+        assert_eq!(app.mouse(mouse), None, "{case}");
+        let (lines, on) = (app.messages(), app.selected.clone());
+        assert_eq!(app.act.mode, Mode::None, "{case}");
+        slowly(&mut app, "yes, n, a quiet 1 or 2");
+        assert_eq!(
+            (app.messages(), app.selected.clone()),
+            (lines, on),
+            "{case}"
+        );
+        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert!(!app.can_undo() && app.overlay.is_none(), "{case}");
+    }
+    // One that is taken opens the field, which has the first letter.
+    let mut app = inbox(night());
+    let mouse = on(&mut app);
+    later(&mut app, GUARD_MS);
+    app.pressed(mouse);
+    app.mouse(mouse);
+    slowly(&mut app, "no");
+    assert!(matches!(&app.act.mode, Mode::Reason { text, .. } if text == "no"));
+}
+
 #[test]
 fn a_session_that_ended_has_no_conversation_to_open() {
     for declared in [true, false] {

@@ -1494,6 +1494,9 @@ impl App {
             && let Some(Err(why)) = act.needs().map(|what| self.can(what))
         {
             self.say(why);
+            if matches!(act, Act::Write | Act::Work('f')) {
+                self.hold_the_sentence();
+            }
             return None;
         }
         let new = |app: &mut Self, kind: launch::Kind| {
@@ -2129,7 +2132,9 @@ impl App {
                 let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
                 if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
                     self.arm();
-                    return self.played(effect);
+                    let effect = self.played(effect);
+                    self.carry_the_hold();
+                    return effect;
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {

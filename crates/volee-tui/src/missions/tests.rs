@@ -100,6 +100,8 @@ fn several_agents_hang_from_a_line_that_is_no_agent() {
     app.selected = Some(node_id(&app));
     for key in ["w", "d", "f", "m", "L"] {
         app.note = None;
+        // A refused `w` holds the text that follows it until a pause.
+        app.now += crate::act::GUARD_MS;
         press(&mut app, key);
         let why = app.note.clone().unwrap_or_default();
         assert!(why.contains("select one of its agents"), "{key}: {why}");
