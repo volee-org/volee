@@ -775,7 +775,7 @@ impl App {
                     return None;
                 }
                 if form.cursor == last {
-                    form.typing = Some(String::new());
+                    form.typing = Some(self.typed_before(&card.id, form.step));
                     form.extended_at = self.now;
                     self.act.form = Some(form);
                     return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));

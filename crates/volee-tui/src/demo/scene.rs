@@ -299,6 +299,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         lead_answers: false,
         lead_first: BTreeMap::new(),
         disk_low: None,
+        unreadable: None,
         revision: 1,
         updated_at: Some(now),
         error: None,

@@ -152,6 +152,10 @@ pub struct Snapshot {
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_low: Option<u64>,
+    /// The settings of the sound that cannot be read, on one line: the file, the
+    /// key and what it cuts (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<String>,
 }
 
 /// A held request that no longer waits.

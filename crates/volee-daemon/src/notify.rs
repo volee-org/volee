@@ -95,7 +95,7 @@ impl Told {
     /// seen while an interface was open is not told after it closed.
     fn fresh<'a>(&mut self, snapshot: &'a Snapshot) -> Vec<Call<'a>> {
         let mut calls = calls::of(snapshot);
-        let fresh = self.0.fresh(snapshot, &calls);
+        let fresh = self.0.fresh(&calls);
         calls.retain(|call| fresh.contains(&call.id));
         calls
     }

@@ -530,6 +530,8 @@ fn a_question_whose_hold_ended_is_answered_like_another() {
         },
         at: NOW - 1_000,
         only_there: only_there.map(str::to_owned),
+        typed: BTreeMap::new(),
+        lost: None,
     };
     let mut next = app.snapshot.clone();
     let agent = next.agents.iter_mut().find(|a| a.session_id == session);

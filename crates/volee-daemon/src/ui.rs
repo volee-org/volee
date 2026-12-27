@@ -420,6 +420,10 @@ async fn feed(
             whole,
             failed: failed.map(|card| card.session_id.clone()).collect(),
         };
+        // A question it held is one whose hold ended by now.
+        if let Some(decisions) = &decisions {
+            decisions.let_go(|card| crate::waits::left_behind(card, &view));
+        }
         let mut cards = decisions
             .as_ref()
             .map(|decisions| decisions.cards())
@@ -433,10 +437,12 @@ async fn feed(
         let watched = open.any();
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
+        let sound = chime.clone();
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.unreadable = sound.and_then(|sound| sound.trouble());
             built
         })
         .await;
@@ -459,6 +465,7 @@ async fn feed(
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
+                        && a.unreadable == b.unreadable
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -759,6 +766,11 @@ impl LaunchStore {
     /// When the open launch `id` was first written.
     pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
         self.with(|store| store.launch_opened_at(id))
+    }
+
+    /// The question of `session` that nothing answered.
+    pub(crate) fn asked(&self, session: &str) -> Option<crate::waits::Asked> {
+        self.0.digest(session).asked.clone()
     }
 
     /// Whether a message written to `session` did not reach it yet.
@@ -1851,15 +1863,26 @@ impl Sources {
             let mut named = missions.iter().filter(|mission| mission.name == name);
             named.clone().next().is_some() && named.all(|mission| mission.closed_on.is_some())
         };
-        let kept = self.store().map(|store| crate::waits::Kept::read(&store));
+        let (kept, went_on) = self.store().map_or_else(Default::default, |store| {
+            let went_on = store.went_on().unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read which sessions went on in another one");
+                Vec::new()
+            });
+            (crate::waits::Kept::read(&store), went_on)
+        });
+        let read = |session: &str| self.digest(session);
         let lapsed = crate::waits::mark(
             &mut agents,
             &crate::waits::Scene {
                 decisions: &decisions,
                 settled: &settled,
-                kept: &kept.unwrap_or_default(),
+                kept: &kept,
                 closed: &missions_closed,
-                digest: &|session| self.digest(session),
+                digest: &|session| crate::waits::digest_of(session, &went_on, &read),
+                letter: &|key| {
+                    let letter = self.store()?.letter_of(key).ok()??;
+                    Some(crate::letters::view(letter))
+                },
                 now: crate::acts::now_ms(),
             },
         );
@@ -1892,6 +1915,7 @@ impl Sources {
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            unreadable: None,
         }
     }
 

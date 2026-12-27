@@ -261,6 +261,8 @@ fn a_question_whose_time_ran_out_is_still_answered() {
             card,
             at: NOW - 60_000,
             only_there: only_there.map(str::to_owned),
+            typed: BTreeMap::new(),
+            lost: None,
         }];
         let mut app = inbox(snapshot);
         select(&mut app, "birds-nests");
@@ -280,6 +282,31 @@ fn a_question_whose_time_ran_out_is_still_answered() {
     digit(&mut app, '2');
     app.now += UNDO_MS;
     assert_eq!(app.answer_due(), None);
+}
+
+/// The answer went as a message, and that message was lost.
+#[test]
+fn an_answer_that_did_not_arrive_is_typed_already() {
+    let mut snapshot = night();
+    let card = snapshot.decisions.remove(2);
+    let question = asked(&card)[0].question.clone();
+    snapshot.lapsed = vec![Lapsed {
+        card,
+        at: NOW - 60_000,
+        only_there: None,
+        typed: [(question, "As a tree".to_owned())].into(),
+        lost: Some(volee_proto::waits::Lost {
+            why: "its session is gone".to_owned(),
+            at: NOW - 1_000,
+        }),
+    }];
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(shown.contains("did not arrive"), "{shown}");
+    key(&mut app, KeyCode::Char('i'));
+    let form = app.act.form.as_ref().unwrap();
+    assert_eq!(form.typing.as_deref(), Some("As a tree"));
 }
 
 #[test]

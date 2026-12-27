@@ -202,6 +202,15 @@ impl App {
                     self.question_item(&mut item, card);
                     if !held {
                         item.kind = Kind::Lapsed;
+                        let mut late = self.snapshot.lapsed.iter();
+                        let late = late.find(|late| late.card.id == card.id);
+                        if let Some(lost) = late.and_then(|late| late.lost.as_ref()) {
+                            if !item.why.is_empty() {
+                                item.why.push('\n');
+                            }
+                            item.why.push_str("Your answer did not arrive: ");
+                            item.why.push_str(&honest(&lost.why));
+                        }
                     }
                 }
             }

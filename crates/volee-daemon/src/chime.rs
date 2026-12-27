@@ -64,6 +64,11 @@ impl Chime {
         (self.settings)().notify_unfocused
     }
 
+    /// What of its settings cannot be read now, on one line.
+    pub(crate) fn trouble(&self) -> Option<String> {
+        (self.settings)().trouble()
+    }
+
     /// The system's: the player of the settings, else the first one found.
     /// `home` finds sounds named `~/...` and the person's own.
     pub fn system(
@@ -301,7 +306,7 @@ impl Heard {
         calls: &[Call<'_>],
         git: &GitRead,
     ) -> (HashSet<String>, Vec<Kind>) {
-        let new = self.seen_calls.fresh(snapshot, calls);
+        let new = self.seen_calls.fresh(calls);
         let mut kinds: Vec<Kind> = calls
             .iter()
             .filter(|call| new.contains(&call.id))
@@ -658,7 +663,7 @@ mod tests {
         assert_eq!(fresh(&mut heard, &snapshot, &read()), [Kind::Question]);
         // One its lead had first calls the person later: that is news.
         let mut late = card("late", DecisionKind::Question);
-        late.created_at = 98;
+        late.created_at = 101;
         snapshot.decisions.push(late);
         assert_eq!(fresh(&mut heard, &snapshot, &read()), [Kind::Question]);
     }
@@ -737,6 +742,8 @@ mod tests {
                 card,
                 at: created_at,
                 only_there: None,
+                typed: std::collections::BTreeMap::new(),
+                lost: None,
             }];
             now
         };
@@ -883,6 +890,8 @@ mod tests {
             card: asked("lapsed:s:1", clock(22, 30)),
             at: clock(23, 10).at,
             only_there: None,
+            typed: std::collections::BTreeMap::new(),
+            lost: None,
         }];
         assert_eq!(hear(&mut night, &now, clock(23, 10)), Quiet::During);
         assert_eq!(night.count(), 0);

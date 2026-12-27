@@ -47,6 +47,19 @@ const WORD: &[&str] = &[
     "instructions",
     "approval",
     "yes",
+    "retour",
+    "retours",
+    "relecture",
+    "revue",
+    "arbitrage",
+    "consigne",
+    "consignes",
+    "precision",
+    "precisions",
+    "feedback",
+    "review",
+    "guidance",
+    "response",
     "answer",
     "answers",
     "reply",
@@ -60,6 +73,12 @@ const WORD: &[&str] = &[
     "green",
     "consent",
     "confirm",
+];
+
+/// Words of code too: what follows says that they are not the person's.
+const OF_CODE: &[&str] = &[
+    "to", "of", "in", "into", "site", "sites", "stack", "file", "files", "field", "fields", "data",
+    "key", "keys", "type", "a", "au", "dans",
 ];
 
 /// What says that something is missing now.
@@ -77,6 +96,7 @@ const WAITS: &[&str] = &[
     "besoin",
     "faut",
     "manque",
+    "manquent",
     "bloque",
     "bloquee",
     "wait",
@@ -91,8 +111,158 @@ const WAITS: &[&str] = &[
     "needs",
     "needed",
     "requires",
+    "required",
+    "requis",
+    "requise",
     "missing",
 ];
+
+/// Those that say it of what comes before them, with no other verb: `your yes
+/// needed`.
+const MISSING: &[&str] = &[
+    "attendu",
+    "attendue",
+    "attendus",
+    "attendues",
+    "manque",
+    "manquent",
+    "needed",
+    "pending",
+    "missing",
+    "required",
+    "requis",
+    "requise",
+];
+
+/// What may stand between the wait and the word it bears on. Anything else is
+/// another thing: `il faut suivre tes instructions` waits for nobody.
+const BETWEEN: &[&str] = &[
+    "toujours",
+    "encore",
+    "maintenant",
+    "donc",
+    "que",
+    "plus",
+    "juste",
+    "seulement",
+    "simplement",
+    "uniquement",
+    "aussi",
+    "d",
+    "de",
+    "du",
+    "des",
+    "la",
+    "le",
+    "les",
+    "l",
+    "un",
+    "une",
+    "au",
+    "moins",
+    "par",
+    "sur",
+    "avoir",
+    "obtenir",
+    "connaitre",
+    "savoir",
+    "recevoir",
+    "final",
+    "finale",
+    "clair",
+    "claire",
+    "explicite",
+    "a",
+    "an",
+    "the",
+    "for",
+    "on",
+    "by",
+    "until",
+    "only",
+    "just",
+    "still",
+    "now",
+    "also",
+    "at",
+    "least",
+    "any",
+    "some",
+    "to",
+    "have",
+    "get",
+    "know",
+    "hear",
+    "receive",
+    "explicit",
+    "clear",
+    "last",
+    "written",
+];
+
+/// What links a word to the wait said after it: `ton accord reste en attente`,
+/// `your yes is all I need`.
+const LINKS: &[&str] = &[
+    "est", "reste", "restent", "sont", "is", "are", "remains", "remain", "still", "toujours",
+    "encore",
+];
+const LINKED: &[&str] = &[
+    "est",
+    "reste",
+    "restent",
+    "sont",
+    "is",
+    "are",
+    "remains",
+    "remain",
+    "still",
+    "toujours",
+    "encore",
+    "en",
+    "now",
+    "maintenant",
+    "all",
+    "what",
+    "i",
+    "m",
+    "am",
+    "the",
+    "only",
+    "thing",
+    "tout",
+    "ce",
+    "c",
+    "que",
+    "qu",
+    "qui",
+    "il",
+    "me",
+    "j",
+    "la",
+    "le",
+    "seule",
+    "seul",
+    "chose",
+];
+
+/// What joins two things waited for together, and what then says that the
+/// second is not: `I wait for the build to apply your decision`.
+const JOINS: &[&str] = &["et", "ou", "and", "or", "plus"];
+const APART: &[&str] = &[
+    "pour", "afin", "to", "so", "qui", "that", "which", "because", "car", "avec", "with",
+];
+
+/// What starts another statement after `and` or `et`.
+const SUBJECTS: &[&str] = &[
+    "je", "j", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "i", "we", "it", "he",
+    "she", "they", "this", "that", "ca", "cela",
+];
+const AND: &[&str] = &["et", "mais", "donc", "car", "and", "but", "so"];
+/// The verbs that make of `your approval ...` a statement of its own.
+const STATES: &[&str] = &[
+    "est", "a", "etait", "sera", "sont", "ont", "is", "was", "has", "will", "are", "were", "had",
+];
+const YOUR: &[&str] = &["ton", "ta", "tes", "votre", "vos", "your"];
 
 /// What says that it is not missing, or no longer.
 const NOT: &[&str] = &[
@@ -110,6 +280,7 @@ const NOT: &[&str] = &[
     "recorded your",
     "rien de",
     "rien n",
+    "rien en",
     "n attends pas",
     "n attends rien",
     "n attends plus",
@@ -151,7 +322,7 @@ const NOT: &[&str] = &[
     "none",
 ];
 
-/// Said between the wait and what it is for, they put something else first.
+/// Said between two things waited for, they put the second one later.
 const LATER: &[&str] = &[
     "avant",
     "before",
@@ -164,6 +335,31 @@ const LATER: &[&str] = &[
     "ensuite",
     "after",
     "apres",
+];
+
+/// What the person is to do, after `il faut que tu`.
+const DECIDES: &[&str] = &[
+    "valides",
+    "confirmes",
+    "choisisses",
+    "decides",
+    "tranches",
+    "dises",
+    "repondes",
+    "approuves",
+    "donnes",
+    "autorises",
+    "relises",
+    "testes",
+    "validiez",
+    "confirmiez",
+    "choisissiez",
+    "decidiez",
+    "tranchiez",
+    "disiez",
+    "repondiez",
+    "approuviez",
+    "donniez",
 ];
 
 /// How a sentence that only supposes starts.
@@ -208,12 +404,40 @@ const COURTESY: &[&str] = &[
 ];
 
 /// Orders that hand the next step to the person.
+/// They are orders at the start of what is said only: `the logs tell me what`
+/// is none.
 const TELL: &[&str] = &[
     "dis moi",
     "dites moi",
     "let me know",
     "tell me",
     "redis moi",
+];
+const POLITE: &[&str] = &[
+    "please",
+    "merci",
+    "de",
+    "stp",
+    "svp",
+    "s",
+    "il",
+    "te",
+    "vous",
+    "plait",
+    "et",
+    "and",
+    "so",
+    "donc",
+    "alors",
+    "then",
+    "just",
+    "mais",
+    "but",
+    "maintenant",
+    "now",
+    "could",
+    "can",
+    "you",
 ];
 const WHAT: &[&str] = &[
     "si",
@@ -250,7 +474,9 @@ const YOURS: &[&str] = &[
     "depend de vous",
     "depends on you",
     "up to you",
-    "your call",
+    "it s your call",
+    "is your call",
+    "that s your call",
     "please confirm",
     "merci de confirmer",
     "peux tu confirmer",
@@ -379,7 +605,68 @@ fn sentences(text: &str) -> Vec<String> {
     found
 }
 
-/// A sentence as its words, between two spaces.
+/// What a sentence says, each statement apart: a negation, or a wait, is about
+/// its own. `Nothing is pushed yet, I'm waiting for your go.` says two things.
+fn clauses(sentence: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    // Whether the last one names a wait and leaves its object to the next.
+    let mut open = false;
+    let mut add = |clause: &str, colon: bool| {
+        let read = words(clause);
+        if read.is_empty() {
+            return;
+        }
+        let first = usize::from(read.len() > 1 && JOINS.contains(&read[0].as_str()));
+        // `the build, your approval and ...` goes on with the list.
+        let lists = YOUR.contains(&read[first].as_str())
+            && !read.iter().any(|word| STATES.contains(&word.as_str()));
+        let label = read.len() <= 3 && read.iter().any(|w| WAITS.contains(&w.as_str()));
+        match found.last_mut() {
+            Some(last) if open => {
+                last.push(' ');
+                last.push_str(clause);
+            }
+            Some(last) if lists => {
+                last.push_str(if first == 1 { " " } else { " and " });
+                last.push_str(clause);
+            }
+            _ => found.push(clause.to_owned()),
+        }
+        open = colon && label;
+    };
+    let mut now = String::new();
+    let mut chars = sentence.chars().peekable();
+    while let Some(c) = chars.next() {
+        let spaced = chars.peek().is_none_or(|next| next.is_whitespace());
+        let ends = match c {
+            ',' | ':' => spaced,
+            '(' | ')' | ';' => true,
+            '-' | '–' => spaced && now.ends_with(char::is_whitespace),
+            _ => false,
+        };
+        if ends {
+            add(&std::mem::take(&mut now), c == ':');
+        } else {
+            now.push(c);
+        }
+        // `... and I wait for your go` starts there.
+        if c.is_whitespace() && !ends {
+            let rest: String = chars.clone().take(24).collect();
+            let next = words(&rest);
+            let two = |word: &str, after: &str| AND.contains(&word) && SUBJECTS.contains(&after);
+            if let [word, after, ..] = next.as_slice()
+                && two(word, after)
+                && !words(&now).is_empty()
+            {
+                add(&std::mem::take(&mut now), false);
+            }
+        }
+    }
+    add(&now, false);
+    found
+}
+
+/// A statement as its words, between two spaces.
 struct Sentence<'a> {
     words: Vec<String>,
     joined: String,
@@ -408,52 +695,78 @@ impl Sentence<'_> {
         }
     }
 
-    /// Where the sentence names something only the person gives.
-    fn asked_of_them(&self, to: Speaks) -> Option<usize> {
-        let is_word = |at: usize| {
-            let word = self.words.get(at);
-            word.is_some_and(|word| WORD.contains(&word.as_str()))
-        };
-        (0..self.words.len()).find(|&at| {
-            let word = self.words[at].as_str();
-            if to == Speaks::ToThePerson {
-                if matches!(word, "ton" | "ta" | "tes" | "votre" | "vos" | "your")
-                    && (is_word(at + 1) || is_word(at + 2))
-                {
-                    return true;
-                }
-                if is_word(at)
-                    && matches!(
-                        (
-                            self.words.get(at + 1).map(String::as_str),
-                            self.words.get(at + 2).map(String::as_str)
-                        ),
-                        (Some("de"), Some("toi" | "vous")) | (Some("from"), Some("you"))
-                    )
-                {
-                    return true;
-                }
-            }
-            // `the person's yes`, `le oui de la personne`.
-            if self.person(at) {
-                let after = matches!(self.words.get(at + 1).map(String::as_str), Some("s"))
-                    && (is_word(at + 2) || is_word(at + 3));
-                let before = (1..=4).any(|back| at.checked_sub(back).is_some_and(is_word))
-                    && (1..=2).any(|back| {
-                        at.checked_sub(back)
-                            .and_then(|i| self.words.get(i))
-                            .is_some_and(|w| matches!(w.as_str(), "de" | "of" | "from"))
-                    });
-                return after || before;
-            }
-            false
-        })
+    fn word(&self, at: usize) -> &str {
+        self.words.get(at).map_or("", String::as_str)
     }
 
-    /// `waiting for you`, `j'attends la personne`.
+    /// Whether the word at `at` is something somebody gives.
+    fn given(&self, at: usize) -> bool {
+        let word = self.word(at);
+        let of_code = matches!(word, "call" | "input" | "sign") && {
+            let next = self.word(at + 1);
+            OF_CODE.contains(&next)
+        };
+        WORD.contains(&word) && !of_code
+    }
+
+    /// Where the statement names what only the person gives: its first word and
+    /// the one after its last.
+    fn asked_of_them(&self, to: Speaks) -> Vec<(usize, usize)> {
+        let mut found = Vec::new();
+        for at in 0..self.words.len() {
+            if to == Speaks::ToThePerson {
+                let given = (at + 1..=at + 2).find(|next| self.given(*next));
+                if let Some(given) = given.filter(|_| YOUR.contains(&self.word(at))) {
+                    found.push((at, given + 1));
+                }
+                let from_you = matches!(
+                    (self.word(at + 1), self.word(at + 2)),
+                    ("de", "toi" | "vous") | ("from", "you")
+                );
+                if self.given(at) && from_you {
+                    found.push((at, at + 3));
+                }
+            }
+            if self.person(at) {
+                // `the person's yes`.
+                let after = (at + 2..=at + 3).find(|next| self.given(*next));
+                if let Some(given) = after.filter(|_| self.word(at + 1) == "s") {
+                    found.push((at, given + 1));
+                }
+                // `le oui de la personne`.
+                let back = |n: usize| at.checked_sub(n);
+                let of = (1..=2)
+                    .filter_map(back)
+                    .any(|i| matches!(self.word(i), "de" | "d" | "of" | "from"));
+                let given = (1..=4).filter_map(back).find(|i| self.given(*i));
+                if let Some(given) = given.filter(|_| of) {
+                    found.push((given, at + 1));
+                }
+            }
+        }
+        found
+    }
+
+    /// `waiting for you`, `j'attends la personne`, `j'attends que tu valides`.
     fn waits_for_them(&self, at: usize, to: Speaks) -> bool {
+        let word = self.word(at);
+        if to == Speaks::ToThePerson {
+            let that_you = |next: usize| {
+                self.word(next) == "que" && matches!(self.word(next + 1), "tu" | "vous")
+            };
+            match word {
+                "attends" | "attend" | "attendons" | "besoin" if that_you(at + 1) => return true,
+                "faut" | "manque" if that_you(at + 1) => {
+                    return DECIDES.contains(&self.word(at + 3));
+                }
+                "need" | "needs" if self.word(at + 1) == "you" && self.word(at + 2) == "to" => {
+                    return true;
+                }
+                _ => {}
+            }
+        }
         let waits = matches!(
-            self.words[at].as_str(),
+            word,
             "attends"
                 | "attend"
                 | "attendons"
@@ -464,48 +777,72 @@ impl Sentence<'_> {
                 | "awaiting"
         );
         waits
-            && (1..=3).any(|step| {
+            && (1..=4).any(|step| {
                 let next = at + step;
                 let between = &self.words[at + 1..next.min(self.words.len())];
-                let linked = between
-                    .iter()
-                    .all(|w| matches!(w.as_str(), "for" | "on" | "the" | "la" | "l" | "only"));
+                let linked = between.iter().all(|w| {
+                    matches!(
+                        w.as_str(),
+                        "for" | "on" | "the" | "la" | "l" | "only" | "que" | "still" | "toujours"
+                    )
+                });
                 let you = to == Speaks::ToThePerson
-                    && step > 1
-                    && self.words.get(next).is_some_and(|w| w == "you");
+                    && between.iter().any(|w| matches!(w.as_str(), "for" | "on"))
+                    && self.word(next) == "you";
                 linked && (self.person(next) || you)
             })
+    }
+
+    /// Whether the wait said at `at` bears on the words from `from` to `to`.
+    fn bears_on(&self, at: usize, (from, to): (usize, usize)) -> bool {
+        let is_in = |words: &[&str], word: &String| words.contains(&word.as_str());
+        if at < from {
+            let between = &self.words[at + 1..from];
+            if between.iter().all(|word| is_in(BETWEEN, word)) {
+                return true;
+            }
+            // `the build and your approval`.
+            return between.last().is_some_and(|word| is_in(JOINS, word))
+                && !between
+                    .iter()
+                    .any(|word| is_in(APART, word) || is_in(LATER, word));
+        }
+        let between = &self.words[to.min(at)..at];
+        match between.first() {
+            None => MISSING.contains(&self.word(at)),
+            Some(first) => is_in(LINKS, first) && between.iter().all(|word| is_in(LINKED, word)),
+        }
     }
 
     fn waits(&self, to: Speaks) -> bool {
         if self.says(NOT) {
             return false;
         }
-        let waits = |at: &usize| WAITS.contains(&self.words[*at].as_str());
-        let mut at_all = (0..self.words.len()).filter(waits);
-        if at_all.clone().any(|at| self.waits_for_them(at, to)) {
-            return true;
-        }
-        let Some(asked) = self.asked_of_them(to) else {
-            return false;
-        };
-        at_all.any(|at| {
-            let (from, until) = (at.min(asked), at.max(asked));
-            let between = &self.words[from..until];
-            !between.iter().any(|w| LATER.contains(&w.as_str()))
-        })
+        let asked = self.asked_of_them(to);
+        (0..self.words.len())
+            .filter(|at| WAITS.contains(&self.word(*at)))
+            .any(|at| {
+                self.waits_for_them(at, to) || asked.iter().any(|given| self.bears_on(at, *given))
+            })
+    }
+
+    /// Whether it only supposes.
+    fn supposes(&self) -> bool {
+        SUPPOSES.contains(&self.word(0))
     }
 
     fn hands_over(&self) -> bool {
-        if self.says(NOT) || self.says(COURTESY) {
+        if self.says(NOT) {
             return false;
         }
         self.says(YOURS)
             || TELL.iter().any(|tell| {
                 let tell = format!(" {tell} ");
-                let after = self.joined.split_once(&tell).map(|(_, after)| after);
-                let next = after.and_then(|after| after.split(' ').next());
-                next.is_some_and(|next| WHAT.contains(&next))
+                let Some((before, after)) = self.joined.split_once(&tell) else {
+                    return false;
+                };
+                let next = after.split(' ').next().unwrap_or_default();
+                before.split_whitespace().all(|word| POLITE.contains(&word)) && WHAT.contains(&next)
             })
     }
 
@@ -576,19 +913,19 @@ pub(crate) fn waits_for_the_person(text: &str, to: Speaks, name: Option<&str>) -
     };
     // What it says outright, wherever it says it; the newest first.
     let said = sentences.iter().rev().find(|sentence| {
-        let read = read(sentence);
-        let supposes = read
-            .words
-            .first()
-            .is_some_and(|w| SUPPOSES.contains(&w.as_str()));
-        if supposes {
+        let whole = read(sentence);
+        if whole.supposes() {
             return false;
         }
-        let named = (0..read.words.len()).any(|at| read.person(at));
-        read.waits(to)
-            || to == Speaks::ToThePerson && read.hands_over()
+        let courtesy = whole.says(COURTESY);
+        let named = (0..whole.words.len()).any(|at| whole.person(at));
+        clauses(sentence).iter().map(|clause| read(clause)).any(|clause| {
+            !clause.supposes()
+                && (clause.waits(to)
+                    || to == Speaks::ToThePerson && !courtesy && clause.hands_over())
+        })
             // `Question for the person: ...?`
-            || named && sentence.ends_with('?') && read.says(&["question pour", "question for"])
+            || named && sentence.ends_with('?') && whole.says(&["question pour", "question for"])
     });
     if let Some(sentence) = said {
         return Some(Found {

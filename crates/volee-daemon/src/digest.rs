@@ -205,6 +205,11 @@ pub(crate) struct Digest {
     opened_by: Opener,
     /// Whether that turn runs.
     in_turn: bool,
+    /// When it was heard, and the name of the agent when one started it.
+    turn_at: i64,
+    turn_of: Option<String>,
+    /// When the last turn each agent started began, once it ended.
+    heeded: BTreeMap<String, i64>,
     prompts: u32,
     calls: Vec<Call>,
     subagents: Vec<Subagent>,
@@ -217,6 +222,20 @@ impl Digest {
     /// The program its last start ran in, when its hook said it.
     pub(crate) fn program(&self) -> Option<u32> {
         self.pane.get("PPID")?.parse().ok()
+    }
+
+    /// When the last turn that the agent `name` started, and that ended, began.
+    pub(crate) fn heeded(&self, name: &str) -> Option<i64> {
+        self.heeded.get(name).copied()
+    }
+
+    /// Whether the session only started: no turn is its own yet.
+    pub(crate) fn is_untouched(&self) -> bool {
+        self.prompts == 0
+            && self.ended.is_none()
+            && self.active.is_none()
+            && self.asked.is_none()
+            && self.person_at.is_none()
     }
 
     fn note_place(&mut self, cwd: Option<&str>) {
@@ -344,26 +363,14 @@ impl Digest {
         match event {
             "UserPromptSubmit" => {
                 let prompt = payload.get("prompt").and_then(Value::as_str);
-                let by = Opener::of(prompt.unwrap_or_default(), self.prompts <= 1);
-                self.asked = None;
-                if by.is_the_person() {
-                    self.person_at = Some(at);
-                }
-                // What volee or Claude Code says answers nothing.
-                if by != Opener::Machine {
-                    self.waits = None;
-                }
-                // Written to in the middle of a turn, it answers the person.
-                if !self.in_turn || !self.opened_by.is_the_person() {
-                    self.opened_by = by;
-                }
-                self.in_turn = true;
+                self.note_prompt(prompt.unwrap_or_default(), at);
             }
             "PermissionRequest" if question => {
                 self.asked = payload.get("tool_input").map(|input| Asked {
                     seq,
                     at,
                     input: input.clone(),
+                    cut: false,
                 });
             }
             "PostToolUse" if question => {
@@ -371,34 +378,86 @@ impl Digest {
                 self.person_at = Some(at);
                 self.waits = None;
             }
-            // Its dialog is behind it.
-            "PreToolUse" | "PostToolUseFailure" | "PermissionDenied" => self.asked = None,
+            "PreToolUse" | "PostToolUseFailure" | "PermissionDenied" => self.close_dialog(),
             "Stop" => {
-                self.asked = None;
+                self.close_dialog();
                 self.in_turn = false;
+                if let Some(name) = &self.turn_of {
+                    if self.heeded.len() >= KEPT {
+                        self.heeded.pop_first();
+                    }
+                    self.heeded.insert(name.clone(), self.turn_at);
+                }
                 let words = payload
                     .get("last_assistant_message")
                     .and_then(Value::as_str);
                 let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
                 let found = words.and_then(|words| Said::read(words, self.opened_by, runs, at));
-                self.waits = match (found, self.waits.take()) {
-                    // The same wait, told again after a word that was not theirs.
-                    (Some(new), Some(old)) => Some(new.since(old.at)),
-                    (new, old) => new.or(old),
-                };
+                // Only its last message counts. The same sentence, after a word
+                // that was not the person's, is the same wait.
+                let old = self.waits.take();
+                self.waits = found.map(|new| match old {
+                    Some(old) if old.why == new.why => new.since(old.at),
+                    _ => new,
+                });
             }
             "StopFailure" => {
-                self.asked = None;
+                self.close_dialog();
                 self.in_turn = false;
             }
-            // The person wiped the conversation.
-            "SessionStart" if text(payload, "source") == Some("clear") => {
-                self.waits = None;
-                self.asked = None;
-                self.person_at = Some(at);
+            // It has been at its prompt for a minute: a turn the person cut with
+            // `esc` has no `Stop`.
+            "Notification" if text(payload, "notification_type") == Some("idle_prompt") => {
+                self.in_turn = false;
             }
+            "SessionEnd" => self.in_turn = false,
+            "SessionStart" => match text(payload, "source") {
+                // The person wiped the conversation.
+                Some("clear") => {
+                    self.waits = None;
+                    self.asked = None;
+                    self.in_turn = false;
+                    self.person_at = Some(at);
+                }
+                // In the middle of a turn.
+                Some("compact") => {}
+                _ => {
+                    self.in_turn = false;
+                    if let Some(asked) = &mut self.asked {
+                        asked.cut = true;
+                    }
+                }
+            },
             _ => {}
         }
+    }
+
+    /// The dialog of a question is behind it. One that its session's end cut has
+    /// none: only an answer, or the person's word, ends it.
+    fn close_dialog(&mut self) {
+        if self.asked.as_ref().is_some_and(|asked| !asked.cut) {
+            self.asked = None;
+        }
+    }
+
+    fn note_prompt(&mut self, prompt: &str, at: i64) {
+        let by = Opener::of(prompt, self.prompts <= 1);
+        if by.is_the_person() {
+            self.person_at = Some(at);
+            self.asked = None;
+        }
+        // What volee or Claude Code says answers nothing.
+        if by != Opener::Machine {
+            self.waits = None;
+        }
+        // Written to in the middle of a turn, it answers the person first.
+        if !self.in_turn || self.opened_by.yields_to(by) {
+            self.opened_by = by;
+            self.turn_at = at;
+            let by_an_agent = by == Opener::Agent;
+            self.turn_of = by_an_agent.then(|| crate::waits::writer(prompt)).flatten();
+        }
+        self.in_turn = true;
     }
 
     fn start(&mut self, payload: &Value, at: i64) {

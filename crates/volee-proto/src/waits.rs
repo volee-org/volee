@@ -2,6 +2,8 @@
 //! (ADR 0065): one that says so, one volee thinks does, and the questions
 //! whose hold ended without an answer.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::act::Acted;
@@ -23,6 +25,22 @@ pub struct Lapsed {
     /// hand it over, as a message of the person (ADR 0051).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only_there: Option<String>,
+    /// The answers the person gave already, by question, when the message that
+    /// carried them did not arrive.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub typed: BTreeMap<String, String>,
+    /// How that message was lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost: Option<Lost>,
+}
+
+/// An answer that did not arrive.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lost {
+    /// Why, in words.
+    pub why: String,
+    /// When it was known, in milliseconds since the Unix epoch.
+    pub at: i64,
 }
 
 /// An agent says that only the person's word unblocks it. The daemon reads who
@@ -40,7 +58,11 @@ impl Method for WaitsDeclare {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeclareWait {
     /// What it waits for, in one line.
+    #[serde(default)]
     pub why: String,
+    /// It no longer waits for what it declared.
+    #[serde(default)]
+    pub over: bool,
     /// The Claude Code session the client runs in, when it says one.
     #[serde(default)]
     pub by: Option<String>,

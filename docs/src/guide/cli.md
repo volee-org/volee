@@ -227,14 +227,20 @@ it.
 
 ```sh
 volee waits "<why>"
+volee waits --over
 ```
 
 is typed by an agent, in its own session, when only your word unblocks it and it has no
-tool to ask a question with (Codex, OpenCode and others without volee's
-[MCP server](../reference/mcp.md)). You see it among what waits for you, with the
-reason, and hear it when its turn ends. Your next message to it, or your next words
-in its terminal, end the wait. A question asked with a question tool is better: it has
+tool to ask a question with. You see it among what waits for you, with the
+reason, and hear it when its turn ends. The wait ends with your next message to it or your
+next words in its terminal, when it ends a later turn that the agent above it started
+without saying it again, and with `--over`, which it types for itself.
+A question asked with a question tool is better: it has
 choices, and volee carries the answer back.
+
+Only an agent volee lists can say it: a session of Claude Code, recognised by the process that
+types the command. Codex, OpenCode and the others are refused, with the reason. Their way is
+`ask_human`, of volee's [MCP server](../reference/mcp.md).
 
 ### Writing, resuming, tidying
 

@@ -255,6 +255,7 @@ fn plain() -> Snapshot {
         lead_answers: false,
         lead_first: std::collections::BTreeMap::new(),
         disk_low: None,
+        unreadable: None,
         revision: 1,
         updated_at: Some(NOW),
         error: None,

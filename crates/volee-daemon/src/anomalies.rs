@@ -631,6 +631,8 @@ mod tests {
                 card,
                 at: NOW - 5 * MINUTE,
                 only_there: only_there.map(str::to_owned),
+                typed: std::collections::BTreeMap::new(),
+                lost: None,
             }
         };
         let asks = AgentState::NeedsInput {
