@@ -777,6 +777,7 @@ fn an_agent_that_goes_away_in_insert_leaves_no_letter_that_is_a_command() {
     for reached in [false, true] {
         for end in ends() {
             let said = format!("{end:?}, reached: {reached}");
+            let elsewhere = matches!(end, Said::Instead(_));
             let mut app = if reached {
                 viewing(80, 24)
             } else {
@@ -801,10 +802,10 @@ fn an_agent_that_goes_away_in_insert_leaves_no_letter_that_is_a_command() {
             assert_eq!(kept(&app), format!("{before}{after}"), "{said}");
             let shown = screen(&mut app, 100, 30);
             assert_eq!(shown.contains("may be lost too"), reached, "{shown}");
-            assert!(
-                shown.contains("esc closes, then ↵ opens it again"),
-                "{shown}"
-            );
+            // Where there is no view, opening it again gives nothing.
+            assert!(shown.contains("esc closes"), "{shown}");
+            let again = shown.contains("then ↵ opens it again");
+            assert_eq!(again, !elsewhere, "{shown}");
             // A screen that would come late gives the keys back to nobody.
             app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
             still_there(&app);
@@ -911,6 +912,11 @@ fn what_was_not_sent_is_in_sight_and_can_be_copied() {
         );
         // A drag over the whole window gives the text, in one piece.
         assert_eq!(copied(&mut app, columns, rows), format!("Hello. {long}"));
+        // Full rows of characters made of several, too.
+        let hearts = "❤️".repeat(50) + " a" + &"👩‍👩‍👧".repeat(40);
+        app.paste(&format!("\n{hearts}"));
+        let whole = format!("Hello. {long}\n{hearts}");
+        assert_eq!(copied(&mut app, columns, rows), whole);
         // Nothing typed yet, and one that ran.
         let mut app = viewing(80, 24);
         let why = "The agent's process ended.".to_owned();

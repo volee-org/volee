@@ -528,6 +528,13 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     };
     if waiting == 0 {
         app.watch.at = None;
+        // What was just said has the line for itself when it needs it.
+        let noted = app.note.is_some() && app.now < app.note_until;
+        let keys = if noted && wide(&says) + wide(&keys) + 3 > room {
+            String::new()
+        } else {
+            keys
+        };
         let at = area.right().saturating_sub(wide(&keys) + 2);
         let left = at.saturating_sub(x + 1);
         let says = if wide(&selects) <= left {

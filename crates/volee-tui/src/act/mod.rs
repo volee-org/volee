@@ -1694,14 +1694,17 @@ impl App {
                     KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't')) => self.permission_key(c),
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
-                        self.close();
+                        // It can still be answered when nothing opens.
+                        if !self.text_in_the_way() {
+                            self.close();
+                        }
                         session.and_then(|session| {
                             self.view_agent(session, crate::live::ViewMode::Normal)
                         })
                     }
                     KeyCode::Char('i') => {
                         let session = self.request().map(|c| c.session_id.clone());
-                        if self.on_its_own() {
+                        if self.on_its_own() && !self.text_in_the_way() {
                             self.close();
                         }
                         session.and_then(|session| self.write_to(session))

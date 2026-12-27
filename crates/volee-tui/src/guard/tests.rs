@@ -334,6 +334,83 @@ fn a_long_sentence_whose_view_closed_by_itself_never_reaches_the_tree() {
 }
 
 #[test]
+fn a_request_opens_no_conversation_over_a_text_not_sent() {
+    let refused = "Not opened: your text is not sent. esc closes it first.";
+    let request = |text: &str| {
+        let mut app = viewing("lead-shop", vec![permission("p1", "web-checkout")]);
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+        for c in text.chars() {
+            press(&mut app, KeyCode::Char(c));
+        }
+        app.now += 1_000;
+        press(&mut app, KeyCode::F(2));
+        screen(&mut app);
+        app.now += 1_000;
+        app
+    };
+    let session = |app: &App| app.live.as_ref().unwrap().session.clone();
+    for code in [KeyCode::Enter, KeyCode::Char('i')] {
+        let mut app = request("my text");
+        assert_eq!(press(&mut app, code), None);
+        assert!(sized(&mut app, 80, 24).contains(refused), "{code:?}");
+        assert_eq!(session(&app), "lead-shop");
+        if code == KeyCode::Char('i') {
+            // The sentence for that agent, slowly typed, answers nothing.
+            for c in "no yes".chars() {
+                app.now += 400;
+                assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+            }
+        }
+        // The request can still be answered.
+        app.now += 1_000;
+        assert!(matches!(app.act.mode, Mode::Request(_)));
+        assert!(press(&mut app, KeyCode::Char('y')).is_some());
+        assert_eq!(app.live.as_ref().unwrap().text.text(), "my text");
+        // With nothing written it opens.
+        let mut app = request("");
+        assert!(matches!(press(&mut app, code), Some(Effect::View(_))));
+        assert_eq!(session(&app), "web-checkout");
+    }
+    // The same from the list, for one that asks in its own terminal.
+    for text in ["my text", ""] {
+        let mut app = viewing("lead-shop", Vec::new());
+        let mut next = app.snapshot.clone();
+        for agent in &mut next.agents {
+            if agent.session_id == "web-checkout" {
+                agent.state = Some(AgentState::NeedsInput {
+                    request: volee_core::state::InputRequest::Question,
+                });
+            }
+        }
+        app.take(next);
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+        app.paste(text);
+        press(&mut app, KeyCode::F(2));
+        app.now += 1_000;
+        let opened = press(&mut app, KeyCode::Enter);
+        assert_eq!(opened.is_none(), !text.is_empty());
+        assert_eq!(app.asks.is_some(), !text.is_empty());
+        assert_eq!(sized(&mut app, 80, 24).contains(refused), !text.is_empty());
+    }
+}
+
+#[test]
+fn what_waits_for_an_agent_is_said_lost_when_a_request_opens_another() {
+    for code in [KeyCode::Enter, KeyCode::Char('i')] {
+        let mut app = app("lead-shop", vec![permission("p1", "web-checkout")]);
+        app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
+        app.now += 1_000;
+        press(&mut app, KeyCode::Char('x'));
+        press(&mut app, KeyCode::F(2));
+        screen(&mut app);
+        app.now += 1_000;
+        assert!(matches!(press(&mut app, code), Some(Effect::View(_))));
+        assert_eq!(app.live.as_ref().unwrap().session, "web-checkout");
+        assert!(screen(&mut app).contains(crate::live::NOT_SENT), "{code:?}");
+    }
+}
+
+#[test]
 fn an_agent_that_opens_by_itself_gets_no_end_of_a_sentence_without_its_beginning() {
     let mut app = app("lead-shop", Vec::new());
     app.by_itself(|app| app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert));
@@ -911,8 +988,22 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
     app.now += GUARD_MS;
     press(&mut app, KeyCode::Char('2'));
     assert_eq!(app.view, View::All);
-    // An esc with nothing held leaves the keys free at once.
+    // The same for who only watched, and pressed esc to interrupt the agent.
+    for wait in [0, 5_000] {
+        let mut app = viewing("web-checkout", Vec::new());
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+        app.now += wait;
+        press(&mut app, KeyCode::Esc);
+        assert!(app.live.is_none());
+        typing_does_nothing(&mut app, "quit that, 2 of it");
+        assert_eq!(app.view, View::Tree);
+        app.now += GUARD_MS;
+        press(&mut app, KeyCode::Char('2'));
+        assert_eq!(app.view, View::All);
+    }
+    // In NORMAL an esc with nothing held leaves the keys free at once.
     let mut app = viewing("web-checkout", Vec::new());
+    chord(&mut app, 'q', KeyModifiers::CONTROL);
     app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
     app.now += 5_000;
     press(&mut app, KeyCode::Esc);

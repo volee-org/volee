@@ -485,7 +485,8 @@ window stays, says why, and no letter becomes a command of volee, however long y
 stop. What was not sent is written there: what still waited for the agent, then all
 that you type or paste from then on, `enter` included. Select it with the mouse to
 copy it; the arrows and the wheel move in it when it is long. Only `esc` and `ctrl+q`
-close, and the bottom line says how to open the agent again from there. The text goes
+close, and the bottom line says how to open the agent again from there. A request that
+waits can still be answered over it, but no other conversation opens in its place. The text goes
 with the window: volee writes it nowhere, and keeps 20,000 characters at most (it says
 when it cut). What you typed in the last moment may have gone to a program that never
 read it: volee cannot tell, and says so. In NORMAL the keys work as they do in any

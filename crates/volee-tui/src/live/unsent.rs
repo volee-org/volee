@@ -11,7 +11,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use unicode_width::UnicodeWidthChar;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::{LiveView, Phase};
 use crate::app::App;
@@ -100,6 +100,10 @@ impl Unsent {
         };
     }
 
+    pub(super) fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
     #[cfg(test)]
     pub(crate) fn text(&self) -> &str {
         &self.text
@@ -111,27 +115,54 @@ impl Unsent {
 fn rows(text: &str, width: usize) -> Vec<String> {
     let mut rows = Vec::new();
     for line in text.split('\n') {
-        let line = line.replace('\t', "    ");
+        let line = line
+            .replace('\t', "    ")
+            .replace(|c: char| c.is_control(), " ");
         // One of the text's own would join what is not one line.
         let mut rest = line.trim_end_matches([map::SPACE, map::CUT]);
         loop {
-            let mut used = 0;
-            let fits = rest.char_indices().find(|(_, c)| {
-                used += c.width().unwrap_or(1);
-                used > width
-            });
-            // A row takes one character at least.
-            let first = rest.chars().next().map_or(0, char::len_utf8);
-            let Some(end) = fits.map(|(at, _)| at.max(first)) else {
+            // Of the whole, as it is drawn: a character may widen the one
+            // before it, `❤️` for one.
+            let ends = rest.char_indices().map(|(at, c)| at + c.len_utf8());
+            let mut fits = 0;
+            for end in ends {
+                if rest[..end].width() > width {
+                    break;
+                }
+                fits = end;
+            }
+            if fits == rest.len() {
                 rows.push(rest.to_owned());
                 break;
-            };
+            }
+            // A row takes one character at least.
+            let mut inside = rest.char_indices().map(|(at, _)| at);
+            let first = inside.find(|at| *at > 0 && parts(rest, *at));
+            let first = first.unwrap_or(rest.len());
+            let end = (first..=fits).rev().find(|at| parts(rest, *at));
+            let end = end.unwrap_or(first);
+            if end == rest.len() {
+                rows.push(rest.to_owned());
+                break;
+            }
             let (row, mark, next) = split(rest, end);
             rows.push(format!("{row}{mark}"));
             rest = next;
         }
     }
     rows
+}
+
+/// Whether `line` can be cut at `at`: between two characters, and not inside
+/// one made of several.
+fn parts(line: &str, at: usize) -> bool {
+    const JOINER: char = '\u{200d}';
+    line.is_char_boundary(at)
+        && !line[..at].ends_with(JOINER)
+        && line[at..]
+            .chars()
+            .next()
+            .is_none_or(|c| c.width() != Some(0))
 }
 
 /// Cuts `line` at `end` or before it: at a blank between two words, which the
@@ -149,7 +180,7 @@ fn split(line: &str, end: usize) -> (&str, char, &str) {
     }
     let inside = cuts()
         .skip_while(|at| *at > end)
-        .find(|at| *at > 0 && ends(*at) && starts(*at));
+        .find(|at| *at > 0 && ends(*at) && starts(*at) && parts(line, *at));
     let at = inside.unwrap_or(end);
     (&line[..at], map::CUT, &line[at..])
 }
@@ -183,7 +214,8 @@ impl App {
     /// How the agent of `view` is opened again once the view is closed, when it
     /// can be.
     pub(super) fn opens_again(&self, view: &LiveView) -> Option<String> {
-        if self.setup.is_some() {
+        // Where there is no view, `↵` would only say so again.
+        if self.setup.is_some() || matches!(view.phase, Phase::Elsewhere(_)) {
             return None;
         }
         let session = view.goes_on.as_ref().unwrap_or(&view.session);
@@ -257,7 +289,7 @@ pub(super) fn draw(view: &mut LiveView, buffer: &mut Buffer, body: Rect) {
     let width = body.width.saturating_sub(4).min(76);
     let inner = usize::from(width.saturating_sub(6));
     let text = rows(&view.text.text, inner);
-    let written = !view.text.text.is_empty();
+    let written = !view.text.is_empty();
     let mut above = windows::wrap(why, inner);
     let below = missing(&view.text, inner);
     // A blank line, what the text is, and the keys. The reason gives way
@@ -333,11 +365,12 @@ mod tests {
             "0123456789012345678901234567890",
             "漢字漢字漢字漢字漢字 漢字漢字",
             "one\n\ntwo",
+            "❤️❤️❤️ ❤️❤️❤️❤️❤️❤️❤️ a❤️b❤️c❤️ 👩‍👩‍👧👩‍👩‍👧 e\u{301}te\u{301}e\u{301}te\u{301}",
         ] {
-            for width in [5, 9, 12, 40] {
+            for width in [3, 4, 5, 9, 12, 40] {
                 let (rows, whole) = cut(text, width);
                 assert_eq!(whole, text, "{width}: {rows:?}");
-                let fits = |row: &String| unicode_width::UnicodeWidthStr::width(&**row) <= width;
+                let fits = |row: &String| row.width() <= width;
                 assert!(rows.iter().all(fits), "{width}: {rows:?}");
             }
         }

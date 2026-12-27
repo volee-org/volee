@@ -369,6 +369,13 @@ impl App {
                 self.note.take()
             }
         };
+        // A request has no room for it: the bottom line says it.
+        if let Some(said) = said
+            .clone()
+            .filter(|_| !matches!(self.act.mode, Mode::None))
+        {
+            self.mention(said);
+        }
         if let Some(asks) = &mut self.asks {
             asks.said = said;
         }
@@ -379,6 +386,8 @@ impl App {
             back && self.asks.as_ref().is_some_and(|asks| !asks.direct)
         };
         if opened {
+            // What it says of the one before is read under the new one.
+            self.note = self.asks.as_mut().and_then(|asks| asks.said.take());
             self.close_asks(key);
             // What is typed next, however fast, is for the agent just opened.
             self.watch.closed = None;
@@ -417,10 +426,14 @@ impl App {
                     self.open_ask(&ask.id);
                 } else {
                     let session = ask.session.clone();
-                    self.close_asks(key);
+                    if !self.text_in_the_way() {
+                        self.close_asks(key);
+                    }
                     let opened = self.view_agent(session, ViewMode::Normal);
                     if opened.is_some() {
                         self.watch.closed = None;
+                    } else if let Some(asks) = &mut self.asks {
+                        asks.said = self.note.take();
                     }
                     return opened;
                 }

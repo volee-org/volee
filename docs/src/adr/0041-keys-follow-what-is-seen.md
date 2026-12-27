@@ -39,7 +39,8 @@ Half a dozen places had a delay of their own, and others had none.
 - **An agent that goes away while it is written to holds nothing, and makes no command
   of anything**, whatever the pause: what is typed stays a text, in sight, until `esc` or
   the back key ([0064](0064-a-conversation-has-two-modes.md)). Those two leave at once,
-  and the rest of the sentence, if it goes on, is held on what is under.
+  and what is typed next is held on what is under until a pause, even by someone who had
+  written nothing: their `esc` may have been for the agent.
 - **The keys that leave always pass**: the back key, the key of the requests while their
   window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An
   `esc` in the middle of a sentence closes what had just ended, and the rest of the

@@ -388,6 +388,9 @@ pub(crate) fn wheel(placed: &Placed, mouse: MouseEvent) -> Option<Input> {
     })
 }
 
+/// Said when another conversation would take the place of a text not sent.
+const IN_THE_WAY: &str = "Not opened: your text is not sent. esc closes it first.";
+
 /// Said when the agent was never reached.
 pub(crate) const NOT_SENT: &str = "What you typed was not sent.";
 
@@ -407,9 +410,14 @@ impl App {
             }));
             return None;
         }
+        if self.text_in_the_way() {
+            self.mention(IN_THE_WAY.to_owned());
+            return None;
+        }
         if self.open_preparation(&session) {
             return None;
         }
+        let lost = self.live.as_ref().is_some_and(LiveView::loses);
         let name = self
             .agent(&session)
             .map_or_else(|| session.clone(), Self::name);
@@ -419,7 +427,17 @@ impl App {
             fresh: self.on_its_own(),
             ..LiveView::opening(&session, &name)
         });
+        if lost {
+            self.mention(NOT_SENT.to_owned());
+        }
         Some(Effect::View(session))
+    }
+
+    /// Whether a text that was not sent is in front, or under the requests: no
+    /// other conversation takes its place.
+    pub(crate) fn text_in_the_way(&self) -> bool {
+        let view = self.live.as_ref();
+        view.is_some_and(|view| view.bereft() && !view.text.is_empty())
     }
 
     /// The multiplexer the selected agent can be gone to in, when it can.
@@ -656,6 +674,10 @@ impl App {
             // the demo has no conversation either, only a window that tells.
             self.hold_the_rest();
         }
+        if self.text_in_the_way() {
+            // Slowly typed too: the request is still there to be answered.
+            self.hold_the_sentence();
+        }
         opened
     }
 
@@ -684,8 +706,7 @@ impl App {
             self.mention("The setup is not over: esc goes back to it.".to_owned());
             return None;
         }
-        let left = self.live.as_ref()?;
-        let (here, lost) = (left.session.clone(), left.loses());
+        let here = self.live.as_ref()?.session.clone();
         // The filter of the list under it is not in sight: it hides nobody.
         let all = if self.filter.is_empty() {
             self.with_a_screen()
@@ -716,9 +737,6 @@ impl App {
         // `[i` is a text more often than two commands.
         if let Some(view) = &mut self.live {
             view.fresh = false;
-        }
-        if lost {
-            self.mention(NOT_SENT.to_owned());
         }
         Some(opened)
     }

@@ -52,7 +52,9 @@ agent, or it is lost.
    text is in no log and on no disk, has 20,000 characters at most and says when it is
    cut, and goes with the window. It does not claim to be all: what a program was given
    and never read is lost with it. The same is found under a window that was open over
-   the conversation, once it closes. An agent that goes on in another session moves the
+   the conversation, once it closes. From that window a request is still answered, but
+   no other conversation takes the place of a text not sent: volee says to close it
+   first. An agent that goes on in another session moves the
    conversation there in NORMAL only: in INSERT it stays, and the new one is opened by
    the person.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
@@ -85,7 +87,7 @@ agent, or it is lost.
 
 - An agent that goes away in INSERT costs one more key, `esc`, before anything else in
   volee. An `esc` meant for the agent, pressed just after it went, closes the window
-  with what it held; the letters that follow at once are still held.
+  with what it held; the letters that follow are held until a pause.
 
 ## Alternatives considered
 

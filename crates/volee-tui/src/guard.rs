@@ -351,17 +351,14 @@ impl App {
             return true;
         }
         self.count(key);
-        let last = self.guard.last.replace((key, self.now));
+        self.guard.last = Some((key, self.now));
         let surface = self.surface();
         let a_text = matches!(surface, Surface::Live(_, Keys::Text));
         if self.leaves(key) {
-            // Whoever wrote a moment ago may write on.
-            let writing = last.is_some_and(|(_, at)| self.now - at < TYPING_MS);
-            self.guard.carried = if a_text {
-                writing
-            } else {
-                key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded()
-            };
+            // Whoever leaves a text, by an `esc` meant for the agent for one,
+            // may write on.
+            self.guard.carried = a_text
+                || (key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded());
             self.guard.burst = 0;
             return false;
         }
@@ -456,6 +453,12 @@ impl App {
     /// changed what is in front.
     pub(crate) fn hold_the_rest(&mut self) {
         self.guard.rest = self.now + BURST_MS;
+    }
+
+    /// What follows this key is a sentence for something that did not open: it
+    /// is held until a pause.
+    pub(crate) fn hold_the_sentence(&mut self) {
+        self.guard.carried = true;
     }
 
     /// To call after a key: an `esc` in the middle of a sentence closes what
