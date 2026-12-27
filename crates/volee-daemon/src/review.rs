@@ -1208,6 +1208,7 @@ mod tests {
             git: None,
             git_error: None,
             hooks: volee_proto::methods::HookFacts::default(),
+            waits_for_person: None,
             finished_work: true,
         }
     }

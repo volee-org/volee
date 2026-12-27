@@ -837,6 +837,7 @@ impl Tuner {
         });
     }
 
+    #[allow(clippy::too_many_lines)] // One change, from the stop to what is said of it.
     fn run(&self, session: &str, mut plan: Plan, entry: &Entry) {
         let name = plan.name.clone();
         let stage = entry.stage;

@@ -23,6 +23,7 @@ pub(crate) const ANSWERS: &str = "tune-answers";
 
 /// The open launches.
 type Launches = Box<dyn Fn() -> Result<Vec<LaunchRecord>, String> + Send + Sync>;
+type Ended = Box<dyn Fn(&str, i64) -> bool + Send + Sync>;
 
 pub(crate) struct Claude {
     pub(crate) program: String,
@@ -33,7 +34,7 @@ pub(crate) struct Claude {
     pub(crate) projects: Option<PathBuf>,
     pub(crate) launches: Launches,
     /// Whether the person, or an agent that may, ended a session since then.
-    pub(crate) ended: Box<dyn Fn(&str, i64) -> bool + Send + Sync>,
+    pub(crate) ended: Ended,
 }
 
 /// The start of a session id, as `claude stop` and `claude rm` take it.

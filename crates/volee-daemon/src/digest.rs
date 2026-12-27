@@ -511,7 +511,7 @@ impl Digest {
             self.opened_by = by;
             self.turn_at = at;
             let by_an_agent = by == Opener::Agent;
-            self.turn_of = by_an_agent.then(|| crate::waits::writer(prompt)).flatten();
+            self.turn_of = by_an_agent.then(|| waits::writer(prompt)).flatten();
         }
         self.in_turn = true;
     }

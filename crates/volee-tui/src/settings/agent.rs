@@ -198,7 +198,7 @@ impl App {
                 self.open_settings();
                 return None;
             }
-            KeyCode::Char('x') if open.is_some_and(|c| c.can_be_let_go()) => {
+            KeyCode::Char('x') if open.is_some_and(Change::can_be_let_go) => {
                 effect = Some(Effect::Call(Call::TuneCancel(window.session.clone())));
             }
             // The same change, agreed on what runs now.
