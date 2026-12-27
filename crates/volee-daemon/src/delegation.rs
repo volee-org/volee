@@ -48,7 +48,6 @@ impl Setting {
 
 /// Whether the lead answers for one agent: what the person said of that agent,
 /// else what they said for all.
-#[allow(dead_code)] // The settings of one agent call it.
 pub(crate) fn answers_for(general: bool, own: Option<bool>) -> bool {
     own.unwrap_or(general)
 }
@@ -194,7 +193,10 @@ fn rings_at(
     card: &DecisionCard,
     reports: volee_config::Reports,
 ) -> Option<i64> {
-    if !snapshot.lead_answers
+    let mut agents = snapshot.agents.iter();
+    let asks = agents.find(|agent| agent.session_id == card.session_id);
+    let own = asks.and_then(|agent| agent.lead_answers);
+    if !answers_for(snapshot.lead_answers, own)
         || !reports.enabled
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
@@ -1261,6 +1263,20 @@ mod tests {
         permission.decisions[0].kind = DecisionKind::Permission;
         assert!(calls(&permission, 0));
         assert!(lead_first(&permission, volee_config::Reports::default()).is_empty());
+    }
+
+    #[test]
+    fn what_the_person_said_of_one_agent_decides_whom_its_question_calls() {
+        let with = |general, own| {
+            let mut tree = asked("d1");
+            tree.lead_answers = general;
+            let api = tree.agents.iter_mut().find(|a| a.session_id == "api");
+            api.expect("it asks").lead_answers = own;
+            calls(&tree, 0)
+        };
+        assert!(with(true, Some(false)), "its lead does not answer for it");
+        assert!(!with(false, Some(true)), "its lead has it first");
+        assert!(with(false, None) && !with(true, None), "as for the others");
     }
 
     #[test]
