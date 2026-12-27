@@ -102,7 +102,7 @@ fn told(tuning: &Tuning) -> String {
 }
 
 /// What stopping the agent does, for the one who asks.
-fn warned(tuning: &Tuning) -> Vec<String> {
+fn warned(tuning: &Tuning, wanted: &Wanted) -> Vec<String> {
     let mut lines: Vec<String> = (tuning.ends_with_it.iter())
         .map(|ends| format!("ends with it: {}", printable(&ends.what)))
         .collect();
@@ -110,6 +110,11 @@ fn warned(tuning: &Tuning) -> Vec<String> {
         lines.push(
             "it goes on in a copy of its conversation; the old one stays, stopped".to_owned(),
         );
+    }
+    if let Some(moved) = &tuning.mode_moved
+        && wanted.permission_mode.is_none()
+    {
+        lines.push(printable(&moved.said()).into_owned());
     }
     lines
 }
@@ -132,7 +137,7 @@ pub(crate) async fn run(agent: &str, wanted: Wanted, yes: bool, json: bool) -> R
         return Ok(());
     }
     if wanted.restarts() {
-        for line in warned(&tuning) {
+        for line in warned(&tuning, &wanted) {
             println!("{line}");
         }
         if !tuning.ends_with_it.is_empty() && !yes {
@@ -240,6 +245,16 @@ mod tests {
         assert!(said.contains("unknown"), "{said}");
         assert!(said.contains("stays: volee did not launch it"), "{said}");
         assert!(said.contains("model sonnet): waits: it works"), "{said}");
-        assert_eq!(warned(&tuning).len(), 2);
+        let wanted = Wanted::default();
+        assert_eq!(warned(&tuning, &wanted).len(), 2);
+        let moved = Tuning {
+            mode_moved: Some(volee_proto::tune::ModeMoved {
+                chosen: "auto".to_owned(),
+                now: "plan".to_owned(),
+            }),
+            ..tuning
+        };
+        let lines = warned(&moved, &wanted);
+        assert!(lines[2].contains("is plan today"), "{lines:?}");
     }
 }

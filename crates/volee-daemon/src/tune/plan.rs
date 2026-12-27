@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{EFFORTS, MODES, Wanted, Way};
+use volee_proto::tune::{EFFORTS, MODES, ModeMoved, Wanted, Way};
 use volee_proto::ui::{Place, UiAgent};
 
 use super::change::Plan;
@@ -64,16 +64,36 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
 /// chose it; none, when the hooks say another: the conversation keeps the one the
 /// person set in it, and volee, not knowing, does not set it back.
 pub(crate) fn granted(record: &LaunchRecord, runs: &Given, given: Option<&Given>) -> Given {
-    let chosen = given
-        .and_then(|given| given.permission_mode.as_ref())
-        .or(record.permission_mode.as_ref());
-    let said = runs.permission_mode.as_ref();
+    let mode = match moved(record, runs, given) {
+        Some(_) => None,
+        None => chosen(record, given).cloned(),
+    };
     Given {
-        permission_mode: chosen
-            .filter(|chosen| said.is_none_or(|said| said == *chosen))
-            .cloned(),
+        permission_mode: mode,
         ..runs.clone()
     }
+}
+
+/// The permission mode the person chose, as volee wrote it down.
+fn chosen<'a>(record: &'a LaunchRecord, given: Option<&'a Given>) -> Option<&'a String> {
+    given
+        .and_then(|given| given.permission_mode.as_ref())
+        .or(record.permission_mode.as_ref())
+}
+
+/// The permission mode of an agent, when `runs` says another one than the one
+/// the person chose: they changed it in the session.
+pub(crate) fn moved(
+    record: &LaunchRecord,
+    runs: &Given,
+    given: Option<&Given>,
+) -> Option<ModeMoved> {
+    let chosen = chosen(record, given)?;
+    let now = runs.permission_mode.as_ref().filter(|now| *now != chosen)?;
+    Some(ModeMoved {
+        chosen: chosen.clone(),
+        now: now.clone(),
+    })
 }
 
 /// The options volee launches an agent with that a start gives again, out of
@@ -388,6 +408,10 @@ mod tests {
         assert_eq!(of(&record, &silent, None), some("auto"));
         // The person chose a narrower one in the session.
         assert_eq!(of(&record, &said("manual"), None), None);
+        let narrowed = moved(&record, &said("manual"), None).unwrap();
+        assert_eq!((&*narrowed.chosen, &*narrowed.now), ("auto", "manual"));
+        assert_eq!(moved(&record, &said("auto"), None), None);
+        assert_eq!(moved(&record, &silent, None), None);
         let changed = said("plan");
         let given = Some(&changed);
         assert_eq!(of(&record, &said("plan"), given), some("plan"));

@@ -2,7 +2,7 @@
 //! the daemon, and what is said of a change that waits, failed or is over.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use volee_proto::tune::{Change, Ends};
+use volee_proto::tune::{Change, Ends, ModeMoved};
 use volee_proto::ui::Snapshot;
 
 use super::*;
@@ -103,6 +103,21 @@ fn nothing_is_asked_before_enter_and_only_what_changed_is() {
         ..Wanted::default()
     };
     assert_eq!(params.wanted, only, "back on its effort, it is not named");
+}
+
+#[test]
+fn a_mode_changed_in_the_session_is_said_before_the_yes() {
+    let (mut app, _) = open(|read| {
+        read.mode_moved = Some(ModeMoved {
+            chosen: "auto".to_owned(),
+            now: "plan".to_owned(),
+        });
+    });
+    key(&mut app, KeyCode::Right);
+    let text = screen(&mut app, 190, 50);
+    assert!(text.contains("is plan today"), "{text}");
+    let params = asked(key(&mut app, KeyCode::Enter));
+    assert_eq!(params.wanted.permission_mode, None, "none is given");
 }
 
 #[test]

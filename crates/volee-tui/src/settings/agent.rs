@@ -538,6 +538,9 @@ fn waits(text: &mut Text<'_>, change: &Change, tuning: &Tuning) {
             text.say(("·", fg(theme::DIM)), why, fg(theme::TEXT));
             text.down(1);
             text.say(none, "Nothing was touched.", fg(theme::DIM));
+            if change.wanted.permission_mode.is_none() {
+                mode_moved(text, tuning);
+            }
             ends(text, tuning);
         }
         _ if change.doubt.is_some() => {
@@ -654,7 +657,19 @@ fn what_happens(
         let copy = "It goes on in a copy of its conversation; the old one stays, stopped.";
         text.say(("·", fg(theme::DIM)), copy, fg(theme::TEXT));
     }
+    if wanted.permission_mode.is_none() {
+        mode_moved(text, tuning);
+    }
     ends(text, tuning);
+}
+
+/// That its mode is not the one the person had chosen, and which it comes back
+/// with.
+fn mode_moved(text: &mut Text<'_>, tuning: &Tuning) {
+    if let Some(moved) = &tuning.mode_moved {
+        let said = format!("{}.", moved.said());
+        text.say(("!", bold(theme::PEACH)), &said, fg(theme::PEACH));
+    }
 }
 
 /// `270 000`, to the nearest thousand from ten thousand on.

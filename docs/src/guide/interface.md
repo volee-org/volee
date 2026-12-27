@@ -735,6 +735,10 @@ says why. Claude Code finds out that a model does not exist only at the next tur
 then the window says that the model is not certain yet. If that turn fails for this reason,
 the old model comes back and is given the same message again.
 
+If you changed the permission mode in the session (`shift+tab`), the window says so before
+your yes: volee does not set the older one again. When a lead asks for the change, it waits
+for your yes instead.
+
 *The lead answers* holds at once and stops nothing. *As for all* follows
 [`lead.answers`](configuration.md#lead); *yes* and *no* are for this agent alone.
 

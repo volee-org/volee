@@ -122,6 +122,9 @@ pub struct Tuning {
     /// What runs with it and ends with it.
     #[serde(default)]
     pub ends_with_it: Vec<Ends>,
+    /// Its permission mode was changed in its session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode_moved: Option<ModeMoved>,
     /// The newest change asked for it.
     #[serde(default)]
     pub change: Option<Change>,
@@ -132,6 +135,29 @@ impl Tuning {
     #[must_use]
     pub fn setting(&self, field: Field) -> Option<&Setting> {
         self.settings.iter().find(|setting| setting.field == field)
+    }
+}
+
+/// A permission mode that is not the one volee wrote down when the person chose
+/// it: it was changed in the session. A start gives none, so that the
+/// conversation keeps its own, unless the change names one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeMoved {
+    /// The one written down.
+    pub chosen: String,
+    /// The one its hooks say now.
+    pub now: String,
+}
+
+impl ModeMoved {
+    /// What the person reads before the yes.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let Self { chosen, now } = self;
+        format!(
+            "Its permission mode is {now} today, and you had chosen {chosen}. It comes back in \
+             {now}: volee does not set {chosen} again. To have another one, choose it here"
+        )
     }
 }
 

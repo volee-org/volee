@@ -199,6 +199,18 @@ fn a_program_that_was_shown_holds_nothing_and_a_new_one_asks_again() {
 }
 
 #[test]
+fn a_lead_restarts_no_agent_whose_mode_the_person_changed() {
+    let moved = ModeMoved {
+        chosen: "auto".to_owned(),
+        now: "plan".to_owned(),
+    };
+    let why = person_says(true, Some(&moved)).unwrap();
+    assert!(why.contains("plan") && why.contains("auto"), "{why}");
+    assert_eq!(person_says(true, None), None);
+    assert_eq!(person_says(false, Some(&moved)), None, "they saw it");
+}
+
+#[test]
 fn a_session_shown_in_a_terminal_is_known_by_the_command() {
     let session = "e35d1e2e-0000-4000-8000-000000000000";
     let open = |command: &str| is_open([command].into_iter(), session);

@@ -16,7 +16,7 @@ use std::sync::Arc;
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{EFFORTS, Ends, Field, MODES, Setting, Source, Wanted, Way};
+use volee_proto::tune::{EFFORTS, Ends, Field, MODES, ModeMoved, Setting, Source, Wanted, Way};
 use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 
 use crate::delegation::{Caller, above, answers_for, lead_above, person_only};
@@ -263,6 +263,17 @@ pub(crate) fn is_open<'a>(mut commands: impl Iterator<Item = &'a str>, session: 
             |two: &[&str]| two[0] == "attach" && two[1].len() >= 8 && session.starts_with(two[1]);
         words.windows(2).any(shows)
     })
+}
+
+/// Why the person says whether the agent restarts, when a lead asked for it: its
+/// mode was changed in the session, and a lead neither sees nor chooses modes.
+pub(crate) fn person_says(by_a_lead: bool, moved: Option<&ModeMoved>) -> Option<String> {
+    let moved = moved.filter(|_| by_a_lead)?;
+    Some(format!(
+        "its permission mode is {} in its session, not {} as the person had chosen: they say \
+         whether it restarts",
+        moved.now, moved.chosen
+    ))
 }
 
 /// What becomes of a request now.

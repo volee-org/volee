@@ -14,7 +14,9 @@ use volee_mux::process;
 use volee_proto::act::{Acted, AgentRef};
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{AskParams, CancelParams, Change, Progress, Tuning, Wanted, Way};
+use volee_proto::tune::{
+    AskParams, CancelParams, Change, ModeMoved, Progress, Tuning, Wanted, Way,
+};
 use volee_proto::ui::{Snapshot, UiAgent};
 use volee_store::NewJournalEntry;
 
@@ -22,7 +24,9 @@ use super::change::{self, End, Plan, Stage};
 use super::claude::Claude;
 use super::kept::{self, Entry, Given, Undo};
 use super::plan::{self, Ground};
-use super::{Agreed, Next, ends_with, fixed, is_open, may_change, next, valid, values, way};
+use super::{
+    Agreed, Next, ends_with, fixed, is_open, may_change, next, person_says, valid, values, way,
+};
 use crate::actions::Actions;
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, answers_for};
@@ -64,6 +68,16 @@ struct Known {
     digest: Arc<Digest>,
     /// The models that already worked here.
     models: Vec<String>,
+}
+
+impl Known {
+    /// Whether the person changed its permission mode in its session.
+    fn moved(&self, kept: &kept::Kept) -> Option<ModeMoved> {
+        let record = self.record.as_ref()?;
+        let given = kept.given.get(&self.agent.session_id);
+        let runs = plan::current(record, &self.digest.runs_with, given);
+        plan::moved(record, &runs, given)
+    }
 }
 
 fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Known, String> {
@@ -127,6 +141,7 @@ pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tunin
         let kept = kept::read(&path)?;
         let (agent, record) = (&known.agent, known.record.as_ref());
         let own = own_answers(&kept, &session, record);
+        let mode_moved = known.moved(&kept);
         Ok(Tuning {
             settings: values(
                 &snapshot,
@@ -140,6 +155,7 @@ pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tunin
             way: record.map_or(Way::Copy, way),
             context_tokens: agent.context_tokens,
             ends_with_it: ends_with(agent),
+            mode_moved,
             change: kept.changes.get(&session).map(|entry| entry.change.clone()),
             session_id: session,
         })
@@ -206,10 +222,16 @@ pub(crate) async fn ask(
                 missing_ms: 0,
                 claimed: actions.claimed(&session),
             };
+            let moved = known.moved(&kept::read(&path)?);
+            let for_the_person = person_says(by.is_some(), moved.as_ref());
             why = Some(match next(&snapshot, agreed) {
+                Next::AskAgain(why) | Next::Drop(why) => return Err(why),
+                // Written down all the same: the next look asks them.
+                Next::Go | Next::Wait(_) if for_the_person.is_some() => {
+                    for_the_person.unwrap_or_default()
+                }
                 Next::Go => "it starts now".to_owned(),
                 Next::Wait(why) => why,
-                Next::AskAgain(why) | Next::Drop(why) => return Err(why),
             });
         }
         let now = now_ms();
@@ -532,6 +554,17 @@ impl Tuner {
             claimed,
         };
         let next = next(snapshot, agreed);
+        // An undo brings back what the person had: nobody is asked for it.
+        if entry.by.is_some()
+            && entry.undo.is_none()
+            && !matches!(next, Next::Drop(_))
+            && let Ok(kept) = kept::read(&self.path)
+            && let Ok(store) = crate::ui::launch_store(&self.shared)
+            && let Ok(known) = known(&store, snapshot, session)
+            && let Some(why) = person_says(true, known.moved(&kept).as_ref())
+        {
+            return Next::AskAgain(why);
+        }
         // The hooks know a turn that starts before the list does.
         let working = crate::ui::launch_store(&self.shared).is_ok_and(|store| {
             let digest = store.digest(session);

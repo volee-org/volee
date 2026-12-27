@@ -67,6 +67,10 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   chose. **A hook shows a mode and gives none**, since any program of the agent can send
   one: when it says another mode than the one written down, none is given, and the
   conversation keeps the one the person set in it.
+- **A mode changed in the session is not undone without a word.** The person who asks for a
+  change reads, before the yes, the mode of today, the one they had chosen, and which one the
+  agent comes back with. When a lead asks, the agent is not restarted: the change waits for the
+  yes of the person.
 - **What nobody could see is not said not to have happened.** After the stop, a list of
   Claude Code that does not answer, or that misses an agent whose process lives, leaves the
   change at its step, and volee looks again. "Not changed, it runs as before" is said only
@@ -136,8 +140,8 @@ proof looked for after a daemon was killed. Without that proof the agent is not 
 the person is told.
 
 An effort and a model said by a hook are given again: they are no rights, and the person can
-change them in the session. A program of the agent that forges a hook can thus choose its
-model at the next change.
+change them in the session. An agent could forge one, and so raise its own model or effort at
+its next restart. That costs quota, and widens no right.
 
 ## Alternatives considered
 
