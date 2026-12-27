@@ -3,17 +3,36 @@
 //! rex-cockpit and over what volee launched.
 
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use volee_proto::records::LaunchRecord;
 use volee_proto::roles::{Role, RoleRecord, RolesFile};
 use volee_proto::ui::{MissionCard, Place, UiAgent};
 
 /// The file, or an empty one when it is missing or unreadable.
-pub(super) fn read(path: &Path) -> RolesFile {
+pub(crate) fn read(path: &Path) -> RolesFile {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
+}
+
+/// One reader and writer of the file at a time.
+static LOCK: Mutex<()> = Mutex::new(());
+
+/// Lets `change` change the file, and writes it when it says that it did.
+/// Whether it did.
+pub(crate) fn change(
+    path: &Path,
+    change: impl FnOnce(&mut RolesFile) -> bool,
+) -> std::io::Result<bool> {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = read(path);
+    let changed = change(&mut file);
+    if changed {
+        write(path, &file)?;
+    }
+    Ok(changed)
 }
 
 /// Writes the file whole, through a temporary file beside it.

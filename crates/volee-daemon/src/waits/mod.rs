@@ -165,6 +165,27 @@ impl Kept {
             .unwrap_or_default()
     }
 
+    /// Gives what was kept to the sessions that have the work now (ADR 0063).
+    /// Whether something moved.
+    pub(crate) fn carry(store: &Store, ways: &crate::follow::Ways) -> Result<bool, StoreError> {
+        let mut kept = Self::read(store);
+        let gone = |session: &String| ways.left(session);
+        let declared: Vec<_> = kept.declared.extract_if(.., |id, _| gone(id)).collect();
+        let aside: Vec<_> = kept.aside.extract_if(.., |id, _| gone(id)).collect();
+        if declared.is_empty() && aside.is_empty() {
+            return Ok(false);
+        }
+        for (session, said) in declared {
+            let end = ways.end(&session).to_owned();
+            kept.declared.entry(end).or_insert(said);
+        }
+        for (session, since) in aside {
+            kept.aside.entry(ways.end(&session).to_owned()).or_insert(since);
+        }
+        kept.write(store, now_ms())?;
+        Ok(true)
+    }
+
     fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
         self.declared.retain(|_, said| now - said.at < KEPT_MS);
         self.aside.retain(|_, since| now - *since < KEPT_MS);

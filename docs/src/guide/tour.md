@@ -43,8 +43,9 @@ does everything on this page.
 The **rail** on the left lists your sessions by role: **leads**, **missions**
 and the sessions **on their own**. The **Tree** in the middle shows who works
 for whom, with one state per agent: `working`, `permission`, `question`,
-`finished`... The **panel** at the bottom is the agent selected: what it asks,
-or what it is doing, and the keys that act on it.
+`finished`... The selected card says its keys on its lower edge. When its agent
+needs you, a **panel** opens at the bottom: what it asks or left to read, and the
+keys that answer.
 
 The top line holds the five views: <kbd>1</kbd> Tree, <kbd>2</kbd> All (every
 agent under the one that leads it, one line each), <kbd>3</kbd> Messages (what waits for you, and what the agents wrote to one another),

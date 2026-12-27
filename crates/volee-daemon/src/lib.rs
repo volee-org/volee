@@ -25,6 +25,7 @@ mod disk;
 mod error;
 mod evidence;
 mod film;
+mod follow;
 mod forge_ready;
 mod handlers;
 mod history;

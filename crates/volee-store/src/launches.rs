@@ -58,6 +58,17 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// Replaces the body of the open launch `id` only if it is still `known`:
+    /// `false`, and nothing written, when it was changed or closed meanwhile.
+    pub fn swap_launch(&self, id: &str, known: &str, body: &str) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "UPDATE launch_records SET body = ?3 \
+             WHERE id = ?1 AND body = ?2 AND closed_at IS NULL",
+            params![id, known, body],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// When the open launch `id` was first written, in milliseconds since the
     /// Unix epoch.
     pub fn launch_opened_at(&self, id: &str) -> Result<Option<i64>, StoreError> {

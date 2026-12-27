@@ -775,7 +775,14 @@ mod tests {
         ('w', &["w Write", "w write"], Do::Write),
         (
             'o',
-            &["o Open its card", "o whole", "o answer here"],
+            &[
+                "o Open its card",
+                "o whole",
+                " o answer",
+                " o detail",
+                " o result",
+                " o read",
+            ],
             Do::Open,
         ),
         ('A', &["A to resume"], Do::Again),
@@ -861,7 +868,8 @@ mod tests {
                 }
             }
         });
-        assert!(shown > 100 && refused > 100, "{shown} {refused}");
+        // Fewer keys are on screen while nothing is asked: the panel is not there.
+        assert!(shown > 80 && refused > 100, "{shown} {refused}");
     }
 
     #[test]

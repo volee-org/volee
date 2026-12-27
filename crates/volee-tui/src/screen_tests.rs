@@ -926,8 +926,12 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     app.selected = Some(id);
     app.snapshot.decisions.clear();
     let wide = screen(&mut app, 190, 50);
-    // Its small card, and the detail under the rail.
-    assert!(wide.matches("merged → main e632641").count() >= 2, "{wide}");
+    // Its small card, and the one `o` opens.
+    assert!(wide.contains("merged → main e632641"), "{wide}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let card = screen(&mut app, 100, 30);
+    assert!(card.contains("merged → main e632641"), "{card}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('2')]);
     let narrow = screen(&mut app, 80, 24);
     assert!(narrow.contains("merged → main"), "{narrow}");
@@ -1309,7 +1313,7 @@ fn waiting() -> volee_proto::notice::NoticeView {
 }
 
 #[test]
-fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be_told_now() {
+fn a_role_that_waits_is_said_on_the_row_the_card_and_the_link_window_and_can_be_told_now() {
     let mut app = app();
     screen(&mut app, 100, 30);
     let alone = app
@@ -1327,7 +1331,12 @@ fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be
     app.selected = Some(alone.clone());
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains('✉'), "{shown}");
+    // It waits for nothing from the person: no panel, its card says it.
+    assert!(!shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('L')]);
     insta::assert_snapshot!("link_waiting_notice_100x30", screen(&mut app, 100, 30));
     assert_eq!(
