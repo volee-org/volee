@@ -135,6 +135,20 @@ pub(crate) struct Actions {
     counter: AtomicU64,
 }
 
+/// How long after an end that nobody asked for a session is not started again: that
+/// of the terminal it left looks the same until Claude Code lists where it went.
+const CUT_MS: i64 = 5_000;
+
+/// Why a session that said its end `ago` is not started again yet.
+fn just_ended(reason: Option<&str>, ago: i64) -> Option<&'static str> {
+    if reason == Some("clear") {
+        return (ago < FOLLOWED_MS)
+            .then_some("its conversation was cleared a moment ago: try again");
+    }
+    (!crate::again::on_purpose(reason) && ago < CUT_MS)
+        .then_some("its terminal ended a moment ago, and it may go on elsewhere: try again")
+}
+
 /// How long a session that may go on elsewhere is not started again, when nothing
 /// else says it: Claude Code lists the new one well before.
 const FOLLOWED_MS: i64 = 30_000;
@@ -738,9 +752,9 @@ impl Actions {
         // Claude Code takes a moment to answer.
         drop(store);
         if let Some(left) = &digest.left {
-            let cleared = left.reason.as_deref() == Some("clear");
-            return (cleared && crate::acts::now_ms() - left.at < FOLLOWED_MS)
-                .then(|| "its conversation was cleared a moment ago: try again".to_owned());
+            let ago = crate::acts::now_ms() - left.at;
+            let why = just_ended(left.reason.as_deref(), ago);
+            return why.map(str::to_owned);
         }
         // Moved to the background, it says nothing: started again, there would
         // be two of it.
