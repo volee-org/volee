@@ -4,6 +4,7 @@
 
 pub(crate) mod cards;
 pub(crate) mod panel;
+pub(crate) mod sentences;
 mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;

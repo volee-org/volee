@@ -98,7 +98,10 @@ fn unlisted(line: &str) -> (bool, &str) {
             let rest = rest.trim_start();
             let done = ["[ ] ", "[x] ", "[X] "];
             let rest = done.iter().find_map(|mark| rest.strip_prefix(mark));
-            return (true, rest.unwrap_or_else(|| line[mark.len()..].trim_start()));
+            return (
+                true,
+                rest.unwrap_or_else(|| line[mark.len()..].trim_start()),
+            );
         }
     }
     let digits = line.chars().take_while(char::is_ascii_digit).count();
@@ -226,7 +229,8 @@ fn sentences(block: &str) -> Vec<String> {
         .filter(|sentence| !sentence.is_empty())
         .map(|sentence| {
             // An item of a list has no mark of its own.
-            let ends = sentence.ends_with(['.', '!', '?', '…', ':', '。', '！', '？', ')', '»', '"']);
+            let ends =
+                sentence.ends_with(['.', '!', '?', '…', ':', '。', '！', '？', ')', '»', '"']);
             let end = if ends { "" } else { "." };
             format!("{}{end}", sentence.trim_end_matches([',', ';']))
         })

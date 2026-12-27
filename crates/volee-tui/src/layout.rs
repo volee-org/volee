@@ -476,14 +476,32 @@ fn grid<'a>(app: &App, agents: &[&'a UiAgent], width: i32) -> Vec<Node<'a>> {
 
 // ---- a mission or an agent, larger ------------------------------------------
 
-/// The narrowest and the widest a larger card is beside others.
-const LARGE: (i32, i32) = (30, 46);
-/// The widest it is alone.
-const WHOLE: i32 = 72;
+/// The narrowest and the widest a larger card is beside others: sentences are
+/// read in it.
+const LARGE: (i32, i32) = (37, 76);
+/// The widest it is alone, and that of what is zoomed on above others.
+const WHOLE: (i32, i32) = (72, 100);
 
-/// Under this many lines of view, counted without the panel, a mission with
+/// Under this many lines of view, counted without the panel, a lead with
 /// nothing running is one line.
 const SHORT: u16 = 21;
+
+/// The lines a larger card has most often, its link included.
+const USUAL: usize = 9;
+
+/// How many larger cards go side by side.
+fn across(room: i32) -> i32 {
+    ((room + GAP) / (LARGE.0 + GAP)).max(1)
+}
+
+/// Whether the cards of those under `on` are likely not to be all on screen,
+/// `above` lines below the top. The height of its own card depends on the
+/// answer: they are counted, not measured.
+pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bool {
+    let under = tree::zoomed(app, on).len() - 1;
+    let rows = under.div_ceil(usize::try_from(across(width)).unwrap_or(1));
+    above + rows * USUAL > usize::from(app.zoom.lines().saturating_sub(2))
+}
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
 /// wider than `width`. One that leads nothing keeps the one above it.
@@ -495,12 +513,13 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     let mut nodes = Vec::new();
     let mut top = 0;
     let (look, widest) = if under.is_empty() {
-        (Look::Whole, WHOLE)
+        (Look::Whole, WHOLE.0)
     } else {
-        (Look::Large, LARGE.1)
+        (Look::Large, WHOLE.1)
     };
-    // On few lines, the room is for the workers of a mission.
-    let short = (1..SHORT).contains(&app.zoom.lines());
+    // On few lines, the room is for the missions of a lead. That of a mission is
+    // read first: where it is, and what comes next.
+    let short = on.place == Place::Lead && (1..SHORT).contains(&app.zoom.lines());
     // Its actions are above, with what it launched.
     let listed = app.sheet().is_some();
     let look = if listed || short && look == Look::Large && zoom::running(on) == 0 {
@@ -530,7 +549,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         width: wide,
         height: match look {
             Look::Line => 1,
-            _ => zoom::height(app, agent, look),
+            _ => zoom::height(app, agent, wide),
         },
         below: 0,
         via,
@@ -545,7 +564,6 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     nodes.push(card(on, look, (left, top), own, via));
     let mut bar = nodes[nodes.len() - 1].end();
     let from = (centre, bar);
-    let across = |room: i32| ((room + GAP) / (LARGE.0 + GAP)).max(1);
     let one_row = count(under.len()) <= across(width);
     let margin = if one_row { 0 } else { 2 };
     let room = width - margin;

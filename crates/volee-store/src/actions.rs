@@ -94,10 +94,7 @@ impl Store {
 
     /// What the journal says of the deliveries that worked since `since`, the
     /// oldest first: when, the repository, the branch and the sentence.
-    pub fn deliveries(
-        &self,
-        since: i64,
-    ) -> Result<Vec<(i64, String, String, String)>, StoreError> {
+    pub fn deliveries(&self, since: i64) -> Result<Vec<(i64, String, String, String)>, StoreError> {
         let mut statement = self.connection.prepare(
             "SELECT at, repo, branch, message FROM journal \
              WHERE kind = 'deliver' AND ok AND at >= ?1 ORDER BY id",

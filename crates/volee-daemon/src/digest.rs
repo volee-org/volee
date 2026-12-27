@@ -227,9 +227,7 @@ impl Digest {
     /// last words.
     pub(crate) fn last_said(&self) -> Option<String> {
         let words = || self.ended.as_ref()?.words.as_deref();
-        self.told
-            .clone()
-            .or_else(|| crate::said::said(words()?))
+        self.told.clone().or_else(|| crate::said::said(words()?))
     }
 
     /// The program its last start ran in, when its hook said it.

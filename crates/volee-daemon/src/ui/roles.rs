@@ -354,7 +354,13 @@ mod tests {
         );
         let worker = |mission: Option<&str>| {
             let mission = mission.map(str::to_owned);
-            record("p", Role::Worker { mission, lead: None })
+            record(
+                "p",
+                Role::Worker {
+                    mission,
+                    lead: None,
+                },
+            )
         };
         // As the snapshot does: the launches, then the links.
         let read = |mut roles: Vec<RoleRecord>, closed: Option<i64>| {
@@ -365,10 +371,7 @@ mod tests {
             crate::ui::records::link(std::slice::from_ref(&launched), &mut agents);
             assert!(agents[1].before_missions, "its launch names no mission");
             roles.push(cart.clone());
-            let mut file = RolesFile {
-                version: 1,
-                roles,
-            };
+            let mut file = RolesFile { version: 1, roles };
             of_now(&mut file, &|name| closed.filter(|_| name == "cart"));
             apply(&file, &mut agents, &mut Vec::new());
             agents.remove(1)

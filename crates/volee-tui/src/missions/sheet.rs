@@ -5,7 +5,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr as _;
-use volee_proto::ui::{MissionCard, Place, UiAgent};
+use volee_proto::ui::{MissionCard, UiAgent};
 use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 
 use super::facts::{is_node, title_of};
@@ -13,7 +13,7 @@ use crate::act::Mode;
 use crate::act::draw::{honest, wrapped};
 use crate::app::{App, Effect, View};
 use crate::can::Do;
-use crate::draw::{age, fit, put};
+use crate::draw::{age, fit, put, sentences};
 use crate::theme::{self, bold, fg};
 use crate::zoom::Level;
 
@@ -96,14 +96,7 @@ impl App {
     /// The open mission this line is, when it has actions to show: with a
     /// coordinator too.
     fn sheet_card(&self, agent: &UiAgent) -> Option<&MissionCard> {
-        let card = self.mission_shown(agent).or_else(|| {
-            let name = agent
-                .mission
-                .as_ref()
-                .filter(|_| agent.place == Place::Mission)?;
-            let mut open = self.snapshot.missions.iter();
-            open.find(|card| &card.name == name && card.closed_on.is_none())
-        })?;
+        let card = self.card_of(agent)?;
         (!card.actions.is_empty()).then_some(card)
     }
 
@@ -382,12 +375,11 @@ impl App {
         let of = self.work_on(card).or(worker).unwrap_or(agent);
         let tree = card.trees.first();
         let branch = tree.filter(|tree| tree.shown).map(|tree| {
-            let changes = self.changes_of(of, 26);
-            // The branch is shown: somebody wrote something.
-            let changes = if changes == "no commit" { "" } else { &changes };
+            // How much was written is in the diff.
+            let state = self.published(card).unwrap_or_default();
             vec![
                 (tree.branch.clone(), fg(theme::LAVENDER)),
-                (format!("  {changes}"), fg(theme::TEXT)),
+                (format!("  {state}"), fg(theme::TEXT)),
             ]
         });
         let repo = tree.and_then(|tree| super::facts::folder_name(&tree.repo));
@@ -492,6 +484,16 @@ impl App {
             let right = right.split_whitespace().collect::<Vec<_>>().join(" ");
             rows.push(line(fit(&right, under), fg(theme::DIM)));
         }
+        let told = |words: Option<String>| {
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                &words.unwrap_or_default(),
+                under,
+                fg(theme::DIM),
+            );
+            lines
+        };
         let mut say = |text: &str, style| {
             let text = honest(
                 text.lines()
@@ -543,11 +545,15 @@ impl App {
             }
             Step::Doing if action.silent_at.is_some() => {
                 say("no result yet: its agent rests", fg(theme::YELLOW));
+                let said = self.agent_of(action).and_then(sentences::last_said);
+                for (text, style) in told(said) {
+                    say(text.trim_end_matches(crate::select::map::SPACE), style);
+                }
             }
             Step::Doing => {
-                let doing = self.agent_of(action).and_then(|a| a.doing.as_deref());
-                if let Some(doing) = doing {
-                    say(doing, fg(theme::DIM));
+                let agent = self.agent_of(action);
+                for (text, style) in told(agent.and_then(|agent| sentences::does(self, agent))) {
+                    say(text.trim_end_matches(crate::select::map::SPACE), style);
                 }
             }
             Step::Next if action.missed.is_some() => {
@@ -682,10 +688,23 @@ impl App {
         let card = self.sheet()?.clone();
         let alone = crate::tree::subtree(self, &on).len() < 2;
         let room = usize::from(inside.width.saturating_sub(4));
-        let header = self.header(&on, &card, room);
+        let mut header = self.header(&on, &card, room);
         let mut rows = Vec::new();
         for action in listed(&card) {
             rows.extend(self.action_rows(&card, action, room));
+        }
+        // Who waits, and what the agents do when their cards do not all fit.
+        let above = header.len() + rows.len();
+        let out = crate::layout::overflows(self, &on, i32::from(inside.width) - 2, above);
+        if let Some(crew) = sentences::crew(self, &on, out).filter(|_| !alone) {
+            let mut lines = Vec::new();
+            wrapped(&mut lines, &crew, room, fg(theme::TEXT));
+            let end = header.len() - 1;
+            let lines = lines.into_iter().map(|line| Row {
+                left: vec![line],
+                ..Row::default()
+            });
+            header.splice(end..end, lines);
         }
         let mut foot = self.version_rows(&card, room);
         if self.request().is_some() && self.sheet_row().is_some() {

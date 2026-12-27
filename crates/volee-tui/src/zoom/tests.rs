@@ -3,7 +3,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use volee_proto::ui::Snapshot;
 
 use super::*;
-use crate::fixture::{NOW, big, snapshot};
+use crate::fixture::{NOW, big, snapshot, team};
 
 fn on(selected: &str, machine: Snapshot, (width, height): (u16, u16)) -> App {
     let mut app = App::new("volee");
@@ -194,7 +194,7 @@ fn a_panel_that_opens_does_not_change_the_level() {
 }
 
 #[test]
-fn a_zoom_lists_all_that_runs_counts_what_ended_and_scrolls_to_the_end() {
+fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
     for size in [WIDE, (100, 30), (80, 24)] {
         let mut app = on("mission-search", big(), size);
         press(&mut app, "++");
@@ -207,15 +207,12 @@ fn a_zoom_lists_all_that_runs_counts_what_ended_and_scrolls_to_the_end() {
         }
         for (worker, runs) in [("index", 1), ("results-page", 2), ("typo-tolerance", 3)] {
             for n in 0..runs {
-                let task = format!("part {} of", 2 * n);
+                let task = format!("part {}", 2 * n);
                 assert!(seen.contains(&task), "{size:?}: {task} {worker}");
             }
-            assert!(
-                seen.contains(&format!("✓ {runs} done")),
-                "{size:?}: {worker}"
-            );
         }
-        assert!(!seen.contains("part 1 of"), "what ended is only counted");
+        assert!(!seen.contains("part 1"), "what ended is not there");
+        assert!(!seen.contains(" done"), "nor counted: it is no result");
         // And back up to the first line.
         for _ in 0..200 {
             screen(&mut app, size);
@@ -413,4 +410,189 @@ fn the_overview_says_why_until_the_person_chooses() {
     }
     let mut fits = on("api-orders", snapshot(), WIDE);
     assert!(!screen(&mut fits, WIDE).contains("too wide"));
+}
+
+/// The three sizes a mission is read at.
+const SIZES: [(u16, u16); 3] = [(200, 56), (100, 30), (80, 24)];
+
+/// From any level into the selected agent.
+fn zoom(app: &mut App) {
+    press(app, "+");
+    if app.level() != Level::Zoom {
+        press(app, "+");
+    }
+    assert_eq!(app.level(), Level::Zoom);
+}
+
+/// The zoom on the mission `cart`, with `workers` agents under it.
+fn on_a_mission(workers: usize, actions: bool, size: (u16, u16)) -> App {
+    let mut app = on("cart", team(workers, actions), size);
+    zoom(&mut app);
+    app
+}
+
+/// The size where the Tree has the whole width: nothing is beside its cards.
+const ALONE: (u16, u16) = (98, 60);
+
+/// The text of the cards, each frame and each line break as one space.
+fn flat(shown: &str) -> String {
+    let bare = shown.replace(['│', '┃', '\n'], " ");
+    bare.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_mission_says_in_sentences_where_it_is_at_every_size() {
+    for size in SIZES {
+        let name = format!("{}x{}", size.0, size.1);
+        for workers in [1, 3, 8] {
+            let mut app = on_a_mission(workers, false, size);
+            let shown = screen(&mut app, size);
+            assert!(shown.contains("Not published yet."), "{shown}");
+            insta::assert_snapshot!(format!("mission_of_{workers}_{name}"), shown);
+        }
+        let mut app = on_a_mission(3, true, size);
+        insta::assert_snapshot!(
+            format!("mission_with_actions_{name}"),
+            screen(&mut app, size)
+        );
+    }
+}
+
+#[test]
+fn a_card_says_what_an_agent_does_or_said_waits_for_and_delivered() {
+    let size = ALONE;
+    let mut app = on_a_mission(5, false, size);
+    let mut said = |id: &str| {
+        // One card at a time: side by side, their lines would be mixed.
+        app.zoom.on = vec!["cart".to_owned(), id.to_owned()];
+        app.selected = Some(id.to_owned());
+        flat(&screen(&mut app, size))
+    };
+    let api = said("cart-api");
+    assert!(
+        api.contains(
+            "Last said: The cart reads its products in one query, which takes 12 ms instead of \
+             480 on the largest cart we have. The page of the orders still reads them one by one."
+        ),
+        "{api}"
+    );
+    assert!(
+        api.contains("11 commits delivered to the mission, 2 not delivered yet."),
+        "{api}"
+    );
+    assert!(!api.contains("cd $J") && !api.contains("Bash"), "{api}");
+    let web = said("cart-web");
+    assert!(web.contains("Now: writes to cart-api."), "{web}");
+    assert!(
+        !web.contains("322"),
+        "its branch is that of the mission: {web}"
+    );
+    let tests = said("cart-tests");
+    assert!(
+        tests.contains("Waits for you: Which currency do the refunds use?"),
+        "{tests}"
+    );
+    // Nothing to say but what it is for.
+    let docs = said("cart-docs");
+    assert!(docs.contains("Writes the guide of the cart"), "{docs}");
+    assert!(
+        !docs.contains("Last said") && !docs.contains("Now:"),
+        "{docs}"
+    );
+}
+
+/// A daemon of 0.26.0 still says that it was launched before the missions.
+#[test]
+fn an_agent_linked_to_a_mission_is_in_it_everywhere() {
+    for size in SIZES {
+        let mut app = on("cart-linked", team(5, false), size);
+        let linked = app.agent("cart-linked").unwrap();
+        assert!(linked.before_missions && !linked.outside_missions());
+        assert_ne!(app.section_of(linked), Some(crate::app::Section::Before));
+        assert_eq!(crate::draw::role_in(&app, linked), "worker");
+        for view in ["1", "2", "3"] {
+            press(&mut app, view);
+            let shown = screen(&mut app, size);
+            assert!(!shown.contains("NO MISSION"), "{size:?} {view}\n{shown}");
+            assert!(!shown.contains("before 0.25.0"), "{size:?} {view}\n{shown}");
+        }
+        press(&mut app, "1");
+        app.selected = Some("cart".to_owned());
+        zoom(&mut app);
+        assert!(app.zoomed().contains(&"cart-linked".to_owned()), "{size:?}");
+    }
+}
+
+#[test]
+fn who_waits_is_said_first_and_what_all_do_only_when_cards_are_out_of_sight() {
+    let mut app = on_a_mission(3, false, ALONE);
+    let shown = flat(&screen(&mut app, ALONE));
+    let waits = "cart-tests waits for you: Which currency do the refunds use?";
+    assert!(shown.contains(waits), "{shown}");
+    assert!(
+        !shown.contains("cart-api works"),
+        "its card says it: {shown}"
+    );
+    let mut app = on_a_mission(8, false, (80, 24));
+    let shown = flat(&screen(&mut app, (80, 24)));
+    assert!(
+        shown.contains(waits) && shown.contains("7 others: "),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_mission_where_all_rests_says_who_says_what_comes_next() {
+    use volee_core::AgentState::Idle;
+    let mut machine = team(2, false);
+    for agent in &mut machine.agents {
+        agent.state = Some(Idle);
+        agent.last_said = None;
+    }
+    let mut app = on("cart", machine, ALONE);
+    zoom(&mut app);
+    let shown = flat(&screen(&mut app, ALONE));
+    let next = "Everything rests: its coordinator says what comes next.";
+    assert!(shown.contains(next), "{shown}");
+}
+
+#[test]
+fn ready_to_merge_is_never_a_guess() {
+    use volee_core::AgentState::Idle;
+    use volee_proto::work::Step;
+    let said = |change: &dyn Fn(&mut Snapshot)| {
+        let mut machine = team(2, true);
+        for agent in &mut machine.agents {
+            agent.state = Some(Idle);
+            if let Some(changes) = &mut agent.changes {
+                (changes.dirty, changes.merged) = (false, false);
+            }
+        }
+        // The one with a branch of its own delivered everything.
+        machine.agents[2].changes = Some(volee_proto::ui::Changes::default());
+        machine.agents[3].changes.as_mut().unwrap().ahead = 322;
+        for action in &mut machine.missions[0].actions {
+            action.state = Step::Done;
+        }
+        change(&mut machine);
+        let app = on("cart", machine, (200, 56));
+        app.published(app.card("cart").unwrap()).unwrap()
+    };
+    assert_eq!(said(&|_| {}), "Ready to merge.");
+    let not: [&dyn Fn(&mut Snapshot); 5] = [
+        &|m| m.missions[0].actions[0].state = Step::Next,
+        &|m| m.missions[0].actions.clear(),
+        &|m| m.agents[2].changes.as_mut().unwrap().ahead = 1,
+        &|m| m.agents[3].changes.as_mut().unwrap().dirty = true,
+        &|m| m.agents[2].state = Some(volee_core::AgentState::Working),
+    ];
+    for change in not {
+        assert_eq!(said(change), "Not published yet.");
+    }
+    let merged = said(&|m| {
+        let web = &mut m.agents[3];
+        web.changes.as_mut().unwrap().merged = true;
+        web.merged_commit = Some("e632641".to_owned());
+    });
+    assert_eq!(merged, "Merged into main.");
 }

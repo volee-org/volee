@@ -1,8 +1,8 @@
 //! What a mission without a coordinator is on screen: with one agent, that
 //! agent's own card and line; with several, a line of its own above them.
 
-use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
-use volee_proto::work::{Action, Origin, Step};
+use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::work::{Action, Origin, Step, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
 
@@ -177,6 +177,69 @@ impl App {
             .filter(|card| is_node(agent) || stands_alone(card) && works_for(agent, card))
     }
 
+    /// The open mission this line is, one with a coordinator too.
+    pub(crate) fn card_of(&self, agent: &UiAgent) -> Option<&MissionCard> {
+        self.mission_shown(agent).or_else(|| {
+            let name = agent.mission.as_ref();
+            let name = name.filter(|_| agent.place == Place::Mission)?;
+            self.card(name)
+        })
+    }
+
+    /// What became of the work of a mission, in a sentence; nothing before
+    /// something is written. `Ready to merge.` is said only when all of it is
+    /// known: every action is done, everybody rests, everything is committed and
+    /// delivered, and a version has its tests.
+    pub(crate) fn published(&self, card: &MissionCard) -> Option<String> {
+        let version = card.version.as_ref();
+        let number = version.map(|version| version.version.number.as_str());
+        if let Some(number) = number.filter(|_| version.is_some_and(VersionCard::released)) {
+            return Some(format!("Published, {number}."));
+        }
+        let team = || self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        let held = |a: &UiAgent| {
+            let left = |c: Changes| c.dirty || on_its_own(a) && c.ahead > 0;
+            a.changes.is_some_and(left)
+        };
+        let held = team().any(held);
+        let work = self.work_on(card);
+        let changes = work.and_then(|agent| agent.changes);
+        let merged = work.is_some_and(|agent| agent.merged_commit.is_some())
+            && changes.is_some_and(|changes| changes.merged);
+        if merged && !held {
+            let base = work.and_then(crate::draw::merged_into);
+            let into = base.map_or_else(String::new, |base| format!(" into {base}"));
+            return Some(match number {
+                Some(number) => format!("Merged, {number}."),
+                None => format!("Merged{into}."),
+            });
+        }
+        let ahead = changes.is_some_and(|changes| changes.ahead > 0);
+        let wrote = |a: &UiAgent| a.changes.is_some_and(|c| c.ahead > 0 && !c.merged);
+        if !(ahead || held || card.trees.iter().any(|tree| tree.shown) || team().any(wrote)) {
+            return None;
+        }
+        let mut asked = card.actions.iter().filter(|a| !a.release);
+        let done = asked.clone().any(|a| a.state == Step::Done)
+            && asked.all(|a| a.state == Step::Done || super::doer::is_offered(a));
+        let rests = |a: &UiAgent| {
+            let status = self.own_status(a);
+            status != Status::Working && !status.waits_for_you()
+        };
+        let ready = ahead
+            && !merged
+            && !held
+            && done
+            && team().all(rests)
+            && version.is_none_or(VersionCard::ready);
+        let said = if ready {
+            "Ready to merge."
+        } else {
+            "Not published yet."
+        };
+        Some(said.to_owned())
+    }
+
     /// The mission this line is: the one its only agent works for, or the one
     /// written above its agents.
     pub(crate) fn mission_shown(&self, agent: &UiAgent) -> Option<&MissionCard> {
@@ -278,7 +341,13 @@ impl App {
     /// The agent that works, or worked, right on the branch of the mission: its
     /// numbers are those of the mission.
     pub(crate) fn work_on(&self, card: &MissionCard) -> Option<&UiAgent> {
-        let on = |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some();
+        // One linked to it by hand is on a branch the mission knows nothing of.
+        let known = |a: &UiAgent| {
+            let mut trees = card.trees.iter();
+            card.trees.is_empty() || trees.any(|tree| Some(&tree.branch) == a.branch.as_ref())
+        };
+        let on =
+            |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some() && known(a);
         let team = self.snapshot.agents.iter().filter(on);
         team.max_by_key(|a| (a.alive, a.since))
     }

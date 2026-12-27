@@ -443,7 +443,8 @@ fn the_tool_in_progress_is_the_main_threads_newest() {
 
 #[test]
 fn an_empty_answer_gives_way_to_what_was_said_before_for_some_turns() {
-    let stop = |seq: i64, words: &str| event(seq, "Stop", &json!({"last_assistant_message": words}));
+    let stop =
+        |seq: i64, words: &str| event(seq, "Stop", &json!({"last_assistant_message": words}));
     let told = "The cart reads its products in one query.";
     let mut events = vec![stop(1, told)];
     for seq in 2..=5 {

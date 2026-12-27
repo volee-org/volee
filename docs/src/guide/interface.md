@@ -197,7 +197,7 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
 | --- | --- |
 | Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
 | Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
-| Zoom | A lead with all its missions, or the selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. A mission with no coordinator shows [its actions](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
+| Zoom | A lead with all its missions, or the selected mission with its workers under it, on larger cards that say [in sentences](#what-a-zoom-says) where each one is, then **all** that still runs. On a worker, its card larger still, under its mission. A mission that has actions shows [them](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
@@ -218,6 +218,29 @@ is and who works there; `+` on one of them goes into it. The selected card says 
 its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
 one that would do nothing is not there. For a list with every detail on one
 line per agent, see [All](#all-as-a-tree).
+
+### What a zoom says
+
+A larger card is read like a few sentences, whole and always in this order:
+
+1. **The state**, and since when.
+2. **What it is for.** For a mission, the first sentence of its objective.
+3. **What it does or said last.** `Now: changes query.rs.` when its tool call says so in
+   words. A raw command says nothing: the card then has the first one or two sentences of
+   its last message that teach something, `Last said: The cart reads its products in one
+   query.` An answer such as "Done." or "Received." gives way to what was said before.
+4. **What it waits for, and from whom:** `Waits for you: Which currency do the refunds use?`
+5. **What became of its work.** `11 commits delivered to the mission, 2 not delivered yet.`
+   An agent that works right on the branch of its mission has no number of its own, and none
+   is shown. A mission says `Not published yet.`, `Ready to merge.`, `Merged, 0.27.0.` or
+   `Published, 0.27.0.`; `Ready to merge.` only when every action is done, everybody rests,
+   everything is committed and delivered, and the tests of its version passed.
+
+The card of a mission has the last words of its coordinator, who says what comes next, and
+names the agents that wait for you. When their cards do not all fit on the screen, it also
+says what the others do. A line that would say nothing is not there. When something does not
+fit, `↓` reads on and the frame counts what is out of sight. All of it is what volee already
+knows: no model writes it.
 
 ## All, as a tree
 
