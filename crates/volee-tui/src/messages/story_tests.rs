@@ -8,7 +8,7 @@ use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
 use super::tests::{SIZES, inbox, key, screen};
 use super::*;
-use crate::act::Reply;
+use crate::act::{GUARD_MS, Reply};
 use crate::fixture::minutes;
 use crate::talk::Page;
 

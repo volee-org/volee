@@ -683,7 +683,9 @@ impl App {
     fn choose(&mut self, item: &Item, n: usize) -> Option<Effect> {
         let Some(choice) = item.choices.get(n) else {
             let last = item.first + item.choices.len() - 1;
-            self.say(format!("Its last answer is {last}: q goes back to the tree."));
+            self.say(format!(
+                "Its last answer is {last}: q goes back to the tree."
+            ));
             return None;
         };
         // The digit may be meant for the line that was there.
