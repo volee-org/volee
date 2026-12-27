@@ -545,7 +545,18 @@ async fn an_agent_never_writes_as_the_person() {
         ..ListedSession::new(SessionKey::claude("s-api"), &running.work, AgentState::Idle)
     };
     running.harness.set(vec![me, api]);
-    tokio::time::sleep(Duration::from_secs(2)).await;
+    // Once volee saw that it runs there.
+    let mut seen = false;
+    for _ in 0..TRIES {
+        let snapshot = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+        let own = snapshot.agents.iter().find(|a| a.session_id == "s-own");
+        seen = own.is_some_and(|own| own.alive && own.pid == Some(std::process::id()));
+        if seen {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(seen, "volee did not see the session of this process");
     let answer = running.send("k9", None).await;
     assert!(answer.letter.is_none(), "{answer:?}");
     // Nor by the way of a fix request, signed as the person's.
