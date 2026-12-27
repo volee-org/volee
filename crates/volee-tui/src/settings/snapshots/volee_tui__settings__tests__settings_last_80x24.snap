@@ -25,4 +25,4 @@ expression: "screen(app, width, height)"
 │║                                                                            ║│
 │║  ↑↓ line   ←→ change   esc close                                           ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  SETTINGS   api-orders                                              esc close
+  SETTINGS   volee                                                   esc close

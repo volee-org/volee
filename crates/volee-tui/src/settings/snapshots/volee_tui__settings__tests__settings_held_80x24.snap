@@ -25,4 +25,4 @@ expression: "screen(app, width, height)"
 │║                                                                            ║│
 │║  ↑↓ line   e open config.lua   esc close                                   ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯
-  SETTINGS   api-orders                                              esc close
+  SETTINGS   volee                                                   esc close

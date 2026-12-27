@@ -41,4 +41,4 @@ expression: "screen(app, width, height)"
 │ repo shop-api · branch feat/orders · worker of checkout                                                              │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  SETTINGS   api-orders                                                                                      esc close
+  SETTINGS   volee                                                                                           esc close

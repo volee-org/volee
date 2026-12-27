@@ -1147,6 +1147,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     }
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
+    } else if matches!(app.overlay, Some(crate::app::Overlay::Settings(_))) {
+        // They are of volee, not of the agent selected.
+        "volee".to_owned()
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {
