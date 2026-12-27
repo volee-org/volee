@@ -211,7 +211,9 @@ the Journal.
 - A mission with one agent has no coordinator to wake for a report: its lead hears
   the agent directly, and its finished work shows on that agent.
 - An agent must say when it is done. One that forgets costs one reminder, and never
-  more: a second one would be the start of a loop.
+  more: a second one would be the start of a loop. What it did is reported after the
+  turn the reminder starts, and its mission is not said to rest before that, for a
+  minute at most.
 - When the first launch of `volee launch worker` fails, its mission goes with it:
   nothing was opened. Any other action whose launch fails waits again, and the answer
   says how to start it: what was asked with `volee fix` is not lost with a terminal.
