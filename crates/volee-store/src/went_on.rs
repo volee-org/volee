@@ -31,6 +31,13 @@ impl Store {
     /// changes nothing more.
     pub fn go_on(&self, from: &str, into: &str, via: &str, at: i64) -> Result<(), StoreError> {
         let transaction = self.connection.unchecked_transaction()?;
+        // Seen before it was known, `into` was given colours as another agent.
+        // Once the step is written, those it has are the ones of `from`.
+        transaction.execute(
+            "DELETE FROM plumages WHERE session_id = ?2 AND NOT EXISTS \
+             (SELECT 1 FROM went_on WHERE session_id = ?1 AND into_id = ?2)",
+            params![from, into],
+        )?;
         // The one that has the work has no row: no walk along them turns round.
         transaction.execute("DELETE FROM went_on WHERE session_id = ?1", [into])?;
         transaction.execute(
@@ -184,10 +191,37 @@ mod tests {
         assert!(store.plumage_of("a").unwrap().is_none());
         assert_eq!(store.plumage_of("b").unwrap().unwrap().body, "{}");
 
+        // Said twice, it keeps them.
+        store.go_on("a", "b", "clear", 7).unwrap();
+        assert_eq!(store.plumage_of("b").unwrap().unwrap().body, "{}");
+
         // Proven since, it joins the others.
         assert!(!store.carry_on().unwrap());
         assert!(store.letter_arrived(sent, "its prompt hook", 8).unwrap());
         assert!(store.carry_on().unwrap());
         assert_eq!(of(sent).session_id, "b");
+    }
+    #[test]
+    fn colours_given_before_the_step_was_known_do_not_stay() {
+        let store = Store::open_in_memory().unwrap();
+        let colours = |session: &str, body: &str| {
+            let row = StoredPlumage {
+                session_id: session.to_owned(),
+                mission: None,
+                rank: "worker".to_owned(),
+                body: body.to_owned(),
+            };
+            store.put_plumage(&row, 1).unwrap();
+        };
+        let body = |session: &str| store.plumage_of(session).unwrap().map(|row| row.body);
+        // The colours of `a` are here: they take the place of the others.
+        colours("a", "first");
+        colours("b", "other");
+        store.go_on("a", "b", "settings", 2).unwrap();
+        assert_eq!((body("a"), body("b").as_deref()), (None, Some("first")));
+        // Those of `c` are written with its launch: nothing hides them.
+        colours("d", "other");
+        store.go_on("c", "d", "settings", 3).unwrap();
+        assert_eq!(body("d"), None);
     }
 }

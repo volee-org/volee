@@ -559,3 +559,38 @@ fn a_snapshot_made_before_shows_the_session_that_has_the_work() {
     ways.on(&mut snapshot);
     assert_eq!(snapshot.agents[2].session_id, "a");
 }
+
+/// The new session is seen, and dressed as another agent, before anything says
+/// whose work it goes on with.
+#[test]
+fn whatever_the_way_there_the_agent_keeps_its_own_colours() {
+    let dressed = |desk: &Desk| {
+        desk.mission();
+        let row = volee_store::StoredPlumage {
+            session_id: "b".to_owned(),
+            mission: None,
+            rank: "worker".to_owned(),
+            body: "{}".to_owned(),
+        };
+        desk.store.put_plumage(&row, T).unwrap();
+    };
+    let own = |desk: &Desk| {
+        assert_eq!(desk.boss(), "b");
+        assert_eq!(desk.store.plumage_of("b").unwrap(), None);
+    };
+    let desk = Desk::new();
+    dressed(&desk);
+    desk.clear("a", "b", 10, T + 1000);
+    own(&desk);
+    // The left arrow.
+    let desk = Desk::new();
+    dressed(&desk);
+    let eyes = Fake::default().from("b", forked("a")).runs(10, T - 500);
+    desk.look(&mut Memory::default(), &[("b", 11)], &eyes, T + 20_000);
+    own(&desk);
+    // A change of its settings.
+    let desk = Desk::new();
+    dressed(&desk);
+    go_on(&desk.store, desk.path(), "a", "b", Via::Settings, T + 1000).unwrap();
+    own(&desk);
+}
