@@ -106,8 +106,8 @@ def run(j):
     if "↵ unfold" in ui.screen():
         ui.keys("Enter")
     report = line(ui, "┄")
-    j.check("the report of volee is a grey line, not a message of the worker", worker in report or "reports of volee" in report,
-            ui.screen())
+    j.check("the report of volee is a grey line, not a message of the worker",
+            worker in report or "reports of volee" in report, ui.screen())
 
 
 if __name__ == "__main__":

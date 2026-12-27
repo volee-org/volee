@@ -74,11 +74,11 @@ fn draw(plumage: Plumage, look: &Look, fine: Fineness) -> Grid {
     }
 }
 
-/// The posture of a state, as `Scene::look` gives it to a bird on its branch.
+/// The posture of a state, as `Scene::look` gives it to a bird on its branch;
+/// one that works stands straight, so that its head is where the others are.
 fn still(plumage: Plumage, dress: Dress, state: State, rank: Rank, size: Size) -> Look {
     let swallow = plumage == Plumage::Swallow && rank != Rank::Chick;
     let (pose, eye) = match state {
-        State::Working if swallow => (Pose::Reach, Eye::Open),
         State::Awake | State::Published | State::Working => (Pose::Sit, Eye::Open),
         State::Resting => (Pose::Sleep, Eye::Closed),
         State::Waiting => (Pose::Up, Eye::Wide),

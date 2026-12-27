@@ -407,8 +407,11 @@ mod tests {
                     let bare = |cell: &&Cell| cell.ch == ' ' && cell.bg == 0x0030_3048;
                     let empty = cells.iter().filter(bare).count();
                     assert!(empty * 2 < cells.len(), "{plumage:?} {crop:?} {at}: a wall");
-                    for other in &photos[at + 1..] {
-                        assert_ne!(cells, other, "{plumage:?} {crop:?} {at}");
+                    // Awake or at work is the same face.
+                    for (after, other) in photos.iter().enumerate().skip(at + 1) {
+                        if (at, after) != (0, 1) {
+                            assert_ne!(cells, other, "{plumage:?} {crop:?} {at} {after}");
+                        }
                     }
                 }
             }
