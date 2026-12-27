@@ -7,6 +7,7 @@ multiplexer (the pane that has the focus, the panes there are), never from volee
 """
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -254,6 +255,15 @@ def run(j, kind):
                 not [f for f, _, _ in os.walk(mux.root) if os.path.basename(f) == "claude"])
 
 
+def named_on_top(screen, agent, multiplexer):
+    """Whether the title of the conversation with `agent` ends with the multiplexer it runs in:
+    `╔═ ○ idle  <agent>  ·  repo alpha  ·  in tmux ═══ 98x26 ══╗` in a window, `━ NORMAL  ○ idle ...`
+    on the whole screen. That line alone counts."""
+    title = r"(?:╔═|━ (?:NORMAL|INSERT) ) .*?  " + re.escape(agent) + r"((?:  ·  .*?)?) *(?:[═━╗]|$)"
+    said = re.search(title, screen, re.MULTILINE)
+    return bool(said) and said[1].split("  ·  ")[-1] == "in " + multiplexer
+
+
 def steps(j, mux):
     ui = mux.screen
     agent = start_agent(j, mux, "one")
@@ -264,7 +274,8 @@ def steps(j, mux):
 
     # ---- Enter: in volee ----------------------------------------------------------------
     j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
-    j.check("the view names the multiplexer", ui.sees("·  in " + mux.name), ui.screen()[:400])
+    j.check("the top line of the view names the multiplexer",
+            j.wait(lambda: named_on_top(ui.screen(), agent.name, mux.name), 15), ui.screen()[:400])
     j.require("i writes to it", N.write(ui, agent.name))
     j.check("volee stays in front", mux.focused() == volee, mux.focused())
     text = "Reply OK only, no tools. Tag " + mux.name

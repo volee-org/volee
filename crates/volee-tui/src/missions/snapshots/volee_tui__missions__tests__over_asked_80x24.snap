@@ -3,7 +3,7 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ✓ nothing waits for you     leads 1  ·  missions 4  ·  launched 1
+ ○ 2 next     leads 1  ·  missions 4  ·  launched 1
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃  ╔═ close 1 mission? ═════════════════════════════════════════════════════╗  ┃

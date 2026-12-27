@@ -26,6 +26,7 @@ import journey as J
 import ours
 import run as R
 import nomux as N
+from lead_answers import rung_for
 
 FAKE = "fake-selftest-token-0123456789abcdef"
 results = []
@@ -286,6 +287,16 @@ def check_rest(root):
     check("but once nothing moved for a while", holds(), rest.seen)
 
 
+def check_rung():
+    """A sound is counted for who asks, not for who still waits when another asks."""
+    w, boss = "w", "boss"
+    check("a sound made for another agent that asks is not for the one that waits",
+          rung_for(w, [[w, boss]]) == [])
+    check("the next one, with nobody new, is", rung_for(w, [[w, boss], [w, boss]]) == [[w, boss]])
+    check("so is the first, alone or beside one that waits already",
+          rung_for(w, [[w]]) == [[w]] and rung_for(w, [[boss], [boss, w]]) == [[boss, w]])
+
+
 def check_signals():
     """A signal goes to a program proven to be the run's, or nowhere."""
     said = []
@@ -529,6 +540,7 @@ def main():
 
     check_restore(root)
     check_rest(root)
+    check_rung()
     check_signals()
     check_fence(os.path.realpath(root))
 

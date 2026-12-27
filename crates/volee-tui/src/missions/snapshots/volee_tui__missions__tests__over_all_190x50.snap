@@ -3,7 +3,7 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
   VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ✓ nothing waits for you     leads 1  ·  missions 4  ·  launched 1
+ ○ 2 next     leads 1  ·  missions 4  ·  launched 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
 │ ▾ LEADS ──────────────────── │ ┃      NAME                        ROLE       STATE        SINCE   REPOSITORY      BRANCH              MODEL      CTX   CHANGES        WHERE                ┃

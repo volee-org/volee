@@ -122,7 +122,13 @@ fn needs(
             found.push((action.id, need));
         }
     }
-    for action in mission.actions.iter().filter(|a| a.state == Step::Doing) {
+    // One left without a word, whose agent got another since: that is settled.
+    let left = |a: &Action| {
+        let later = |b: &Action| b.agent == a.agent && b.started_at > a.started_at;
+        a.silent_at.is_some() && mission.actions.iter().any(later)
+    };
+    let doing = |a: &&Action| a.state == Step::Doing && !left(a);
+    for action in mission.actions.iter().filter(doing) {
         if let Some(need) = of_one_done(snapshot, stops, action, launches, now) {
             found.push((action.id, need));
         }
@@ -184,15 +190,17 @@ fn of_one_done(
     if matches!(agent.state, Some(AgentState::Working)) {
         return action.silent_at.map(|_| Need::Silent(None));
     }
-    let lost = agent.state == Some(AgentState::Lost);
-    if !lost && !next::rests(snapshot, agent) {
+    // Reminding one that failed is no use: it says nothing more by itself.
+    let failed = agent.state == Some(AgentState::Failed);
+    let over = failed || agent.state == Some(AgentState::Lost);
+    if !over && !next::rests(snapshot, agent) {
         return None;
     }
     let facts = stops.get(&agent.session_id);
     let ended = facts.and_then(|facts| facts.at).filter(|at| *at > since);
     let cut = facts.is_some_and(|facts| facts.cut(now).is_some());
     match ended {
-        Some(ended) if !cut && agent.alive => {
+        Some(ended) if !cut && !failed && agent.alive => {
             if !settled(agent, facts, now) {
                 return None;
             }
@@ -204,7 +212,7 @@ fn of_one_done(
             }
         }
         // It rests, and no turn ended: that turn was cut, with its process, by
-        // the person, or by the machine that stopped.
+        // the person, or by the machine that stopped. Or it failed.
         _ => {
             let rests = agent.since.unwrap_or(since).max(since);
             silent(rests).filter(|_| now - rests >= CUT_MS)
@@ -547,6 +555,40 @@ mod tests {
             &HashMap::new(),
             NOW,
         )
+    }
+
+    /// One that failed says nothing more: it is not reminded, and what it did has
+    /// no result yet. An action left that way is settled once its agent got another.
+    #[test]
+    fn an_agent_that_failed_or_went_on_is_asked_nothing_more() {
+        use AgentState::{Failed, Working};
+        let old = NOW - 100_000;
+        let silent = [(1, Need::Silent(Some(NOW - 500_000)))];
+        assert_eq!(need(doing(None, None), Failed, old, 0), silent);
+        assert_eq!(need(doing(None, Some(old)), Failed, old, 0), []);
+        let again = [(1, Need::Silent(None))];
+        assert_eq!(need(doing(None, Some(old)), Working, old, 0), again);
+
+        let later = Action {
+            id: 2,
+            started_at: Some(NOW - 1000),
+            ..doing(None, None)
+        };
+        for state in [Working, AgentState::Idle] {
+            let snapshot = Snapshot {
+                agents: vec![UiAgent {
+                    session_id: "api".to_owned(),
+                    alive: true,
+                    state: Some(state),
+                    ..UiAgent::default()
+                }],
+                ..Snapshot::default()
+            };
+            let of = mission(vec![doing(None, Some(old)), later.clone()], true);
+            let none = HashMap::new();
+            let found = needs(&snapshot, &none, &of, &[launch()], &HashMap::new(), NOW);
+            assert_eq!(found, []);
+        }
     }
 
     #[test]

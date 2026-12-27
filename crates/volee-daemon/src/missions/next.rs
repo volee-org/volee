@@ -86,7 +86,7 @@ fn other(action: &Action, launch: &LaunchRecord, agent: &UiAgent) -> Option<Stri
 }
 
 /// Whether nothing holds an agent: it rests, asks nothing, and no subagent of
-/// it works.
+/// it works. Those of one that ended ended with it.
 pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
     let asked = snapshot
         .decisions
@@ -96,15 +96,13 @@ pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
         agent.state,
         Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
     );
-    still && !asked && !agent.runs_a_subagent() && agent.preparation.is_none()
+    still && !asked && !(agent.alive && agent.runs_a_subagent()) && agent.preparation.is_none()
 }
 
 /// Whether the agent of `launch` does an action of `mission` now, or is about
-/// to get one.
+/// to get one. One it left without a word holds it no more.
 pub(crate) fn does_one(mission: &LaunchRecord, launch: &LaunchRecord) -> bool {
-    let its = |a: &Action| {
-        (a.state == Step::Doing || a.on_its_way()) && a.agent.as_ref() == Some(&launch.id)
-    };
+    let its = |a: &Action| a.holds_its_agent() && a.agent.as_ref() == Some(&launch.id);
     mission.actions.iter().any(its)
 }
 
@@ -143,6 +141,10 @@ pub(crate) fn who<'a>(
                 }
                 Ended::WithItsMission => format!("{name} is stopped with its mission"),
             };
+            continue;
+        }
+        if agent.state == Some(AgentState::Failed) && !does_one(mission, launch) {
+            why = format!("{} failed", launch.name);
             continue;
         }
         match other(action, launch, agent) {
@@ -526,6 +528,54 @@ mod tests {
             who(&snapshot, &m, &two, &crew, false),
             Who::New(_)
         ));
+    }
+
+    /// Its action keeps no result, and the next one does not wait for ever.
+    #[test]
+    fn an_action_left_without_a_word_holds_nobody() {
+        let left = |silent_at| Action {
+            id: 1,
+            state: Step::Doing,
+            agent: Some("l-api".to_owned()),
+            silent_at,
+            ..Action::default()
+        };
+        let crew = [launch("api", false)];
+        let two = named(None, None);
+        let of = |agent: UiAgent, silent_at| {
+            let snapshot = Snapshot {
+                agents: vec![agent],
+                ..Snapshot::default()
+            };
+            who(
+                &snapshot,
+                &mission(vec![left(silent_at)]),
+                &two,
+                &crew,
+                false,
+            )
+        };
+        let ended = UiAgent {
+            alive: false,
+            drones: vec![
+                serde_json::from_value(serde_json::json!({
+                    "id": "d", "kind": "Explore", "task": null, "source": "subagent",
+                    "started_at": 1, "ended_at": null
+                }))
+                .unwrap(),
+            ],
+            ..agent("api", AgentState::Stopped, "Opus 5.6")
+        };
+        for state in [agent("api", AgentState::Idle, "Opus 5.6"), ended] {
+            assert_eq!(of(state.clone(), None), Who::Busy(&crew[0]));
+            assert_eq!(of(state, Some(5)), Who::Free(&crew[0]));
+        }
+        // One that failed takes nothing: a new agent does it.
+        let failed = agent("api", AgentState::Failed, "Opus 5.6");
+        assert_eq!(of(failed.clone(), None), Who::Busy(&crew[0]));
+        assert_eq!(of(failed, Some(5)), Who::New("api failed".to_owned()));
+        let works = agent("api", AgentState::Working, "Opus 5.6");
+        assert_eq!(of(works, Some(5)), Who::Busy(&crew[0]));
     }
 
     #[test]

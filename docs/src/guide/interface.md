@@ -24,7 +24,8 @@ are on, and the bar at the bottom shows those that work right now.
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
-to read; it says that nothing waits only when both are at zero. An agent at rest
+to read. With both at zero, `○ 1 next` says that something you or an agent asked for did
+not start yet; else it says that nothing waits. An agent at rest
 whose work was merged says `merged` instead of `idle`.
 
 ### When nothing waits for you

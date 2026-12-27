@@ -452,6 +452,9 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
             &format!("✓ {to_read} to read"),
             bold(theme::GREEN),
         )
+    } else if waiting == 0 && app.to_start() > 0 {
+        let words = format!("○ {} next", app.to_start());
+        put(buffer, x, area.y, area.width, &words, bold(theme::TEXT))
     } else if waiting == 0 {
         put(
             buffer,

@@ -767,6 +767,42 @@ async fn an_agent_that_forgets_is_reminded_once() {
     assert_eq!(said.matches("said once").count(), 1, "{said}");
 }
 
+/// Its first action keeps no result, and the next one reaches it all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_next_action_does_not_wait_for_an_agent_that_says_nothing() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    world.heard("said once").await;
+    let next = world.act("cart", ask("And the tax")).await;
+    assert!(next.message.contains("cart gets it when"), "{next:?}");
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    let line = world.heard("action 2 of your mission").await;
+    assert!(line.contains("--action cart/2"), "{line}");
+    let card = world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    assert_eq!(step(&card, 1), Some(Step::Doing));
+    assert!(of(&card, 1).silent_at.is_some(), "{card:?}");
+    // Its words name the action they are about.
+    let _by = common::run_by(agent);
+    let said = world.done("The tax is right", &[], None).await;
+    assert!(!said.ok && said.message.contains("cart/2"), "{said:?}");
+    let late = world.done("The cart is right", &[], Some(("cart", 1)));
+    assert!(late.await.ok);
+    let last = world.done("The tax is right", &[], Some(("cart", 2)));
+    assert!(last.await.ok);
+    let card = world
+        .mission("cart", |m| step(m, 2) == Some(Step::Done))
+        .await;
+    assert_eq!(of(&card, 1).result.as_deref(), Some("The cart is right"));
+    let said = world.said.lock().unwrap().join("\n");
+    assert_eq!(said.matches("said once").count(), 1, "{said}");
+}
+
 /// Everything that is written of a version, without what is never counted.
 fn work(card: &MissionCard) -> Vec<(u32, Step)> {
     let work = card.actions.iter().filter(|a| !a.release);
@@ -2755,8 +2791,8 @@ async fn finished_work(world: &World, wanted: bool) -> bool {
     is
 }
 
-/// The branch of a mission is work to read once nothing asked waits, and only
-/// its release merges a version (ADR 0050, 0061).
+/// The branch of a mission is work to read once nothing asked waits, whether its
+/// agent said that it is done or not (ADR 0050, 0061).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     let world = start().await;
@@ -2785,18 +2821,44 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     git(&folder, &["commit", "-qm", "total"]);
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(!finished_work(&world, false).await, "it is not said done");
-    let refused = merge().await;
-    assert!(!refused.ok, "{refused:?}");
-    assert!(refused.message.contains("is not said done"), "{refused:?}");
+    // Its silence hides nothing: not at rest, nor once it was reminded in vain,
+    // nor once its process ended.
+    let is_there = async |when: &str| {
+        assert!(finished_work(&world, true).await, "{when}");
+        let free = merge().await;
+        assert!(free.ok, "{when}: {free:?}");
+    };
+    is_there("at rest").await;
+    world.heard("said once").await;
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    let silent = |m: &MissionCard| m.actions[0].silent_at.is_some();
+    let mut card = world.mission("a", |_| true).await;
+    for _ in 0..200 {
+        if silent(&card) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        card = world.mission("a", |_| true).await;
+    }
+    assert!(silent(&card), "{card:?}");
+    is_there("reminded").await;
+    world.list("a", &folder, AgentState::Stopped, pid);
+    world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
+    is_there("ended").await;
+    world.list("a", &folder, AgentState::Idle, pid);
+    world.snapshot(|s| s.agents.iter().any(|a| a.alive)).await;
+    // What it says late still counts.
     {
         let _by = common::run_by(pid);
         assert!(world.done("the total is right", &[], None).await.ok);
     }
-    assert!(finished_work(&world, true).await);
-    let free = merge().await;
-    assert!(free.ok, "{free:?}");
+    let card = world.mission("a", |m| step(m, 1) == Some(Step::Done)).await;
+    assert_eq!(
+        card.actions[0].result.as_deref(),
+        Some("the total is right")
+    );
+    is_there("said done").await;
 
     let asked = Change::Ask {
         words: "Then the tax".to_owned(),
@@ -2825,6 +2887,11 @@ async fn only_its_release_merges_a_version() {
     git(&folder, &["commit", "-qm", "total"]);
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
+    assert!(finished_work(&world, true).await, "it is there to read");
+    // An agent that says nothing frees no release.
+    let early = world.act("shop-1.2.1", begin(2)).await;
+    assert!(!early.ok, "{early:?}");
+    assert!(early.message.contains("the release waits for"), "{early:?}");
     {
         let _by = common::run_by(pid);
         assert!(world.done("the total is right", &[], None).await.ok);

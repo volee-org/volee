@@ -745,6 +745,15 @@ impl App {
         (waiting.count(), to_read.count())
     }
 
+    /// How many actions somebody asked for did not start, in the open missions:
+    /// the work of these missions is not to read before they did.
+    pub(crate) fn to_start(&self) -> usize {
+        let open = self.snapshot.missions.iter();
+        let open = open.filter(|card| card.closed_on.is_none());
+        open.map(|card| volee_proto::work::waiting(&card.actions).len())
+            .sum()
+    }
+
     /// Whether the agent or one under it needs the person, for the rail.
     pub(crate) fn calls(&self, agent: &UiAgent) -> bool {
         self.status(agent).waits_for_you()
