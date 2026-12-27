@@ -180,7 +180,11 @@ impl App {
                     let id = self.selected_agent()?.session_id.clone();
                     return self.write_to(id);
                 }
-                Err(why) => self.say(why),
+                Err(why) => {
+                    self.say(why);
+                    // What follows was for the agent.
+                    self.hold_the_rest();
+                }
             },
             KeyCode::Char('n') if self.asks_waiting().is_empty() => {
                 self.say("nothing waits for you".to_owned());

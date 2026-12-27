@@ -2014,7 +2014,11 @@ impl App {
                     let id = self.selected_agent()?.session_id.clone();
                     return self.write_to(id);
                 }
-                Err(why) => self.say(why),
+                Err(why) => {
+                    self.say(why);
+                    // What follows was for the agent.
+                    self.hold_the_rest();
+                }
             },
             KeyCode::Char('p') => return self.go_there(),
             _ => {}

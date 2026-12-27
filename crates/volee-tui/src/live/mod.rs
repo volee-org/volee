@@ -581,11 +581,16 @@ impl App {
     /// `i` on an agent: its conversation opens in INSERT, and all that follows
     /// goes to it. In the middle of a word it is a letter of something else.
     pub(crate) fn write_to(&mut self, session: String) -> Option<Effect> {
-        if self.on_its_own() {
-            return self.view_agent(session, ViewMode::Insert);
+        if !self.on_its_own() {
+            self.drop_the_word(KeyEvent::from(KeyCode::Char('i')));
+            return None;
         }
-        self.drop_the_word(KeyEvent::from(KeyCode::Char('i')));
-        None
+        let opened = self.view_agent(session, ViewMode::Insert);
+        if opened.is_none() {
+            // What follows was for the agent, not for what is there instead.
+            self.hold_the_rest();
+        }
+        opened
     }
 
     /// The agents that have a screen: in the order of the Tree, then those it
@@ -636,12 +641,12 @@ impl App {
             self.mention("No other agent has a screen to open.".to_owned());
             return None;
         };
+        let opened = self.view_agent(id.clone(), ViewMode::Normal)?;
         self.selected = Some(id.clone());
         // The list shows who was in front when the conversation closes.
         if self.agent(id).is_some_and(|agent| !self.shown(agent)) {
             self.filter.clear();
         }
-        let opened = self.view_agent(id.clone(), ViewMode::Normal);
         // `[i` is a text more often than two commands.
         if let Some(view) = &mut self.live {
             view.fresh = false;
@@ -649,7 +654,7 @@ impl App {
         if lost {
             self.mention(NOT_SENT.to_owned());
         }
-        opened
+        Some(opened)
     }
 
     /// Moves the conversation in front from the session `from` to `to`, which

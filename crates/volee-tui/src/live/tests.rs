@@ -1120,3 +1120,40 @@ fn the_filter_of_the_list_hides_nobody_from_the_conversations() {
     assert_eq!(app.selected.as_ref(), Some(&front));
     assert!(app.shown(app.agent(&front).unwrap()));
 }
+
+#[test]
+fn an_i_that_opens_nothing_makes_no_command_of_what_follows() {
+    // The daemon does not answer: no conversation can open.
+    let mut app = app();
+    app.connection = crate::app::Connection::Offline(NOW);
+    assert_eq!(
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE),
+        None
+    );
+    assert!(app.live.is_none());
+    for c in "quit it, no d y m".chars() {
+        app.now += 100;
+        assert_eq!(
+            press(&mut app, KeyCode::Char(c), KeyModifiers::NONE),
+            None,
+            "{c}"
+        );
+        assert!(app.live.is_none(), "{c}");
+    }
+    assert_eq!(app.act.mode, crate::act::Mode::None);
+}
+
+#[test]
+fn no_conversation_is_left_for_one_that_cannot_open() {
+    let mut app = reading(80, 24);
+    app.connection = crate::app::Connection::Offline(NOW);
+    pause(&mut app);
+    assert_eq!(
+        press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE),
+        None
+    );
+    let view = app.live.as_ref().unwrap();
+    assert_eq!(view.session, "api-orders", "the same one, still there");
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+    assert!(app.overlay.is_some(), "why is said");
+}
