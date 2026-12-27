@@ -124,9 +124,10 @@ def run(j):
     mission = j.prefix + "-clear"
 
     # ---- the agents ------------------------------------------------------------------------------
-    lead = j.agent("lead", "Reply with the single word ready.")
+    # A report may make any of them look at volee: nobody is there to allow it.
+    lead = j.agent("lead", "Reply with the single word ready.", mode="auto")
     boss = j.agent("boss", "Reply with the single word ready.", mode="auto")
-    worker = j.agent("worker", "Reply with the single word ready.")
+    worker = j.agent("worker", "Reply with the single word ready.", mode="auto")
     for agent in (lead, boss, worker):
         j.require(agent.name + " rests", j.wait(agent.resting, 90, 1))
 
