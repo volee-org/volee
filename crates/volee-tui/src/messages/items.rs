@@ -268,7 +268,8 @@ impl App {
                 item.ask = honest(&wait.why);
                 let does = "You read what it did, and you answer there.";
                 item.choices = open("Open its conversation", does);
-                if !declared {
+                // One that may go on elsewhere says itself that nothing proves it.
+                if !declared && agent.doubt.is_none() {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
                 }

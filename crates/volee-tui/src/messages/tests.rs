@@ -828,3 +828,23 @@ fn the_screens_of_the_night() {
         );
     }
 }
+
+/// ADR 0063: volee does not know where it went on, and only the person says it.
+#[test]
+fn an_agent_that_may_go_on_elsewhere_says_which_commands_settle_it() {
+    let mut snapshot = in_words(false);
+    let agent = &mut snapshot.agents[3];
+    (agent.alive, agent.background) = (false, false);
+    agent.doubt = Some(volee_proto::ui::Doubt {
+        session: Some("9e2c2f32-3d14".to_owned()),
+        pid: None,
+    });
+    let why = volee_proto::mission::doubt_of(agent).unwrap();
+    assert!(why.contains("volee link 9e2c2f32 alone"), "{why}");
+    agent.waits_for_person.as_mut().unwrap().why = why.clone();
+    let mut app = inbox(snapshot);
+    select(&mut app, "review-daemon");
+    let item = app.item(app.selected.as_deref().unwrap()).unwrap();
+    assert_eq!((item.ask, item.why), (why, String::new()));
+    assert!(screen(&mut app, SIZES[1]).contains("9e2c2f32"));
+}

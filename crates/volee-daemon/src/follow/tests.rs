@@ -1098,3 +1098,251 @@ fn one_cleared_that_nobody_spoke_to_is_in_doubt_as_any_other() {
     assert_eq!(proof::may_be_moving(&digest, false, ran), Some(false));
     assert_eq!(proof::may_be_moving(&digest, true, || None), None);
 }
+
+impl Desk {
+    /// The left arrow, into a program that was ready before: `ago` seconds after
+    /// the last answer.
+    fn taken(&self, session: &str, pid: u32, ago: i64, at: i64) {
+        let payload = json!({"source": "fork", "seconds_since_last_response": ago,
+            "volee_pane": {"PPID": pid.to_string()}});
+        self.hook(session, "SessionStart", &payload, at);
+    }
+}
+
+fn spare(eyes: Fake, pid: u32) -> Fake {
+    let line = "claude bg-spare --bg-spare /tmp/cc-daemon-501/d2139d0f/spare/668b242d.claim.sock";
+    let mut eyes = eyes;
+    eyes.commands.insert(pid, line.to_owned());
+    eyes
+}
+
+/// Seen on 2.1.358: Claude Code gives the conversation to a program it had ready,
+/// whose command names no session, and writes no transcript before the first word.
+#[test]
+fn an_agent_moved_to_a_program_that_was_ready_keeps_its_role() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.report("a");
+    desk.taken("b", 50, 15, T + 15_100);
+    let eyes = spare(Fake::default().runs(10, T - 500), 50);
+    let mut memory = Memory::default();
+    // Still listed: the person made a copy.
+    desk.look(&mut memory, &[("a", 10), ("b", 50)], &eyes, T + 16_000);
+    assert_eq!(desk.boss(), "a");
+    desk.look(&mut memory, &[("b", 50)], &eyes, T + 18_000);
+    assert_eq!(desk.boss(), "b");
+    let ways = desk.store.went_on().unwrap();
+    assert_eq!(ways[0].via, "background");
+    let reports = desk.reports();
+    assert_eq!(reports.reports[0].parent, "b", "none is lost");
+}
+
+#[test]
+fn a_program_that_was_ready_takes_no_role_without_a_proof() {
+    // What is done to the desk, the program `b` is listed in, and whether the
+    // first program still runs.
+    type Case = (&'static str, fn(&Desk), u32, bool);
+    let cases: [Case; 8] = [
+        (
+            "another answer",
+            |desk| desk.taken("b", 50, 60, T + 15_100),
+            50,
+            true,
+        ),
+        (
+            "it ended",
+            |desk| {
+                desk.taken("b", 50, 15, T + 15_100);
+                desk.end("a", "prompt_input_exit", T + 15_200);
+            },
+            50,
+            true,
+        ),
+        (
+            "its program is gone",
+            |desk| desk.taken("b", 50, 15, T + 15_100),
+            50,
+            false,
+        ),
+        (
+            "another program",
+            |desk| desk.taken("b", 51, 15, T + 15_100),
+            50,
+            true,
+        ),
+        (
+            "its own program",
+            |desk| desk.taken("b", 10, 15, T + 15_100),
+            10,
+            true,
+        ),
+        (
+            "no copy",
+            |desk| desk.start("b", "startup", 50, T + 15_100),
+            50,
+            true,
+        ),
+        (
+            "nothing is said of the answer",
+            |desk| desk.start("b", "fork", 50, T + 15_100),
+            50,
+            true,
+        ),
+        (
+            "two of them",
+            |desk| {
+                desk.start("s-w1", "startup", 20, T);
+                desk.turn("s-w1", T + 500);
+                desk.taken("b", 50, 15, T + 15_100);
+            },
+            50,
+            true,
+        ),
+    ];
+    for (why, does, pid, runs) in cases {
+        let desk = Desk::new();
+        desk.mission();
+        does(&desk);
+        let eyes = if runs {
+            Fake::default().runs(10, T - 500).runs(20, T - 500)
+        } else {
+            Fake::default()
+        };
+        let mut memory = Memory::default();
+        desk.look(&mut memory, &[("b", pid)], &spare(eyes, pid), T + 40_000);
+        assert_eq!(desk.boss(), "a", "{why}");
+    }
+}
+
+#[test]
+fn a_copy_that_says_no_whole_number_of_seconds_takes_no_role() {
+    let whole = |ago: serde_json::Value| {
+        let desk = Desk::new();
+        desk.mission();
+        let payload = json!({"source": "fork", "seconds_since_last_response": ago,
+            "volee_pane": {"PPID": "50"}});
+        desk.hook("b", "SessionStart", &payload, T + 15_100);
+        let eyes = spare(Fake::default().runs(10, T - 500), 50);
+        desk.look(&mut Memory::default(), &[("b", 50)], &eyes, T + 40_000);
+        desk.boss()
+    };
+    assert_eq!(whole(json!(15)), "b");
+    for not in [
+        json!(-15),
+        json!("15"),
+        json!(15.0),
+        json!(null),
+        json!([15]),
+    ] {
+        assert_eq!(whole(not.clone()), "a", "{not}");
+    }
+}
+
+/// The turn the person cut has no end: the one before says nothing of it.
+#[test]
+fn a_turn_that_was_cut_proves_nothing_nor_does_another_folder() {
+    let desk = Desk::new();
+    desk.mission();
+    let digest = || desk.digests.of(&desk.store, "a");
+    let copy = |cwd: &str| Listed {
+        session: "b".to_owned(),
+        pid: 50,
+        cwd: PathBuf::from(cwd),
+    };
+    assert!(proof::may_be_copied(&digest(), &copy("/repo"), T + 15_100));
+    assert!(!proof::may_be_copied(
+        &digest(),
+        &copy("/other"),
+        T + 15_100
+    ));
+    assert!(
+        !proof::may_be_copied(&digest(), &copy("/repo"), T - 1),
+        "it began before"
+    );
+    desk.hook(
+        "a",
+        "UserPromptSubmit",
+        &json!({"prompt": "go on"}),
+        T + 12_000,
+    );
+    desk.taken("b", 50, 15, T + 15_100);
+    let eyes = spare(Fake::default().runs(10, T - 500), 50);
+    desk.look(&mut Memory::default(), &[("b", 50)], &eyes, T + 40_000);
+    assert_eq!(desk.boss(), "a");
+}
+
+/// Nothing proves it: the person is told which session it may be, and says it.
+#[test]
+fn the_person_says_what_a_copy_that_proves_nothing_is() {
+    let away = |desk: &Desk| {
+        desk.mission();
+        desk.start("b", "fork", 50, T + 15_100);
+    };
+    let eyes = || spare(Fake::default().runs(10, T - 500).runs(20, T - 500), 50);
+    let cart = || Role::Coordinator {
+        mission: "cart".to_owned(),
+        objective: None,
+        lead: Some("s-lead".to_owned()),
+    };
+    for (role, boss) in [(cart(), "b"), (Role::Alone, "a")] {
+        let desk = Desk::new();
+        away(&desk);
+        let mut memory = Memory::default();
+        desk.look(&mut memory, &[("b", 50)], &eyes(), T + 40_000);
+        let doubt = memory.doubt("a").unwrap();
+        assert_eq!(doubt.session.as_deref(), Some("b"));
+        desk.link("b", role, T + 50_000);
+        desk.look(&mut memory, &[("b", 50)], &eyes(), T + 60_000);
+        assert_eq!(desk.boss(), boss);
+        assert!(memory.doubt("a").is_none());
+    }
+    // Said before it went away, that is of something else.
+    let desk = Desk::new();
+    away(&desk);
+    desk.link("b", Role::Alone, T - 5000);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("b", 50)], &eyes(), T + 40_000);
+    assert!(memory.doubt("a").is_some());
+    // Of two copies, neither is named; and of two leads that went away, the word
+    // of the person does not say which one it is.
+    desk.start("c", "fork", 51, T + 15_200);
+    desk.look(&mut memory, &[("b", 50), ("c", 51)], &eyes(), T + 41_000);
+    assert!(memory.doubt("a").is_some());
+    let desk = Desk::new();
+    desk.launch("lead", Place::Lead, "a", None);
+    desk.launch("lead2", Place::Lead, "a2", None);
+    for (session, pid) in [("a", 10), ("a2", 20)] {
+        desk.start(session, "startup", pid, T);
+        desk.turn(session, T + 10);
+    }
+    desk.start("b", "fork", 50, T + 15_100);
+    desk.link("b", Role::Lead, T + 50_000);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("b", 50)], &eyes(), T + 60_000);
+    assert_eq!(desk.launched("lead").session_id.as_deref(), Some("a"));
+    assert_eq!(desk.launched("lead2").session_id.as_deref(), Some("a2"));
+    assert!(memory.doubt("a").is_some() && memory.doubt("a2").is_some());
+}
+
+/// `ps` may give nothing once: that is no answer to keep.
+#[test]
+fn a_command_that_was_not_read_is_read_again() {
+    let desk = Desk::new();
+    desk.mission();
+    let (old, new) = (
+        "3e3ac6d9-62c4-49c5-ae0c-9c9c2aab1e57",
+        "0664e71a-6ca4-4de8-b56b-12e1f1998cc0",
+    );
+    crate::launches::rewrite(&desk.store, "boss", |r| r.session_id = Some(old.to_owned())).unwrap();
+    desk.start(old, "startup", 10, T);
+    desk.turn(old, T + 10);
+    desk.start(new, "fork", 50, T + 15_000);
+    let mut eyes = Fake::default().runs(10, T - 500);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[(new, 50)], &eyes, T + 16_000);
+    assert_eq!(desk.boss(), old);
+    let line = format!("claude --session-id {new} --fork-session --resume /p/{old}.jsonl");
+    eyes.commands.insert(50, line);
+    desk.look(&mut memory, &[(new, 50)], &eyes, T + 18_000);
+    assert_eq!(desk.boss(), new);
+}
