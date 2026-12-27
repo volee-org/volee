@@ -760,6 +760,14 @@ pub(crate) async fn fix(
             let why = "Fix request NOT delivered: it is being started or released right now";
             return acted(false, why.to_owned());
         }
+        // Started again, there would be two of it (ADR 0063).
+        let seen = snapshot.as_ref().and_then(|now| {
+            let mut agents = now.agents.iter();
+            agents.find(|a| a.session_id == agent.session_id)
+        });
+        if let Some(why) = seen.and_then(volee_proto::mission::doubt_of) {
+            return acted(false, format!("Fix request NOT delivered: {why}"));
+        }
         let mut taken = crate::places::Taken::default();
         if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {
             let subject = crate::actions::subject_of(&agent);

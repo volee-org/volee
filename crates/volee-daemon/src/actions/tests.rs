@@ -63,6 +63,7 @@ fn agent(cwd: &Path) -> AgentCard {
         git: None,
         git_error: None,
         hooks: HookFacts::default(),
+        waits_for_person: None,
         finished_work: false,
     }
 }
@@ -103,4 +104,76 @@ async fn what_waits_for_a_session_that_goes_on_meanwhile_is_not_handed_to_it() {
         }
     });
     assert!(!asked.load(Ordering::Relaxed), "the message still waits");
+}
+
+/// Notes who was started again.
+#[derive(Default)]
+struct Noted(Mutex<Vec<String>>);
+
+impl fix::Resumer for Noted {
+    fn resume(&self, session: &str, _: &Path, _: &str) -> Result<(), fix::ResumeFailure> {
+        self.0.lock().unwrap().push(session.to_owned());
+        Ok(())
+    }
+
+    fn stop(&self, session: &str) -> Result<(), String> {
+        panic!("{session} was stopped");
+    }
+}
+
+/// The left arrow: Claude Code does not list it any more, its hooks say
+/// nothing, and its program is still there. Nothing proves yet where it went.
+#[tokio::test]
+async fn one_that_left_the_list_while_its_program_runs_is_not_started_again() {
+    let handle = tokio::runtime::Handle::current();
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("db");
+    let resumer = Arc::new(Noted::default());
+    let actions = opened(
+        dir.path(),
+        &database,
+        Arc::clone(&resumer) as Arc<dyn fix::Resumer>,
+    );
+    let hook = |event: &str, payload: serde_json::Value| {
+        actions.event(&volee_store::NewHookEvent {
+            received_at: crate::acts::now_ms(),
+            event: event.to_owned(),
+            session_id: Some("a".to_owned()),
+            cwd: Some(dir.path().display().to_string()),
+            payload: payload.to_string(),
+        });
+    };
+    let mut program = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let pane = serde_json::json!({"PPID": program.id().to_string()});
+    hook(
+        "SessionStart",
+        serde_json::json!({"source": "startup", "volee_pane": pane}),
+    );
+    hook("UserPromptSubmit", serde_json::json!({"prompt": "go"}));
+    let mut agent = agent(dir.path());
+    (agent.alive, agent.pid, agent.state) = (false, None, AgentState::Stopped);
+    let subject = subject_of(&agent);
+    let claimed = std::sync::atomic::AtomicBool::new(false);
+    let letter = || {
+        actions.hand(&subject, ("words", true), || {
+            claimed.store(true, Ordering::Relaxed);
+            true
+        })
+    };
+    assert_eq!(letter(), None);
+    assert!(!claimed.load(Ordering::Relaxed), "the message still waits");
+    let why = "it may go on in another session";
+    let report = actions.deliver_report(&handle, &subject, false, |_| "a report".to_owned());
+    assert!(report.unwrap_err().contains(why));
+    let fix = actions.ask_fix(&handle, &agent, "Rename it.");
+    assert!(!fix.ok && fix.message.contains(why), "{fix:?}");
+    assert_eq!(*resumer.0.lock().unwrap(), Vec::<String>::new());
+    // Its program ended: it is a stopped session, as any other.
+    program.kill().unwrap();
+    program.wait().unwrap();
+    assert_eq!(letter(), Some(fix::Handed::Resumed));
+    assert_eq!(*resumer.0.lock().unwrap(), ["a"]);
 }

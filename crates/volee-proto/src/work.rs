@@ -130,6 +130,13 @@ impl Action {
         let later = [&mut self.started_by, &mut self.done_by];
         std::iter::once(&mut self.by).chain(later.into_iter().flatten())
     }
+
+    /// Whether its agent is on it, or about to be: not once that agent rested
+    /// without a word on what came of it.
+    #[must_use]
+    pub fn holds_its_agent(&self) -> bool {
+        self.on_its_way() || self.state == Step::Doing && self.silent_at.is_none()
+    }
 }
 
 impl Asker {
@@ -236,6 +243,15 @@ pub fn undone(actions: &[Action], released: bool) -> Vec<&Action> {
     };
     let of = |a: &&Action| wanted(a) && !(a.release && released);
     actions.iter().filter(of).collect()
+}
+
+/// Those of [`undone`] that did not start. One in progress whose agent rests is
+/// not there: the silence of an agent hides no work it committed.
+#[must_use]
+pub fn waiting(actions: &[Action]) -> Vec<&Action> {
+    let mut left = undone(actions, false);
+    left.retain(|action| action.state == Step::Next);
+    left
 }
 
 /// Why closing `mission` waits for the word of the person about `undone`, as it

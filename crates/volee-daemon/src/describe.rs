@@ -1177,6 +1177,7 @@ mod tests {
                 events,
                 ..HookFacts::default()
             },
+            waits_for_person: None,
             finished_work: false,
         }
     }

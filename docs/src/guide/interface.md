@@ -29,7 +29,8 @@ Messages (`3`) takes the whole screen: neither the rail nor the panel is there.
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
-to read; it says that nothing waits only when both are at zero. An agent at rest
+to read. With both at zero, `○ 1 next` says that something you or an agent asked for did
+not start yet; else it says that nothing waits. An agent at rest
 whose work was merged says `merged` instead of `idle`.
 
 ### When nothing waits for you
@@ -155,6 +156,9 @@ on a guess. A wait ends when you speak to the agent, from volee or in its termin
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
+
+Until you answer, or set a guess aside, the next action of its mission stays in the list, and
+the agent is neither reminded nor released.
 
 An answer you give to a question whose hold ended goes as a message. When that message does not
 arrive, the question comes back, with the reason; `i` opens your answer again, to

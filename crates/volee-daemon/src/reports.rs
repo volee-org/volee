@@ -40,6 +40,7 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{
     DecisionCard, DecisionKind, Ended as LeftEnded, MissionCard, Place, Snapshot, UiAgent,
 };
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
@@ -352,6 +353,9 @@ pub(crate) struct StopFacts {
     pub(crate) quit: bool,
     /// The person went on in another session from its terminal (ADR 0063).
     pub(crate) moved: bool,
+    /// It has the work of a session before it (ADR 0063). Only what looks at the
+    /// actions of a mission says it.
+    pub(crate) took_over: bool,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -535,11 +539,33 @@ fn is_reminded_first(
         a.state == ActionStep::Doing
             && a.agent.is_some()
             && a.agent == child.launch
+            // Noted: nothing more is asked of it.
+            && a.silent_at.is_none()
             && a.reminded_at.is_none_or(|at| at >= ended)
             && a.started_at.is_some_and(|at| at < ended)
     };
     now - ended < settles + DEAD_MS
         && mission_of(snapshot, child).is_some_and(|m| m.actions.iter().any(waits))
+}
+
+/// What `child` still waits for from the person, for the agent above it: its turn
+/// ended, and it is not free for all that.
+fn waits_on(snapshot: &Snapshot, child: &UiAgent) -> &'static str {
+    match unanswered(snapshot, child) {
+        Some(Unanswered::Asked(_)) => {
+            " It asked the person something that nobody answered yet, and only they answer it, in \
+             their For you: give it nothing else until then."
+        }
+        Some(Unanswered::InWords(wait)) if wait.declared => {
+            " It says that it waits for the person, who sees it in For you: give it \
+             nothing else until then."
+        }
+        Some(Unanswered::InWords(_)) => {
+            " It seems to wait for the person, who sees it in For you: give it nothing else \
+             until they answer or set that aside."
+        }
+        None => "",
+    }
 }
 
 /// What the actions of the mission say of the turn `child` ended.
@@ -563,7 +589,8 @@ fn actions_of(
                 let by = by.map_or_else(|| "whoever did it".to_owned(), whose);
                 let _ = write!(text, " Its result, said by {by}: \"{}\".", quote(result));
             }
-        } else if action.state == ActionStep::Doing {
+        } else if action.state == ActionStep::Doing && action.silent_at.is_none_or(|at| at >= turn)
+        {
             let _ = write!(text, " It did not say what came of {}.", cited(action));
         }
     }
@@ -820,6 +847,7 @@ pub(crate) fn events(
                 }
                 None => text.push('.'),
             }
+            text.push_str(waits_on(snapshot, child));
             found.push(Event {
                 at: last,
                 ..event(
@@ -891,6 +919,7 @@ pub(crate) fn events(
             if let Some(words) = &last_words {
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
+            text.push_str(waits_on(snapshot, child));
             text.push_str(&actions_of(snapshot, child, facts, program));
             found.push(event(
                 format!("e:{}:{}", child.session_id, turn_of(child)),
@@ -929,6 +958,7 @@ pub(crate) fn events(
                     if let Some(words) = &last_words {
                         let _ = write!(text, " Its last words: \"{words}\"");
                     }
+                    text.push_str(waits_on(snapshot, child));
                     found.push(event(
                         format!("e:{}:{}", child.session_id, turn_of(child)),
                         What::MissionRests,
@@ -938,7 +968,16 @@ pub(crate) fn events(
                 }
                 continue;
             }
-            let all_rest = workers.iter().all(|w| !busy(w.state.as_ref()));
+            // One that volee reminds now works again in a moment.
+            let reminded = |w: &UiAgent| {
+                let facts = stops.get(&w.session_id);
+                // Its hook says that its turn began, before the listing says it works.
+                let began = facts.is_some_and(|f| f.open.is_some() && f.cut(now).is_none());
+                (w.alive && began) || settled(w) && is_reminded_first(snapshot, w, facts, now)
+            };
+            let all_rest = workers
+                .iter()
+                .all(|w| !busy(w.state.as_ref()) && !reminded(w));
             let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
             if all_rest && mine > latest {
                 let said: Vec<String> = workers
@@ -955,6 +994,7 @@ pub(crate) fn events(
                 if let Some(words) = &last_words {
                     let _ = write!(text, " Its last words: \"{words}\"");
                 }
+                text.push_str(waits_on(snapshot, child));
                 found.push(Event {
                     rested: Some((latest, mine)),
                     ..event(
@@ -2326,6 +2366,22 @@ fn round(
     }
 }
 
+/// What a parent whose session does not run is. `seen` is the snapshot's word on
+/// it, `left` why it is left ended, `moved` that the person moved to something
+/// else in its program, and `up` that a lead hears in its place.
+fn once_stopped(seen: Option<&UiAgent>, left: Option<&LeftEnded>, moved: bool, up: bool) -> Parent {
+    // In doubt, whatever its hooks said: started again, there would be two of it.
+    let doubt = seen.is_some_and(|a| a.doubt.is_some());
+    let held = left.is_none() && seen.is_some_and(|a| a.ended.is_some());
+    if doubt || held || left.is_some() && moved {
+        Parent::Ended { up: false }
+    } else if left.is_some_and(|left| *left != LeftEnded::WithItsMission) {
+        Parent::Ended { up }
+    } else {
+        Parent::Stopped
+    }
+}
+
 /// Who `parent` is now, what it is, and whether it works: Claude Code's
 /// listing first, else the snapshot, which keeps a session volee launched
 /// after Claude Code stopped listing it. `said` is what its hooks said.
@@ -2340,17 +2396,9 @@ fn subject_of(
         let left = file.left_ended(parent, None, |_| said.clone(), now_ms());
         // The person went on elsewhere, and nothing proves where (ADR 0063): what
         // waits for it stays in sight, and starts nothing.
-        let mut agents = snapshot.agents.iter();
-        let held = left.is_none() && agents.any(|a| a.session_id == parent && a.ended.is_some());
-        if held || left.is_some() && said.moved {
-            Parent::Ended { up: false }
-        } else if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
-            Parent::Ended {
-                up: lead_of(snapshot, parent).is_some(),
-            }
-        } else {
-            Parent::Stopped
-        }
+        let seen = snapshot.agents.iter().find(|a| a.session_id == parent);
+        let up = lead_of(snapshot, parent).is_some();
+        once_stopped(seen, left.as_ref(), said.moved, up)
     };
     let view = agents.peek();
     if let Some(card) = view
@@ -2363,6 +2411,14 @@ fn subject_of(
             Parent::Gone
         } else if card.alive && card.pid.is_some() {
             Parent::Rests
+        } else if !card.alive
+            && snapshot
+                .agents
+                .iter()
+                .any(|a| a.session_id == parent && a.alive)
+        {
+            // It ended a moment ago, and what that means is not read yet.
+            Parent::Busy
         } else {
             stopped()
         };

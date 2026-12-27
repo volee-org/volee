@@ -17,7 +17,7 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, undone};
+use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
 
 use crate::ui::LaunchStore;
 
@@ -45,6 +45,34 @@ pub(crate) fn record_of<'a>(
         .iter()
         .rev()
         .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
+}
+
+/// What the agent of `session` does now in its mission, for a conversation that
+/// remembers nothing of it: the last action it got, with no result yet.
+pub(crate) fn in_progress(
+    launches: &[LaunchRecord],
+    session: &str,
+    program: &str,
+) -> Option<String> {
+    let its = |id: &String| {
+        let mut all = launches.iter();
+        all.any(|l| l.id == *id && l.session_id.as_deref() == Some(session) && l.done_at.is_none())
+    };
+    let all = launches
+        .iter()
+        .flat_map(|mission| mission.actions.iter().map(move |action| (mission, action)));
+    let doing = all.filter(|(_, action)| {
+        action.state == Step::Doing && action.agent.as_ref().is_some_and(its)
+    });
+    let (mission, action) = doing.max_by_key(|(_, action)| action.started_at)?;
+    let name = mission.mission.as_deref().unwrap_or(&mission.name);
+    Some(format!(
+        "You were on {} of the mission \"{name}\", which has no result yet: go on with it, \
+         unless the person asks for something else. When it is done, say so: {program} done \
+         \"<what came of it>\" --action {name}/{}.",
+        cited(action),
+        action.id
+    ))
 }
 
 /// Whether an open mission is called `name`: launched, or made by links alone.
@@ -75,14 +103,9 @@ pub(crate) fn closed_list(mission: &LaunchRecord) -> Option<&'static str> {
 /// Why nobody merges the branch of `mission` now.
 pub(crate) fn not_merged(mission: &LaunchRecord) -> Option<String> {
     let name = mission.mission.as_deref().unwrap_or_default();
-    if let Some(action) = undone(&mission.actions, false).first() {
-        let where_it_is = if action.state == Step::Doing {
-            "is not said done"
-        } else {
-            "is not done"
-        };
+    if let Some(action) = waiting(&mission.actions).first() {
         return Some(format!(
-            "{} of the mission {name} {where_it_is}. Once it is: volee done \"<what came of it>\" \
+            "{} of the mission {name} did not start. Once it is done: volee done \"<what came of it>\" \
              --action {name}/{}, or drop it",
             cited(action),
             action.id

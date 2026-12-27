@@ -94,6 +94,32 @@ fn card(id: &str, session: &str, kind: DecisionKind) -> DecisionCard {
     }
 }
 
+/// Its coordinator does not take it for free.
+#[test]
+fn a_report_says_that_the_worker_waits_for_the_person() {
+    let of = |waits: Option<bool>, late: bool| {
+        let mut worker = rested("api", "coord", 10_000);
+        worker.waits_for_person = waits.map(|declared| volee_proto::ui::WaitsForPerson {
+            since: NOW - 10_000,
+            why: "I wait for your go.".to_owned(),
+            declared,
+        });
+        let mut tree = mission_tree(worker);
+        if late {
+            let card = card("q", "api", DecisionKind::Question);
+            let late = serde_json::json!({"card": card, "at": NOW - 10_000});
+            tree.lapsed.push(serde_json::from_value(late).unwrap());
+        }
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        assert_eq!(found.len(), 1, "{found:?}");
+        found[0].text.clone()
+    };
+    assert!(!of(None, false).contains("the person"));
+    assert!(of(None, true).contains("nobody answered yet"));
+    assert!(of(Some(true), false).contains("It says that it waits for the person"));
+    assert!(of(Some(false), false).contains("It seems to wait for the person"));
+}
+
 #[test]
 fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
     let tree = mission_tree(rested("api", "coord", 10_000));
@@ -1217,6 +1243,27 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
     assert!(!file.ended_by_person("coord", None));
 }
 
+/// ADR 0063: two coordinators would run.
+#[test]
+fn no_report_starts_again_one_that_may_go_on_elsewhere() {
+    let mut boss = agent("coord", Place::Mission, Some("lead"), AgentState::Stopped);
+    boss.alive = false;
+    let is = |boss: &UiAgent, left: Option<LeftEnded>, moved: bool| {
+        once_stopped(Some(boss), left.as_ref(), moved, true)
+    };
+    assert_eq!(is(&boss, None, false), Parent::Stopped);
+    let by_person = || Some(LeftEnded::ByThePerson);
+    assert_eq!(is(&boss, by_person(), false), Parent::Ended { up: true });
+    assert_eq!(is(&boss, by_person(), true), Parent::Ended { up: false });
+    boss.doubt = Some(volee_proto::ui::Doubt {
+        session: None,
+        pid: Some(10),
+    });
+    for left in [None, by_person(), Some(LeftEnded::WithItsMission)] {
+        assert_eq!(is(&boss, left, false), Parent::Ended { up: false });
+    }
+}
+
 #[test]
 fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
     let dir = tempfile::tempdir().unwrap();
@@ -1309,6 +1356,68 @@ fn a_turn_that_ended_without_a_result_is_reported_after_the_reminder() {
     );
     // It never arrived: what the agent did is reported all the same.
     assert!(said(Some(NOW - 80_000), NOW - 90_000).is_some());
+}
+
+/// A worker without a result is about to be reminded, and to work again: its
+/// mission does not rest yet, even when its coordinator rested last.
+#[test]
+fn a_mission_rests_after_the_reminder_of_its_workers() {
+    let tree = |worker: AgentState, alive: bool, action: Action| {
+        let mut tree = coordinator_tree(10_000, 10_500);
+        tree.agents[2].launch = Some("l".to_owned());
+        (tree.agents[2].state, tree.agents[2].alive) = (Some(worker), alive);
+        tree.missions.push(MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![Action {
+                id: 1,
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                ..action
+            }],
+            ..MissionCard::default()
+        });
+        tree
+    };
+    let doing = |reminded_at, silent_at| Action {
+        state: ActionStep::Doing,
+        reminded_at,
+        silent_at,
+        ..Action::default()
+    };
+    let rests = |tree: &Snapshot, after: i64, tasks: usize| {
+        let stop = |at, background_tasks| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            background_tasks,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, 0)),
+            ("api".to_owned(), stop(NOW - 10_500, tasks)),
+        ]);
+        let found = events(tree, &stops, &HashSet::new(), "volee", NOW + after);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    let idle = |action| tree(AgentState::Idle, true, action);
+    // The reminder is about to go, then it is on its way.
+    assert!(!rests(&idle(doing(None, None)), 0, 0));
+    assert!(!rests(&idle(doing(Some(NOW - 1000), None)), 0, 0));
+    // It never arrived: a minute, and no more.
+    assert!(rests(&idle(doing(Some(NOW - 1000), None)), 60_000, 0));
+    // None is to come: the turn after it ended, the action is done or without a
+    // result, the worker failed or ended, or left something running.
+    assert!(rests(&idle(doing(Some(NOW - 20_000), None)), 0, 0));
+    assert!(rests(&idle(doing(None, Some(NOW - 1000))), 0, 0));
+    let done = Action {
+        state: ActionStep::Done,
+        ..Action::default()
+    };
+    assert!(rests(&idle(done), 0, 0));
+    let failed = tree(AgentState::Failed, true, doing(None, None));
+    assert!(rests(&failed, 0, 0));
+    let ended = tree(AgentState::Stopped, false, doing(None, None));
+    assert!(rests(&ended, 0, 0));
+    assert!(rests(&idle(doing(None, None)), 0, 1));
 }
 
 /// The window or the command that closes is killed half-way: nobody says that it
@@ -1496,4 +1605,41 @@ fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
         kept.taken
     );
     assert_eq!(waits("last"), 1);
+}
+
+/// The hook of the turn the reminder starts comes before the listing says that the
+/// worker works: its mission does not rest in between.
+#[test]
+fn a_mission_does_not_rest_while_a_reminded_worker_begins_its_turn() {
+    let mut tree = coordinator_tree(10_000, 10_500);
+    tree.agents[2].launch = Some("l".to_owned());
+    (tree.agents[2].state, tree.agents[2].alive) = (Some(AgentState::Idle), true);
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_at: Some(NOW - 900_000),
+            reminded_at: Some(NOW - 3000),
+            state: ActionStep::Doing,
+            ..Action::default()
+        }],
+        ..MissionCard::default()
+    });
+    let rests = |open| {
+        let stop = |at, open| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            open,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, None)),
+            ("api".to_owned(), stop(NOW - 10_500, open)),
+        ]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    assert!(!rests(None), "on its way");
+    assert!(!rests(Some((5, NOW - 200))), "its turn began");
 }

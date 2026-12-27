@@ -33,6 +33,8 @@ pub(crate) enum Via {
     Background,
     /// The person went back to an earlier one.
     Resume,
+    /// Nothing proved it: the person linked the other one to the same role.
+    Linked,
     /// It was started again with other settings: Claude Code makes a copy.
     #[allow(dead_code)] // Its caller comes with the settings of a running agent.
     Settings,
@@ -44,6 +46,7 @@ impl Via {
             Self::Clear => "clear",
             Self::Background => "background",
             Self::Resume => "resume",
+            Self::Linked => "linked",
             Self::Settings => "settings",
         }
     }
@@ -53,6 +56,7 @@ impl Via {
             Self::Clear => "you cleared its conversation",
             Self::Background => "you moved its conversation to the background",
             Self::Resume => "you went back to an earlier conversation of it",
+            Self::Linked => "you linked the session it goes on in",
             Self::Settings => "it was started again with other settings",
         }
     }
@@ -258,13 +262,21 @@ pub(crate) fn go_on(
         return Ok(None);
     }
     let failed = |error: volee_store::StoreError| error.to_string();
+    let before = role_of(store, dir, from).0;
     store.go_on(from, into, via.word(), at).map_err(failed)?;
     carry(store, dir)?;
+    if let Some(before) = before {
+        complete(dir, into, &before)?;
+    }
     let (role, name) = role_of(store, dir, into);
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
         // The conversation that was told is gone.
         if via == Via::Clear {
-            remind(dir, into, name.as_deref(), &role, at);
+            let launches = crate::launches::open(store).unwrap_or_default();
+            let program = crate::reports::program();
+            let doing = crate::missions::in_progress(&launches, into, &program);
+            let text = crate::notices::cleared(&role, doing.as_deref());
+            remind(dir, into, name.as_deref(), text, at);
         }
         let message = format!(
             "{}: it is still {}, and its reports and messages follow it",
@@ -295,6 +307,39 @@ pub(crate) fn go_on(
         from: from.to_owned(),
         into: into.to_owned(),
     }))
+}
+
+/// A link the person gave to `into` itself says less than what volee knew of the
+/// agent: its goal and its lead stay, unless the link names others.
+fn complete(dir: &Path, into: &str, was: &Role) -> Result<(), String> {
+    let Role::Coordinator {
+        mission: of,
+        objective: goal,
+        lead: above,
+    } = was
+    else {
+        return Ok(());
+    };
+    let done = roles::change(&dir.join(volee_proto::roles::FILE), |file| {
+        let link = file.roles.iter_mut().find(|link| link.session_id == into);
+        let Some(Role::Coordinator {
+            mission,
+            objective,
+            lead,
+        }) = link.map(|link| &mut link.role)
+        else {
+            return false;
+        };
+        let lacks = objective.is_none() && goal.is_some() || lead.is_none() && above.is_some();
+        if mission != of || !lacks {
+            return false;
+        }
+        *objective = objective.take().or_else(|| goal.clone());
+        *lead = lead.take().or_else(|| above.clone());
+        true
+    });
+    done.map(|_| ())
+        .map_err(|error| format!("cannot complete the role of an agent: {error}"))
 }
 
 /// Gives to the sessions that have the work what is still written for those
@@ -370,7 +415,7 @@ fn role_of(store: &Store, dir: &Path, session: &str) -> (Option<Role>, Option<St
         Place::Mission => Some(Role::Coordinator {
             mission: record.mission?,
             objective: record.objective,
-            lead: None,
+            lead: record.parent,
         }),
         Place::Worker => Some(Role::Worker {
             mission: record.mission,
@@ -383,11 +428,11 @@ fn role_of(store: &Store, dir: &Path, session: &str) -> (Option<Role>, Option<St
 
 /// Says to a cleared conversation what it still is, with its next hook: its
 /// `SessionStart`, most often.
-fn remind(dir: &Path, session: &str, name: Option<&str>, role: &Role, at: i64) {
+fn remind(dir: &Path, session: &str, name: Option<&str>, text: String, at: i64) {
     let notice = crate::notices::Notice {
         session_id: session.to_owned(),
         name: name.map(str::to_owned),
-        text: crate::notices::cleared(role),
+        text,
         created_at: at,
         state: NoticeState::Waiting,
         hook: None,

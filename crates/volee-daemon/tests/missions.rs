@@ -25,7 +25,7 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Aside, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{AgainClaim, ClaimParams};
 use volee_proto::client::Client;
@@ -764,6 +764,42 @@ async fn an_agent_that_forgets_is_reminded_once() {
     }
     assert!(card.actions[0].silent_at.is_some(), "no result yet");
     assert_eq!(card.actions[0].state, Step::Doing);
+    let said = world.said.lock().unwrap().join("\n");
+    assert_eq!(said.matches("said once").count(), 1, "{said}");
+}
+
+/// Its first action keeps no result, and the next one reaches it all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_next_action_does_not_wait_for_an_agent_that_says_nothing() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    world.heard("said once").await;
+    let next = world.act("cart", ask("And the tax")).await;
+    assert!(next.message.contains("cart gets it when"), "{next:?}");
+    world.hook("cart", "UserPromptSubmit").await;
+    world.hook("cart", "Stop").await;
+    let line = world.heard("action 2 of your mission").await;
+    assert!(line.contains("--action cart/2"), "{line}");
+    let card = world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    assert_eq!(step(&card, 1), Some(Step::Doing));
+    assert!(of(&card, 1).silent_at.is_some(), "{card:?}");
+    // Its words name the action they are about.
+    let _by = common::run_by(agent);
+    let said = world.done("The tax is right", &[], None).await;
+    assert!(!said.ok && said.message.contains("cart/2"), "{said:?}");
+    let late = world.done("The cart is right", &[], Some(("cart", 1)));
+    assert!(late.await.ok);
+    let last = world.done("The tax is right", &[], Some(("cart", 2)));
+    assert!(last.await.ok);
+    let card = world
+        .mission("cart", |m| step(m, 2) == Some(Step::Done))
+        .await;
+    assert_eq!(of(&card, 1).result.as_deref(), Some("The cart is right"));
     let said = world.said.lock().unwrap().join("\n");
     assert_eq!(said.matches("said once").count(), 1, "{said}");
 }
@@ -2027,6 +2063,59 @@ async fn no_mission_is_closed_on_an_agent_that_may_go_on_elsewhere() {
     assert!(said.is_ok(), "{said:?}");
 }
 
+/// The same doubt, and the person says that the copy is the agent: one agent is
+/// left, with its worktree.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_person_says_that_the_other_session_is_the_same_agent() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = serde_json::json!({"type": "derived-from", "sessionId": "copy",
+        "sessions": [{"id": "cart", "via": "fork"}]});
+    std::fs::write(dir.join("copy.jsonl"), format!("{from}\n")).unwrap();
+    world.sessions.lock().unwrap().clear();
+    world.list("copy", &folder, AgentState::Idle, common::a_process());
+    let doubt = |a: &UiAgent| a.session_id == "cart" && a.doubt.is_some();
+    world.snapshot(|s| s.agents.iter().any(doubt)).await;
+    // Started again for a fix request, there would be two of it.
+    let fix = volee_proto::act::FixParams {
+        session_id: "cart".to_owned(),
+        text: "Rename it.".to_owned(),
+    };
+    let said = world.client.call::<Fix>(fix).await.unwrap();
+    assert!(!said.ok);
+    let same = "NOT delivered: cart may go on in the session copy";
+    assert!(said.message.contains(same), "{}", said.message);
+    let command = "`volee link copy worker --mission cart`";
+    assert!(said.message.contains(command), "{}", said.message);
+    let link = LinkParams {
+        session: "copy".to_owned(),
+        role: Role::Worker {
+            mission: Some("cart".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let one = |s: &Snapshot| {
+        let its = |a: &&UiAgent| a.mission.as_deref() == Some("cart");
+        let its: Vec<&UiAgent> = s.agents.iter().filter(its).collect();
+        matches!(its.as_slice(), [a] if a.session_id == "copy" && a.alive && a.doubt.is_none())
+    };
+    world.snapshot(one).await;
+    let launches = world.store.open_launches().unwrap();
+    let launches: Vec<LaunchRecord> = launches
+        .iter()
+        .map(|body| serde_json::from_str(body).unwrap())
+        .collect();
+    let copy = |l: &&LaunchRecord| l.session_id.as_deref() == Some("copy");
+    let its = launches.iter().find(copy).unwrap();
+    assert_eq!(its.seat.as_ref().unwrap().folder, folder);
+}
+
 /// The person takes its session up again while the mission closes, and Claude
 /// Code does not list it yet: neither its worktree nor its mission goes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2094,6 +2183,66 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     assert!(gone.ok, "{gone:?}");
     let said = world.client.call::<RecordsCloseMission>(close()).await;
     said.unwrap();
+}
+
+/// It was launched there, and the person linked it elsewhere since: it is not
+/// of that mission any more, and only its folder is still its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_linked_elsewhere_keeps_its_worktree_and_no_mission_open() {
+    let nn = || "nn".to_owned();
+    for role in [
+        Role::Alone,
+        Role::Worker {
+            mission: Some(nn()),
+            lead: None,
+        },
+        Role::Coordinator {
+            mission: nn(),
+            objective: None,
+            lead: None,
+        },
+    ] {
+        let world = start().await;
+        world.launched("nn", None, common::a_process()).await;
+        let given = world.launched("cart", None, world.process.id()).await;
+        let folder = given.seat.unwrap().folder;
+        let close = || CloseMissionParams {
+            name: "cart".to_owned(),
+            undone: vec![1],
+            leaves: Some(Vec::new()),
+            ..CloseMissionParams::default()
+        };
+        let said = world.client.call::<RecordsCloseMission>(close()).await;
+        let said = said.unwrap_err().to_string();
+        assert!(said.contains("cart runs in it"), "{said}");
+        let link = LinkParams {
+            session: "cart".to_owned(),
+            role: role.clone(),
+            source: RoleSource::Linked,
+            by: None,
+        };
+        world.client.call::<RolesLink>(link).await.unwrap();
+        world
+            .snapshot(|s| {
+                let mut agents = s.agents.iter();
+                agents.any(|a| a.session_id == "cart" && a.mission.as_deref() != Some("cart"))
+            })
+            .await;
+        let tidy = TidyWorktree {
+            repo: world.repo.clone(),
+            path: folder.clone(),
+            closing: Some("cart".to_owned()),
+            ..TidyWorktree::default()
+        };
+        let kept = world.client.call::<WorktreesTidy>(tidy).await.unwrap();
+        assert!(
+            !kept.ok && kept.message.contains("cart is in it"),
+            "{role:?}: {kept:?}"
+        );
+        let said = world.client.call::<RecordsCloseMission>(close()).await;
+        assert!(said.is_ok(), "{role:?}: {said:?}");
+        assert!(folder.is_dir());
+    }
 }
 
 /// The person chose a step that an agent proposed; its agent is still to come.
@@ -2806,8 +2955,8 @@ async fn finished_work(world: &World, wanted: bool) -> bool {
     is
 }
 
-/// The branch of a mission is work to read once nothing asked waits, and only
-/// its release merges a version (ADR 0050, 0061).
+/// The branch of a mission is work to read once nothing asked waits, whether its
+/// agent said that it is done or not (ADR 0050, 0061).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     let world = start().await;
@@ -2836,18 +2985,44 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     git(&folder, &["commit", "-qm", "total"]);
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(!finished_work(&world, false).await, "it is not said done");
-    let refused = merge().await;
-    assert!(!refused.ok, "{refused:?}");
-    assert!(refused.message.contains("is not said done"), "{refused:?}");
+    // Its silence hides nothing: not at rest, nor once it was reminded in vain,
+    // nor once its process ended.
+    let is_there = async |when: &str| {
+        assert!(finished_work(&world, true).await, "{when}");
+        let free = merge().await;
+        assert!(free.ok, "{when}: {free:?}");
+    };
+    is_there("at rest").await;
+    world.heard("said once").await;
+    world.hook("a", "UserPromptSubmit").await;
+    world.hook("a", "Stop").await;
+    let silent = |m: &MissionCard| m.actions[0].silent_at.is_some();
+    let mut card = world.mission("a", |_| true).await;
+    for _ in 0..200 {
+        if silent(&card) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        card = world.mission("a", |_| true).await;
+    }
+    assert!(silent(&card), "{card:?}");
+    is_there("reminded").await;
+    world.list("a", &folder, AgentState::Stopped, pid);
+    world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
+    is_there("ended").await;
+    world.list("a", &folder, AgentState::Idle, pid);
+    world.snapshot(|s| s.agents.iter().any(|a| a.alive)).await;
+    // What it says late still counts.
     {
         let _by = common::run_by(pid);
         assert!(world.done("the total is right", &[], None).await.ok);
     }
-    assert!(finished_work(&world, true).await);
-    let free = merge().await;
-    assert!(free.ok, "{free:?}");
+    let card = world.mission("a", |m| step(m, 1) == Some(Step::Done)).await;
+    assert_eq!(
+        card.actions[0].result.as_deref(),
+        Some("the total is right")
+    );
+    is_there("said done").await;
 
     let asked = Change::Ask {
         words: "Then the tax".to_owned(),
@@ -2876,6 +3051,11 @@ async fn only_its_release_merges_a_version() {
     git(&folder, &["commit", "-qm", "total"]);
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
+    assert!(finished_work(&world, true).await, "it is there to read");
+    // An agent that says nothing frees no release.
+    let early = world.act("shop-1.2.1", begin(2)).await;
+    assert!(!early.ok, "{early:?}");
+    assert!(early.message.contains("the release waits for"), "{early:?}");
     {
         let _by = common::run_by(pid);
         assert!(world.done("the total is right", &[], None).await.ok);

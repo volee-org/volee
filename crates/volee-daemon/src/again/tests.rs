@@ -307,6 +307,11 @@ fn one_in_doubt_is_for_the_person_with_the_real_reason() {
     world.agents.clear();
     world.digest.left.as_mut().unwrap().reason = Some("prompt_input_exit".to_owned());
     assert!(world.rows().is_empty(), "the person typed /exit");
+    // A `/clear` whose other half volee did not hear.
+    world.digest.left.as_mut().unwrap().reason = Some("clear".to_owned());
+    assert_eq!(world.rows().remove(0).0.hold, Some(Hold::Ask(why)));
+    world.doubt = None;
+    assert!(world.rows().is_empty(), "it went on, or its terminal ended");
 }
 
 #[test]
