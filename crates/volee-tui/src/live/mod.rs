@@ -404,9 +404,15 @@ impl App {
     /// A key in NORMAL: a command of volee's, or nothing. One in the middle of
     /// a burst is no command: that text was meant for something else, and no
     /// part of it acts nor reaches the agent.
+    #[allow(clippy::match_same_arms)] // `k` is read after what may drop a letter.
     fn normal_key(&mut self, key: KeyEvent, fresh: bool) -> Option<Effect> {
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
         let control = key.modifiers == KeyModifiers::CONTROL;
+        // Half a screen: a page key, or `ctrl` and a letter.
+        let half = match key.code {
+            KeyCode::Char(_) => control,
+            _ => plain,
+        };
         if self.opens_asks(key) {
             self.open_asks();
             return None;
@@ -415,10 +421,12 @@ impl App {
             KeyCode::Esc => self.leave_view(key),
             KeyCode::Up if plain => return self.look_back(true, 1),
             KeyCode::Down if plain => return self.look_back(false, 1),
-            KeyCode::PageUp if plain => return self.look_back(true, self.half_a_view()),
-            KeyCode::PageDown if plain => return self.look_back(false, self.half_a_view()),
-            KeyCode::Char('u') if control => return self.look_back(true, self.half_a_view()),
-            KeyCode::Char('d') if control => return self.look_back(false, self.half_a_view()),
+            KeyCode::PageUp | KeyCode::Char('u') if half => {
+                return self.look_back(true, self.half_a_view());
+            }
+            KeyCode::PageDown | KeyCode::Char('d') if half => {
+                return self.look_back(false, self.half_a_view());
+            }
             KeyCode::Char('c') if control => {
                 self.mention("ctrl+c interrupts the agent in INSERT: i, then ctrl+c".to_owned());
             }
@@ -580,21 +588,17 @@ impl App {
             (None, false) => count - 1,
         };
         let next = usize::try_from(next.rem_euclid(count.max(1))).ok()?;
-        match all.get(next).filter(|id| **id != here) {
-            Some(id) => {
-                self.selected = Some(id.clone());
-                let opened = self.view_agent(id.clone(), ViewMode::Normal);
-                // `[i` is a text more often than two commands.
-                if let Some(view) = &mut self.live {
-                    view.fresh = false;
-                }
-                opened
-            }
-            None => {
-                self.mention("No other agent has a screen to open.".to_owned());
-                None
-            }
+        let Some(id) = all.get(next).filter(|id| **id != here) else {
+            self.mention("No other agent has a screen to open.".to_owned());
+            return None;
+        };
+        self.selected = Some(id.clone());
+        let opened = self.view_agent(id.clone(), ViewMode::Normal);
+        // `[i` is a text more often than two commands.
+        if let Some(view) = &mut self.live {
+            view.fresh = false;
         }
+        opened
     }
 
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {

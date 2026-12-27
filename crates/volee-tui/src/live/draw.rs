@@ -363,19 +363,18 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
 }
 
 fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
-    let (mut x, y, width) = match view.window {
-        Some(at) => (at.x + 2, at.y, at.right() - 1),
-        None => {
-            let width = buffer.area.width;
-            rule(buffer, 0, width, fg(tint(view)));
-            // No frame around it: the mode is said here too.
-            let x = if view.on() {
-                put(buffer, 1, 0, width, mode_label(view), badge(tint(view)))
-            } else {
-                2
-            };
-            (x, 0, width)
-        }
+    let (mut x, y, width) = if let Some(at) = view.window {
+        (at.x + 2, at.y, at.right() - 1)
+    } else {
+        let width = buffer.area.width;
+        rule(buffer, 0, width, fg(tint(view)));
+        // No frame around it: the mode is said here too.
+        let x = if view.on() {
+            put(buffer, 1, 0, width, mode_label(view), badge(tint(view)))
+        } else {
+            2
+        };
+        (x, 0, width)
     };
     let agent = app.agent(&view.session);
     let (glyph, words, tint) = match (&view.phase, agent) {
@@ -459,23 +458,13 @@ fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
     (says.clone(), says)
 }
 
-/// The bottom line: where the keys go, the badge of what waits elsewhere, the
-/// way back. On a narrow screen the badge stays and the words go.
-fn bottom(app: &mut App, buffer: &mut Buffer) {
-    let Some(view) = &app.live else {
-        return;
-    };
-    let area = buffer.area;
-    let y = area.bottom() - 1;
-    for x in area.left()..area.right() {
-        buffer[(x, y)].reset();
-    }
-    map::bare(Rect::new(area.x, y, area.width, 1));
+/// The mode, its color, where the keys go and the way back, for the bottom line.
+fn mode_words(app: &App, view: &LiveView) -> (&'static str, theme::Role, String, String) {
     let back = app.back_key();
     let to = back_to(app);
     let way = format!("{back} back to {to}");
     let sent = "nothing you type is sent".to_owned();
-    let (mode, tint, says, keys) = match view.phase {
+    match view.phase {
         _ if app.asks.is_some() => (
             "FOR YOU",
             theme::RED,
@@ -500,7 +489,23 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         Phase::Left(_) => ("LEFT", theme::RED, sent, format!("esc or {way}")),
         Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
         Phase::Unreachable(_) => ("VIEW", theme::RED, sent, way),
+    }
+}
+
+/// The bottom line: where the keys go, the badge of what waits elsewhere, the
+/// way back. On a narrow screen the badge stays and the words go.
+fn bottom(app: &mut App, buffer: &mut Buffer) {
+    let Some(view) = &app.live else {
+        return;
     };
+    let area = buffer.area;
+    let y = area.bottom() - 1;
+    for x in area.left()..area.right() {
+        buffer[(x, y)].reset();
+    }
+    map::bare(Rect::new(area.x, y, area.width, 1));
+    let back = app.back_key();
+    let (mode, tint, says, keys) = mode_words(app, view);
     let (says, selects) = said(app, view, says);
     let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
     let room = area.right().saturating_sub(x + 2);
@@ -640,7 +645,34 @@ pub(crate) fn exact(
     (placed, cursor)
 }
 
-/// Draws the view over the whole screen, and notes where the pane went.
+/// Why the terminal is smaller than the room it has.
+fn smaller(view: &LiveView, columns: u16, rows: u16) -> String {
+    if view.multiplexer == "Rex" {
+        return format!("the pane is {columns}x{rows}: Rex has not given volee its size");
+    }
+    if view.takes_the_size() {
+        return format!("the terminal is {columns}x{rows}: its new size is on its way");
+    }
+    let whose = view.multiplexer;
+    format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
+}
+
+/// What does not fit of a pane of `columns` by `rows`: `rest` rows and
+/// columns are cut on each side.
+fn cut_words(columns: u16, rows: u16, rest: [(char, u16); 4]) -> String {
+    let cut: Vec<String> = rest
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(side, count)| format!("{side}{count}"))
+        .collect();
+    if cut.is_empty() {
+        format!("{columns}x{rows}")
+    } else {
+        format!("{columns}x{rows} · cut {}", cut.join(" "))
+    }
+}
+
+/// Draws the view in its window, and notes where the pane went.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     app.watch_asks();
     let Some(mut view) = app.live.take() else {
@@ -670,14 +702,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             boxed(buffer, outer, "", Box::Plain);
             info = format!("{columns}x{rows}");
             if outer.bottom() < body.bottom() {
-                let note = if view.multiplexer == "Rex" {
-                    format!("the pane is {columns}x{rows}: Rex has not given volee its size")
-                } else if view.takes_the_size() {
-                    format!("the terminal is {columns}x{rows}: its new size is on its way")
-                } else {
-                    let whose = view.multiplexer;
-                    format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
-                };
+                let note = smaller(&view, columns, rows);
                 put(
                     buffer,
                     outer.x + 1,
@@ -707,22 +732,13 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             lines = lines.split_off(top);
             let below = lines.split_off(usize::from(room.height).min(lines.len()));
             let above = lines.first().map_or(0, |line| line.first());
-            let cut: Vec<String> = [
-                (above > 0).then(|| format!("↑{above}")),
-                (from > 0).then(|| format!("←{from}")),
-                (columns - from > room.width).then(|| format!("→{}", columns - from - room.width)),
-                below
-                    .first()
-                    .map(|line| format!("↓{}", rows - line.first())),
-            ]
-            .into_iter()
-            .flatten()
-            .collect();
-            info = if cut.is_empty() {
-                format!("{columns}x{rows}")
-            } else {
-                format!("{columns}x{rows} · cut {}", cut.join(" "))
-            };
+            let rest = [
+                ('↑', above),
+                ('←', from),
+                ('→', (columns - from).saturating_sub(room.width)),
+                ('↓', below.first().map_or(0, |line| rows - line.first())),
+            ];
+            info = cut_words(columns, rows, rest);
             (room, from, lines)
         };
         pane(buffer, frame, &lines, room, from);

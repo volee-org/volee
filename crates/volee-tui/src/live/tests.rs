@@ -899,7 +899,7 @@ fn j_k_and_their_like_move_in_the_history_or_say_why_not() {
             (KeyCode::Char('u'), KeyModifiers::CONTROL, true, 12),
             (KeyCode::Char('d'), KeyModifiers::CONTROL, false, 12),
         ] {
-            let mut app = with(history.clone());
+            let mut app = with(history);
             let scroll = Input::Scroll { up, lines };
             // Held down, it goes on.
             for _ in 0..5 {
