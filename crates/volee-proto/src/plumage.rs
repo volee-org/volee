@@ -110,17 +110,14 @@ pub fn choose(mission: Option<&str>, rank: Rank, others: &[Wearer<'_>]) -> Pluma
     let mut scarf = None;
     if mission.is_some() {
         let pair = group.iter().find(|w| w.rank != Rank::Worker);
-        let coat = match (pair, group.iter().find_map(|w| w.worn.scarf)) {
-            (pair, Some(worn)) => {
-                scarf = Some(worn);
-                pair.map(|w| w.worn.coat)
-            }
+        let coat = if let Some(worn) = group.iter().find_map(|w| w.worn.scarf) {
+            scarf = Some(worn);
+            pair.map(|w| w.worn.coat)
+        } else {
             // The mission has no colour yet.
-            (_, None) => {
-                let (coat, chosen) = free_pair(others);
-                scarf = Some(chosen);
-                Some(coat)
-            }
+            let (coat, chosen) = free_pair(others);
+            scarf = Some(chosen);
+            Some(coat)
         };
         reserved.extend(coat);
         reserved.extend(scarf);
