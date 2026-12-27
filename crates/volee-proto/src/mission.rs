@@ -239,6 +239,10 @@ fn link_as(agent: &UiAgent, session: &str) -> Option<String> {
 /// Why `mission` cannot be closed yet, one line per agent in the way; empty
 /// when it can be. Finished work is not in the way: closing stops what
 /// finished, and keeps its worktree unless the work landed.
+///
+/// Each line names the agent, what it asks and where to answer. An agent repeats
+/// these lines as its own last words: none may read as if it waited itself for the
+/// person (ADR 0065), and a test of the daemon holds that.
 #[must_use]
 pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
     parts(snapshot, mission)
@@ -249,8 +253,8 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 && one.phase.needs_the_person()
             {
                 return Some(format!(
-                    "{name} did not start: its project is not prepared, and it waits for you. \
-                     To give it up: volee prepare give-up {name}."
+                    "{name} did not start: its project is not prepared. Choose what to do in \
+                     For you, or give it up: volee prepare give-up {name}."
                 ));
             }
             if agent.change.as_ref().is_some_and(Change::is_lost) {
@@ -276,12 +280,12 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                     return Some(over("asked you a question"));
                 }
                 Standing::Said if !agent.alive => {
-                    return Some(over("said that it waits for you"));
+                    return Some(over("asked something of you"));
                 }
-                Standing::Permission => "waits for your permission",
-                Standing::Question => "asks you a question",
-                Standing::Waiting => "waits for you in its terminal",
-                Standing::Said => "says that it waits for you: answer it first",
+                Standing::Permission => "asks a permission: accept or refuse it in For you",
+                Standing::Question => "asks you a question: answer it in For you",
+                Standing::Waiting => "has a dialog open: go to its terminal to answer it",
+                Standing::Said => "asks something of you: answer it in For you",
                 Standing::Failed => "stopped on an error",
                 Standing::Working => "is working",
                 Standing::Frozen => return None,
@@ -516,7 +520,10 @@ mod tests {
             expires_at: 0,
             asked_by: None,
         });
-        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+        assert_eq!(
+            holds_open(&snap, "m"),
+            ["w asks you a question: answer it in For you."]
+        );
     }
 
     #[test]
@@ -587,7 +594,10 @@ mod tests {
         assert_eq!(holds_open(&snap, "m"), [ended]);
         // Started again, it is there to be answered.
         snap.agents[0].alive = true;
-        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+        assert_eq!(
+            holds_open(&snap, "m"),
+            ["w asks you a question: answer it in For you."]
+        );
     }
 
     #[test]
@@ -602,7 +612,7 @@ mod tests {
             });
             holds_open(&snapshot(vec![one]), "m")
         };
-        let said = "w says that it waits for you: answer it first.";
+        let said = "w asks something of you: answer it in For you.";
         assert_eq!(waits(true, true), [said]);
         let ended = &waits(true, false)[0];
         assert!(ended.contains("set it aside there with `x`"), "{ended}");

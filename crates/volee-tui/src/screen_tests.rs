@@ -730,7 +730,7 @@ fn a_mission_with_work_going_on_is_not_closed() {
     assert_eq!(
         volee_proto::mission::holds_open(&app.snapshot, "checkout"),
         [
-            "api-orders waits for your permission.",
+            "api-orders asks a permission: accept or refuse it in For you.",
             "web-checkout is working.",
         ]
     );
