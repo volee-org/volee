@@ -157,6 +157,9 @@ comes from its last message only: it ends also when another agent speaks to it, 
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
+Until you answer, or set a guess aside, the next action of its mission stays in the list, and
+the agent is neither reminded nor released.
+
 An answer you give to a question whose hold ended goes as a message. When that message does not
 arrive, the question comes back, with the reason; `i` opens your answer again, to
 send it once more.

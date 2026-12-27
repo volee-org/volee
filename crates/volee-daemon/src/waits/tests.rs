@@ -583,7 +583,7 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
         expires_at: 0,
     };
     let view = |alive: bool, error: Option<&str>| {
-        let agent = volee_proto::methods::AgentCard {
+        let agent = AgentCard {
             session_id: "s".to_owned(),
             name: None,
             background: false,
@@ -599,6 +599,7 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
             git_error: None,
             hooks: volee_proto::methods::HookFacts::default(),
             finished_work: false,
+            waits_for_person: None,
         };
         AgentsView {
             updated_at: Some(volee_core::time::Timestamp::from_millis(20_000)),
@@ -613,4 +614,61 @@ fn a_question_held_for_a_session_that_ended_is_let_go() {
     assert!(!left_behind(&card(18_000), &view(false, None)));
     let nobody = AgentsView::default();
     assert!(!left_behind(&card(10_000), &nobody));
+}
+
+/// `volee agents` keeps the state Claude Code gives, and says the rest beside it.
+#[test]
+fn a_card_that_rests_says_what_it_waits_for() {
+    let card = |id: &str, state: Value, alive: bool| -> AgentCard {
+        serde_json::from_value(json!({
+            "session_id": id, "name": null, "background": false, "alive": alive, "pid": null,
+            "cwd": "/work", "started_at": null, "state": state, "waiting_for": null, "repo": null,
+            "git": null, "hooks": volee_proto::methods::HookFacts::default(),
+            "finished_work": false
+        }))
+        .unwrap()
+    };
+    let idle = || json!(AgentState::Idle);
+    let mut cards = [
+        card("words", idle(), true),
+        card("works", json!(AgentState::Working), true),
+        card("asked", json!(AgentState::Stopped), false),
+        card("free", idle(), true),
+    ];
+    let waits = |id: &str| UiAgent {
+        session_id: id.to_owned(),
+        waits_for_person: Some(WaitsForPerson {
+            since: 4,
+            why: "I wait for your go.".to_owned(),
+            declared: false,
+        }),
+        ..UiAgent::default()
+    };
+    let plain = |id: &str| UiAgent {
+        session_id: id.to_owned(),
+        ..UiAgent::default()
+    };
+    let late: Lapsed = serde_json::from_value(json!({"at": 9, "card": {
+        "id": "q", "kind": "question", "session_id": "asked", "tool_name": "AskUserQuestion",
+        "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+        "created_at": 7, "expires_at": 0
+    }}))
+    .unwrap();
+    assert!(asked_by(&[], std::slice::from_ref(&late)).contains("asked"));
+    let snapshot = Snapshot {
+        agents: vec![
+            waits("words"),
+            waits("works"),
+            plain("asked"),
+            plain("free"),
+        ],
+        lapsed: vec![late],
+        ..Snapshot::default()
+    };
+    say_on(&mut cards, &snapshot);
+    let said = cards.map(|card| card.waits_for_person.map(|w| (w.since, w.why, w.declared)));
+    let words = Some((4, "I wait for your go.".to_owned(), false));
+    let asked = Some((7, "Which?".to_owned(), true));
+    // One that works again is ahead of the snapshot.
+    assert_eq!(said, [words, None, asked, None]);
 }

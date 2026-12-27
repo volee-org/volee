@@ -14,6 +14,7 @@
 use volee_core::state::{AgentState, InputRequest};
 
 use crate::ui::{DecisionKind, Place, Snapshot, UiAgent};
+use crate::waits::{Unanswered, unanswered};
 
 /// The first line of every refusal, whoever is refused.
 pub const NOT_CLOSED: &str = "Not closed, nothing changed:";
@@ -24,6 +25,8 @@ enum Standing {
     Permission,
     Question,
     Waiting,
+    /// It says in words that it waits for the person (ADR 0065).
+    Said,
     Failed,
     Working,
     /// A coordinator that says it works although it ended its turn.
@@ -32,15 +35,16 @@ enum Standing {
 }
 
 fn standing(snapshot: &Snapshot, agent: &UiAgent) -> Standing {
-    if let Some(held) = snapshot
-        .decisions
-        .iter()
-        .find(|d| d.session_id == agent.session_id)
-    {
-        return match held.kind {
-            DecisionKind::Permission => Standing::Permission,
-            DecisionKind::Question => Standing::Question,
-        };
+    match unanswered(snapshot, agent) {
+        Some(Unanswered::Asked(card)) => {
+            return match card.kind {
+                DecisionKind::Permission => Standing::Permission,
+                DecisionKind::Question => Standing::Question,
+            };
+        }
+        Some(Unanswered::InWords(wait)) if wait.declared => return Standing::Said,
+        // Only a guess: "shall I close the mission?" is answered by closing it.
+        Some(Unanswered::InWords(_)) | None => {}
     }
     if !agent.alive {
         return Standing::Other;
@@ -157,6 +161,7 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 Standing::Permission => "waits for your permission",
                 Standing::Question => "asks you a question",
                 Standing::Waiting => "waits for you in its terminal",
+                Standing::Said => "says that it waits for you: answer it first",
                 Standing::Failed => "stopped on an error",
                 Standing::Working => "is working",
                 Standing::Frozen => return None,
@@ -347,6 +352,39 @@ mod tests {
             holds_open(&snapshot(vec![parent]), "m"),
             Vec::<String>::new()
         );
+    }
+
+    #[test]
+    fn a_question_nothing_holds_any_more_holds_the_mission_open() {
+        let mut gone = agent("s1", "w");
+        gone.alive = false;
+        gone.state = Some(AgentState::Stopped);
+        let card = serde_json::json!({
+            "id": "q", "kind": "question", "session_id": "s1", "tool_name": "AskUserQuestion",
+            "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+            "created_at": 1, "expires_at": 0
+        });
+        let late = serde_json::json!({"card": card, "at": 2});
+        let mut snap = snapshot(vec![gone]);
+        snap.lapsed.push(serde_json::from_value(late).unwrap());
+        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+    }
+
+    #[test]
+    fn what_an_agent_says_it_waits_for_holds_it_open_and_a_guess_does_not() {
+        let waits = |declared| {
+            let mut one = agent("s1", "w");
+            one.waits_for_person = Some(crate::ui::WaitsForPerson {
+                since: 1,
+                why: "Shall I close the mission?".to_owned(),
+                declared,
+            });
+            holds_open(&snapshot(vec![one]), "m")
+        };
+        let said = "w says that it waits for you: answer it first.";
+        assert_eq!(waits(true), [said]);
+        // Closing answers it.
+        assert_eq!(waits(false), Vec::<String>::new());
     }
 
     #[test]

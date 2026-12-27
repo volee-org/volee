@@ -12,13 +12,12 @@ use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Step};
-use volee_store::{LetterState, NewLetter, StoredLetter};
+use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
 use super::under_way::STARTS_MS;
 use super::{begin, letter_key, received, record_of};
 use crate::digest::Digest;
-use crate::follow::Ways;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::reports::{StopFacts, settled};
 use crate::support::blocking;
@@ -227,12 +226,14 @@ fn of_one_done(
     }
 }
 
-/// What the hooks of `session` say of its last turn, and whether it took the
-/// work of another one.
-fn stop_of(ways: &Ways, session: &str, digest: &Digest) -> StopFacts {
+/// What the hooks say of the turns of `session`, and whether it took the work of
+/// another one. Before its own first turn, a conversation that only moved has those
+/// of the session it left; one that was cleared has none (ADR 0063).
+fn stop_of(session: &str, went_on: &[WentOn], read: &dyn Fn(&str) -> Arc<Digest>) -> StopFacts {
+    let digest = crate::waits::digest_of(session, went_on, read);
     StopFacts {
-        took_over: ways.follows(session),
-        ..crate::reports::stop_facts(digest)
+        took_over: went_on.iter().any(|row| row.into == session),
+        ..crate::reports::stop_facts(&digest)
     }
 }
 
@@ -256,14 +257,15 @@ impl Keeper {
         of: &HashSet<&str>,
     ) -> Result<HashMap<String, StopFacts>, String> {
         let store = volee_store::Store::open(&self.database).map_err(|e| e.to_string())?;
-        let ways = Ways::read(&store);
+        let went_on = store.went_on().map_err(|e| e.to_string())?;
+        let read = |session: &str| self.agents.digests().of(&store, session);
         let facts = snapshot
             .agents
             .iter()
             .filter(|a| of.contains(a.session_id.as_str()))
             .map(|a| {
-                let digest = self.agents.digests().of(&store, &a.session_id);
-                (a.session_id.clone(), stop_of(&ways, &a.session_id, &digest))
+                let facts = stop_of(&a.session_id, &went_on, &read);
+                (a.session_id.clone(), facts)
             });
         Ok(facts.collect())
     }
@@ -642,15 +644,6 @@ mod tests {
     #[test]
     fn a_session_that_took_over_and_did_no_turn_yet_is_not_silent() {
         use AgentState::{Failed, Idle, Stopped};
-        let ways = Ways::of(vec![volee_store::WentOn {
-            session_id: "before".to_owned(),
-            into: "api".to_owned(),
-            via: "clear".to_owned(),
-            at: NOW - 400_000,
-        }]);
-        assert!(stop_of(&ways, "api", &Digest::default()).took_over);
-        assert!(!stop_of(&ways, "before", &Digest::default()).took_over);
-
         let next = Action {
             id: 2,
             by: Asker::person(),
@@ -777,6 +770,94 @@ mod tests {
             ..asked(5)
         };
         assert_eq!(look(vec![own], false), []);
+    }
+
+    /// The action it has stays in progress, and the next one stays in the list,
+    /// until the person has answered.
+    #[test]
+    fn an_agent_that_waits_in_words_is_neither_reminded_nor_silent() {
+        let next = Action {
+            id: 2,
+            by: Asker::person(),
+            ..Action::default()
+        };
+        let m = mission(vec![doing(None, None), next], true);
+        let facts = StopFacts {
+            turn: Some(1),
+            at: Some(NOW - 400_000),
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([("api".to_owned(), facts)]);
+        let of = |state: AgentState, waits: Option<bool>| {
+            let agent = UiAgent {
+                session_id: "api".to_owned(),
+                alive: state == AgentState::Idle,
+                state: Some(state),
+                since: Some(NOW - 400_000),
+                waits_for_person: waits.map(|declared| volee_proto::ui::WaitsForPerson {
+                    since: NOW - 400_000,
+                    why: "I wait for your go.".to_owned(),
+                    declared,
+                }),
+                ..UiAgent::default()
+            };
+            let snapshot = Snapshot {
+                agents: vec![agent],
+                ..Snapshot::default()
+            };
+            needs(&snapshot, &stops, &m, &[launch()], &HashMap::new(), NOW)
+        };
+        for state in [AgentState::Idle, AgentState::Stopped] {
+            for declared in [true, false] {
+                assert_eq!(of(state.clone(), Some(declared)), [], "{state:?}");
+            }
+            assert_eq!(of(state, None).len(), 1, "as before, once answered");
+        }
+    }
+
+    /// Cleared, it has no turn; moved with the left arrow, it has those before.
+    #[test]
+    fn a_session_that_took_over_has_the_turns_it_remembers() {
+        let went = |via: &str| WentOn {
+            session_id: "old".to_owned(),
+            into: "api".to_owned(),
+            via: via.to_owned(),
+            at: NOW - 200_000,
+        };
+        let digest = |hooks: &[(&str, serde_json::Value)]| {
+            let mut digest = Digest::default();
+            for (seq, (event, payload)) in (1..).zip(hooks) {
+                digest.take(&volee_store::HookEvent {
+                    seq,
+                    received_at: NOW - 400_000 + seq,
+                    event: (*event).to_owned(),
+                    session_id: Some("x".to_owned()),
+                    cwd: None,
+                    payload: payload.to_string(),
+                });
+            }
+            Arc::new(digest)
+        };
+        let turn = [
+            ("UserPromptSubmit", serde_json::json!({"prompt": "go"})),
+            (
+                "Stop",
+                serde_json::json!({"last_assistant_message": "Half of it."}),
+            ),
+        ];
+        let old = digest(&turn);
+        let of = |source: &str, went_on: &[WentOn]| {
+            let new = digest(&[("SessionStart", serde_json::json!({"source": source}))]);
+            let read = |id: &str| Arc::clone(if id == "old" { &old } else { &new });
+            stop_of("api", went_on, &read)
+        };
+
+        let cleared = of("clear", &[went("clear")]);
+        assert!(cleared.took_over && cleared.turn.is_none());
+        assert!(!of("startup", &[]).took_over, "nothing before it");
+        // Moved, its conversation has the turns of the one it left.
+        let moved = of("resume", &[went("background")]);
+        assert!(moved.took_over && moved.turn.is_some());
     }
 
     /// Cut in the middle of the turn of its action (a restart of the machine),

@@ -808,6 +808,7 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         git: None,
         git_error: None,
         hooks,
+        waits_for_person: None,
         finished_work: false,
     };
     if worktree_is_gone(session, sources) {

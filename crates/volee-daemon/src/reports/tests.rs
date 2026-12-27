@@ -94,6 +94,32 @@ fn card(id: &str, session: &str, kind: DecisionKind) -> DecisionCard {
     }
 }
 
+/// Its coordinator does not take it for free.
+#[test]
+fn a_report_says_that_the_worker_waits_for_the_person() {
+    let of = |waits: Option<bool>, late: bool| {
+        let mut worker = rested("api", "coord", 10_000);
+        worker.waits_for_person = waits.map(|declared| volee_proto::ui::WaitsForPerson {
+            since: NOW - 10_000,
+            why: "I wait for your go.".to_owned(),
+            declared,
+        });
+        let mut tree = mission_tree(worker);
+        if late {
+            let card = card("q", "api", DecisionKind::Question);
+            let late = serde_json::json!({"card": card, "at": NOW - 10_000});
+            tree.lapsed.push(serde_json::from_value(late).unwrap());
+        }
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        assert_eq!(found.len(), 1, "{found:?}");
+        found[0].text.clone()
+    };
+    assert!(!of(None, false).contains("the person"));
+    assert!(of(None, true).contains("nobody answered yet"));
+    assert!(of(Some(true), false).contains("It says that it waits for the person"));
+    assert!(of(Some(false), false).contains("It seems to wait for the person"));
+}
+
 #[test]
 fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
     let tree = mission_tree(rested("api", "coord", 10_000));

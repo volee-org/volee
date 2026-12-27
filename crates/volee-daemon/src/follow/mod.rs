@@ -119,7 +119,7 @@ impl Ways {
     }
 
     /// Whether `session` has the work of one before it.
-    pub(crate) fn follows(&self, session: &str) -> bool {
+    fn follows(&self, session: &str) -> bool {
         self.next.values().any(|(into, _)| into == session)
     }
 

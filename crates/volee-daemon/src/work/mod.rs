@@ -444,6 +444,7 @@ mod tests {
             }),
             git_error: None,
             hooks: HookFacts::default(),
+            waits_for_person: None,
             finished_work: true,
         }
     }

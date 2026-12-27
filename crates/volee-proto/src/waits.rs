@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::act::Acted;
 use crate::methods::Method;
-use crate::ui::DecisionCard;
+use crate::ui::{DecisionCard, Snapshot, UiAgent, WaitsForPerson};
 
 /// The longest reason kept, in characters.
 pub const MAX_WHY: usize = 400;
@@ -41,6 +41,28 @@ pub struct Lost {
     pub why: String,
     /// When it was known, in milliseconds since the Unix epoch.
     pub at: i64,
+}
+
+/// What an agent asked the person, or waits for, with no answer yet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Unanswered<'a> {
+    /// A question or a permission, held or whose hold ended.
+    Asked(&'a DecisionCard),
+    /// It says so in words, or volee thinks that it does.
+    InWords(&'a WaitsForPerson),
+}
+
+/// What the person did not answer to `agent` yet: the one rule of what may not
+/// happen to it meanwhile. An answer, or setting it aside, ends it.
+#[must_use]
+pub fn unanswered<'a>(snapshot: &'a Snapshot, agent: &'a UiAgent) -> Option<Unanswered<'a>> {
+    let late = snapshot.lapsed.iter().map(|late| &late.card);
+    let mut cards = snapshot.decisions.iter().chain(late);
+    let asked = cards.find(|card| card.session_id == agent.session_id);
+    let in_words = agent.waits_for_person.as_ref();
+    asked
+        .map(Unanswered::Asked)
+        .or_else(|| in_words.map(Unanswered::InWords))
 }
 
 /// An agent says that only the person's word unblocks it. The daemon reads who

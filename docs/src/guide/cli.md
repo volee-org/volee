@@ -87,6 +87,10 @@ volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
 
+`volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and
+`seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
+`waits_for_person` is there beside it, with `declared: false` for a guess.
+
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a
 permission that has waited ten minutes, an agent that has waited for you for a quarter

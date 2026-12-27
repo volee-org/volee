@@ -100,6 +100,13 @@ even behind other windows.
    not list it.
 9. **`volee anomalies` lists** an agent that has waited in its words for 15 minutes
    (`not-asked`), and a question whose hold ended.
+10. **What waits for the person is not skipped.** An agent with something to answer is not free,
+    whatever way it asked and even when its session ended: the next action of its mission
+    ([0061](0061-all-work-is-a-mission.md)) stays in the list, goes to no other agent in its
+    place, and reaches it after the answer. It is not reminded, not released, and the
+    report to the agent above says what it waits for. A question whose hold ended, and what an
+    agent says itself, also keep its mission from closing. A guess does not: "shall I close
+    the mission?" is answered by closing it.
 
 ## The day, and the connections already written
 

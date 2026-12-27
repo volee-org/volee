@@ -1265,8 +1265,9 @@ pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<S
     let snapshot = ui.with_roles()?;
     snapshot.updated_at?;
     tokio::task::spawn_blocking(move || {
+        let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
         ui.sources
-            .again(&snapshot.agents, &snapshot.missions, &snapshot.decisions)
+            .again(&snapshot.agents, &snapshot.missions, &asked)
             .into_iter()
             .map(|(start, _)| start)
             .find(|start| start.agent.session_id == session)
@@ -1894,7 +1895,11 @@ impl Sources {
         }
         // Before the first listing, nobody knows who runs.
         let ended = if view.updated_at.is_some() && view.error.is_none() {
-            self.again(&agents, &missions, &decisions)
+            self.again(
+                &agents,
+                &missions,
+                &crate::waits::asked_by(&decisions, &lapsed),
+            )
         } else {
             Vec::new()
         };
@@ -1924,7 +1929,7 @@ impl Sources {
         &self,
         agents: &[UiAgent],
         missions: &[MissionCard],
-        decisions: &[DecisionCard],
+        asked: &HashSet<String>,
     ) -> Vec<(Start, bool)> {
         let Some(roles_file) = self.files.roles_file.as_deref() else {
             return Vec::new();
@@ -1948,7 +1953,9 @@ impl Sources {
             agents,
             digest: &|session| self.digest(session),
             awaited: &|session| {
-                decisions.iter().any(|d| d.session_id == session)
+                let waits = |a: &UiAgent| a.session_id == session && a.waits_for_person.is_some();
+                asked.contains(session)
+                    || agents.iter().any(waits)
                     || letters.as_ref().is_none_or(|letters| {
                         letters.iter().any(|letter| {
                             letter.session_id == session

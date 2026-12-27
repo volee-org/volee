@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
+use volee_proto::waits::unanswered;
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
 use super::under_way::STARTS_MS;
@@ -85,13 +86,11 @@ fn other(action: &Action, launch: &LaunchRecord, agent: &UiAgent) -> Option<Stri
     }
 }
 
-/// Whether nothing holds an agent: it rests, asks nothing, and no subagent of
-/// it works. Those of one that ended ended with it.
+/// Whether nothing holds an agent: it rests, waits for no answer of the person,
+/// whatever way it asked, and no subagent of it works. Those of one that ended
+/// ended with it. The answer itself reaches it before anything else does.
 pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
-    let asked = snapshot
-        .decisions
-        .iter()
-        .any(|card| card.session_id == agent.session_id);
+    let asked = unanswered(snapshot, agent).is_some() || crate::waits::answered(agent);
     let still = matches!(
         agent.state,
         Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
@@ -143,7 +142,11 @@ pub(crate) fn who<'a>(
             };
             continue;
         }
-        if agent.state == Some(AgentState::Failed) && !does_one(mission, launch) {
+        // One that asked goes on with the answer: nobody takes its place.
+        if agent.state == Some(AgentState::Failed)
+            && !does_one(mission, launch)
+            && unanswered(snapshot, agent).is_none()
+        {
             why = format!("{} failed", launch.name);
             continue;
         }
@@ -528,6 +531,87 @@ mod tests {
             who(&snapshot, &m, &two, &crew, false),
             Who::New(_)
         ));
+    }
+
+    /// Its question is not skipped, whatever way it asked and whatever became of
+    /// its session: the action goes to nobody else, and to it once it is answered.
+    #[test]
+    fn an_agent_with_something_to_answer_gets_no_other_action() {
+        use volee_proto::ui::{DecisionCard, WaitsForPerson};
+        use volee_proto::waits::Lapsed;
+
+        let card: DecisionCard = serde_json::from_value(serde_json::json!({
+            "id": "q", "kind": "question", "session_id": "api", "tool_name": "AskUserQuestion",
+            "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+            "created_at": 1, "expires_at": 0
+        }))
+        .unwrap();
+        let left = Action {
+            id: 1,
+            state: Step::Doing,
+            agent: Some("l-api".to_owned()),
+            silent_at: Some(5),
+            ..Action::default()
+        };
+        let (m, crew) = (mission(vec![left]), [launch("api", false)]);
+        let of = |snapshot: &Snapshot| who(snapshot, &m, &named(None, None), &crew, false);
+        let plain = |state: AgentState| {
+            let mut one = agent("api", state, "Opus 5.6");
+            one.alive = one.state == Some(AgentState::Idle);
+            Snapshot {
+                agents: vec![one],
+                ..Snapshot::default()
+            }
+        };
+        for state in [AgentState::Idle, AgentState::Stopped, AgentState::Failed] {
+            let held = Snapshot {
+                decisions: vec![card.clone()],
+                ..plain(state.clone())
+            };
+            let lapsed = Snapshot {
+                lapsed: vec![Lapsed {
+                    card: card.clone(),
+                    at: 2,
+                    only_there: None,
+                    typed: std::collections::BTreeMap::new(),
+                    lost: None,
+                }],
+                ..plain(state.clone())
+            };
+            let in_words = |declared| {
+                let mut snapshot = plain(state.clone());
+                snapshot.agents[0].waits_for_person = Some(WaitsForPerson {
+                    since: 2,
+                    why: "I wait for your go.".to_owned(),
+                    declared,
+                });
+                snapshot
+            };
+            for waits in [held, lapsed, in_words(true), in_words(false)] {
+                assert!(!rests(&waits, &waits.agents[0]), "{state:?}");
+                assert_eq!(of(&waits), Who::Busy(&crew[0]), "{state:?}");
+            }
+        }
+        // Answered, or set aside.
+        assert_eq!(of(&plain(AgentState::Idle)), Who::Free(&crew[0]));
+        assert_eq!(of(&plain(AgentState::Stopped)), Who::Free(&crew[0]));
+
+        // The answer goes first, as a message of the person.
+        let on_its_way = |from: Option<&str>, state: &str| {
+            let mut snapshot = plain(AgentState::Stopped);
+            let letter = serde_json::json!({
+                "id": 1, "session_id": "api", "to": "api", "from": from, "text": "The blue one.",
+                "state": state, "created_at": 3
+            });
+            snapshot.agents[0].letter = Some(serde_json::from_value(letter).unwrap());
+            snapshot
+        };
+        for state in ["waiting", "sent"] {
+            assert_eq!(of(&on_its_way(None, state)), Who::Busy(&crew[0]), "{state}");
+        }
+        assert_eq!(of(&on_its_way(None, "arrived")), Who::Free(&crew[0]));
+        let volee = on_its_way(Some("volee"), "sent");
+        assert_eq!(of(&volee), Who::Free(&crew[0]), "not an answer");
     }
 
     /// Its action keeps no result, and the next one does not wait for ever.

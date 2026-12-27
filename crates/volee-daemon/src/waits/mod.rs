@@ -13,7 +13,7 @@
 
 pub(crate) mod words;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -21,9 +21,11 @@ use serde_json::Value;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, DecideParams, Decision};
 use volee_proto::letters::{Letter, LetterState, SendLetter};
-use volee_proto::methods::AgentsView;
-use volee_proto::ui::{DecisionCard, DecisionKind, Settled, UiAgent, WaitsForPerson};
-use volee_proto::waits::{DeclareWait, Lapsed, Lost, MAX_WHY, SetWaitAside};
+use volee_proto::methods::{AgentCard, AgentsView};
+use volee_proto::ui::{DecisionCard, DecisionKind, Settled, Snapshot, UiAgent, WaitsForPerson};
+use volee_proto::waits::{
+    DeclareWait, Lapsed, Lost, MAX_WHY, SetWaitAside, Unanswered, unanswered,
+};
 use volee_store::{NewJournalEntry, Store, StoreError, WentOn};
 
 use crate::acts::{caller_of, now_ms};
@@ -323,7 +325,7 @@ fn rests(agent: &UiAgent) -> bool {
 }
 
 /// Whether a message of the person is on its way to it.
-fn answered(agent: &UiAgent) -> bool {
+pub(crate) fn answered(agent: &UiAgent) -> bool {
     agent.letter.as_ref().is_some_and(|letter| {
         letter.from.is_none() && matches!(letter.state, LetterState::Waiting | LetterState::Sent)
     })
@@ -399,6 +401,36 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     }
     lapsed.sort_by_key(|question| question.card.created_at);
     lapsed
+}
+
+/// The sessions with a question or a permission nobody answered, held or not.
+pub(crate) fn asked_by(decisions: &[DecisionCard], lapsed: &[Lapsed]) -> HashSet<String> {
+    let late = lapsed.iter().map(|late| &late.card);
+    let cards = decisions.iter().chain(late);
+    cards.map(|card| card.session_id.clone()).collect()
+}
+
+/// Says on the cards of `volee agents` what the interfaces show, for those that
+/// Claude Code only calls idle or ended.
+pub(crate) fn say_on(cards: &mut [AgentCard], snapshot: &Snapshot) {
+    for card in cards {
+        let ended = !card.alive;
+        if !ended && !matches!(card.state, AgentState::Idle | AgentState::Done) {
+            continue;
+        }
+        let mut agents = snapshot.agents.iter();
+        let Some(agent) = agents.find(|a| a.session_id == card.session_id) else {
+            continue;
+        };
+        card.waits_for_person = unanswered(snapshot, agent).map(|waits| match waits {
+            Unanswered::Asked(asked) => WaitsForPerson {
+                since: asked.created_at,
+                why: asked.summary.clone(),
+                declared: true,
+            },
+            Unanswered::InWords(wait) => wait.clone(),
+        });
+    }
 }
 
 /// The question of `agent` that nothing holds and nothing answered.

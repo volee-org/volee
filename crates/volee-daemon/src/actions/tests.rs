@@ -63,6 +63,7 @@ fn agent(cwd: &Path) -> AgentCard {
         git: None,
         git_error: None,
         hooks: HookFacts::default(),
+        waits_for_person: None,
         finished_work: false,
     }
 }

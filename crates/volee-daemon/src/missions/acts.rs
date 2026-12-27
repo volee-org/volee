@@ -612,7 +612,10 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
         Who::Busy(launch) => {
             // Within the minute volee waits before it says that what it did has no result.
             let agent = next::agent_of(here.snapshot, launch);
-            let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
+            let asks = |a| volee_proto::waits::unanswered(here.snapshot, a).is_some();
+            let when = if agent.is_some_and(asks) {
+                "waits for an answer of the person, and gets it once it has gone on with that"
+            } else if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
                 "does not run, and what it did has no result yet. Within two minutes volee gives \
                  this to it, or asks for a new agent"
             } else {

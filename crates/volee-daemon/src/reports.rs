@@ -40,6 +40,7 @@ use volee_proto::report::ReportView;
 use volee_proto::ui::{
     DecisionCard, DecisionKind, Ended as LeftEnded, MissionCard, Place, Snapshot, UiAgent,
 };
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
@@ -547,6 +548,26 @@ fn is_reminded_first(
         && mission_of(snapshot, child).is_some_and(|m| m.actions.iter().any(waits))
 }
 
+/// What `child` still waits for from the person, for the agent above it: its turn
+/// ended, and it is not free for all that.
+fn waits_on(snapshot: &Snapshot, child: &UiAgent) -> &'static str {
+    match unanswered(snapshot, child) {
+        Some(Unanswered::Asked(_)) => {
+            " It asked the person something that nobody answered yet, and only they answer it, in \
+             their For you: give it nothing else until then."
+        }
+        Some(Unanswered::InWords(wait)) if wait.declared => {
+            " It says that it waits for the person, who sees it in For you: give it \
+             nothing else until then."
+        }
+        Some(Unanswered::InWords(_)) => {
+            " It seems to wait for the person, who sees it in For you: give it nothing else \
+             until they answer or set that aside."
+        }
+        None => "",
+    }
+}
+
 /// What the actions of the mission say of the turn `child` ended.
 fn actions_of(
     snapshot: &Snapshot,
@@ -826,6 +847,7 @@ pub(crate) fn events(
                 }
                 None => text.push('.'),
             }
+            text.push_str(waits_on(snapshot, child));
             found.push(Event {
                 at: last,
                 ..event(
@@ -897,6 +919,7 @@ pub(crate) fn events(
             if let Some(words) = &last_words {
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
+            text.push_str(waits_on(snapshot, child));
             text.push_str(&actions_of(snapshot, child, facts, program));
             found.push(event(
                 format!("e:{}:{}", child.session_id, turn_of(child)),
@@ -935,6 +958,7 @@ pub(crate) fn events(
                     if let Some(words) = &last_words {
                         let _ = write!(text, " Its last words: \"{words}\"");
                     }
+                    text.push_str(waits_on(snapshot, child));
                     found.push(event(
                         format!("e:{}:{}", child.session_id, turn_of(child)),
                         What::MissionRests,
@@ -970,6 +994,7 @@ pub(crate) fn events(
                 if let Some(words) = &last_words {
                     let _ = write!(text, " Its last words: \"{words}\"");
                 }
+                text.push_str(waits_on(snapshot, child));
                 found.push(Event {
                     rested: Some((latest, mine)),
                     ..event(
