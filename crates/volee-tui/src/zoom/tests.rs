@@ -174,13 +174,13 @@ fn the_selected_agent_says_its_gestures_at_every_level_and_size() {
 #[test]
 fn a_panel_that_opens_does_not_change_the_level() {
     for size in [WIDE, (100, 30), (80, 24)] {
-        let mut app = on("docs-api", snapshot(), size);
+        let mut app = on("web-checkout", snapshot(), size);
         assert!(!crate::draw::panel::serves(&app));
         let level = app.level();
         let whole = app.zoom.lines();
         app.by_itself(|app| {
             let agents = app.snapshot.agents.iter_mut();
-            for agent in agents.filter(|a| a.session_id == "docs-api") {
+            for agent in agents.filter(|a| a.session_id == "web-checkout") {
                 agent.finished = true;
                 agent.state = None;
             }
@@ -189,7 +189,7 @@ fn a_panel_that_opens_does_not_change_the_level() {
         assert!(crate::draw::panel::serves(&app), "{size:?}");
         assert!(app.zoom.panel > 0, "{size:?}");
         assert_eq!((app.level(), app.zoom.lines()), (level, whole), "{size:?}");
-        assert_eq!(app.selected.as_deref(), Some("docs-api"));
+        assert_eq!(app.selected.as_deref(), Some("web-checkout"));
     }
 }
 

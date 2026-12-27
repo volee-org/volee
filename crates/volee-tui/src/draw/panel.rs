@@ -306,6 +306,16 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
     ))
 }
 
+/// What closed or went away above it, when it was left there.
+pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
+    let mission = app.left_by(agent);
+    let mission = mission.map(|mission| format!("left by the mission {mission}"));
+    mission.or_else(|| {
+        let lead = agent.former_lead.as_ref()?;
+        Some(format!("left by the former lead {lead}"))
+    })
+}
+
 /// `repo shop-api · branch feat/orders · worker of checkout`.
 fn whose(app: &App, agent: &UiAgent) -> String {
     let mut parts = vec![place_named(agent)];
@@ -317,11 +327,7 @@ fn whose(app: &App, agent: &UiAgent) -> String {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
         (None, _) if agent.before_missions => format!("{} · no mission", role_in(app, agent)),
         (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
-        _ => match (app.left_by(agent), &agent.former_lead) {
-            (Some(mission), _) => format!("left by the mission {mission}"),
-            (None, Some(lead)) => format!("left by the former lead {lead}"),
-            (None, None) => role_in(app, agent).to_owned(),
-        },
+        _ => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(

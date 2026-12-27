@@ -550,6 +550,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 .unwrap_or_default(),
         ),
         ("role", panel::role_line(app, agent)),
+        ("", panel::left_by(app, agent).unwrap_or_default()),
         (
             "told",
             agent

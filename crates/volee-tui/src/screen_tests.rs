@@ -926,8 +926,12 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     app.selected = Some(id);
     app.snapshot.decisions.clear();
     let wide = screen(&mut app, 190, 50);
-    // Its small card, and the detail under the rail.
-    assert!(wide.matches("merged → main e632641").count() >= 2, "{wide}");
+    // Its small card, and the one `o` opens.
+    assert!(wide.contains("merged → main e632641"), "{wide}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let card = screen(&mut app, 100, 30);
+    assert!(card.contains("merged → main e632641"), "{card}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('2')]);
     let narrow = screen(&mut app, 80, 24);
     assert!(narrow.contains("merged → main"), "{narrow}");

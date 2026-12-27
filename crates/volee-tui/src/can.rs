@@ -781,7 +781,7 @@ mod tests {
                 " o answer",
                 " o detail",
                 " o result",
-                " o read the work",
+                " o read",
             ],
             Do::Open,
         ),
@@ -868,7 +868,8 @@ mod tests {
                 }
             }
         });
-        assert!(shown > 100 && refused > 100, "{shown} {refused}");
+        // Fewer keys are on screen while nothing is asked: the panel is not there.
+        assert!(shown > 80 && refused > 100, "{shown} {refused}");
     }
 
     #[test]

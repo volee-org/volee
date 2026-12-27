@@ -34,6 +34,7 @@ pub(crate) enum Via {
     /// The person went back to an earlier one.
     Resume,
     /// It was started again with other settings: Claude Code makes a copy.
+    #[allow(dead_code)] // Its caller comes with the settings of a running agent.
     Settings,
 }
 

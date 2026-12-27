@@ -59,7 +59,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         },
         Level::Zoom => upright(app, buffer, inside, level),
     };
-    let left = levels(app, buffer, area, level);
+    let left = levels(app, buffer, area, level, out);
     // A zoom hides nothing.
     let hidden = if level == Level::Zoom {
         0
@@ -158,6 +158,15 @@ impl Out {
         }
         out
     }
+
+    /// The columns its words take on the lower edge.
+    fn low(self) -> u16 {
+        [self.below, self.left, self.right]
+            .iter()
+            .filter_map(|gone| gone.words("▾", u16::MAX))
+            .map(|text| u16::try_from(text.width()).unwrap_or(0) + 1)
+            .sum()
+    }
 }
 
 /// How many agents are out of sight, on the edges of the frame; returns the
@@ -208,7 +217,8 @@ fn why(app: &App, buffer: &mut Buffer, inside: Rect) -> Rect {
 }
 
 /// The keys that show more or less, on the lower edge; returns their width.
-fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
+/// What is out of sight is said there too, and matters more: it keeps its room.
+fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) -> u16 {
     // A new person's screen teaches few keys.
     if app.newcomer() || app.demo.is_some() {
         return 0;
@@ -230,7 +240,7 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
     keys.extend([(less, Do::ZoomOut), ("0 auto", Do::ZoomAuto)]);
     let text = format!(
         " {} ",
-        app.key_line(&keys, " · ", area.width.saturating_sub(6))
+        app.key_line(&keys, " · ", area.width.saturating_sub(6 + out.low()))
     );
     let width = u16::try_from(text.width()).unwrap_or(0);
     if text.trim().is_empty() || area.width < width + 4 {
@@ -253,7 +263,7 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     let agent = app.selected_agent();
     let open = match agent.map(|agent| (agent, app.status(agent))) {
         Some((agent, _)) if app.decision(&agent.session_id).is_some() => "o answer",
-        Some((_, Status::Finished)) => "o read the work",
+        Some((_, Status::Finished)) => "o read",
         Some((agent, _)) if app.has_result(agent) => "o result",
         _ => "o detail",
     };
