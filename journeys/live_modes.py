@@ -250,6 +250,8 @@ def run(j, nomux=False):
     K.tmux_window_size(j, ui, 80, 24)
     j.check("at 80x24 it has the whole screen by itself",
             j.wait(lambda: "╔═" not in ui.screen() and N.mode(ui, name) == "NORMAL", 10), ui.screen())
+    j.check("the agent's whole prompt is there, its last line too", j.wait(
+        lambda: re.search(r"❯.*\n─{20,}.*\n.*manual mode on", ui.screen()), 10), ui.screen())
     ui.show("80x24")
     if nomux:
         j.check("the agent's own terminal is 80x22 then", j.wait(
