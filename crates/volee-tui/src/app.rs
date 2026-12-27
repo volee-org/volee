@@ -273,6 +273,8 @@ pub enum Overlay {
     Themes(crate::picker::Picker),
     /// The sound window.
     Sound(crate::chime::Window),
+    /// The settings of volee.
+    Settings(crate::settings::Window),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -356,6 +358,8 @@ pub enum Effect {
     KeepBirds(crate::aviary::Taste),
     /// Remember after how long they come by themselves.
     KeepWait(crate::idle::After),
+    /// Ask the daemon to change a setting.
+    Setting(volee_proto::settings::SetParams),
     /// Write the sound chosen.
     KeepSound(volee_config::Sound),
     /// Play a sound once, to hear it.
@@ -499,6 +503,8 @@ pub struct App {
     pub(crate) saver: crate::saver::Saver,
     /// The sound settings the sound window works on.
     pub sound: crate::chime::Setup,
+    /// The settings asked of the daemon.
+    pub(crate) changing: crate::settings::Changing,
 }
 
 /// Who runs where, on which branch, and what git says of it.
@@ -538,7 +544,7 @@ impl App {
 
     /// Takes a new snapshot; the first one selects what is most urgent. What
     /// it returns reads again what is on screen and no longer true.
-    pub fn take(&mut self, snapshot: Snapshot) -> Option<Effect> {
+    pub fn take(&mut self, mut snapshot: Snapshot) -> Option<Effect> {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
@@ -547,7 +553,7 @@ impl App {
         let around = self.around();
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
-        self.follow_settings(&snapshot.settings);
+        self.take_settings(&mut snapshot.settings);
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
@@ -1847,6 +1853,9 @@ impl App {
         if let Some(Overlay::Sound(window)) = self.overlay.clone() {
             return self.sound_key(window, key.code);
         }
+        if let Some(Overlay::Settings(window)) = self.overlay.clone() {
+            return self.settings_key(window, key.code);
+        }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);
         }
@@ -1929,6 +1938,7 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(' ') => self.overlay = Some(Overlay::Leader(Vec::new())),
+            code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
             code if crate::gestures::LINK.is(code) => match self.can_press(Do::Link) {
                 Ok(()) => self.open_link(),
                 Err(why) => self.say(why),

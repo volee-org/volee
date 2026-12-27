@@ -1,0 +1,249 @@
+//! The state of the window and its keys.
+
+use ratatui::crossterm::event::KeyCode;
+use serde_json::Value;
+use volee_config::settings::{NONE, shown};
+use volee_proto::settings::{Setting, Source, find};
+use volee_sound::{Kind, Settings};
+
+use crate::app::{App, Effect, Overlay};
+
+/// The one setting whose change is asked twice.
+const ANSWERS: &str = "lead.answers";
+
+/// How much a key moves a number.
+const STEP: u64 = 5;
+
+/// The line the arrows are on, and what was said last.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Window {
+    pub(super) at: usize,
+    /// Whether it asks to let the lead answer.
+    pub(super) asks: bool,
+    /// What became of the last change, and whether it was kept.
+    pub(super) said: Option<(bool, String)>,
+}
+
+/// What a person reads of a setting.
+pub(super) struct Words {
+    pub(super) name: &'static str,
+    /// What it does.
+    pub(super) about: &'static str,
+    /// What it never does.
+    pub(super) limits: &'static [&'static str],
+}
+
+/// The words of `key`; none for a setting this interface is too old to know.
+#[rustfmt::skip]
+pub(super) fn words(key: &str) -> Option<Words> {
+    let (name, about) = match key {
+        ANSWERS => return Some(Words {
+            name: "the lead answers for me",
+            about: "When an agent asks you a question, the lead above it may answer. Its yes \
+                    counts as yours, even to publish or to install.",
+            limits: &[
+                "It can never accept the permission of a tool, change this setting, or answer \
+                 for the agent of another lead.",
+                "No agent can turn it on through volee: only you. If a program changed the file \
+                 itself, it would not count, and the Journal would say so.",
+            ],
+        }),
+        "review.auto" => ("automatic review", "Finished work is read by a small model as soon as it is there. It is an opinion: it stops nothing. When off, you ask for it with r."),
+        "reports" => ("reports", "When an agent finishes, fails or asks, the one above it hears of it. \"wake\": at once, even when it rests. \"wait\": at its next turn."),
+        "sound.enabled" => ("sounds", "The daemon plays them, even when this window is closed."),
+        "sound.volume" => ("volume", "From 0 to 100."),
+        "sound.question" => ("a question", "The sound of a question that waits for you."),
+        "sound.permission" => ("a permission", "The sound of a tool that waits for your yes."),
+        "sound.finished" => ("finished work", "The sound of work to read."),
+        "notifications.enabled" => ("system notification", "A notification of your system for what waits for you while no volee is open."),
+        "theme" => ("theme", "It changes as you move, in every volee that is open."),
+        "animations" => ("animations", "What moves in the Tree and around the birds."),
+        "birds_after" => ("birds at rest", "The tree and its birds come by themselves once you no longer touch volee."),
+        _ => return None,
+    };
+    Some(Words { name, about, limits: &[] })
+}
+
+/// The value as the person reads it.
+pub(super) fn said(key: &str, value: &Value) -> String {
+    match (key, value) {
+        ("sound.volume", Value::Number(volume)) => format!("{volume}%"),
+        ("birds_after", Value::Number(minutes)) => format!("after {minutes} min"),
+        _ => shown(value),
+    }
+}
+
+/// Whether `key` is one of those that `sounds` switches off together.
+pub(super) fn under_sounds(key: &str) -> bool {
+    key.starts_with("sound.") && key != "sound.enabled"
+}
+
+impl App {
+    /// `,`: opens the window, on its first line.
+    pub(crate) fn open_settings(&mut self) {
+        if self.snapshot.settings.is_empty() {
+            self.say("the settings come from the daemon, which has not said them".to_owned());
+            return;
+        }
+        self.overlay = Some(Overlay::Settings(Window::default()));
+    }
+
+    /// Says why a change was not kept, in the window when it is still open.
+    pub(super) fn setting_refused(&mut self, why: &str) {
+        if let Some(Overlay::Settings(window)) = &mut self.overlay {
+            window.said = Some((false, why.to_owned()));
+        } else {
+            self.note = Some(format!("setting not kept: {why}"));
+        }
+    }
+
+    pub(crate) fn settings_key(&mut self, mut window: Window, code: KeyCode) -> Option<Effect> {
+        let count = self.snapshot.settings.len();
+        window.at = window.at.min(count.saturating_sub(1));
+        let Some(setting) = self.snapshot.settings.get(window.at).cloned() else {
+            self.overlay = None;
+            return None;
+        };
+        window.said = None;
+        if window.asks {
+            window.asks = false;
+            let yes = code == KeyCode::Char('y');
+            return if yes {
+                self.set(window, &setting, Some(true.into()))
+            } else {
+                self.overlay = Some(Overlay::Settings(window));
+                None
+            };
+        }
+        match code {
+            KeyCode::Esc | KeyCode::Char(',') => {
+                self.overlay = None;
+                return None;
+            }
+            KeyCode::Char('q') => return Some(Effect::Quit),
+            KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
+            KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
+            KeyCode::Left | KeyCode::Char('h') => return self.step(window, &setting, false),
+            KeyCode::Right | KeyCode::Char('l' | ' ') => return self.step(window, &setting, true),
+            KeyCode::Char('r') if setting.source == Source::Chosen => {
+                return self.set(window, &setting, None);
+            }
+            KeyCode::Char('p') if setting.key.starts_with("sound.") => {
+                self.overlay = Some(Overlay::Settings(window));
+                return Some(self.hear_setting(&setting.key));
+            }
+            KeyCode::Char('e') if setting.source == Source::ConfigLua => {
+                let folder = self.changing.folder.clone()?;
+                let line = setting.lines.first().map_or(1, |line| line.number);
+                self.overlay = None;
+                return self.edit(
+                    None,
+                    Some(folder),
+                    Some("config.lua".to_owned()),
+                    u32::try_from(line).unwrap_or(1),
+                );
+            }
+            _ => {}
+        }
+        self.overlay = Some(Overlay::Settings(window));
+        None
+    }
+
+    /// The next value of the line, or the one before.
+    fn step(&mut self, mut window: Window, setting: &Setting, forward: bool) -> Option<Effect> {
+        if setting.refused.is_some() {
+            window.said = Some((false, locked(setting)));
+            self.overlay = Some(Overlay::Settings(window));
+            return None;
+        }
+        let Some(value) = self.beside(setting, forward) else {
+            self.overlay = Some(Overlay::Settings(window));
+            return None;
+        };
+        if setting.key == ANSWERS && value == true {
+            window.asks = true;
+            self.overlay = Some(Overlay::Settings(window));
+            return None;
+        }
+        self.set(window, setting, Some(value))
+    }
+
+    fn set(
+        &mut self,
+        mut window: Window,
+        setting: &Setting,
+        value: Option<Value>,
+    ) -> Option<Effect> {
+        let now = value.as_ref().unwrap_or(&setting.default);
+        let name = words(&setting.key).map_or(setting.key.as_str(), |words| words.name);
+        let how = if value.is_some() { "" } else { ", the default" };
+        window.said = Some((true, format!("✓ {name}: {}{how}", said(&setting.key, now))));
+        self.overlay = Some(Overlay::Settings(window));
+        self.change_setting(&setting.key, value)
+    }
+
+    /// The value after the one of `setting`, or before; nothing at the end of a
+    /// number, or when there is no other.
+    fn beside(&self, setting: &Setting, forward: bool) -> Option<Value> {
+        if let Some(most) = setting.up_to {
+            let now = setting.value.as_u64()?;
+            let to = if forward {
+                (now + STEP).min(u64::from(most))
+            } else {
+                now.saturating_sub(STEP)
+            };
+            return (to != now).then(|| to.into());
+        }
+        // Only the interface knows the themes of this machine.
+        let themes: Vec<Value> = if setting.key == "theme" {
+            let themes = self.look.themes();
+            let had = themes.iter().filter(|theme| theme.unavailable.is_none());
+            had.map(|theme| Value::from(theme.id.as_str())).collect()
+        } else {
+            Vec::new()
+        };
+        let choices = if themes.is_empty() {
+            &setting.choices
+        } else {
+            &themes
+        };
+        let count = choices.len();
+        let at = choices.iter().position(|one| *one == setting.value);
+        let to = match (at, forward) {
+            (Some(at), true) => (at + 1) % count,
+            (Some(at), false) => (at + count - 1) % count,
+            // One that is no longer there: from the first.
+            (None, _) => 0,
+        };
+        choices
+            .get(to)
+            .filter(|one| **one != setting.value)
+            .cloned()
+    }
+
+    /// The sound of a line, as the daemon would play it, even when it is off.
+    fn hear_setting(&self, key: &str) -> Effect {
+        let settings = Settings::merge(&self.sound.config, &self.sound.chosen);
+        let kind = (key.strip_prefix("sound."))
+            .and_then(Kind::parse)
+            .unwrap_or(Kind::Question);
+        // What is on screen, which the files may not say yet.
+        let on_screen = find(&self.snapshot.settings, &format!("sound.{}", kind.word()))
+            .and_then(|setting| setting.value.as_str())
+            .filter(|name| *name != NONE);
+        Effect::PlaySound {
+            name: on_screen.unwrap_or(&settings.kind(kind).name).to_owned(),
+            volume: settings.volume.max(1),
+            player: settings.player,
+        }
+    }
+}
+
+/// Why a line does not change here, in one line.
+fn locked(setting: &Setting) -> String {
+    if setting.source == Source::ConfigLua {
+        "config.lua sets it, which wins: change it there".to_owned()
+    } else {
+        setting.refused.clone().unwrap_or_default()
+    }
+}

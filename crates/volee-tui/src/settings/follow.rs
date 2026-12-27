@@ -12,12 +12,12 @@ use crate::idle::After;
 impl App {
     /// Follows the settings of a new snapshot. Only what changed since the last
     /// one counts: a theme just picked here is not in the snapshot on its way.
+    /// The files said the first ones already, but for what moves.
     pub(crate) fn follow_settings(&mut self, now: &[Setting]) {
-        // Only the daemon knows whether things move: nothing here says it.
-        if let Some(animations) = find(now, "animations") {
+        let known = !self.snapshot.settings.is_empty();
+        if !known && let Some(animations) = find(now, "animations") {
             self.act.settings.animations = animations.on();
         }
-        let known = !self.snapshot.settings.is_empty();
         let changed: Vec<Setting> = (now.iter())
             .filter(|new| {
                 let old = find(&self.snapshot.settings, &new.key);
@@ -35,6 +35,7 @@ impl App {
         let chosen = setting.source == Source::Chosen;
         let value = &setting.value;
         match setting.key.as_str() {
+            "animations" => self.act.settings.animations = setting.on(),
             "theme" => {
                 let Some(theme) = value.as_str() else { return };
                 self.look.config = config.then(|| theme.to_owned());

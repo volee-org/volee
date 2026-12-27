@@ -197,6 +197,11 @@ impl App {
                     );
                     None
                 }
+                // Changed on screen, and nowhere else.
+                Effect::Setting(_) => self.setting_said(&Acted {
+                    ok: true,
+                    message: String::new(),
+                }),
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)

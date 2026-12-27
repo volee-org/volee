@@ -41,6 +41,8 @@ impl Key {
 pub(crate) const OPEN: Key = Key::Enter;
 /// Links the selected session: puts it under a lead or a mission.
 pub(crate) const LINK: Key = Key::Char('L');
+/// Opens the settings of volee.
+pub(crate) const SETTINGS: Key = Key::Char(',');
 /// Shows every key.
 pub(crate) const HELP: Key = Key::Char('?');
 

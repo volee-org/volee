@@ -126,6 +126,8 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// A setting was changed, or why it was not.
+    Setting(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
     /// Whether volee holds a message: the session, its key, the answer.
@@ -1290,7 +1292,7 @@ impl App {
     }
 
     /// Opens an editor, asking which one when there are several.
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         session_id: Option<String>,
         dir: Option<PathBuf>,
@@ -1957,6 +1959,7 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Setting(said) => return self.setting_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),

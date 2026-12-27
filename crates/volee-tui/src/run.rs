@@ -237,6 +237,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         chosen: volee_sound::load_chosen(&options.sound_file),
         names: volee_sound::available(&home),
     };
+    app.changing.folder = options.settings.parent().map(Path::to_path_buf);
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
     app.saver = Saver::new(
@@ -584,6 +585,13 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         },
                     );
                 }
+                Some(Effect::Setting(params)) => {
+                    let (socket, sender) = (options.socket.clone(), sender.clone());
+                    thread::spawn(move || {
+                        let said = crate::settings::ask(&socket, params);
+                        let _ = sender.send(Message::Reply(Box::new(Reply::Setting(said))));
+                    });
+                }
                 Some(Effect::KeepSound(chosen)) => {
                     if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
                         app.note = Some(format!(
@@ -891,6 +899,10 @@ fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
+    let mut settings = demo.snapshot.settings.iter_mut();
+    if let Some(theme) = settings.find(|setting| setting.key == "theme") {
+        theme.value = app.look.theme.clone().into();
+    }
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
     demo.saver = Saver::new(app.saver.waits, now());

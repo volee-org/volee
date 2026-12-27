@@ -1,0 +1,454 @@
+//! The window drawn: the list on the left and what the line does on its right,
+//! or under the list on a narrow screen.
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+use unicode_width::UnicodeWidthStr;
+use volee_proto::settings::{Group, Setting, Source, find};
+
+use super::window::{Window, said, under_sounds, words};
+use crate::app::App;
+use crate::draw::windows::{keep_the_colors, keys, open_at, wrap};
+use crate::draw::{put, windows};
+use crate::select::map::unmarked;
+use crate::theme::{self, badge, bold, fg};
+
+/// From this many columns on, what a line does is beside the list.
+const BESIDE: u16 = 110;
+/// Where the values start, from the names.
+const VALUES: u16 = 31;
+/// The most lines under the list.
+const UNDER: usize = 5;
+
+/// The frame of a window of settings, in the middle of `area`. `tabs` are the
+/// windows `tab` goes through, `on` is the one shown. Returns the whole of it,
+/// frame included.
+pub(crate) fn frame(
+    buffer: &mut Buffer,
+    area: Rect,
+    (width, height): (u16, u16),
+    tabs: &[&str],
+    on: usize,
+) -> Rect {
+    let width = width.min(area.width.saturating_sub(2));
+    let height = height.min(area.height.saturating_sub(2));
+    let at = Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    );
+    open_at(buffer, at, "");
+    let mut x = at.x + 2;
+    for (index, tab) in tabs.iter().enumerate() {
+        let style = if index == on {
+            badge(theme::MAUVE)
+        } else {
+            fg(theme::DIM)
+        };
+        let room = at.right().saturating_sub(x + 2);
+        x = put(buffer, x, at.y, room, &format!(" {tab} "), style) + 1;
+    }
+    at
+}
+
+/// A line of a list of settings.
+pub(crate) struct Line<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) value: &'a str,
+    /// Its value when it can be changed here.
+    pub(crate) style: Style,
+    /// What is written on the right: where the value comes from.
+    pub(crate) source: (&'a str, Style),
+    /// The arrows are on it.
+    pub(crate) here: bool,
+    /// It changes nothing as things are.
+    pub(crate) dim: bool,
+    /// The arrows change it.
+    pub(crate) change: bool,
+    /// What follows the value, as a volume does.
+    pub(crate) after: &'a str,
+}
+
+/// Draws `line` over the width of `at`.
+pub(crate) fn row(buffer: &mut Buffer, at: Rect, line: &Line<'_>) {
+    let Rect { x, y, width, .. } = at;
+    if line.here {
+        put(buffer, x, y, 1, "▸", bold(theme::LAVENDER));
+    }
+    let name = match (line.dim, line.here) {
+        (true, _) => fg(theme::FAINT),
+        (_, true) => bold(theme::LAVENDER),
+        _ => fg(theme::TEXT),
+    };
+    put(buffer, x + 2, y, VALUES.saturating_sub(5), line.name, name);
+    let (text, style) = line.source;
+    let long = u16::try_from(text.width()).unwrap_or(width);
+    let right = (x + width).saturating_sub(long);
+    put(buffer, right, y, long, text, style);
+    let change = line.here && line.change;
+    if change {
+        put(buffer, x + VALUES - 2, y, 1, "‹", bold(theme::LAVENDER));
+    }
+    let style = if line.dim {
+        fg(theme::FAINT)
+    } else {
+        line.style
+    };
+    let room = |from: u16| right.saturating_sub(from + 1);
+    let from = x + VALUES;
+    // The mark after it keeps its place.
+    let mut end = put(buffer, from, y, room(from + 2), line.value, style);
+    if change {
+        end = put(buffer, end + 1, y, 1, "›", bold(theme::LAVENDER));
+    }
+    if !line.after.is_empty() {
+        put(buffer, end + 2, y, room(end + 2), line.after, style);
+    }
+}
+
+/// Writes `text` cut at words, `most` lines of it; returns how many it took.
+pub(crate) fn paragraph(
+    buffer: &mut Buffer,
+    at: Rect,
+    text: &str,
+    most: usize,
+    style: Style,
+) -> u16 {
+    let lines = wrap(text, usize::from(at.width));
+    let most = most.min(usize::from(at.height));
+    let cut = lines.len() > most;
+    let mut y = at.y;
+    for (index, line) in lines.iter().take(most).enumerate() {
+        let line = if cut && index + 1 == most {
+            format!("{}…", unmarked(line).0)
+        } else {
+            line.clone()
+        };
+        put(buffer, at.x, y, at.width, &line, style);
+        y += 1;
+    }
+    y - at.y
+}
+
+fn heading(group: Group) -> &'static str {
+    match group {
+        Group::Decides => "WHO DECIDES",
+        Group::Tells => "TELLING YOU",
+        Group::Looks => "HOW IT LOOKS",
+    }
+}
+
+/// What the list is made of, from top to bottom.
+enum Item<'a> {
+    Blank,
+    Heading(Group),
+    Line(usize, &'a Setting),
+}
+
+fn items(settings: &[Setting], blanks: bool) -> Vec<Item<'_>> {
+    let mut items = Vec::new();
+    let mut group = None;
+    for (index, setting) in settings.iter().enumerate() {
+        if group != Some(setting.group) {
+            if group.is_some() && blanks {
+                items.push(Item::Blank);
+            }
+            group = Some(setting.group);
+            items.push(Item::Heading(setting.group));
+        }
+        items.push(Item::Line(index, setting));
+    }
+    items
+}
+
+/// The window, over `area`.
+pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) {
+    let settings = &app.snapshot.settings;
+    let at = window.at.min(settings.len().saturating_sub(1));
+    let Some(current) = settings.get(at) else {
+        return;
+    };
+    let beside = area.width >= BESIDE;
+    let size = if !beside {
+        (78, 22)
+    } else if area.width < 150 {
+        (108, 32)
+    } else {
+        (134, 34)
+    };
+    let whole = frame(buffer, area, size, &["settings of volee"], 0);
+    // The colors are what is being chosen there.
+    if current.key == "theme" {
+        keep_the_colors();
+    }
+    if whole.width < 24 || whole.height < 8 {
+        return;
+    }
+    let list = Rect::new(
+        whole.x + 3,
+        whole.y + 2,
+        match whole.width {
+            _ if !beside => whole.width - 6,
+            ..120 => 58,
+            _ => 64,
+        },
+        // Under the list: a rule, what the line does, what was said, the keys.
+        whole
+            .height
+            .saturating_sub(if beside { 6 } else { 11 })
+            .max(1),
+    );
+    lines(app, buffer, list, at, beside);
+    let room = if beside {
+        let left = list.right() + 3;
+        for y in whole.y + 1..whole.bottom() - 3 {
+            put(buffer, left - 2, y, 1, "│", fg(theme::FAINT));
+        }
+        Rect::new(
+            left,
+            list.y,
+            whole.right().saturating_sub(left + 3),
+            whole.height.saturating_sub(5),
+        )
+    } else {
+        let y = list.bottom() + 1;
+        Rect::new(
+            list.x,
+            y,
+            list.width,
+            whole.bottom().saturating_sub(y + 3).min(5),
+        )
+    };
+    if window.asks {
+        asks(buffer, room, current, beside);
+    } else {
+        detail(buffer, room, current, beside);
+        foot(buffer, whole, current);
+    }
+    if let Some((kept, text)) = &window.said {
+        let color = if *kept { theme::GREEN } else { theme::YELLOW };
+        let y = whole.bottom() - 3;
+        put(buffer, list.x, y, whole.width - 6, text, fg(color));
+    }
+}
+
+fn lines(app: &App, buffer: &mut Buffer, list: Rect, at: usize, beside: bool) {
+    let settings = &app.snapshot.settings;
+    let items = items(settings, beside);
+    let room = usize::from(list.height);
+    let here = (items.iter())
+        .position(|item| matches!(item, Item::Line(index, _) if *index == at))
+        .unwrap_or_default();
+    let top = (here.saturating_sub(room / 2)).min(items.len().saturating_sub(room));
+    let sounds = find(settings, "sound.enabled").is_none_or(Setting::on);
+    for (item, y) in items.iter().skip(top).take(room).zip(list.y..) {
+        let line = Rect::new(list.x, y, list.width, 1);
+        match item {
+            Item::Blank => {}
+            Item::Heading(group) => {
+                let end = put(
+                    buffer,
+                    line.x,
+                    y,
+                    line.width,
+                    heading(*group),
+                    bold(theme::MAUVE),
+                );
+                let rest = line.right().saturating_sub(end + 1);
+                rule(buffer, end + 1, y, rest);
+            }
+            Item::Line(index, setting) => {
+                one(buffer, line, setting, *index == at, sounds, beside);
+            }
+        }
+    }
+    if !beside {
+        let y = list.bottom();
+        rule(buffer, list.x - 2, y, list.width + 4);
+        let below = items.len().saturating_sub(top + room);
+        let more = match (top > 0, below) {
+            (false, 0) => String::new(),
+            (true, 0) => " ▴ ".to_owned(),
+            (false, below) => format!(" ▾ {below} more "),
+            (true, below) => format!(" ▴ ▾ {below} more "),
+        };
+        let long = u16::try_from(more.width()).unwrap_or(0);
+        put(
+            buffer,
+            list.right().saturating_sub(long),
+            y,
+            long,
+            &more,
+            fg(theme::DIM),
+        );
+    }
+}
+
+fn rule(buffer: &mut Buffer, x: u16, y: u16, width: u16) {
+    put(
+        buffer,
+        x,
+        y,
+        width,
+        &"─".repeat(usize::from(width)),
+        fg(theme::FAINT),
+    );
+}
+
+fn one(buffer: &mut Buffer, at: Rect, setting: &Setting, here: bool, sounds: bool, beside: bool) {
+    let name = words(&setting.key).map_or(setting.key.as_str(), |words| words.name);
+    let under = under_sounds(&setting.key);
+    let name = if under {
+        format!("  {name}")
+    } else {
+        name.to_owned()
+    };
+    let value = said(&setting.key, &setting.value);
+    let after = match (setting.up_to, setting.value.as_u64()) {
+        (Some(100), Some(volume)) if beside => bar(volume),
+        _ => String::new(),
+    };
+    let style = match setting.value.as_bool() {
+        Some(true) => bold(theme::GREEN),
+        Some(false) => bold(theme::DIM),
+        None => bold(theme::TEXT),
+    };
+    row(
+        buffer,
+        at,
+        &Line {
+            name: &name,
+            value: &value,
+            style,
+            source: match (&setting.problem, setting.source) {
+                (Some(_), _) => ("! see here", fg(theme::YELLOW)),
+                (_, Source::ConfigLua) => ("config.lua", fg(theme::PEACH)),
+                (_, Source::Chosen) => ("chosen here", fg(theme::LAVENDER)),
+                (_, Source::Default) => ("default", fg(theme::FAINT)),
+            },
+            here,
+            dim: under && !sounds,
+            change: setting.refused.is_none(),
+            after: &after,
+        },
+    );
+}
+
+/// Ten cells, filled in proportion.
+fn bar(volume: u64) -> String {
+    let full = usize::try_from(volume.div_ceil(10).min(10)).unwrap_or(10);
+    format!("{}{}", "▮".repeat(full), "▯".repeat(10 - full))
+}
+
+/// Writes one paragraph after another, with air between them when there is.
+struct Column<'a> {
+    buffer: &'a mut Buffer,
+    room: Rect,
+    air: bool,
+}
+
+impl Column<'_> {
+    fn say(&mut self, text: &str, most: usize, style: Style) {
+        let took = paragraph(self.buffer, self.room, text, most, style);
+        self.down(took);
+    }
+
+    fn down(&mut self, lines: u16) {
+        let lines = (lines + u16::from(self.air)).min(self.room.height);
+        self.room.y += lines;
+        self.room.height -= lines;
+    }
+}
+
+/// What the line does, and why it does not change here when it does not.
+fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
+    let words = words(&setting.key);
+    let most = if beside { usize::MAX } else { UNDER };
+    let mut column = Column {
+        buffer,
+        room,
+        air: beside,
+    };
+    let name = words
+        .as_ref()
+        .map_or(setting.key.as_str(), |words| words.name);
+    if beside {
+        column.say(name, 1, bold(theme::LAVENDER));
+    }
+    let config = setting.source == Source::ConfigLua;
+    // On a small screen, what holds the line says more than what it does.
+    if let Some(problem) = &setting.problem {
+        column.say(problem, most, fg(theme::YELLOW));
+    }
+    if beside || !(config || setting.problem.is_some()) {
+        let about = words.as_ref().map_or("", |words| words.about);
+        let limits = words.as_ref().is_some_and(|words| !words.limits.is_empty());
+        let most = if beside || !limits { most } else { 2 };
+        column.say(about, most, fg(theme::TEXT));
+    }
+    if config {
+        let why = if beside {
+            "Written in config.lua, which always wins: volee never changes that file. To change \
+             it here, remove this:"
+        } else {
+            "Written in config.lua, which wins. To change it here, remove this:"
+        };
+        column.say(why, most, fg(theme::PEACH));
+        for line in &setting.lines {
+            let text = format!("  {}  {}", line.number, line.text);
+            column.say(&text, 1, bold(theme::TEXT));
+        }
+    } else if let Some(refused) = &setting.refused {
+        column.say(refused, most, fg(theme::PEACH));
+    }
+    for limit in words.map_or(&[][..], |words| words.limits) {
+        column.say(limit, most, fg(theme::DIM));
+    }
+    if beside && setting.source == Source::Chosen {
+        let usual = said(&setting.key, &setting.default);
+        let text = format!("Chosen here. The default is \"{usual}\": r to go back to it.");
+        column.say(&text, most, fg(theme::DIM));
+    }
+}
+
+/// The question before the lead may answer.
+fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
+    let mut column = Column {
+        buffer,
+        room,
+        air: beside,
+    };
+    let words = words(&setting.key);
+    if beside {
+        let name = words.as_ref().map_or("", |words| words.name);
+        column.say(name, 1, bold(theme::LAVENDER));
+    }
+    let question = "Let the lead answer in your place, even to publish or to install?";
+    column.say(question, usize::MAX, bold(theme::YELLOW));
+    if let Some(limit) = words.and_then(|words| words.limits.first()) {
+        column.say(limit, usize::MAX, fg(theme::DIM));
+    }
+    let Rect { x, y, width, .. } = column.room;
+    keys(buffer, x, y, width, "y yes, I let it   esc no");
+}
+
+/// The keys that do something on this line.
+fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting) {
+    let mut line = vec!["↑↓ line"];
+    if setting.source == Source::ConfigLua {
+        line.push("e open config.lua");
+    } else if setting.refused.is_none() {
+        line.push("←→ change");
+    }
+    if setting.source == Source::Chosen {
+        line.push("r default");
+    }
+    if setting.key.starts_with("sound.") {
+        line.push("p hear it");
+    }
+    line.push("esc close");
+    let room = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);
+    windows::foot(buffer, room, &line.join("   "));
+}

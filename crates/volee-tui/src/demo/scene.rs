@@ -296,7 +296,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         again: Vec::new(),
         settled: Vec::new(),
         lead_answers: false,
-        settings: Vec::new(),
+        settings: crate::settings::invented(),
         lead_first: BTreeMap::new(),
         disk_low: None,
         revision: 1,
