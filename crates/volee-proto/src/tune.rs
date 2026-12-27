@@ -1,0 +1,364 @@
+//! The settings of one agent: what they are today, what can be changed, and
+//! the change that waits (ADR 0067).
+//!
+//! Claude Code only takes other options when a session starts, so a change
+//! stops the agent and resumes its conversation. A change is only ever asked
+//! by the person, or by the lead above the agent for its model and effort.
+
+use serde::{Deserialize, Serialize};
+
+use crate::act::{Acted, AgentRef};
+use crate::methods::Method;
+
+/// One setting of an agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Field {
+    /// The model.
+    Model,
+    /// The effort.
+    Effort,
+    /// The permission mode.
+    PermissionMode,
+    /// Whether the lead answers its questions for the person (ADR 0031).
+    LeadAnswers,
+}
+
+impl Field {
+    /// All of them, in the order they are shown.
+    pub const ALL: [Self; 4] = [
+        Self::Model,
+        Self::Effort,
+        Self::PermissionMode,
+        Self::LeadAnswers,
+    ];
+
+    /// Its name in a sentence.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Model => "model",
+            Self::Effort => "effort",
+            Self::PermissionMode => "permission mode",
+            Self::LeadAnswers => "\"the lead answers for it\"",
+        }
+    }
+
+    /// Whether changing it stops the agent and resumes it. The last one is
+    /// volee's own.
+    #[must_use]
+    pub fn restarts(self) -> bool {
+        self != Self::LeadAnswers
+    }
+}
+
+/// The efforts Claude Code takes.
+pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+
+/// The permission modes volee offers. Not `bypassPermissions`, which asks
+/// nothing, nor `dontAsk`, which refuses in silence.
+pub const MODES: [&str; 4] = ["manual", "acceptEdits", "auto", "plan"];
+
+/// Where a value is known from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Source {
+    /// Its last turn ran with it: Claude Code said so.
+    Turn,
+    /// It was asked at its launch, and no turn said it yet.
+    Launch,
+    /// The last change set it, and no turn said it since.
+    Change,
+    /// The person chose it for this agent.
+    Agent,
+    /// It follows the general setting.
+    General,
+    /// Nothing says it.
+    #[default]
+    Unknown,
+}
+
+/// The value of a setting today, and whether it can be changed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Setting {
+    /// Which one.
+    pub field: Field,
+    /// Its value; `None` when nothing says it.
+    pub value: Option<String>,
+    /// Where it is known from.
+    pub source: Source,
+    /// Why it cannot be changed for this agent; `None` when it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<String>,
+}
+
+/// What a change does to the conversation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Way {
+    /// It goes on in the same session.
+    Same,
+    /// Claude Code goes on in a copy of it, under another session id, and the
+    /// first one stays ended.
+    #[default]
+    Copy,
+}
+
+/// The settings of one agent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tuning {
+    /// Its session.
+    pub session_id: String,
+    /// Its name.
+    pub name: String,
+    /// Its settings, in the order of [`Field::ALL`].
+    pub settings: Vec<Setting>,
+    /// How its conversation goes on after a change of the first three.
+    pub way: Way,
+    /// The tokens of its conversation, as its last reply counted them: what
+    /// another model reads again without its cache.
+    #[serde(default)]
+    pub context_tokens: Option<u64>,
+    /// What runs with it and ends with it, one short line each.
+    #[serde(default)]
+    pub ends_with_it: Vec<String>,
+    /// The newest change asked for it.
+    #[serde(default)]
+    pub change: Option<Change>,
+}
+
+impl Tuning {
+    /// The setting `field`.
+    #[must_use]
+    pub fn setting(&self, field: Field) -> Option<&Setting> {
+        self.settings.iter().find(|setting| setting.field == field)
+    }
+}
+
+/// Whether the lead answers for one agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Answers {
+    /// As the general setting says.
+    General,
+    /// Yes, whatever the general setting says.
+    Yes,
+    /// No, whatever the general setting says.
+    No,
+}
+
+impl Answers {
+    /// The agent's own value; `None` follows the general setting.
+    #[must_use]
+    pub fn own(self) -> Option<bool> {
+        match self {
+            Self::General => None,
+            Self::Yes => Some(true),
+            Self::No => Some(false),
+        }
+    }
+}
+
+/// The settings to change: only those that are named.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wanted {
+    /// A model, as `--model` takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// An effort of [`EFFORTS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// A permission mode of [`MODES`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_answers: Option<Answers>,
+}
+
+impl Wanted {
+    /// The settings it names.
+    #[must_use]
+    pub fn fields(&self) -> Vec<Field> {
+        let named = [
+            self.model.is_some(),
+            self.effort.is_some(),
+            self.permission_mode.is_some(),
+            self.lead_answers.is_some(),
+        ];
+        let all = Field::ALL.into_iter().zip(named);
+        all.filter(|(_, named)| *named).map(|(f, _)| f).collect()
+    }
+
+    /// Whether it needs the agent to be stopped and resumed.
+    #[must_use]
+    pub fn restarts(&self) -> bool {
+        self.fields().into_iter().any(Field::restarts)
+    }
+
+    /// In words: `model sonnet, effort high`.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let named = [
+            ("model", &self.model),
+            ("effort", &self.effort),
+            ("permission mode", &self.permission_mode),
+        ];
+        let mut words: Vec<String> = named
+            .into_iter()
+            .filter_map(|(name, value)| Some(format!("{name} {}", value.as_ref()?)))
+            .collect();
+        words.extend(self.lead_answers.map(|answers| {
+            match answers {
+                Answers::General => "lead answers as set for all",
+                Answers::Yes => "lead answers yes",
+                Answers::No => "lead answers no",
+            }
+            .to_owned()
+        }));
+        words.join(", ")
+    }
+}
+
+/// How far a change got.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Progress {
+    /// It waits until the agent rests; `why` says what for.
+    Waiting {
+        /// What it waits for.
+        why: String,
+    },
+    /// The agent is stopped for it, and comes back in a few seconds.
+    Stopped,
+    /// The agent runs again with it, in `session_id`: another one than before
+    /// when its conversation went on in a copy.
+    Back {
+        /// The session it goes on in.
+        session_id: String,
+    },
+    /// It was not done; `restored` says whether the agent runs as before.
+    Failed {
+        /// What went wrong.
+        why: String,
+        /// It runs again with the settings it had.
+        restored: bool,
+    },
+    /// It was let go before anything was touched: cancelled, or the agent
+    /// ended.
+    Dropped {
+        /// Why.
+        why: String,
+    },
+}
+
+impl Progress {
+    /// Whether something is still to come.
+    #[must_use]
+    pub fn open(&self) -> bool {
+        matches!(self, Self::Waiting { .. } | Self::Stopped)
+    }
+}
+
+/// A change asked for an agent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Change {
+    /// What is asked.
+    pub wanted: Wanted,
+    /// The name of the lead that asked; `None` for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// When it was asked, in milliseconds since the Unix epoch.
+    pub asked_at: i64,
+    /// Since when it is where it is.
+    pub since: i64,
+    /// How far it got.
+    pub progress: Progress,
+}
+
+/// The settings of an agent today.
+#[derive(Debug, Clone, Copy)]
+pub struct TuneRead;
+
+impl Method for TuneRead {
+    const NAME: &'static str = "tune.read";
+    type Params = AgentRef;
+    type Output = Tuning;
+}
+
+/// Asks for a change. One asked while another waits takes its place, for the
+/// settings it names.
+#[derive(Debug, Clone, Copy)]
+pub struct TuneAsk;
+
+impl Method for TuneAsk {
+    const NAME: &'static str = "tune.ask";
+    type Params = AskParams;
+    type Output = Acted;
+}
+
+/// Parameters of [`TuneAsk`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskParams {
+    /// The session of the agent.
+    pub session_id: String,
+    /// What to change.
+    pub wanted: Wanted,
+    /// The session of the agent that asks, as it says; empty for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+/// Lets go of a change that still waits.
+#[derive(Debug, Clone, Copy)]
+pub struct TuneCancel;
+
+impl Method for TuneCancel {
+    const NAME: &'static str = "tune.cancel";
+    type Params = CancelParams;
+    type Output = Acted;
+}
+
+/// Parameters of [`TuneCancel`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CancelParams {
+    /// The session of the agent.
+    pub session_id: String,
+    /// The session of the agent that asks, as it says; empty for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_says_what_it_names_and_whether_it_restarts() {
+        let wanted = Wanted {
+            model: Some("sonnet".to_owned()),
+            effort: Some("high".to_owned()),
+            ..Wanted::default()
+        };
+        assert_eq!(wanted.words(), "model sonnet, effort high");
+        assert!(wanted.restarts());
+        let own = Wanted {
+            lead_answers: Some(Answers::No),
+            ..Wanted::default()
+        };
+        assert_eq!(own.fields(), [Field::LeadAnswers]);
+        assert!(!own.restarts());
+        assert!(Wanted::default().fields().is_empty());
+    }
+
+    #[test]
+    fn progress_reads_as_one_word_on_the_wire() {
+        let back = Progress::Back {
+            session_id: "s2".to_owned(),
+        };
+        let text = serde_json::to_string(&back).unwrap();
+        assert_eq!(text, r#"{"state":"back","session_id":"s2"}"#);
+        assert!(!back.open());
+        assert!(Progress::Stopped.open());
+    }
+}

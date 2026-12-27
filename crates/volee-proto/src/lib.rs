@@ -37,6 +37,7 @@ pub mod report;
 pub mod roles;
 pub mod rpc;
 pub mod trees;
+pub mod tune;
 pub mod ui;
 pub mod work;
 
