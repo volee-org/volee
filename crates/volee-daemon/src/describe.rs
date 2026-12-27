@@ -632,12 +632,9 @@ impl Descriptions {
     }
 
     fn inputs(&self, card: &AgentCard, launches: &[LaunchRecord]) -> Inputs {
-        let launch = launches.iter().find(|record| {
-            record.session_id.as_deref() == Some(card.session_id.as_str())
-                || (record.session_id.is_none()
-                    && record.name.as_str() == card.name.as_deref().unwrap_or_default()
-                    && record.cwd == card.cwd)
-        });
+        let launch = launches
+            .iter()
+            .find(|record| record.is_of(&card.session_id));
         let digest = self.digests.of(&self.lock(), &card.session_id);
         Inputs {
             launch_task: launch.and_then(|record| record.task.clone()),
@@ -674,7 +671,7 @@ impl Descriptions {
             }
             let launch_task = launches
                 .iter()
-                .find(|record| record.session_id.as_deref() == Some(card.session_id.as_str()))
+                .find(|record| record.is_of(&card.session_id))
                 .and_then(|record| record.task.clone());
             let looked = Looked {
                 events: card.hooks.events,

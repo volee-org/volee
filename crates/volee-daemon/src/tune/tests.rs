@@ -57,6 +57,7 @@ fn runs(id: &str, source: DroneSource) -> Drone {
         kind: "bash".to_owned(),
         task: Some("npm run dev".to_owned()),
         source,
+        uncertain: false,
         started_at: 1,
         ended_at: None,
         end: volee_proto::ui::DroneEnd::default(),
@@ -129,6 +130,18 @@ fn what_cannot_be_changed_says_why() {
             .contains("did not launch")
     );
     assert_eq!(why(&snapshot, None, Field::LeadAnswers), None);
+    // Its name and its folder are those of a launch: that is no proof.
+    worker(&mut snapshot).may_be = Some(volee_proto::ui::MayBe {
+        launch: "l1".to_owned(),
+        place: Place::Worker,
+        mission: Some("cart".to_owned()),
+    });
+    let unproven = why(&snapshot, None, Field::Model).unwrap();
+    assert!(
+        unproven.contains("the worker of cart") && unproven.contains("with L"),
+        "{unproven}"
+    );
+    worker(&mut snapshot).may_be = None;
     worker(&mut snapshot).background = false;
     let terminal = why(&snapshot, Some(&record), Field::Effort).unwrap();
     assert!(terminal.contains("terminal"), "{terminal}");
@@ -196,6 +209,25 @@ fn a_program_that_was_shown_holds_nothing_and_a_new_one_asks_again() {
         panic!("a program nobody was shown");
     };
     assert!(why.contains("npm run dev"), "{why}");
+}
+
+#[test]
+fn what_nothing_proves_its_own_is_said_apart() {
+    let mut agent = scene().agents.remove(2);
+    let marked = Drone {
+        uncertain: true,
+        ..runs("8", DroneSource::Program)
+    };
+    agent.drones = vec![marked, runs("7", DroneSource::Command)];
+    let all = ends_with(&agent);
+    let said: Vec<String> = Ends::sorted(&all).map(Ends::said).collect();
+    assert_eq!(
+        said,
+        [
+            "Ends with it: bash: npm run dev",
+            "Not sure that it is its own, may end with it: bash: npm run dev"
+        ]
+    );
 }
 
 #[test]

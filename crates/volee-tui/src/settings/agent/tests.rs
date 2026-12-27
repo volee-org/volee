@@ -84,6 +84,7 @@ fn nothing_is_asked_before_enter_and_only_what_changed_is() {
         read.ends_with_it = vec![Ends {
             id: "bg1".to_owned(),
             what: "command: npm run dev".to_owned(),
+            uncertain: false,
         }];
     });
     assert_eq!(key(&mut app, KeyCode::Enter), None, "nothing is chosen");
@@ -195,6 +196,7 @@ fn a_new_yes_is_about_the_same_change_and_what_runs_now() {
     read.ends_with_it = vec![Ends {
         id: "new".to_owned(),
         what: "command: cargo watch".to_owned(),
+        uncertain: true,
     }];
     app.tuning_read(&session, Ok(read));
     let params = asked(key(&mut app, KeyCode::Enter));
@@ -280,4 +282,22 @@ fn its_mission_is_called_as_the_person_renamed_it() {
     app.take(next);
     let text = screen(&mut app, 120, 40);
     assert!(text.contains("mission payments "), "{text}");
+}
+
+#[test]
+fn the_name_its_session_has_in_claude_code_is_said() {
+    let (mut app, session) = open(|_| {});
+    let text = screen(&mut app, 80, 24);
+    assert!(!text.contains("in Claude Code"), "{text}");
+    let mut next = snapshot();
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == session).unwrap();
+    agent.session_name = Some("rhone river question".to_owned());
+    app.take(next);
+    let said = "called rhone river question in Claude Code";
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains(said), "{text}");
+    app.overlay = Some(Overlay::Card);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains(said), "{text}");
 }

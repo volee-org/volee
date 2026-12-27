@@ -3326,3 +3326,50 @@ async fn an_open_mission_is_given_a_version() {
     );
     assert!(world.act("docs", number("1.4.0")).await.ok);
 }
+
+/// Nothing was written of the session a launch started (ADR 0015): one with its
+/// name and its folder can be anybody's, until the person says that it is it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_nothing_proves_is_the_agent_once_the_person_links_it() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let nothing = LaunchRecord {
+        session_id: None,
+        starts_at: None,
+        ..given.clone()
+    };
+    let body = serde_json::to_string(&nothing).unwrap();
+    world.store.put_launch(&given.id, &body, 1).unwrap();
+    // Any launch makes the interface read them again.
+    world.lead("boss").await;
+    let is = |s: &Snapshot, wanted: &dyn Fn(&UiAgent) -> bool| {
+        s.agents.iter().any(|a| a.session_id == "cart" && wanted(a))
+    };
+    let unproven = |a: &UiAgent| a.may_be.is_some() && a.place == Place::Own;
+    let shown = world.snapshot(|s| is(s, &unproven)).await;
+    let agent = shown
+        .agents
+        .iter()
+        .find(|a| a.session_id == "cart")
+        .unwrap();
+    assert_eq!((&agent.mission, &agent.launch), (&None, &None));
+    assert!(shown.missions.iter().any(|m| m.name == "cart"), "it stays");
+    // The person says that it is the worker of that mission.
+    let link = linking("cart", Some("cart"), None);
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let its = |a: &UiAgent| a.launch.as_ref() == Some(&given.id) && a.place == Place::Worker;
+    let shown = world.snapshot(|s| is(s, &its)).await;
+    let agent = shown
+        .agents
+        .iter()
+        .find(|a| a.session_id == "cart")
+        .unwrap();
+    assert_eq!(agent.mission.as_deref(), Some("cart"));
+    assert_eq!(agent.may_be, None);
+    let open = world.store.open_launches().unwrap();
+    let mut open = open
+        .iter()
+        .map(|b| serde_json::from_str::<LaunchRecord>(b).unwrap());
+    let written = open.find(|r| r.id == given.id).unwrap();
+    assert_eq!(written.session_id.as_deref(), Some("cart"));
+}

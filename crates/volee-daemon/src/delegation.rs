@@ -388,21 +388,15 @@ pub(crate) fn may_put(
     if launch.kind == Place::Lead {
         acting_lead(snapshot, caller, "launches another lead")?;
     }
-    let listed = snapshot
-        .agents
-        .iter()
-        .find(|a| Some(&a.session_id) == launch.session_id.as_ref());
+    let listed = snapshot.agents.iter().find(|a| launch.is_of(&a.session_id));
     let Some(known) = known else {
         if past.taken || listed.is_some() {
             return Err(THERE.to_owned());
         }
         // volee's client knows the session of a launch before it starts only for
         // a tab, where it gives Claude Code the id of the launch itself.
-        if launch
-            .session_id
-            .as_ref()
-            .is_some_and(|id| *id != launch.id)
-        {
+        let named = launch.session_id.as_ref();
+        if named.is_some_and(|id| *id != launch.id) || launch.short_id.is_some() {
             return Err("refused: only the person launches over a session they name".to_owned());
         }
         return match session_of(snapshot, launch) {
@@ -420,6 +414,7 @@ pub(crate) fn may_put(
     let said = |l: &LaunchRecord| {
         let mut said = LaunchRecord {
             session_id: None,
+            short_id: None,
             left_by: None,
             taken_by: None,
             trees: None,
@@ -433,8 +428,20 @@ pub(crate) fn may_put(
     if said(known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
     }
-    if launch.session_id.is_none() || launch.session_id == known.session_id {
+    let same = |said: &Option<String>, had: &Option<String>| said.is_none() || said == had;
+    if same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id) {
         return Ok(());
+    }
+    // The start of an id is said once, as Claude Code gives it, and the whole id
+    // that comes after starts with it.
+    let short = known.short_id.as_ref().or(launch.short_id.as_ref());
+    let agree = short.is_none_or(|short| {
+        volee_proto::records::is_short(short)
+            && launch.short_id.as_ref().is_none_or(|said| said == short)
+            && (launch.session_id.as_ref()).is_none_or(|id| id.starts_with(short.as_str()))
+    });
+    if !agree {
+        return Err("refused: another session already came for this launch".to_owned());
     }
     // volee chose the id of a session for a tab, and that tab was gone when its
     // worktree was ready: it has another one.
@@ -784,6 +791,40 @@ mod tests {
             ..new_here
         };
         assert!(put(&waiter, &started, &chosen, came).is_err());
+        // The start of its id, as `claude --bg` gave it, then all of it.
+        let begun = LaunchRecord {
+            short_id: Some("28ea197e".to_owned()),
+            ..new.clone()
+        };
+        let whole = |session: &str| LaunchRecord {
+            session_id: Some(session.to_owned()),
+            ..begun.clone()
+        };
+        assert_eq!(put(&by("coord"), &begun, &new, new_here), Ok(()));
+        assert_eq!(put(&waiter, &begun, &chosen, new_here), Ok(()));
+        assert_eq!(
+            put(&by("coord"), &whole("28ea197e-1"), &begun, new_here),
+            Ok(())
+        );
+        // The daemon wrote the whole id first.
+        assert_eq!(
+            put(&by("coord"), &begun, &whole("28ea197e-1"), new_here),
+            Ok(())
+        );
+        assert!(put(&by("coord"), &whole("38ea197e-1"), &begun, new_here).is_err());
+        assert!(put(&by("boss"), &begun, &new, new_here).is_err());
+        assert!(put(&by("coord"), &begun, &new, taken).is_err());
+        assert!(may_put(&tree, &by("coord"), &begun, None, new_here).is_err());
+        for short in ["", "2", "38ea197e"] {
+            let other = LaunchRecord {
+                short_id: Some(short.to_owned()),
+                ..new.clone()
+            };
+            assert!(
+                put(&by("coord"), &other, &begun, new_here).is_err(),
+                "{short}"
+            );
+        }
         // A mission waits for no worktree.
         let mission = launch("l1", Place::Mission, None);
         let named = launch("l1", Place::Mission, Some("came"));

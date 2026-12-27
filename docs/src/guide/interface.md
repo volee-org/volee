@@ -273,6 +273,14 @@ unlinks). It records a fact in `roles.json` of the state directory, and types
 nothing into the session. It works for any AI volee sees, not only Claude Code.
 From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 
+A role volee gave at a launch follows the id of the session, never its name: a session of
+yours with the same name, in the same folder, gets nothing from it. When volee does not
+know which session a launch started (Claude Code did not list it in time, or the daemon
+was not there to write it), the card says `may be the worker of checkout, not proven`.
+volee then hands it no message from an agent, does not change its settings and does not
+close its mission over it. Link it with `L` as what it is: volee knows it from then on,
+with the options it was launched with. If it is another one, link it to nothing.
+
 ### Telling the session its role
 
 Linking does not type into the session. It makes a short notice, signed
@@ -778,8 +786,13 @@ starts it again on its conversation, a few seconds later. The window says before
   and no subagent waits. You can close volee meanwhile, and `x` lets the change go;
 - what is kept: its conversation, name, mission, branch and waiting messages;
 - what it costs: another model reads the whole conversation once without its cache;
-- what ends with it: a server or a command it left running. If it starts another one
-  before the change, volee touches nothing and asks for a new yes.
+- what ends with it: a server or a command it left running. What only carries its mark,
+  with no program above it that is the agent, is said apart: `Not sure that it is its
+  own`. If it starts another one before the change, volee touches nothing and asks for a
+  new yes.
+
+When volee cannot prove that a session is the agent it launched, it says so and changes
+nothing: see [Roles and linking](#roles-and-linking).
 
 A worker goes on in a copy of its conversation, because Claude Code makes one; the old
 session stays in `claude agents`, stopped, and volee no longer counts it. A lead or a

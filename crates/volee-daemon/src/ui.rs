@@ -657,6 +657,7 @@ async fn past_of(
         .map(|ui| Arc::clone(&ui.sources))
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
     let named = record.session_id.clone();
+    let short = record.short_id.clone().filter(|_| named.is_none());
     let before = known.and_then(|known| known.session_id.clone());
     let (id, cwd) = (record.id.clone(), record.cwd.clone());
     tokio::task::spawn_blocking(move || {
@@ -672,6 +673,20 @@ async fn past_of(
             .transpose()?
             .flatten()
             .is_some();
+        // The start of an id names the session volee heard or launched with it.
+        let of_short = |short: String| {
+            let launches = crate::launches::open(&store).map_err(failed)?;
+            let mut known = launches.into_iter().filter(|l| l.id != id);
+            let its = known.find_map(|l| l.session_id.filter(|s| s.starts_with(&short)));
+            match its {
+                Some(session) => Ok(Some(session)),
+                None => store.session_starting(&short).map_err(failed),
+            }
+        };
+        let named = match named {
+            Some(named) => Some(named),
+            None => short.map(of_short).transpose()?.flatten(),
+        };
         let Some(named) = named.filter(|named| before.as_ref() != Some(named)) else {
             return Ok(crate::delegation::Past { taken: false, came });
         };
@@ -972,13 +987,14 @@ pub(crate) async fn link_role(
             "the mission {mission} is led by this session: it cannot work for it"
         )));
     }
-    let name = agents
-        .iter()
-        .find(|a| a.session_id == session)
-        .and_then(|a| a.name.clone());
-    let at = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let linked = agents.iter().find(|a| a.session_id == session);
+    let name = linked.and_then(|a| a.name.clone());
+    // The person says that it is the agent of a launch nothing was heard of.
+    let launch = linked
+        .and_then(|a| a.may_be.clone())
+        .filter(|launch| caller == crate::delegation::Caller::Person && is_as(launch, &params.role))
+        .map(|launch| launch.launch);
+    let at = crate::acts::now_ms();
     let record = RoleRecord {
         session_id: session.clone(),
         name: name.clone(),
@@ -996,6 +1012,9 @@ pub(crate) async fn link_role(
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
     .map_err(|error| DaemonError::Unavailable(format!("cannot write roles.json: {error}")))?;
+    if let Some(launch) = launch {
+        is_it(shared, launch, session.clone()).await?;
+    }
     ui.launched.send_modify(|count| *count += 1);
     let (told, notice) = notify_role(
         shared,
@@ -1013,6 +1032,30 @@ pub(crate) async fn link_role(
         told,
         notice,
     })
+}
+
+/// Writes down that `session` is the one `launch` started.
+async fn is_it(shared: &Shared, launch: String, session: String) -> Result<(), DaemonError> {
+    let store = launch_store(shared)?;
+    tokio::task::spawn_blocking(move || {
+        store.with(|store| crate::launches::is_it(store, &launch, &session))
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    Ok(())
+}
+
+/// Whether `role` is what `launch` started.
+fn is_as(launch: &volee_proto::ui::MayBe, role: &Role) -> bool {
+    match role {
+        Role::Lead => launch.place == Place::Lead,
+        Role::Coordinator { mission, .. } => {
+            launch.place == Place::Mission && launch.mission.as_ref() == Some(mission)
+        }
+        Role::Worker { mission, .. } => launch.place == Place::Worker && launch.mission == *mission,
+        Role::Alone => false,
+    }
 }
 
 /// The file of the notices, beside `roles.json`.
@@ -1632,7 +1675,10 @@ fn prepared(
     launches: &[LaunchRecord],
     agents: &mut Vec<UiAgent>,
 ) -> Vec<DecisionCard> {
-    let (cards, started) = crate::prepare::cards::agents(views, launches, agents);
+    let (cards, started) = {
+        let now = crate::acts::now_ms();
+        crate::prepare::cards::agents(views, launches, agents, now)
+    };
     let over = |launch: &String| {
         started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
     };
@@ -1817,15 +1863,10 @@ impl Sources {
         }
         // Before the launches: each preparation has its launch then.
         let views = preparations.map_or_else(Vec::new, Preparations::views);
-        let launches: Vec<LaunchRecord> = self
-            .store()
-            .and_then(|store| store.open_launches().ok())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|body| serde_json::from_str(body).ok())
-            .collect();
+        let launches = self.launches_of(&agents);
         // Who stays once its session ended: the links of the person count too.
-        let known = roles::over(&self.roles(), &launches);
+        let linked = self.roles();
+        let known = roles::over(&linked, &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
         let mut decisions = decisions;
@@ -1837,6 +1878,8 @@ impl Sources {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
+        let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
+        records::doubt(&launches, &mut agents, &said, crate::acts::now_ms());
         for agent in &mut agents {
             let (folder, sure) = self.place_of(&launches, agent);
             agent.worked_in = (folder != agent.cwd).then_some(folder);
@@ -2127,6 +2170,24 @@ impl Sources {
         let seat = launches.iter().rfind(of).and_then(|r| r.seat.as_ref());
         let digest = self.digest(&agent.session_id);
         crate::agents_view::place(seat.map(|s| s.folder.as_path()), &digest, &agent.cwd)
+    }
+
+    /// The open launches, the oldest first, each with the whole id of its session
+    /// as soon as `agents` show it.
+    fn launches_of(&self, agents: &[UiAgent]) -> Vec<LaunchRecord> {
+        let Some(store) = self.store() else {
+            return Vec::new();
+        };
+        let launches = crate::launches::open(&store).unwrap_or_default();
+        let half = |r: &&LaunchRecord| r.session_id.is_none() && r.short_id.is_some();
+        if !(launches.iter().filter(half)).any(|r| agents.iter().any(|a| r.is_of(&a.session_id))) {
+            return launches;
+        }
+        let sessions: Vec<&str> = agents.iter().map(|a| a.session_id.as_str()).collect();
+        if let Err(error) = crate::launches::came(&store, &sessions) {
+            tracing::warn!(%error, "cannot write down which session a launch started");
+        }
+        crate::launches::open(&store).unwrap_or(launches)
     }
 
     /// The agents of an open mission whose session Claude Code no longer

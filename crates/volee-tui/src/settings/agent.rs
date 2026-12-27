@@ -13,8 +13,8 @@ use ratatui::style::Style;
 use volee_proto::act::Acted;
 use volee_proto::mission::display_name;
 use volee_proto::tune::{
-    Answers, AskParams, Change, EFFORTS, Field, MODES, Progress, Setting, Source, Tuning, Wanted,
-    Way,
+    Answers, AskParams, Change, EFFORTS, Ends, Field, MODES, Progress, Setting, Source, Tuning,
+    Wanted, Way,
 };
 use volee_proto::ui::UiAgent;
 
@@ -356,6 +356,10 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     };
     if let Some(agent) = agent {
         header(&mut text, app, agent);
+        if let Some(other) = windows::session_name(agent) {
+            text.say(("", Style::new()), &other, fg(theme::DIM));
+            text.down(1);
+        }
     }
     let change = agent.and_then(|agent| agent.change.as_ref());
     let open = change.filter(|change| change.progress.open());
@@ -598,9 +602,9 @@ fn over(text: &mut Text<'_>, change: &Change, called: &str) {
 
 /// What runs with the agent and would end with it.
 fn ends(text: &mut Text<'_>, tuning: &Tuning) {
-    for ends in &tuning.ends_with_it {
-        let ends = format!("Ends with it: {}", ends.what);
-        text.say(("!", bold(theme::PEACH)), &ends, fg(theme::PEACH));
+    for ends in Ends::sorted(&tuning.ends_with_it) {
+        let mark = if ends.uncertain { "?" } else { "!" };
+        text.say((mark, bold(theme::PEACH)), &ends.said(), fg(theme::PEACH));
     }
 }
 

@@ -546,6 +546,14 @@ fn mission_line(app: &App, agent: &UiAgent) -> String {
 }
 
 #[allow(clippy::too_many_lines)] // One line per field, in reading order.
+/// The other name of an agent, when Claude Code or the person gave its session
+/// one there.
+pub(crate) fn session_name(agent: &UiAgent) -> Option<String> {
+    let now = agent.session_name.as_ref()?;
+    Some(format!("called {now} in Claude Code"))
+}
+
+#[allow(clippy::too_many_lines)] // One line per field.
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;
@@ -564,6 +572,7 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("role", panel::role_line(app, agent)),
         ("", panel::left_by(app, agent).unwrap_or_default()),
+        ("name", session_name(agent).unwrap_or_default()),
         (
             "told",
             agent

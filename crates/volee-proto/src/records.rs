@@ -26,9 +26,12 @@ pub struct LaunchRecord {
     pub kind: Place,
     /// The session's `--name`.
     pub name: String,
-    /// Its Claude Code session id, when volee chose or read it. Without one,
-    /// the session is recognised by its name under `cwd`.
+    /// Its Claude Code session id, when volee chose or read it.
     pub session_id: Option<String>,
+    /// The start of that id, which `claude --bg` says when it started the
+    /// session: written at once, before Claude Code lists it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_id: Option<String>,
     /// The mission it leads or works for.
     pub mission: Option<String>,
     /// What its mission is for.
@@ -120,6 +123,32 @@ pub struct LaunchRecord {
         deserialize_with = "crate::plumage::known"
     )]
     pub plumage: Option<Plumage>,
+}
+
+/// How long the short id of a session is. A shorter one would name several.
+const SHORT: usize = 8;
+
+impl LaunchRecord {
+    /// Whether `session` is the one this launch started, by its id or by the
+    /// start of it Claude Code gave. Never by its name: anybody can start a
+    /// session of the same name in the same folder.
+    pub fn is_of(&self, session: &str) -> bool {
+        match (&self.session_id, &self.short_id) {
+            (Some(id), _) => id == session,
+            (None, Some(short)) => is_short(short) && session.starts_with(short.as_str()),
+            (None, None) => false,
+        }
+    }
+
+    /// Whether nothing says yet which session it started.
+    pub fn is_unproven(&self) -> bool {
+        self.session_id.is_none() && !self.short_id.as_deref().is_some_and(is_short)
+    }
+}
+
+/// Whether `id` is a short id as Claude Code gives one.
+pub fn is_short(id: &str) -> bool {
+    id.len() == SHORT && id.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// The branch of a mission in one repository, and its worktree.

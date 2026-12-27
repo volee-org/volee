@@ -329,7 +329,14 @@ fn whose(app: &App, agent: &UiAgent) -> String {
         (Some(mission), Place::Worker) => {
             format!("{} of {}", role_in(app, agent), app.mission_called(mission))
         }
-        _ => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
+        _ => match &agent.may_be {
+            Some(launch) => {
+                let mut launch = launch.clone();
+                launch.mission = launch.mission.map(|m| app.mission_called(&m).to_owned());
+                format!("may be {}, not proven: L says what it is", launch.what())
+            }
+            None => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
+        },
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
     parts.extend(

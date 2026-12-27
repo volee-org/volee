@@ -707,6 +707,7 @@ impl Digest {
                     DroneEnd::Done
                 },
                 last: note.and_then(|note| note.last.clone()),
+                uncertain: false,
             }
         });
         let mut drones: Vec<Drone> = subagents.chain(tasks).collect();

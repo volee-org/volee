@@ -4,9 +4,10 @@
 
 use anyhow::{Result, bail};
 use volee_proto::act::AgentRef;
-use volee_proto::mission::display_name;
+use volee_proto::mission::{agents_named, display_name, each_named};
 use volee_proto::tune::{
-    AskParams, CancelParams, Progress, Source, TuneAsk, TuneCancel, TuneRead, Tuning, Wanted, Way,
+    AskParams, CancelParams, Ends, Progress, Source, TuneAsk, TuneCancel, TuneRead, Tuning, Wanted,
+    Way,
 };
 use volee_proto::ui::{Snapshot, UiAgent};
 
@@ -20,15 +21,13 @@ fn by() -> Option<String> {
         .filter(|id| !id.is_empty())
 }
 
-/// The agent called `asked`, by its name or the start of its session id. One
-/// that runs goes before a stopped one of the same name.
+/// The agent called `asked`, by its name, the one its session has in Claude Code
+/// or the start of its session id. One that runs goes before a stopped one of the
+/// same name.
 fn named<'a>(snapshot: &'a Snapshot, asked: &str) -> Result<&'a UiAgent> {
-    let called = |a: &&UiAgent| a.name.as_deref() == Some(asked);
-    let starts = |a: &&UiAgent| asked.len() >= 6 && a.session_id.starts_with(asked);
-    let mut found: Vec<&UiAgent> = snapshot.agents.iter().filter(called).collect();
-    if found.is_empty() {
-        found = snapshot.agents.iter().filter(starts).collect();
-    }
+    let mut found = agents_named(&snapshot.agents, asked);
+    let by_name = |a: &&UiAgent| [&a.name, &a.session_name].contains(&&Some(asked.to_owned()));
+    found.retain(|a| asked.len() >= 6 || by_name(a));
     if found.iter().any(|agent| agent.alive) {
         found.retain(|agent| agent.alive);
     }
@@ -36,13 +35,9 @@ fn named<'a>(snapshot: &'a Snapshot, asked: &str) -> Result<&'a UiAgent> {
         [one] => Ok(one),
         [] => bail!("volee sees no agent called {}", printable(asked)),
         _ => bail!(
-            "several agents are called {}: give the start of a session id, {}",
+            "several agents are called {}: give the name of one, or the start of its session id: {}",
             printable(asked),
-            found
-                .iter()
-                .map(|a| a.session_id.chars().take(8).collect::<String>())
-                .collect::<Vec<_>>()
-                .join(", ")
+            printable(&each_named(&found))
         ),
     }
 }
@@ -103,8 +98,8 @@ fn told(tuning: &Tuning) -> String {
 
 /// What stopping the agent does, for the one who asks.
 fn warned(tuning: &Tuning, wanted: &Wanted) -> Vec<String> {
-    let mut lines: Vec<String> = (tuning.ends_with_it.iter())
-        .map(|ends| format!("ends with it: {}", printable(&ends.what)))
+    let mut lines: Vec<String> = Ends::sorted(&tuning.ends_with_it)
+        .map(|ends| printable(&ends.said()).into_owned())
         .collect();
     if tuning.way == Way::Copy {
         lines.push(
@@ -209,8 +204,26 @@ mod tests {
         assert_eq!(found("api").unwrap(), "bbbbbbbb-1");
         assert_eq!(found("aaaaaaaa").unwrap(), "aaaaaaaa-1");
         let two = found("web").unwrap_err().to_string();
-        assert!(two.contains("cccccccc, dddddddd"), "{two}");
+        assert!(two.contains("web (cccccccc), web (dddddddd)"), "{two}");
         assert!(found("a").is_err());
+        // The name Claude Code gives a session: of one agent only.
+        let renamed = |id: &str, name: &str, now: &str| UiAgent {
+            session_name: Some(now.to_owned()),
+            ..agent(id, name, true)
+        };
+        let snapshot = Snapshot {
+            agents: vec![
+                renamed("aaaaaaaa-1", "cart", "river"),
+                renamed("bbbbbbbb-1", "till", "both"),
+                renamed("cccccccc-1", "docs", "both"),
+            ],
+            ..Snapshot::default()
+        };
+        let found = |asked| named(&snapshot, asked).map(|a| a.session_id.as_str());
+        assert_eq!(found("cart").unwrap(), "aaaaaaaa-1");
+        assert_eq!(found("river").unwrap(), "aaaaaaaa-1");
+        let two = found("both").unwrap_err().to_string();
+        assert!(two.contains("till (bbbbbbbb), docs (cccccccc)"), "{two}");
     }
 
     #[test]
@@ -225,6 +238,7 @@ mod tests {
             ends_with_it: vec![Ends {
                 id: "1".to_owned(),
                 what: "command: npm run dev".to_owned(),
+                uncertain: false,
             }],
             change: Some(Change {
                 wanted: Wanted {

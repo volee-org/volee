@@ -69,6 +69,19 @@ impl Launches<'_> {
                 "is being launched: its agent is not seen yet. Try again in a moment".to_owned(),
             ));
         }
+        // One of its name runs, and nothing says whether it is the one.
+        let mut may_be = self.snapshot.agents.iter().filter(|agent| {
+            let its = agent.may_be.as_ref();
+            agent.alive && its.is_some_and(|its| its.launch == launch.id)
+        });
+        if let Some(agent) = may_be.next() {
+            let session: String = agent.session_id.chars().take(8).collect();
+            return Ok(Some(format!(
+                "may run: the session {session} has its name and its folder, and nothing proves \
+                 that it is that one. The person says what it is with L in volee, or to nothing, \
+                 then this can be done again"
+            )));
+        }
         Ok(runs(launch)?.map(|pid| {
             format!(
                 "runs (pid {pid}), and Claude Code does not list it yet: look at its terminal, \

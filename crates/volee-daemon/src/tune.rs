@@ -107,8 +107,20 @@ pub(crate) fn may_change<'a>(
         .find(|agent| agent.place == Place::Lead && agent.session_id == *id)
         .map(Some)
         .ok_or_else(|| {
-            "refused: only the person, or the lead above an agent, changes its model and effort"
-                .to_owned()
+            let of = |a: &&UiAgent| a.session_id == session;
+            let may_be = snapshot
+                .agents
+                .iter()
+                .find(of)
+                .and_then(|a| a.may_be.as_ref());
+            may_be.map_or_else(
+                || {
+                    "refused: only the person, or the lead above an agent, changes its model and \
+                     effort"
+                        .to_owned()
+                },
+                |launch| format!("refused: {}", launch.why()),
+            )
         })
 }
 
@@ -247,6 +259,9 @@ pub(crate) fn fixed(
         return Some(none.to_owned());
     }
     let why = if record.is_none() {
+        if let Some(launch) = &agent.may_be {
+            return Some(launch.why());
+        }
         "volee did not launch it, and does not know the options it runs with"
     } else if agent.preparation.is_some() {
         "it has not started yet"
@@ -279,6 +294,7 @@ pub(crate) fn ends_with(agent: &UiAgent) -> Vec<Ends> {
         .filter(|drone| drone.ended_at.is_none() && drone.source != DroneSource::Subagent);
     runs.map(|drone| Ends {
         id: drone.id.clone(),
+        uncertain: drone.uncertain,
         what: match &drone.task {
             Some(task) => format!("{}: {task}", drone.kind),
             None => drone.kind.clone(),

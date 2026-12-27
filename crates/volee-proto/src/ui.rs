@@ -255,8 +255,13 @@ impl TakenOver {
 pub struct UiAgent {
     /// The Claude Code session id.
     pub session_id: String,
-    /// The session's name, as `claude agents --json` gives it.
+    /// The name it was launched with; without a launch, the session's name, as
+    /// `claude agents --json` gives it.
     pub name: Option<String>,
+    /// The name `claude agents --json` gives its session, when it is another one
+    /// than the one it was launched with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_name: Option<String>,
     /// Its place in the tree of work.
     pub place: Place,
     /// The session above it, when there is one.
@@ -285,6 +290,11 @@ pub struct UiAgent {
     /// `VOLEE_LAUNCH` in what it runs.
     #[serde(default)]
     pub launch: Option<String>,
+    /// A launch whose session volee does not know, when this one has its name
+    /// and its folder. That proves nothing, so it has no role from it: the
+    /// person says whether it is that agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_be: Option<MayBe>,
     /// What it does now, as Claude Code reports it.
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.
@@ -566,6 +576,43 @@ pub enum DroneEnd {
     Failed,
 }
 
+/// The launch a session may be of, when nothing proves it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MayBe {
+    /// The launch.
+    pub launch: String,
+    /// What it started.
+    pub place: Place,
+    /// The mission it leads or works for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission: Option<String>,
+}
+
+impl MayBe {
+    /// What it would be: `the worker of checkout`.
+    pub fn what(&self) -> String {
+        let place = match self.place {
+            Place::Lead => "the lead",
+            Place::Mission => "the coordinator",
+            _ => "the worker",
+        };
+        match &self.mission {
+            Some(mission) => format!("{place} of {mission}"),
+            None => place.to_owned(),
+        }
+    }
+
+    /// Why volee does nothing to it as that agent, after "it" and before a full
+    /// stop, and what the person can do.
+    pub fn why(&self) -> String {
+        format!(
+            "it has the name and the folder of {} volee launched, and nothing proves that it is \
+             that one. The person says what it is with L in volee",
+            self.what()
+        )
+    }
+}
+
 /// Something an agent launched, below it in the tree: a subagent, a command
 /// in the background, a monitor or a program that still runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -580,6 +627,10 @@ pub struct Drone {
     /// What it is.
     #[serde(default)]
     pub source: DroneSource,
+    /// No program above it is the agent: only a mark it carries says whose it
+    /// is, and a mark can come from another agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncertain: bool,
     /// When it started, in milliseconds since the Unix epoch.
     pub started_at: i64,
     /// When it ended; `None` while it runs.

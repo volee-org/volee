@@ -171,6 +171,29 @@ pub struct Ends {
     pub id: String,
     /// What it is, in one short line.
     pub what: String,
+    /// Nothing but a mark says that it is the agent's own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncertain: bool,
+}
+
+impl Ends {
+    /// Those proven to be the agent's own, then the others.
+    pub fn sorted(all: &[Self]) -> impl Iterator<Item = &Self> {
+        let of = |uncertain| all.iter().filter(move |ends| ends.uncertain == uncertain);
+        of(false).chain(of(true))
+    }
+
+    /// What the person reads of it, the same everywhere.
+    pub fn said(&self) -> String {
+        if self.uncertain {
+            format!(
+                "Not sure that it is its own, may end with it: {}",
+                self.what
+            )
+        } else {
+            format!("Ends with it: {}", self.what)
+        }
+    }
 }
 
 /// Whether the lead answers for one agent.

@@ -8,6 +8,8 @@ use volee_proto::prepare::{CARD_PREFIX, Phase, Preparation};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
+use crate::missions::STARTS_MS;
+
 /// The session a card stands for: the one volee chose, else a name of its own
 /// until Claude Code gives one.
 fn session(record: &LaunchRecord) -> String {
@@ -23,6 +25,7 @@ pub(crate) fn agents(
     preparations: &[Preparation],
     launches: &[LaunchRecord],
     agents: &[UiAgent],
+    now: i64,
 ) -> (Vec<UiAgent>, Vec<String>) {
     let mut cards = Vec::new();
     let mut started = Vec::new();
@@ -32,11 +35,16 @@ pub(crate) fn agents(
         };
         let session = session(record);
         let runs = |agent: &UiAgent| {
-            agent.session_id == session
-                || (record.session_id.is_none()
+            agent.session_id == session || record.is_of(&agent.session_id) || {
+                // The client that started it could not say which session came: its
+                // card goes. That gives a role to nobody.
+                record.is_unproven()
+                    && view.phase == Phase::Ready
+                    && now - view.since >= STARTS_MS
                     && agent.alive
                     && agent.name.as_deref() == Some(record.name.as_str())
-                    && agent.cwd.starts_with(&view.folder))
+                    && agent.cwd.starts_with(&view.folder)
+            }
         };
         if agents.iter().any(runs) {
             started.push(record.id.clone());
@@ -147,39 +155,44 @@ mod tests {
 
     #[test]
     fn a_launch_shows_before_its_agent_and_not_after() {
-        let (cards, started) = agents(&[view(Phase::Running)], &[record("l1")], &[]);
+        let (cards, started) = agents(&[view(Phase::Running)], &[record("l1")], &[], 0);
         assert_eq!(cards[0].name.as_deref(), Some("fix"));
         assert_eq!(cards[0].state, Some(AgentState::Launching));
         assert_eq!(started, [""; 0]);
-        let agent = UiAgent {
-            session_id: "s".to_owned(),
+        let mut agent = UiAgent {
+            session_id: "28ea197e-1111".to_owned(),
             name: Some("fix".to_owned()),
             alive: true,
             cwd: "/work/app/.claude/worktrees/fix".into(),
             ..UiAgent::default()
         };
-        let (cards, started) = agents_of(&agent);
-        assert_eq!(cards, []);
-        assert_eq!(started, ["l1"]);
-    }
-
-    fn agents_of(agent: &UiAgent) -> (Vec<UiAgent>, Vec<String>) {
-        agents(
-            &[view(Phase::Ready)],
-            &[record("l1")],
-            std::slice::from_ref(agent),
-        )
+        let mut launch = record("l1");
+        let of = |phase, launch: &LaunchRecord, agent: &UiAgent, now| {
+            let (launch, agent) = (std::slice::from_ref(launch), std::slice::from_ref(agent));
+            let (cards, started) = agents(&[view(phase)], launch, agent, now);
+            (cards.len(), started.len())
+        };
+        // One of its name there is not it: its preparation goes on.
+        assert_eq!(of(Phase::Running, &launch, &agent, i64::MAX), (1, 0));
+        assert_eq!(of(Phase::Failed, &launch, &agent, i64::MAX), (1, 0));
+        assert_eq!(of(Phase::Ready, &launch, &agent, STARTS_MS - 1), (1, 0));
+        // Started for long, and nobody could say which session came.
+        assert_eq!(of(Phase::Ready, &launch, &agent, STARTS_MS), (0, 1));
+        launch.short_id = Some("28ea197e".to_owned());
+        assert_eq!(of(Phase::Ready, &launch, &agent, 0), (0, 1));
+        agent.session_id = "mine".to_owned();
+        assert_eq!(of(Phase::Ready, &launch, &agent, i64::MAX), (1, 0));
     }
 
     #[test]
     fn a_launch_that_is_over_shows_nothing() {
-        assert_eq!(agents(&[view(Phase::Failed)], &[], &[]).0, []);
+        assert_eq!(agents(&[view(Phase::Failed)], &[], &[], 0).0, []);
     }
 
     #[test]
     fn only_what_waits_for_the_person_asks_them() {
         let asked = |phase| {
-            let (cards, _) = agents(&[view(phase)], &[record("l1")], &[]);
+            let (cards, _) = agents(&[view(phase)], &[record("l1")], &[], 0);
             requests(&cards)
         };
         for phase in [Phase::Queued, Phase::Running, Phase::Ready] {

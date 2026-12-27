@@ -34,7 +34,7 @@ pub(crate) use names::{Names, as_called, give, rename, resolve, resolve_role, re
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
 pub(crate) use rights::{asker, may_lead};
-pub(crate) use under_way::{Launches, preparations, starts};
+pub(crate) use under_way::{Launches, STARTS_MS, preparations, starts};
 pub(crate) use version::fix;
 
 /// The open launch that makes `mission`, whether an agent coordinates it or

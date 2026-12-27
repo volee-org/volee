@@ -231,8 +231,10 @@ pub(crate) fn may_write(
         .iter()
         .any(|a| a.session_id == *id)
     {
+        let doubt = target.may_be.as_ref();
+        let why = doubt.map_or_else(String::new, |launch| format!(": {}", launch.why()));
         return Err(format!(
-            "refused: {name} is not under you. The person writes to any agent from volee, an \
+            "refused: {name} is not under you{why}. The person writes to any agent from volee, an \
              agent only to those under it. Between running agents, use SendMessage"
         ));
     }

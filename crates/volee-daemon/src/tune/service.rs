@@ -91,7 +91,8 @@ fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Know
     let launches = store.open()?;
     let record = launches
         .iter()
-        .find(|r| Some(&r.id) == agent.launch.as_ref());
+        // Proven to be of this session, not only shown so.
+        .find(|r| Some(&r.id) == agent.launch.as_ref() && r.is_of(session));
     let ran = |a: &UiAgent| Some(store.digest(&a.session_id).runs_with.model.clone()?.value);
     Ok(Known {
         record: record.cloned(),
@@ -864,6 +865,11 @@ impl Tuner {
         entry: &Entry,
         gets: Option<&Given>,
     ) -> Result<(), String> {
+        // Claude Code lists a session where it was started from before the folder it
+        // works in: that reading would show the agent there, stopped, for a while.
+        if let Some(services) = self.shared.services.get() {
+            self.runtime.block_on(services.agents.get(Duration::ZERO));
+        }
         // Back in its first session too: a try before may have moved its work.
         self.actions.claim_copy(new)?;
         self.runtime

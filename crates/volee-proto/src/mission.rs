@@ -119,6 +119,30 @@ pub fn display_name(agent: &UiAgent) -> String {
         .unwrap_or_else(|| agent.session_id.chars().take(8).collect())
 }
 
+/// The agents `who` means: of that id or that name, else the ones whose session
+/// Claude Code calls so now, else the ones whose id starts so.
+#[must_use]
+pub fn agents_named<'a>(agents: &'a [UiAgent], who: &str) -> Vec<&'a UiAgent> {
+    let all = |is: &dyn Fn(&UiAgent) -> bool| agents.iter().filter(|a| is(a)).collect::<Vec<_>>();
+    let tries: [&dyn Fn(&UiAgent) -> bool; 3] = [
+        &|a| a.session_id == who || a.name.as_deref() == Some(who),
+        &|a| a.session_name.as_deref() == Some(who),
+        &|a| !who.is_empty() && a.session_id.starts_with(who),
+    ];
+    let found = tries.into_iter().map(all).find(|found| !found.is_empty());
+    found.unwrap_or_default()
+}
+
+/// Several agents, to choose one: `cart (28ea197e), till (5b0c1d2e)`.
+#[must_use]
+pub fn each_named(agents: &[&UiAgent]) -> String {
+    let one = |agent: &&UiAgent| {
+        let short: String = agent.session_id.chars().take(8).collect();
+        format!("{} ({short})", display_name(agent))
+    };
+    agents.iter().map(one).collect::<Vec<_>>().join(", ")
+}
+
 /// Whether closing `mission` takes up a close that left something: the
 /// mission is closed already, and no open one has its name.
 #[must_use]
@@ -251,6 +275,36 @@ mod tests {
             agents,
             ..Snapshot::default()
         }
+    }
+
+    #[test]
+    fn an_agent_answers_to_its_name_then_to_the_one_of_its_session() {
+        let renamed = |session: &str, name: &str, now: &str| UiAgent {
+            session_name: Some(now.to_owned()),
+            ..agent(session, name)
+        };
+        let agents = [
+            renamed("aaaaaaaa-1", "cart", "river"),
+            renamed("bbbbbbbb-1", "till", "both"),
+            renamed("cccccccc-1", "docs", "both"),
+            agent("dddddddd-1", "river"),
+        ];
+        let found = |who: &str| -> Vec<&str> {
+            let found = agents_named(&agents, who).into_iter();
+            found.map(|a| a.session_id.as_str()).collect()
+        };
+        assert_eq!(found("cart"), ["aaaaaaaa-1"]);
+        assert_eq!(
+            found("river"),
+            ["dddddddd-1"],
+            "a name of its own goes first"
+        );
+        assert_eq!(found("bbbb"), ["bbbbbbbb-1"]);
+        assert_eq!(found(""), Vec::<&str>::new());
+        assert_eq!(
+            each_named(&agents_named(&agents, "both")),
+            "till (bbbbbbbb), docs (cccccccc)"
+        );
     }
 
     #[test]

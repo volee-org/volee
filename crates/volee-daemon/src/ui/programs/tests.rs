@@ -60,6 +60,7 @@ fn a_program_of_the_agent_is_listed_but_its_wrappers_and_helpers_are_not() {
     assert_eq!(found[0].task.as_deref(), Some("test --workspace"));
     assert_eq!(found[0].source, DroneSource::Program);
     assert_eq!(found[0].started_at, 1_000_000 - 39_000);
+    assert!(!found[0].uncertain, "the agent is above it");
 }
 
 /// How Claude Code watches a repository, read on macOS (2.1.358).
@@ -124,8 +125,30 @@ fn a_detached_script_is_found_by_the_launch_tag_and_by_nothing_else() {
         // Another agent's detached script.
         proc(300, 1, 120, "/bin/bash /w/other.sh", Some("rec-2")),
     ];
-    assert_eq!(kinds(&found(&procs, Some("rec-1"), &[])), ["gate.sh"]);
+    let tagged = found(&procs, Some("rec-1"), &[]);
+    assert_eq!(kinds(&tagged), ["gate.sh"]);
+    assert!(tagged[0].uncertain, "only the tag says so");
     assert_eq!(found(&procs, None, &[]), []);
+}
+
+#[test]
+fn a_program_seen_under_its_agent_stays_its_own_once_it_left_it() {
+    let under = [
+        proc(100, 1, 600, "claude", None),
+        proc(200, 100, 100, "node serve.js", Some("rec-1")),
+    ];
+    let mut seen = Vec::new();
+    follow(&mut seen, found(&under, Some("rec-1"), &[]), 1_000_000);
+    assert!(!seen[0].uncertain);
+    let kept = [(200, seen[0].started_at)];
+    let left = [
+        proc(100, 1, 600, "claude", None),
+        proc(200, 1, 100, "node serve.js", Some("rec-1")),
+    ];
+    let now = found(&left, Some("rec-1"), &kept);
+    assert!(now[0].uncertain);
+    follow(&mut seen, now, 1_000_000);
+    assert!(!seen[0].uncertain && seen.len() == 1);
 }
 
 #[test]
