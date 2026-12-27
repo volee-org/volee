@@ -100,6 +100,8 @@ enum Why {
     Normal,
     /// It was text where only commands are read.
     Word,
+    /// The button of the mouse was down: what is on screen held still.
+    Held,
 }
 
 /// The letters typed without a pause: more than one is a word, or a paste the
@@ -430,6 +432,11 @@ impl App {
         self.guard.dropped = Some(("key", self.now, Why::Word));
     }
 
+    /// Notes that a key came while the mouse was selecting.
+    pub(crate) fn typed_while_held(&mut self) {
+        self.guard.dropped = Some(("key", self.now, Why::Held));
+    }
+
     /// Notes that a key or a paste goes to nobody: the mode is NORMAL.
     pub(crate) fn refused(&mut self, what: &'static str) {
         self.guard.dropped = Some((what, self.now, Why::Normal));
@@ -556,6 +563,9 @@ impl App {
             .guard
             .dropped
             .filter(|(_, at, _)| (0..SAID_MS).contains(&(self.now - at)))?;
+        if why == Why::Held {
+            return Some("not typed: the mouse was selecting".to_owned());
+        }
         if why == Why::Word {
             return Some(
                 "typed in one go: i writes to an agent when pressed on its own".to_owned(),

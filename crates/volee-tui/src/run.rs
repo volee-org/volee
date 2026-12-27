@@ -372,7 +372,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 front(&mut demo, &mut app).pressed(*mouse);
             }
             let hand = |act| hand(act, &copies, &options.mouse, &env, &sender);
+            let typed_now = matches!(message, Message::Input(Event::Key(_) | Event::Paste(_)));
             let Some(message) = selected(&mut selection, message, app_now, hand) else {
+                if typed_now {
+                    front(&mut demo, &mut app).typed_while_held();
+                }
                 let _ = go_on.send(());
                 continue;
             };
