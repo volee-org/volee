@@ -196,7 +196,8 @@ fn on_mission(
 fn doing(records: &[LaunchRecord], record: &LaunchRecord) -> Option<u32> {
     let mission = crate::missions::record_of(records, record.mission.as_deref()?)?;
     let its = |a: &&Action| a.state == Step::Doing && a.agent.as_ref() == Some(&record.id);
-    mission.actions.iter().find(its).map(|a| a.id)
+    let doing = mission.actions.iter().filter(its);
+    doing.max_by_key(|a| a.started_at).map(|a| a.id)
 }
 
 /// Sets the place, the mission, its objective and the parent of each agent

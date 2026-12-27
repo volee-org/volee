@@ -82,8 +82,9 @@ question. Claude Code shows its own dialog too: the first answer wins.
 
 <img src="docs/src/images/tour/launch.gif" alt="the new worker, mission and lead dialogs" width="860">
 
-`space a w` starts a worker, `a m` a mission over several repositories, `a l`
-a lead you talk to. Each dialog shows the exact command first.
+All work is a mission: say what you want with `space a w`, and one agent does it.
+`a m` starts a coordinator for several agents or repositories, `a l` a lead you
+talk to. Each dialog shows the exact command first.
 
 ### 5. Read finished work, then merge it
 
@@ -114,7 +115,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
-| `space a w` `a m` `a l` | new worker, mission or lead |
+| `space a w` `a m` `a l` | new mission, mission with a coordinator, or lead |
 | `space u s` | setup and repositories |
 | `q` | quit (the daemon keeps running) |
 

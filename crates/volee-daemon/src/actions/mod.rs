@@ -461,6 +461,13 @@ impl Actions {
         crate::missions::not_merged(mission)
     }
 
+    /// Whether something asked of the mission of `target` has no result.
+    fn is_unsaid(&self, target: &Target) -> bool {
+        let bases = self.bases();
+        let mission = bases.open_mission(&target.repo_root, &target.branch);
+        mission.is_some_and(|m| !volee_proto::work::undone(&m.actions, false).is_empty())
+    }
+
     /// Merges the agent's finished work, or with `dry_run` only checks that
     /// it can be. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
@@ -564,6 +571,10 @@ impl Actions {
             };
             // Nobody reads a confirmation here: never on a guessed base.
             if target.guessed {
+                continue;
+            }
+            // Nor what its agent did not say to be done: that is the person's to judge.
+            if self.is_unsaid(&target) {
                 continue;
             }
             let Some(tip) = target.tip() else {

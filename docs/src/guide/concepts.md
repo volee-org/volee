@@ -60,7 +60,9 @@ when, an agent, a state and, in the end, a result.
 - An agent that rests without saying that its action is done, with nothing asked
   and nothing running behind it, is reminded once. After that the action says
   `no result yet`, and you or the lead above can say that it is done. One whose
-  turn was cut (Esc, a machine that stopped) says the same after a minute.
+  turn was cut (Esc, a machine that stopped) or failed says the same after a
+  minute. What it committed is there to read all along, and the next action no
+  longer waits for it.
 - An action that did not reach its agent stays `next` and says why (`not
   received` in `volee mission show`). volee does not hand it over again by itself:
   look at the agent, then `volee mission start <name> <number>`.
@@ -182,7 +184,8 @@ lost.
 ## Finished work, risk and review
 
 An agent has **finished work** when it stopped, is not busy and its branch holds
-commits its base does not. volee gives the change a **risk** (`low`, `medium`,
+commits its base does not, whether it said `volee done` or not. While something else you
+asked of its mission did not start, its branch is not finished. volee gives the change a **risk** (`low`, `medium`,
 `high`) with the reasons, from your [rules](../reference/rules.md): paths
 touched, size, migrations, dependency files, code changed without a test. The
 **pre-review** is Claude Code's own `/code-review`, run read-only: an opinion,

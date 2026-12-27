@@ -254,6 +254,15 @@ def run(j, kind):
                 not [f for f, _, _ in os.walk(mux.root) if os.path.basename(f) == "claude"])
 
 
+def named_on_top(screen, agent, multiplexer):
+    """Whether the top line of the view of `agent` says it runs in `multiplexer`:
+    `━━ ○ idle  <agent>  ·  repo alpha  ·  in tmux ━━━ 100x28 ━━`. That line alone counts."""
+    top = next((line for line in screen.splitlines() if "━━ " in line), "")
+    said, _, _ = top.partition("━━ ")[2].partition(" ━")
+    parts = said.split("  ·  ")
+    return parts[0].split()[-1:] == [agent] and parts[-1] == "in " + multiplexer
+
+
 def steps(j, mux):
     ui = mux.screen
     agent = start_agent(j, mux, "one")
@@ -264,7 +273,9 @@ def steps(j, mux):
 
     # ---- Enter: in volee ----------------------------------------------------------------
     j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
-    j.check("the view names the multiplexer", ui.sees("· " + mux.name))
+    j.check("the top line of the view names the multiplexer",
+            j.wait(lambda: named_on_top(ui.screen(), agent.name, mux.name), 15),
+            [line for line in ui.screen().splitlines() if "━━ " in line][:1])
     j.check("volee stays in front", mux.focused() == volee, mux.focused())
     text = "Reply OK only, no tools. Tag " + mux.name
     ui.type(text)

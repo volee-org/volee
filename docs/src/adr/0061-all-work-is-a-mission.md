@@ -121,7 +121,8 @@ unless `repos.<name>.versions = false`.
   several, in the window or by a command: it reads the sessions of Claude Code and the
   running programs again before anything is stopped, right before it removes each
   worktree, and right before it writes that the mission is closed. An agent that came, or
-  that somebody started again, keeps its worktree and its mission: close it again. volee
+  that somebody started again, keeps its worktree and its mission: close it again. One
+  that was linked elsewhere since its launch keeps its worktree only. volee
   itself starts none again in a mission that closes. A session taken up outside volee in
   the fraction of a second that is left after the last look cannot be prevented.
 - An agent is started only in a mission that is open, and two open missions never have
@@ -141,8 +142,16 @@ unless `repos.<name>.versions = false`.
   need the person's yes, or the answer of a lead they let answer for them
   ([0031](0031-the-lead-answers-for-the-person.md)): a coordinator does it on that yes,
   a worker only for the release action it was given.
-- **A branch is finished work, to read and to merge, once nothing asked waits or is in
-  progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
+- **A branch is finished work, to read and to merge, once its agents rest and nothing
+  asked waits to start** ([0050](0050-one-branch-per-mission.md)). What was proposed holds
+  nothing, and the silence of an agent neither: one that commits and ends its turn, or its
+  process, without `volee done` leaves work to read like any other, and its action stays
+  without a result. That silence gives no right: no rule merges that work by itself, the
+  release of a version still waits for that action, and closing the mission still asks
+  about it. It holds no agent either: once volee noted it (after the reminder, or a minute
+  after its process ended or failed), the next action goes to that agent when it can take
+  it, else to a new one, and the first stays without a result until somebody says it. While something asked did
+  not start, the first line of the terminal interface counts it (`1 next`).
   The branch of a version is there to read, and only its release merges it.
 - An agent that only the person's word unblocks asks for it with the question tool, never
   in its text, which nothing shows them. A technical question goes to the agent above, by
@@ -202,7 +211,9 @@ the Journal.
 - A mission with one agent has no coordinator to wake for a report: its lead hears
   the agent directly, and its finished work shows on that agent.
 - An agent must say when it is done. One that forgets costs one reminder, and never
-  more: a second one would be the start of a loop.
+  more: a second one would be the start of a loop. What it did is reported after the
+  turn the reminder starts, and its mission is not said to rest before that, for a
+  minute at most.
 - When the first launch of `volee launch worker` fails, its mission goes with it:
   nothing was opened. Any other action whose launch fails waits again, and the answer
   says how to start it: what was asked with `volee fix` is not lost with a terminal.
