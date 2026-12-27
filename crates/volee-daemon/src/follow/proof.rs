@@ -798,7 +798,13 @@ impl Memory {
                 let cleared = left.reason.as_deref() == Some("clear");
                 cleared && now - left.at >= LISTED_MS
             });
-            let early = || Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
+            // Since it went away, when that was seen.
+            let went = self
+                .gone
+                .get(session)
+                .filter(|_| self.seen.contains_key(session));
+            let went = went.copied().or_else(|| Self::ran_at(&digest));
+            let early = || went.is_none_or(|at| now - at < STARTS_MS);
             // One nobody spoke to leaves nothing, unless it had the work of another.
             let counts = || digest.prompted.is_some() || ways.follows(session);
             let runs = self.runs(eyes, session, &digest) == Some(true);

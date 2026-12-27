@@ -1527,6 +1527,20 @@ fn an_agent_that_may_go_on_in_a_copy_is_in_doubt_as_long_as_the_copy_is_there() 
     assert_eq!(desk.boss(), "a");
 }
 
+/// Moved to the background, it is found in a moment: nothing rings meanwhile.
+#[test]
+fn an_agent_is_in_doubt_some_time_after_it_went_away_not_after_it_began() {
+    let desk = Desk::new();
+    desk.mission();
+    let eyes = Fake::default().runs(10, T - 500);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("a", 10)], &eyes, T + 100_000);
+    for (at, doubt) in [(102_000, false), (116_000, false), (118_000, true)] {
+        desk.look(&mut memory, &[], &eyes, T + at);
+        assert_eq!(memory.doubt("a").is_some(), doubt, "{at}");
+    }
+}
+
 /// Its last answer is not known, but it is not older than the last turn that ended.
 #[test]
 fn a_copy_of_an_older_answer_is_not_the_agent_that_was_cut() {

@@ -83,9 +83,16 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
      runs in another process, and whose last turn ended within three seconds of that time. A
      turn the person cut has no such time. When two fit, or the field is missing or is no
      whole number, nothing moves.
+     The person may have copies of their own of that conversation. Of several that may be the
+     one, none is: it is a doubt. A copy that began before the last words of the first
+     session, or that was listed beside it for ten seconds, is not where it went; one that began
+     while no daemon ran, and says nothing, leaves the others without a proof. A single one is
+     believed five seconds after the first session is listed no more, when the others would be
+     listed too, or at once when it began after that. The word of the person goes before all of
+     it, when they said it since the agent went away: a second lead they named is another lead.
    - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
      back with it. The same when that one is opened elsewhere, once the last one is gone:
-     it said so, or its process ended, and no copy of it is listed.
+     it said so, or its process ended, and no copy that may be it is listed.
      While both run, the last one keeps the role. Any other conversation opened that way
      takes nothing.
 4. **In doubt, nobody is started.** When the program of a session still runs and the
@@ -102,8 +109,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    another one, and the first is an agent that stopped, as any other. The refusal gives both
    commands. When nobody can tell which session it is, only a coordinator can be named that
    way, since a mission has one.
-   A doubt about an agent with a role is said in For you, once, with the session it may be
-   when there is only one, and those commands. `x` sets it aside, and the rest still waits.
+   A doubt about an agent with a role is said in For you, once, fifteen seconds after it is
+   listed no more, with the session it may be, the last that began of several, and those
+   commands. It lasts as long as such a copy is listed, even once the person closed the first
+   terminal: started again, the agent would run beside itself. `x` sets it aside, and the rest still waits.
    The end by a `/clear` alone is a doubt too, after ten seconds, while the program runs: the
    daemon was down when the new session began.
    Before there is a doubt, in the seconds a step takes, nothing is handed to a session
@@ -142,6 +151,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - After the left arrow, and until something is said there, the link rests on the command
   line of a process or on a field of a hook. If Claude Code changes them, the reports wait
   until the first message or the word of the person, and then go to the new session.
+- Known, and left for later: a doubt has the same key as a guess on the last message that
+  the person set aside, so `x` on one may hide the other; and a turn cut by Escape right
+  before a `/clear` may be reported twice.
 - A daemon that was down during the left arrow, and starts once the first terminal is
   closed, cannot tell it from a copy: the reports wait for the person.
 - An agent of another AI is followed only when its hooks say the same pair with its
