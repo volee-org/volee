@@ -829,6 +829,22 @@ fn the_screens_of_the_night() {
     }
 }
 
+#[test]
+fn volee_does_not_say_that_one_that_may_go_on_elsewhere_ended() {
+    for doubt in [true, false] {
+        let mut snapshot = in_words(false);
+        let agent = &mut snapshot.agents[3];
+        (agent.alive, agent.background) = (false, false);
+        agent.doubt = doubt.then(volee_proto::ui::Doubt::default);
+        let mut app = inbox(snapshot);
+        select(&mut app, "review-daemon");
+        assert_eq!(digit(&mut app, '1'), None);
+        let said = app.note.clone().unwrap_or_default();
+        assert_eq!(said.contains("It ended"), !doubt, "{said}");
+        assert!(said.contains("no conversation to open"), "{said}");
+    }
+}
+
 /// ADR 0063: volee does not know where it went on, and only the person says it.
 #[test]
 fn an_agent_that_may_go_on_elsewhere_says_which_commands_settle_it() {

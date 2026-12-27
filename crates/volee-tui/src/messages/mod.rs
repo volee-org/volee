@@ -478,7 +478,13 @@ impl App {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
                 let digit = usize::from(c as u8 - b'0');
                 let Some(at) = digit.checked_sub(item.first) else {
-                    self.say("It ended: it has no conversation to open.".to_owned());
+                    let agent = self.agent(&item.session);
+                    let lost = agent.is_some_and(|agent| agent.doubt.is_some());
+                    self.say(if lost {
+                        "volee does not know where it went on: no conversation to open.".to_owned()
+                    } else {
+                        "It ended: it has no conversation to open.".to_owned()
+                    });
                     return Some(None);
                 };
                 return Some(self.choose(&item, at));
