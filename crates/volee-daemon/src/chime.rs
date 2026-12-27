@@ -13,8 +13,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::Timelike as _;
+use volee_config::QuietHours;
 use volee_proto::ui::Snapshot;
 use volee_sound::{Kind, Settings};
+use volee_store::Store;
 
 use crate::calls::{self, Call, Seen};
 
@@ -22,6 +24,10 @@ use crate::calls::{self, Call, Seen};
 /// other are one sound, not a burst.
 const GAP_MS: i64 = 3_000;
 const MINUTE_MS: i64 = 60_000;
+const DAY_MINUTES: i64 = 24 * 60;
+/// How often the quiet hours are looked at again while they last: they may be
+/// changed, and the clock may, in the night of a daylight saving change.
+const LOOK_AGAIN_MS: i64 = 5 * MINUTE_MS;
 
 type ReadSettings = Arc<dyn Fn() -> Settings + Send + Sync>;
 type PlayKind = Arc<dyn Fn(Kind, &Settings) + Send + Sync>;
@@ -91,18 +97,113 @@ impl Moment {
     pub(crate) fn now() -> Self {
         let time = chrono::Local::now();
         Self {
-            at: crate::acts::now_ms(),
+            at: time.timestamp_millis(),
             minute: u16::try_from(time.hour() * 60 + time.minute()).unwrap_or_default(),
         }
     }
 }
 
-/// A call that was heard, or was there when the daemon started.
+/// What the quiet hours make of a snapshot, for the sound and the notification.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Quiet {
+    /// Each call is told as it comes.
+    #[default]
+    No,
+    /// Nothing is told.
+    During,
+    /// They ended, and something still waits: it is told once, all together.
+    Over,
+}
+
+/// What came of a snapshot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Rung {
+    /// When to come back, though nothing changes meanwhile.
+    pub(crate) next: Option<i64>,
+    pub(crate) quiet: Quiet,
+}
+
+/// Where the daemon keeps when the quiet hours last ended: the one that starts
+/// after it must not tell the same end again.
+const KEY: &str = "quiet_hours_ended";
+
+/// When the quiet hours last ended, as an earlier daemon kept it.
+pub(crate) fn read_end(store: &Store) -> i64 {
+    let text = store.meta(KEY).unwrap_or_else(|error| {
+        tracing::warn!(%error, "cannot read when the quiet hours ended");
+        None
+    });
+    text.and_then(|text| text.parse().ok()).unwrap_or_default()
+}
+
+pub(crate) fn keep_end(store: &Store, ended: i64) {
+    if let Err(error) = store.set_meta(KEY, &ended.to_string()) {
+        tracing::warn!(%error, "cannot keep when the quiet hours ended");
+    }
+}
+
+/// Where a call stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// It came in the quiet hours: nobody was told.
+    Held,
+    /// It was told once, at this time.
+    Told(i64),
+    /// It is never told again.
+    Done,
+}
+
+/// The settings that say when, at one moment.
 #[derive(Clone, Copy, Debug)]
-struct Called {
-    at: i64,
-    /// It rang its second and last time.
-    reminded: bool,
+struct Rule {
+    now: Moment,
+    /// How long after the first sound the reminder comes; 0 for never.
+    delay: i64,
+    hours: Option<QuietHours>,
+    /// When the quiet hours last ended.
+    ended: i64,
+}
+
+impl Rule {
+    /// The minute of the day at `at`. A change of the clock between `at` and
+    /// now makes it wrong by an hour, for what a daemon finds when it starts.
+    fn minute(&self, at: i64) -> u16 {
+        let since = at.div_euclid(MINUTE_MS) - self.now.at.div_euclid(MINUTE_MS);
+        let minute = (i64::from(self.now.minute) + since).rem_euclid(DAY_MINUTES);
+        u16::try_from(minute).unwrap_or_default()
+    }
+
+    /// The next time the day is at `minute`.
+    fn next(&self, minute: u16) -> i64 {
+        let left = (i64::from(minute) - i64::from(self.now.minute)).rem_euclid(DAY_MINUTES);
+        (self.now.at.div_euclid(MINUTE_MS) + left) * MINUTE_MS
+    }
+
+    /// Whether `at` was in quiet hours whose end told nothing yet.
+    fn silent(&self, at: i64) -> bool {
+        at > self.ended && self.hours.is_some_and(|hours| hours.holds(self.minute(at)))
+    }
+
+    /// When a call told at `at` is told again.
+    fn reminder(&self, at: i64) -> Option<i64> {
+        (self.delay > 0).then_some(at + self.delay)
+    }
+
+    /// Where a call that is not new stands: it was asked at `at`, before the
+    /// daemon started or under another id.
+    fn known(&self, at: i64) -> Step {
+        if at <= self.ended {
+            return Step::Done;
+        }
+        let due = self.reminder(at);
+        if self.silent(at) || due.is_some_and(|due| due <= self.now.at && self.silent(due)) {
+            return Step::Held;
+        }
+        match due {
+            Some(due) if due > self.now.at => Step::Told(at),
+            _ => Step::Done,
+        }
+    }
 }
 
 /// What git said of the agents of a snapshot. Work that git has not shown yet
@@ -123,8 +224,12 @@ pub(crate) struct Heard {
     /// When the daemon started, in milliseconds since the Unix epoch.
     started: i64,
     seen_calls: Seen,
-    /// When each call first rang, for its one reminder.
-    called: HashMap<String, Called>,
+    /// Where each call stands, for its one reminder.
+    steps: HashMap<String, Step>,
+    /// Whether the last snapshot came in the quiet hours.
+    quiet: bool,
+    /// When they last ended. What waited then had its last sound.
+    ended: i64,
     /// The agents that had finished; `None` before git was read.
     finished: Option<HashSet<String>>,
     /// The agents seen, and those among them git never answered for.
@@ -140,6 +245,16 @@ impl Heard {
             seen_calls: Seen::new(started),
             ..Self::default()
         }
+    }
+
+    /// The same, for a daemon whose quiet hours last ended at `ended`.
+    pub(crate) fn since(self, ended: i64) -> Self {
+        Self { ended, ..self }
+    }
+
+    /// When the quiet hours last ended, to give to [`Self::since`].
+    pub(crate) fn ended(&self) -> i64 {
+        self.ended
     }
 
     /// Whether an agent of `snapshot` finished since the last one.
@@ -178,97 +293,138 @@ impl Heard {
         news
     }
 
-    /// The kinds that are new in `snapshot`, whose calls are `calls`. All of
-    /// them and the finished agents are remembered.
+    /// The calls and the kinds that are new in `snapshot`, whose calls are
+    /// `calls`. All of them and the finished agents are remembered.
     fn fresh(
         &mut self,
         snapshot: &Snapshot,
         calls: &[Call<'_>],
         git: &GitRead,
-        now: i64,
-        delay: i64,
-    ) -> Vec<Kind> {
+    ) -> (HashSet<String>, Vec<Kind>) {
         let new = self.seen_calls.fresh(snapshot, calls);
-        self.called.retain(|id, _| self.seen_calls.has(id));
-        for call in calls {
-            let is_new = new.contains(&call.id);
-            // One that was there before the daemon had its reminder, if its
-            // time went by.
-            self.called.entry(call.id.clone()).or_insert(Called {
-                at: if is_new { now } else { call.at },
-                reminded: !is_new && call.at + delay <= now,
-            });
-        }
-        let mut fresh: Vec<Kind> = calls
+        let mut kinds: Vec<Kind> = calls
             .iter()
             .filter(|call| new.contains(&call.id))
             .map(|call| call.kind)
             .collect();
         if self.finishes(snapshot, git) {
-            fresh.push(Kind::Finished);
+            kinds.push(Kind::Finished);
         }
-        fresh
+        (new, kinds)
+    }
+
+    /// Says where the calls seen for the first time stand; those of `new` are
+    /// `held` in the quiet hours.
+    fn place(&mut self, calls: &[Call<'_>], new: &HashSet<String>, rule: &Rule, held: bool) {
+        self.steps.retain(|id, _| self.seen_calls.has(id));
+        for call in calls {
+            let first = || match new.contains(&call.id) {
+                true if held => Step::Held,
+                true => Step::Told(rule.now.at),
+                false => rule.known(call.at),
+            };
+            self.steps.entry(call.id.clone()).or_insert_with(first);
+        }
     }
 
     /// Plays the sound `snapshot` calls for, if one: the most urgent of the
     /// kinds that are on, among what is new and what still waits since
-    /// `remind_after`. That reminder comes once, and not in the quiet hours: it
-    /// waits for their end. Gives when to come back for the next one.
+    /// `remind_after`. That reminder comes once.
+    ///
+    /// Nothing plays in the quiet hours. Their end is one sound for all that
+    /// still waits, the last one of each: it is the reminder of what rang before
+    /// them. Work that finished in them makes none: it waits for no answer.
     pub(crate) fn hear(
         &mut self,
         chime: &Chime,
         snapshot: &Snapshot,
         git: &GitRead,
         now: Moment,
-    ) -> Option<i64> {
+    ) -> Rung {
         let calls = calls::of(snapshot);
         let settings = (chime.settings)();
-        let delay = i64::from(settings.remind_after) * MINUTE_MS;
-        let fresh = self.fresh(snapshot, &calls, git, now.at, delay);
+        let rule = Rule {
+            now,
+            delay: i64::from(settings.remind_after) * MINUTE_MS,
+            hours: settings.quiet_hours,
+            ended: self.ended,
+        };
+        let hours = rule.hours.filter(|hours| hours.holds(now.minute));
+        let leaves = self.quiet && hours.is_none();
+        let (new, fresh) = self.fresh(snapshot, &calls, git);
+        self.place(&calls, &new, &rule, hours.is_some() || leaves);
+        self.quiet = hours.is_some();
+        if let Some(hours) = hours {
+            return Rung {
+                next: Some(rule.next(hours.to).min(now.at + LOOK_AGAIN_MS)),
+                quiet: Quiet::During,
+            };
+        }
+
         let mut next = None::<i64>;
         let mut later = |at: i64| next = Some(next.map_or(at, |n| n.min(at)));
-        let mut due = Vec::new();
+        let (mut held, mut due) = (Vec::new(), Vec::new());
         for call in &calls {
-            let Some(called) = self.called.get(&call.id) else {
+            let told = match self.steps.get(&call.id) {
+                Some(Step::Held) => {
+                    held.push(call);
+                    continue;
+                }
+                Some(Step::Told(at)) => *at,
+                Some(Step::Done) | None => continue,
+            };
+            let Some(at) = rule.reminder(told) else {
                 continue;
             };
-            if delay == 0 || called.reminded || !settings.plays(call.kind) {
+            // A computer that slept through the quiet hours saw none of them.
+            if leaves || (at <= now.at && rule.silent(at)) {
+                held.push(call);
                 continue;
             }
-            if called.at + delay > now.at {
-                later(called.at + delay);
+            if let Some(hours) = rule.hours {
+                later(rule.next(hours.from));
+            }
+            if !settings.plays(call.kind) {
+                continue;
+            }
+            if at > now.at {
+                later(at);
             } else {
                 due.push(call);
             }
         }
-        if let Some(quiet) = settings.quiet_hours.filter(|q| q.holds(now.minute))
-            && !due.is_empty()
-        {
-            let left = (i64::from(quiet.to) - i64::from(now.minute)).rem_euclid(24 * 60);
-            later(now.at + left * MINUTE_MS);
-            due.clear();
+        let quiet = if held.is_empty() {
+            Quiet::No
+        } else {
+            Quiet::Over
+        };
+        if leaves || quiet == Quiet::Over {
+            self.ended = now.at;
+        }
+        for call in &held {
+            self.steps.insert(call.id.clone(), Step::Done);
         }
         let kind = Kind::ALL.into_iter().find(|kind| {
             settings.plays(*kind)
-                && (fresh.contains(kind) || due.iter().any(|call| call.kind == *kind))
+                && (fresh.contains(kind) || due.iter().chain(&held).any(|call| call.kind == *kind))
         });
         let Some(kind) = kind else {
-            return next;
+            return Rung { next, quiet };
         };
-        if self.last.is_some_and(|last| (now.at - last).abs() < GAP_MS) {
+        let burst = self.last.is_some_and(|last| (now.at - last).abs() < GAP_MS);
+        // The end of the quiet hours comes once: it is not left out.
+        if burst && held.is_empty() {
             if !due.is_empty() {
                 later(now.at + GAP_MS);
             }
-            return next;
+            return Rung { next, quiet };
         }
         for call in due {
-            if let Some(called) = self.called.get_mut(&call.id) {
-                called.reminded = true;
-            }
+            self.steps.insert(call.id.clone(), Step::Done);
         }
         self.last = Some(now.at);
         (chime.play)(kind, &settings);
-        next
+        Rung { next, quiet }
     }
 }
 
@@ -325,7 +481,7 @@ mod tests {
     }
 
     fn fresh(heard: &mut Heard, snapshot: &Snapshot, git: &GitRead) -> Vec<Kind> {
-        heard.fresh(snapshot, &calls::of(snapshot), git, 0, 0)
+        heard.fresh(snapshot, &calls::of(snapshot), git).1
     }
 
     /// Git answered for every agent.
@@ -558,13 +714,14 @@ mod tests {
         let count = || played.lock().expect("lock").len();
         let mut heard = Heard::default();
         let asked = snapshot(vec![card("q", DecisionKind::Question)]);
-        let next = heard.hear(&chime, &asked, &read(), at(0));
+        let next = heard.hear(&chime, &asked, &read(), at(0)).next;
         assert_eq!(next, Some(at(1800).at));
-        assert_eq!(heard.hear(&chime, &asked, &read(), at(1799)), next);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(1799)).next, next);
         assert_eq!(count(), 1);
-        assert_eq!(heard.hear(&chime, &asked, &read(), at(1800)), None);
+        let nothing = Rung::default();
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(1800)), nothing);
         assert_eq!(count(), 2);
-        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)), None);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)), nothing);
         assert_eq!(count(), 2);
     }
 
@@ -586,36 +743,361 @@ mod tests {
         let mut heard = Heard::default();
         heard.hear(&chime, &snapshot(vec![]), &read(), at(0));
         let old = lapsed(at(-3600).at);
-        assert_eq!(heard.hear(&chime, &old, &read(), at(1)), None);
+        assert_eq!(heard.hear(&chime, &old, &read(), at(1)).next, None);
         let mut heard = Heard::default();
         let recent = lapsed(at(-60).at);
-        let next = heard.hear(&chime, &recent, &read(), at(2));
+        let next = heard.hear(&chime, &recent, &read(), at(2)).next;
         assert_eq!(next, Some(at(1740).at));
         assert!(played.lock().expect("lock").is_empty());
     }
 
-    #[test]
-    fn a_reminder_waits_for_the_end_of_the_quiet_hours() {
-        let night = Sound {
-            quiet_hours: Some("22:00-08:00".parse().unwrap()),
+    const NIGHT: &str = "22:00-08:00";
+
+    /// A time by the clock of the first day: `24 + 8` is eight the next morning.
+    fn clock(hour: i64, minute: i64) -> Moment {
+        let minutes = hour * 60 + minute;
+        Moment {
+            at: 20_000 * DAY_MINUTES * MINUTE_MS + minutes * MINUTE_MS,
+            minute: u16::try_from(minutes % DAY_MINUTES).expect("a minute"),
+        }
+    }
+
+    fn asked(id: &str, at: Moment) -> DecisionCard {
+        DecisionCard {
+            created_at: at.at,
+            ..card(id, DecisionKind::Question)
+        }
+    }
+
+    /// A daemon, its sounds, and settings that may change.
+    struct Night {
+        chime: Chime,
+        sound: Arc<Mutex<Sound>>,
+        played: Arc<Mutex<Vec<Kind>>>,
+        heard: Heard,
+    }
+
+    impl Night {
+        fn with(sound: Sound, heard: Heard) -> Self {
+            let sound = Arc::new(Mutex::new(sound));
+            let played = Arc::new(Mutex::new(Vec::new()));
+            let (read, notes) = (Arc::clone(&sound), Arc::clone(&played));
+            let chime = Chime::new(
+                move || Settings::merge(&read.lock().expect("lock"), &Sound::default()),
+                move |kind, _| notes.lock().expect("lock").push(kind),
+            );
+            Self {
+                chime,
+                sound,
+                played,
+                heard,
+            }
+        }
+
+        fn new(hours: &str) -> Self {
+            Self::with(quiet(Some(hours)), Heard::default())
+        }
+
+        /// A daemon that starts at `started`, when the hours last ended at `ended`.
+        fn started(started: Moment, ended: Moment) -> Self {
+            let heard = Heard::new(started.at).since(ended.at);
+            Self::with(quiet(Some(NIGHT)), heard)
+        }
+
+        fn change(&self, hours: Option<&str>) {
+            *self.sound.lock().expect("lock") = quiet(hours);
+        }
+
+        fn hear(&mut self, cards: &[DecisionCard], now: Moment) -> Rung {
+            let snapshot = snapshot(cards.to_vec());
+            self.heard.hear(&self.chime, &snapshot, &read(), now)
+        }
+
+        fn count(&self) -> usize {
+            self.played.lock().expect("lock").len()
+        }
+    }
+
+    fn quiet(hours: Option<&str>) -> Sound {
+        Sound {
+            quiet_hours: hours.map(|hours| hours.parse().expect("hours")),
             ..Sound::default()
+        }
+    }
+
+    #[test]
+    fn the_quiet_hours_are_silent_and_their_end_rings_once() {
+        let mut night = Night::new(NIGHT);
+        let one = asked("a", clock(23, 0));
+        let rung = night.hear(std::slice::from_ref(&one), clock(23, 0));
+        assert_eq!(rung.quiet, Quiet::During);
+        assert_eq!(rung.next, Some(clock(23, 5).at));
+        let all = [one, asked("b", clock(24 + 3, 0)), asked("c", clock(31, 0))];
+        assert_eq!(night.hear(&all, clock(31, 0)).quiet, Quiet::During);
+        let rung = night.hear(&all, clock(31, 58));
+        assert_eq!(rung.next, Some(clock(32, 0).at), "their very end");
+        assert_eq!(night.count(), 0);
+        assert_eq!(night.hear(&all, clock(32, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 1);
+        // It was the last sound of each.
+        assert_eq!(night.hear(&all, clock(32, 1)), Rung::default());
+        assert_eq!(night.hear(&all, clock(40, 0)), Rung::default());
+        assert_eq!(night.hear(&all, clock(47, 0)).quiet, Quiet::During);
+        assert_eq!(night.hear(&all, clock(56, 0)), Rung::default());
+        assert_eq!(night.count(), 1);
+    }
+
+    #[test]
+    fn the_end_of_the_quiet_hours_is_kept_for_the_next_daemon() {
+        let store = Store::open_in_memory().expect("a store");
+        assert_eq!(read_end(&store), 0);
+        keep_end(&store, 42);
+        assert_eq!(read_end(&store), 42);
+    }
+
+    #[test]
+    fn hours_of_one_day_are_kept_too() {
+        let mut night = Night::new("12:00-14:00");
+        let one = [asked("a", clock(12, 0))];
+        assert_eq!(night.hear(&one, clock(12, 0)).quiet, Quiet::During);
+        assert_eq!(night.hear(&one, clock(14, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 1);
+    }
+
+    #[test]
+    fn every_kind_is_silent_in_the_quiet_hours() {
+        let sound = Sound {
+            quiet_hours: quiet(Some(NIGHT)).quiet_hours,
+            ..all_on()
         };
-        let (chime, played) = recording(&night);
-        let count = || played.lock().expect("lock").len();
-        let mut heard = Heard::default();
-        let asked = snapshot(vec![card("q", DecisionKind::Question)]);
-        let late = |seconds: i64, minute: u16| Moment {
-            minute,
-            ..at(seconds)
+        let mut night = Night::with(sound, Heard::default());
+        let mut now = snapshot(vec![]);
+        now.agents = vec![agent("done", false)];
+        let hear = |night: &mut Night, now: &Snapshot, at| {
+            night.heard.hear(&night.chime, now, &read(), at).quiet
         };
-        // The first sound is not a reminder: the person chose to be called.
-        heard.hear(&chime, &asked, &read(), late(0, 23 * 60));
-        assert_eq!(count(), 1);
-        let next = heard.hear(&chime, &asked, &read(), late(1800, 23 * 60 + 30));
-        assert_eq!(next, Some(at(1800 + 510 * 60).at));
-        assert_eq!(count(), 1);
-        heard.hear(&chime, &asked, &read(), late(1800 + 510 * 60, 8 * 60));
-        assert_eq!(count(), 2);
+        hear(&mut night, &now, clock(23, 0));
+        now.agents = vec![agent("done", true), waits("w", clock(23, 10).at)];
+        now.decisions = vec![card("p", DecisionKind::Permission)];
+        now.lapsed = vec![volee_proto::waits::Lapsed {
+            card: asked("lapsed:s:1", clock(22, 30)),
+            at: clock(23, 10).at,
+            only_there: None,
+        }];
+        assert_eq!(hear(&mut night, &now, clock(23, 10)), Quiet::During);
+        assert_eq!(night.count(), 0);
+        assert_eq!(hear(&mut night, &now, clock(32, 0)), Quiet::Over);
+        assert_eq!(*night.played.lock().expect("lock"), [Kind::Question]);
+    }
+
+    #[test]
+    fn work_that_finished_in_the_quiet_hours_does_not_ring_at_their_end() {
+        let sound = Sound {
+            quiet_hours: quiet(Some(NIGHT)).quiet_hours,
+            ..all_on()
+        };
+        let mut night = Night::with(sound, Heard::default());
+        for (finished, at) in [
+            (false, clock(23, 0)),
+            (true, clock(23, 10)),
+            (true, clock(32, 0)),
+        ] {
+            let mut now = snapshot(vec![]);
+            now.agents = vec![agent("done", finished)];
+            let rung = night.heard.hear(&night.chime, &now, &read(), at);
+            assert_ne!(rung.quiet, Quiet::Over);
+        }
+        assert_eq!(night.count(), 0);
+    }
+
+    #[test]
+    fn what_is_answered_in_the_quiet_hours_never_rings() {
+        let mut night = Night::new(NIGHT);
+        night.hear(&[asked("a", clock(21, 50))], clock(21, 50));
+        assert_eq!(night.count(), 1);
+        let two = [asked("a", clock(21, 50)), asked("b", clock(23, 0))];
+        night.hear(&two, clock(23, 0));
+        night.hear(&[], clock(25, 0));
+        assert_eq!(night.hear(&[], clock(32, 0)), Rung::default());
+        assert_eq!(night.count(), 1);
+    }
+
+    #[test]
+    fn the_end_of_the_quiet_hours_is_the_reminder() {
+        let mut night = Night::new(NIGHT);
+        let one = [asked("a", clock(21, 50))];
+        // It comes back when they start, to know that they did.
+        assert_eq!(night.hear(&one, clock(21, 50)).next, Some(clock(22, 0).at));
+        assert_eq!(night.hear(&one, clock(22, 20)).quiet, Quiet::During);
+        assert_eq!(night.count(), 1);
+        assert_eq!(night.hear(&one, clock(32, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 2);
+        assert_eq!(night.hear(&one, clock(33, 0)), Rung::default());
+        assert_eq!(night.count(), 2);
+    }
+
+    #[test]
+    fn a_reminder_due_after_the_quiet_hours_comes_at_their_end() {
+        let mut night = Night::new(NIGHT);
+        night.sound.lock().expect("lock").remind_after = Some(12 * 60);
+        let one = [asked("a", clock(21, 50))];
+        for at in [clock(21, 50), clock(22, 0), clock(32, 0), clock(33, 50)] {
+            night.hear(&one, at);
+        }
+        assert_eq!(night.count(), 2);
+    }
+
+    #[test]
+    fn what_had_its_reminder_before_the_quiet_hours_is_left_alone() {
+        let mut night = Night::new(NIGHT);
+        let one = [asked("a", clock(20, 0))];
+        for at in [clock(20, 0), clock(20, 30), clock(22, 0)] {
+            night.hear(&one, at);
+        }
+        assert_eq!(night.count(), 2);
+        assert_eq!(night.hear(&one, clock(32, 0)), Rung::default());
+        assert_eq!(night.count(), 2);
+    }
+
+    #[test]
+    fn without_reminders_the_end_rings_for_what_nobody_heard_only() {
+        let mut night = Night::new(NIGHT);
+        night.sound.lock().expect("lock").remind_after = Some(0);
+        let before = [asked("a", clock(21, 50))];
+        night.hear(&before, clock(21, 50));
+        night.hear(&before, clock(23, 0));
+        assert_eq!(night.hear(&before, clock(32, 0)).quiet, Quiet::No);
+        assert_eq!(night.count(), 1);
+        let during = [asked("b", clock(47, 0))];
+        night.hear(&during, clock(47, 0));
+        assert_eq!(night.hear(&during, clock(56, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 2);
+    }
+
+    #[test]
+    fn the_end_is_told_though_the_sound_is_off() {
+        let mut night = Night::new(NIGHT);
+        night.sound.lock().expect("lock").enabled = Some(false);
+        let one = [asked("a", clock(23, 0))];
+        assert_eq!(night.hear(&one, clock(23, 0)).quiet, Quiet::During);
+        assert_eq!(night.hear(&one, clock(32, 0)).quiet, Quiet::Over);
+        assert_eq!(night.hear(&one, clock(33, 0)).quiet, Quiet::No);
+        assert_eq!(night.count(), 0);
+    }
+
+    #[test]
+    fn a_daemon_started_in_the_quiet_hours_tells_their_end() {
+        // Asked in them, or before them with a reminder due in them.
+        for at in [clock(23, 0), clock(21, 50)] {
+            let mut night = Night::started(clock(26, 0), clock(8, 0));
+            let one = [asked("a", at)];
+            assert_eq!(night.hear(&one, clock(26, 0)).quiet, Quiet::During);
+            assert_eq!(night.hear(&one, clock(32, 0)).quiet, Quiet::Over);
+            assert_eq!(night.count(), 1);
+        }
+        // This one had both its sounds in the day.
+        let mut night = Night::started(clock(26, 0), clock(8, 0));
+        let one = [asked("a", clock(12, 0))];
+        night.hear(&one, clock(26, 0));
+        assert_eq!(night.hear(&one, clock(32, 0)), Rung::default());
+        assert_eq!(night.count(), 0);
+    }
+
+    #[test]
+    fn a_daemon_started_after_the_quiet_hours_tells_what_no_daemon_told() {
+        for at in [clock(23, 0), clock(21, 50)] {
+            let one = [asked("a", at)];
+            let mut night = Night::started(clock(33, 0), clock(8, 0));
+            assert_eq!(night.hear(&one, clock(33, 0)).quiet, Quiet::Over);
+            assert_eq!(night.hear(&one, clock(34, 0)), Rung::default());
+            assert_eq!(night.count(), 1);
+            assert_eq!(night.heard.ended(), clock(33, 0).at, "for the next daemon");
+            // Another daemon was there at eight.
+            let mut night = Night::started(clock(33, 0), clock(32, 0));
+            assert_eq!(night.hear(&one, clock(33, 0)), Rung::default());
+            assert_eq!(night.count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_computer_asleep_all_through_the_quiet_hours_tells_their_end() {
+        let mut night = Night::new(NIGHT);
+        let one = [asked("a", clock(21, 50))];
+        night.hear(&one, clock(21, 50));
+        assert_eq!(night.hear(&one, clock(33, 0)).quiet, Quiet::Over);
+        assert_eq!(night.hear(&one, clock(34, 0)), Rung::default());
+        assert_eq!(night.count(), 2);
+    }
+
+    #[test]
+    fn hours_changed_while_they_last_apply_at_once() {
+        // Taken away: this is their end.
+        let mut night = Night::new(NIGHT);
+        let one = [asked("a", clock(23, 0))];
+        night.hear(&one, clock(23, 0));
+        night.change(None);
+        assert_eq!(night.hear(&one, clock(23, 5)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 1);
+        // Put back: it had its sound.
+        night.change(Some(NIGHT));
+        assert_eq!(night.hear(&one, clock(23, 6)).quiet, Quiet::During);
+        assert_eq!(night.hear(&one, clock(32, 0)), Rung::default());
+        assert_eq!(night.count(), 1);
+
+        // Longer, then shorter.
+        let mut night = Night::new(NIGHT);
+        night.hear(&one, clock(23, 0));
+        night.change(Some("22:00-10:00"));
+        assert_eq!(night.hear(&one, clock(32, 0)).quiet, Quiet::During);
+        night.change(Some("22:00-09:00"));
+        assert_eq!(night.hear(&one, clock(33, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 1);
+
+        // Chosen while something waits.
+        let mut night = Night::new("12:00-13:00");
+        let one = [asked("a", clock(15, 0))];
+        night.hear(&one, clock(15, 0));
+        night.change(Some("15:00-16:00"));
+        assert_eq!(night.hear(&one, clock(15, 30)).quiet, Quiet::During);
+        assert_eq!(night.hear(&one, clock(16, 0)).quiet, Quiet::Over);
+        assert_eq!(night.count(), 2);
+    }
+
+    /// The clock of `real`, moved by `hours`.
+    fn moved(real: Moment, hours: i64) -> Moment {
+        let minute = i64::from(real.minute) + hours * 60;
+        Moment {
+            minute: u16::try_from(minute.rem_euclid(DAY_MINUTES)).expect("a minute"),
+            ..real
+        }
+    }
+
+    #[test]
+    fn the_quiet_hours_end_by_the_clock_when_it_goes_forward() {
+        let mut night = Night::new(NIGHT);
+        let one = [asked("a", clock(23, 0))];
+        night.hear(&one, clock(23, 0));
+        // At two it is three: eight comes an hour sooner.
+        let rung = night.hear(&one, moved(clock(30, 58), 1));
+        assert_eq!(rung.next, Some(clock(31, 0).at));
+        assert_eq!(night.count(), 0);
+        let end = moved(clock(31, 0), 1);
+        assert_eq!(end.minute, 8 * 60);
+        assert_eq!(night.hear(&one, end).quiet, Quiet::Over);
+        assert_eq!(night.count(), 1);
+    }
+
+    #[test]
+    fn an_hour_that_comes_twice_rings_once() {
+        let mut night = Night::new("22:00-02:30");
+        let one = [asked("a", clock(23, 0))];
+        night.hear(&one, clock(23, 0));
+        assert_eq!(night.hear(&one, clock(26, 30)).quiet, Quiet::Over);
+        // At three it is two again: the hours come back, and end again.
+        let again = moved(clock(27, 0), -1);
+        assert_eq!(night.hear(&one, again).quiet, Quiet::During);
+        assert_eq!(night.hear(&one, moved(clock(27, 30), -1)), Rung::default());
+        assert_eq!(night.count(), 1);
     }
 
     #[test]
@@ -627,8 +1109,8 @@ mod tests {
         let (chime, played) = recording(&off);
         let mut heard = Heard::default();
         let asked = snapshot(vec![card("q", DecisionKind::Question)]);
-        assert_eq!(heard.hear(&chime, &asked, &read(), at(0)), None);
-        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)), None);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(0)).next, None);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)).next, None);
         assert_eq!(played.lock().expect("lock").len(), 1);
     }
 }

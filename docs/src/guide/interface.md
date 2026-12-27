@@ -941,8 +941,11 @@ whether or not an interface is open. A line `config.lua` sets is marked
 [`sound`](configuration.md#sound) for the keys and for what counts as one sound.
 
 What still waits after half an hour plays its sound once more, then never again:
-`remind_after`, and `quiet_hours` for the night, in
-[`config.lua`](configuration.md#sound).
+`remind_after` in [`config.lua`](configuration.md#sound).
+
+During the `quiet_hours` you choose there, neither sound nor notification: what waits
+stays on the screen. When they end, one sound and one notification say that something
+still waits, however many things do. There are none by default.
 
 `volee sound` does the same from the command line.
 
@@ -950,6 +953,6 @@ What still waits after half an hour plays its sound once more, then never again:
 
 When an agent starts waiting for you and no volee interface is open, or none of those
 open has the focus, the daemon shows a system notification: one for each, never
-repeated. volee knows the focus only from a terminal that reports it (in tmux, with
+repeated but once at the end of the [quiet hours](#sound). volee knows the focus only from a terminal that reports it (in tmux, with
 `set -g focus-events on`); one that does not counts as looked at. See
 [`notifications`](configuration.md#notifications) and `sound.notify_unfocused`.
