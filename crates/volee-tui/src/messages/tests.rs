@@ -613,6 +613,63 @@ fn a_preparation_opens_its_own_window() {
     }
 }
 
+/// ADR 0064: a line that only a terminal can answer is opened to read it, or to
+/// write there, and closing comes back to it.
+#[test]
+fn a_conversation_opened_from_a_line_comes_back_to_it() {
+    use volee_core::state::{AgentState, InputRequest};
+    for code in [KeyCode::Char('1'), KeyCode::Enter, KeyCode::Char('i')] {
+        let mut snapshot = in_words(false);
+        let agent = &mut snapshot.agents[3];
+        agent.waits_for_person = None;
+        agent.state = Some(AgentState::NeedsInput {
+            request: InputRequest::Question,
+        });
+        let mut app = inbox(snapshot);
+        select(&mut app, "review-daemon");
+        let shown = screen(&mut app, SIZES[1]);
+        assert!(shown.contains("i write"), "{shown}");
+        let view = Some(Effect::View("review-daemon".to_owned()));
+        assert_eq!(key(&mut app, code), view, "{code:?}");
+        let writes = code == KeyCode::Char('i');
+        for c in "go on".chars() {
+            let sent = matches!(key(&mut app, KeyCode::Char(c)), Some(Effect::Relay(_)));
+            assert_eq!(sent, writes, "{code:?} {c}");
+        }
+        later(&mut app, GUARD_MS);
+        while app.live.is_some() {
+            app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+        }
+        assert_eq!(app.view, View::Messages);
+        assert_eq!(app.selected.as_deref(), Some("review-daemon"));
+        // What is there again is read before a digit acts on it.
+        assert_eq!(key(&mut app, KeyCode::Char('1')), None);
+        later(&mut app, GUARD_MS);
+        assert_eq!(key(&mut app, KeyCode::Char('1')), view);
+    }
+}
+
+/// What follows an `i` that opened nothing was for an agent: no letter of it
+/// allows, merges or leaves.
+#[test]
+fn a_sentence_after_an_i_that_was_refused_does_nothing() {
+    let mut just_come = inbox(night());
+    just_come.selected = Some("actions-daemon".to_owned());
+    just_come.arm();
+    for mut app in [just_come, inbox(nothing_to_do())] {
+        let (lines, on) = (app.messages(), app.selected.clone());
+        assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+        assert_eq!(app.act.mode, Mode::None);
+        for c in "yes 1, merge it now q".chars() {
+            app.now += 400;
+            assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        }
+        assert_eq!((app.messages(), app.selected.clone()), (lines, on));
+        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert!(!app.can_undo() && app.overlay.is_none());
+    }
+}
+
 #[test]
 fn a_session_that_ended_has_no_conversation_to_open() {
     for declared in [true, false] {

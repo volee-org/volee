@@ -339,7 +339,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut looked: Option<String> = None;
     let result = 'interface: loop {
         app.now = now();
-        let shown = app.live.as_ref().map(|view| view.session.clone());
+        let shown = app.live.as_ref();
+        let shown = shown.map(|view| view.agent_session().to_owned());
         let shown = shown.filter(|session| !session.is_empty());
         if shown != looked {
             looked.clone_from(&shown);

@@ -425,6 +425,20 @@ impl App {
         self.guard.run.words <= 1
     }
 
+    /// A click is no letter: what it does is not a part of what was typed.
+    pub(crate) fn ends_the_word(&mut self) {
+        self.guard.run = Run::default();
+    }
+
+    /// To call after an `i` that writes to an agent, or answers it. When
+    /// nothing takes text now, volee said why, and what follows was for it: on
+    /// what is there, a `y` would allow and an `m` would merge.
+    pub(crate) fn hold_unless_it_writes(&mut self) {
+        if !self.writes() && self.live.is_none() {
+            self.hold_the_sentence();
+        }
+    }
+
     /// Drops `key`, and what follows it without a pause: text typed in a
     /// conversation in NORMAL, which goes to nobody.
     pub(crate) fn drop_the_text(&mut self, key: KeyEvent) {

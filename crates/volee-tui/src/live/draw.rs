@@ -308,7 +308,7 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
     let mut goal = None;
     let mut titled = false;
     let mut tail = Vec::new();
-    if let Some(agent) = app.agent(&view.session) {
+    if let Some(agent) = app.agent(view.agent_session()) {
         let role = role_in(app, agent);
         if role != view.name {
             head.push(role.to_owned());
@@ -376,7 +376,7 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         };
         (x, 0, width)
     };
-    let agent = app.agent(&view.session);
+    let agent = app.agent(view.agent_session());
     let (glyph, words, tint) = match (&view.phase, agent) {
         (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
         (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM.into()),
@@ -388,6 +388,9 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         }
         // A terminal of volee's own is not always an agent of the daemon yet.
         (_, None) if view.own => ("▸", "terminal".to_owned(), theme::GREEN.into()),
+        (_, None) if view.went_elsewhere() => {
+            ("◌", "goes on elsewhere".to_owned(), theme::DIM.into())
+        }
         (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
     };
     x = put(

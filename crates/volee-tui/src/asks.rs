@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
+use unicode_width::UnicodeWidthStr;
 use volee_core::chord::{Chord, ChordKey};
 use volee_proto::ui::DecisionKind;
 
@@ -47,6 +48,13 @@ pub(crate) struct Ask {
     held: bool,
     /// Since when it waits, when `x` sets that aside.
     aside: Option<i64>,
+}
+
+#[cfg(test)]
+impl Ask {
+    pub(crate) fn is_of(&self, session: &str) -> bool {
+        self.session == session
+    }
 }
 
 /// The window, while it is open.
@@ -127,7 +135,7 @@ impl App {
     /// where the badge says what waits: an agent's, or none among the birds.
     fn in_front(&self) -> Option<&str> {
         match &self.live {
-            Some(view) => Some(&view.session),
+            Some(view) => Some(view.agent_session()),
             None => self.aviary.on.then_some(""),
         }
     }
@@ -427,6 +435,7 @@ impl App {
         }
         let waiting = self.asks_waiting();
         let now = self.now;
+        let alone = self.on_its_own();
         let asks = self.asks.as_mut()?;
         let at = waiting
             .iter()
@@ -462,6 +471,27 @@ impl App {
                     return opened;
                 }
             }
+            KeyCode::Char('i') => {
+                // One volee holds is answered in its own window.
+                let ask = waiting.get(at).filter(|ask| !ask.held)?;
+                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
+                    self.hold_the_sentence();
+                    return None;
+                }
+                let session = ask.session.clone();
+                if alone && !self.text_in_the_way() {
+                    self.close_asks(key);
+                }
+                let opened = self.write_to(session);
+                if opened.is_some() {
+                    self.watch.closed = None;
+                } else if let Some(asks) = &mut self.asks {
+                    asks.said = self.note.take();
+                }
+                return opened;
+            }
+            // A letter of a word sets nothing aside.
+            KeyCode::Char('x') if !alone => self.drop_the_word(key),
             KeyCode::Char('x') => {
                 if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
                     return None;
@@ -522,11 +552,24 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         format!("esc back to {to}")
     } else {
         let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
-        let aside = match on.or(waiting.first()) {
+        let on = on.or(waiting.first());
+        let write = match on {
+            Some(ask) if !ask.held => "   i write",
+            _ => "",
+        };
+        let aside = match on {
             Some(ask) if ask.aside.is_some() => "   x it does not wait for me",
             _ => "",
         };
-        format!("↑↓ choose   ↵ open{aside}   esc back to {to}")
+        let keys = format!("↑↓ choose   ↵ open{write}{aside}   esc back");
+        let whole = format!("{keys} to {to}");
+        // The name goes first where all of it does not fit.
+        let room = usize::from(width.saturating_sub(4));
+        if whole.width() > room && !write.is_empty() {
+            keys
+        } else {
+            whole
+        }
     };
     let title = format!("FOR YOU · {}", waiting.len());
     let rows = rows.saturating_add(2 + said);

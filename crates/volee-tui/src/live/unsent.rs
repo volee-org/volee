@@ -218,17 +218,17 @@ impl App {
         if self.setup.is_some() || matches!(view.phase, Phase::Elsewhere(_)) {
             return None;
         }
-        let session = view.goes_on.as_ref().unwrap_or(&view.session);
+        let session = view.goes_on.as_deref().unwrap_or(view.agent_session());
         let resumes = self.snapshot.again.iter();
         if resumes
             .filter(|one| one.possible())
-            .any(|one| one.session_id == *session)
+            .any(|one| one.session_id == session)
         {
             return Some("A resumes it".to_owned());
         }
         let agent = self.agent(session)?;
         (agent.alive || agent.background).then(|| {
-            if self.selected.as_ref() == Some(session) {
+            if self.selected.as_deref() == Some(session) {
                 "↵ opens it again".to_owned()
             } else {
                 format!("↵ on {} opens it again", view.name)

@@ -38,6 +38,7 @@ use volee_proto::waits::Lapsed;
 use crate::act::{Call, Form, Mode, asked};
 use crate::app::{App, Connection, Effect, View};
 use crate::can::{Do, UNREACHABLE};
+use crate::live::ViewMode;
 pub(crate) use items::SETTLED;
 use items::{Go, Item, Kind};
 
@@ -473,7 +474,11 @@ impl App {
         match key.code {
             KeyCode::Char('J') => self.inbox.scroll += 1,
             KeyCode::Char('K') => self.inbox.scroll = self.inbox.scroll.saturating_sub(1),
-            KeyCode::Char('i') => return Some(self.reply_in_words()),
+            KeyCode::Char('i') => {
+                let effect = self.reply_in_words();
+                self.hold_unless_it_writes();
+                return Some(effect);
+            }
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
                 let digit = usize::from(c as u8 - b'0');
@@ -552,7 +557,7 @@ impl App {
                     1 => key(1, &format!("{from} {verb}")),
                     n => key(1, &format!("{from}-{} {verb}", from + n - 1)),
                 }
-                if !matches!(item.kind, Kind::Elsewhere | Kind::Failed | Kind::Unstarted) {
+                if item.takes_words() {
                     key(3, "i write");
                 }
             }
@@ -703,7 +708,7 @@ impl App {
             Go::Read => return self.open_selected()?,
             Go::Merge => return self.act_key(KeyCode::Char('m').into())?,
             Go::Fix => return self.act_key(KeyCode::Char('f').into())?,
-            Go::Open => return self.open_it(),
+            Go::Open => return self.open_it(ViewMode::Normal),
             _ => {}
         }
         if !self.may_answer(item) {
@@ -739,8 +744,9 @@ impl App {
         self.decide(id, decision)
     }
 
-    /// The conversation of the selection, or what it has instead.
-    fn open_it(&mut self) -> Option<Effect> {
+    /// The conversation of the selection, or what it has instead: to read it, or
+    /// to write there (ADR 0064).
+    fn open_it(&mut self, mode: ViewMode) -> Option<Effect> {
         if self
             .selected_agent()
             .is_some_and(|a| a.preparation.is_some())
@@ -753,7 +759,10 @@ impl App {
             return None;
         }
         let session = self.selected_agent()?.session_id.clone();
-        self.view_agent(session)
+        match mode {
+            ViewMode::Normal => self.view_agent(session, mode),
+            ViewMode::Insert => self.write_to(session),
+        }
     }
 
     /// The answers given so far to the question `id`.
@@ -832,7 +841,7 @@ impl App {
                 };
                 None
             }
-            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(),
+            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(ViewMode::Insert),
             _ => {
                 self.open_write();
                 None

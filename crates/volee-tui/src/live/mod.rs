@@ -106,8 +106,11 @@ pub(crate) struct LiveView {
     /// What was typed for it in INSERT and is not sent: what waits, then what
     /// is typed once it is gone.
     pub(crate) text: Unsent,
-    /// The session its agent goes on in, when the person was writing here.
+    /// The session its agent goes on in, elsewhere than on this screen.
     goes_on: Option<String>,
+    /// The session its agent has now in the program shown, once a `/clear` gave
+    /// it another one (ADR 0063). `session` stays the one it was opened by.
+    became: Option<String>,
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
@@ -136,6 +139,7 @@ impl LiveView {
             waiting: false,
             text: Unsent::default(),
             goes_on: None,
+            became: None,
             own: false,
             sized: None,
             frame: None,
@@ -144,6 +148,16 @@ impl LiveView {
             window: None,
             behind: None,
         }
+    }
+
+    /// The session of the agent in this program: what the daemon knows it by.
+    pub(crate) fn agent_session(&self) -> &str {
+        self.became.as_deref().unwrap_or(&self.session)
+    }
+
+    /// Whether its agent goes on in a program that is not on this screen.
+    pub(crate) fn went_elsewhere(&self) -> bool {
+        self.goes_on.is_some()
     }
 
     /// The view of a terminal of volee's own, for a session that may not be
@@ -505,7 +519,7 @@ impl App {
             }
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
             KeyCode::Char('r') if matches!(view.phase, Phase::Unreachable(_)) => {
-                let session = view.session.clone();
+                let session = view.agent_session().to_owned();
                 let opened = self.view_agent(session, ViewMode::Normal);
                 // The `i` of a word that starts with this `r` writes nothing.
                 if let Some(view) = &mut self.live {
@@ -622,7 +636,7 @@ impl App {
 
     /// `d`: the work of this agent, over its conversation.
     fn diff_of_the_view(&mut self) -> Option<Effect> {
-        let session = self.live.as_ref()?.session.clone();
+        let session = self.live.as_ref()?.agent_session().to_owned();
         if self.agent(&session).is_none() {
             self.mention("The daemon does not know this session yet.".to_owned());
             return None;
@@ -669,14 +683,13 @@ impl App {
             return None;
         }
         let opened = self.view_agent(session, ViewMode::Insert);
-        if opened.is_none() || self.demo.is_some() {
-            // What follows was for the agent, not for what is there instead:
-            // the demo has no conversation either, only a window that tells.
-            self.hold_the_rest();
-        }
-        if self.text_in_the_way() {
-            // Slowly typed too: the request is still there to be answered.
+        if opened.is_none() {
+            // What follows was for the agent, not for what is there instead,
+            // however slowly it is typed.
             self.hold_the_sentence();
+        } else if self.demo.is_some() {
+            // The demo has no conversation either, only a window that tells.
+            self.hold_the_rest();
         }
         opened
     }
@@ -706,7 +719,7 @@ impl App {
             self.mention("The setup is not over: esc goes back to it.".to_owned());
             return None;
         }
-        let here = self.live.as_ref()?.session.clone();
+        let here = self.live.as_ref()?.agent_session().to_owned();
         // The filter of the list under it is not in sight: it hides nobody.
         let all = if self.filter.is_empty() {
             self.with_a_screen()
@@ -741,6 +754,41 @@ impl App {
         Some(opened)
     }
 
+    /// An agent has another session once its conversation was cleared, or went
+    /// to the background (ADR 0063): the selection stays on it. The conversation
+    /// in front stays too, with its keys: the program it shows is the same one
+    /// after a `/clear`, and otherwise volee says where the agent went.
+    pub(crate) fn follow_sessions(&mut self) {
+        let after = |was: &str| {
+            if self.agent(was).is_some_and(|agent| agent.alive) {
+                return None;
+            }
+            self.snapshot.agents.iter().find_map(|agent| {
+                let before = agent.earlier.iter().find(|one| one.session == was)?;
+                let same = before.pid.is_some() && before.pid == agent.pid;
+                Some((agent.session_id.clone(), same))
+            })
+        };
+        let selected = self.selected.as_deref().and_then(after);
+        let front = self.live.as_ref().map(LiveView::agent_session);
+        let front = front.and_then(after);
+        if let Some((now, _)) = selected {
+            self.selected = Some(now);
+        }
+        let (Some((now, same)), Some(view)) = (front, &mut self.live) else {
+            return;
+        };
+        if same {
+            view.became = Some(now);
+        } else if view.goes_on.as_ref() != Some(&now) {
+            view.goes_on = Some(now);
+            let name = view.name.clone();
+            self.mention(format!(
+                "{name} goes on in another terminal: close this one, ↵ on it opens it."
+            ));
+        }
+    }
+
     /// Moves the conversation in front from the session `from` to `to`, which
     /// goes on with the same agent (Claude Code started again, for instance).
     /// In NORMAL it opens in NORMAL and no key goes with it: what is being typed
@@ -749,7 +797,7 @@ impl App {
     /// sight (ADR 0064). A window open over the conversation stays too.
     #[allow(dead_code)] // For the settings of an agent.
     pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Moved {
-        let Some(view) = self.live.as_mut().filter(|view| view.session == from) else {
+        let Some(view) = self.live.as_mut().filter(|v| v.agent_session() == from) else {
             return Moved::NotInFront;
         };
         let writing = view.mode == ViewMode::Insert;

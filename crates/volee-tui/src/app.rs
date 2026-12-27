@@ -561,6 +561,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
         self.connection = Connection::Online;
@@ -572,7 +573,9 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_a_line = self.on_the_inbox()
+        // Under a conversation too: closing it comes back to the same line.
+        let on_a_line = self.view == View::Messages
+            && !self.talk.on
             && self
                 .selected
                 .as_ref()
@@ -2093,8 +2096,8 @@ impl App {
                 }
                 Err(why) => {
                     self.say(why);
-                    // What follows was for the agent.
-                    self.hold_the_rest();
+                    // What follows was for the agent, however slowly it is typed.
+                    self.hold_the_sentence();
                 }
             },
             KeyCode::Char('p') => return self.go_there(),
@@ -2139,6 +2142,7 @@ impl App {
         }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
+                self.ends_the_word();
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
                 let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));

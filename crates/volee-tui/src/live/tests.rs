@@ -1265,6 +1265,65 @@ fn a_conversation_moved_to_another_session_takes_no_key_with_it() {
     assert!(app.live.is_none());
 }
 
+/// ADR 0063: the same agent, under another session.
+#[test]
+fn a_conversation_stays_the_agent_s_when_its_session_changes() {
+    // In the same program after a `/clear`, in another one after the left arrow.
+    for same in [true, false] {
+        for insert in [true, false] {
+            let mut app = if insert {
+                viewing(80, 24)
+            } else {
+                reading(80, 24)
+            };
+            pause(&mut app);
+            if insert {
+                assert_eq!(burst(&mut app, "go ", 100), "go ");
+            }
+            let mut next = app.snapshot.clone();
+            let agent = next
+                .agents
+                .iter_mut()
+                .find(|a| a.session_id == "api-orders");
+            let agent = agent.unwrap();
+            agent.session_id = "api-orders-2".to_owned();
+            agent.pid = Some(700);
+            agent.earlier = vec![volee_proto::ui::Earlier {
+                session: "api-orders".to_owned(),
+                pid: Some(if same { 700 } else { 600 }),
+            }];
+            next.decisions
+                .retain(|card| card.session_id != "api-orders");
+            app.by_itself(|app| app.take(next));
+            // Not a letter is held, and the view was not opened again.
+            if insert {
+                assert_eq!(burst(&mut app, "on", 100), "on");
+            }
+            let view = app.live.as_ref().unwrap();
+            assert_eq!(view.session, "api-orders");
+            assert!(view.on());
+            assert_eq!(app.selected.as_deref(), Some("api-orders-2"));
+            let shown = screen(&mut app, 100, 30);
+            assert!(!shown.contains("◌ gone"), "{shown}");
+            assert_eq!(shown.contains("◌ goes on elsewhere"), !same, "{shown}");
+            let said = app.note.as_deref().unwrap_or_default();
+            assert_eq!(said.contains("goes on in another terminal"), !same);
+            // What it asks is not among those of the others, unless it is.
+            let mut next = app.snapshot.clone();
+            let agent = next
+                .agents
+                .iter_mut()
+                .find(|a| a.session_id == "api-orders-2");
+            agent.unwrap().state = Some(volee_core::state::AgentState::NeedsInput {
+                request: volee_core::state::InputRequest::Question,
+            });
+            app.by_itself(|app| app.take(next));
+            let mut asks = app.asks_waiting().into_iter();
+            assert_eq!(asks.any(|ask| ask.is_of("api-orders-2")), !same);
+        }
+    }
+}
+
 #[test]
 fn a_conversation_written_in_does_not_move_to_another_session() {
     let opening = || {

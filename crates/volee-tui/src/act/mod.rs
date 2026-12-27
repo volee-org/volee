@@ -513,6 +513,10 @@ impl App {
     /// What a key would answer now: the request, or the line of « For you » that
     /// has none.
     fn subject(&self) -> Option<String> {
+        // Nothing, under a conversation: what came there meanwhile was not seen.
+        if self.live.is_some() && self.asks.is_none() {
+            return None;
+        }
         if self.act.mode == Mode::None && self.on_the_inbox() {
             return self.inbox_item().map(|item| item.subject());
         }

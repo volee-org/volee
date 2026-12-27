@@ -281,7 +281,10 @@ impl App {
             KeyCode::Char('g') => self.story_step(isize::MIN),
             KeyCode::Char('G') => self.story_step(isize::MAX),
             KeyCode::Enter => self.open_node(),
-            KeyCode::Char('i') => self.write_from_the_story(),
+            KeyCode::Char('i') => {
+                self.write_from_the_story();
+                self.hold_unless_it_writes();
+            }
             KeyCode::Char('f') if self.talk.page.is_some() => {
                 let at = |(filter, _): &(Option<Filter>, usize)| *filter == self.talk.filter;
                 self.talk.picking = Some(self.filters().iter().position(at).unwrap_or(0));

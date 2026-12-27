@@ -84,10 +84,13 @@ impl App {
             return None;
         }
         match key.code {
-            KeyCode::Char('i') => match self.readers().first().and_then(|p| p.session_id.clone()) {
-                Some(session) => self.write_to_agent(&session),
-                None => self.say("Neither of them is listed: volee cannot write.".into()),
-            },
+            KeyCode::Char('i') => {
+                match self.readers().first().and_then(|p| p.session_id.clone()) {
+                    Some(session) => self.write_to_agent(&session),
+                    None => self.say("Neither of them is listed: volee cannot write.".into()),
+                }
+                self.hold_unless_it_writes();
+            }
             KeyCode::Tab => self.talk.other = !self.talk.other && self.readers().len() > 1,
             _ => return None,
         }
