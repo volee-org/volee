@@ -74,6 +74,19 @@ fn it_opens_on_the_newest_step_folded_and_told_by_what_went_up() {
 }
 
 #[test]
+fn what_is_behind_the_story_holds_none_of_its_keys() {
+    let mut app = inbox(night());
+    app.selected = Some(SETTLED.to_owned());
+    key(&mut app, KeyCode::Char('l'));
+    app.reply(Reply::Between(Ok(talked())));
+    app.now += GUARD_MS;
+    // Nothing changes on this screen.
+    app.by_itself(|app| app.take(night()));
+    key(&mut app, KeyCode::Enter);
+    assert!(app.talk.open.contains("m13"), "{:?}", app.dropped_words());
+}
+
+#[test]
 fn enter_unfolds_a_step_then_opens_the_conversation() {
     let mut app = story(talked());
     key(&mut app, KeyCode::Char('g'));

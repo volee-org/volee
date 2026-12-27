@@ -726,6 +726,21 @@ fn the_second_request_of_an_agent_opens_and_not_the_one_just_answered() {
 }
 
 #[test]
+fn a_digit_past_the_answers_does_nothing_and_says_so() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    assert_eq!(digit(&mut app, '9'), None);
+    assert_eq!(app.view, View::Messages);
+    assert!(!app.can_undo());
+    let shown = screen(&mut app, SIZES[1]);
+    let last = app.inbox_item().unwrap().choices.len();
+    assert!(
+        shown.contains(&format!("Its last answer is {last}: q goes")),
+        "{shown}"
+    );
+}
+
+#[test]
 fn q_goes_to_the_tree_with_a_filter_too() {
     for between in [false, true] {
         let mut app = inbox(night());

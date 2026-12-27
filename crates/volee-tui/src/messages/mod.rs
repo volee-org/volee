@@ -189,7 +189,9 @@ impl App {
             .as_deref()
             .is_some_and(|id| id.starts_with(SETTLED));
         if !self.on_the_inbox() {
-            if on_settled && self.view != View::Messages {
+            // Left there, it would move by itself later, under the keys of what
+            // is on screen.
+            if on_settled && (self.view != View::Messages || self.talk.on) {
                 self.selected = self.urgent().first().map(|a| a.session_id.clone());
             }
             return;
@@ -680,8 +682,8 @@ impl App {
     /// The answer at the place `n` of the request on screen.
     fn choose(&mut self, item: &Item, n: usize) -> Option<Effect> {
         let Some(choice) = item.choices.get(n) else {
-            let all = item.choices.len();
-            self.say(format!("It has {all} answers: esc goes back to the tree."));
+            let last = item.first + item.choices.len() - 1;
+            self.say(format!("Its last answer is {last}: q goes back to the tree."));
             return None;
         };
         // The digit may be meant for the line that was there.
