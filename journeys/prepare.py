@@ -147,7 +147,7 @@ def run(j):
               ui.sees("preparing", "bun install", timeout=30), ui.screen())
     ui.keys("Escape", "1")
     j.check("no agent runs meanwhile", listed_session(j, one) is None)
-    sizes("the card that is prepared", one, "⠿ prep")
+    sizes("the card that is prepared", one, " prep ")
     session = j.wait(lambda: listed_session(j, one), 90, 0.5)
     j.require("then its agent starts", session, ui.screen())
     j.ids.append(session.get("sessionId"))
@@ -251,7 +251,7 @@ def run(j):
     ui.show("a preparation that was stopped")
     ui.keys("Escape")
     j.check("its card stays, and counts among what waits",
-            ui.sees("stopped by you", "1 waits for you") and "ended session" not in ui.screen(),
+            ui.sees("stopped by you", "WAITING FOR YOU · 1") and "ended session" not in ui.screen(),
             ui.screen())
     ui.show("the card of one that was stopped")
     ui.keys("Enter")
