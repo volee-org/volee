@@ -255,6 +255,21 @@ fn the_window_follows_its_agent_into_a_copy() {
 }
 
 #[test]
+fn what_was_answered_goes_once_the_change_moved() {
+    let (mut app, session) = open(|_| {});
+    let yes = Acted {
+        ok: true,
+        message: "it works: the change waits".to_owned(),
+    };
+    app.tuned(&session, &yes);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("it works: the change waits"), "{text}");
+    app.take(with(&session, Progress::Stopped));
+    let text = screen(&mut app, 120, 40);
+    assert!(!text.contains("it works: the change waits"), "{text}");
+}
+
+#[test]
 fn tokens_read_as_a_round_number() {
     assert_eq!(thousands(912), "912");
     assert_eq!(thousands(4_051), "4 051");

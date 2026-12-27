@@ -865,8 +865,8 @@ impl Tuner {
         entry: &Entry,
         gets: Option<&Given>,
     ) -> Result<(), String> {
-        // Claude Code lists a session where it was started from before the folder it
-        // works in: that reading would show the agent there, stopped, for a while.
+        // An agent that is not in the last reading is drawn stopped, in the folder of
+        // its launch: the copy is to be in it before the agent is said to be there.
         if let Some(services) = self.shared.services.get() {
             self.runtime.block_on(services.agents.get(Duration::ZERO));
         }
@@ -996,7 +996,7 @@ fn out_of_sight(plan: &Plan, why: &str) -> String {
         return format!(
             "{why}. Look for {} in `claude agents`. If it runs there, write it a word: volee \
              knows it again after that turn, and not before. If it does not, bring it back: {}",
-            plan.name,
+            plan.called(),
             brings_back(plan)
         );
     }

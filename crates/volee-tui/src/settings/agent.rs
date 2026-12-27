@@ -275,6 +275,8 @@ impl App {
         }
         if let Some(Overlay::AgentSettings(window)) = &mut self.overlay {
             window.session.clone_from(&session);
+            // What was answered to the key says less than where the change is.
+            window.said = None;
             if let Some(Ok(tuning)) = &mut window.read {
                 tuning.change = change;
             }

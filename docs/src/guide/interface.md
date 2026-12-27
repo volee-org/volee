@@ -281,6 +281,11 @@ volee then hands it no message from an agent, does not change its settings and d
 close its mission over it. Link it with `L` as what it is: volee knows it from then on,
 with the options it was launched with. If it is another one, link it to nothing.
 
+An agent keeps the name it was launched with, even when you rename its session in Claude
+Code, or Claude Code does. Its card and the window of its settings then say
+`called X in Claude Code`, and `volee tell`, `volee tune` and `volee release` take either
+name.
+
 ### Telling the session its role
 
 Linking does not type into the session. It makes a short notice, signed

@@ -51,6 +51,8 @@ pub(crate) struct Plan {
     pub(crate) session: String,
     /// Its name.
     pub(crate) name: String,
+    /// The name its session has in Claude Code, when somebody gave it another one.
+    pub(crate) renamed: Option<String>,
     /// Its process, before it was told to stop.
     pub(crate) pid: Option<u32>,
     /// The launch it comes from.
@@ -82,6 +84,13 @@ pub(crate) struct Plan {
     pub(crate) put_back: bool,
     /// Why it is put back.
     pub(crate) why: Option<String>,
+}
+
+impl Plan {
+    /// What Claude Code calls its session, and goes on calling it.
+    pub(crate) fn called(&self) -> &str {
+        self.renamed.as_deref().unwrap_or(&self.name)
+    }
 }
 
 /// A session, as Claude Code lists it.
@@ -251,6 +260,8 @@ enum Found {
     Unsure(String),
     /// The one `claude` said it started runs, listed in another folder until now.
     Coming(String),
+    /// The one `claude` said it started is in no list, not even stopped.
+    Unlisted(String),
     /// The first session of a copy runs again: not by volee.
     First,
     /// None runs.
@@ -305,7 +316,7 @@ fn find(hands: &dyn Hands, plan: &Plan) -> Found {
                 Err(why) => return Found::Unknown(why),
             }
         }
-        let near = is_new && row.name.as_deref() == Some(&*plan.name) && place != Some(false);
+        let near = is_new && row.name.as_deref() == Some(plan.called()) && place != Some(false);
         if is_named(row) || near {
             unsure.get_or_insert_with(|| row.session.clone());
         }
@@ -313,9 +324,13 @@ fn find(hands: &dyn Hands, plan: &Plan) -> Found {
     if first.is_some() {
         return Found::First;
     }
+    // Not seen, it can run all the same: only one listed as stopped did not start.
+    let listed = rows.iter().any(is_named);
+    let unlisted = named.filter(|_| !listed).map(Found::Unlisted);
     let coming = coming.map(Found::Coming);
     coming
         .or_else(|| unsure.map(Found::Unsure))
+        .or(unlisted)
         .unwrap_or(Found::None)
 }
 
@@ -341,6 +356,10 @@ fn comes(hands: &dyn Hands, plan: &Plan) -> Found {
 fn unsure(session: &str) -> String {
     let short: String = session.chars().take(8).collect();
     format!("a session {short} runs, and volee cannot tell whether it is this agent or yours")
+}
+
+fn unlisted(short: &str) -> String {
+    format!("claude said that it started it, in the session {short}, and does not list it")
 }
 
 /// Why nothing is started again after a start that said nothing.
@@ -490,6 +509,7 @@ fn ended(hands: &dyn Hands, plan: &mut Plan, found: Found, why: String, note: No
         Found::Unsure(session) => End::Beside(unsure(&session)),
         Found::Coming(session) => End::Coming(session),
         Found::Unknown(why) => End::NotYet(why),
+        Found::Unlisted(short) => End::NotYet(unlisted(&short)),
         Found::First => End::Failed(STARTED_BY_ANOTHER.to_owned(), Some(plan.session.clone())),
         // Whether it started one is not known: none is started beside it.
         Found::None if named(hands, plan).is_none() => End::NotYet(SAID_NOTHING.to_owned()),
@@ -526,6 +546,7 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
         Found::Unsure(session) => return End::Beside(format!("{why}; {}", unsure(&session))),
         Found::Coming(session) => return End::Coming(session),
         Found::Unknown(silent) => return End::NotYet(format!("{why}; {silent}")),
+        Found::Unlisted(short) => return End::NotYet(format!("{why}; {}", unlisted(&short))),
         Found::None if plan.put_back && named(hands, plan).is_some() => {
             return End::Failed(format!("{why}; put back, it did not start"), None);
         }
@@ -570,6 +591,7 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
         Found::Unsure(session) => End::Beside(format!("{why}; {}", unsure(&session))),
         Found::Coming(session) => End::Coming(session),
         Found::Unknown(silent) => End::NotYet(format!("{why}; {silent}")),
+        Found::Unlisted(short) => End::NotYet(format!("{why}; {}", unlisted(&short))),
         Found::None => match silent.filter(|_| named(hands, plan).is_none()) {
             Some(silent) => End::NotYet(format!("{why}; {silent}")),
             None => End::Failed(format!("{why}; put back, it did not start"), None),

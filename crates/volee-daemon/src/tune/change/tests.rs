@@ -31,6 +31,8 @@ struct Fake {
     others: Vec<String>,
     /// Whether what it starts is listed in its folder.
     strays: bool,
+    /// Whether what it starts is in no list.
+    hides: Cell<bool>,
     loses_the_folder: bool,
 }
 
@@ -99,6 +101,9 @@ impl Hands for Fake {
         if self.slow.get() > 0 {
             self.slow.set(self.slow.get() - 1);
             rows[0].pid = Some(1);
+        }
+        if self.hides.get() {
+            rows.retain(|row| !row.session.starts_with("copy"));
         }
         Ok(rows)
     }
@@ -343,6 +348,29 @@ fn one_that_never_comes_up_is_undone_too() {
         End::Failed("it did not start".to_owned(), Some(first()))
     );
     assert_eq!(fake.running(), ["first000"]);
+}
+
+#[test]
+fn one_that_claude_started_and_does_not_list_can_run() {
+    let fake = Fake::with("first000", true);
+    fake.hides.set(true);
+    let mut plan = plan(Way::Copy);
+    let mut note = |_: Stage, _: &Plan| Ok(());
+    let end = make(&fake, &mut plan, Stage::Untouched, &mut note);
+    let End::NotYet(why) = end else {
+        panic!("{end:?}");
+    };
+    assert!(why.contains("session copy1, and does not list it"), "{why}");
+    // Nothing is started beside it, now or by a daemon that starts.
+    for stage in [Stage::Starting, Stage::Restoring] {
+        let end = make(&fake, &mut plan.clone(), stage, &mut note);
+        assert!(matches!(end, End::NotYet(_)), "{end:?}");
+    }
+    assert_eq!(fake.did(), "stop first000, start new");
+    assert_eq!(fake.running(), ["copy1"]);
+    fake.hides.set(false);
+    let end = make(&fake, &mut plan, Stage::Starting, &mut note);
+    assert_eq!(end, End::Back("copy1".to_owned()));
 }
 
 #[test]
