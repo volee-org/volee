@@ -194,6 +194,8 @@ pub(crate) fn plan(
         (record.cwd.clone(), None)
     };
     let name = agent.name.clone().unwrap_or_else(|| record.name.clone());
+    // The person can have renamed the session: its copy keeps that name.
+    let renamed = agent.session_name.clone();
     let kept = without(&ours(&record.options), EFFORT);
     let options = |values: &Given| {
         let mut options = Vec::new();
@@ -201,7 +203,7 @@ pub(crate) fn plan(
             options.extend(value.into_iter().flat_map(|value| [name.to_owned(), value]));
         };
         add("-w", worktree.clone());
-        add("--name", Some(name.clone()));
+        add("--name", Some(renamed.as_ref().unwrap_or(&name).clone()));
         let settings = ground.settings.as_ref();
         add(
             "--settings",
@@ -238,6 +240,7 @@ pub(crate) fn plan(
         files,
         launch: record.id.clone(),
         name: name.clone(),
+        renamed: renamed.clone(),
         ..Plan::default()
     })
 }
@@ -324,6 +327,22 @@ mod tests {
                 PathBuf::from("/state/briefs/cart.md")
             ]
         );
+    }
+
+    #[test]
+    fn a_session_the_person_renamed_keeps_that_name() {
+        let (agent, record) = worker();
+        let agent = UiAgent {
+            session_name: some("river question"),
+            ..agent
+        };
+        let now = Given::default();
+        let plan = plan(&agent, &record, &ground(), &now, &now).unwrap();
+        for options in [&plan.with, &plan.before] {
+            let at = options.iter().position(|o| o == "--name").unwrap();
+            assert_eq!(options[at + 1], "river question");
+        }
+        assert_eq!((&*plan.name, plan.called()), ("cart", "river question"));
     }
 
     #[test]
