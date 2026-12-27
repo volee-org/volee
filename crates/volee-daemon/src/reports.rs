@@ -33,6 +33,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use volee_core::state::{AgentState, InputRequest};
+use volee_proto::mission::called;
 use volee_proto::notice::NoticeState;
 use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
@@ -357,10 +358,13 @@ fn name_of(agent: &UiAgent) -> String {
         .unwrap_or_else(|| agent.session_id.chars().take(8).collect::<String>())
 }
 
-fn role_of(agent: &UiAgent) -> String {
-    match (agent.place, &agent.mission) {
+/// The role of `agent`, its mission called as it is now (ADR 0068).
+fn role_of(snapshot: &Snapshot, agent: &UiAgent) -> String {
+    let mission = agent.mission.as_deref();
+    let mission = mission.map(|name| called(&snapshot.missions, name));
+    match (agent.place, mission) {
         // Alone in a mission named after it, the name is said once.
-        (Place::Worker, Some(mission)) if agent.name.as_ref() != Some(mission) => {
+        (Place::Worker, Some(mission)) if agent.name.as_deref() != Some(mission) => {
             format!("worker \"{}\" of the mission \"{mission}\"", name_of(agent))
         }
         (Place::Worker, _) => format!("worker \"{}\"", name_of(agent)),
@@ -580,7 +584,7 @@ fn actions_of(
              they told you to: {} \
              ({program} mission start {} <number>).",
             waits.join("; "),
-            mission.name
+            mission.called()
         );
     }
     text
@@ -645,7 +649,7 @@ pub(crate) fn events(
             summary,
             text,
         };
-        let who = role_of(child);
+        let who = role_of(snapshot, child);
         if let Some(view) = &child.preparation {
             if view.phase.needs_the_person() && view.phase != Phase::Cancelled {
                 let said = crate::prepare::cards::words(view);
@@ -702,7 +706,7 @@ pub(crate) fn events(
                     );
                     let summary = format!("{name} asks a question");
                     let lead = delegation::lead_above(snapshot, &child.session_id)
-                        .filter(|_| lead_answers);
+                        .filter(|_| delegation::answers_for(lead_answers, child.lead_answers));
                     let Some(lead) = lead else {
                         found.push(event(
                             format!("q:{}", card.id),
@@ -2100,8 +2104,9 @@ fn round(
             let _ = write!(
                 event.text,
                 " Waiting for a new agent, which volee does not start alone: {} ({program} mission \
-                 start {mission} <number>).",
-                waits.join("; ")
+                 start {} <number>).",
+                waits.join("; "),
+                called(&whole.missions, mission)
             );
         }
     }
@@ -2355,7 +2360,7 @@ fn escalate(unheard: &[Report], snapshot: &Snapshot, now: i64) -> Vec<Event> {
                 ),
                 text: format!(
                     "volee could not reach the {} ({}). It was to hear: {}",
-                    role_of(coordinator),
+                    role_of(snapshot, coordinator),
                     report.why.as_deref().unwrap_or("no reason known"),
                     report.text
                 ),

@@ -1068,7 +1068,12 @@ fn notify_role(
         }),
         _ => None,
     };
-    let text = crate::notices::text(role, lead.as_deref());
+    let now = shared.ui.get().and_then(|ui| ui.newest());
+    let role = crate::missions::as_called(role, |mission| {
+        let missions = &now.as_ref()?.missions;
+        Some(volee_proto::mission::called(missions, mission).to_owned())
+    });
+    let text = crate::notices::text(&role, lead.as_deref());
     let notice = crate::notices::Notice {
         session_id: session.to_owned(),
         name: name.map(str::to_owned),

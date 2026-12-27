@@ -22,6 +22,7 @@ use volee_proto::roles::Role;
 use volee_proto::ui::{Ended, Place, Snapshot};
 use volee_store::{NewJournalEntry, Store, WentOn};
 
+use crate::missions::{Names, as_called};
 use crate::ui::roles;
 
 /// How a conversation came to have another session id.
@@ -237,6 +238,8 @@ pub(crate) fn go_on(
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
         // The conversation that was told is gone.
         if via == Via::Clear {
+            let names = Names::read(store).unwrap_or_default();
+            let role = as_called(&role, |mission| names.now(mission));
             remind(dir, into, name.as_deref(), &role, at);
         }
         let message = format!(

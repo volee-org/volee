@@ -48,7 +48,9 @@ nobody rewrites: a coordinator goes on typing `volee launch --mission proto`.
 
 - The branch in a pull request, the folder and the session of the coordinator
   keep the first name. The window says so before the person confirms.
-- An agent is not stopped, woken or written to for it.
+- An agent is neither stopped nor woken for it. Those of the mission and the lead above
+  them read the new name with their next hook, once, and that they have nothing to do. The reports volee
+  writes from then on have the new name.
 - A name that was given stays taken for as long as its mission is known.
 
 ## Alternatives considered

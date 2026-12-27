@@ -730,7 +730,7 @@ fn role_of(app: &App, item: &Item) -> (String, String) {
                 .mission
                 .as_ref()
                 .filter(|_| role != "mission")
-                .map(|name| format!(", mission {name}"))
+                .map(|name| format!(", mission {}", app.mission_called(name)))
                 .unwrap_or_default();
             (
                 role.to_owned(),

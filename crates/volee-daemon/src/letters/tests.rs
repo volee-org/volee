@@ -251,6 +251,12 @@ fn a_mission_is_its_coordinator() {
     assert!(of(&snapshot, "mission:none").is_err());
     assert!(of(&snapshot, "nobody").is_err());
     assert!(of(&snapshot, "").is_err());
+    // Each name it was given means it.
+    snapshot.missions[0].shown = Some("money-back".to_owned());
+    snapshot.missions[0].before = vec!["paybacks".to_owned()];
+    for to in ["mission:refunds", "mission:money-back", "paybacks"] {
+        assert_eq!(of(&snapshot, to).as_deref(), Ok("s-coord"), "{to}");
+    }
     snapshot.missions[0].closed_on = Some("2026-12-24".to_owned());
     assert!(
         of(&snapshot, "mission:refunds")

@@ -533,7 +533,6 @@ fn listed(
     foot(buffer, room, more);
 }
 
-#[allow(clippy::too_many_lines)] // One line per field, in reading order.
 /// The mission of an agent, with the name its branch has when that is another one.
 fn mission_line(app: &App, agent: &UiAgent) -> String {
     let called = app.mission_named(agent);
@@ -543,6 +542,7 @@ fn mission_line(app: &App, agent: &UiAgent) -> String {
     }
 }
 
+#[allow(clippy::too_many_lines)] // One line per field, in reading order.
 fn card(app: &App, buffer: &mut Buffer, area: Rect) {
     let Some(agent) = app.selected_agent() else {
         return;

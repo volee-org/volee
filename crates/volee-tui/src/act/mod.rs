@@ -1267,7 +1267,8 @@ impl App {
             }
             Err(lines) => {
                 let text = std::mem::take(text);
-                let title = format!("close mission {mission}");
+                let called = volee_proto::mission::called(&self.snapshot.missions, mission);
+                let title = format!("close mission {called}");
                 if text.is_empty() {
                     self.act.mode = Mode::None;
                     self.hear(Report { title, lines });

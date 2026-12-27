@@ -29,7 +29,7 @@ use tokio::sync::{Notify, watch};
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::Acted;
 use volee_proto::letters::{self, Letter, LetterRef, LetterSent, ListLetters, SendLetter};
-use volee_proto::mission::display_name;
+use volee_proto::mission::{display_name, meant};
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_store::{LetterState, NewJournalEntry, NewLetter, Store, StoreError, StoredLetter};
 
@@ -259,10 +259,14 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         Some(name) => (name.trim(), true),
         None => (to, false),
     };
-    let known = snapshot.missions.iter().any(|m| m.name == mission);
+    // Whoever was told another name of it goes on with that one (ADR 0068).
+    let said = mission;
+    let meant = meant(&snapshot.missions, said);
+    let known = meant.is_some();
+    let mission = meant.map_or(said, |card| card.name.as_str());
     let coordinator = || {
         if mission_closed(snapshot, Some(mission)) {
-            return Err(format!("the mission {mission} is closed"));
+            return Err(format!("the mission {said} is closed"));
         }
         let mut of_it = snapshot
             .agents
@@ -276,9 +280,9 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         let at_work: Vec<&UiAgent> = agents.iter().filter(|a| a.alive).copied().collect();
         match (agents.as_slice(), at_work.as_slice()) {
             ([only], _) | (_, [only]) => Ok(only),
-            ([], _) => Err(format!("the mission {mission} has no agent volee can see")),
+            ([], _) => Err(format!("the mission {said} has no agent volee can see")),
             _ => Err(format!(
-                "the mission {mission} has no coordinator, and several agents. Name one: {}",
+                "the mission {said} has no coordinator, and several agents. Name one: {}",
                 of_it
                     .by_ref()
                     .map(display_name)
@@ -291,7 +295,7 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         return if known {
             coordinator()
         } else {
-            Err(format!("no mission is called {mission}"))
+            Err(format!("no mission is called {said}"))
         };
     }
     match crate::ui::session_named(to, snapshot) {

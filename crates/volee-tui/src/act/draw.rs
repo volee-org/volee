@@ -350,7 +350,7 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
 }
 
 /// What is put away, what stays, and how to take it up again.
-fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
+fn aside_window(app: &App, buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
     let width = text_width(area);
     let mut lines = Vec::new();
     let path = aside.path.display().to_string();
@@ -376,7 +376,8 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
     );
     wrapped(&mut lines, &said, width, fg(theme::TEXT));
     if let Some(mission) = &aside.closes {
-        let said = format!("The mission {mission}, which was only that, is closed with it.");
+        let called = honest(app.mission_called(mission));
+        let said = format!("The mission {called}, which was only that, is closed with it.");
         wrapped(&mut lines, &said, width, fg(theme::TEXT));
     }
     let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
@@ -464,7 +465,8 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Message { message, when } => {
             let mut lines = Vec::new();
             let mission = message.mission.as_ref();
-            let mission = mission.map_or_else(String::new, |m| format!(" · {}", honest(m)));
+            let mission = mission.map(|m| format!(" · {}", honest(app.mission_called(m))));
+            let mission = mission.unwrap_or_default();
             let known = crate::talk::delivery(&message);
             let head = format!("{when}{mission} · {known}");
             wrapped(&mut lines, &head, width, fg(theme::DIM));
@@ -624,7 +626,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
-        Mode::Aside(aside) => aside_window(buffer, area, &aside),
+        Mode::Aside(aside) => aside_window(app, buffer, area, &aside),
         Mode::Ignore {
             path,
             name,
@@ -1308,7 +1310,7 @@ fn between(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     inside.x + 1,
                     y,
                     width,
-                    &honest(title),
+                    &honest(app.mission_called(title)),
                     bold(theme::MAUVE),
                 );
                 continue;

@@ -309,7 +309,7 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
 /// What closed or went away above it, when it was left there.
 pub(super) fn left_by(app: &App, agent: &UiAgent) -> Option<String> {
     let mission = app.left_by(agent);
-    let mission = mission.map(|mission| format!("left by the mission {mission}"));
+    let mission = mission.map(|name| format!("left by the mission {}", app.mission_called(name)));
     mission.or_else(|| {
         let lead = agent.former_lead.as_ref()?;
         Some(format!("left by the former lead {lead}"))
@@ -326,7 +326,9 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     parts.push(match (&agent.mission, agent.place) {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
         (None, _) if agent.before_missions => format!("{} · no mission", role_in(app, agent)),
-        (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
+        (Some(mission), Place::Worker) => {
+            format!("{} of {}", role_in(app, agent), app.mission_called(mission))
+        }
         _ => left_by(app, agent).unwrap_or_else(|| role_in(app, agent).to_owned()),
     });
     parts.extend(agent.role_source.map(|source| source.words().to_owned()));
@@ -618,7 +620,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "mission",
-            agent.mission.clone().unwrap_or_default(),
+            app.mission_named(agent).to_owned(),
             theme::TEXT.into(),
         ),
         ("role", role_line(app, agent), theme::TEXT.into()),

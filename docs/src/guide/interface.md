@@ -666,7 +666,8 @@ your name first, then its number.
 Nothing else moves. Its agents go on, its branch is still `mission/<first name>`, its
 folder, its journal and its results are the same, and the session of its coordinator
 keeps its name: the card of an agent (`o`) says `opened as`. The first name, and any it had
-in between, still mean it, in a command and for its agents. So a name another
+in between, still mean it, in a command and for its agents. They and the lead above
+them read the new name with their next hook; nobody is woken for it. So a name another
 mission has or had is refused. The first name, typed again, takes the other one away.
 
 Your lead may do the same with `volee mission rename <name> <new name>`, for the
