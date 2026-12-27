@@ -14,6 +14,7 @@ use serde_json::Value;
 use volee_core::state::AgentState;
 
 use crate::methods::{Empty, Method};
+pub use crate::plumage::{Hue, Plumage};
 
 /// The notification that carries a new [`Snapshot`].
 pub const UI_SNAPSHOT: &str = "ui.snapshot";
@@ -87,6 +88,19 @@ pub struct PaneInfo {
     pub env: BTreeMap<String, String>,
     /// Whether it runs in Claude Code's background supervisor.
     pub background: bool,
+    /// What `claude attach` calls it there; `None` from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+}
+
+impl PaneInfo {
+    /// What `claude attach` calls `session`, which runs in the background: the
+    /// start of the id it was started with, even once a `/clear` gave it another.
+    #[must_use]
+    pub fn attach_id(&self, session: &str) -> String {
+        let short = || session.chars().take(8).collect();
+        self.handle.clone().unwrap_or_else(short)
+    }
 }
 
 /// Everything an interface shows.
@@ -103,6 +117,9 @@ pub struct Snapshot {
     pub agents: Vec<UiAgent>,
     /// Held permission requests and questions, oldest first.
     pub decisions: Vec<DecisionCard>,
+    /// The questions whose hold ended with no answer, oldest first (ADR 0065).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lapsed: Vec<crate::waits::Lapsed>,
     /// The missions volee launched: the open ones by name, then the closed
     /// ones, the newest first.
     #[serde(default)]
@@ -262,6 +279,10 @@ pub struct UiAgent {
     pub state: Option<AgentState>,
     /// What it waits for, in words, when it waits.
     pub waiting_for: Option<String>,
+    /// It ended its turn and only the person's word unblocks it, though it
+    /// asked nothing volee holds (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits_for_person: Option<WaitsForPerson>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,
@@ -385,6 +406,15 @@ pub struct UiAgent {
     /// none: volee never puts it in one by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub before_missions: bool,
+    /// How it looks, the same everywhere and for as long as its mission is open
+    /// (ADR 0062). `None` from an older daemon, or in colours this client does
+    /// not know: the interface falls back to its own rule.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::plumage::known"
+    )]
+    pub plumage: Option<Plumage>,
 }
 
 impl UiAgent {
@@ -405,6 +435,20 @@ impl UiAgent {
             .iter()
             .any(|d| d.source == DroneSource::Subagent && d.ended_at.is_none())
     }
+}
+
+/// An agent that waits for the person outside of any question or permission
+/// (ADR 0065).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitsForPerson {
+    /// Since when, in milliseconds since the Unix epoch.
+    pub since: i64,
+    /// What it waits for, in its own words, on one line.
+    pub why: String,
+    /// The agent said so. Otherwise volee deduced it from its last message, and
+    /// an interface says that it only seems so.
+    #[serde(default)]
+    pub declared: bool,
 }
 
 /// Why an agent is left as it is (ADR 0030).

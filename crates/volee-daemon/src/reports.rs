@@ -88,6 +88,9 @@ pub(crate) const ENDING_MS: i64 = 15_000;
 const QUITS_MS: i64 = 4 * ENDING_MS;
 /// The reasons of a `SessionEnd` that say that the person quit: see [`stop_facts`].
 const QUIT: [&str; 1] = ["prompt_input_exit"];
+/// The reasons of a `SessionEnd` that say that the person goes on in another
+/// session of the same program.
+const MOVED: [&str; 2] = ["clear", "resume"];
 /// How long a session the person ended is remembered.
 const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
@@ -343,6 +346,8 @@ pub(crate) struct StopFacts {
     pub(crate) prompted: Option<i64>,
     /// The person quit it in its own terminal, and it did not start again.
     pub(crate) quit: bool,
+    /// The person went on in another session from its terminal (ADR 0063).
+    pub(crate) moved: bool,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -1059,7 +1064,7 @@ impl File {
             return Some(LeftEnded::WithItsMission);
         }
         let facts = facts(session);
-        if facts.quit && alive.is_none() {
+        if (facts.quit || facts.moved) && alive.is_none() {
             return Some(LeftEnded::ByThePerson);
         }
         let at = self.ended.get(session)?;
@@ -1195,6 +1200,55 @@ impl File {
         });
         let ended = &self.ended;
         self.orders.retain(|session, _| ended.contains_key(session));
+    }
+
+    /// Gives the reports to the sessions that have the work now, and says of
+    /// them what was said of those before: an event is not told twice. That a
+    /// session was ended stays with it. Whether something moved.
+    fn carry(&mut self, ways: &crate::follow::Ways) -> bool {
+        let mut moved = false;
+        // A key names its sessions between colons.
+        let rename = |key: &mut String| {
+            let names = key.split(':').any(|part| ways.left(part));
+            if names {
+                let parts: Vec<&str> = key.split(':').map(|part| ways.end(part)).collect();
+                *key = parts.join(":");
+            }
+            names
+        };
+        for (key, _) in &mut self.said {
+            moved |= rename(key);
+        }
+        for report in &mut self.reports {
+            moved |= rename(&mut report.key);
+            moved |= ways.lead(&mut report.parent);
+            moved |= ways.lead(&mut report.child);
+        }
+        let woken: Vec<(String, i64)> = self
+            .wakes
+            .extract_if(.., |session, _| ways.left(session))
+            .collect();
+        moved |= !woken.is_empty();
+        for (session, at) in woken {
+            let last = self
+                .wakes
+                .entry(ways.end(&session).to_owned())
+                .or_insert(at);
+            *last = at.max(*last);
+        }
+        // The one before may still be ending: both are of that mission.
+        for closing in self.closing.values_mut() {
+            let ends = closing.sessions.iter().map(|session| ways.end(session));
+            for end in ends.map(str::to_owned).collect::<Vec<_>>() {
+                moved |= closing.sessions.insert(end);
+            }
+        }
+        for order in self.orders.values_mut() {
+            if let Some((session, _)) = &mut order.by {
+                moved |= ways.lead(session);
+            }
+        }
+        moved
     }
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
@@ -1665,6 +1719,22 @@ pub(crate) fn update<T>(
     Ok(out)
 }
 
+/// Gives the reports to the sessions that have the work now (ADR 0063). Whether
+/// something moved.
+///
+/// # Errors
+///
+/// When the file cannot be written.
+pub(crate) fn carry(path: &Path, ways: &crate::follow::Ways) -> std::io::Result<bool> {
+    if !path.exists() {
+        return Ok(false);
+    }
+    update(path, |file| {
+        let moved = file.carry(ways);
+        (moved, moved)
+    })
+}
+
 /// Forgets the settled reports made before `before`, but the newest of each
 /// parent: the interface shows it. What a report quotes is kept no longer than
 /// the events it was made from (ADR 0044).
@@ -1720,21 +1790,23 @@ pub(crate) fn program() -> String {
 /// [`QUIT`] holds the reasons of a `SessionEnd` that only the person gives, and that
 /// end the conversation. Measured on Claude Code 2.1.358: `/exit`, ctrl+c twice and
 /// ctrl+d in the session's own terminal. In `claude attach` they only detach, and
-/// nothing is said; `/clear` goes on in another session; a closed terminal, a signal
-/// and `claude stop` say `other`.
+/// nothing is said; a closed terminal, a signal and `claude stop` say `other`.
+/// [`MOVED`] holds those of `/clear` and `/resume`, which go on in another session.
 pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
     let ended = digest.ended.clone();
     let after = ended.as_ref().map(|ended| ended.seq);
+    let left_by = |reasons: &[&str]| {
+        let reason = digest.left.as_ref().and_then(|left| left.reason.as_deref());
+        reason.is_some_and(|reason| reasons.contains(&reason))
+    };
     let facts = StopFacts {
         open: digest
             .active
             .filter(|(seq, _)| after.is_none_or(|ended| *seq > ended)),
         wrote: digest.wrote.clone(),
         prompted: digest.prompted,
-        quit: digest.left.as_ref().is_some_and(|left| {
-            let reason = left.reason.as_deref();
-            reason.is_some_and(|reason| QUIT.contains(&reason))
-        }),
+        quit: left_by(&QUIT),
+        moved: left_by(&MOVED),
         ..StopFacts::default()
     };
     let Some(ended) = ended else {
@@ -1954,6 +2026,15 @@ fn round(
     memory: &mut Memory,
 ) {
     let now = now_ms();
+    // One that went on in another session (ADR 0063) is it from now on, whatever
+    // was seen before.
+    let as_now = |snapshot: &Snapshot| {
+        let mut snapshot = snapshot.clone();
+        crate::follow::Ways::read(&store.lock().unwrap_or_else(PoisonError::into_inner))
+            .on(&mut snapshot);
+        snapshot
+    };
+    let snapshot = &as_now(snapshot);
     // How the last wakes ended comes first: without it they would go again.
     let mut unheard: Vec<Report> = Vec::new();
     while let Some(ended) = memory.unsaved.first() {
@@ -2106,7 +2187,7 @@ fn round(
                 // at again, right before it leaves.
                 let now = now_ms();
                 let fresh = latest.borrow().clone();
-                let fresh = fresh.as_deref().unwrap_or(snapshot);
+                let fresh = &as_now(fresh.as_deref().unwrap_or(snapshot));
                 let Some((subject, state, working)) =
                     subject_of(&parent, agents, fresh, &read(path), &said(&parent))
                 else {
@@ -2183,7 +2264,13 @@ fn subject_of(
 ) -> Option<(crate::actions::fix::Subject, Parent, bool)> {
     let stopped = || {
         let left = file.left_ended(parent, None, |_| said.clone(), now_ms());
-        if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
+        // The person went on elsewhere, and nothing proves where (ADR 0063): what
+        // waits for it stays in sight, and starts nothing.
+        let mut agents = snapshot.agents.iter();
+        let held = left.is_none() && agents.any(|a| a.session_id == parent && a.ended.is_some());
+        if held || left.is_some() && said.moved {
+            Parent::Ended { up: false }
+        } else if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
             Parent::Ended {
                 up: lead_of(snapshot, parent).is_some(),
             }
@@ -2222,6 +2309,9 @@ fn subject_of(
     };
     let state = if kept.cwd.as_os_str().is_empty() {
         Parent::Gone
+    } else if kept.alive {
+        // It just went on in another session, which is not listed yet.
+        Parent::Busy
     } else {
         stopped()
     };

@@ -23,6 +23,8 @@ use volee_proto::methods::HookFacts;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
 use volee_store::{HookEvent, Store, StoreError};
 
+use crate::waits::{Asked, Opener, Said};
+
 /// How many of the newest messages sent are kept.
 const SENDS: usize = 5;
 /// How many subagents, background tasks, notifications of tasks not started
@@ -199,6 +201,8 @@ pub(crate) struct Digest {
     pub(crate) activity: Activity,
     /// The pane variables of the last start that sent some.
     pub(crate) pane: BTreeMap<String, String>,
+    /// When that start was: its program, `PPID` there, ran by then.
+    pub(crate) pane_at: Option<i64>,
     pub(crate) model: Option<String>,
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
@@ -237,6 +241,17 @@ pub(crate) struct Digest {
     pub(crate) brief: Option<String>,
     /// It asked to edit a file, itself or a subagent of it.
     pub(crate) edits: bool,
+    /// When the person last spoke to it: a prompt of theirs, or an answer to a
+    /// question of its question tool.
+    pub(crate) person_at: Option<i64>,
+    /// Its last words say that it waits for the person (ADR 0065).
+    pub(crate) waits: Option<Said>,
+    /// The question of its question tool that nothing answered.
+    pub(crate) asked: Option<Asked>,
+    /// Who started the turn that runs, or the last one.
+    opened_by: Opener,
+    /// Whether that turn runs.
+    in_turn: bool,
     prompts: u32,
     calls: Vec<Call>,
     subagents: Vec<Subagent>,
@@ -246,6 +261,11 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// The program its last start ran in, when its hook said it.
+    pub(crate) fn program(&self) -> Option<u32> {
+        self.pane.get("PPID")?.parse().ok()
+    }
+
     fn note_place(&mut self, cwd: Option<&str>) {
         let known = self.worked_at.take().zip(cwd);
         self.worked_at = known.and_then(|(mut places, cwd)| {
@@ -312,7 +332,7 @@ impl Digest {
                 if !(goes_on || inside && source == Some("resume")) {
                     self.started_in.clone_from(&event.cwd);
                 }
-                self.start(&payload);
+                self.start(&payload, at);
             }
             "SessionEnd" => {
                 let reason = text(&payload, "reason").map(str::to_owned);
@@ -345,6 +365,7 @@ impl Digest {
             return;
         }
         self.runs_with.take(event, &payload);
+        self.note_waits(&event.event, &payload, event.seq, at);
         match event.event.as_str() {
             "StopFailure" => {
                 self.failed = Some(Failure {
@@ -365,12 +386,76 @@ impl Digest {
         }
     }
 
-    fn start(&mut self, payload: &Value) {
+    /// Whether the main thread waits for the person, in words or with a question.
+    fn note_waits(&mut self, event: &str, payload: &Value, seq: i64, at: i64) {
+        let question = text(payload, "tool_name") == Some("AskUserQuestion");
+        match event {
+            "UserPromptSubmit" => {
+                let prompt = payload.get("prompt").and_then(Value::as_str);
+                let by = Opener::of(prompt.unwrap_or_default(), self.prompts <= 1);
+                self.asked = None;
+                if by.is_the_person() {
+                    self.person_at = Some(at);
+                }
+                // What volee or Claude Code says answers nothing.
+                if by != Opener::Machine {
+                    self.waits = None;
+                }
+                // Written to in the middle of a turn, it answers the person.
+                if !self.in_turn || !self.opened_by.is_the_person() {
+                    self.opened_by = by;
+                }
+                self.in_turn = true;
+            }
+            "PermissionRequest" if question => {
+                self.asked = payload.get("tool_input").map(|input| Asked {
+                    seq,
+                    at,
+                    input: input.clone(),
+                });
+            }
+            "PostToolUse" if question => {
+                self.asked = None;
+                self.person_at = Some(at);
+                self.waits = None;
+            }
+            // Its dialog is behind it.
+            "PreToolUse" | "PostToolUseFailure" | "PermissionDenied" => self.asked = None,
+            "Stop" => {
+                self.asked = None;
+                self.in_turn = false;
+                let words = payload
+                    .get("last_assistant_message")
+                    .and_then(Value::as_str);
+                let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
+                let found = words.and_then(|words| Said::read(words, self.opened_by, runs, at));
+                self.waits = match (found, self.waits.take()) {
+                    // The same wait, told again after a word that was not theirs.
+                    (Some(new), Some(old)) => Some(new.since(old.at)),
+                    (new, old) => new.or(old),
+                };
+            }
+            "StopFailure" => {
+                self.asked = None;
+                self.in_turn = false;
+            }
+            // The person wiped the conversation.
+            "SessionStart" if text(payload, "source") == Some("clear") => {
+                self.waits = None;
+                self.asked = None;
+                self.person_at = Some(at);
+            }
+            _ => {}
+        }
+    }
+
+    fn start(&mut self, payload: &Value, at: i64) {
         if let Some(model) = text(payload, "model") {
             self.model = Some(model.to_owned());
         }
         if let Some(pane) = payload.get("volee_pane") {
             self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
+            self.pane_at = Some(at);
         }
     }
 
@@ -644,9 +729,14 @@ fn make_room<T>(kept: &mut Vec<T>) {
 /// of a tool can be long and most say nothing the summary keeps.
 fn worth_reading(event: &HookEvent) -> bool {
     event.event != "PostToolUse"
-        || ["\"backgroundTaskId\"", "\"taskId\"", "\"agent_id\""]
-            .iter()
-            .any(|key| event.payload.contains(key))
+        || [
+            "\"backgroundTaskId\"",
+            "\"taskId\"",
+            "\"agent_id\"",
+            "\"AskUserQuestion\"",
+        ]
+        .iter()
+        .any(|key| event.payload.contains(key))
 }
 
 /// What a `<task-notification>` prompt says: the task, whether it ended, how

@@ -18,7 +18,7 @@ use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, window, wrap};
-use crate::draw::{Frame, age, boxed, fit, place_named, place_of, put, role};
+use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -93,7 +93,7 @@ fn countdown(millis: i64) -> String {
 }
 
 /// What a request asks to do, every field of it.
-fn request_text(card: &DecisionCard) -> String {
+pub(crate) fn request_text(card: &DecisionCard) -> String {
     if let Some(command) = card.tool_input.get("command").and_then(Value::as_str) {
         return command.to_owned();
     }
@@ -438,6 +438,10 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 /// The window over the screen, when this module has one open.
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
+    if app.reply_typed().is_some() {
+        // Typed under the request, on the screen itself.
+        return;
+    }
     match app.act.mode.clone() {
         Mode::None | Mode::Work(_) | Mode::Next(_) => {}
         Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
@@ -975,12 +979,18 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let next = next.clone();
             crate::missions::window::draw_next(app, buffer, area, &next);
         }
+        _ if app.view == View::Messages => {
+            let area = crate::messages::for_you::top(app, buffer, area);
+            if app.talk.on {
+                between(app, buffer, area);
+            } else {
+                crate::messages::for_you::draw(app, buffer, area);
+            }
+        }
         _ => match app.view {
-            View::Messages if app.talk.on => between(app, buffer, area),
-            View::Messages => messages(app, buffer, area),
             View::Journal => journal(app, buffer, area),
             View::Worktrees => super::trees::view(app, buffer, area),
-            View::Tree | View::All => {}
+            View::Tree | View::All | View::Messages => {}
         },
     }
 }
@@ -1209,137 +1219,6 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
             fg(theme::YELLOW),
         );
     }
-}
-
-fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(
-        buffer,
-        area,
-        "MESSAGES  [For you]  Between agents",
-        frame_of(app),
-    );
-    if inside.height < 3 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let ids = app.messages();
-    if ids.is_empty() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1,
-            width,
-            "Nothing waits for you, nothing to read.",
-            fg(theme::DIM),
-        );
-        return;
-    }
-    // Heading or message, then what a click on it selects.
-    let mut rows: Vec<(String, Color, Option<String>)> = Vec::new();
-    let mut reading = false;
-    let finished: Vec<String> = app
-        .column()
-        .1
-        .iter()
-        .map(|a| a.session_id.clone())
-        .collect();
-    let waiting = ids.len() - finished.len();
-    rows.push((
-        format!("◉ WAITING FOR YOU · {waiting}"),
-        theme::RED.into(),
-        None,
-    ));
-    for id in &ids {
-        if !reading && finished.contains(id) {
-            reading = true;
-            rows.push((String::new(), theme::DIM.into(), None));
-            rows.push((
-                format!("✓ TO READ · {}", finished.len()),
-                theme::GREEN.into(),
-                None,
-            ));
-        }
-        let card = app.decision(id);
-        let (name, what, place, since) = match app.agent(id) {
-            Some(agent) => {
-                let what = match card {
-                    Some(card) => card.summary.clone(),
-                    None if reading => app.left_to_read(agent),
-                    None => agent.waiting_for.clone().unwrap_or_default(),
-                };
-                (
-                    app.title(agent),
-                    what,
-                    place_of(agent),
-                    agent.since.map(|at| age(app.now - at)).unwrap_or_default(),
-                )
-            }
-            None => match card {
-                Some(card) => (
-                    card.asked_by.clone().unwrap_or_default(),
-                    card.summary.clone(),
-                    String::new(),
-                    age(app.now - card.created_at),
-                ),
-                None => continue,
-            },
-        };
-        let line = format!("{name:<18.18} {since:<7} {place:<14.14} {}", honest(&what));
-        rows.push((line, theme::TEXT.into(), Some(id.clone())));
-    }
-    let visible = usize::from(inside.height - 2);
-    let at = rows
-        .iter()
-        .position(|row| row.2.is_some() && row.2 == app.selected)
-        .unwrap_or(0);
-    let skip = (at + 1).saturating_sub(visible);
-    let mut hits = Vec::new();
-    for (row, (text, color, id)) in rows.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(row).unwrap_or(0);
-        match id {
-            None => {
-                put(buffer, inside.x + 1, y, width, text, bold(*color));
-            }
-            Some(id) => {
-                let selected = Some(id) == app.selected.as_ref();
-                if selected {
-                    put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
-                }
-                let style = if selected {
-                    bold(theme::LAVENDER)
-                } else {
-                    fg(*color)
-                };
-                put(
-                    buffer,
-                    inside.x + 3,
-                    y,
-                    width.saturating_sub(2),
-                    text,
-                    style,
-                );
-                hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
-            }
-        }
-    }
-    let keys = app.key_line(
-        &[
-            ("o open: decide, or read the work", Do::Open),
-            ("↵ view the agent", Do::View),
-        ],
-        "   ",
-        width,
-    );
-    let keys = with_more(&keys, "→ between agents", width);
-    put(
-        buffer,
-        inside.x + 2,
-        inside.bottom() - 1,
-        width,
-        &keys,
-        fg(theme::LAVENDER),
-    );
-    app.hits.extend(hits);
 }
 
 /// `keys`, then one more when the line has room for it.

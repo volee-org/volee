@@ -17,12 +17,12 @@ expression: shown
 ┃  ║    7-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║  ┃
 ┃  ║    8-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
 ┃  ║    ↓ 1 more                                                            ║  ┃
-┗━ ║                                                                        ║ ━┛
-╭─ ║  The mission is marked closed, with today's date and this line:        ║ ─╮
-│ W║  │ Sell more than one thing▏                                           ║  │
-│  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
-│  ║  mission.                                                              ║  │
-│ r║                                                                        ║  │
-│ ↵║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  │
-╰──╚════════════════════════════════════════════════════════════════════════╝──╯
+┃  ║                                                                        ║  ┃
+┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
+┃  ║  │ Sell more than one thing▏                                           ║  ┃
+┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
+┃  ║  mission.                                                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

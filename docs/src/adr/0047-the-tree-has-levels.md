@@ -40,5 +40,6 @@ agent launched, so nothing showed all of it.
 ## Alternatives considered
 
 - **Smaller cards.** Twelve agents side by side do not fit at any readable size.
-- **A zoom on a lead.** It would be every agent whole, one under the other; the overview
+- **A zoom on a lead.** (Done since, with one card per mission: see
+  [ADR 0055](0055-the-tree-is-a-tree-at-every-level.md).) It would be every agent whole, one under the other; the overview
   answers the question better.

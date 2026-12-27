@@ -12,7 +12,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-use super::{Frame, age, boxed, panel, percent, place_of, put, rail, role_in, since};
+use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -436,7 +436,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  w  L  A      write to the agent; link it; resume the cut ones",
+            "  w  L  A  x   write; link; resume the cut; not waiting for me",
             text,
         ),
         (
@@ -550,7 +550,16 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
                 .map(|d| d.text.clone())
                 .unwrap_or_default(),
         ),
-        ("role", role_in(app, agent).to_owned()),
+        ("role", panel::role_line(app, agent)),
+        ("", panel::left_by(app, agent).unwrap_or_default()),
+        (
+            "told",
+            agent
+                .role_notice
+                .as_ref()
+                .map(volee_proto::notice::NoticeView::words)
+                .unwrap_or_default(),
+        ),
         (
             "state",
             format!(

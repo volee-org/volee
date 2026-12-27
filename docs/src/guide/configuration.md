@@ -145,10 +145,12 @@ merged by itself on it, and a refused merge asks you to set `base`.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `port` | unset | The port on `127.0.0.1` where the daemon receives Claude Code's hooks. Unset, the daemon takes `47835` or, when that is taken, a free port, and remembers the choice in `hook-port` in the state directory so that it stays the same across restarts. `volee doctor` says which port is in use and why. Set it to choose; a port you set that is taken stops the daemon. |
-| `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. |
+| `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. A question waits for a day, or for this when it is longer. |
 
 Both are written into the hook entries by `volee agents setup`: run it again
-after a change. A question is held for as long as a permission.
+after a change. A connection written before 0.26 says an hour for a question too:
+until you accept the update volee offers when it starts, Claude Code ends the hold
+after that hour ([what happens then](interface.md#a-question-volee-no-longer-holds)).
 
 ## review
 
@@ -253,7 +255,7 @@ or with `volee prepare`, and volee keeps your answer.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open. |
+| `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open, or none has the focus (`sound.notify_unfocused`). |
 
 ## sound
 
@@ -279,9 +281,12 @@ return {
 | `enabled` | `true` | `false`: never a sound. |
 | `volume` | `70` | 0 to 100. `0` is silence. |
 | `name` | per kind | The sound of every kind that names none: a system sound (`volee sound ls`) or the path of a file (`~/` works). |
-| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI). `{ enabled, name }`. |
+| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI), and an agent that [waits for you in its words](interface.md#an-agent-that-waits-in-its-words). `{ enabled, name }`. |
 | `permission` | off | A permission request. `{ enabled, name }`. |
 | `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
+| `remind_after` | `30` | Minutes after which the sound plays once more, and only once, for what still waits. `0`: never. A kind that is off has no reminder. |
+| `quiet_hours` | none | Hours without that reminder, such as `"22:00-08:00"`, in local time: one that falls in them comes at their end. The first sound still plays. |
+| `notify_unfocused` | `true` | The system notification also shows while volee is open in a terminal you are not looking at. It needs a terminal that reports its focus; one that does not counts as looked at. |
 | `player` | the system's | A command line that plays instead of the system's player. It gets the sound file and the volume (0 to 100) as its last two arguments. `"none"` plays nothing. |
 
 The system's player is `afplay` on macOS, then `paplay`, `pw-play` or

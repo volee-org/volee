@@ -5,13 +5,14 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, DroneEnd, UiAgent};
+use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
 
-use super::cards::{Window, border, subagent_line, subagent_mark};
+use super::cards::{Window, border, leads_what, offer, subagent_line, subagent_mark};
 use super::{Frame, aside, color, glyph, place_of, put, since};
 use crate::app::App;
 use crate::layout::{Look, Node};
 use crate::theme::{self, bold, fg};
+use crate::tree;
 
 /// How many things it launched still run.
 pub(crate) fn running(agent: &UiAgent) -> usize {
@@ -80,6 +81,48 @@ impl Said {
     }
 }
 
+/// The workers a mission names on its card in the zoom on its lead.
+const CREW: usize = 6;
+
+/// In the zoom on a lead, what the card of a mission says of it: what it is
+/// for, where it is, and who works there, who has no card of their own.
+fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
+    let on = app.zoom.on.last().and_then(|id| app.agent(id));
+    let under = on.is_some_and(|on| on.place == Place::Lead && on.session_id != agent.session_id);
+    if !under {
+        return Vec::new();
+    }
+    let mut lines = Vec::new();
+    let goal = app.mission_shown(agent);
+    let goal = goal.and_then(|card| card.objective.as_deref()?.lines().next());
+    lines.extend(goal.map(|goal| Said::of(goal, fg(theme::TEXT))));
+    let counts = app.counts_of(agent, 26);
+    if !counts.is_empty() {
+        lines.push(Said::of(counts, fg(theme::DIM)));
+    }
+    let crew = tree::subtree(app, agent).split_off(1);
+    // One more is named rather than counted.
+    let named = if crew.len() == CREW + 1 {
+        CREW + 1
+    } else {
+        CREW
+    };
+    for worker in crew.iter().take(named) {
+        let status = app.status(worker);
+        let style = fg(color(status));
+        lines.push(Said {
+            left: (app.title(worker), fg(theme::TEXT)),
+            mark: Some((glyph(app, status), style)),
+            right: Some((app.words(worker, status), style)),
+        });
+    }
+    if crew.len() > named {
+        let more = format!("+{} more", crew.len() - named);
+        lines.push(Said::of(more, fg(theme::DIM)));
+    }
+    lines
+}
+
 /// What a larger card says. All that runs is listed; what ended is counted.
 fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
     let status = app.status(agent);
@@ -97,6 +140,10 @@ fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
         .or_else(|| agent.doing.clone())
         .unwrap_or_else(|| place_of(agent));
     lines.push(Said::of(task, fg(theme::TEXT)));
+    if agent.place == Place::Lead {
+        lines.push(Said::of(leads_what(app, agent), fg(theme::DIM)));
+    }
+    lines.extend(of_a_lead(app, agent));
     let changes = app.changes_of(agent, 26);
     if !changes.is_empty() {
         lines.push(Said::of(changes, fg(theme::TEXT)));
@@ -172,6 +219,7 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     if selected {
         let title = format!(" {name} ");
         put(&mut own, 2, 0, room, &title, bold(theme::LAVENDER));
+        offer(app, &mut own);
     }
     for (y, line) in (1..height).zip(said(app, agent, node.look)) {
         let right = line.right.map_or(0, |(text, style)| {

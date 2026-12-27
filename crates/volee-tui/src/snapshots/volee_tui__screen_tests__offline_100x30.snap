@@ -21,13 +21,13 @@ expression: "screen(&mut app, 100, 30)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o answer · - overview ━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 14 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
 │ o whole                                                                                          │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ o Open its card    / Filter                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

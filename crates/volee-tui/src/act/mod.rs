@@ -81,6 +81,8 @@ pub enum Call {
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
     TellRole(String),
+    /// The session does not wait for the person: the wait that began then.
+    NotWaiting(String, i64),
     /// Write to a session: the words, and the key of this message.
     Write(String, String, String),
     /// Leave a session ended: it is no longer proposed.
@@ -295,7 +297,7 @@ pub(crate) struct Form {
     pub(crate) answers: BTreeMap<String, String>,
     /// The line of "Other answer" while it is typed.
     pub(crate) typing: Option<String>,
-    extended_at: i64,
+    pub(crate) extended_at: i64,
 }
 
 /// What the keys acted on, put aside while something else takes them.
@@ -459,8 +461,11 @@ impl App {
     pub(crate) fn request(&self) -> Option<&DecisionCard> {
         match &self.act.mode {
             Mode::Request(id) | Mode::Reason { id, .. } => {
-                self.snapshot.decisions.iter().find(|d| &d.id == id)
+                let late = self.snapshot.lapsed.iter().map(|late| &late.card);
+                let mut cards = self.snapshot.decisions.iter().chain(late);
+                cards.find(|d| &d.id == id)
             }
+            _ if self.on_the_inbox() => self.inbox_card(self.selected.as_deref()?),
             _ => self.decision(self.selected.as_deref()?),
         }
     }
@@ -477,13 +482,17 @@ impl App {
     /// The lines of Messages: what waits for you, then what is to read.
     pub(crate) fn messages(&self) -> Vec<String> {
         let (waiting, finished) = self.column();
-        let mut ids: Vec<String> = waiting.iter().map(|a| a.session_id.clone()).collect();
-        for orphan in self.orphans() {
-            if !ids.contains(&orphan.session_id) {
-                ids.push(orphan.session_id.clone());
+        let waiting = waiting.iter().map(|a| &a.session_id);
+        let late = self.snapshot.lapsed.iter().map(|l| &l.card.session_id);
+        let asked = waiting
+            .chain(self.orphans().into_iter().map(|d| &d.session_id))
+            .chain(late);
+        let mut ids: Vec<String> = Vec::new();
+        for id in asked.chain(finished.iter().map(|a| &a.session_id)) {
+            if !ids.contains(id) && !self.just_settled(id) {
+                ids.push(id.clone());
             }
         }
-        ids.extend(finished.iter().map(|a| a.session_id.clone()));
         ids
     }
 
@@ -507,6 +516,7 @@ impl App {
     /// one. Called after every key, click and snapshot.
     pub(crate) fn arm(&mut self) {
         self.follow_lines();
+        self.settle_inbox();
         let id = self.request().map(|card| card.id.clone());
         match (id, &self.act.armed) {
             (Some(id), Some((armed, _))) if *armed == id => {}
@@ -545,7 +555,7 @@ impl App {
         Some(Effect::Call(Call::Worktrees))
     }
 
-    fn armed(&self, id: &str) -> bool {
+    pub(crate) fn armed(&self, id: &str) -> bool {
         matches!(&self.act.armed, Some((armed, since)) if armed == id && self.now - since >= GUARD_MS)
     }
 
@@ -575,7 +585,7 @@ impl App {
     pub(crate) fn settle(&mut self) {
         let gone = match &self.act.mode {
             Mode::Request(id) | Mode::Reason { id, .. }
-                if !self.snapshot.decisions.iter().any(|d| &d.id == id) =>
+                if self.request().is_none_or(|card| &card.id != id) =>
             {
                 Some(id.clone())
             }
@@ -647,8 +657,7 @@ impl App {
         if self.open_prepare_card(id) {
             return;
         }
-        let cards = &self.snapshot.decisions;
-        let Some(kind) = cards.iter().find(|c| c.id == id).map(|c| c.kind) else {
+        let Some(kind) = self.cards().find(|c| c.id == id).map(|c| c.kind) else {
             return;
         };
         self.close();
@@ -676,9 +685,15 @@ impl App {
         Effect::Call(Call::Work(session))
     }
 
-    fn decide(&mut self, id: String, decision: Decision) -> Effect {
+    /// Answers the request `id`: at once, but on « For you », where an answer
+    /// can be taken back for a moment.
+    pub(crate) fn decide(&mut self, id: String, decision: Decision) -> Option<Effect> {
+        let inbox = self.on_the_inbox();
         self.close();
-        Effect::Call(Call::Decide(id, decision))
+        if inbox {
+            return self.give(id, decision);
+        }
+        Some(Effect::Call(Call::Decide(id, decision)))
     }
 
     /// `y`, `a`, `n`, `r`, `t` on a permission.
@@ -705,12 +720,12 @@ impl App {
             return None;
         }
         match c {
-            'y' => Some(self.decide(card.id, Decision::Allow { suggestion: None })),
+            'y' => self.decide(card.id, Decision::Allow { suggestion: None }),
             'a' => {
                 let suggestion = Some(card.suggestions.first()?.index);
-                Some(self.decide(card.id, Decision::Allow { suggestion }))
+                self.decide(card.id, Decision::Allow { suggestion })
             }
-            'n' => Some(self.decide(card.id, Decision::Deny { message: None })),
+            'n' => self.decide(card.id, Decision::Deny { message: None }),
             'r' => {
                 self.close();
                 self.act.mode = Mode::Reason {
@@ -719,7 +734,7 @@ impl App {
                 };
                 None
             }
-            't' => Some(self.decide(card.id, Decision::Terminal)),
+            't' => self.decide(card.id, Decision::Terminal),
             _ => None,
         }
     }
@@ -750,9 +765,10 @@ impl App {
                 }
             }
             KeyCode::Char('t') if card.expires_at > 0 => {
-                return self
-                    .armed(&card.id)
-                    .then(|| self.decide(card.id.clone(), Decision::Terminal));
+                if !self.armed(&card.id) {
+                    return None;
+                }
+                return self.decide(card.id, Decision::Terminal);
             }
             KeyCode::Enter => {
                 // Nobody answers what was not on screen.
@@ -788,7 +804,7 @@ impl App {
     }
 
     /// Takes the answer of the current step, sends when it was the last.
-    fn answered(
+    pub(crate) fn answered(
         &mut self,
         card: &DecisionCard,
         questions: &[Asked],
@@ -806,7 +822,7 @@ impl App {
             return None;
         }
         let answers = form.answers;
-        Some(self.decide(card.id.clone(), Decision::Answer { answers }))
+        self.decide(card.id.clone(), Decision::Answer { answers })
     }
 
     /// A key while a line of text is typed: an answer, a reason, a fix.
@@ -829,6 +845,11 @@ impl App {
         let clear = key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('u');
         match key.code {
             KeyCode::Esc => {
+                if self.reply_typed().is_some() {
+                    // Typed under the request itself, which is there again.
+                    self.close();
+                    return Some(None);
+                }
                 match &mut self.act.form {
                     Some(form) if typing => form.typing = None,
                     _ => self.back_from_text(),
@@ -929,7 +950,7 @@ impl App {
                 if let Some(text) = &message {
                     self.sent("decision", &id, text);
                 }
-                Some(self.decide(id, Decision::Deny { message }))
+                self.decide(id, Decision::Deny { message })
             }
             Mode::Fix { session, text } => {
                 if text.trim().is_empty() {
@@ -1427,12 +1448,21 @@ impl App {
             'e' | 'E' => Do::Edit,
             'R' => Do::Risk,
             'w' => Do::Write,
+            'x' => Do::NotWaiting,
             _ => return None,
         };
         Some(match self.can_press(what) {
             Ok(()) if what == Do::Write => {
                 self.open_write();
                 None
+            }
+            Ok(()) if what == Do::NotWaiting => {
+                let agent = self.agent_here().ok()?;
+                let since = self.guessed_wait(agent)?;
+                Some(Effect::Call(Call::NotWaiting(
+                    agent.session_id.clone(),
+                    since,
+                )))
             }
             Ok(()) => self.work_key(c),
             Err(why) => {
@@ -1451,6 +1481,7 @@ impl App {
             .ask_key(key)
             .or_else(|| self.text_key(key))
             .or_else(|| self.prepare_key(key))
+            .or_else(|| self.inbox_key(key))
         {
             return Some(done);
         }
@@ -1951,6 +1982,9 @@ impl App {
         if self.view == View::Worktrees {
             return self.read_worktrees();
         }
+        if title == "decision" && self.on_the_inbox() {
+            return Some(Effect::Call(Call::Journal));
+        }
         None
     }
 
@@ -1972,6 +2006,9 @@ impl App {
                 let mut sent = self.act.sent.iter();
                 let at = sent.position(|sent| sent.title == title && sent.about == about);
                 let text = at.map(|at| self.act.sent.remove(at).text);
+                if title == "decision" {
+                    self.answer_said(&about, &acted);
+                }
                 return self.acted(title, &acted, text.filter(|_| !acted.ok));
             }
             Reply::Work(work) => {
@@ -2086,7 +2123,8 @@ impl App {
                     self.selected = Some(first.clone());
                 }
                 self.arm();
-                None
+                // What was settled is folded under the requests.
+                Some(Effect::Call(Call::Journal))
             }
             _ => None,
         }
@@ -2135,7 +2173,9 @@ impl App {
     pub fn refresh(&self) -> Option<Effect> {
         match &self.act.mode {
             Mode::Work(session) => Some(Effect::Call(Call::Work(session.clone()))),
-            _ if self.view == View::Journal => Some(Effect::Call(Call::Journal)),
+            _ if self.view == View::Journal || self.on_the_inbox() => {
+                Some(Effect::Call(Call::Journal))
+            }
             _ => None,
         }
     }
@@ -2155,6 +2195,9 @@ impl App {
             .or_else(|| self.asks_move().then_some(1000))
             .or_else(|| self.read_waits().then_some(reading))
             .or_else(|| self.act.work_moved.then_some(1000))
+            .into_iter()
+            .chain(self.inbox_pace())
+            .min()
     }
 
     /// Whether the review of the work on screen is still running.

@@ -66,12 +66,20 @@ before 0.20.0 also holds the `PreToolUse` of `AskUserQuestion`, for the delay
 | The hold runs out | nothing; Claude Code's own dialog stays or appears |
 | Claude Code closes the connection, or the daemon stops | nothing; Claude Code asks in the terminal |
 
-The hold of a permission or a question is `hooks.permission_timeout`.
-`volee agents setup` writes it into the hook entry.
+The hold of a permission is `hooks.permission_timeout`, that of a question a day, or
+the same when it is longer. `volee agents setup` writes the longer of the two into the
+hook entry. A question whose hold ended, or that was held when the daemon stopped, is
+not lost: the hook events say that it was asked and not answered. It stays in the
+snapshot (`lapsed`), with whether volee can still carry an answer, as a message of the person
+([ADR 0065](../adr/0065-an-agent-never-waits-in-silence.md)).
+
+An agent that waits for the person in its words has `waits_for_person` in the snapshot:
+what it declared with `waits.declare`, or what the daemon reads in the last message of
+its turn (`waits/words.rs`, a pure function).
 
 Questions asked with [`ask_human`](../reference/mcp.md) are stored and wait
-without a limit. When no interface is open, the daemon sends a system
-notification for each new held request. Whether or not one is open, it plays a
+without a limit. When no interface is open, or none has the focus (`ui.focus`), the
+daemon sends a system notification for each new request and each new wait. Whether or not one is open, it plays a
 sound for a new question ([ADR 0032](../adr/0032-sound-when-an-agent-needs-you.md),
 [`sound`](../guide/configuration.md#sound)).
 

@@ -35,6 +35,7 @@ fn line(anomaly: &Anomaly, now: i64) -> String {
         AnomalyKind::NoReport => "no report",
         AnomalyKind::NotDelivered => "not delivered",
         AnomalyKind::Unanswered => "unanswered",
+        AnomalyKind::NotAsked => "not asked",
         AnomalyKind::Contradiction => "contradiction",
         AnomalyKind::Other => "other",
     };

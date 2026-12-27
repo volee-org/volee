@@ -177,6 +177,71 @@ pub(crate) fn begun_at(file: &Path) -> Option<i64> {
     i64::try_from(since.as_millis()).ok()
 }
 
+/// Which conversation a session goes on with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// The one the person cleared.
+    Cleared(String),
+    /// The one it is a copy of: moved to the background, most often.
+    Forked(String),
+    /// None that is known here.
+    None,
+    /// Its transcript is not there, or does not go that far yet.
+    Unread,
+}
+
+/// How much of the start of a transcript is read for its origin.
+const ORIGIN_HEAD: u64 = 1024 * 1024;
+
+/// What the transcript of `session` says it comes from. Claude Code writes it
+/// among its first lines (measured on 2.1.358): `{"type":"derived-from",
+/// "sessionId":"<it>","sessions":[{"id":"<the one before>","via":"clear"}]}`,
+/// with `fork` for a copy.
+pub(crate) fn origin(projects: &Path, cwd: &Path, session: &str) -> Origin {
+    let Some(file) = locate(projects, cwd, session).and_then(|p| std::fs::File::open(p).ok())
+    else {
+        return Origin::Unread;
+    };
+    let mut bytes = Vec::new();
+    if file.take(ORIGIN_HEAD).read_to_end(&mut bytes).is_err() {
+        return Origin::Unread;
+    }
+    origin_in(&bytes, session)
+}
+
+fn origin_in(bytes: &[u8], session: &str) -> Origin {
+    let head = String::from_utf8_lossy(bytes);
+    let mut spoken = false;
+    for line in head.lines() {
+        if line.contains("\"derived-from\"")
+            && let Ok(entry) = serde_json::from_str::<Value>(line)
+            && entry.get("type").and_then(Value::as_str) == Some("derived-from")
+            // A copy may hold the lines of the one it copies.
+            && entry.get("sessionId").and_then(Value::as_str) == Some(session)
+        {
+            let text = |key: &str| {
+                let value = entry.pointer(&format!("/sessions/0/{key}"));
+                value.and_then(Value::as_str).unwrap_or_default().to_owned()
+            };
+            let from = text("id");
+            // Several of them: nobody knows which one it goes on with.
+            let one = entry.pointer("/sessions/1").is_none();
+            return match text("via").as_str() {
+                _ if !one || file_of(&from).is_none() => Origin::None,
+                "clear" => Origin::Cleared(from),
+                "fork" => Origin::Forked(from),
+                _ => Origin::None,
+            };
+        }
+        spoken |= line.contains("\"type\":\"assistant\"");
+    }
+    if spoken || bytes.len() as u64 == ORIGIN_HEAD {
+        Origin::None
+    } else {
+        Origin::Unread
+    }
+}
+
 /// The name of the transcript of `session`.
 fn file_of(session: &str) -> Option<String> {
     // A session id is a uuid; refuse anything that could leave the directory.

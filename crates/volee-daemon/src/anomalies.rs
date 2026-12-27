@@ -23,6 +23,8 @@ const MINUTE: i64 = 60_000;
 const NO_REPORT_MS: i64 = 15 * MINUTE;
 /// How long a question may wait before it is worth a line.
 const UNANSWERED_MS: i64 = 10 * MINUTE;
+/// How long an agent may wait for the person with no question asked.
+const NOT_ASKED_MS: i64 = 15 * MINUTE;
 /// How long a report may wait for a turn of its parent.
 const WAITS_MS: i64 = 60 * MINUTE;
 /// How long a listing may lag behind the hooks.
@@ -107,6 +109,7 @@ fn find(
         }
         found.extend(contradicted(agent, facts, now));
         found.extend(asks_in_terminal(snapshot, agent, now));
+        found.extend(not_asked(agent, now));
         if let Some(notice) = &agent.role_notice
             && notice.state == NoticeState::NotDelivered
         {
@@ -249,11 +252,35 @@ fn contradicted(agent: &UiAgent, seen: Seen, now: i64) -> Option<Anomaly> {
     ))
 }
 
-/// The questions and permissions volee holds.
+/// An agent that waits for the person in its words: they may not know it
+/// (ADR 0065). One that ended waits as well.
+fn not_asked(agent: &UiAgent, now: i64) -> Option<Anomaly> {
+    let wait = agent.waits_for_person.as_ref()?;
+    if now - wait.since < NOT_ASKED_MS {
+        return None;
+    }
+    let says = if wait.declared {
+        "it says that it waits for the person"
+    } else {
+        "it seems to wait for the person"
+    };
+    Some(about(
+        agent,
+        AnomalyKind::NotAsked,
+        "not-asked",
+        Some(wait.since),
+        format!("{says}, and asked no question: {}", wait.why),
+    ))
+}
+
+/// The questions and permissions volee holds, and the questions whose hold ended
+/// that it can still answer.
 fn unanswered(snapshot: &Snapshot, now: i64) -> Vec<Anomaly> {
+    let late = snapshot.lapsed.iter().filter(|l| l.only_there.is_none());
     snapshot
         .decisions
         .iter()
+        .chain(late.map(|late| &late.card))
         .filter(|card| now - card.created_at >= UNANSWERED_MS)
         .map(|card| {
             let agent = snapshot
@@ -550,6 +577,78 @@ mod tests {
                 (AnomalyKind::Unanswered, "unanswered:1", "the-api"),
             ]
         );
+    }
+
+    #[test]
+    fn an_agent_that_waits_in_its_words_is_found_after_a_quarter_of_an_hour() {
+        let waits = |id: &str, age: i64, declared| UiAgent {
+            waits_for_person: Some(volee_proto::ui::WaitsForPerson {
+                since: NOW - age,
+                why: "I wait for your go.".to_owned(),
+                declared,
+            }),
+            ..agent(id, Place::Own, None, AgentState::Idle)
+        };
+        let mut ended = waits("ended", 16 * MINUTE, true);
+        ended.alive = false;
+        let agents = vec![
+            waits("api", 15 * MINUTE, false),
+            waits("web", 14 * MINUTE, false),
+            ended,
+        ];
+        let found = look(agents, None);
+        let said: Vec<_> = found
+            .iter()
+            .map(|(kind, agent, what)| {
+                assert_eq!(*kind, AnomalyKind::NotAsked);
+                (agent.as_str(), what.as_str())
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (
+                    "the-ended",
+                    "it says that it waits for the person, and asked no question: I wait for \
+                     your go."
+                ),
+                (
+                    "the-api",
+                    "it seems to wait for the person, and asked no question: I wait for your go."
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_question_whose_hold_ended_is_found_once_wherever_it_can_be_answered() {
+        let lapsed = |only_there: Option<&str>| {
+            let card = serde_json::from_value(json!({"id": "lapsed:api:7", "kind": "question",
+                "session_id": "api", "tool_name": "AskUserQuestion", "summary": "Which color?",
+                "tool_input": {}, "suggestions": [], "questions": [], "created_at": NOW - 20 * MINUTE, "expires_at": 0}))
+            .unwrap();
+            volee_proto::waits::Lapsed {
+                card,
+                at: NOW - 5 * MINUTE,
+                only_there: only_there.map(str::to_owned),
+            }
+        };
+        let asks = AgentState::NeedsInput {
+            request: InputRequest::Question,
+        };
+        for (lapsed, state, id) in [
+            (lapsed(None), AgentState::Idle, "unanswered:lapsed:api:7"),
+            (lapsed(Some("its dialog is open")), asks, "terminal:api"),
+        ] {
+            let snapshot = Snapshot {
+                agents: vec![agent("api", Place::Own, None, state)],
+                lapsed: vec![lapsed],
+                ..Snapshot::default()
+            };
+            let found = find(&snapshot, None, &[], &HashMap::new(), NOW);
+            let ids: Vec<_> = found.iter().map(|a| a.id.as_str()).collect();
+            assert_eq!(ids, [id]);
+        }
     }
 
     #[test]

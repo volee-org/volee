@@ -44,6 +44,25 @@ How a level is chosen, kept and protected from a key typed too early stays as in
   Sessions on their own are side by side, with no link.
 - Only the tree of the selected agent is shown, as before: another lead has its own.
 
+## Amended in 0.26.0
+
+The person did not see how to zoom, nor what for: on a lead the key answered that it does
+nothing, and the keys were far from the card.
+
+- **A lead is zoomed on.** One card per mission, with its goal, its counts and the names and
+  states of who works there. ADR 0047 refused it because it would have been every agent whole,
+  one under the other; one card per mission is not.
+- **The selected card says its keys**, two or three, those that act here and now
+  ([ADR 0041](0041-keys-follow-what-is-seen.md)). Where the selected agent is a line, the
+  frame says them.
+- **The panel under the view is there only for the person**: a request, an agent that waits
+  for them, work or a result to read, the closed missions. It takes the lines of what it says,
+  two fifths of the screen at most, and gives the room back. The level is chosen as if it were
+  not there, so that a request does not turn cards into lines. It moves no selection, and a
+  key typed as it opens answers nothing for half a second, as before.
+- **What the panel said of an agent at rest** is on the card that `o` opens, and beside the
+  rail on a wide screen. Where its last message is goes on the bottom line.
+
 ## Alternatives considered
 
 - **The indented list of narrow terminals for the overview.** It is a tree too, but one

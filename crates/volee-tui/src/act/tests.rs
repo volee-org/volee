@@ -142,6 +142,50 @@ fn a_command_that_is_not_whole_on_screen_opens_first() {
 }
 
 #[test]
+fn a_key_typed_as_the_panel_opens_answers_nothing() {
+    let asked = snapshot();
+    let session = asked.decisions[0].session_id.clone();
+    let mut before = asked.clone();
+    before.decisions.clear();
+    for agent in &mut before.agents {
+        if agent.session_id == session {
+            (agent.state, agent.finished) = (None, false);
+        }
+    }
+    let mut app = app_with(before);
+    app.selected = Some(session.clone());
+    screen(&mut app);
+    app.now += GUARD_MS;
+    assert!(!crate::draw::panel::serves(&app));
+    // The request comes, and the panel with it, under a key on its way.
+    app.by_itself(|app| app.take(asked));
+    screen(&mut app);
+    assert!(crate::draw::panel::serves(&app));
+    assert_eq!(app.selected.as_ref(), Some(&session));
+    for typed in ["y", "a", "n", "r"] {
+        assert_eq!(keys(&mut app, typed), None, "{typed}");
+        assert_eq!(app.act.mode, Mode::None, "{typed}");
+    }
+    app.now += 2 * GUARD_MS;
+    assert_eq!(keys(&mut app, "y"), allow());
+}
+
+#[test]
+fn the_panel_has_the_size_of_what_it_says() {
+    let mut app = app();
+    screen(&mut app);
+    let short = app.zoom.panel;
+    let mut long = snapshot();
+    let command = (1..80).map(|n| format!("echo {n}")).collect::<Vec<_>>();
+    long.decisions[0].tool_input = json!({ "command": command.join("\n") });
+    let mut app = app_with(long);
+    screen(&mut app);
+    assert!(short > 0 && short < app.zoom.panel, "{short}");
+    // Never more than two fifths of the screen under the header.
+    assert!(app.zoom.panel <= 26 * 2 / 5);
+}
+
+#[test]
 fn a_line_wider_than_the_panel_is_not_read_yet() {
     let mut wide = snapshot();
     let command = format!("echo {} && rm -r build", "x".repeat(150));
@@ -309,8 +353,11 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     assert!(shown.contains("it waits for your answer"), "{shown}");
     // It has no terminal to leave it to.
     assert_eq!(keys(&mut app, "t"), None);
+    // On Messages, an answer can be taken back for a moment.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.now += crate::messages::UNDO_MS;
     assert!(matches!(
-        key(&mut app, KeyCode::Enter),
+        app.answer_due(),
         Some(Effect::Call(Call::Decide(id, _))) if id == "msg:1"
     ));
 }

@@ -1,0 +1,341 @@
+//! « For you » by its keys, on the state and on its screens.
+
+use std::collections::BTreeMap;
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use volee_proto::ui::Snapshot;
+use volee_proto::waits::Lapsed;
+
+use super::night::{in_words, journal, night, nothing_to_do};
+use super::*;
+use crate::act::{GUARD_MS, Reply};
+use crate::draw::draw;
+use crate::fixture::NOW;
+
+/// The four sizes the screen was made for.
+const SIZES: [(u16, u16); 4] = [(190, 50), (120, 40), (80, 24), (48, 36)];
+
+pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+    draw(app, &mut buffer);
+    let line = |y| {
+        let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+        line.trim_end().to_owned()
+    };
+    (0..height).map(line).collect::<Vec<_>>().join("\n")
+}
+
+/// « For you » on `snapshot`, looked at for long enough to answer.
+pub(crate) fn inbox(snapshot: Snapshot) -> App {
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(snapshot);
+    screen(&mut app, SIZES[1]);
+    key(&mut app, KeyCode::Char('3'));
+    app.reply(Reply::Journal(journal()));
+    later(&mut app, GUARD_MS);
+    app
+}
+
+fn later(app: &mut App, ms: i64) {
+    screen(app, SIZES[1]);
+    app.now += ms;
+    screen(app, SIZES[1]);
+}
+
+fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+    let effect = app.key(KeyEvent::new(code, KeyModifiers::NONE));
+    screen(app, SIZES[1]);
+    effect
+}
+
+fn digit(app: &mut App, c: char) -> Option<Effect> {
+    let effect = key(app, KeyCode::Char(c));
+    later(app, GUARD_MS);
+    effect
+}
+
+#[allow(clippy::unnecessary_wraps)] // Compared with what a key returns.
+fn decided(id: &str, decision: Decision) -> Option<Effect> {
+    Some(Effect::Call(Call::Decide(id.to_owned(), decision)))
+}
+
+fn allow() -> Decision {
+    Decision::Allow { suggestion: None }
+}
+
+fn select(app: &mut App, session: &str) {
+    app.selected = Some(session.to_owned());
+    app.arm();
+    later(app, GUARD_MS);
+}
+
+#[test]
+fn a_digit_answers_and_goes_to_the_next_request() {
+    let mut app = inbox(night());
+    assert_eq!(app.messages().len(), 5);
+    select(&mut app, "volee-0-25-0");
+    assert_eq!(digit(&mut app, '1'), None, "it can be taken back first");
+    assert_eq!(app.messages().len(), 4);
+    let next = app.selected.clone();
+    assert!(next.as_deref().is_some_and(|id| id != "volee-0-25-0"));
+    assert_eq!(app.answer_due(), None);
+    app.now += UNDO_MS;
+    let question = "Everything is green, but for 7 minor defects. Do I publish 0.25.0?\nYou said \
+                    yes \"once all is green\". The blocking one and the 3 important ones are \
+                    fixed. Seven details of display are left: none loses any work.";
+    let answer = "Yes, publish. The 7 go into 0.26.0 (Recommended)";
+    let answers = BTreeMap::from([(question.to_owned(), answer.to_owned())]);
+    assert_eq!(
+        app.answer_due(),
+        decided("d-publish", Decision::Answer { answers })
+    );
+    assert_eq!(app.answer_due(), None, "once");
+}
+
+#[test]
+fn an_answer_is_taken_back_with_u() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    assert_eq!(digit(&mut app, '1'), None);
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(shown.contains("it waits"), "{shown}");
+    key(&mut app, KeyCode::Char('u'));
+    assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
+    app.now += 60_000;
+    assert_eq!(app.answer_due(), None);
+    assert!(app.messages().contains(&"actions-daemon".to_owned()));
+}
+
+#[test]
+fn a_refusal_leaves_at_once() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    let denied = Decision::Deny { message: None };
+    assert_eq!(digit(&mut app, '2'), decided("d-push", denied));
+    assert!(!app.can_undo());
+}
+
+#[test]
+fn the_next_answer_and_another_screen_send_the_one_that_waits() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    digit(&mut app, '1');
+    select(&mut app, "birds-nests");
+    assert_eq!(digit(&mut app, '1'), decided("d-push", allow()));
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.view, View::Tree);
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Decide(id, _))) if id == "d-tree"
+    ));
+}
+
+#[test]
+fn quitting_sends_what_waits() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    digit(&mut app, '1');
+    assert_eq!(app.answer_left(), decided("d-push", allow()));
+    assert_eq!(app.answer_left(), None);
+}
+
+#[test]
+fn a_request_about_to_end_is_answered_at_once() {
+    let mut snapshot = night();
+    snapshot.decisions[1].expires_at = NOW + 4_000;
+    let mut app = inbox(snapshot);
+    select(&mut app, "actions-daemon");
+    assert_eq!(digit(&mut app, '1'), decided("d-push", allow()));
+}
+
+#[test]
+fn what_is_typed_as_a_request_arrives_answers_nothing() {
+    let mut app = inbox(nothing_to_do());
+    assert_eq!(app.selected.as_deref(), Some(SETTLED));
+    app.take(night());
+    screen(&mut app, SIZES[1]);
+    for c in ['1', '2', '1'] {
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None);
+    }
+    app.now += 10 * UNDO_MS;
+    assert_eq!(app.answer_due(), None);
+    assert_eq!(app.messages().len(), 5);
+}
+
+#[test]
+fn a_request_gone_before_its_answer_left_is_said() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    digit(&mut app, '1');
+    let mut gone = night();
+    gone.decisions.remove(1);
+    app.take(gone);
+    app.now += UNDO_MS;
+    assert_eq!(app.answer_due(), None);
+    assert!(app.note.is_some_and(|note| note.contains("not sent")));
+}
+
+#[test]
+fn a_refused_answer_comes_back() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    digit(&mut app, '1');
+    app.now += UNDO_MS;
+    app.answer_due();
+    assert!(!app.messages().contains(&"actions-daemon".to_owned()));
+    app.reply(Reply::Sent {
+        title: "decision",
+        about: "d-push".to_owned(),
+        acted: Acted {
+            ok: false,
+            message: "the daemon is gone".to_owned(),
+        },
+    });
+    assert!(app.messages().contains(&"actions-daemon".to_owned()));
+}
+
+#[test]
+fn a_command_cut_by_the_screen_is_read_before_it_is_answered() {
+    let mut snapshot = night();
+    let command: Vec<String> = (1..60).map(|n| format!("echo {n}")).collect();
+    snapshot.decisions[1].tool_input = serde_json::json!({ "command": command.join("\n") });
+    let mut app = inbox(snapshot);
+    select(&mut app, "actions-daemon");
+    assert_eq!(digit(&mut app, '2'), None);
+    assert!(app.note.as_deref().is_some_and(|note| note.contains('J')));
+    for _ in 0..80 {
+        key(&mut app, KeyCode::Char('J'));
+    }
+    assert!(digit(&mut app, '2').is_some());
+}
+
+#[test]
+fn an_answer_in_words_is_typed_under_the_request() {
+    let mut app = inbox(night());
+    select(&mut app, "birds-nests");
+    assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+    for c in "the old oak".chars() {
+        key(&mut app, KeyCode::Char(c));
+    }
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(shown.contains("the old oak"), "{shown}");
+    assert!(shown.contains("The great oak") && shown.contains("Your answer"));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.now += UNDO_MS;
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Decide(id, Decision::Answer { answers })))
+            if id == "d-tree" && answers.values().any(|a| a == "the old oak")
+    ));
+}
+
+#[test]
+fn an_agent_that_does_not_wait_is_set_aside() {
+    for declared in [true, false] {
+        let mut app = inbox(in_words(declared));
+        select(&mut app, "review-daemon");
+        let since = crate::fixture::minutes(7);
+        assert_eq!(
+            digit(&mut app, '2'),
+            Some(Effect::Call(Call::NotWaiting(
+                "review-daemon".to_owned(),
+                since
+            )))
+        );
+        let shown = screen(&mut app, SIZES[0]);
+        assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
+    }
+}
+
+#[test]
+fn a_question_whose_time_ran_out_is_still_answered() {
+    let lapsed = |only_there: Option<&str>| {
+        let mut snapshot = night();
+        let card = snapshot.decisions.remove(2);
+        snapshot.lapsed = vec![Lapsed {
+            card,
+            at: NOW - 60_000,
+            only_there: only_there.map(str::to_owned),
+        }];
+        let mut app = inbox(snapshot);
+        select(&mut app, "birds-nests");
+        app
+    };
+    let mut app = lapsed(None);
+    assert_eq!(digit(&mut app, '1'), None);
+    app.now += UNDO_MS;
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Decide(id, _))) if id == "d-tree"
+    ));
+    let mut app = lapsed(Some("It asks in its terminal, which volee cannot reach."));
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(shown.contains("volee cannot reach"), "{shown}");
+    app.now += UNDO_MS;
+    digit(&mut app, '2');
+    app.now += UNDO_MS;
+    assert_eq!(app.answer_due(), None);
+}
+
+#[test]
+fn a_click_answers_and_takes_back() {
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    let click = |app: &mut App, wanted: &Click| {
+        let hits = app.inbox.hits.clone();
+        let (area, _) = hits.iter().find(|(_, click)| click == wanted).unwrap();
+        app.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: area.x + 1,
+            row: area.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        screen(app, SIZES[1]);
+    };
+    click(&mut app, &Click::Choice("actions-daemon".to_owned(), 0));
+    assert!(app.can_undo());
+    click(&mut app, &Click::Undo);
+    assert!(!app.can_undo());
+    assert_eq!(app.selected.as_deref(), Some("actions-daemon"));
+    click(&mut app, &Click::Tab(true));
+    assert!(app.talk.on);
+}
+
+#[test]
+fn what_was_settled_unfolds() {
+    let mut app = inbox(night());
+    key(&mut app, KeyCode::Char('G'));
+    assert_eq!(app.selected.as_deref(), Some(SETTLED));
+    key(&mut app, KeyCode::Enter);
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(shown.contains("git merge"), "{shown}");
+    key(&mut app, KeyCode::Char('G'));
+    assert_ne!(app.selected.as_deref(), Some(SETTLED));
+    key(&mut app, KeyCode::Esc);
+    assert!(app.selected_agent().is_some(), "an agent is selected again");
+}
+
+#[test]
+fn the_screens_of_the_night() {
+    for size in SIZES {
+        let (width, height) = size;
+        let mut app = inbox(night());
+        select(&mut app, "volee-0-25-0");
+        insta::assert_snapshot!(
+            format!("night_question_{width}x{height}"),
+            screen(&mut app, size)
+        );
+        select(&mut app, "actions-daemon");
+        insta::assert_snapshot!(
+            format!("night_permission_{width}x{height}"),
+            screen(&mut app, size)
+        );
+        let mut app = inbox(nothing_to_do());
+        insta::assert_snapshot!(
+            format!("nothing_to_do_{width}x{height}"),
+            screen(&mut app, size)
+        );
+    }
+}

@@ -2,7 +2,9 @@
 
 - Status: Accepted. Supersedes the parts of
   [0010](0010-held-permissions-and-questions.md) about how a question is held
-  (the `PreToolUse` hook, the short delay and its extension).
+  (the `PreToolUse` hook, the short delay and its extension). How long a question is
+  held is amended by [0065](0065-an-agent-never-waits-in-silence.md): a day, whatever
+  a permission has.
 - Date: 2026-12-17
 
 ## Context

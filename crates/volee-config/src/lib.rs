@@ -460,6 +460,86 @@ pub struct Sound {
     /// Work that finished.
     #[serde(skip_serializing_if = "SoundKind::is_empty")]
     pub finished: SoundKind,
+    /// How many minutes after the first sound it plays once more for what
+    /// still waits for the person; 0 never does (ADR 0065).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remind_after: Option<u32>,
+    /// The hours with no such reminder, such as `"22:00-08:00"`: one that falls
+    /// in them comes at their end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quiet_hours: Option<QuietHours>,
+    /// Whether the system notification also shows while an interface is open
+    /// and its terminal does not have the focus.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notify_unfocused: Option<bool>,
+}
+
+/// Hours of the day, local time, from the first minute to the last one left
+/// out. They may go past midnight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct QuietHours {
+    /// The first minute of the day in them.
+    pub from: u16,
+    /// The first minute after them.
+    pub to: u16,
+}
+
+impl QuietHours {
+    /// Whether a minute of the day (0 to 1439) is in them.
+    pub fn holds(self, minute: u16) -> bool {
+        if self.from <= self.to {
+            (self.from..self.to).contains(&minute)
+        } else {
+            minute >= self.from || minute < self.to
+        }
+    }
+}
+
+impl std::str::FromStr for QuietHours {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        let wrong = || format!("`{text}` is not hours such as \"22:00-08:00\"");
+        let minute = |text: &str| {
+            let (hour, minute) = text.trim().split_once(':')?;
+            let (hour, minute) = (hour.parse::<u16>().ok()?, minute.parse::<u16>().ok()?);
+            (hour < 24 && minute < 60).then_some(hour * 60 + minute)
+        };
+        let (from, to) = text.split_once('-').ok_or_else(wrong)?;
+        match (minute(from), minute(to)) {
+            (Some(from), Some(to)) if from != to => Ok(Self { from, to }),
+            _ => Err(wrong()),
+        }
+    }
+}
+
+impl TryFrom<String> for QuietHours {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        text.parse()
+    }
+}
+
+impl From<QuietHours> for String {
+    fn from(hours: QuietHours) -> Self {
+        hours.to_string()
+    }
+}
+
+impl std::fmt::Display for QuietHours {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (from, to) = (self.from, self.to);
+        write!(
+            f,
+            "{:02}:{:02}-{:02}:{:02}",
+            from / 60,
+            from % 60,
+            to / 60,
+            to % 60
+        )
+    }
 }
 
 /// What one kind of request does.
@@ -515,6 +595,15 @@ impl Default for HooksFile {
     }
 }
 
+impl Hooks {
+    /// How long, in seconds, a question is held, and the timeout of the hook
+    /// that holds both: a day, for the person may be away for hours, and its
+    /// dialog stays open in the terminal meanwhile (ADR 0065).
+    pub fn question_timeout(&self) -> u64 {
+        self.permission_timeout.max(DEFAULT_QUESTION_TIMEOUT)
+    }
+}
+
 impl From<HooksFile> for Hooks {
     fn from(file: HooksFile) -> Self {
         Self {
@@ -527,6 +616,8 @@ impl From<HooksFile> for Hooks {
 
 /// The default hold of a permission request, in seconds.
 pub const DEFAULT_PERMISSION_TIMEOUT: u64 = 3600;
+/// How long, in seconds, a question is held: a day.
+pub const DEFAULT_QUESTION_TIMEOUT: u64 = 24 * 60 * 60;
 
 /// The default hook port.
 pub const DEFAULT_HOOK_PORT: u16 = 47835;
@@ -1094,6 +1185,33 @@ mod tests {
             "return { mouse = { paste = \"x\" } }",
         ] {
             assert!(parse(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn quiet_hours_go_past_midnight_and_say_what_is_wrong() {
+        let config = parse(
+            "return { sound = { quiet_hours = \"22:00-8:30\", remind_after = 0, \
+             notify_unfocused = false } }",
+        )
+        .unwrap();
+        let hours = config.sound.quiet_hours.unwrap();
+        assert_eq!(hours.to_string(), "22:00-08:30");
+        for (minute, inside) in [
+            (1319, false),
+            (1320, true),
+            (0, true),
+            (509, true),
+            (510, false),
+        ] {
+            assert_eq!(hours.holds(minute), inside, "{minute}");
+        }
+        let day: QuietHours = "12:00-14:00".parse().unwrap();
+        assert!(day.holds(720) && !day.holds(840) && !day.holds(0));
+        assert_eq!(config.sound.remind_after, Some(0));
+        assert_eq!(config.sound.notify_unfocused, Some(false));
+        for wrong in ["22-8", "22:00", "24:00-08:00", "08:00-08:00", "a:b-c:d"] {
+            assert!(wrong.parse::<QuietHours>().is_err(), "{wrong}");
         }
     }
 

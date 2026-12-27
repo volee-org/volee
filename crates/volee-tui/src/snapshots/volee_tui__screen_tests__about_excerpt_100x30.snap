@@ -11,7 +11,7 @@ expression: excerpt
 │    ║                                                                                        ║8%  ┃
 │ ▾ M║  about      Try ratatui widgets on a scratch project                                   ║    ┃
 │   ◆║             first sentence of its task, no model                                       ║    ┃
-│   ◆║  role       on its own                                                                 ║    ┃
+│   ◆║  role       on its own · no lead or mission is tied to it                              ║    ┃
 │    ║  state      ○ idle 52 min                                                              ║    ┃
 │ ▾ O║  repo       sandbox                                                                    ║    ┃
 │   ●║  branch     main                                                                       ║    ┃
@@ -21,14 +21,14 @@ expression: excerpt
 │    ║  directory  /work/sandbox                                                              ║    ┃
 │    ║  process    48000                                                                      ║    ┃
 │    ║  session    try-ratatui                                                                ║    ┃
-╰─ ? ║                                                                                        ║ow ━┛
-╭─ ▸ ║  Waits for its next instruction.                                                       ║in ─╮
-│ Wai║                                                                                        ║    │
-│    ║  esc close                                                                             ║    │
-│    ║                                                                                        ║    │
-│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    │
-│                                                                                                  │
-│ repo sandbox · branch main · on its own                                                          │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│    ║                                                                                        ║    ┃
+│    ║  Waits for its next instruction.                                                       ║    ┃
+│    ║                                                                                        ║    ┃
+│    ║  esc close                                                                             ║    ┃
+│    ║                                                                                        ║    ┃
+│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
   TREE   try-ratatui                                                                     esc close

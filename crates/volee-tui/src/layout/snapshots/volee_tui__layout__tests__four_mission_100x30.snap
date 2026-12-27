@@ -6,14 +6,17 @@ expression: "screen(&mut app, size)"
  ✓ 1 to read     leads 1  ·  missions 4  ·  workers 7  ·  launched 11
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────── │ ┃                         ▸◆ mission-search  ○                          ┃
-│   ◆ lead-shop        ● │ ┃ ┌─────────────────┬───────────────┴─────────────────┐                 ┃
-│                        │ ┃ │ ╭─ index ──────────────────────╮  ╭─ results-page ───────────────╮  ┃
-│ ▾ MISSIONS ─────────── │ ┃ │ │ ● working · 2 min            │  │ ✓ finished · 6 min           │  ┃
-│   ◆ mission-billing  ○ │ ┃ │ │ Builds the index of search   │  │ Builds the results-page of … │  ┃
-│   ◆ mission-docs     ○ │ ┃ │ │ +212 −18 ↑2                  │  │ +172 −18 ↑2                  │  ┃
-│   ◆ mission-mobile   ○ │ ┃ │ │ ◇ reads part 0 of in…  2 min │  │ ◇ reads part 0 of re…  2 min │  ┃
-│▸  ◆ mission-search   ○ │ ┃ │ │ ✓ 1 done                     │  │ ◇ reads part 2 of re…  4 min │  ┃
+│ ▾ LEADS ────────────── │ ┃            ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓             ┃
+│   ◆ lead-shop        ● │ ┃            ┃ ○ idle · 9 min                             ┃             ┃
+│                        │ ┃            ┃ Coordinates search                         ┃             ┃
+│ ▾ MISSIONS ─────────── │ ┃            ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━┛             ┃
+│   ◆ mission-billing  ○ │ ┃ ┌─────────────────┬───────────────┴─────────────────┐                 ┃
+│   ◆ mission-docs     ○ │ ┃ │ ╭─ index ──────────────────────╮  ╭─ results-page ───────────────╮  ┃
+│   ◆ mission-mobile   ○ │ ┃ │ │ ● working · 2 min            │  │ ✓ finished · 6 min           │  ┃
+│▸  ◆ mission-search   ○ │ ┃ │ │ Builds the index of search   │  │ Builds the results-page of … │  ┃
+│                        │ ┃ │ │ +212 −18 ↑2                  │  │ +172 −18 ↑2                  │  ┃
+│                        │ ┃ │ │ ◇ reads part 0 of in…  2 min │  │ ◇ reads part 0 of re…  2 min │  ┃
+│                        │ ┃ │ │ ✓ 1 done                     │  │ ◇ reads part 2 of re…  4 min │  ┃
 │                        │ ┃ │ ╰──────────────────────────────╯  │ ✓ 2 done                     │  ┃
 │                        │ ┃ │                                   ╰──────────────────────────────╯  ┃
 │                        │ ┃ └─────────────────┐                                                   ┃
@@ -21,14 +24,11 @@ expression: "screen(&mut app, size)"
 │                        │ ┃   │ ● working · 10 min           │                                    ┃
 │                        │ ┃   │ Builds the typo-tolerance o… │                                    ┃
 │                        │ ┃   │ +132 −18 ↑2                  │                                    ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · mission-search · idle ────────────────────────────────────────────────────── 9 min ─╮
-│ Waits for its next instruction.                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop · branch main · mission                                                                │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                        │ ┃   │ ◇ reads part 0 of ty…  2 min │                                    ┃
+│                        │ ┃   │ ◇ reads part 2 of ty…  4 min │                                    ┃
+│                        │ ┃   │ ◇ reads part 4 of ty…  6 min │                                    ┃
+│                        │ ┃   │ ✓ 3 done                     │                                    ┃
+│                        │ ┃   ╰──────────────────────────────╯                                    ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   mission-search                      ↵ view   o open   / filter   ␣ menu   ? help   q quit

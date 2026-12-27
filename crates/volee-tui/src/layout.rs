@@ -4,10 +4,31 @@
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
-use crate::app::App;
+use crate::app::{App, View};
 use crate::draw::{cards, zoom};
 use crate::tree;
 use crate::zoom::Level;
+
+/// What stands around the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Chrome {
+    /// The list of the agents, on the left, where the screen is wide enough.
+    pub(crate) rail: bool,
+    /// What the selection waits for or left to read, under the view.
+    pub(crate) panel: bool,
+}
+
+/// What stands around `view`; `need` is whether the panel has something for the
+/// person there ([`crate::draw::panel::serves`]): it is gone the rest of the
+/// time, and the view has its room. Messages takes the whole screen: it shows
+/// the requests itself.
+pub(crate) fn chrome(view: View, need: bool) -> Chrome {
+    let all = view != View::Messages;
+    Chrome {
+        rail: all,
+        panel: all && need,
+    }
+}
 
 pub(crate) type Point = (i32, i32);
 
@@ -460,8 +481,9 @@ const LARGE: (i32, i32) = (30, 46);
 /// The widest it is alone.
 const WHOLE: i32 = 72;
 
-/// Under this many lines of view, a mission with nothing running is one line.
-const SHORT: u16 = 18;
+/// Under this many lines of view, counted without the panel, a mission with
+/// nothing running is one line.
+const SHORT: u16 = 21;
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
 /// wider than `width`. One that leads nothing keeps the one above it.
@@ -469,7 +491,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     let Some(on) = app.zoom.on.last().and_then(|id| app.agent(id)) else {
         return Plan::of(Vec::new(), width);
     };
-    let under = tree::subtree(app, on).split_off(1);
+    let under = tree::zoomed(app, on).split_off(1);
     let mut nodes = Vec::new();
     let mut top = 0;
     let (look, widest) = if under.is_empty() {
@@ -478,7 +500,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         (Look::Large, LARGE.1)
     };
     // On few lines, the room is for the workers of a mission.
-    let short = (1..SHORT).contains(&app.zoom.area.height);
+    let short = (1..SHORT).contains(&app.zoom.lines());
     // Its actions are above, with what it launched.
     let listed = app.sheet().is_some();
     let look = if listed || short && look == Look::Large && zoom::running(on) == 0 {

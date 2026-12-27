@@ -3,26 +3,26 @@ source: crates/volee-tui/src/missions/tests.rs
 expression: shown
 ---
   VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees           rex
- ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+▌ For you  nothing waits for you, 1 to read     Between agents
+
+▌ ✓ How long does a login last?                                           6 min
+  ▸ Settled in the last day · 0
 ────────────────────────────────────────────────────────────────────────────────
-┏━ MESSAGES  [For you]  Between agents ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ ◉ WAITING FOR YOU · 0                                                        ┃
-┃                                                                              ┃
-┃ ✓ TO READ · 1                                                                ┃
-┃   login-times        6 min   shop-web       How long does a login last?      ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃  o open: decide, or read the work   ↵ view the agent   → between agents      ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · checkout-slow · working ──────────────────────────────── 4 min ─╮
-│ Edit: src/cart/query.rs                                                      │
-│ Mission: Why is the checkout slow?                                           │
-│ 1 done · 1 doing · 2 next                                                    │
-│ repo shop-api · branch mission/checkout-slow · one worker                    │
-│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  MESSAGES   checkout-slow          ↵ view   o open   ␣ menu   ? help   q quit
+     ->     login-times
+     LT     mission · shop-web
+            ✓ finished · 6 min
+
+  How long does a login last?
+
+  And then?
+
+   1   Read the result
+       → It opens here.
+
+   i   Write to it
+
+
+
+
+
+  MESSAGES      1 open   i write   ↵ view   l between agents   ␣ menu   ? help

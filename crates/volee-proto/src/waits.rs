@@ -1,0 +1,88 @@
+//! An agent that waits for the person outside of any question volee holds
+//! (ADR 0065): one that says so, one volee thinks does, and the questions
+//! whose hold ended without an answer.
+
+use serde::{Deserialize, Serialize};
+
+use crate::act::Acted;
+use crate::methods::Method;
+use crate::ui::DecisionCard;
+
+/// The longest reason kept, in characters.
+pub const MAX_WHY: usize = 400;
+
+/// A question whose hold ended while nobody had answered it. Its card is the
+/// one that was held, with the same id: `decisions.decide` answers both.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lapsed {
+    /// The request, as it was held.
+    pub card: DecisionCard,
+    /// When the hold ended, in milliseconds since the Unix epoch.
+    pub at: i64,
+    /// Why only its own terminal can take the answer now; `None` when volee can
+    /// hand it over, as a message of the person (ADR 0051).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only_there: Option<String>,
+}
+
+/// An agent says that only the person's word unblocks it. The daemon reads who
+/// calls from the machine.
+#[derive(Debug, Clone, Copy)]
+pub struct WaitsDeclare;
+
+impl Method for WaitsDeclare {
+    const NAME: &'static str = "waits.declare";
+    type Params = DeclareWait;
+    type Output = Acted;
+}
+
+/// Parameters of [`WaitsDeclare`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeclareWait {
+    /// What it waits for, in one line.
+    pub why: String,
+    /// The Claude Code session the client runs in, when it says one.
+    #[serde(default)]
+    pub by: Option<String>,
+}
+
+/// The person says that an agent does not wait for them, until its next turn
+/// ends.
+#[derive(Debug, Clone, Copy)]
+pub struct WaitsSetAside;
+
+impl Method for WaitsSetAside {
+    const NAME: &'static str = "waits.set_aside";
+    type Params = SetWaitAside;
+    type Output = Acted;
+}
+
+/// Parameters of [`WaitsSetAside`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetWaitAside {
+    /// The agent's session.
+    pub session_id: String,
+    /// The `since` of the wait that was read: another one is not set aside.
+    pub since: i64,
+}
+
+/// Whether the terminal of an interface has the focus, told each time it
+/// changes on the connection that reads the snapshots. An interface that never
+/// says counts as one that is looked at.
+#[derive(Debug, Clone, Copy)]
+pub struct UiFocus;
+
+impl Method for UiFocus {
+    const NAME: &'static str = "ui.focus";
+    type Params = Focus;
+    type Output = Acted;
+}
+
+/// Parameters of [`UiFocus`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Focus {
+    /// The process of the interface.
+    pub pid: u32,
+    /// Whether its terminal has the focus.
+    pub focused: bool,
+}

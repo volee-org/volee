@@ -201,6 +201,7 @@ mod tests {
             session_id: "0123456789abcdef".into(),
             name: Some(name.into()),
             background: false,
+            handle: None,
             alive: true,
             pid: Some(1),
             cwd: PathBuf::from("/work/alpha"),

@@ -9,8 +9,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use volee_git::{AdvanceRefusal, Advanced, Git, GitCli};
 use volee_proto::records::{LaunchRecord, MissionTree, NewBranch, Seat};
+use volee_proto::roles::RoleSource;
 use volee_proto::trees::{DeliverParams, Delivered};
-use volee_proto::ui::{Place, Snapshot};
+use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_store::{NewJournalEntry, Store};
 
 use crate::asides::{self, Aside};
@@ -766,20 +767,108 @@ pub(crate) async fn tidied(shared: &Arc<Shared>, folder: PathBuf) -> Result<(), 
     Ok(())
 }
 
+/// Whether the person, or a lead, linked `agent` to what it is.
+fn is_linked(agent: &UiAgent) -> bool {
+    matches!(
+        agent.role_source,
+        Some(RoleSource::Linked | RoleSource::Proposed)
+    )
+}
+
+/// The open launches and, after them, that of each agent launched for something
+/// else and linked since as a worker of a mission: it counts as that worker,
+/// with the place its worktree has there. `snapshot` has the roles as they are
+/// recorded: what an agent says of itself links nothing.
+pub(crate) fn with_links(launches: Vec<LaunchRecord>, snapshot: &Snapshot) -> Vec<LaunchRecord> {
+    let mut all = launches;
+    let linked = snapshot
+        .agents
+        .iter()
+        .filter(|agent| is_linked(agent) && agent.place == Place::Worker);
+    for agent in linked.filter(|agent| agent.mission.is_some()) {
+        let launch = all.iter().find(|record| {
+            agent.launch.as_ref() == Some(&record.id)
+                || record.session_id.as_ref() == Some(&agent.session_id)
+        });
+        let Some(launch) = launch.filter(|record| !is_as(record, agent)) else {
+            continue;
+        };
+        let record = LaunchRecord {
+            id: launch.id.clone(),
+            kind: Place::Worker,
+            name: launch.name.clone(),
+            session_id: Some(agent.session_id.clone()),
+            mission: agent.mission.clone(),
+            parent: agent.parent.clone(),
+            task: launch.task.clone(),
+            cwd: launch.cwd.clone(),
+            options: launch.options.clone(),
+            done_at: launch.done_at,
+            taken_by: launch.taken_by.clone(),
+            starts_at: launch.starts_at,
+            seat: seat_there(&all, agent),
+            ..LaunchRecord::default()
+        };
+        all.push(record);
+    }
+    all
+}
+
+/// Whether `record` is a launch for what `agent` is now.
+fn is_as(record: &LaunchRecord, agent: &UiAgent) -> bool {
+    record.kind == agent.place && record.mission == agent.mission
+}
+
+/// The place `agent` has in the mission it was linked to, from the worktree it
+/// works in: one of its own, in a repository where the mission has a branch.
+/// The main checkout is nobody's: what is there is not its work.
+fn seat_there(launches: &[LaunchRecord], agent: &UiAgent) -> Option<Seat> {
+    if agent.place_guessed {
+        return None;
+    }
+    let folder = crate::agents_view::git_root(agent.folder())?;
+    if !folder.join(".git").is_file() {
+        return None;
+    }
+    let shared = |top: &Path| {
+        let (_, common) = crate::agents_view::git_dirs(top)?;
+        common.canonicalize().ok()
+    };
+    let repo = shared(&folder)?;
+    let coordinator = mission(launches, agent.mission.as_deref()?)?;
+    let mut trees = coordinator.trees.iter().flatten();
+    let tree = trees.find(|tree| shared(&tree.repo).as_ref() == Some(&repo))?;
+    let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    Some(Seat {
+        branch: tree.branch.clone(),
+        mission_folder: tree.folder.clone(),
+        own: real(&folder) != real(&tree.folder),
+        folder,
+        given_at: 0,
+    })
+}
+
+/// Whether `folder` is the worktree of a mission: no worker takes it along.
+pub(crate) fn is_of_a_mission(launches: &[LaunchRecord], folder: &Path) -> bool {
+    let mut trees = launches.iter().flat_map(|r| r.trees.iter().flatten());
+    trees.any(|tree| tree.folder == folder)
+}
+
 /// The launch of the agent that calls, by its session or, for one whose
-/// session was not noted yet, by what the view linked.
+/// session was not noted yet, by what the view linked. Of an agent linked since
+/// it was launched, only a launch for what it is now counts ([`with_links`]).
 pub(crate) fn launch_of<'a>(
     launches: &'a [LaunchRecord],
     snapshot: &Snapshot,
     session: &str,
 ) -> Option<&'a LaunchRecord> {
-    let linked = snapshot
-        .agents
-        .iter()
-        .find(|agent| agent.session_id == session)
-        .and_then(|agent| agent.launch.as_deref());
+    let mut agents = snapshot.agents.iter();
+    let agent = agents.find(|agent| agent.session_id == session);
+    let linked = agent.and_then(|agent| agent.launch.as_deref());
+    let role = agent.filter(|agent| is_linked(agent));
     let is = |record: &&LaunchRecord| {
-        record.session_id.as_deref() == Some(session) || Some(record.id.as_str()) == linked
+        (record.session_id.as_deref() == Some(session) || Some(record.id.as_str()) == linked)
+            && role.is_none_or(|agent| is_as(record, agent))
     };
     // Another launch that names the session takes no place from it.
     let mut placed = launches.iter().rev().filter(|record| record.seat.is_some());
@@ -935,7 +1024,7 @@ pub(crate) async fn deliver(
     let store = crate::ui::launch_store(shared)?;
     let done = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = store.open()?;
+        let launches = with_links(store.open()?, &snapshot);
         let record = launch_of(&launches, &snapshot, &session)
             .filter(|record| record.kind == Place::Worker && record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
@@ -1321,6 +1410,101 @@ mod tests {
         });
         assert!(world.deliver(&two).unwrap_err_text().contains("refused"));
         assert_eq!(git(&world.repo, &["rev-parse", "main"]), before);
+    }
+
+    /// An agent launched for a mission of its own, in a worktree it made, and
+    /// what volee shows of it once it was linked to `refunds`, or not.
+    fn launched_alone(world: &mut World, link: Option<RoleSource>) -> (PathBuf, Snapshot) {
+        let folder = world.repo.join(WORKTREES).join("prices");
+        let path = folder.display().to_string();
+        let made = ["worktree", "add", "-q", "-b", "prices", &path, "main"];
+        git(&world.repo, &made);
+        world.launches.push(LaunchRecord {
+            id: "p".to_owned(),
+            kind: Place::Mission,
+            name: "prices".to_owned(),
+            session_id: Some("s-prices".to_owned()),
+            mission: Some("prices".to_owned()),
+            cwd: world.repo.clone(),
+            ..LaunchRecord::default()
+        });
+        let linked = link.is_some();
+        let agent = UiAgent {
+            session_id: "s-prices".to_owned(),
+            launch: Some("p".to_owned()),
+            place: if linked {
+                Place::Worker
+            } else {
+                Place::Mission
+            },
+            mission: Some(if linked { "refunds" } else { "prices" }.to_owned()),
+            role_source: link,
+            cwd: folder.clone(),
+            ..UiAgent::default()
+        };
+        let snapshot = Snapshot {
+            agents: vec![agent],
+            ..Snapshot::default()
+        };
+        (folder, snapshot)
+    }
+
+    #[test]
+    fn one_linked_as_a_worker_delivers_as_that_worker() {
+        for source in [RoleSource::Linked, RoleSource::Proposed] {
+            let mut world = World::new(Some(Vec::new()));
+            world.launch("cart").unwrap();
+            let (folder, snapshot) = launched_alone(&mut world, Some(source));
+            commit(&folder, "p.rs", "p\n");
+            world.launches = with_links(world.launches.clone(), &snapshot);
+            let record = launch_of(&world.launches, &snapshot, "s-prices").unwrap();
+            assert_eq!(
+                (record.id.as_str(), record.kind, record.mission.as_deref()),
+                ("p", Place::Worker, Some("refunds"))
+            );
+            let seat = place(record);
+            assert!(seat.own);
+            assert_eq!(seat.branch, "mission/refunds");
+            // Not delivered yet: it is not released.
+            assert!(crate::release::undelivered(&GitCli::new(), &seat, false).is_err());
+            let moved = world.deliver(record).unwrap();
+            assert!(moved.message.contains("1 commit"), "{}", moved.message);
+            assert!(seat.mission_folder.join("p.rs").exists());
+            assert_eq!(
+                crate::release::undelivered(&GitCli::new(), &seat, false),
+                Ok(())
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_recorded_link_makes_a_worker() {
+        // What it was launched for, as long as nobody linked it.
+        let mut world = World::new(Some(Vec::new()));
+        world.launch("cart").unwrap();
+        let (_, snapshot) = launched_alone(&mut world, None);
+        let launches = with_links(world.launches.clone(), &snapshot);
+        assert_eq!(launches, world.launches);
+        let record = launch_of(&launches, &snapshot, "s-prices").unwrap();
+        assert_eq!(record.kind, Place::Mission);
+        // Linked, it has no longer the rights of its launch, even where it has
+        // no place: the main checkout is nobody's.
+        let (_, mut snapshot) = {
+            let mut world = World::new(Some(Vec::new()));
+            launched_alone(&mut world, Some(RoleSource::Linked))
+        };
+        snapshot.agents[0].cwd = world.repo.clone();
+        let launches = with_links(world.launches.clone(), &snapshot);
+        let record = launch_of(&launches, &snapshot, "s-prices").unwrap();
+        assert_eq!((record.kind, &record.seat), (Place::Worker, &None));
+        assert!(world.deliver(record).unwrap_err_text().contains("refused"));
+        // Linked where it was launched already: its launch says it all.
+        let cart = world.launches[1].clone();
+        snapshot.agents[0].session_id = "s-cart".to_owned();
+        snapshot.agents[0].launch = Some(cart.id.clone());
+        let launches = with_links(world.launches.clone(), &snapshot);
+        assert_eq!(launches, world.launches);
+        assert_eq!(launch_of(&launches, &snapshot, "s-cart"), Some(&cart));
     }
 
     trait Refused {

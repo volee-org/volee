@@ -24,7 +24,7 @@ expression: shown
 │ state    ✓ to read 6 min     │ ┃           │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃            ┃│                                    │
 │ mission  login-times         │ ┃           │ +36 −8 ↑1                  │  │ +84 −12 ↑2                 │  ┃                            ┃            ┃│                                    │
 │ role     mission             │ ┃           │ Edit: src/cart/query.rs    │  │                            │  ┃                            ┃            ┃│                                    │
-│ where    a terminal          │ ┃           ╰────────────────────────────╯  ╰────────────────────────────╯  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            ┃│                                    │
+│ where    a terminal          │ ┃           ╰────────────────────────────╯  ╰────────────────────────────╯  ┗━ + zoom · o result ━━━━━━━━┛            ┃│                                    │
 │                              │ ┃             ╰─◇ product reads   ● 1 min                                                                             ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
@@ -41,13 +41,13 @@ expression: shown
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╰──────────────────────────────╯ ┗━ - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
 ╭─ ▸ mission · login-times · result to read ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 6 min ─╮
 │ ✓ How long does a login last?                                                                                                                                                              │
 │ Thirty days, renewed at each visit.                                                                                                                                                        │
 │ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs out.                                    │
-│                                                                                                                                                                                            │
+│ Mission: How long does a login last?                                                                                                                                                       │
+│ 1 done · 3 next                                                                                                                                                                            │
 │ repo shop-web · one agent                                                                                                                                                                  │
 │ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

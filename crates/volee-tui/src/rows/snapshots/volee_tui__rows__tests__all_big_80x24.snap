@@ -17,12 +17,12 @@ expression: "screen(&mut app, width, height)"
 ┃        ✓ push-notices   finished     6 min   shop-api   38%  +172 −18 ↑2     ┃
 ┃        ● onboarding     working      2 min   shop-ios   38%  +212 −18 ↑2     ┃
 ┃        ● offline-cart   working      10 min  shop-ios   38%  +132 −18 ↑2     ┃
+┃    ▾ ◆ mission-search   idle         9 min   shop       38%                  ┃
+┃        ✓ results-page   finished     6 min   shop-web   38%  +172 −18 ↑2     ┃
+┃        ● index          working      2 min   shop-sear… 38%  +212 −18 ↑2     ┃
+┃        ● typo-tolerance working      10 min  shop-sear… 38%  +132 −18 ↑2     ┃
+┃  ▾ ON THEIR OWN                                                              ┃
+┃      ○ nightly-deps     idle         52 min  sandbox    38%                  ┃
+┃      ○ try-ratatui      idle         52 min  sandbox    38%                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ lead · lead-shop · working ────────────────────────────────────── 12 min ─╮
-│ working                                                                      │
-│                                                                              │
-│                                                                              │
-│ repo shop · branch main · lead                                               │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   lead-shop                   ↵ view   o open   ␣ menu   ? help   q quit

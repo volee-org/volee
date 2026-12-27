@@ -5,24 +5,24 @@ expression: by_model
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ◉ 1 ╔═ web-checkout ═════════════════════════════════════════════════════╗ads 1
 ─────║                                                                    ║─────
-┏━ TR║  about      Rebuilds the checkout page                             ║re ━┓
+┏━ TR║  about      Rebuilds the checkout page                             ║━━━━┓
 ┃    ║  role       worker                                                 ║    ┃
-┃   ├║  state      ● working 3 min                                        ║8%  ┃
-┃   ╰║  mission    checkout                                               ║8%  ┃
-┃    ║  repo       shop-web                                               ║8%  ┃
-┃    ║  branch     feat/checkout                                          ║n   ┃
+┃   ◆║  state      ● working 3 min                                        ║8%  ┃
+┃   ├║  mission    checkout                                               ║8%  ┃
+┃   ╰║  repo       shop-web                                               ║8%  ┃
+┃    ║  branch     feat/checkout                                          ║8%  ┃
 ┃    ║  base       main                                                   ║n   ┃
 ┃    ║  changes    +96 −4 ↑1                                              ║n   ┃
-┃    ║  model      Opus 5.5                                               ║in  ┃
-┃    ║  ctx        22%                                                    ║n   ┃
-┃    ║  directory  /work/shop-web                                         ║8%  ┃
-┃ ▸  ║  process    48000                                                  ║2%  ┃
-┗━ + ║  session    web-checkout                                           ║ow ━┛
-╭─ ▸ ║                                                                    ║in ─╮
-│ Edi║  Edit: src/cart/CartPage.tsx                                       ║    │
-│    ║                                                                    ║    │
-│    ║  esc close                                                         ║    │
-│ rep║                                                                    ║    │
-│ ↵ V╚════════════════════════════════════════════════════════════════════╝    │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃    ║  model      Opus 5.5                                               ║n   ┃
+┃    ║  ctx        22%                                                    ║in  ┃
+┃    ║  directory  /work/shop-web                                         ║n   ┃
+┃    ║  process    48000                                                  ║8%  ┃
+┃ ▸  ║  session    web-checkout                                           ║2%  ┃
+┃    ║                                                                    ║    ┃
+┃    ║  Edit: src/cart/CartPage.tsx                                       ║    ┃
+┃    ║                                                                    ║    ┃
+┃    ║  esc close                                                         ║    ┃
+┃    ║                                                                    ║    ┃
+┃    ╚════════════════════════════════════════════════════════════════════╝    ┃
+┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
   TREE   web-checkout                                                esc close

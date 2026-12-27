@@ -76,6 +76,8 @@ pub(crate) enum Do {
     TellRole,
     /// `w`: a message, without opening the conversation.
     Write,
+    /// `x`: it does not wait for the person, whatever volee read in its words.
+    NotWaiting,
     /// `A`: start again those that were cut.
     Again,
     CloseMission,
@@ -126,6 +128,7 @@ impl Do {
                 | Self::Edit
                 | Self::Ignore
                 | Self::Write
+                | Self::NotWaiting
         )
     }
 
@@ -385,6 +388,16 @@ impl App {
                 no("Nothing to resume: no agent was cut.")
             }
             Do::Write => self.can_write(self.agent_here()?),
+            Do::NotWaiting => {
+                let agent = self.agent_here()?;
+                if self.guessed_wait(agent).is_none() {
+                    let name = Self::name(agent);
+                    return no(format!(
+                        "volee does not guess that {name} waits for you: nothing to set aside."
+                    ));
+                }
+                Ok(())
+            }
             Do::CloseMission => self
                 .closable()
                 .map(drop)
@@ -773,9 +786,17 @@ mod tests {
         ),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
+        ('x', &["x It does not wait"], Do::NotWaiting),
         (
             'o',
-            &["o Open its card", "o whole", "o answer here"],
+            &[
+                "o Open its card",
+                "o whole",
+                " o answer",
+                " o detail",
+                " o result",
+                " o read",
+            ],
             Do::Open,
         ),
         ('A', &["A to resume"], Do::Again),
@@ -861,7 +882,8 @@ mod tests {
                 }
             }
         });
-        assert!(shown > 100 && refused > 100, "{shown} {refused}");
+        // Fewer keys are on screen while nothing is asked: the panel is not there.
+        assert!(shown > 80 && refused > 100, "{shown} {refused}");
     }
 
     #[test]

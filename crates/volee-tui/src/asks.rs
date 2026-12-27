@@ -14,7 +14,7 @@ use ratatui::layout::Rect;
 use volee_core::chord::{Chord, ChordKey};
 use volee_proto::ui::DecisionKind;
 
-use crate::act::{Act, GUARD_MS, Kept, Mode};
+use crate::act::{Act, Call, GUARD_MS, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
 use crate::draw::{age, put, windows};
 use crate::live::is;
@@ -39,12 +39,14 @@ pub(crate) struct Ask {
     id: String,
     session: String,
     name: String,
-    /// `question` or `permission`.
+    /// `question`, `permission`, or that it waits for the person.
     what: &'static str,
     summary: String,
     since: Option<i64>,
     /// Whether it can be answered here.
     held: bool,
+    /// Since when it waits, when volee only guesses it: `x` sets that aside.
+    guessed: Option<i64>,
 }
 
 /// The window, while it is open.
@@ -125,9 +127,7 @@ impl App {
             until.is_some_and(|until| *until > self.now)
         };
         let held = self
-            .snapshot
-            .decisions
-            .iter()
+            .cards()
             .filter(|card| card.session_id != front && !lead_has(&card.id))
             .map(|card| Ask {
                 id: card.id.clone(),
@@ -146,19 +146,38 @@ impl App {
                 summary: card.summary.clone(),
                 since: Some(card.created_at),
                 held: true,
+                guessed: None,
             });
         // Those volee does not hold are asked in the agent's own terminal.
         let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
-            if !agent.alive
+            if !(agent.alive || agent.waits_for_person.is_some())
                 || agent.session_id == front
                 || self.decision(&agent.session_id).is_some()
                 || self.just_answered(&agent.session_id)
             {
                 return None;
             }
-            let what = match self.own_status(agent) {
-                Status::Question => "question",
-                Status::Permission => "permission",
+            let elsewhere = || {
+                let there = "asked in its own terminal: ↵ opens it";
+                let mut lapsed = self.snapshot.lapsed.iter();
+                let asked = lapsed.find(|l| l.card.session_id == agent.session_id);
+                asked.map_or_else(
+                    || there.to_owned(),
+                    |lapsed| format!("{} ({there})", lapsed.card.summary),
+                )
+            };
+            let (what, summary) = match self.own_status(agent) {
+                Status::Question => ("question", elsewhere()),
+                Status::Permission => ("permission", elsewhere()),
+                Status::InWords { declared } => {
+                    let what = if declared {
+                        "waits for you"
+                    } else {
+                        "seems to wait for you"
+                    };
+                    let why = agent.waits_for_person.as_ref();
+                    (what, why.map(|w| w.why.clone()).unwrap_or_default())
+                }
                 _ => return None,
             };
             Some(Ask {
@@ -166,9 +185,13 @@ impl App {
                 session: agent.session_id.clone(),
                 name: Self::name(agent),
                 what,
-                summary: "asked in its own terminal: ↵ opens it".to_owned(),
-                since: agent.since,
+                summary,
+                since: agent
+                    .waits_for_person
+                    .as_ref()
+                    .map_or(agent.since, |w| Some(w.since)),
                 held: false,
+                guessed: self.guessed_wait(agent),
             })
         });
         held.chain(elsewhere).collect()
@@ -190,8 +213,7 @@ impl App {
             };
             return;
         }
-        let cards = &self.snapshot.decisions;
-        let held: BTreeSet<String> = cards.iter().map(|c| c.session_id.clone()).collect();
+        let held: BTreeSet<String> = self.cards().map(|c| c.session_id.clone()).collect();
         let until = self.now + ANSWERED_MS;
         let left = self.watch.held.difference(&held);
         let left: Vec<_> = left.map(|session| (session.clone(), until)).collect();
@@ -386,6 +408,19 @@ impl App {
                     return self.view_agent(session);
                 }
             }
+            KeyCode::Char('x') => {
+                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
+                    return None;
+                }
+                let ask = waiting.get(at)?;
+                let Some(since) = ask.guessed else {
+                    let why = "Only what volee guesses is set aside: this one asks for you.";
+                    asks.said = Some(why.to_owned());
+                    return None;
+                };
+                let call = Call::NotWaiting(ask.session.clone(), since);
+                return Some(Effect::Call(call));
+            }
             _ => {}
         }
         None
@@ -431,7 +466,12 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
     let foot = if waiting.is_empty() {
         format!("esc back to {to}")
     } else {
-        format!("↑↓ choose   ↵ open   esc back to {to}")
+        let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
+        let aside = match on.or(waiting.first()) {
+            Some(ask) if ask.guessed.is_some() => "   x it does not wait for me",
+            _ => "",
+        };
+        format!("↑↓ choose   ↵ open{aside}   esc back to {to}")
     };
     let title = format!("FOR YOU · {}", waiting.len());
     let rows = rows.saturating_add(2 + said);

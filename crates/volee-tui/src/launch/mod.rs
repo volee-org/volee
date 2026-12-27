@@ -541,13 +541,13 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
         (_, true) => format!(
             "{theirs}You never answer in the person's place, and volee refuses it.\n\
              {}",
-            where_to_ask(Above::of(request), true)
+            where_to_ask(Above::of(request), volee, true)
         ),
         (_, false) => format!(
             "{theirs}A question a worker asks with the question tool is for the person: volee \
              refuses an answer from you. A permission is the person's too.\n\
              {}",
-            where_to_ask(Above::of(request), false)
+            where_to_ask(Above::of(request), volee, false)
         ),
     }
 }
@@ -555,12 +555,16 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
 /// Where a lead asks: as every agent does. `ask_human` is only there when the person
 /// added volee's MCP server.
 const LEAD_ASKS: &str = "Your own questions go to the person with the question tool \
-                         (AskUserQuestion), its choices written, never in your text.";
+                         (AskUserQuestion), its choices written, never in your text, and you \
+                         never ask them to type or to copy a sentence into a session: they answer \
+                         a question, they carry nothing. An agent under you asks its own the \
+                         same way: never forbid it the question tool, in a task or a message, \
+                         and never tell it to wait for the person's words.";
 
 /// Where an agent under a lead asks, and whose yes counts. The same rule in
 /// every brief and reminder: what only the person can decide goes through the
-/// question tool, what another agent owes is said by message.
-fn where_to_ask(above: Above, lead_answers: bool) -> String {
+/// question tool, what another agent owes is said by message (ADR 0065).
+fn where_to_ask(above: Above, volee: &str, lead_answers: bool) -> String {
     let technical = match above {
         Above::Named(name) => {
             format!("A technical question goes to \"{name}\", by message (SendMessage). ")
@@ -588,8 +592,12 @@ fn where_to_ask(above: Above, lead_answers: bool) -> String {
     };
     format!(
         "{technical}{when} with the question tool (AskUserQuestion), its choices written, never \
-         in your text: volee shows them the question, and nothing tells them of a sentence. What \
-         you wait for from another agent, tell it by message, then end your turn.\n\
+         in your text: volee shows them the question, and at best it guesses that a sentence \
+         waits for them. Never ask them to type or to copy a sentence, here or in another \
+         session: a question they answer is their word. What you wait for from another agent, \
+         tell it by message, then end your turn. With no question tool, run \
+         `{volee} waits \"<what you wait for>\"` before you end your turn: it calls the \
+         person.\n\
          {whose} A tool permission always waits for the person.\n"
     )
 }
@@ -616,7 +624,7 @@ const COORDINATOR_MOVES: &str = "Without the person's yes, you push nothing, pub
 
 /// What a worker is told: where its work goes, whom it reports to and where
 /// it asks (ADR 0030).
-fn worker_brief(request: &Request, lead_answers: bool) -> String {
+fn worker_brief(request: &Request, volee: &str, lead_answers: bool) -> String {
     // Alone, it is the agent of a mission of its name (ADR 0061).
     let mission = request.mission.as_ref().unwrap_or(&request.name);
     let above = Above::of(request);
@@ -652,7 +660,7 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
          everything is committed, as a plain command without a pipe, so that volee sees their \
          result. {reads}: you need not announce it, and you never wait for an answer in a loop.\n\
          {}",
-        where_to_ask(above, lead_answers)
+        where_to_ask(above, volee, lead_answers)
     )
 }
 
@@ -807,7 +815,7 @@ fn brief(request: &Request, setup: &Setup) -> String {
         .join("\n");
     let (told, model, effort) = choice_of(request, setup);
     match request.kind {
-        Kind::Worker => worker_brief(request, lead_answers),
+        Kind::Worker => worker_brief(request, &volee, lead_answers),
         Kind::Mission => format!(
             "You are the coordinator of the mission \"{name}\".\n\
              Objective: {objective}\n\

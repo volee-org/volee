@@ -104,7 +104,11 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
     let mut demo = demo();
     keys(&mut demo, "y");
     assert!(demo.decision("refunds-api").is_none());
+    // Nothing is asked any more: no panel, and its card says what it does.
+    assert!(!screen(&mut demo, 100, 30).contains("Bash: make migrate"));
+    keys(&mut demo, "o");
     assert!(screen(&mut demo, 100, 30).contains("Bash: make migrate"));
+    press(&mut demo, KeyCode::Esc);
     keys(&mut demo, "4");
     assert!(screen(&mut demo, 100, 30).contains("Allowed: Bash: make migrate"));
 }

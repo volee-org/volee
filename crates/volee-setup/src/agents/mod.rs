@@ -105,7 +105,7 @@ pub struct Wiring {
     /// another port are another volee's and are left alone.
     pub legacy_port: Option<u16>,
     /// Seconds Claude Code waits for a permission request, or a question, to
-    /// be decided.
+    /// be decided: the longer of the two, for one hook holds both.
     pub permission_timeout: u64,
 }
 

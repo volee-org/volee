@@ -709,6 +709,16 @@ impl Actions {
         )
     }
 
+    /// Why `session` is not started again, nor told anything: its work goes on
+    /// in another one (ADR 0063).
+    fn went_on(&self, session: &str) -> Option<String> {
+        let ways = crate::follow::Ways::read(&self.lock());
+        ways.left(session).then(|| {
+            let end: String = ways.end(session).chars().take(8).collect();
+            format!("its conversation goes on in another session ({end})")
+        })
+    }
+
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
     /// before, when nobody else hands it anything: `false` hands nothing
     /// over. A stopped session is started again only `again`. Blocking.
@@ -718,6 +728,9 @@ impl Actions {
         (text, again): (&str, bool),
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
+        if self.went_on(&subject.session_id).is_some() {
+            return None;
+        }
         let _held = self.handing.unless_claimed(&subject.session_id)?;
         claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
     }
@@ -803,6 +816,10 @@ impl Actions {
         let Some(_held) = self.handing.take(&subject.session_id) else {
             return Err("its settings are being changed".to_owned());
         };
+        let _held = self.handing.take(&subject.session_id);
+        if let Some(why) = self.went_on(&subject.session_id) {
+            return Err(why);
+        }
         let mut confirmed =
             self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
@@ -844,6 +861,12 @@ impl Actions {
             return Done {
                 ok: false,
                 message: "there is nothing to send".to_owned(),
+            };
+        }
+        if let Some(why) = self.went_on(&agent.session_id) {
+            return Done {
+                ok: false,
+                message: format!("Fix request NOT delivered: {why}"),
             };
         }
         let nonce = self.nonce();

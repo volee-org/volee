@@ -35,14 +35,18 @@ use volee_proto::act::{QUESTION_EXTENSION_SECS, QUESTION_STEP_SECS};
 /// How long each kind of request is held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HoldSettings {
-    /// A permission request: the hook's own timeout is the same value.
+    /// A permission request.
     pub permission_timeout: Duration,
+    /// A question: the hook's own timeout is the same value. One written with
+    /// a shorter one ends earlier, and the question is then kept as lapsed.
+    pub question_timeout: Duration,
 }
 
 impl Default for HoldSettings {
     fn default() -> Self {
         Self {
             permission_timeout: Duration::from_secs(volee_config::DEFAULT_PERMISSION_TIMEOUT),
+            question_timeout: Duration::from_secs(volee_config::DEFAULT_QUESTION_TIMEOUT),
         }
     }
 }
@@ -175,9 +179,8 @@ impl Decisions {
     /// to say", an empty `200`.
     pub(crate) async fn hold(self: &Arc<Self>, held: Held) -> Option<Value> {
         let limit = match (held.origin, held.kind) {
-            (Origin::PermissionRequest, _) | (_, DecisionKind::Permission) => {
-                self.settings.permission_timeout
-            }
+            (_, DecisionKind::Permission) => self.settings.permission_timeout,
+            (Origin::PermissionRequest, DecisionKind::Question) => self.settings.question_timeout,
             (Origin::PreToolUse, DecisionKind::Question) => held
                 .delay
                 .unwrap_or_else(|| volee_rules::Settings::default().held_question_timeout()),
@@ -499,15 +502,7 @@ fn outcome_of(
             }))
         }
         (DecisionKind::Question, Decision::Answer { answers }) => {
-            let asked = question_texts(&card.questions);
-            for text in &asked {
-                if answers.get(text).is_none_or(|a| a.trim().is_empty()) {
-                    return Err(DecideError::Invalid(format!("no answer to: {text}")));
-                }
-            }
-            if answers.keys().any(|key| !asked.contains(key)) {
-                return invalid("an answer names a question that was not asked");
-            }
+            whole(&card.questions, &answers).map_err(DecideError::Invalid)?;
             let answers: std::collections::BTreeMap<_, _> = answers
                 .into_iter()
                 .map(|(question, answer)| (question, signed(answer, lead)))
@@ -538,8 +533,25 @@ fn outcome_of(
     }
 }
 
+/// Whether `answers` answers each of `questions`, and nothing else.
+pub(crate) fn whole(
+    questions: &Value,
+    answers: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    let asked = question_texts(questions);
+    for text in &asked {
+        if answers.get(text).is_none_or(|a| a.trim().is_empty()) {
+            return Err(format!("no answer to: {text}"));
+        }
+    }
+    if answers.keys().any(|key| !asked.contains(key)) {
+        return Err("an answer names a question that was not asked".to_owned());
+    }
+    Ok(())
+}
+
 /// The text of each question, as the agent wrote it.
-fn question_texts(questions: &Value) -> Vec<String> {
+pub(crate) fn question_texts(questions: &Value) -> Vec<String> {
     questions
         .as_array()
         .into_iter()
@@ -699,6 +711,7 @@ mod tests {
     fn settings(permission_ms: u64) -> HoldSettings {
         HoldSettings {
             permission_timeout: Duration::from_millis(permission_ms),
+            question_timeout: Duration::from_millis(permission_ms),
         }
     }
 

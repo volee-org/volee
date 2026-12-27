@@ -897,6 +897,7 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
             tasks.spawn(crate::ui::subscribe(
                 shared.ui.get().cloned(),
                 request,
+                peer,
                 outgoing.clone(),
             ));
             continue;

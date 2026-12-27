@@ -17,12 +17,12 @@ expression: "screen(&mut app, size)"
 ┃      ├─ ✓ results-page ▷2                                                    ┃
 ┃      └─ ● typo-tolerance ▷3                                                  ┃
 ┃                                                                              ┃
-┗━ + cards · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · mission-search · idle ────────────────────────────────── 9 min ─╮
-│ Waits for its next instruction.                                              │
-│                                                                              │
-│                                                                              │
-│ repo shop · branch main · mission                                            │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + cards · o detail · ↵ open · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   mission-search             ↵ view   o open   ␣ menu   ? help   q quit

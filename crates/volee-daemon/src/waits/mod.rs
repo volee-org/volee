@@ -1,0 +1,514 @@
+//! Who waits for the person with no question volee holds (ADR 0065).
+//!
+//! Three facts, each from the hook events:
+//!
+//! - an agent **said so**: `volee waits "<why>"`, kept until the person speaks to
+//!   it;
+//! - its last words **say so** ([`words`]): a deduction, kept until somebody
+//!   speaks to it, or the person sets it aside;
+//! - a question of its question tool has **no answer and no hold** any more.
+//!
+//! [`mark`] puts them on the agents of a snapshot. Nothing is typed, and what
+//! answers them is a message of the person (ADR 0051).
+
+pub(crate) mod words;
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use volee_core::state::{AgentState, InputRequest};
+use volee_proto::act::{Acted, DecideParams, Decision};
+use volee_proto::letters::{LetterState, SendLetter};
+use volee_proto::ui::{DecisionCard, DecisionKind, Settled, UiAgent, WaitsForPerson};
+use volee_proto::waits::{DeclareWait, Lapsed, MAX_WHY, SetWaitAside};
+use volee_store::{NewJournalEntry, Store, StoreError};
+
+use crate::acts::{caller_of, now_ms};
+use crate::delegation::{self, Caller};
+use crate::digest::Digest;
+use crate::error::DaemonError;
+use crate::server::Shared;
+use crate::support::blocking;
+use words::Speaks;
+
+/// The prefix of the card of a question whose hold ended.
+pub(crate) const CARD_PREFIX: &str = "lapsed:";
+/// Where the store keeps [`Kept`].
+const KEY: &str = "waits";
+/// What was kept longer than this is forgotten.
+const KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+/// How long after a question was asked it may have neither a card nor an
+/// answer without being taken for lapsed.
+const SETTLES_MS: i64 = 5_000;
+
+/// Who started a turn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Opener {
+    /// The person, in its terminal or from volee.
+    #[default]
+    Person,
+    /// The task it was started with: the person's, or that of who launched it.
+    Task,
+    /// volee (a report, a reminder) or Claude Code (a task that ended).
+    Machine,
+    /// Another agent.
+    Agent,
+}
+
+impl Opener {
+    /// Who wrote `prompt`.
+    pub(crate) fn of(prompt: &str, first: bool) -> Self {
+        let text = prompt.trim_start();
+        let machine = ["<task-notification", "<system-reminder", "<local-"];
+        if prompt.contains(crate::actions::fix::FROM_THE_PERSON) {
+            Self::Person
+        } else if prompt.contains(crate::actions::fix::FROM_AN_AGENT) {
+            Self::Agent
+        } else if prompt.contains(crate::actions::fix::MARK)
+            || prompt.contains(crate::reports::LETTER)
+            || machine.iter().any(|start| text.starts_with(start))
+        {
+            Self::Machine
+        } else if text.starts_with("<cross-session-message") {
+            Self::Agent
+        } else if first {
+            Self::Task
+        } else {
+            Self::Person
+        }
+    }
+
+    pub(crate) fn is_the_person(self) -> bool {
+        matches!(self, Self::Person | Self::Task)
+    }
+}
+
+/// What the last words of an agent say of the person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Said {
+    /// When it first said it.
+    pub(crate) at: i64,
+    /// Its sentence.
+    pub(crate) why: String,
+    /// Who it was speaking to.
+    to: Opener,
+    /// It is only the question its message ends with.
+    #[serde(default)]
+    asks: bool,
+}
+
+impl Said {
+    /// What `words`, the last of a turn that `opener` started, say. With
+    /// something of its own that `runs`, it goes on by itself: only words that
+    /// say that it waits count.
+    pub(crate) fn read(words: &str, opener: Opener, runs: bool, at: i64) -> Option<Self> {
+        let to = match opener {
+            Opener::Agent => Speaks::ToAnAgent,
+            _ => Speaks::ToThePerson,
+        };
+        let found = words::waits_for_the_person(words, to, words::login())
+            .filter(|found| !(runs && found.asks))?;
+        Some(Self {
+            at,
+            why: found.sentence,
+            to: opener,
+            asks: found.asks,
+        })
+    }
+
+    /// The same, said first at `at`.
+    pub(crate) fn since(self, at: i64) -> Self {
+        Self { at, ..self }
+    }
+
+    /// Whether it is about the person for an agent that has another above it: a
+    /// question at the end of its report is for that one, unless the person
+    /// spoke to it.
+    fn counts(&self, has_parent: bool) -> bool {
+        !(self.asks && has_parent && self.to != Opener::Person)
+    }
+}
+
+/// A question of the question tool, as it was asked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Asked {
+    pub(crate) seq: i64,
+    pub(crate) at: i64,
+    pub(crate) input: Value,
+}
+
+/// What an agent declared.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Declared {
+    at: i64,
+    why: String,
+}
+
+/// What no hook event says, by session.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Kept {
+    declared: BTreeMap<String, Declared>,
+    /// The `since` of the wait the person set aside.
+    aside: BTreeMap<String, i64>,
+}
+
+impl Kept {
+    pub(crate) fn read(store: &Store) -> Self {
+        let text = store.meta(KEY).unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read who waits for the person");
+            None
+        });
+        text.and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// Gives what was kept to the sessions that have the work now (ADR 0063).
+    /// Whether something moved.
+    pub(crate) fn carry(store: &Store, ways: &crate::follow::Ways) -> Result<bool, StoreError> {
+        let mut kept = Self::read(store);
+        let gone = |session: &String| ways.left(session);
+        let declared: Vec<_> = kept.declared.extract_if(.., |id, _| gone(id)).collect();
+        let aside: Vec<_> = kept.aside.extract_if(.., |id, _| gone(id)).collect();
+        if declared.is_empty() && aside.is_empty() {
+            return Ok(false);
+        }
+        for (session, said) in declared {
+            let end = ways.end(&session).to_owned();
+            kept.declared.entry(end).or_insert(said);
+        }
+        for (session, since) in aside {
+            kept.aside
+                .entry(ways.end(&session).to_owned())
+                .or_insert(since);
+        }
+        kept.write(store, now_ms())?;
+        Ok(true)
+    }
+
+    fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
+        self.declared.retain(|_, said| now - said.at < KEPT_MS);
+        self.aside.retain(|_, since| now - *since < KEPT_MS);
+        store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())
+    }
+
+    /// What `session` waits for, whatever it does now.
+    fn wait(&self, session: &str, has_parent: bool, digest: &Digest) -> Option<WaitsForPerson> {
+        let heard = |at: i64| digest.person_at.is_some_and(|person| person > at);
+        let declared = self.declared.get(session).filter(|said| !heard(said.at));
+        let declared = declared.map(|said| WaitsForPerson {
+            since: said.at,
+            why: said.why.clone(),
+            declared: true,
+        });
+        let deduced = || {
+            let said = digest.waits.as_ref()?;
+            said.counts(has_parent).then(|| WaitsForPerson {
+                since: said.at,
+                why: said.why.clone(),
+                declared: false,
+            })
+        };
+        declared
+            .or_else(deduced)
+            .filter(|wait| self.aside.get(session) != Some(&wait.since))
+    }
+}
+
+/// Whether it is at rest, or its session ended while it was.
+fn rests(agent: &UiAgent) -> bool {
+    !agent.alive
+        || matches!(
+            agent.state,
+            None | Some(AgentState::Idle | AgentState::Done)
+        )
+}
+
+/// Whether a message of the person is on its way to it.
+fn answered(agent: &UiAgent) -> bool {
+    agent.letter.as_ref().is_some_and(|letter| {
+        letter.from.is_none() && matches!(letter.state, LetterState::Waiting | LetterState::Sent)
+    })
+}
+
+/// Whether somebody ended it on purpose, or its work is over: nobody waits.
+fn is_over(agent: &UiAgent, closed: bool) -> bool {
+    agent.ended.is_some() || agent.left_by.is_some() || closed
+}
+
+/// What [`mark`] reads.
+pub(crate) struct Scene<'a> {
+    pub(crate) decisions: &'a [DecisionCard],
+    pub(crate) settled: &'a [Settled],
+    pub(crate) kept: &'a Kept,
+    /// Whether a mission is closed.
+    pub(crate) closed: &'a dyn Fn(&str) -> bool,
+    pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
+    pub(crate) now: i64,
+}
+
+/// Puts on each agent what it waits for, and gives the questions whose hold
+/// ended, the oldest first.
+pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
+    let mut lapsed = Vec::new();
+    for agent in agents {
+        agent.waits_for_person = None;
+        let session = agent.session_id.as_str();
+        let held = scene.decisions.iter().any(|d| d.session_id == session);
+        let closed = agent.mission.as_deref().is_some_and(scene.closed);
+        if held || agent.preparation.is_some() || is_over(agent, closed) {
+            continue;
+        }
+        let digest = (scene.digest)(session);
+        let question = lapsed_of(agent, scene.settled, &digest, scene.now);
+        if let Some(question) = question {
+            // Answered, or set aside, already.
+            if scene.kept.aside.get(session) != Some(&question.card.created_at) {
+                lapsed.push(question);
+            }
+        } else if rests(agent) && !answered(agent) {
+            agent.waits_for_person = scene.kept.wait(session, agent.parent.is_some(), &digest);
+        }
+    }
+    lapsed.sort_by_key(|question| question.card.created_at);
+    lapsed
+}
+
+/// The question of `agent` that nothing holds and nothing answered.
+fn lapsed_of(agent: &UiAgent, settled: &[Settled], digest: &Digest, now: i64) -> Option<Lapsed> {
+    let asked = digest.asked.as_ref()?;
+    let session = &agent.session_id;
+    // Answered in volee, or handed to its terminal: the event that says so is
+    // on its way.
+    let last = settled
+        .iter()
+        .rev()
+        .find(|s| s.session_id == *session && s.kind == DecisionKind::Question);
+    if last.is_some_and(|s| s.how.starts_with("answered by the ")) || now - asked.at < SETTLES_MS {
+        return None;
+    }
+    let only_there = match &agent.state {
+        _ if !agent.alive => None,
+        Some(AgentState::NeedsInput {
+            request: InputRequest::Question | InputRequest::Dialog | InputRequest::Other { .. },
+        }) => Some(
+            "volee no longer holds it, and its dialog is open in its terminal: only an answer \
+             there closes it"
+                .to_owned(),
+        ),
+        // It went on, or the person closed the dialog.
+        _ => return None,
+    };
+    let tool = "AskUserQuestion";
+    Some(Lapsed {
+        card: DecisionCard {
+            id: format!("{CARD_PREFIX}{session}:{}", asked.seq),
+            kind: DecisionKind::Question,
+            session_id: session.clone(),
+            tool_name: tool.to_owned(),
+            summary: crate::decisions::summarize(tool, &asked.input),
+            tool_input: asked.input.clone(),
+            suggestions: Vec::new(),
+            questions: asked.input.get("questions").cloned().unwrap_or(Value::Null),
+            created_at: asked.at,
+            expires_at: 0,
+            asked_by: None,
+        },
+        at: agent.since.unwrap_or(asked.at).max(asked.at),
+        only_there,
+    })
+}
+
+fn no(why: impl Into<String>) -> Acted {
+    Acted {
+        ok: false,
+        message: why.into(),
+    }
+}
+
+/// Changes what is kept, and shows it.
+async fn change(
+    shared: &Arc<Shared>,
+    work: impl FnOnce(&mut Kept) + Send + 'static,
+) -> Result<(), DaemonError> {
+    let store = crate::ui::launch_store(shared)?;
+    let now = now_ms();
+    blocking(move || {
+        store.with(|store| {
+            let mut kept = Kept::read(store);
+            work(&mut kept);
+            kept.write(store, now)
+        })
+    })
+    .await?
+    .map_err(DaemonError::Unavailable)?;
+    crate::ui::launches_changed(shared);
+    Ok(())
+}
+
+/// `waits.declare`: an agent says that only the person's word unblocks it.
+pub(crate) async fn declare(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: DeclareWait,
+) -> Result<Acted, DaemonError> {
+    let (caller, snapshot) = caller_of(shared, peer, params.by).await;
+    let session = match caller {
+        Caller::Agent(session) => session,
+        Caller::Person => {
+            return Ok(no(
+                "refused: an agent says it of itself, from its own session",
+            ));
+        }
+        Caller::Unknown(doubt) => {
+            return Ok(no(format!("refused: volee cannot tell who asks: {doubt}")));
+        }
+    };
+    let why = params.why.split_whitespace().collect::<Vec<_>>().join(" ");
+    let why: String = why.chars().take(MAX_WHY).collect();
+    if why.is_empty() {
+        return Ok(no("refused: say what you wait for, in one line"));
+    }
+    let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    note(shared, agent, &format!("waits for the person: {why}"));
+    let said = Declared { at: now_ms(), why };
+    change(shared, move |kept| {
+        kept.aside.remove(&session);
+        kept.declared.insert(session, said);
+    })
+    .await?;
+    Ok(Acted {
+        ok: true,
+        message: "The person sees that you wait for them, and hears it when your turn ends. End \
+                  it now: their answer starts the next one."
+            .to_owned(),
+    })
+}
+
+/// The person's words that answer the questions of `card`.
+fn reply(card: &DecisionCard, decision: Decision) -> Result<String, String> {
+    match decision {
+        Decision::Answer { answers } => {
+            crate::decisions::whole(&card.questions, &answers)?;
+            let lines = crate::decisions::question_texts(&card.questions)
+                .into_iter()
+                .map(|question| {
+                    let answer = answers.get(&question).map_or("", |a| a.trim());
+                    format!("You asked: {question}\nMy answer: {answer}")
+                });
+            Ok(lines.collect::<Vec<_>>().join("\n\n"))
+        }
+        Decision::Deny { message } => {
+            let why = message.filter(|m| !m.trim().is_empty());
+            let why = why.unwrap_or_else(|| "Go on without an answer.".to_owned());
+            Ok(format!(
+                "You asked: {}\nI do not answer it. {why}",
+                card.summary
+            ))
+        }
+        Decision::Allow { .. } => Err("a question is answered, not allowed".to_owned()),
+        Decision::Terminal => Err("its session no longer asks in its terminal".to_owned()),
+    }
+}
+
+/// `decisions.decide` on a question whose hold ended: the answer goes as a
+/// message of the person (ADR 0051), which starts the session again if need be.
+/// The caller was judged.
+pub(crate) async fn answer(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: DecideParams,
+) -> Result<Acted, DaemonError> {
+    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
+    let lapsed = snapshot
+        .as_ref()
+        .and_then(|now| now.lapsed.iter().find(|l| l.card.id == params.id));
+    let Some(lapsed) = lapsed else {
+        return Ok(no(
+            "this question is gone: it was answered, or its agent went on",
+        ));
+    };
+    if let Some(why) = &lapsed.only_there {
+        return Ok(no(why.clone()));
+    }
+    let text = match reply(&lapsed.card, params.decision) {
+        Ok(text) => text,
+        Err(why) => return Ok(no(why)),
+    };
+    let (session, asked) = (lapsed.card.session_id.clone(), lapsed.card.created_at);
+    let letter = SendLetter {
+        to: session.clone(),
+        text,
+        // Answered twice, it is still one message.
+        key: params.id,
+        by: None,
+    };
+    let sent = crate::letters::send(shared, peer, letter).await?;
+    if let Some(why) = sent.refused {
+        return Ok(no(why));
+    }
+    change(shared, move |kept| {
+        kept.aside.insert(session, asked);
+    })
+    .await?;
+    Ok(Acted {
+        ok: true,
+        message: String::new(),
+    })
+}
+
+/// `waits.set_aside`: the person says that this agent does not wait for them.
+pub(crate) async fn set_aside(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: SetWaitAside,
+) -> Result<Acted, DaemonError> {
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
+    if let Err(why) = delegation::person_only(&caller, "says whom they do not keep waiting") {
+        return Ok(no(why));
+    }
+    let agent = snapshot
+        .agents
+        .iter()
+        .find(|a| a.session_id == params.session_id);
+    let waits = agent.and_then(|a| a.waits_for_person.as_ref());
+    let lapsed = snapshot
+        .lapsed
+        .iter()
+        .any(|l| l.card.session_id == params.session_id && l.card.created_at == params.since);
+    if !lapsed && waits.is_none_or(|wait| wait.since != params.since) {
+        return Ok(no("it no longer waits for that"));
+    }
+    note(shared, agent, "set aside: it does not wait for the person");
+    change(shared, move |kept| {
+        kept.aside.insert(params.session_id, params.since);
+    })
+    .await?;
+    Ok(Acted {
+        ok: true,
+        message: String::new(),
+    })
+}
+
+/// A line of the Journal about an agent.
+fn note(shared: &Shared, agent: Option<&UiAgent>, message: &str) {
+    let actions = shared.services.get().and_then(|s| s.actions.as_ref());
+    if let (Some(actions), Some(agent)) = (actions, agent) {
+        actions.note(&NewJournalEntry {
+            at: now_ms(),
+            repo: agent.repo.as_deref().unwrap_or_default(),
+            branch: &volee_proto::mission::display_name(agent),
+            tip: "",
+            kind: "waits",
+            ok: true,
+            automatic: false,
+            message,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests;

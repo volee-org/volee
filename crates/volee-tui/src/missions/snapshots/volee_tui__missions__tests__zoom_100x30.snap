@@ -20,15 +20,15 @@ expression: shown
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃  ↵ view the agent   n new action   w write to it   esc back           ┃
-╰─ ? keys ───────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · checkout-slow · working ──────────────────────────────────────────────────── 4 min ─╮
-│ Edit: src/cart/query.rs                                                                          │
-│ Mission: Why is the checkout slow?                                                               │
-│ 1 done · 1 doing · 2 next                                                                        │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop-api · branch mission/checkout-slow · one worker                                        │
-│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                              │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰─ ? keys ───────────────╯ ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   checkout-slow                       ↵ view   o open   / filter   ␣ menu   ? help   q quit

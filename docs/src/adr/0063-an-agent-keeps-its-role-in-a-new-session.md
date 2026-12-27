@@ -1,0 +1,104 @@
+# 0063. An agent keeps its role when its conversation has a new session
+
+- Status: Accepted. Lifts a known limit of
+  [0019](0019-closing-a-mission.md) and [0030](0030-reports-to-the-parent.md).
+- Date: 2026-12-27
+
+## Context
+
+volee knows an agent by the id of its session. Claude Code gives the same agent
+another one when the person types `/clear`, or moves the conversation to the background
+with the left arrow. The role, the mission, the workers, the reports and the messages
+stayed with the first id. At the next report volee started the *old* conversation
+again: two coordinators of the same work, and the one the person looked at received
+nothing.
+
+### What was measured
+
+On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own.
+
+- **`/clear`** sends `SessionEnd` for the old id with the reason `clear`, then
+  `SessionStart` for a new id with the source `clear`, within the same second and from
+  the same process. `claude agents` replaces one id by the other, with the same process
+  and the same start.
+- **Several in a row** do the same each time.
+- **During a turn** it waits: the turn ends (`Stop`), then come the two hooks.
+- **`/resume <id>`** in a session sends the same pair with `resume`, from the same
+  process, and the session that starts has its old id.
+- **The left arrow** on an empty prompt sends no `SessionEnd`. A new id starts with the
+  source `fork`, in **another** process, which inherits the variables of the terminal.
+  The first process goes on, on the list of the agents, and its session is listed no
+  more. The new process is `claude --session-id <new> --fork-session --resume <path>`.
+- **At that same moment a spare session starts**, for later. It has the same inherited
+  variables and is never listed.
+- **The transcript** of the new session has, in its first lines, `derived-from` with the
+  old id, `via` `clear` or `fork`. After `/clear` it is there within seconds; after the
+  left arrow, only once something was said there.
+- **`/clear` inside a background session** changes its id, not the short id that
+  `claude attach` and `claude stop` take: that one is no longer the start of the other.
+
+### What was deduced, or not seen
+
+- That the path of the forked process ends with `<old id>.jsonl`: the line was read cut.
+  When it does not, the link waits for the transcript.
+- What `/branch` does was not measured. It is taken for a copy, as below.
+
+## Decision
+
+1. **One function makes the step**, `follow::go_on`, given the two session ids. It writes
+   the step down first (`went_on`, migration 15), then moves to the new session: the
+   launch record, those of the workers under it and who asked for each action, the role
+   linked by the person, the reports and what is known of their delivery, the messages
+   not handed over yet, the colours, the description, and what waits for the person. A
+   second call changes nothing, and a daemon that dies halfway finishes at its next look.
+2. **The old session is never started again by volee**: a report, a message, a fix
+   request, an action and `volee resume` all go to the new one or are refused. It is not
+   listed either, once it ended.
+3. **Only what is proven makes a step.**
+   - `/clear`: the two hooks, of the same process, less than a minute apart, in any
+     order. When the daemon was down, the transcript of the listed session, as many steps
+     back as there are.
+   - The left arrow: the `fork` in the transcript or in the command of the process,
+     **and** the first session is listed no more, never said that it ended, and its
+     process still runs. That is what tells it from a copy the person makes on purpose,
+     which is another agent.
+   - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
+     back with it. The same when that one is opened elsewhere, once the last one is gone.
+     While both run, the last one keeps the role. Any other conversation opened that way
+     takes nothing.
+4. **In doubt, nobody is started.** When the program of a session still runs and the
+   session is not listed, or a copy of it runs and nobody can tell which was meant, volee
+   treats it as one the person ended: the reports wait, visible, and only the person
+   starts it again. The variables of the terminal and the name of a session prove nothing.
+5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
+   brings the notice of its role, its mission and its lead. After the left arrow it still
+   knows.
+6. **An agent that was linked counts as what it was linked to**, for `volee deliver`,
+   `volee release` and `volee done` too, whatever it was launched for. Its place is the
+   worktree it works in, when that is one of a repository where the mission has a branch.
+   Only a recorded link counts, never what the caller says.
+
+## Consequences
+
+- A report on its way when the person clears is said by the old session or by the new one,
+  never by both. One the old conversation had read is not said again.
+- What the old conversation had been told and not written down is lost, as `/clear` means.
+- After the left arrow, and until something is said there, the link rests on the command
+  line of a process. If Claude Code changes it, the reports wait until the first message.
+- A daemon that was down during the left arrow, and starts once the first terminal is
+  closed, cannot tell it from a copy: the reports wait for the person.
+- An agent of another AI is followed only when its hooks say the same pair with its
+  process. volee does not read their transcripts: otherwise it keeps the old session, as
+  before.
+- volee's own change of the settings of an agent, which makes a copy, uses the same
+  function.
+- Steps are kept for good: one row each time.
+
+## Alternatives considered
+
+- **Follow the variable `VOLEE_LAUNCH`, or the name:** the spare session and every copy
+  have both.
+- **Follow the process alone:** `/resume` opens any conversation in it.
+- **Ask the person at each step:** they just did it, in front of them.
+- **An id of volee's own for each agent:** clean, but every record, message and client
+  names sessions today.

@@ -145,6 +145,10 @@ pub struct AgentCard {
     /// Whether it runs in Claude Code's background supervisor rather than a
     /// terminal.
     pub background: bool,
+    /// What `claude attach` and `claude stop` call it, for a session of the
+    /// background: after a `/clear` there, no longer the start of its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
     /// Whether its process is alive.
     pub alive: bool,
     /// Its process id, when the listing gives one.

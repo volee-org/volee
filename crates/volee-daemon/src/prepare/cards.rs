@@ -196,7 +196,14 @@ mod tests {
         // nothing rings.
         let stopped = asked(Phase::Cancelled);
         assert!(is_quiet(&stopped[0]) && !is_quiet(&failed[0]));
-        assert!(!crate::notify::is_news(None, &stopped[0], 0));
-        assert!(crate::notify::is_news(None, &failed[0], 0));
+        let calls = |cards: &[DecisionCard]| {
+            let decisions = cards.to_vec();
+            let snapshot = volee_proto::ui::Snapshot {
+                decisions,
+                ..volee_proto::ui::Snapshot::default()
+            };
+            crate::calls::of(&snapshot).len()
+        };
+        assert_eq!((calls(&stopped), calls(&failed)), (0, 1));
     }
 }

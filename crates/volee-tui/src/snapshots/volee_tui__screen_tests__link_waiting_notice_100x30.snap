@@ -21,14 +21,14 @@ expression: "screen(&mut app, 100, 30)"
 │   ║  It stays where it is and is not typed in.                                               ║   ┃
 │   ║                                                                                          ║   ┃
 │   ║  ROLE NOTICE   role not told yet: it goes with the session's next turn                   ║   ┃
-╰─ ?║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║w ━┛
-╭─ ▸║    for the work in progress.                                                             ║n ─╮
-│ Wa║  An AI without hooks: copy these words to it yourself.                                   ║   │
-│   ║                                                                                          ║   │
-│   ║                                                                                          ║   │
-│   ║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   │
-│   ║                                                                                          ║   │
-│ re╚══════════════════════════════════════════════════════════════════════════════════════════╝u… │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   ║    From volee (said once): volee now follows this session as a lead. Nothing changes     ║   ┃
+│   ║    for the work in progress.                                                             ║   ┃
+│   ║  An AI without hooks: copy these words to it yourself.                                   ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  1-9 or ↑↓ choose   ↵ link   t tell it now   esc cancel                                  ║   ┃
+│   ║                                                                                          ║   ┃
+│   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
   LINK   try-ratatui                                                                     esc close

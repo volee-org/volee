@@ -159,6 +159,7 @@ pub(crate) async fn release(
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
+    let launches = crate::trees::with_links(launches, &snapshot);
     let refused = |message: String| {
         Ok(Release {
             message,
@@ -235,6 +236,12 @@ pub(crate) async fn release(
             }
             _ => {}
         }
+    }
+    let mut record = record;
+    // Launched for a mission of its own and linked to this one since: that
+    // worktree is of the first mission, and stays.
+    if let Some(seat) = &mut record.seat {
+        seat.own &= !crate::trees::is_of_a_mission(&launches, &seat.folder);
     }
     Ok(Release {
         ok: true,

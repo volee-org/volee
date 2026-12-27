@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::methods::{Empty, Method};
+use crate::plumage::Plumage;
 use crate::ui::Place;
 use crate::work::{Action, Version};
 
@@ -111,6 +112,14 @@ pub struct LaunchRecord {
     /// in milliseconds since the Unix epoch. Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_at: Option<i64>,
+    /// The colours of its agent, or those kept for the mission when nobody
+    /// coordinates it (ADR 0062). Only the daemon writes it, once.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::plumage::known"
+    )]
+    pub plumage: Option<Plumage>,
 }
 
 /// The branch of a mission in one repository, and its worktree.

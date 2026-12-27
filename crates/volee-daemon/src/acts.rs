@@ -77,6 +77,9 @@ pub(crate) async fn decide(
     if let Some(id) = params.id.strip_prefix(CARD_PREFIX) {
         return answer_question(shared, id, params.decision).await;
     }
+    if params.id.starts_with(crate::waits::CARD_PREFIX) {
+        return crate::waits::answer(shared, peer, params).await;
+    }
     let services = services(shared)?;
     let card = services
         .decisions
