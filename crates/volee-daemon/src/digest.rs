@@ -162,6 +162,8 @@ pub(crate) struct Digest {
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
     pub(crate) doing: Option<String>,
+    /// What the agent says that call is for, when it is a command.
+    pub(crate) doing_for: Option<String>,
     /// The turn that ended in an error, while nothing happened since.
     pub(crate) failed: Option<Failure>,
     pub(crate) sent: Vec<Sent>,
@@ -548,6 +550,11 @@ impl Digest {
         let input = payload.get("tool_input");
         if main {
             self.doing = Some(doing(tool, input));
+            self.doing_for = input
+                .filter(|_| tool == "Bash")
+                .and_then(|input| text(input, "description"))
+                .map(line)
+                .filter(|what| !what.is_empty());
         }
         match (tool, input) {
             ("Edit" | "MultiEdit" | "Write" | "NotebookEdit", _) => self.edits = true,
@@ -811,15 +818,10 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
         .filter(|text| !text.trim().is_empty())
 }
 
-/// What a tool call of the main thread does, on one line. A command that says
-/// what it is for is told by that, in the words of the agent.
+/// What a tool call of the main thread does, on one line: the command itself, for
+/// whoever judges it.
 fn doing(tool: &str, input: Option<&Value>) -> String {
     let told = |key: &str| input.and_then(|input| text(input, key)).map(line);
-    if tool == "Bash"
-        && let Some(what) = told("description").filter(|what| !what.is_empty())
-    {
-        return what;
-    }
     ["command", "file_path", "description", "pattern", "url"]
         .iter()
         .find_map(|key| told(key))

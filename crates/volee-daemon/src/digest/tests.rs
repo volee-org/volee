@@ -432,13 +432,15 @@ fn the_tool_in_progress_is_the_main_threads_newest() {
         ),
     ]);
     assert_eq!(digest.doing.as_deref(), Some("Bash: cargo test"));
-    // A command that says what it is for is told by that.
+    assert_eq!(digest.doing_for, None);
+    // What a command is for is beside it, never in its place.
     let digest = of(&[event(
         1,
         "PreToolUse",
         &json!({"tool_name":"Bash","tool_input":{"command":"cd $J; make","description":"Build the guide"}}),
     )]);
-    assert_eq!(digest.doing.as_deref(), Some("Build the guide"));
+    assert_eq!(digest.doing.as_deref(), Some("Bash: cd $J; make"));
+    assert_eq!(digest.doing_for.as_deref(), Some("Build the guide"));
 }
 
 #[test]

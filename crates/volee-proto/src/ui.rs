@@ -338,8 +338,11 @@ pub struct UiAgent {
     /// and nothing it did came after.
     #[serde(default)]
     pub stopped_last: bool,
-    /// The last tool call it started, in one line.
+    /// The last tool call it started, in one line: a command as it is.
     pub doing: Option<String>,
+    /// What it says the command in `doing` is for, in its own words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doing_for: Option<String>,
     /// The last messages it sent to other agents, oldest first.
     #[serde(default)]
     pub sent: Vec<Sent>,
