@@ -673,6 +673,14 @@ pub(crate) async fn may_put_record(
         .map_err(DaemonError::InvalidParams)
 }
 
+/// The start of the id of the session `record` names, when it gives no whole one.
+/// Any other text proves nothing ([`LaunchRecord::is_of`]), and an empty one is the
+/// start of every session.
+fn start_of(record: &LaunchRecord) -> Option<String> {
+    let short = record.short_id.clone();
+    short.filter(|short| record.session_id.is_none() && volee_proto::records::is_short(short))
+}
+
 /// What volee heard of the sessions `record` names. What cannot be read is not
 /// taken for nothing.
 async fn past_of(
@@ -685,7 +693,7 @@ async fn past_of(
         .map(|ui| Arc::clone(&ui.sources))
         .ok_or_else(|| DaemonError::Unavailable(NO_RECORDS.to_owned()))?;
     let named = record.session_id.clone();
-    let short = record.short_id.clone().filter(|_| named.is_none());
+    let short = start_of(record);
     let before = known.and_then(|known| known.session_id.clone());
     let (id, cwd) = (record.id.clone(), record.cwd.clone());
     tokio::task::spawn_blocking(move || {
@@ -1715,11 +1723,9 @@ fn prepared(
     views: &[Preparation],
     launches: &[LaunchRecord],
     agents: &mut Vec<UiAgent>,
+    said: &dyn Fn(&str) -> bool,
 ) -> Vec<DecisionCard> {
-    let (cards, started) = {
-        let now = crate::acts::now_ms();
-        crate::prepare::cards::agents(views, launches, agents, now)
-    };
+    let (cards, started) = crate::prepare::cards::agents(views, launches, agents, said);
     let over = |launch: &String| {
         started.contains(launch) || !launches.iter().any(|record| record.id == *launch)
     };
@@ -1943,17 +1949,20 @@ impl Sources {
         let known = roles::over(&linked, &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
+        let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
         let mut decisions = decisions;
         if let Some(all) = preparations {
-            decisions.extend(prepared(all, &views, &launches, &mut agents));
+            decisions.extend(prepared(all, &views, &launches, &mut agents, &said));
         }
         for session in records::link(&launches, &mut agents) {
             if let Some(agent) = agents.iter_mut().find(|a| a.session_id == session) {
                 agent.role_source = Some(RoleSource::Launched);
             }
         }
-        let said = |session: &str| linked.roles.iter().any(|r| r.session_id == session);
         records::doubt(&launches, &mut agents, &said, crate::acts::now_ms());
+        records::may_go_on(&mut agents, &said, &|session| {
+            self.followed().doubt(session)?.session
+        });
         for agent in &mut agents {
             let (folder, sure) = self.place_of(&launches, agent);
             agent.worked_in = (folder != agent.cwd).then_some(folder);
@@ -2589,10 +2598,26 @@ mod tests {
         let body = serde_json::json!({ "view": one }).to_string();
         store.put_preparation("l1", &body, 1).unwrap();
         let all = Preparations::open(&dir.path().join("db"), 1).unwrap();
-        prepared(&all, &[], &[], &mut Vec::new());
+        prepared(&all, &[], &[], &mut Vec::new(), &|_| false);
         assert_eq!(all.views().len(), 1);
         // Seen before, and its launch is over.
-        prepared(&all, &all.views(), &[], &mut Vec::new());
+        prepared(&all, &all.views(), &[], &mut Vec::new(), &|_| false);
         assert_eq!(all.views().len(), 0);
+    }
+
+    #[test]
+    fn only_a_short_id_names_a_session_by_its_start() {
+        let of = |short: &str, session: Option<&str>| {
+            start_of(&LaunchRecord {
+                short_id: Some(short.to_owned()),
+                session_id: session.map(str::to_owned),
+                ..LaunchRecord::default()
+            })
+        };
+        assert_eq!(of("28ea197e", None).as_deref(), Some("28ea197e"));
+        for other in ["", "2", "28ea197e-1111", "zzzzzzzz"] {
+            assert_eq!(of(other, None), None, "{other}");
+        }
+        assert_eq!(of("28ea197e", Some("whole")), None);
     }
 }

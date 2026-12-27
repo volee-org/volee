@@ -620,6 +620,9 @@ pub struct MayBe {
     /// The mission it leads or works for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,
+    /// The session that agent had, when it may go on in this one (ADR 0063).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub went_from: Option<String>,
 }
 
 impl MayBe {
@@ -639,6 +642,14 @@ impl MayBe {
     /// Why volee does nothing to it as that agent, after "it" and before a full
     /// stop, and what the person can do.
     pub fn why(&self) -> String {
+        if let Some(from) = &self.went_from {
+            let short: String = from.chars().take(8).collect();
+            return format!(
+                "{} volee launched may go on in it after its session {short}, and nothing proves \
+                 it. The person says what it is with L in volee",
+                self.what()
+            );
+        }
         format!(
             "it has the name and the folder of {} volee launched, and nothing proves that it is \
              that one. The person says what it is with L in volee",

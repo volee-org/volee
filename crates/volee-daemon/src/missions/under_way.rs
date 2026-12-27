@@ -76,10 +76,15 @@ impl Launches<'_> {
         });
         if let Some(agent) = may_be.next() {
             let session: String = agent.session_id.chars().take(8).collect();
+            let its = agent.may_be.as_ref();
+            let how = if its.is_some_and(|its| its.went_from.is_some()) {
+                "may be where it went on"
+            } else {
+                "has its name and its folder"
+            };
             return Ok(Some(format!(
-                "may run: the session {session} has its name and its folder, and nothing proves \
-                 that it is that one. The person says what it is with L in volee, or to nothing, \
-                 then this can be done again"
+                "may run: the session {session} {how}, and nothing proves that it is that \
+                 one. The person says what it is with L in volee, or to nothing, then this can be done again"
             )));
         }
         Ok(runs(launch)?.map(|pid| {

@@ -8,7 +8,7 @@ use volee_proto::prepare::{CARD_PREFIX, Phase, Preparation};
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
-use crate::missions::STARTS_MS;
+use super::STARTING;
 
 /// The session a card stands for: the one volee chose, else a name of its own
 /// until Claude Code gives one.
@@ -20,12 +20,14 @@ fn session(record: &LaunchRecord) -> String {
 }
 
 /// The cards of the launches whose agent does not run yet. `agents` are those
-/// listed. The second value names the launches whose agent runs.
+/// listed. The second value names the launches whose agent runs: a session that
+/// only has its name and its folder is not it, and the card says that it is there,
+/// but for those the person or a lead `said` something of.
 pub(crate) fn agents(
     preparations: &[Preparation],
     launches: &[LaunchRecord],
     agents: &[UiAgent],
-    now: i64,
+    said: &dyn Fn(&str) -> bool,
 ) -> (Vec<UiAgent>, Vec<String>) {
     let mut cards = Vec::new();
     let mut started = Vec::new();
@@ -34,21 +36,31 @@ pub(crate) fn agents(
             continue;
         };
         let session = session(record);
-        let runs = |agent: &UiAgent| {
-            agent.session_id == session || record.is_of(&agent.session_id) || {
-                // The client that started it could not say which session came: its
-                // card goes. That gives a role to nobody.
-                record.is_unproven()
-                    && view.phase == Phase::Ready
-                    && now - view.since >= STARTS_MS
-                    && agent.alive
-                    && agent.name.as_deref() == Some(record.name.as_str())
-                    && agent.cwd.starts_with(&view.folder)
-            }
-        };
+        let runs = |agent: &UiAgent| agent.session_id == session || record.is_of(&agent.session_id);
         if agents.iter().any(runs) {
             started.push(record.id.clone());
             continue;
+        }
+        let mut view = view.clone();
+        // The client that started it could not say which session came, or none did.
+        let namesake = |agent: &&UiAgent| {
+            agent.alive
+                && agent.name.as_deref() == Some(record.name.as_str())
+                && agent.cwd.starts_with(&view.folder)
+                && !said(&agent.session_id)
+        };
+        if record.is_unproven()
+            && was_started(&view)
+            && let Some(agent) = agents.iter().find(namesake)
+        {
+            let short: String = agent.session_id.chars().take(8).collect();
+            let why = view.why.get_or_insert_default();
+            if !why.is_empty() {
+                why.push_str(". ");
+            }
+            why.push_str("A session of that name is there (");
+            why.push_str(&short);
+            why.push_str("), and nothing proves that it is this agent: L on it says what it is");
         }
         cards.push(UiAgent {
             session_id: session,
@@ -72,12 +84,17 @@ pub(crate) fn agents(
                 record.cwd.clone()
             },
             launch: Some(record.id.clone()),
-            preparation: Some(view.clone()),
+            preparation: Some(view),
             kept: true,
             ..UiAgent::default()
         });
     }
     (cards, started)
+}
+
+/// Whether its agent was to be started, and nothing showed it.
+pub(crate) fn was_started(view: &Preparation) -> bool {
+    view.phase == Phase::Failed && view.step == STARTING
 }
 
 /// What is asked, in one line.
@@ -155,7 +172,8 @@ mod tests {
 
     #[test]
     fn a_launch_shows_before_its_agent_and_not_after() {
-        let (cards, started) = agents(&[view(Phase::Running)], &[record("l1")], &[], 0);
+        let nobody = |_: &str| false;
+        let (cards, started) = agents(&[view(Phase::Running)], &[record("l1")], &[], &nobody);
         assert_eq!(cards[0].name.as_deref(), Some("fix"));
         assert_eq!(cards[0].state, Some(AgentState::Launching));
         assert_eq!(started, [""; 0]);
@@ -167,32 +185,59 @@ mod tests {
             ..UiAgent::default()
         };
         let mut launch = record("l1");
-        let of = |phase, launch: &LaunchRecord, agent: &UiAgent, now| {
+        let of = |phase, launch: &LaunchRecord, agent: &UiAgent| {
             let (launch, agent) = (std::slice::from_ref(launch), std::slice::from_ref(agent));
-            let (cards, started) = agents(&[view(phase)], launch, agent, now);
+            let (cards, started) = agents(&[view(phase)], launch, agent, &nobody);
             (cards.len(), started.len())
         };
         // One of its name there is not it: its preparation goes on.
-        assert_eq!(of(Phase::Running, &launch, &agent, i64::MAX), (1, 0));
-        assert_eq!(of(Phase::Failed, &launch, &agent, i64::MAX), (1, 0));
-        assert_eq!(of(Phase::Ready, &launch, &agent, STARTS_MS - 1), (1, 0));
-        // Started for long, and nobody could say which session came.
-        assert_eq!(of(Phase::Ready, &launch, &agent, STARTS_MS), (0, 1));
+        for phase in [Phase::Running, Phase::Failed, Phase::Ready] {
+            assert_eq!(of(phase, &launch, &agent), (1, 0));
+        }
         launch.short_id = Some("28ea197e".to_owned());
-        assert_eq!(of(Phase::Ready, &launch, &agent, 0), (0, 1));
+        assert_eq!(of(Phase::Ready, &launch, &agent), (0, 1));
         agent.session_id = "mine".to_owned();
-        assert_eq!(of(Phase::Ready, &launch, &agent, i64::MAX), (1, 0));
+        assert_eq!(of(Phase::Ready, &launch, &agent), (1, 0));
+    }
+
+    /// Nothing showed the agent, and a session of its name is in its folder: it may be
+    /// the person's, and the card of an agent that never started must stay.
+    #[test]
+    fn a_card_says_that_a_session_of_its_name_is_there() {
+        let mine = UiAgent {
+            session_id: "28ea197e-1111".to_owned(),
+            name: Some("fix".to_owned()),
+            alive: true,
+            cwd: "/work/app/.claude/worktrees/fix/src".into(),
+            ..UiAgent::default()
+        };
+        let asks = |view: Preparation, said: &dyn Fn(&str) -> bool| {
+            let there = std::slice::from_ref(&mine);
+            let (cards, started) = agents(&[view], &[record("l1")], there, said);
+            assert_eq!(started, [""; 0]);
+            requests(&cards).remove(0).summary
+        };
+        let late = || Preparation {
+            step: STARTING.to_owned(),
+            why: Some("nothing shows it".to_owned()),
+            ..view(Phase::Failed)
+        };
+        let said = asks(late(), &|_| false);
+        assert!(said.contains("nothing shows it. A session of that name is there (28ea197e)"));
+        // The person said what it is, or no agent was to come yet.
+        assert!(!asks(late(), &|id| id == mine.session_id).contains("of that name"));
+        assert!(!asks(view(Phase::Failed), &|_| false).contains("of that name"));
     }
 
     #[test]
     fn a_launch_that_is_over_shows_nothing() {
-        assert_eq!(agents(&[view(Phase::Failed)], &[], &[], 0).0, []);
+        assert_eq!(agents(&[view(Phase::Failed)], &[], &[], &|_| false).0, []);
     }
 
     #[test]
     fn only_what_waits_for_the_person_asks_them() {
         let asked = |phase| {
-            let (cards, _) = agents(&[view(phase)], &[record("l1")], &[], 0);
+            let (cards, _) = agents(&[view(phase)], &[record("l1")], &[], &|_| false);
             requests(&cards)
         };
         for phase in [Phase::Queued, Phase::Running, Phase::Ready] {

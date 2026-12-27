@@ -290,6 +290,8 @@ A role volee gave at a launch follows the id of the session, never its name: a s
 yours with the same name, in the same folder, gets nothing from it. When volee does not
 know which session a launch started (Claude Code did not list it in time, or the daemon
 was not there to write it), the card says `may be the worker of checkout, not proven`.
+The same is said of a session where an agent may go on after a `/clear` that volee could
+not prove. The agent volee was to start keeps its own card until you say which it is.
 volee then hands it no message from an agent, does not change its settings and does not
 close its mission over it. Link it with `L` as what it is: volee knows it from then on,
 with the options it was launched with. If it is another one, link it to nothing.
