@@ -1340,3 +1340,57 @@ async fn a_coordinator_with_no_lead_opened_again_hears_its_workers() {
     ends_under_a_stopped_coordinator(&mut running).await;
     assert!(is_resumed(&running).await, "its reports never reach it");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_interface() {
+    use volee_proto::settings::{SetParams, SettingsList, SettingsSet, Source, find};
+    let mut running = start(AgentState::Working, false).await;
+    let set = |key: &str, on: bool, command: bool| SetParams {
+        key: key.to_owned(),
+        value: Some(on.into()),
+        command,
+    };
+    // The lead, its coordinator and the worker: none widens what an agent may do.
+    for caller in ["s-lead", "s-coord", "s-api"] {
+        called_by(&mut running, caller).await;
+        for key in ["lead.answers", "animations"] {
+            let asked = running.client.call::<SettingsSet>(set(key, true, false));
+            let refused = asked.await.unwrap();
+            assert!(
+                !refused.ok && refused.message.contains("only the person"),
+                "{caller}, {key}: {refused:?}"
+            );
+        }
+        let listed = running.client.call::<SettingsList>(Empty {}).await.unwrap();
+        assert!(listed.iter().all(|s| s.refused.is_some()), "{listed:?}");
+    }
+    // The person: not from a command, which an agent types too.
+    called_by(&mut running, "nobody").await;
+    let typed = running
+        .client
+        .call::<SettingsSet>(set("lead.answers", true, true));
+    assert!(!typed.await.unwrap().ok);
+    let done = running
+        .client
+        .call::<SettingsSet>(set("lead.answers", true, false));
+    let done = done.await.unwrap();
+    assert!(done.ok, "{done:?}");
+    let seen = until(&mut running.updates, |s| {
+        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
+    })
+    .await;
+    let row = find(&seen.settings, "lead.answers").unwrap();
+    assert_eq!((row.source, &row.refused), (Source::Chosen, &None));
+    let journal = JournalParams {
+        before: None,
+        limit: 20,
+    };
+    let journal = running.client.call::<JournalList>(journal).await.unwrap();
+    let said: Vec<_> = (journal.entries.iter().filter(|e| e.kind == "setting")).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0]
+            .message
+            .starts_with("lead.answers: off → on, by you")
+    );
+}
