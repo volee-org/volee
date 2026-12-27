@@ -1157,3 +1157,31 @@ fn no_conversation_is_left_for_one_that_cannot_open() {
     assert_eq!(app.selected.as_deref(), Some("api-orders"));
     assert!(app.overlay.is_some(), "why is said");
 }
+
+#[test]
+fn what_waits_gives_the_conversation_back_in_the_mode_it_had() {
+    for (insert, open) in [
+        (false, KeyCode::Char('n')),
+        (false, KeyCode::F(2)),
+        (true, KeyCode::F(2)),
+    ] {
+        let mut app = app();
+        app.selected = Some("lead-shop".to_owned());
+        let kind = if insert {
+            ViewMode::Insert
+        } else {
+            ViewMode::Normal
+        };
+        app.view_agent("lead-shop".to_owned(), kind);
+        app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 22)))));
+        assert!(!app.asks_waiting().is_empty(), "one waits in the fixture");
+        pause(&mut app);
+        assert_eq!(press(&mut app, open, KeyModifiers::NONE), None);
+        assert!(app.asks.is_some(), "{open:?}");
+        pause(&mut app);
+        let back = press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+        assert_eq!(back, None);
+        assert!(app.asks.is_none());
+        assert_eq!(mode(&app), Some(kind), "{open:?}");
+    }
+}
