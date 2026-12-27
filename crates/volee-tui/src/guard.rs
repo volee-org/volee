@@ -430,15 +430,6 @@ impl App {
         self.guard.run = Run::default();
     }
 
-    /// To call after an `i` that writes to an agent, or answers it. When
-    /// nothing takes text now, volee said why, and what follows was for it: on
-    /// what is there, a `y` would allow and an `m` would merge.
-    pub(crate) fn hold_unless_it_writes(&mut self) {
-        if !self.writes() && self.live.is_none() {
-            self.hold_the_sentence();
-        }
-    }
-
     /// Drops `key`, and what follows it without a pause: text typed in a
     /// conversation in NORMAL, which goes to nobody.
     pub(crate) fn drop_the_text(&mut self, key: KeyEvent) {
@@ -469,14 +460,25 @@ impl App {
         self.guard.rest = self.now + BURST_MS;
     }
 
+    /// To call after a key or a click that writes to an agent, or answers it, in
+    /// words. When nothing takes text now, volee said why, and what follows was
+    /// for it: on what is there, a `y` would allow and an `m` would merge.
+    pub(crate) fn hold_unless_it_writes(&mut self) {
+        // A request over a view is in front of it, and has the keys.
+        if !self.writes() && (self.live.is_none() || self.asks.is_some()) {
+            self.hold_the_sentence();
+        }
+    }
+
     /// What follows this key is a sentence for something that did not open: it
     /// is held until a pause.
     pub(crate) fn hold_the_sentence(&mut self) {
         self.guard.carried = true;
     }
 
-    /// To call after a key: an `esc` in the middle of a sentence closes what
-    /// ended under it, and does not make commands of the rest.
+    /// To call after a key or a click: an `esc` in the middle of a sentence
+    /// closes what had just ended under it, and does not make commands of the
+    /// rest.
     pub(crate) fn carry_the_hold(&mut self) {
         if std::mem::take(&mut self.guard.carried) {
             self.guard.at = Some(self.surface());
