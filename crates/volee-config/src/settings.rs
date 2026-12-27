@@ -154,6 +154,13 @@ const BIRDS_AFTER: &[Literal] = &[
     Literal::Word("never"),
 ];
 
+/// How the birds are drawn, as the interface names it.
+const FEATHERS: &[Literal] = &[
+    Literal::Word("swallow"),
+    Literal::Word("pompon"),
+    Literal::Word("nightingale"),
+];
+
 /// Off for one that is not chosen, among the values of a row of a few keys.
 pub const NONE: &str = "none";
 /// The agent above is woken to read a report.
@@ -188,6 +195,7 @@ pub const ROWS: &[Row] = &[
     row(Group::Looks, &[harmless(spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")))]),
     row(Group::Looks, &[harmless(spec("animations", Kept::Settings, "animations", Kind::Switch, ON))]),
     row(Group::Looks, &[harmless(spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5)))]),
+    row(Group::Looks, &[harmless(spec("birds.feathers", Kept::Interface, "birds.feathers", Kind::OneOf(FEATHERS), Literal::Word("swallow")))]),
 ];
 
 /// The keys that no row shows: a command changes them, under the same rules.
@@ -377,6 +385,11 @@ impl Written {
         self.get_key(spec.key)
     }
 
+    /// All it says, by name.
+    pub fn all(&self) -> impl Iterator<Item = (&'static str, &Value)> {
+        self.0.iter().map(|(key, value)| (*key, value))
+    }
+
     /// What it says of `key`.
     pub fn get_key(&self, key: &str) -> Option<&Value> {
         self.0.get(key)
@@ -437,6 +450,8 @@ pub enum Config<'a> {
     Says(&'a Value),
     /// It does not load; it said this when it last did, if it said anything.
     Unread(Option<&'a Value>),
+    /// It does not load, and nobody knows what it said before.
+    Unknown,
 }
 
 /// What a file of volee's says of one setting.
@@ -487,7 +502,8 @@ impl Settled {
 /// A file that cannot be read never gives a right nor spends anything: what
 /// the daemon remembers holds, and what it does not remember is off when it
 /// costs, else its default. What a file says of a guarded setting only counts
-/// when the daemon remembers the same.
+/// when the daemon remembers the same. When `config.lua` does not load, what it
+/// said last holds.
 pub fn settle(
     spec: &'static Spec,
     config: Config<'_>,
@@ -503,21 +519,22 @@ pub fn settle(
     let default = || spec.default.value();
     match config {
         Config::Silent => {}
-        Config::Unread(None) if !spec.guarded => {}
         Config::Says(value) => return settled(value.clone(), Source::ConfigLua, None),
         // It may say no, and nobody can tell.
-        Config::Unread(_) if spec.guarded => {
+        Config::Unread(_) | Config::Unknown if spec.guarded => {
             let why = "config.lua does not load, and may say otherwise".to_owned();
             return settled(default(), Source::Default, Some(why));
         }
-        Config::Unread(value) => {
-            let why = "config.lua does not load: this is what it said before".to_owned();
-            return settled(
-                value.cloned().unwrap_or_default(),
-                Source::ConfigLua,
-                Some(why),
-            );
+        Config::Unknown if spec.costly => {
+            let why = "config.lua does not load, and may say no: off until it does".to_owned();
+            return settled(Value::Bool(false), Source::Default, Some(why));
         }
+        Config::Unread(Some(value)) => {
+            let why = "config.lua does not load: this is what it said before".to_owned();
+            return settled(value.clone(), Source::ConfigLua, Some(why));
+        }
+        // It said nothing of it.
+        Config::Unread(None) | Config::Unknown => {}
     }
     let file = spec.kept.file();
     let problem = match said {
@@ -597,6 +614,29 @@ mod tests {
             by(Config::Says(&on), Said::Unreadable),
             (true, Source::ConfigLua)
         );
+    }
+
+    #[test]
+    fn a_config_lua_that_does_not_load_spends_nothing_it_may_forbid() {
+        let auto = the("review.auto");
+        let (on, off) = (json!(true), json!(false));
+        let of = |config, said| settle(auto, config, said, Memory::Nothing);
+        let said_no = of(Config::Unread(Some(&off)), Said::This(&on));
+        assert!(!said_no.on() && said_no.source == Source::ConfigLua);
+        assert!(said_no.problem.unwrap().contains("said before"));
+        // It said nothing of it: what was chosen in volee holds.
+        assert!(of(Config::Unread(None), Said::Nothing).on());
+        assert!(!of(Config::Unread(None), Said::This(&off)).on());
+        // Nobody knows: off, and it says why.
+        let unknown = of(Config::Unknown, Said::This(&on));
+        assert!(!unknown.on() && unknown.problem.unwrap().contains("may say no"));
+        let reports = settle(
+            the("reports.enabled"),
+            Config::Unknown,
+            Said::Nothing,
+            Memory::None,
+        );
+        assert!(reports.on(), "nobody is silenced");
     }
 
     #[test]
