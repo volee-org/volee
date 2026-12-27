@@ -19,7 +19,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │ install.                                                       ║                           │
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║                           │
 ╰─ ? keys ──────────────────║    sounds                       on                        default │ Written in config.lua, which always wins: volee never changes  ║                           │
-╭─ worker · api-orders ─────║      volume                     70%  ▮▮▮▮▮▮▮▯▯▯           default │ that file. To change it here, remove this:                     ║                           │
+╭─ worker · api-orders ─────║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │ that file. To change it here, remove this:                     ║                           │
 │ repo     shop-api         ║      a question                 Glass                     default │                                                                ║                           │
 │ branch   feat/orders      ║      a permission               Ping                  chosen here │ 12  lead = { answers = true },                                 ║                           │
 │ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │

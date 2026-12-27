@@ -15,7 +15,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │ as yours, even to publish or to install.   ║in   ┃
 │ ▾ ON║  TELLING YOU ────────────────────────────────────────────── │                                            ║in   ┃
 │   ⠋ ║    sounds                       on                  default │ Written in config.lua, which always wins:  ║min  ┃
-│   ○ ║      volume                     70%  ▮▮▮▮▮▮▮▯▯▯     default │ volee never changes that file. To change   ║in   ┃
+│   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ volee never changes that file. To change   ║in   ┃
 │     ║      a question                 Glass               default │ it here, remove this:                      ║38%  ┃
 │     ║      a permission               Ping            chosen here │                                            ║22%  ┃
 │     ║      finished work              none                default │ 12  lead = { answers = true },             ║     ┃

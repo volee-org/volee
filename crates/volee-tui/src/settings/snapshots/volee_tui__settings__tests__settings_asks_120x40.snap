@@ -15,7 +15,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║in   ┃
 │ ▾ ON║  TELLING YOU ────────────────────────────────────────────── │ It can never accept the permission of a    ║in   ┃
 │   ⠋ ║    sounds                       on                  default │ tool, change this setting, or answer for   ║min  ┃
-│   ○ ║      volume                     70%  ▮▮▮▮▮▮▮▯▯▯     default │ the agent of another lead.                 ║in   ┃
+│   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║in   ┃
 │     ║      a question                 Glass               default │                                            ║38%  ┃
 │     ║      a permission               none                default │ y yes, I let it   esc no                   ║22%  ┃
 │     ║      finished work              none                default │                                            ║     ┃

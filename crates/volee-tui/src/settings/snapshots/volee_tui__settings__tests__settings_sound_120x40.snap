@@ -15,7 +15,7 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║in   ┃
 │ ▾ ON║  TELLING YOU ────────────────────────────────────────────── │ Chosen here. The default is "none": r to   ║in   ┃
 │   ⠋ ║    sounds                       on                  default │ go back to it.                             ║min  ┃
-│   ○ ║      volume                     70%  ▮▮▮▮▮▮▮▯▯▯     default │                                            ║in   ┃
+│   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║in   ┃
 │     ║      a question                 Glass               default │                                            ║38%  ┃
 │     ║  ▸   a permission             ‹ Ping ›          chosen here │                                            ║22%  ┃
 │     ║      finished work              none                default │                                            ║     ┃

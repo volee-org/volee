@@ -56,7 +56,7 @@ fn lines(settings: &[Setting]) -> Vec<String> {
         };
         lines.push(
             printable(&format!(
-                "{:<22} {:<12} {from:<20} {choices}",
+                "{:<22} {:<12} {from:<21} {choices}",
                 setting.key,
                 rules::shown(&setting.value)
             ))
@@ -138,8 +138,8 @@ mod tests {
         assert_eq!(
             lines(&[setting, volume]),
             [
-                "lead.answers           on           config.lua, line 12  on, off",
-                "sound.volume           70           default              0 to 100",
+                "lead.answers           on           config.lua, line 12   on, off",
+                "sound.volume           70           default               0 to 100",
                 "  sound.json cannot be read",
             ]
         );

@@ -57,7 +57,7 @@ pub(super) fn words(key: &str) -> Option<Words> {
         "sound.finished" => ("finished work", "The sound of work to read."),
         "sound.remind_after" => ("remind me after", "What still waits for you is heard once more after this time, and only once. Other times: volee config set sound.remind_after 45"),
         "sound.quiet_hours" => ("quiet hours", "Neither sound nor notification in these hours. What waits stays on screen, and calls you once at their end. Other hours: volee config set sound.quiet_hours 21:30-07:45"),
-        "notifications" => ("system notification", "A notification of your system for what waits for you. \"unseen\": when no volee is in front of you, open or not. \"closed\": only while none is open."),
+        "notifications" => ("system notification", "A notification of your system for what waits for you. \"when unseen\": no volee is in front of you, open or not. \"when closed\": none is open."),
         "theme" => ("theme", "It changes as you move, in every volee that is open."),
         "animations" => ("animations", "What moves in the Tree and around the birds."),
         "birds_after" => ("birds at rest", "The tree and its birds come by themselves once you no longer touch volee."),

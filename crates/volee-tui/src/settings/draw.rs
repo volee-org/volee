@@ -308,7 +308,14 @@ fn one(buffer: &mut Buffer, at: Rect, setting: &Setting, here: bool, sounds: boo
     };
     let value = said(&setting.key, &setting.value);
     let after = match (setting.up_to, setting.value.as_u64()) {
-        (Some(100), Some(volume)) if beside => bar(volume),
+        (Some(100), Some(volume)) if beside => {
+            // It stays in place from 5% to 100%.
+            format!(
+                "{}{}",
+                " ".repeat("100%".len() - value.len().min(4)),
+                bar(volume)
+            )
+        }
         _ => String::new(),
     };
     let style = match setting.value.as_bool() {

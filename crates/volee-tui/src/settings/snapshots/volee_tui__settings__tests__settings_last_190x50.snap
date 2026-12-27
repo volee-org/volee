@@ -19,7 +19,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │                                                                ║                           │
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║                           │
 ╰─ ? keys ──────────────────║    sounds                       on                        default │                                                                ║                           │
-╭─ worker · api-orders ─────║      volume                     70%  ▮▮▮▮▮▮▮▯▯▯           default │                                                                ║                           │
+╭─ worker · api-orders ─────║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║                           │
 │ repo     shop-api         ║      a question                 Glass                     default │                                                                ║                           │
 │ branch   feat/orders      ║      a permission               Ping                  chosen here │                                                                ║                           │
 │ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │

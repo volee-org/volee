@@ -286,7 +286,8 @@ impl Live {
         for (row, shown) in ROWS.iter().zip(&mut rows) {
             let elsewhere = row.parts.iter().find_map(|spec| chosen.elsewhere(spec));
             shown.read_from = elsewhere
-                .filter(|_| shown.source == Source::Chosen)
+                // Said to be none here, what is elsewhere counts for nothing.
+                .filter(|_| shown.source == Source::Chosen && shown.value != NONE)
                 .map(|kept| kept.file().to_owned());
         }
         // Whether what a file of volee's says of `row` is not what it said.
@@ -1069,6 +1070,11 @@ mod tests {
         // Back to the default: what sound.json says does not come back.
         assert!(live.set("notifications", None, By::Interface).ok);
         assert_eq!(row(&live, "notifications").value, json!(UNSEEN));
+        // None is said in settings.json alone, and by it.
+        bench.write("settings.json", r#"{"notifications": {"enabled": false}}"#);
+        let live = bench.live();
+        let shown = row(&live, "notifications");
+        assert_eq!((shown.value, shown.read_from), (json!(NONE), None));
         // The first choice is written in settings.json, and it holds.
         assert!(
             live.set("notifications", Some(&json!(CLOSED)), By::Interface)
