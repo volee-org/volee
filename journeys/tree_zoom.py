@@ -4,7 +4,7 @@ Seven real Claude Code sessions run in the sandbox: a lead, the coordinator of a
 its five workers (roles given with `volee link`), more than a terminal of 145 columns shows
 as cards. volee shows the overview by itself; `+` shows the cards, and that choice is still
 there after a restart; `0` gives it back. One worker runs five subagents: the overview
-counts those that run, and its zoom, under its mission, counts those that are done. The zoom of
+counts those that run, and its zoom, under its mission, lists only what still runs. The zoom of
 the mission shows its five workers. Nothing goes sideways. Proved by the screen, the transcript and `view.json`.
 
     python3 journeys/tree_zoom.py
@@ -105,10 +105,9 @@ def run(j):
     pick(one)
     ui.keys("+")
     j.require("+ on the worker shows it larger", ui.sees(one.name + " · zoom", timeout=10), ui.screen())
-    # The model may launch one twice: its transcript says how many there were.
-    j.check("what ended is counted as its transcript does, and not listed",
-            j.wait(lambda: launches(one) >= 5 and "✓ {} done".format(launches(one)) in view(ui), 90)
-            and not any(p in view(ui) for p in probes), (launches(one), ui.screen()))
+    j.check("what ended is not there, and is not counted as a result",
+            j.wait(lambda: launches(one) >= 5 and not any(p in view(ui) for p in probes), 90)
+            and " done" not in view(ui), (launches(one), ui.screen()))
     written = [b.get("id") for e in one.transcript() for b in ((e.get("message") or {}).get("content") or [])
                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Agent"]
     j.say("Agent calls written in the transcript: {}, distinct: {}".format(len(written), len(set(written))))

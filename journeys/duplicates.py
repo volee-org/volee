@@ -11,6 +11,7 @@ What was started is read from the process table, never from what an agent says.
 import time
 
 import journey as J
+import nomux as N
 from common import REST, launch, listed, new_mission, new_worker, state
 
 
@@ -48,7 +49,7 @@ def run(j):
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
     j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
-    j.check("the screen does not say it started", "keys go to" not in screen)
+    j.check("the screen does not say it started", N.mode(ui) is None)
     ui.keys("Escape")
     ui.keys("Escape")
 
@@ -74,7 +75,7 @@ def run(j):
             "already" in screen or "same" in screen or "exists" in screen
             or "taken" in screen, "no reason on the screen")
     j.check("and offers a free name that Tab takes", "Tab uses" in screen and "-2" in screen)
-    j.check("the screen does not say it started", "keys go to" not in screen)
+    j.check("the screen does not say it started", N.mode(ui) is None)
     ui.keys("Escape")
     ui.keys("Escape")
     ui.keys("q")

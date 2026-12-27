@@ -207,11 +207,17 @@ pub(crate) struct Digest {
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
     pub(crate) doing: Option<String>,
+    /// What the agent says that call is for, when it is a command.
+    pub(crate) doing_for: Option<String>,
     /// The turn that ended in an error, while nothing happened since.
     pub(crate) failed: Option<Failure>,
     pub(crate) sent: Vec<Sent>,
     /// The last turn that ended.
     pub(crate) ended: Option<Ended>,
+    /// What the newest of its last turns that said something said, for a card.
+    pub(crate) told: Option<String>,
+    /// How many turns ended since without saying anything.
+    told_ago: u32,
     /// The `SessionEnd` it said, while it did not start again.
     pub(crate) left: Option<Left>,
     /// Whether an end of its last start would be in `left`: not in a summary
@@ -266,6 +272,13 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// What it said last, for a card. A summary an older volee kept has only its
+    /// last words.
+    pub(crate) fn last_said(&self) -> Option<String> {
+        let words = || self.ended.as_ref()?.words.as_deref();
+        self.told.clone().or_else(|| crate::said::said(words()?))
+    }
+
     /// The program its last start ran in, when its hook said it.
     pub(crate) fn program(&self) -> Option<u32> {
         self.pane.get("PPID")?.parse().ok()
@@ -590,14 +603,12 @@ impl Digest {
         };
         let input = payload.get("tool_input");
         if main {
-            let what = input.and_then(|input| {
-                ["command", "file_path", "description", "pattern", "url"]
-                    .iter()
-                    .find_map(|key| text(input, key))
-            });
-            self.doing = Some(
-                what.map_or_else(|| tool.to_owned(), |what| format!("{tool}: {}", line(what))),
-            );
+            self.doing = Some(doing(tool, input));
+            self.doing_for = input
+                .filter(|_| tool == "Bash")
+                .and_then(|input| text(input, "description"))
+                .map(line)
+                .filter(|what| !what.is_empty());
         }
         match (tool, input) {
             ("Edit" | "MultiEdit" | "Write" | "NotebookEdit", _) => self.edits = true,
@@ -717,10 +728,19 @@ impl Digest {
             self.effort = Some(level.to_owned());
         }
         let said = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_owned);
+        let words = said("last_assistant_message");
+        if let Some(told) = words.as_deref().and_then(crate::said::said) {
+            (self.told, self.told_ago) = (Some(told), 0);
+        } else {
+            self.told_ago = self.told_ago.saturating_add(1);
+            if self.told_ago >= crate::said::TURNS {
+                self.told = None;
+            }
+        }
         self.ended = Some(Ended {
             seq,
             at,
-            words: said("last_assistant_message"),
+            words,
             background: tasks.and_then(Value::as_array).map_or(0, Vec::len),
             error: (event == "StopFailure")
                 .then(|| said("error").unwrap_or_else(|| "unknown".to_owned())),
@@ -851,6 +871,16 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
         .get(key)
         .and_then(Value::as_str)
         .filter(|text| !text.trim().is_empty())
+}
+
+/// What a tool call of the main thread does, on one line: the command itself, for
+/// whoever judges it.
+fn doing(tool: &str, input: Option<&Value>) -> String {
+    let told = |key: &str| input.and_then(|input| text(input, key)).map(line);
+    ["command", "file_path", "description", "pattern", "url"]
+        .iter()
+        .find_map(|key| told(key))
+        .map_or_else(|| tool.to_owned(), |what| format!("{tool}: {what}"))
 }
 
 fn line(text: &str) -> String {

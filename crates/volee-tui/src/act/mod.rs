@@ -532,6 +532,10 @@ impl App {
     /// What a key would answer now: the request, or the line of « For you » that
     /// has none.
     fn subject(&self) -> Option<String> {
+        // Nothing, under a conversation: what came there meanwhile was not seen.
+        if self.live.is_some() && self.asks.is_none() {
+            return None;
+        }
         if self.act.mode == Mode::None && self.on_the_inbox() {
             return self.inbox_item().map(|item| item.subject());
         }
@@ -762,8 +766,8 @@ impl App {
             'r' => {
                 self.close();
                 self.act.mode = Mode::Reason {
+                    text: self.take_words(&card.id),
                     id: card.id,
-                    text: String::new(),
                 };
                 None
             }
@@ -820,6 +824,18 @@ impl App {
                 }
                 return self.decide(card.id, Decision::Terminal);
             }
+            KeyCode::Char('i') if !self.on_its_own() => {
+                self.drop_the_word(code.into());
+                return None;
+            }
+            KeyCode::Char('i') => {
+                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
+                    self.dropped("key");
+                    self.hold_what_follows();
+                    return None;
+                }
+                return self.answer_in_words();
+            }
             KeyCode::Enter => {
                 // Nobody answers what was not on screen.
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
@@ -830,10 +846,7 @@ impl App {
                     return None;
                 }
                 if form.cursor == last {
-                    form.typing = Some(self.typed_before(&card.id, form.step));
-                    form.extended_at = self.now;
-                    self.act.form = Some(form);
-                    return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));
+                    return self.answer_in_words();
                 }
                 let answer = if question.multi {
                     form.ticked
@@ -854,6 +867,39 @@ impl App {
         }
         self.act.form = Some(form);
         None
+    }
+
+    /// Opens the field of "Other answer", under the question that is open.
+    fn answer_in_words(&mut self) -> Option<Effect> {
+        let card = self.request()?.clone();
+        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
+        form.cursor = asked(&card).get(form.step)?.options.len();
+        form.typing = Some(self.typed_before(&card.id, form.step));
+        form.extended_at = self.now;
+        self.act.form = Some(form);
+        (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)))
+    }
+
+    /// Opens the field for the person's own words on the request just opened:
+    /// the reason of a refusal, or an answer. Why not, when it takes none.
+    pub(crate) fn words_for_it(&mut self) -> Result<Option<Effect>, String> {
+        // What prepares a project takes no words: its window is there instead.
+        let Mode::Request(id) = &self.act.mode else {
+            return Err(String::new());
+        };
+        let id = id.clone();
+        if matches!(self.connection, crate::app::Connection::Offline(_)) {
+            return Err(crate::can::UNREACHABLE.to_owned());
+        }
+        if self.request().map(|card| card.kind) == Some(DecisionKind::Question) {
+            return Ok(self.answer_in_words());
+        }
+        self.can_press(Do::Deny)?;
+        self.act.mode = Mode::Reason {
+            id,
+            text: String::new(),
+        };
+        Ok(None)
     }
 
     /// Takes the answer of the current step, sends when it was the last.
@@ -974,7 +1020,11 @@ impl App {
 
     fn back_from_text(&mut self) {
         match self.act.mode.clone() {
-            Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
+            Mode::Reason { id, text } => {
+                self.keep_words(&id, &text);
+                self.act.mode = Mode::Request(id);
+                self.arm();
+            }
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
             Mode::Write { back, .. } => self.act.mode = *back,
             Mode::CloseMission { .. } => self.close(),
@@ -1013,6 +1063,9 @@ impl App {
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
+                if self.read_first(&id, &text) {
+                    return None;
+                }
                 let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
                 if let Some(text) = &message {
                     self.sent("decision", &id, text);
@@ -1084,7 +1137,7 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
-        if self.drops_paste() || self.late_for_the_asks() {
+        if self.drops_paste() || self.late_for_the_asks(None) {
             self.dropped("paste");
             return None;
         }
@@ -1797,13 +1850,9 @@ impl App {
                     .is_some_and(|c| c.kind == DecisionKind::Question);
                 if offline {
                     self.say(crate::can::UNREACHABLE.to_owned());
-                    // The key that an answer in words may follow.
-                    let words = if question {
-                        KeyCode::Enter
-                    } else {
-                        KeyCode::Char('r')
-                    };
-                    if code == words {
+                    // The keys that words may follow, for the answer or for the
+                    // agent.
+                    if matches!(code, KeyCode::Enter | KeyCode::Char('i' | 'r')) {
                         self.hold_the_sentence();
                     }
                     return Some(None);
@@ -1824,8 +1873,20 @@ impl App {
                     KeyCode::Char(c @ ('y' | 'a' | 'n' | 't')) => self.permission_key(c),
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
-                        self.close();
-                        session.and_then(|session| self.view_agent(session))
+                        // It can still be answered when nothing opens.
+                        if !self.text_in_the_way() {
+                            self.close();
+                        }
+                        session.and_then(|session| {
+                            self.view_agent(session, crate::live::ViewMode::Normal)
+                        })
+                    }
+                    KeyCode::Char('i') => {
+                        let session = self.request().map(|c| c.session_id.clone());
+                        if self.on_its_own() && !self.text_in_the_way() {
+                            self.close();
+                        }
+                        session.and_then(|session| self.write_to(session))
                     }
                     KeyCode::Char('p') => {
                         // The card stays open when there is only a reason to say.
@@ -1859,7 +1920,10 @@ impl App {
                     }
                     return Some(None);
                 }
-                KeyCode::Enter => return Some(self.view_agent(session)),
+                KeyCode::Enter => {
+                    return Some(self.view_agent(session, crate::live::ViewMode::Normal));
+                }
+                KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
                     if matches!(c, 'y' | 'a' | 'n' | 't') {
                         self.say("Nothing is decided here: esc goes back.".to_owned());

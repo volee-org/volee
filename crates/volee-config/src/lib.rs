@@ -196,15 +196,16 @@ impl TryFrom<BirdsAfterWritten> for BirdsAfter {
     }
 }
 
-/// The live view of an agent (`view = { back = "ctrl+q", requests = "f2" }`).
+/// The live view of an agent (`view = { back = "ctrl+q" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LiveViewSettings {
-    /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
-    /// `f12`. `ctrl+q` when unset.
+    /// The key that goes from INSERT back to NORMAL, and then closes the
+    /// view: `ctrl+<key>` or `alt+<key>`. `ctrl+q` when unset.
     pub back: Option<String>,
-    /// The key that opens, over the view, what waits for the person. `f2`
-    /// when unset (`f3` when `back` is `f2`). It is taken only while something waits.
+    /// The key that opens, over the view, what waits for the person, in INSERT
+    /// too: `ctrl+<key>` or `alt+<key>`. It is taken only while something
+    /// waits. When unset, `n` does it, in NORMAL.
     pub requests: Option<String>,
 }
 
@@ -1346,8 +1347,16 @@ mod tests {
         assert!(parse("return { view = { requests = \"alt+a\" } }").is_ok());
         assert!(parse("return { view = { requests = \"a\" } }").is_err());
         assert!(parse("return { view = { requests = \"ctrl+q\" } }").is_err());
-        // Written before `requests` existed: still valid.
-        assert!(parse("return { view = { back = \"f2\" } }").is_ok());
+        // Function keys are not offered any more: a configuration that has one
+        // still loads.
+        assert!(parse("return { view = { back = \"f12\", requests = \"f2\" } }").is_ok());
+        for key in ["a", "f13"] {
+            let error = parse(&format!("return {{ view = {{ requests = \"{key}\" }} }}"))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("ctrl+<key> or alt+<key>"), "{error}");
+            assert!(!error.contains("f1 "), "{error}");
+        }
     }
 
     #[test]

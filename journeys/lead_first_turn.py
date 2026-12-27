@@ -102,8 +102,8 @@ def _run(j, sandbox, nomux, merged, branch):
         screen = ui.screen()
         if "you're set" in screen:
             ui.keys("Enter")  # go to volee
-        elif "━━" in screen.splitlines()[0] if screen.strip() else False:
-            ui.keys(N.BACK)
+        elif N.mode(ui):
+            N.leave(ui)
         elif "1 Tree" in screen:
             break
     j.require("the lead's question waits for the person at the top of volee's screen",

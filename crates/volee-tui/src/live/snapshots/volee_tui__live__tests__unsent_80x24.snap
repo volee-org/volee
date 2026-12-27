@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "screen(&mut app, columns, rows)"
+---
+━━ ◌ gone  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders ━━━━━━
+
+
+
+
+  ╔═ the pane is gone ═══════════════════════════════════════════════════════╗
+  ║                                                                          ║
+  ║  closed                                                                  ║
+  ║                                                                          ║
+  ║  Not sent, select it to copy it:                                         ║
+  ║  Hello. The orders are counted twice when the page is loaded again:      ║
+  ║  look at the total first, then quit the shop and tell me.                ║
+  ║                                                                          ║
+  ║      let total = 2;                                                      ║
+  ║  and do it                                                               ║
+  ║                                                                          ║
+  ║  esc closes, and this text goes with it                                  ║
+  ║                                                                          ║
+  ╚══════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+  GONE   nothing you type is sent            esc closes, then ↵ opens it again

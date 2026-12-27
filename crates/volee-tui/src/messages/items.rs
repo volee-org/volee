@@ -108,6 +108,16 @@ impl Item {
         self.kind != Kind::ToRead
     }
 
+    /// Whether `i` writes: here, or in the conversation when only its own
+    /// terminal takes the answer.
+    pub(crate) fn takes_words(&self) -> bool {
+        match self.kind {
+            Kind::Unstarted => false,
+            Kind::Elsewhere | Kind::Failed => self.choices.iter().any(|c| c.go == Go::Open),
+            _ => true,
+        }
+    }
+
     /// What a key answers on this line: another one starts the wait again.
     pub(crate) fn subject(&self) -> String {
         self.card.clone().unwrap_or_else(|| {

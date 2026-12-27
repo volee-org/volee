@@ -7,7 +7,7 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
-┃  mission/volee-0.25.1  +84 −12 ↑2                              volee → main  ┃
+┃  mission/volee-0.25.1  Published, 0.25.1.                      volee → main  ┃
 ┃                                                                    ↑ 2 more  ┃
 ┃    ✓ 2  The tree jumps when a mission closes           asked by lead, 03:53  ┃
 ┃         Fixed, with a test.                                                  ┃

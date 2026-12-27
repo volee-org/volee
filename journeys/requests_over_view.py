@@ -1,8 +1,9 @@
 """What waits for you, over the live view: the red badge, and where every key goes.
 
-Two real haiku sessions. The person talks to the first one in its live view when the second
-asks for a permission, then a question. The badge says who; `f2` opens the request over the
-conversation, it is answered there, and the keys are the first agent's again. Keys are sent
+Two real haiku sessions. The person writes to the first one, in INSERT, when the second asks
+for a permission, then a question. The badge says who; `ctrl+q` then `n`, or a click on the
+badge, opens the request over the conversation, it is answered there, and the conversation is
+back in the mode it was in. Keys are sent
 in bursts with no pause around the opening and the closing: what the first agent received is
 read in its own prompt, never in volee; what the second was answered, in its transcript.
 
@@ -13,6 +14,8 @@ import time
 
 import journey as J
 import livekit as K
+import mousekit as M
+import nomux as N
 from live_view import prompt_line
 
 COMMAND = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
@@ -31,7 +34,7 @@ def run(j):
     ui = j.interface()
     K.tmux_window_size(j, ui, 100, 30)
     j.require("volee lists both", ui.sees(talk.name, asker.name, timeout=40))
-    j.require("Enter opens the live view of the first", K.open_view(j, ui, talk))
+    j.require("the first is written to", K.talk_to(j, ui, talk))
     j.check("nothing waits: no badge", "FOR YOU" not in ui.screen())
 
     def burst(*keys):
@@ -56,15 +59,16 @@ def run(j):
     name = j.prefix + "-badge.txt"
     ask(COMMAND.format(name))
     j.require("the badge says who asks and what",
-              ui.sees("● 1 FOR YOU", "f2 opens", asker.name + ": permission", timeout=60))
+              ui.sees("● 1 FOR YOU", "ctrl+q n opens", asker.name + ": permission", timeout=60),
+              ui.screen()[-300:])
     ui.show("the badge")
-    j.check("the first agent's screen is still there", ui.sees("LIVE", "❯"))
-    burst("a", "b", "c", "F2", "x", "x", "x")
-    j.require("f2 opens the request over the conversation",
+    j.check("the first agent's screen is still there", N.mode(ui, talk.name) == "INSERT" and ui.sees("❯"))
+    burst("a", "b", "c", "C-q", "n", "x", "x", "x")
+    j.require("ctrl+q then n opens the request over the conversation",
               ui.sees("touch trials/" + name, "y allow once", "FOR YOU"))
     ui.show("the permission")
     time.sleep(1)
-    j.check("what was typed before f2 is the agent's, what follows is not",
+    j.check("what was typed before ctrl+q is the agent's, what follows is not",
             prompt() == "abc", prompt())
     j.check("nothing was decided by those keys",
             (call("Bash", name) or {}).get("result") is None)
@@ -73,9 +77,10 @@ def run(j):
     j.check("y allows it, and the command ran", result and not result["error"]
             and j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 10),
             result and result["result"][:120])
-    j.check("the window closed, the badge left, same conversation",
-            ui.sees("keys go to " + talk.name) and "FOR YOU" not in ui.screen())
+    j.check("the window closed, the badge left, same conversation, in NORMAL as it was",
+            N.opened(ui, talk.name, 10) and "FOR YOU" not in ui.screen())
     j.check("no y reached the first agent", prompt() == "abc", prompt())
+    j.require("i writes to it again", N.write(ui, talk.name))
     ui.type("def")
     j.check("the keys are its own again", j.wait(lambda: prompt() == "abcdef", 5), prompt())
 
@@ -85,8 +90,10 @@ def run(j):
     ask(CHOICE)
     j.require("the badge says there is a question",
               ui.sees("● 1 FOR YOU", asker.name + ": question", timeout=60))
-    ui.keys("F2")
-    j.require("f2 shows its choices", ui.sees("Which fruit?", "Apple", "Cherry"))
+    column, row = M.find(ui, "● 1 FOR YOU")
+    M.click(ui, (column + 3, row))
+    j.require("a click on the badge, in INSERT, shows its choices",
+              ui.sees("Which fruit?", "Apple", "Cherry"))
     ui.show("the question")
     ui.keys("2")
     burst("Enter", "Enter", "Enter")
@@ -97,11 +104,14 @@ def run(j):
     j.check("the Enter too many sent nothing to the first agent",
             prompt() == "abcdef" and not talk.prompts(), (prompt(), talk.prompts()))
 
+    j.check("the first agent's conversation is back in INSERT, as it was",
+            j.wait(lambda: N.mode(ui, talk.name) == "INSERT", 5))
+
     # ---- a request answered elsewhere while its window is open -------------------------
     j.require("the second agent rests again", K.rest(j, asker))
     ask(CHOICE.replace("Which fruit?", "Which snack?"))
     j.require("a third request", ui.sees("● 1 FOR YOU", timeout=60))
-    ui.keys("F2")
+    ui.keys("ctrl+q", "n")
     j.require("its window is open", ui.sees("Which snack?", "Cherry"))
     j.require("and its terminal shows it too", asker.pane.sees("Which snack?", "enter to select"))
     asker.pane.keys("Down", "Enter")
@@ -113,11 +123,10 @@ def run(j):
     j.check("and the keys of the answer went nowhere",
             prompt() == "abcdef" and not talk.prompts(), (prompt(), talk.prompts()))
     ui.keys("Escape")
-    time.sleep(0.5)
+    j.require("esc closes it, and i writes again", N.write(ui, talk.name))
     ui.type("ghi")
-    j.check("esc gives the keys back", j.wait(lambda: prompt() == "abcdefghi", 5), prompt())
-    ui.keys("ctrl+q")
-    j.check("ctrl+q goes back to volee", ui.sees("5 Worktrees"))
+    j.check("the keys are the agent's", j.wait(lambda: prompt() == "abcdefghi", 5), prompt())
+    j.check("ctrl+q, twice, goes back to volee", N.leave(ui, talk.name) and ui.sees("5 Worktrees"))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

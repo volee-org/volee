@@ -2,7 +2,9 @@
 
 - Status: Accepted. Amended by [0037](0037-an-agent-opens-inside-volee.md): what
   volee starts opens inside volee in a multiplexer too; and by
-  [0039](0039-a-popup-for-the-diff.md) for the diff.
+  [0039](0039-a-popup-for-the-diff.md) for the diff. Amended by
+  [0064](0064-a-conversation-has-two-modes.md): the way back goes to NORMAL first,
+  and the terminal keeps a bounded history (10,000 lines, a million cells).
 - Date: 2026-12-17
 
 ## Context
@@ -38,7 +40,8 @@ this, not its owner.
   the kitty keyboard query) is answered, since a program such as Claude Code
   may wait for it.
 - **The way back is the key of the live view**: `view.back`, `ctrl+q` by
-  default. It closes the view: the master side of the terminal is closed, the
+  default. It goes from INSERT to NORMAL
+  ([0064](0064-a-conversation-has-two-modes.md)), and closes the view from there: the master side of the terminal is closed, the
   program gets a hangup, and a program still there two seconds later is killed
   with what it started. Leaving volee does the same. The view never waits for
   the program.
@@ -84,6 +87,5 @@ was started (a `volee run` host or a multiplexer pane), as before.
   program the person (or a lead they started) asked for, and never in the daemon.
   Observe, never own still holds for agents: the one we start is Claude Code's
   own background session.
-- The terminal is as big as the view minus its header and bottom line: a
-  program sees the size change when the window does.
+- The terminal is as big as the inside of the window: a program sees the size change when the window does.
 - Unix only (the pseudo-terminal comes from `alacritty_terminal::tty`).

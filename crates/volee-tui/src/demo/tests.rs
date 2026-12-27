@@ -166,6 +166,7 @@ fn the_views_and_their_actions_stay_inside() {
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
+    assert!(told(&demo).contains("i writes to it, ctrl+q stops writing"));
     press(&mut demo, KeyCode::Esc);
     keys(&mut demo, "p");
     assert!(told(&demo).contains("agent's own screen"));
@@ -340,4 +341,19 @@ fn the_settings_of_an_invented_agent_change_on_screen() {
     assert_ne!(agent.model, before);
     let shown = screen(&mut demo, 120, 40);
     assert!(shown.contains("It is back"), "{shown}");
+}
+
+#[test]
+fn a_word_typed_after_i_neither_acts_nor_leaves_the_demo() {
+    let mut demo = demo();
+    demo.selected = Some("docs-fix".to_owned());
+    assert_eq!(press(&mut demo, KeyCode::Char('i')), None);
+    let shown = told(&demo);
+    for c in "quit, no y d m".chars() {
+        demo.now += 100;
+        let effect = demo.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        assert_eq!(effect, None, "{c}");
+        assert_eq!(told(&demo), shown, "{c}");
+    }
+    assert_eq!(demo.act.mode, Mode::None);
 }

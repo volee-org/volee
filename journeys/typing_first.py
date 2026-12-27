@@ -41,7 +41,7 @@ def run(j):
     found = j.wait(lambda: N.find_session(j, first, sandbox), 60, 1)
     j.require("Claude Code lists the first worker", found)
     N.adopt_id(j, found)
-    j.check("the first worker's screen did not open", not N.live_words(first)[0] in ui.screen())
+    j.check("the first worker's screen did not open", N.mode(ui) is None)
 
     # ---- it opens when asked --------------------------------------------------------------
     ui.keys("Escape")

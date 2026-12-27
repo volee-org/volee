@@ -857,7 +857,7 @@ fn following(wizard: &Wizard) -> Lines {
     if wizard.reopen.is_some() {
         dim(
             &mut lines,
-            "↵ goes back into the session; ctrl+q comes back here.",
+            "↵ goes back into the session, i writes there; ctrl+q twice comes back here.",
         );
     }
     lines

@@ -68,6 +68,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0061](0061-all-work-is-a-mission.md) | All work is a mission, and a mission is a list of actions |
 | [0062](0062-one-colour-per-agent.md) | Each agent has one colour, chosen once by the daemon |
 | [0063](0063-an-agent-keeps-its-role-in-a-new-session.md) | An agent keeps its role when its conversation has a new session |
+| [0064](0064-a-conversation-has-two-modes.md) | A conversation opens in a window, with two modes |
 | [0065](0065-an-agent-never-waits-in-silence.md) | An agent never waits for the person in silence |
 | [0066](0066-settings-volee-writes.md) | The person's choices go in a file volee writes, and no agent changes them |
 | [0067](0067-the-settings-of-one-agent.md) | The settings of an agent change while it lives |

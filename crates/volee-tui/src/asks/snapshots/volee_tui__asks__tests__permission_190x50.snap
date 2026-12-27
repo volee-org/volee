@@ -2,53 +2,53 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━━ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
-
-
-
-
-
-
-
-
-
-
-
-
-                                                      ╭────────────────────────────────────────────────────────────────────────────────╮
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                               ╔═ api-orders wants to run a command · terminal asks in 10 min ════════════════════════════════╗
-                                               ║                                                                                              ║
-                                               ║  repo shop-api · branch feat/orders · worker · of checkout                                   ║
-                                               ║                                                                                              ║
-                                               ║  BASH                                                                                        ║
-                                               ║  rm build/cache                                                                              ║
-                                               ║                                                                                              ║
-                                               ║  The terminal shows its own dialog too: the first answer wins.                               ║
-                                               ║                                                                                              ║
-                                               ║  y allow once   n deny   r deny with a reason                                                ║
-                                               ║  t answer in its terminal   ↵ view the agent   esc later                                     ║
-                                               ║                                                                                              ║
-                                               ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│
-                                                      ╰────────────────────────────────────────────────────────────────────────────────╯
-                                                       the pane is 80x22: volee does not resize a volee pane
-
-
-
-
-
-
-
-
-
-
-
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                   daemon ok
+ ◉ 2 ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ 80x22 ══╗
+─────║                                                                                                                                                                                  ║─────
+╭─ RA║                                                                                                                                                                                  ║────╮
+│ ▾ L║                                                                                                                                                                                  ║    │
+│▸  ◆║                                                                                                                                                                                  ║min │
+│    ║                                                                                                                                                                                  ║    │
+│ ▾ M║                                                                                                                                                                                  ║in  │
+│   ◆║                                                                                                                                                                                  ║    │
+│   ◆║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│ ▾ O║                                                                                                                                                                                  ║min │
+│   ●║                                                ╭────────────────────────────────────────────────────────────────────────────────╮                                                ║    │
+│   ○║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+╰─ ? ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+╭─ le║                                         ╔═ api-orders wants to run a command · terminal asks in 10 min ════════════════════════════════╗                                         ║    │
+│ rep║                                         ║                                                                                              ║                                         ║    │
+│ bra║                                         ║  repo shop-api · branch feat/orders · worker · of checkout                                   ║                                         ║    │
+│ mod║                                         ║                                                                                              ║                                         ║    │
+│ ctx║                                         ║  BASH                                                                                        ║                                         ║    │
+│ sta║                                         ║  rm build/cache                                                                              ║                                         ║    │
+│ rol║                                         ║                                                                                              ║                                         ║    │
+│ whe║                                         ║  The terminal shows its own dialog too: the first answer wins.                               ║                                         ║    │
+│    ║                                         ║                                                                                              ║                                         ║    │
+│    ║                                         ║  y allow once   n deny   r deny with a reason                                                ║                                         ║    │
+│    ║                                         ║  t answer in its terminal   ↵ view the agent   esc later                                     ║                                         ║    │
+│    ║                                         ║                                                                                              ║                                         ║    │
+│    ║                                         ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                         ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │
+│    ║                                                ╰────────────────────────────────────────────────────────────────────────────────╯                                                ║    │
+│    ║                                                 the terminal is 80x22: its new size is on its way                                                                                ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ║                                                                                                                                                                                  ║    │
+│    ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
   FOR YOU   keys answer here, none goes to the agent                                                                                                                ctrl+q back to lead-shop

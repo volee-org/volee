@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/live/tests.rs
+expression: "screen(&mut app, columns, rows)"
+---
+━━ ◌ left  api-orders  ·  worker  ·  repo shop-api ━━━━━━━━━━━━━━ last screen ━━
+line 2 ─────────────────────────────────────────────────────────────────────────
+li╔═ the agent left the pane ════════════════════════════════════════════════╗──
+li║  The agent's process ended.                                              ║──
+li║                                                                          ║──
+li║  Not sent, select it to copy it:   29 lines above, 0 below   ↑ ↓         ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║  one more line                                                           ║──
+li║                                                                          ║──
+li║                                                                          ║──
+li║  What you typed just before it went may be lost too: volee cannot tell.  ║──
+li║  esc closes, and this text goes with it                                  ║──
+li╚══════════════════════════════════════════════════════════════════════════╝──
+line 23 ────────────────────────────────────────────────────────────────────────
+  LEFT   nothing you type is sent            esc closes, then ↵ opens it again

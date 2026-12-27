@@ -1,5 +1,6 @@
-//! The view on screen: a header, the pane, a bottom line that says where the
-//! keys go. A pane larger than the room is cut around its cursor, keeping the
+//! A conversation on screen: a window whose title says which agent it is, the
+//! pane, and the bottom line that says whose the keys are. In a small terminal,
+//! or when the person chose so, it has the whole screen. A pane larger than the room is cut around its cursor, keeping the
 //! bottom; a smaller one is framed. A Rex pane is made as big as the view
 //! (ADR 0026); a tmux pane is never resized.
 //!
@@ -11,14 +12,67 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_live::{Cell, Frame};
+use volee_live::{Cell, Frame, History};
 
-use super::{LiveView, Phase, Placed};
+use super::{LiveView, Phase, Placed, ViewMode};
 use crate::app::App;
 use crate::draw::{Frame as Box, boxed, color, place_named, put, role_in};
 use crate::missions::facts::title_of;
 use crate::select::map::{self, Joint};
 use crate::theme::{self, badge, bold, fg};
+
+/// Under this size a conversation has the whole screen.
+const SMALL: (u16, u16) = (100, 30);
+
+/// How long what is in sight around a conversation is not drawn again.
+const BEHIND_MS: i64 = 1_000;
+
+/// What was drawn behind a conversation, and when.
+#[derive(Clone, Debug)]
+pub(crate) struct Behind {
+    buffer: Buffer,
+    at: i64,
+}
+
+/// The window of a conversation on `screen`: about 95 % of it, over the bottom
+/// line, which is the conversation's too. None when it has the whole screen.
+fn window_on(screen: Rect, full: bool) -> Option<Rect> {
+    if full || screen.width < SMALL.0 || screen.height < SMALL.1 {
+        return None;
+    }
+    let share = |of: u16| u16::try_from(u32::from(of) * 95 / 100).unwrap_or(of);
+    let above = screen.height - 1;
+    let (width, height) = (share(screen.width), share(above));
+    Some(Rect::new(
+        screen.x + (screen.width - width) / 2,
+        screen.y + (above - height) / 2,
+        width,
+        height,
+    ))
+}
+
+/// The room of the agent's screen in its conversation. The one place that says
+/// it: the terminal of the agent is given this size, and is drawn there.
+pub(crate) fn room(screen: Rect, full: bool) -> Rect {
+    match window_on(screen, full) {
+        Some(at) => Rect::new(at.x + 1, at.y + 1, at.width - 2, at.height - 2),
+        None => Rect::new(
+            screen.x,
+            screen.y + 1,
+            screen.width,
+            screen.height.saturating_sub(2),
+        ),
+    }
+}
+
+/// The color of the frame and of the label: whose the keys are.
+fn tint(view: &LiveView) -> theme::Role {
+    match (view.on(), view.mode) {
+        (false, _) => theme::RED,
+        (true, ViewMode::Insert) => theme::GREEN,
+        (true, ViewMode::Normal) => theme::MAUVE,
+    }
+}
 
 /// The pane's first cell shown, on one axis: the end, unless the cursor is
 /// before it.
@@ -134,7 +188,7 @@ fn lines(frame: &Frame, height: u16) -> Vec<Line> {
 
 /// Writes `lines` of the pane, from its column `from`, into `area`.
 fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u16) {
-    map::bare(area);
+    map::screen(area, frame.columns.saturating_sub(from));
     for (line, y) in lines.iter().zip(0..area.height) {
         let cells = match *line {
             Line::Row(row) => frame.row(row),
@@ -156,6 +210,9 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
         for x in 0..shown {
             let at = usize::from(from + x);
             let cell = &cells[at];
+            if let Some(link) = &cell.link {
+                map::link(area.x + x, area.y + y, link);
+            }
             let target = &mut buffer[(area.x + x, area.y + y)];
             // The second half of a wide character: nothing is written there,
             // unless its first half is out of sight.
@@ -190,11 +247,56 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
     }
 }
 
-fn rule(buffer: &mut Buffer, y: u16, width: u16) {
+/// The label of the mode.
+fn mode_label(view: &LiveView) -> &'static str {
+    match view.mode {
+        ViewMode::Normal => " NORMAL ",
+        ViewMode::Insert => " INSERT ",
+    }
+}
+
+fn rule(buffer: &mut Buffer, y: u16, width: u16, style: Style) {
     for x in 0..width {
-        buffer[(x, y)]
-            .set_symbol("━")
-            .set_style(fg(theme::LAVENDER));
+        buffer[(x, y)].set_symbol("━").set_style(style);
+    }
+}
+
+/// Writes what is in sight around the window, and the window's frame. What is
+/// behind is drawn on a copy, once a second at most: nothing of it is used, and
+/// an agent that writes does not draw the Tree or the birds each time.
+fn around(app: &App, view: &mut LiveView, buffer: &mut Buffer, at: Rect) {
+    let old = view.behind.as_ref();
+    let fresh = old.is_some_and(|behind| {
+        behind.buffer.area == buffer.area && (0..BEHIND_MS).contains(&(app.now - behind.at))
+    });
+    if !fresh {
+        let mut copy = app.clone();
+        (copy.live, copy.asks, copy.popup, copy.overlay) = (None, None, None, None);
+        copy.act.put_aside();
+        let mut drawn = Buffer::empty(buffer.area);
+        crate::draw::screen(&mut copy, &mut drawn);
+        // It noted its own panels, over which nothing can be selected.
+        map::clear();
+        crate::draw::windows::none_open();
+        view.behind = Some(std::boxed::Box::new(Behind {
+            buffer: drawn,
+            at: app.now,
+        }));
+    }
+    if let Some(behind) = &view.behind {
+        buffer.content.clone_from(&behind.buffer.content);
+    }
+    crate::draw::windows::open_at(buffer, at, "");
+    let style = fg(tint(view));
+    for y in [at.y, at.bottom() - 1] {
+        for x in at.x..at.right() {
+            buffer[(x, y)].set_style(style);
+        }
+    }
+    for y in at.y..at.bottom() {
+        for x in [at.x, at.right() - 1] {
+            buffer[(x, y)].set_style(style);
+        }
     }
 }
 
@@ -206,7 +308,7 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
     let mut goal = None;
     let mut titled = false;
     let mut tail = Vec::new();
-    if let Some(agent) = app.agent(&view.session) {
+    if let Some(agent) = app.agent(view.agent_session()) {
         let role = role_in(app, agent);
         if role != view.name {
             head.push(role.to_owned());
@@ -215,7 +317,9 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
         let card = name.and_then(|name| app.snapshot.missions.iter().find(|c| &c.name == name));
         if let Some(card) = card {
             let title = title_of(card);
-            let said = [&title, &card.name].contains(&&view.name);
+            // The session of a coordinator keeps its name when its mission is given
+            // another one: the new one is not said yet then.
+            let said = title == view.name || card.shown.is_none() && card.name == view.name;
             let action = card.actions.iter().find(|a| Some(a.id) == agent.action);
             goal = action.map(|action| {
                 let goal = action.goal.lines().next().unwrap_or_default();
@@ -261,35 +365,49 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
 }
 
 fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
-    let width = buffer.area.width;
-    rule(buffer, 0, width);
-    let mut x = 2;
-    let agent = app.agent(&view.session);
+    let (mut x, y, width) = if let Some(at) = view.window {
+        (at.x + 2, at.y, at.right() - 1)
+    } else {
+        let width = buffer.area.width;
+        rule(buffer, 0, width, fg(tint(view)));
+        // No frame around it: the mode is said here too.
+        let x = if view.on() {
+            put(buffer, 1, 0, width, mode_label(view), badge(tint(view)))
+        } else {
+            2
+        };
+        (x, 0, width)
+    };
+    let agent = app.agent(view.agent_session());
     let (glyph, words, tint) = match (&view.phase, agent) {
         (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
         (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM.into()),
         (Phase::Unreachable(_), _) => ("?", "unreachable".to_owned(), theme::RED.into()),
+        (Phase::Elsewhere(_), _) => ("?", "no view".to_owned(), theme::RED.into()),
         (_, Some(agent)) => {
             let status = app.status(agent);
             (status.glyph(), status.words(), color(status))
         }
         // A terminal of volee's own is not always an agent of the daemon yet.
         (_, None) if view.own => ("▸", "terminal".to_owned(), theme::GREEN.into()),
+        (_, None) if view.went_elsewhere() => {
+            ("◌", "goes on elsewhere".to_owned(), theme::DIM.into())
+        }
         (_, None) => ("◌", "gone".to_owned(), theme::DIM.into()),
     };
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &format!(" {glyph} {words}"),
         fg(tint),
     );
-    x = put(buffer, x, 0, width.saturating_sub(x), "  ", Style::new());
+    x = put(buffer, x, y, width.saturating_sub(x), "  ", Style::new());
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &view.name,
         bold(theme::TEXT),
@@ -303,14 +421,14 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &format!("{about} "),
         fg(theme::DIM),
     );
     let at = width.saturating_sub(wide + 2);
     if !info.is_empty() && at > x {
-        put(buffer, at, 0, wide, &right, fg(theme::DIM));
+        put(buffer, at, y, wide, &right, fg(theme::DIM));
     }
 }
 
@@ -333,6 +451,10 @@ fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
     if let Some(note) = app.note.as_ref().filter(|_| app.now < app.note_until) {
         return (note.clone(), note.clone());
     }
+    if view.on() && !view.typing() && app.asks.is_none() {
+        let more = format!("{says} · j k scroll · d diff · ] [ agents");
+        return (says, more);
+    }
     // The agent reads the mouse too: a drag is still a selection.
     let reads = view.frame.as_ref().is_some_and(|frame| frame.mouse);
     if reads && view.phase == Phase::Live && app.asks.is_none() {
@@ -340,6 +462,51 @@ fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
         return (says, selects);
     }
     (says.clone(), says)
+}
+
+/// The mode, its color, where the keys go and the way back, for the bottom line.
+fn mode_words(app: &App, view: &LiveView) -> (&'static str, theme::Role, String, String) {
+    let back = app.back_key();
+    let to = back_to(app);
+    let way = format!("{back} back to {to}");
+    let sent = "nothing you type is sent".to_owned();
+    let (sent, way, left) = if view.bereft() {
+        let closes = match app.opens_again(view) {
+            Some(again) => format!("esc closes, then {again}"),
+            None if app.setup.is_some() => "esc closes, back to the setup".to_owned(),
+            None => "esc closes".to_owned(),
+        };
+        (sent, closes.clone(), closes)
+    } else {
+        let left = format!("esc or {way}");
+        (sent, way, left)
+    };
+    match view.phase {
+        _ if app.asks.is_some() => (
+            "FOR YOU",
+            theme::RED,
+            "keys answer here, none goes to the agent".to_owned(),
+            format!("{back} back to {}", view.name),
+        ),
+        Phase::Opening | Phase::Live if view.typing() => (
+            "INSERT",
+            theme::GREEN,
+            match view.phase {
+                Phase::Opening => format!("opening: keys wait for {}", view.name),
+                _ => format!("keys go to {}", view.name),
+            },
+            format!("{back} back to NORMAL"),
+        ),
+        Phase::Opening | Phase::Live => (
+            "NORMAL",
+            theme::MAUVE,
+            format!("i writes to {}", view.name),
+            format!("? keys   esc back to {to}"),
+        ),
+        Phase::Left(_) => ("LEFT", theme::RED, sent, left),
+        Phase::Gone(_) => ("GONE", theme::RED, sent, left),
+        Phase::Unreachable(_) | Phase::Elsewhere(_) => ("VIEW", theme::RED, sent, way),
+    }
 }
 
 /// The bottom line: where the keys go, the badge of what waits elsewhere, the
@@ -350,33 +517,12 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     };
     let area = buffer.area;
     let y = area.bottom() - 1;
+    for x in area.left()..area.right() {
+        buffer[(x, y)].reset();
+    }
+    map::bare(Rect::new(area.x, y, area.width, 1));
     let back = app.back_key();
-    let to = back_to(app);
-    let way = format!("{back} back to {to}");
-    let sent = "nothing you type is sent".to_owned();
-    let (mode, tint, says, keys) = match view.phase {
-        _ if app.asks.is_some() => (
-            "FOR YOU",
-            theme::RED,
-            "keys answer here, none goes to the agent".to_owned(),
-            format!("{back} back to {}", view.name),
-        ),
-        Phase::Opening => (
-            "OPENING",
-            theme::YELLOW,
-            format!("keys wait for {}", view.name),
-            way,
-        ),
-        Phase::Live => (
-            "LIVE",
-            theme::GREEN,
-            format!("keys go to {}", view.name),
-            way,
-        ),
-        Phase::Left(_) => ("LEFT", theme::RED, sent, format!("esc or {way}")),
-        Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
-        Phase::Unreachable(_) => ("VIEW", theme::RED, sent, way),
-    };
+    let (mode, tint, says, keys) = mode_words(app, view);
     let (says, selects) = said(app, view, says);
     let x = put(buffer, 1, y, 12, &format!(" {mode} "), badge(tint)) + 2;
     let room = area.right().saturating_sub(x + 2);
@@ -387,6 +533,13 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     };
     if waiting == 0 {
         app.watch.at = None;
+        // What was just said has the line for itself when it needs it.
+        let noted = app.note.is_some() && app.now < app.note_until;
+        let keys = if noted && wide(&says) + wide(&keys) + 3 > room {
+            String::new()
+        } else {
+            keys
+        };
         let at = area.right().saturating_sub(wide(&keys) + 2);
         let left = at.saturating_sub(x + 1);
         let says = if wide(&selects) <= left {
@@ -401,20 +554,32 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         return;
     }
     let mark = format!(" ● {waiting} FOR YOU ");
-    let opens = format!(" {} opens", app.requests_key());
+    let opens = match app.asks_opener() {
+        key if key.is_empty() => key,
+        key => format!(" {key} opens"),
+    };
     let news = app
         .asks_news()
         .map_or_else(String::new, |news| format!("  {news}"));
-    let short = format!("{back} back");
-    // What is given up, in order, until the line holds: the end of who just
-    // asked, where the keys go, the words of the way back, who just asked.
+    let short = if view.on() && !view.typing() && app.asks.is_none() {
+        "esc back".to_owned()
+    } else if view.bereft() && app.asks.is_none() {
+        "esc closes".to_owned()
+    } else {
+        format!("{back} back")
+    };
+    // What is given up, in order, until the line holds: where the keys go, the
+    // words of the way back, the end of who just asked, the way back, who just
+    // asked. That is said for a few seconds, and then the way back is there again.
     let cut: String = news.chars().take(26).collect();
-    let tries: [(&str, &str, &str); 7] = [
+    let tries: [(&str, &str, &str); 9] = [
         (&selects, &news, &keys),
         (&says, &news, &keys),
         ("", &news, &keys),
         ("", &news, &short),
         ("", &cut, &short),
+        ("", &news, ""),
+        ("", &cut, ""),
         ("", "", &short),
         ("", "", ""),
     ];
@@ -446,7 +611,11 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
 }
 
 /// A window over the last screen, saying why nothing moves any more.
-fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
+fn ended(app: &App, view: &mut LiveView, buffer: &mut Buffer, body: Rect) {
+    if view.bereft() {
+        super::unsent::draw(view, buffer, body);
+        return;
+    }
     let back = app.back_key();
     let to = back_to(app);
     let (title, why, keys) = match &view.phase {
@@ -458,13 +627,17 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
             why,
             format!("r try again     ↵ or {back} back to {to}"),
         ),
-        Phase::Opening | Phase::Live => return,
+        // It is only under a text.
+        Phase::Elsewhere(_) | Phase::Opening | Phase::Live => return,
     };
     let width = body.width.saturating_sub(4).min(76);
     let inner = usize::from(width.saturating_sub(6));
     let mut lines = crate::draw::windows::wrap(why, inner);
     lines.push(String::new());
     lines.push(format!("{} is not typed into any more.", view.name));
+    if view.unsent() {
+        lines.push(super::NOT_SENT.to_owned());
+    }
     lines.push(String::new());
     let rows = u16::try_from(lines.len() + 1).unwrap_or(u16::MAX);
     let inside = crate::draw::windows::window(buffer, body, width, rows, title);
@@ -509,14 +682,46 @@ pub(crate) fn exact(
     (placed, cursor)
 }
 
-/// Draws the view over the whole screen, and notes where the pane went.
+/// Why the terminal is smaller than the room it has.
+fn smaller(view: &LiveView, columns: u16, rows: u16) -> String {
+    if view.multiplexer == "Rex" {
+        return format!("the pane is {columns}x{rows}: Rex has not given volee its size");
+    }
+    if view.takes_the_size() {
+        return format!("the terminal is {columns}x{rows}: its new size is on its way");
+    }
+    let whose = view.multiplexer;
+    format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
+}
+
+/// What does not fit of a pane of `columns` by `rows`: `rest` rows and
+/// columns are cut on each side.
+fn cut_words(columns: u16, rows: u16, rest: [(char, u16); 4]) -> String {
+    let cut: Vec<String> = rest
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(side, count)| format!("{side}{count}"))
+        .collect();
+    if cut.is_empty() {
+        format!("{columns}x{rows}")
+    } else {
+        format!("{columns}x{rows} · cut {}", cut.join(" "))
+    }
+}
+
+/// Draws the view in its window, and notes where the pane went.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     app.watch_asks();
     let Some(mut view) = app.live.take() else {
         return;
     };
     let area = buffer.area;
-    let body = Rect::new(0, 1, area.width, area.height - 2);
+    view.window = window_on(area, app.kept.full);
+    match view.window {
+        Some(at) => around(app, &mut view, buffer, at),
+        None => view.behind = None,
+    }
+    let body = room(area, app.kept.full);
     view.placed = Placed::default();
     view.cursor = None;
     let opening = view.phase == Phase::Opening;
@@ -534,17 +739,12 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             boxed(buffer, outer, "", Box::Plain);
             info = format!("{columns}x{rows}");
             if outer.bottom() < body.bottom() {
-                let note = if view.multiplexer == "Rex" {
-                    format!("the pane is {columns}x{rows}: Rex has not given volee its size")
-                } else {
-                    let whose = view.multiplexer;
-                    format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
-                };
+                let note = smaller(&view, columns, rows);
                 put(
                     buffer,
                     outer.x + 1,
                     outer.bottom(),
-                    body.width - outer.x - 1,
+                    body.right() - outer.x - 1,
                     &note,
                     fg(theme::DIM),
                 );
@@ -569,22 +769,13 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             lines = lines.split_off(top);
             let below = lines.split_off(usize::from(room.height).min(lines.len()));
             let above = lines.first().map_or(0, |line| line.first());
-            let cut: Vec<String> = [
-                (above > 0).then(|| format!("↑{above}")),
-                (from > 0).then(|| format!("←{from}")),
-                (columns - from > room.width).then(|| format!("→{}", columns - from - room.width)),
-                below
-                    .first()
-                    .map(|line| format!("↓{}", rows - line.first())),
-            ]
-            .into_iter()
-            .flatten()
-            .collect();
-            info = if cut.is_empty() {
-                format!("{columns}x{rows}")
-            } else {
-                format!("{columns}x{rows} · cut {}", cut.join(" "))
-            };
+            let rest = [
+                ('↑', above),
+                ('←', from),
+                ('→', (columns - from).saturating_sub(room.width)),
+                ('↓', below.first().map_or(0, |line| rows - line.first())),
+            ];
+            info = cut_words(columns, rows, rest);
             (room, from, lines)
         };
         pane(buffer, frame, &lines, room, from);
@@ -599,18 +790,26 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             rows: lines.iter().map(|line| line.first()).collect(),
             width: room.width,
         };
+        if let History::Kept { below, .. } = frame.history
+            && below > 0
+        {
+            info = format!("{below} lines below · {info}");
+        }
         if matches!(view.phase, Phase::Left(_) | Phase::Gone(_)) {
             "last screen".clone_into(&mut info);
         }
     }
     header(app, &view, buffer, &info);
-    ended(app, &view, buffer, body);
-    if app.asks.is_some() {
+    ended(app, &mut view, buffer, body);
+    if app.asks.is_some() || app.overlay.is_some() {
         view.cursor = None;
     }
     app.live = Some(view);
     bottom(app, buffer);
     crate::asks::draw(app, buffer, body);
+    if app.overlay.is_some() {
+        crate::draw::windows::overlay(app, buffer, area);
+    }
 }
 
 #[cfg(test)]

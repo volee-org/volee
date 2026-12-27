@@ -202,17 +202,22 @@ pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     }
 }
 
+/// The tool a request is for, and all it is asked to do.
+fn asked_of_the_tool(lines: &mut Vec<Line>, card: &DecisionCard, width: usize) {
+    title_line(lines, &card.tool_name.to_uppercase());
+    wrapped(lines, &request_text(card), width, fg(theme::TEXT));
+    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
+        wrapped(lines, why, width, fg(theme::DIM));
+    }
+}
+
 fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
     let width = text_width(area);
     let (name, under) = whose(app, card);
     let mut lines = Vec::new();
     wrapped(&mut lines, &under, width, fg(theme::DIM));
     blank(&mut lines);
-    title_line(&mut lines, &card.tool_name.to_uppercase());
-    wrapped(&mut lines, &request_text(card), width, fg(theme::TEXT));
-    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
-        wrapped(&mut lines, why, width, fg(theme::DIM));
-    }
+    asked_of_the_tool(&mut lines, card, width);
     if let Some(first) = card.suggestions.first() {
         blank(&mut lines);
         title_line(&mut lines, "IF YOU ALLOW ALWAYS");
@@ -500,8 +505,14 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             // Scrolled past the end, the next `k` moves at once.
             app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
         }
-        Mode::Reason { text, .. } => {
+        Mode::Reason { id, text } => {
             let mut lines = Vec::new();
+            // Written from the list: the request is read here.
+            let unread = app.written_unread(&id);
+            if let Some(card) = app.request().filter(|_| unread) {
+                asked_of_the_tool(&mut lines, card, width);
+                blank(&mut lines);
+            }
             wrapped(
                 &mut lines,
                 "Claude reads this as the reason of your refusal.",
@@ -509,6 +520,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::DIM),
             );
             typed_box(&mut lines, &text, width);
+            // All of it, as `small` counts.
+            if unread && lines.len() + 6 <= usize::from(area.height) {
+                app.read_above(&id);
+            }
             small(
                 buffer,
                 area,

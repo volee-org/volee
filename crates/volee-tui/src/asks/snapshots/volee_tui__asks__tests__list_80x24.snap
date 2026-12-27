@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━━ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -16,7 +16,7 @@ xx║    Which color?                                                          �
 xx║    api-orders   permission   2 min                                       ║xx
 xx║    Bash: rm build/cache                                                  ║xx
 xx║                                                                          ║xx
-xx║  ↑↓ choose   ↵ open   esc back to lead-shop                              ║xx
+xx║  ↑↓ choose   ↵ open   i write   esc back to lead-shop                    ║xx
 xx║                                                                          ║xx
 xx╚══════════════════════════════════════════════════════════════════════════╝xx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

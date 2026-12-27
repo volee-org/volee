@@ -214,7 +214,10 @@ impl App {
                 let shown = card.trees.iter().any(|tree| tree.shown);
                 return Some(self.close_named(&next.mission, !shown));
             }
-            KeyCode::Enter => return Some(self.view_agent(next.session)),
+            KeyCode::Enter => {
+                return Some(self.view_agent(next.session, crate::live::ViewMode::Normal));
+            }
+            KeyCode::Char('i') => return Some(self.write_to(next.session)),
             KeyCode::Char('d' | 'r' | 'm' | 'f' | 'w' | '?') => return None,
             _ => {}
         }
@@ -554,7 +557,7 @@ pub(crate) fn draw_next(app: &mut App, buffer: &mut Buffer, area: Rect, next: &N
     match (tree, agent) {
         (None, _) => wrapped(&mut lines, "Nothing was changed.", width, fg(theme::DIM)),
         (Some(tree), agent) => {
-            let agent = app.work_on(&card).or(agent);
+            let agent = app.reads(&card, tree).or(agent);
             let changes = agent.map_or_else(String::new, |a| app.changes_of(a, 40));
             let said = format!("{}  {changes}", tree.branch);
             wrapped(&mut lines, said.trim_end(), width, fg(theme::LAVENDER));

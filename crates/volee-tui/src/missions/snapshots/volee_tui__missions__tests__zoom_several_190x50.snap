@@ -13,12 +13,12 @@ expression: shown
 │   ◆ checkout-slow   2 next ● │ ┃    ● 2  Draw the search box                                                                   opus medium   18 min  ┃│   How long does a login last?      │
 │   ◆ volee 0.25.1    1 next ● │ ┃  n new action   v prepare a version   esc back                                                                      ┃│                                    │
 │   ◆ login-times     3 next ○ │ ┃                                                 ▸◆ search-cart  ●                                                   ┃│                                    │
-│▸  ◆ search-cart            ● │ ┃                                  ┌───────────────────────┴───────────────────────┐                                  ┃│                                    │
-│                              │ ┃           ╭─ box ──────────────────────────────────────╮  ╭─ index ────────────────────────────────────╮            ┃│                                    │
-│                              │ ┃           │ ○ idle · 3 min                             │  │ ● working · 20 min                         │            ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃           │ shop-web                                   │  │ shop-api                                   │            ┃│                                    │
-╭─ mission · search-cart ──────╮ ┃           │ no commit                                  │  │ no commit                                  │            ┃│                                    │
-│ repo     shop-api            │ ┃           ╰────────────────────────────────────────────╯  ╰────────────────────────────────────────────╯            ┃│                                    │
+│▸  ◆ search-cart            ● │ ┃                             ┌────────────────────────────┴────────────────────────────┐                             ┃│                                    │
+│                              │ ┃ ╭─ box ────────────────────────────────────────────────╮  ╭─ index ──────────────────────────────────────────────╮  ┃│                                    │
+│                              │ ┃ │ ○ idle · 3 min                                       │  │ ● working · 20 min                                   │  ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃ │ shop-web                                             │  │ shop-api                                             │  ┃│                                    │
+╭─ mission · search-cart ──────╮ ┃ ╰──────────────────────────────────────────────────────╯  ╰──────────────────────────────────────────────────────╯  ┃│                                    │
+│ repo     shop-api            │ ┃                                                                                                                     ┃│                                    │
 │ model    ?                   │ ┃                                                                                                                     ┃│                                    │
 │ ctx      ?                   │ ┃                                                                                                                     ┃│                                    │
 │ state    ● working           │ ┃                                                                                                                     ┃│                                    │

@@ -263,6 +263,7 @@ impl App {
         let name = Self::name(agent);
         let doing = agent.doing.clone().unwrap_or_else(|| "Ready.".to_owned());
         let task = scene::task_of(session);
+        let back = self.back_key();
         self.says(
             &format!("view · {name}"),
             &[
@@ -270,7 +271,10 @@ impl App {
                 "",
                 &format!("⏺ {doing}"),
                 "",
-                "In volee this is the agent's own screen, live, and what you type goes to it.",
+                &format!(
+                    "In volee this is the agent's own screen, live: i writes to it, {back} stops \
+                     writing."
+                ),
             ],
         );
     }

@@ -27,7 +27,7 @@ listed in the tree (`1`) and in the agent's sheet (`o`).
 | **Agent** | A session that does the actions of a mission, in one repository. It is called a **worker** once it wrote code |
 | **Coordinator** | An agent started to run a mission in your place (`space a m`): it splits the goal, launches the workers and follows them. It edits no file. A mission has none unless you ask for one |
 | **Lead** | A session you talk to: it opens missions, and edits no file |
-| **No mission** | Agents that volee launched before 0.25.0, when a task alone had no mission. In All they are under the lead that has them. The section goes with the last of them |
+| **No mission** | Agents that volee launched before 0.25.0, when a task alone had no mission. In All they are under the lead that has them. One that you link to a mission is in that mission, everywhere. The section goes with the last of them |
 | **On their own** | Sessions you started yourself. **Background** holds those in Claude Code's background |
 
 Everything launched in a repository opens a mission or joins one, a single task

@@ -292,7 +292,7 @@ const MORE: &str = "… (o opens the whole of it)";
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
 pub(super) fn role_line(app: &App, agent: &UiAgent) -> String {
-    if agent.before_missions {
+    if agent.outside_missions() {
         return format!(
             "{} · no mission: launched before 0.25.0",
             role_in(app, agent)
@@ -338,7 +338,7 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     );
     parts.push(match (&agent.mission, agent.place) {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
-        (None, _) if agent.before_missions => format!("{} · no mission", role_in(app, agent)),
+        (None, _) if agent.outside_missions() => format!("{} · no mission", role_in(app, agent)),
         (Some(mission), Place::Worker) => {
             format!("{} of {}", role_in(app, agent), app.mission_called(mission))
         }
@@ -381,7 +381,7 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
         let line = format!(
             "{:<10}  {:<20} {left}{}",
             card.and_then(|m| m.closed_on.as_deref()).unwrap_or("-"),
-            mission.from.title(),
+            mission.title(),
             card.and_then(|m| m.summary.as_deref()).unwrap_or_default()
         );
         let width = inside.width.saturating_sub(2);

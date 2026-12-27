@@ -12,9 +12,11 @@ import time
 import journey as J
 import livekit as K
 import mousekit as M
+import nomux as N
 
 ADDRESS = "https://example.com/a?b=1&c=$(id)"
 WIDE = "deux 漢字 é"
+LONG = "https://example.com/" + "/".join("part{:02}".format(n) for n in range(20))
 
 
 def got(path):
@@ -75,7 +77,7 @@ def run(j):
     ui.keys("Escape")
 
     # ---- over the agent -------------------------------------------------------------------
-    j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
+    j.require("Enter opens the agent in volee, i writes to it", K.talk_to(j, ui, agent))
     typed = WIDE + " " + ADDRESS + " fin"
     ui.type(typed)
     j.require("the agent shows what is typed", j.wait(lambda: M.find(ui, ADDRESS), 10))
@@ -93,6 +95,7 @@ def run(j):
 
     M.click(ui, place(3, ADDRESS))
     j.check("a click alone opens nothing", got(j.opened) is None, got(j.opened))
+    j.check("and does not change the mode", N.mode(ui, name) == "INSERT")
     M.click(ui, place(3, ADDRESS), modifier=M.CTRL)
     j.check("ctrl+click opens the address, as one argument that no shell read",
             j.wait(lambda: got(j.opened) == ADDRESS + "\n", 5, 0.1), repr(got(j.opened)))
@@ -101,11 +104,45 @@ def run(j):
     j.check("ctrl+click on another word opens nothing", ui.sees("no web address here", timeout=3)
             and got(j.opened) == ADDRESS + "\n", repr(got(j.opened)))
 
-    # ---- a program of the agent that reads the mouse itself ---------------------------------
+    # ---- the same in NORMAL -----------------------------------------------------------------
+    ui.keys("ctrl+q")
+    j.require("ctrl+q goes back to NORMAL", N.opened(ui, name, 5))
+    j.check("in NORMAL too, a drag copies the agent's text",
+            *copied(j, WIDE, lambda: M.drag(ui, place(), place(M.width(WIDE) - 1))))
+    J.write_text(j.opened, "")
+    M.click(ui, place(3, ADDRESS), modifier=M.CTRL)
+    j.check("and ctrl+click opens the address",
+            j.wait(lambda: got(j.opened) == ADDRESS + "\n", 5, 0.1), repr(got(j.opened)))
+    M.click(ui, place())
+    j.check("a click leaves the mode as it was", N.mode(ui, name) == "NORMAL")
+
+    # ---- an address the agent's program breaks over two rows --------------------------------
+    j.require("i writes to it again", N.write(ui, name))
     for _ in range(3):
         ui.keys("ctrl+u")
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", ui.lacks("keys go to " + name))
+    ui.type(LONG)
+    j.require("the agent shows its start", j.wait(lambda: M.find(ui, LONG[:40]), 10))
+    ui.show("a long address, broken by the agent's program")
+    J.write_text(j.opened, "")
+    spot = place(3, LONG[:40])
+    M.click(ui, spot, modifier=M.CTRL)
+    time.sleep(1)
+    j.check("ctrl+click never opens a part of it: the whole address, or nothing",
+            got(j.opened) in ("", LONG + "\n"), repr(got(j.opened)))
+    if not got(j.opened):
+        # The program names no target: volee shows what it would open, and asks for a second click.
+        j.require("it lights the rows and says what the same click opens",
+                  ui.sees("the same click again opens all that is lit", timeout=3) and lit(ui),
+                  ui.screen()[-300:])
+        ui.show("the address, lit")
+        M.click(ui, spot, modifier=M.CTRL)
+        j.check("the same click again opens it, whole",
+                j.wait(lambda: got(j.opened) == LONG + "\n", 5, 0.1), repr(got(j.opened)))
+
+    # ---- the way back -----------------------------------------------------------------------
+    for _ in range(3):
+        ui.keys("ctrl+u")
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, name))
     j.check("nothing of the mouse reached the agent",
             not [p for p in agent.prompts() if "[<" in p], agent.prompts())
 

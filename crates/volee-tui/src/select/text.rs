@@ -29,9 +29,19 @@ pub(super) type Range = (Position, Position);
 
 /// One character of a line, and where it is; nowhere for the blank where a
 /// line was cut.
-struct Glyph<'a> {
-    text: &'a str,
-    at: Option<Position>,
+pub(super) struct Glyph<'a> {
+    pub(super) text: &'a str,
+    pub(super) at: Option<Position>,
+}
+
+/// Where a web address is in a line.
+pub(super) struct Found {
+    pub(super) start: usize,
+    /// Its last character.
+    pub(super) end: usize,
+    /// The last one that could be a part of it: what closes the sentence is
+    /// not, unless the address goes on under it.
+    pub(super) reach: usize,
 }
 
 const FRAME: &str = "─━│┃╭╮╰╯┏┓┗┛";
@@ -47,7 +57,7 @@ impl Picture {
     }
 
     /// Whether the cell is the second half of the character before it.
-    fn half(&self, area: Rect, at: Position) -> bool {
+    pub(super) fn half(&self, area: Rect, at: Position) -> bool {
         at.x > area.x && self.symbol(Position::new(at.x - 1, at.y)).width() == 2
     }
 
@@ -76,7 +86,7 @@ impl Picture {
     }
 
     /// The text of a cell of `region`; `None` when it is not its own.
-    fn own(&self, region: Region, at: Position) -> Option<&str> {
+    pub(super) fn own(&self, region: Region, at: Position) -> Option<&str> {
         let own = self.map.top(at) == Some(region.panel) && !self.map.marked(at);
         own.then(|| self.symbol(at))
     }
@@ -113,7 +123,7 @@ impl Picture {
     }
 
     /// The whole line the row `y` is a part of.
-    fn line(&self, region: Region, y: u16) -> Vec<Glyph<'_>> {
+    pub(super) fn line(&self, region: Region, y: u16) -> Vec<Glyph<'_>> {
         let area = region.area;
         let mut first = y;
         while first > area.y && self.joint(region, first - 1).is_some() {
@@ -161,37 +171,23 @@ impl Picture {
         if text.trim().is_empty() || text.starts_with(|c| ('\u{2500}'..='\u{259f}').contains(&c)) {
             return None;
         }
-        let (start, end) = address(&line, here).unwrap_or_else(|| {
-            let part = |glyph: &Glyph<'_>| glyph.at.is_some() && in_word(glyph.text);
-            if !part(&line[here]) {
-                return (here, here);
-            }
-            let before = line[..here].iter().rev().take_while(|g| part(g)).count();
-            let mut end = here + line[here..].iter().take_while(|g| part(g)).count() - 1;
-            // The end of a sentence is not the end of its last word.
-            while end > here && ".,:;!?".contains(line[end].text) {
-                end -= 1;
-            }
-            (here - before, end)
-        });
+        let (start, end) = address(&line, here).map_or_else(
+            || {
+                let part = |glyph: &Glyph<'_>| glyph.at.is_some() && in_word(glyph.text);
+                if !part(&line[here]) {
+                    return (here, here);
+                }
+                let before = line[..here].iter().rev().take_while(|g| part(g)).count();
+                let mut end = here + line[here..].iter().take_while(|g| part(g)).count() - 1;
+                // The end of a sentence is not the end of its last word.
+                while end > here && ".,:;!?".contains(line[end].text) {
+                    end -= 1;
+                }
+                (here - before, end)
+            },
+            |found| (found.start, found.end),
+        );
         line[start].at.zip(line[end].at)
-    }
-
-    /// The web address under `at`, as it is written, and whether it may go on
-    /// out of sight.
-    pub(super) fn address_at(&self, region: Region, at: Position) -> Option<(String, bool)> {
-        let line = self.line(region, at.y);
-        let at = self.whole(region, at);
-        let here = line.iter().position(|glyph| glyph.at == Some(at))?;
-        let (start, end) = address(&line, here)?;
-        let text = line[start..=end].iter().map(|glyph| glyph.text).collect();
-        let last = line[end].at?;
-        let wide = u16::try_from(line[end].text.width()).unwrap_or(1);
-        let next = Position::new(last.x + wide, last.y);
-        let shortened = line.get(end + 1).is_some_and(|glyph| glyph.text == "…");
-        let edge = next.x >= region.area.right() || self.map.marked(next);
-        let over = end + 1 == line.len() && edge;
-        Some((text, shortened || over))
     }
 
     /// The text from the first to the last cell of `range`, as one pastes it:
@@ -265,7 +261,7 @@ fn in_word(text: &str) -> bool {
 
 /// What an address is made of. Anything else ends it, an invisible character
 /// included: what opens is what is seen.
-fn in_address(text: &str) -> bool {
+pub(super) fn in_address(text: &str) -> bool {
     let mut chars = text.chars();
     let one = chars
         .next()
@@ -273,8 +269,8 @@ fn in_address(text: &str) -> bool {
     one && chars.next().is_none()
 }
 
-/// The first and the last character of the web address `here` is in.
-fn address(line: &[Glyph<'_>], here: usize) -> Option<(usize, usize)> {
+/// The web address the character `here` is in.
+pub(super) fn address(line: &[Glyph<'_>], here: usize) -> Option<Found> {
     let reads = |from: usize, word: &str| {
         word.chars().enumerate().all(|(i, c)| {
             line.get(from + i).is_some_and(|g| {
@@ -291,7 +287,8 @@ fn address(line: &[Glyph<'_>], here: usize) -> Option<(usize, usize)> {
             continue;
         }
         let run = line[from..].iter().take_while(|g| in_address(g.text));
-        let mut end = from + run.count() - 1;
+        let reach = from + run.count() - 1;
+        let mut end = reach;
         // What closes the sentence, the quote or the bracket around it.
         let count =
             |end: usize, what: &str| line[from..=end].iter().filter(|g| g.text == what).count();
@@ -304,7 +301,11 @@ fn address(line: &[Glyph<'_>], here: usize) -> Option<(usize, usize)> {
             end -= 1;
         }
         if here <= end {
-            return Some((from, end));
+            return Some(Found {
+                start: from,
+                end,
+                reach,
+            });
         }
         from = end + 1;
     }
@@ -331,8 +332,18 @@ pub(super) fn checked(text: &str) -> Result<String, &'static str> {
     if !host.chars().any(|c| c.is_ascii_alphanumeric()) || !host.chars().all(plain) {
         return Err("the host of this address is not plain letters: not opened");
     }
-    let mut safe = format!("{}://{host}", scheme.to_ascii_lowercase());
-    for c in path.chars() {
+    let safe = format!("{}://{host}{}", scheme.to_ascii_lowercase(), encoded(path));
+    if safe.len() > 4_096 {
+        return Err("this address is too long: not opened");
+    }
+    Ok(safe)
+}
+
+/// `text` with everything that is not a plain character written as its bytes:
+/// nothing in it can pass for something else.
+pub(super) fn encoded(text: &str) -> String {
+    let mut safe = String::new();
+    for c in text.chars() {
         if c.is_ascii_graphic() {
             safe.push(c);
         } else {
@@ -342,8 +353,5 @@ pub(super) fn checked(text: &str) -> Result<String, &'static str> {
             }
         }
     }
-    if safe.len() > 4_096 {
-        return Err("this address is too long: not opened");
-    }
-    Ok(safe)
+    safe
 }

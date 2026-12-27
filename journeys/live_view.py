@@ -1,12 +1,14 @@
-"""Live view: Enter on an agent shows its screen in volee, and what you type goes to it.
+"""Live view: Enter on an agent shows its screen in volee; after `i`, what you type goes to it.
 
 A real haiku session runs in a tmux window (or, in `live-view-rex`, in a Rex session) and
 volee in another. Enter opens the agent's screen; text, Enter, Backspace, the arrows, Tab,
 Shift+Tab, Ctrl+C, Esc, a paste and Ctrl+Space are typed in volee and must reach the agent:
 proved by its transcript, by what the pane itself shows (read from the multiplexer, not from
-volee) and by the bytes an editor Claude Code started received. Ctrl+Q comes back. Then a
+volee) and by the bytes an editor Claude Code started received. Ctrl+Q goes back to NORMAL, and
+once more to volee. Then a
 pane bigger and smaller than the view, and an agent that leaves while it is viewed: GONE
-when its pane closes, LEFT when a shell stays, and no key reaches that shell.
+when its pane closes, LEFT when a shell stays, and no key reaches that shell. Left while it was
+written to, what is typed stays a text in the window until esc or ctrl+q.
 
     python3 journeys/live_view.py
     python3 journeys/live_view_rex.py
@@ -17,6 +19,8 @@ import time
 
 import journey as J
 import livekit as K
+import mousekit as M
+import nomux as N
 
 ESSAY = ("Use the Bash tool to run exactly this command, once: "
          "python3 -c 'import time; time.sleep(60)' . Then say done.")
@@ -39,7 +43,6 @@ def prompt_line(agent):
 
 def run(j, rex=False):
     os.makedirs(j.sandbox.trials, exist_ok=True)
-    where = "Rex" if rex else "tmux"
     j.require("the journey's daemon starts", j.start_daemon())
     editor, base = K.make_editor(j, "ed")
     agent = K.start_agent(j, "view", rex=rex, editor=editor, allow="Bash(python3:*)")
@@ -49,9 +52,13 @@ def run(j, rex=False):
 
     # ---- opening ----------------------------------------------------------------------
     j.require("Enter opens its live view", K.open_view(j, ui, agent))
-    j.check("the view says LIVE and where the agent runs",
-            ui.sees("LIVE") and ui.sees(where, "back to volee"))
+    j.check("in NORMAL, and it says how to write and how to go",
+            ui.sees("i writes to " + agent.name, "esc back to volee"))
+    # A Rex window is 80 columns wide here: the title has no room for it.
+    j.check("the title says where the agent runs", rex or ui.sees("·  in tmux"), ui.screen()[:400])
     j.check("it shows the agent's own screen", ui.sees("Claude Code", "❯"))
+    j.require("i goes to INSERT, and the keys go to the agent",
+              N.write(ui, agent.name) and ui.sees("keys go to " + agent.name, "ctrl+q back to NORMAL"))
 
     # ---- text, Enter -----------------------------------------------------------------
     first = "Reply OK only, no tools. Tag alpha"
@@ -174,11 +181,13 @@ def run(j, rex=False):
 
     # ---- the way back --------------------------------------------------------------------------
     ui.keys("ctrl+q")
-    j.check("Ctrl+Q comes back to volee",
-            ui.lacks("keys go to " + agent.name) and ui.sees("1 Tree", agent.name[:12]))
+    j.check("Ctrl+Q goes back to NORMAL", N.opened(ui, agent.name, 5))
+    ui.keys("ctrl+q")
+    j.check("once more, it comes back to volee",
+            N.closed(ui, agent.name) and ui.sees("1 Tree", agent.name[:12]))
     j.check("and the agent was not ended by it", agent.listed() is not None)
     ui.keys("Enter")
-    j.check("Enter opens the view again", ui.sees("keys go to " + agent.name))
+    j.check("Enter opens the view again, in NORMAL", N.opened(ui, agent.name))
     ui.keys("ctrl+q")
 
     # ---- a pane bigger and smaller than the view --------------------------------------------------
@@ -187,6 +196,7 @@ def run(j, rex=False):
     # ---- the agent leaves ------------------------------------------------------------------------------
     leaves(j, rex, ui, shell=False)
     leaves(j, rex, ui, shell=True)
+    leaves(j, rex, ui, shell=False, written=False)
     ui.keys("q")
 
 
@@ -206,52 +216,82 @@ def sizes(j, rex, ui, agent):
         word = "size{}".format(cols)
         j.check("the view says the pane is {}x{}".format(cols, rows),
                 ui.sees("{}x{}".format(cols, rows), timeout=15))
+        j.require("i writes to it", N.write(ui, agent.name))
         text = "Reply OK only, no tools. Tag " + word
         ui.type(text)
         ui.keys("Enter")
         j.check("keys still reach an agent in a pane {}x{}".format(cols, rows),
                 K.submitted(j, agent, text))
         j.require("the agent answers", K.rest(j, agent))
-        ui.keys("ctrl+q")
+        N.leave(ui, agent.name)
     K.tmux_window_size(j, agent.pane, 200, 50)
 
 
-def leaves(j, rex, ui, shell):
+# Letters that are commands of volee, here or in a window that ended.
+REST = "quit then delete or remove it"
+
+
+def leaves(j, rex, ui, shell, written=True):
     """An agent started as the pane's own command (the pane closes when it leaves: GONE)
-    or from a shell (the shell stays: LEFT) quits while it is viewed."""
-    label = "left" if shell else "gone"
+    or from a shell (the shell stays: LEFT) quits while it is viewed: in INSERT when it is
+    `written` to, where what is typed stays a text, or in NORMAL."""
+    label = ("left" if shell else "gone") + ("" if written else "read")
     agent = K.start_agent(j, label, rex=rex, shell=shell)
     j.require("the {} agent rests".format(label), K.rest(j, agent))
     K.clear_filter(ui)  # the filter an earlier view left
     j.require("volee lists it", ui.sees(agent.name, timeout=40))
-    j.require("its view opens ({})".format(label), K.open_view(j, ui, agent))
-    # The agent quits by itself, typed in its own pane, not through volee.
-    agent.pane.type("/exit")
-    agent.pane.keys("Enter")
+    j.require("its view opens ({})".format(label),
+              (K.talk_to if written else K.open_view)(j, ui, agent))
+    # The agent ends by what is typed in its own pane, not through volee.
+    if written:
+        ui.type("Look at the total first, ")
+        j.require("the start of a sentence is the agent's",
+                  j.wait(lambda: "Look at the total first," in agent.pane.screen(), 10))
+        agent.pane.keys("ctrl+c", "ctrl+c", "ctrl+c", pause=0.3)
+    else:
+        agent.pane.type("/exit")
+        agent.pane.keys("Enter")
     word = "LEFT" if shell else "GONE"
     j.check("the view says " + word + " when the agent " + (
         "leaves a shell behind" if shell else "closes its pane"),
             ui.sees(word, "nothing you type is sent", timeout=40, every=0.05))
-    if shell:
-        marker = j.prefix + "-leak"
-        line = "touch " + os.path.join(j.sandbox.trials, marker)
-        ui.type(line)
+    if not written:
         time.sleep(1)
-        j.check("what is typed meanwhile is not sent: the shell's line stays empty",
-                marker not in agent.pane.screen())
         ui.keys("Enter")
-        time.sleep(1)
+        j.check("read in NORMAL, Enter goes back to volee", ui.lacks(word))
+        return
+    j.check("nothing is waiting to be sent yet, and volee says where a text goes",
+            ui.sees("What you type now is not sent: it stays here."), ui.screen())
+    marker = j.prefix + "-leak"
+    line = "touch " + os.path.join(j.sandbox.trials, marker)
+    time.sleep(4)  # A pause makes no command of what follows.
+    ui.type(line)
+    ui.keys("Enter")
+    time.sleep(2)
+    for letter in REST:
+        ui.type(letter, pause=0.05)
+    time.sleep(1)
+    j.check("the letters and Enter are a text in sight, that is not sent",
+            ui.sees("Not sent, select it to copy it:", line[-20:], REST, word), ui.screen())
+    j.check("and none of it acted: the same conversation, and volee behind it",
+            ui.sees(agent.name, "1 Tree") and "volee-ended" not in ui.screen(), ui.screen())
+    ui.show("what was not sent, " + word)
+    x, y = M.find(ui, REST)
+    J.write_text(j.copied, "(nothing)")
+    M.drag(ui, (x, y), (x + len(REST) - 1, y))
+    j.check("a drag copies it", j.wait(
+        lambda: J.read_text(j.copied).strip() == REST, 5, 0.1),
+        repr(J.read_text(j.copied)))
+    if shell:
+        j.check("the shell's line stays empty", marker not in agent.pane.screen())
         j.check("and nothing ran in that shell",
-                not os.path.exists(os.path.join(j.sandbox.trials, marker))
-                and marker not in agent.pane.screen())
-        j.check("Enter went back to volee", ui.lacks(word))
+                not os.path.exists(os.path.join(j.sandbox.trials, marker)))
+        ui.keys("Escape", pause=0)
     else:
         j.check("the pane is gone", not agent.pane.runs())
-        # Enter waits for half a second, the back key never does.
-        for _ in range(4):
-            ui.keys("ctrl+q", pause=0)
-        j.check("ctrl+q pressed quickly goes back to volee at once",
-                ui.lacks(word, timeout=0.5, every=0.1))
+        ui.keys("ctrl+q", pause=0)
+    j.check("{} pressed once goes back to volee".format("esc" if shell else "ctrl+q"),
+            ui.lacks(word, timeout=2, every=0.1) and "volee-ended" not in ui.screen(), ui.screen())
 
 
 def main():

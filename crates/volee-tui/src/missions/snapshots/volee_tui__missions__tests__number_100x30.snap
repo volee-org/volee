@@ -7,7 +7,7 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃  volee 0.25.1 · Fixes after 0.25.0             opened by lead, 03:00  ┃
-│   ◆ lead             ○ │ ┃  mission/volee-0.25.1  +84 −12 ↑2                       volee → main  ┃
+│   ◆ lead             ○ │ ┃  mission/volee-0.25.1  Not published yet.               volee → main  ┃
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃    ✓ 1  A triple click copies the word          asked by lead, 03:00  ┃
 │   ◆ checkout-slow    ● │ ┃         The word under the pointer is copied, not the line.           ┃

@@ -579,6 +579,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
         self.connection = Connection::Online;
@@ -590,7 +591,10 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_a_line = self.on_the_inbox()
+        // Under a conversation too: closing it comes back to that line, for as
+        // long as it is one.
+        let on_a_line = self.view == View::Messages
+            && !self.talk.on
             && self
                 .selected
                 .as_ref()
@@ -1132,7 +1136,7 @@ impl App {
             return Some(Section::Missions);
         }
         // Listed even under the lead that has them, as the missions are.
-        if agent.before_missions {
+        if agent.outside_missions() {
             return Some(Section::Before);
         }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
@@ -1860,11 +1864,15 @@ impl App {
             self.arm();
             return self.played(effect);
         }
-        if self.late_for_the_asks() && self.drops_late(key) {
+        if self.late_for_the_asks(Some(key)) && self.drops_late(key) {
             return None;
         }
         let effect = if self.live.is_some() {
-            self.live_key(key)
+            if self.overlay.is_some() {
+                self.over_the_view(key)
+            } else {
+                self.live_key(key)
+            }
         } else {
             if self.now >= self.note_until {
                 self.note = None;
@@ -2124,9 +2132,23 @@ impl App {
             KeyCode::Enter => match self.can_press(Do::View) {
                 Ok(()) => {
                     let id = self.selected_agent()?.session_id.clone();
-                    return self.view_agent(id);
+                    return self.view_agent(id, crate::live::ViewMode::Normal);
                 }
-                Err(why) => self.say(why),
+                Err(why) => {
+                    self.say(why);
+                    self.hold_the_sentence();
+                }
+            },
+            KeyCode::Char('i') => match self.can_press(Do::View) {
+                Ok(()) => {
+                    let id = self.selected_agent()?.session_id.clone();
+                    return self.write_to(id);
+                }
+                Err(why) => {
+                    self.say(why);
+                    // What follows was for the agent, however slowly it is typed.
+                    self.hold_the_sentence();
+                }
             },
             KeyCode::Char('p') => return self.go_there(),
             _ => {}
@@ -2170,6 +2192,7 @@ impl App {
         }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
+                self.ends_the_word();
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
                 let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
