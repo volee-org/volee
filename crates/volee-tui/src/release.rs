@@ -16,6 +16,7 @@ use volee_proto::trees::{Looking, MissionRelease, Release, ReleaseParams, Releas
 use volee_proto::ui::{UiAgent, UiSubscribe};
 
 use crate::close::{self, Plan, Reach, Stop, Tidy};
+use crate::end::Target;
 
 /// How long the daemon has to answer.
 const ANSWER: Duration = Duration::from_secs(60);
@@ -71,13 +72,13 @@ fn step(
 
 /// The commands that show a session of the background with `claude attach`:
 /// somebody looks at it.
-fn attached(session: &str, machine: close::programs::ReadMachine) -> Result<bool, String> {
-    let short: String = session.chars().take(8).collect();
+/// `short` is what Claude Code calls it there.
+fn attached(short: &str, machine: close::programs::ReadMachine) -> Result<bool, String> {
     let pids: Vec<u32> = machine()?.iter().map(|program| program.pid).collect();
     Ok(
         process::details(&pids, volee_proto::records::LAUNCH_VARIABLE)
             .values()
-            .any(|details| shows(&details.command, &short)),
+            .any(|details| shows(&details.command, short)),
     )
 }
 
@@ -100,12 +101,16 @@ fn find(session: &str, asked: &Asked, reach: &Reach) -> Result<Found, String> {
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
     let stop = match agent.filter(|agent| agent.alive) {
         Some(agent) => {
-            if attached(session, reach.machine).map_err(nothing)? {
+            let stop = target(agent, &record, reach).map_err(nothing)?;
+            // Its own word for it: a `/clear` there changes only the session.
+            if let Some(Target::Background { id, .. }) = stop.as_ref().map(|stop| &stop.target)
+                && attached(id, reach.machine).map_err(nothing)?
+            {
                 return Err(nothing(
                     "somebody looks at it with `claude attach`".to_owned(),
                 ));
             }
-            target(agent, &record, reach).map_err(nothing)?
+            stop
         }
         None => None,
     };

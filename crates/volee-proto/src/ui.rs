@@ -88,6 +88,19 @@ pub struct PaneInfo {
     pub env: BTreeMap<String, String>,
     /// Whether it runs in Claude Code's background supervisor.
     pub background: bool,
+    /// What `claude attach` calls it there; `None` from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+}
+
+impl PaneInfo {
+    /// What `claude attach` calls `session`, which runs in the background: the
+    /// start of the id it was started with, even once a `/clear` gave it another.
+    #[must_use]
+    pub fn attach_id(&self, session: &str) -> String {
+        let short = || session.chars().take(8).collect();
+        self.handle.clone().unwrap_or_else(short)
+    }
 }
 
 /// Everything an interface shows.

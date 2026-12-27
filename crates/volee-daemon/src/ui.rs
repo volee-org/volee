@@ -535,6 +535,7 @@ pub(crate) async fn panes(
         .find(|agent| agent.session_id == params.session_id)
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))?;
     let (pid, cwd, background) = (agent.pid, agent.cwd.clone(), agent.background);
+    let handle = agent.handle.clone();
     let sources = Arc::clone(&ui.sources);
     let mut env = tokio::task::spawn_blocking(move || sources.pane_variables(&params.session_id))
         .await
@@ -546,6 +547,7 @@ pub(crate) async fn panes(
         cwd,
         env,
         background,
+        handle,
     })
 }
 

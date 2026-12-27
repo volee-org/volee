@@ -788,6 +788,7 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         session_id,
         name: session.name.clone(),
         background: session.background,
+        handle: session.handle.clone(),
         alive: session.alive,
         pid: session.pid,
         cwd: session.cwd.clone(),
