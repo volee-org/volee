@@ -1,7 +1,9 @@
 //! The mechanical nightingale: enamelled plates, rivets, a screen for a face, a key in its back.
 
 use super::look::{Eye, Look, Pose, Rank, Size, blank, lit, twig};
-use super::paint::{Ell, Fineness, GOLD, Grid, Ink, Ramp, STEEL, Tone, WHITE, mix, ramp, round};
+use super::paint::{
+    CREAM, Ell, Fineness, GOLD, Grid, Ink, Ramp, STEEL, Tone, WHITE, mix, ramp, round,
+};
 
 const GLASS: Ink = 0x0d0b16;
 
@@ -113,7 +115,7 @@ pub(crate) fn draw(o: &Look, fine: Fineness) -> Grid {
     };
     g.ell(hx, hy, 5. * u, 4.1 * u, Tone::Lit(r), casing);
     if o.cap {
-        g.cap((hx, hy), (5. * u, 4.1 * u), hy - 2.2 * u);
+        g.cap((hx, hy), (5. * u, 4.1 * u), hy - 2.2 * u, CREAM[2]);
     }
     let screen = Ell {
         power: 4.,

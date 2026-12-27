@@ -16,6 +16,7 @@ pub(crate) fn draw(o: &Look, fine: Fineness) -> Grid {
     }
 }
 
+#[allow(clippy::too_many_lines)] // One stroke after the other, as below.
 fn flying(o: &Look, fine: Fineness) -> Grid {
     let (s, u) = (o.size, o.size.u());
     let mut g = blank(s, o.dir, fine);
@@ -87,7 +88,12 @@ fn flying(o: &Look, fine: Fineness) -> Grid {
         g.dot(9. * u, y0, GOLD[2]);
     }
     if o.cap {
-        g.cap((6.2 * u, y0 - 0.9 * u), (3. * u, 2.7 * u), y0 - 2. * u);
+        g.cap(
+            (6.2 * u, y0 - 0.9 * u),
+            (3. * u, 2.7 * u),
+            y0 - 2. * u,
+            CREAM[2],
+        );
     }
     eye(&mut g, 6.8 * u, y0 - 2. * u, s, o.eye);
     if let Some(c) = o.scarf {
@@ -363,7 +369,12 @@ fn perched(o: &Look, fine: Fineness) -> Grid {
     };
     g.ell(hx, hy, 3.5 * u * hs, 3.1 * u * hs, back, head);
     if o.cap {
-        g.cap((hx, hy), (3.5 * u * hs, 3.1 * u * hs), hy - 1.1 * u * hs);
+        g.cap(
+            (hx, hy),
+            (3.5 * u * hs, 3.1 * u * hs),
+            hy - 1.1 * u * hs,
+            CREAM[2],
+        );
     }
     if !sleep {
         // Wide enough to be seen across the tree.
