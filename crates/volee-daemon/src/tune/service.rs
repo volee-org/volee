@@ -968,6 +968,10 @@ impl Tuner {
             settings: settings.is_file().then_some(settings),
         };
         let mut plan = plan::plan(&known.agent, record, &ground, &now, &new)?;
+        // Its own worktree is on the branch it was on when it was stopped.
+        if plan.branch.is_none() && plan.folder != plan.from {
+            plan.branch = info.flatten().and_then(|info| info.branch);
+        }
         plan.undoes = entry.undo.is_some();
         plan.asked_at = entry.change.since;
         if let Some(words) = entry.undo.as_ref().and_then(|undo| undo.words.clone()) {
@@ -1412,6 +1416,108 @@ mod tests {
         // Not stopped by volee, the doubt is a true one.
         let why = "it works".to_owned();
         assert!(shown(Progress::Waiting { why }).doubt.is_some());
+    }
+
+    /// volee stops the agent itself: the one above it is told neither that it ended nor
+    /// that it failed, and hears nothing twice once it is back, in the same session or in
+    /// a copy.
+    #[test]
+    fn an_agent_stopped_for_a_change_is_not_reported_to_the_one_above_it() {
+        use crate::reports::{self, Event, StopFacts, What};
+        use volee_core::state::AgentState;
+        use volee_proto::ui::Place;
+
+        let now = now_ms();
+        let ended = StopFacts {
+            turn: Some(5),
+            at: Some(now - 90_000),
+            ..StopFacts::default()
+        };
+        // The worst its hooks could say: a prompt came right before the stop.
+        let cut = StopFacts {
+            open: Some((6, now - 80_000)),
+            ..ended.clone()
+        };
+        let listed = |session: &str, state: AgentState| {
+            let of = |id: &str, place, parent: Option<&str>, state: AgentState| UiAgent {
+                session_id: id.to_owned(),
+                name: Some(id.to_owned()),
+                place,
+                parent: parent.map(str::to_owned),
+                alive: state != AgentState::Stopped,
+                state: Some(state),
+                ..UiAgent::default()
+            };
+            vec![
+                of("lead", Place::Lead, None, AgentState::Idle),
+                of(session, Place::Worker, Some("lead"), state),
+            ]
+        };
+        let found = |agents: Vec<UiAgent>, facts: &StopFacts| -> Vec<Event> {
+            let session = agents[1].session_id.clone();
+            let snapshot = Snapshot {
+                agents,
+                ..Snapshot::default()
+            };
+            let stops = HashMap::from([(session, facts.clone())]);
+            reports::events(&snapshot, &stops, &HashSet::new(), false, "volee", now)
+        };
+        for into in ["w", "copy"] {
+            let dir = tempfile::tempdir().unwrap();
+            let store = volee_store::Store::open(&dir.path().join("v.db")).unwrap();
+            let path = dir.path().join(kept::FILE);
+            let told = |events: Vec<Event>| -> Vec<What> {
+                let file = dir.path().join(reports::FILE);
+                let added = reports::update(&file, |file| (file.record(events, true, now), true));
+                added.unwrap().iter().map(|report| report.what).collect()
+            };
+            let show = |mut agents: Vec<UiAgent>| {
+                show(&path, &[], &|_| Arc::default(), &mut agents);
+                agents
+            };
+            assert_eq!(
+                told(found(listed("w", AgentState::Idle), &ended)),
+                [What::Ended]
+            );
+
+            let wanted = Wanted {
+                effort: Some("high".to_owned()),
+                ..Wanted::default()
+            };
+            kept::update(&path, |kept| {
+                kept.ask("w", &wanted, None, Vec::new(), String::new(), now)?;
+                kept.progress("w", Progress::Stopped, now);
+                Ok(())
+            })
+            .unwrap();
+            let stopped = listed("w", AgentState::Stopped);
+            // Stopped by anyone else, it would be told.
+            assert!(!found(stopped.clone(), &cut).is_empty(), "{into}");
+            assert!(!found(stopped.clone(), &ended).is_empty(), "{into}");
+            for facts in [&ended, &cut] {
+                assert_eq!(found(show(stopped.clone()), facts), [], "{into}");
+            }
+
+            // Back: its work and its reports go with it, then its change is over.
+            if into != "w" {
+                let via = crate::follow::Via::Settings;
+                crate::follow::go_on(&store, dir.path(), "w", into, via, now).unwrap();
+            }
+            kept::update(&path, |kept| {
+                let back = Progress::Back {
+                    session_id: into.to_owned(),
+                    model_to_confirm: false,
+                };
+                kept.progress("w", back, now);
+                kept.follow("w", into);
+                Ok(())
+            })
+            .unwrap();
+            // The turn before is all that is known of a copy.
+            let again = found(show(listed(into, AgentState::Idle)), &ended);
+            assert_eq!(again.len(), 1, "{into}: {again:?}");
+            assert_eq!(told(again), [], "{into}: said already");
+        }
     }
 
     /// A daemon that was cut between the copy and the end of the change holds both again

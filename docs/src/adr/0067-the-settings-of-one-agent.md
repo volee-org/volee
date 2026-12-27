@@ -210,6 +210,13 @@ Whether the agent was ended, or its mission closed, is asked right before each s
 once `claude --bg` works: an end noted in those seconds comes too late. The agent comes back,
 is shown running, and can be ended again.
 
+Given the name of a worktree that went, `claude -w` makes a new one from the base: the agent would
+seem well there, without its branch. So right before each start, the one that puts it back too, the
+folder must be there, be that worktree and be on its branch. Otherwise nothing is started and the
+person reads why; when git does not answer, it is asked again later. The other way round, no
+worktree is removed while an agent of it is held for a change or is being started again, and none is
+started there from the last look to the end of the removal.
+
 An effort and a model said by a hook are given again: they are no rights, and the person can
 change them in the session. An agent could forge one, and so raise its own model or effort at
 its next restart. That costs quota, and widens no right.

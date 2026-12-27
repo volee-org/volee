@@ -27,7 +27,7 @@ use volee_harness::Harness;
 use volee_proto::act::{
     Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
-use volee_proto::again::{AgainClaim, ClaimParams};
+use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
@@ -2198,6 +2198,54 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     assert!(gone.ok, "{gone:?}");
     let said = world.client.call::<RecordsCloseMission>(close()).await;
     said.unwrap();
+}
+
+/// It is stopped, and somebody has it in hand to start it again: nothing of it runs,
+/// and neither its worktree nor its mission goes. An earlier client, which does not say
+/// whom it leaves, is told that too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_back_keeps_its_worktree_and_its_mission() {
+    let world = start().await;
+    let pid = common::a_process();
+    let given = world.launched("back", None, pid).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("back.jsonl"), "{}\n").unwrap();
+    world.hook("back", "UserPromptSubmit").await;
+    world.list("back", &folder, AgentState::Stopped, pid);
+    world
+        .snapshot(|s| s.again.iter().any(|a| a.session_id == "back"))
+        .await;
+    let claim = ClaimParams {
+        session_id: "back".to_owned(),
+        ..ClaimParams::default()
+    };
+    let said = world.client.call::<AgainClaim>(claim).await.unwrap();
+    assert!(said.start.is_some(), "{said:?}");
+    let tidy = || TidyWorktree {
+        repo: world.repo.clone(),
+        path: folder.clone(),
+        ..TidyWorktree::default()
+    };
+    let kept = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    assert!(
+        !kept.ok && kept.message.contains("back is being started again"),
+        "{kept:?}"
+    );
+    assert!(folder.is_dir());
+    let said = world.close("back").await.unwrap_err();
+    assert!(said.contains("back is being started again"), "{said}");
+    // It did not start after all: both go.
+    let done = again::DoneParams {
+        session_id: "back".to_owned(),
+        said: "it did not start".to_owned(),
+        ..again::DoneParams::default()
+    };
+    assert!(world.client.call::<AgainDone>(done).await.unwrap().ok);
+    let gone = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    assert!(gone.ok, "{gone:?}");
+    world.close("back").await.unwrap();
 }
 
 /// It was launched there, and the person linked it elsewhere since: it is not

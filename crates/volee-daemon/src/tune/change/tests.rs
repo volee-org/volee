@@ -37,7 +37,10 @@ struct Fake {
     strays: bool,
     /// Whether what it starts is in no list.
     hides: Cell<bool>,
-    loses_the_folder: bool,
+    /// Its folder is gone once this many things were done.
+    loses_the_folder: Option<usize>,
+    /// This many times, git does not say where it is.
+    mute_git: Cell<usize>,
 }
 
 impl Fake {
@@ -181,8 +184,14 @@ impl Hands for Fake {
         Ok(session)
     }
 
-    fn folder_is_there(&self, _: &Plan) -> bool {
-        !self.loses_the_folder
+    fn lost_its_place(&self, _: &Plan) -> Result<Option<String>, String> {
+        if self.mute_git.get() > 0 {
+            self.mute_git.set(self.mute_git.get() - 1);
+            return Err("git did not answer".to_owned());
+        }
+        let done = self.did.borrow().len();
+        let gone = self.loses_the_folder.is_some_and(|after| done >= after);
+        Ok(gone.then(|| "its folder /w is gone".to_owned()))
     }
 
     fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool> {
@@ -435,11 +444,35 @@ fn one_that_claude_started_and_does_not_list_can_run() {
 
 #[test]
 fn a_folder_that_went_is_said_and_nothing_starts_without_it() {
-    let mut fake = Fake::with("first000", true);
-    fake.loses_the_folder = true;
-    let (end, _) = run(&fake, Way::Same, Stage::Untouched);
-    assert!(matches!(end, End::Failed(_, None)), "{end:?}");
-    assert_eq!(fake.running(), [""; 0]);
+    let did = |way: Way, after: usize, refuses: bool| {
+        let mut fake = Fake::with("first000", true);
+        (fake.loses_the_folder, fake.refuses) = (Some(after), refuses);
+        let (end, _) = run(&fake, way, Stage::Untouched);
+        let End::Failed(why, None) = end else {
+            panic!("{end:?}");
+        };
+        assert!(why.contains("its folder /w is gone"), "{why}");
+        assert_eq!(fake.running(), [""; 0]);
+        fake.did()
+    };
+    assert_eq!(did(Way::Same, 0, false), "stop first000, rm first000");
+    // Given its name, Claude Code would make an empty worktree for the copy.
+    assert_eq!(did(Way::Copy, 0, false), "stop first000");
+    assert_eq!(did(Way::Copy, 2, true), "stop first000, start new");
+}
+
+/// Not to know is no reason to give up, nor to start: it is asked again.
+#[test]
+fn nothing_starts_while_git_does_not_say_where_it_is() {
+    let fake = Fake::with("first000", true);
+    fake.mute_git.set(1);
+    let mut plan = plan(Way::Copy);
+    let mut note = |_: Stage, _: &Plan| Ok(());
+    let end = make(&fake, &mut plan, Stage::Untouched, &mut note);
+    assert_eq!(end, End::NotYet("git did not answer".to_owned()));
+    assert_eq!(fake.did(), "stop first000");
+    let end = make(&fake, &mut plan, Stage::Starting, &mut note);
+    assert_eq!(end, End::Back("copy1".to_owned()));
 }
 
 #[test]

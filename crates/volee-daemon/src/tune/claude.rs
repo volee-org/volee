@@ -152,26 +152,14 @@ impl Claude {
 
 impl Hands for Claude {
     fn missing(&self, plan: &Plan) -> Option<String> {
-        for folder in [&plan.folder, &plan.from] {
-            if !folder.is_dir() {
-                return Some(format!("its folder {} is gone", folder.display()));
-            }
+        if let Ok(Some(why)) | Err(why) = self.lost_its_place(plan) {
+            return Some(why);
+        }
+        if !plan.from.is_dir() {
+            return Some(format!("its folder {} is gone", plan.from.display()));
         }
         if let Some(file) = plan.files.iter().find(|file| !file.is_file()) {
             return Some(format!("the file {} is gone", file.display()));
-        }
-        if let (Some(branch), Some(git)) = (&plan.branch, &self.git) {
-            let now = match git.repo_info(&plan.folder) {
-                Ok(info) => info.and_then(|info| info.branch),
-                Err(error) => return Some(error.to_string()),
-            };
-            if now.as_ref() != Some(branch) {
-                return Some(format!(
-                    "{} is on {}, not on {branch}",
-                    plan.folder.display(),
-                    now.as_deref().unwrap_or("no branch")
-                ));
-            }
         }
         let made = DirBuilder::new()
             .recursive(true)
@@ -258,8 +246,33 @@ impl Hands for Claude {
         }
     }
 
-    fn folder_is_there(&self, plan: &Plan) -> bool {
-        plan.folder.is_dir()
+    fn lost_its_place(&self, plan: &Plan) -> Result<Option<String>, String> {
+        let folder = plan.folder.display();
+        if !plan.folder.is_dir() {
+            return Ok(Some(format!("its folder {folder} is gone")));
+        }
+        // Started from elsewhere, it is in a worktree of its own.
+        let in_worktree = plan.folder != plan.from;
+        let Some(git) = self
+            .git
+            .as_ref()
+            .filter(|_| in_worktree || plan.branch.is_some())
+        else {
+            return Ok(None);
+        };
+        let info = git
+            .repo_info(&plan.folder)
+            .map_err(|error| error.to_string())?;
+        let top = info.as_ref().map(|info| info.top_level.as_path());
+        if in_worktree && !top.is_some_and(|top| crate::acts::same(top, &plan.folder)) {
+            return Ok(Some(format!("{folder} is no worktree any more")));
+        }
+        let now = info.and_then(|info| info.branch);
+        let other = (plan.branch.as_ref()).filter(|branch| now.as_ref() != Some(branch));
+        Ok(other.map(|branch| {
+            let now = now.as_deref().unwrap_or("no branch");
+            format!("{folder} is on {now}, not on {branch}")
+        }))
     }
 
     fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool> {
@@ -448,5 +461,67 @@ mod tests {
         assert!(over.exists(), "nobody could say which are needed");
         tidy(home.path(), || Some(vec![kept.clone()]));
         assert!(kept.exists() && !over.exists());
+    }
+
+    /// Claude Code makes a new worktree of that name when the first one went.
+    #[test]
+    fn an_agent_comes_back_only_in_its_worktree_on_its_branch() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let repo = home.join("shop");
+        let folder = repo.join(".claude/worktrees/cart");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |dir: &Path, args: &[&str]| {
+            let mut git = Command::new("git");
+            git.arg("-C").arg(dir);
+            git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
+            git.args(["-c", "commit.gpgsign=false"]);
+            let out = git.args(args).output().unwrap();
+            assert!(out.status.success(), "git {args:?}: {out:?}");
+        };
+        let worktree = folder.to_str().unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        git(
+            &repo,
+            &["worktree", "add", "-q", "-b", "mission/cart", worktree],
+        );
+        let claude = Claude {
+            program: "false".to_owned(),
+            git: Some(Arc::new(volee_git::GitCli::new())),
+            launches: Box::new(|| Ok(Vec::new())),
+            ended: Box::new(|_, _| false),
+            answers: home.join("answers"),
+            projects: None,
+        };
+        let mut plan = Plan {
+            from: repo.clone(),
+            folder: folder.clone(),
+            branch: Some("mission/cart".to_owned()),
+            ..Plan::default()
+        };
+        assert_eq!(claude.lost_its_place(&plan), Ok(None));
+        git(&folder, &["switch", "-q", "-c", "other"]);
+        let said = claude.lost_its_place(&plan).unwrap().unwrap();
+        assert!(said.ends_with("is on other, not on mission/cart"), "{said}");
+        git(&folder, &["switch", "-q", "--detach"]);
+        let said = claude.lost_its_place(&plan).unwrap().unwrap();
+        assert!(
+            said.ends_with("is on no branch, not on mission/cart"),
+            "{said}"
+        );
+        plan.branch = None;
+        assert_eq!(claude.lost_its_place(&plan), Ok(None), "it had none");
+
+        git(&repo, &["worktree", "remove", worktree]);
+        let said = claude.lost_its_place(&plan).unwrap().unwrap();
+        assert!(said.ends_with("is gone"), "{said}");
+        // A folder of that name is not the worktree: git answers for the checkout.
+        std::fs::create_dir_all(&folder).unwrap();
+        let said = claude.lost_its_place(&plan).unwrap().unwrap();
+        assert!(said.ends_with("is no worktree any more"), "{said}");
+        // One that works in a folder of the person has no worktree to lose.
+        plan.folder.clone_from(&plan.from);
+        assert_eq!(claude.lost_its_place(&plan), Ok(None));
     }
 }
