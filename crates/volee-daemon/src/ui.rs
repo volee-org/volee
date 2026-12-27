@@ -1635,6 +1635,7 @@ impl Sources {
         let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
+            lapsed: Vec::new(),
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),

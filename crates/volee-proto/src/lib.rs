@@ -14,6 +14,7 @@
 //! - [`ui`]: the snapshot an interface draws, and where an agent runs.
 //! - [`plumage`]: the colour of each agent, the same everywhere.
 //! - [`records`]: what volee remembers of the sessions it launched.
+//! - [`waits`]: who waits for the person without a question volee holds.
 //! - [`work`]: what a mission has to do, and the version it prepares.
 //! - [`blocking`]: a minimal synchronous client for hook commands, which must
 //!   start and answer in milliseconds.
@@ -40,6 +41,7 @@ pub mod roles;
 pub mod rpc;
 pub mod trees;
 pub mod ui;
+pub mod waits;
 pub mod work;
 
 pub use paths::command_name;

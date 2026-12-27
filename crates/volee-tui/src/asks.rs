@@ -39,7 +39,7 @@ pub(crate) struct Ask {
     id: String,
     session: String,
     name: String,
-    /// `question` or `permission`.
+    /// `question`, `permission`, or that it waits for the person.
     what: &'static str,
     summary: String,
     since: Option<i64>,
@@ -149,16 +149,26 @@ impl App {
             });
         // Those volee does not hold are asked in the agent's own terminal.
         let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
-            if !agent.alive
+            if !(agent.alive || agent.waits_for_person.is_some())
                 || agent.session_id == front
                 || self.decision(&agent.session_id).is_some()
                 || self.just_answered(&agent.session_id)
             {
                 return None;
             }
-            let what = match self.own_status(agent) {
-                Status::Question => "question",
-                Status::Permission => "permission",
+            let elsewhere = || "asked in its own terminal: ↵ opens it".to_owned();
+            let (what, summary) = match self.own_status(agent) {
+                Status::Question => ("question", elsewhere()),
+                Status::Permission => ("permission", elsewhere()),
+                Status::InWords { declared } => {
+                    let what = if declared {
+                        "waits for you"
+                    } else {
+                        "seems to wait for you"
+                    };
+                    let why = agent.waits_for_person.as_ref();
+                    (what, why.map(|w| w.why.clone()).unwrap_or_default())
+                }
                 _ => return None,
             };
             Some(Ask {
@@ -166,8 +176,11 @@ impl App {
                 session: agent.session_id.clone(),
                 name: Self::name(agent),
                 what,
-                summary: "asked in its own terminal: ↵ opens it".to_owned(),
-                since: agent.since,
+                summary,
+                since: agent
+                    .waits_for_person
+                    .as_ref()
+                    .map_or(agent.since, |w| Some(w.since)),
                 held: false,
             })
         });

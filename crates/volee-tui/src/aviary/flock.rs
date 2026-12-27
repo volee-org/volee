@@ -115,7 +115,9 @@ impl App {
 
     fn bird_state(&self, agent: &UiAgent) -> State {
         match self.own_status(agent) {
-            Status::Permission | Status::Question | Status::Waiting => State::Waiting,
+            Status::Permission | Status::Question | Status::Waiting | Status::InWords { .. } => {
+                State::Waiting
+            }
             Status::Failed => State::Blocked,
             Status::Finished => State::Finished,
             Status::Merged => State::Published,

@@ -291,6 +291,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     }];
     missions.extend(alone);
     Snapshot {
+        lapsed: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),

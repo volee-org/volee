@@ -1265,7 +1265,12 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 let what = match card {
                     Some(card) => card.summary.clone(),
                     None if reading => app.left_to_read(agent),
-                    None => agent.waiting_for.clone().unwrap_or_default(),
+                    None => agent
+                        .waits_for_person
+                        .as_ref()
+                        .map(|w| w.why.clone())
+                        .or_else(|| agent.waiting_for.clone())
+                        .unwrap_or_default(),
                 };
                 (
                     app.title(agent),

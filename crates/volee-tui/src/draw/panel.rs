@@ -127,6 +127,14 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 }
             }
         }
+        Status::InWords { declared } => {
+            let why = agent.waits_for_person.as_ref().map(|w| w.why.as_str());
+            let head = if declared { "Waits" } else { "Seems to wait" };
+            lines.push((
+                format!("{head} for you: {}", why.unwrap_or_default()),
+                theme::RED.into(),
+            ));
+        }
         Status::Working => {
             let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());
             lines.push((doing, theme::TEXT.into()));
