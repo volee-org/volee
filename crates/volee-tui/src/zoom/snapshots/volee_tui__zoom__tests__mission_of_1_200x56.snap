@@ -11,18 +11,18 @@ expression: shown
 │                              │ ┃             ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃              ┃│ ✓ TO READ · 0                      │
 │ ▾ MISSIONS ───────────────── │ ┃             ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃              ┃│                                    │
 │▸  ◆ cart                   ○ │ ┃             ┃ knows the currency.                                                                              ┃              ┃│                                    │
-│                              │ ┃             ┃ Not published yet.                                                                               ┃              ┃│                                    │
 │                              │ ┃             ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ┃│                                    │
 │                              │ ┃                                                               │                                                               ┃│                                    │
 │                              │ ┃                         ╭─ cart-api ───────────────────────────────────────────────────────────────╮                          ┃│                                    │
 │                              │ ┃                         │ ● working · 12 min                                                       │                          ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                         │ Does its part: cart-api                                                  │                          ┃│                                    │
-╭─ mission · cart ─────────────╮ ┃                         │ Last said: The cart reads its products in one query, which takes 12 ms   │                          ┃│                                    │
-│ repo     shop-api            │ ┃                         │ instead of 480 on the largest cart we have. The page of the orders still │                          ┃│                                    │
-│ branch   main                │ ┃                         │ reads them one by one.                                                   │                          ┃│                                    │
-│ model    Opus 5.5            │ ┃                         │ 11 commits delivered to the mission, 2 not delivered yet.                │                          ┃│                                    │
-│ ctx      38%                 │ ┃                         │ ◇ subagent: reads the page of the orders                           2 min │                          ┃│                                    │
-│ state    ○ idle 4 min        │ ┃                         ╰──────────────────────────────────────────────────────────────────────────╯                          ┃│                                    │
+│                              │ ┃                         │ Does its part: cart-api                                                  │                          ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                         │ Last said: The cart reads its products in one query, which takes 12 ms   │                          ┃│                                    │
+╭─ mission · cart ─────────────╮ ┃                         │ instead of 480 on the largest cart we have. The page of the orders still │                          ┃│                                    │
+│ repo     shop-api            │ ┃                         │ reads them one by one.                                                   │                          ┃│                                    │
+│ branch   main                │ ┃                         │ 11 commits delivered to the mission, 2 not delivered yet.                │                          ┃│                                    │
+│ model    Opus 5.5            │ ┃                         │ ◇ subagent: reads the page of the orders                           2 min │                          ┃│                                    │
+│ ctx      38%                 │ ┃                         ╰──────────────────────────────────────────────────────────────────────────╯                          ┃│                                    │
+│ state    ○ idle 4 min        │ ┃                                                                                                                               ┃│                                    │
 │ mission  cart                │ ┃                                                                                                                               ┃│                                    │
 │ role     mission             │ ┃                                                                                                                               ┃│                                    │
 │ where    a terminal          │ ┃                                                                                                                               ┃│                                    │

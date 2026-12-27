@@ -2,7 +2,7 @@
 //! agent's own card and line; with several, a line of its own above them.
 
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
-use volee_proto::work::{Action, Origin, Step, VersionCard};
+use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
 
@@ -29,6 +29,42 @@ fn on_its_own(agent: &UiAgent) -> bool {
 
 pub(super) fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
     agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
+}
+
+/// Whether it is part of the mission: one of its agents, or the one that
+/// coordinates them.
+fn is_of(agent: &UiAgent, card: &MissionCard) -> bool {
+    let place = matches!(agent.place, Place::Worker | Place::Mission);
+    place && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
+}
+
+/// Whether the work on a branch is in the branch it goes into.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Landed {
+    /// It is, in this one when it has a name.
+    In(Option<String>),
+    /// It is not.
+    Not,
+}
+
+impl Landed {
+    /// What git said of the branch of `agent`; `None` when that proves nothing,
+    /// as for a branch that has nothing its base does not have.
+    fn of(agent: &UiAgent) -> Option<Self> {
+        let changes = agent.changes?;
+        if changes.merged && agent.merged_commit.is_some() {
+            let base = crate::draw::merged_into(agent);
+            return Some(Self::In(base.map(str::to_owned)));
+        }
+        (changes.dirty || changes.ahead > 0 && !changes.merged).then_some(Self::Not)
+    }
+}
+
+/// `shop-api, shop-web`, each once.
+fn listed(mut repos: Vec<String>) -> String {
+    repos.sort_unstable();
+    repos.dedup();
+    repos.join(", ")
 }
 
 /// Whether this agent is listed whatever the person reads or hides: it runs,
@@ -186,58 +222,154 @@ impl App {
         })
     }
 
-    /// What became of the work of a mission, in a sentence; nothing before
-    /// something is written. `Ready to merge.` is said only when all of it is
-    /// known: every action is done, everybody rests, everything is committed and
-    /// delivered, and a version has its tests.
-    pub(crate) fn published(&self, card: &MissionCard) -> Option<String> {
-        let version = card.version.as_ref();
-        let number = version.map(|version| version.version.number.as_str());
-        if let Some(number) = number.filter(|_| version.is_some_and(VersionCard::released)) {
-            return Some(format!("Published, {number}."));
+    /// What is known of the work of a mission on the branch it has in each
+    /// repository, with the name of that repository.
+    fn landings(&self, card: &MissionCard) -> Vec<(String, Option<Landed>)> {
+        if card.trees.is_empty() {
+            // Of before a mission had a branch: each agent has its own.
+            let team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+            let wrote = team.filter(|a| a.wrote || Landed::of(a).is_some());
+            return wrote
+                .map(|a| (a.repo.clone().unwrap_or_default(), Landed::of(a)))
+                .collect();
         }
-        let team = || self.snapshot.agents.iter().filter(|a| works_for(a, card));
-        let held = |a: &UiAgent| {
-            let left = |c: Changes| c.dirty || on_its_own(a) && c.ahead > 0;
-            a.changes.is_some_and(left)
+        let shown = card.trees.iter().filter(|tree| tree.shown);
+        shown
+            .map(|tree| {
+                let landed = self.reads(card, tree).and_then(Landed::of);
+                (folder_name(&tree.repo).unwrap_or_default(), landed)
+            })
+            .collect()
+    }
+
+    /// The agent whose numbers are those of the branch `tree`: it works, or
+    /// worked, right on it. Whoever coordinates the mission may be that one.
+    pub(super) fn reads(&self, card: &MissionCard, tree: &TreeCard) -> Option<&UiAgent> {
+        let repo = folder_name(&tree.repo);
+        // The branch has the same name in every repository of the mission.
+        let names = card.trees.iter().map(|tree| folder_name(&tree.repo));
+        let one = names.filter(|name| *name == repo).count() == 1;
+        let here = |a: &UiAgent| {
+            a.folder().starts_with(&tree.folder) || card.trees.len() == 1 || one && a.repo == repo
         };
-        let held = team().any(held);
-        let work = self.work_on(card);
-        let changes = work.and_then(|agent| agent.changes);
-        let merged = work.is_some_and(|agent| agent.merged_commit.is_some())
-            && changes.is_some_and(|changes| changes.merged);
-        if merged && !held {
-            let base = work.and_then(crate::draw::merged_into);
-            let into = base.map_or_else(String::new, |base| format!(" into {base}"));
-            return Some(match number {
-                Some(number) => format!("Merged, {number}."),
-                None => format!("Merged{into}."),
-            });
-        }
-        let ahead = changes.is_some_and(|changes| changes.ahead > 0);
-        let wrote = |a: &UiAgent| a.changes.is_some_and(|c| c.ahead > 0 && !c.merged);
-        if !(ahead || held || card.trees.iter().any(|tree| tree.shown) || team().any(wrote)) {
-            return None;
-        }
+        let on = |a: &&UiAgent| {
+            is_of(a, card)
+                && !on_its_own(a)
+                && a.changes.is_some()
+                && a.branch.as_ref() == Some(&tree.branch)
+                && here(a)
+        };
+        let team = self.snapshot.agents.iter().filter(on);
+        team.max_by_key(|a| (a.alive, a.since))
+    }
+
+    /// Whether an agent of the mission has something that is not on its
+    /// branches: a change not committed, or a commit it did not deliver.
+    fn holds_work(&self, card: &MissionCard) -> bool {
+        let on = |a: &UiAgent| {
+            let mut trees = card.trees.iter();
+            let its = |t: &TreeCard| a.branch.as_ref() == Some(&t.branch) && !on_its_own(a);
+            card.trees.is_empty() || trees.any(its)
+        };
+        let left = |a: &UiAgent, c: Changes| c.dirty || c.ahead > 0 && !c.merged && !on(a);
+        let mut team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        team.any(|a| a.changes.is_some_and(|changes| left(a, changes)))
+    }
+
+    /// Whether nothing is missing for its merge, all of it known: every action is
+    /// done, nobody works or waits, whoever coordinates it included, everything is
+    /// committed and delivered, and a version has its tests.
+    fn is_ready(&self, card: &MissionCard) -> bool {
         let mut asked = card.actions.iter().filter(|a| !a.release);
         let done = asked.clone().any(|a| a.state == Step::Done)
             && asked.all(|a| a.state == Step::Done || super::doer::is_offered(a));
         let rests = |a: &UiAgent| {
             let status = self.own_status(a);
-            status != Status::Working && !status.waits_for_you()
+            status != Status::Working
+                && !status.waits_for_you()
+                && crate::draw::zoom::running(a) == 0
         };
-        let ready = ahead
-            && !merged
-            && !held
-            && done
-            && team().all(rests)
-            && version.is_none_or(VersionCard::ready);
-        let said = if ready {
-            "Ready to merge."
+        let known = |a: &UiAgent| a.place != Place::Worker || a.changes.is_some();
+        let work = self.landings(card);
+        done && !work.is_empty()
+            && work.iter().all(|(_, w)| *w == Some(Landed::Not))
+            && !self.holds_work(card)
+            && self
+                .snapshot
+                .agents
+                .iter()
+                .filter(|a| is_of(a, card))
+                .all(|a| rests(a) && known(a))
+            && card.version.as_ref().is_none_or(VersionCard::ready)
+    }
+
+    /// What became of the work of a mission, in a sentence, in every repository
+    /// it has a branch in. Only what is known: nobody reads the branch of a
+    /// mission once those who worked right on it are gone, and nothing is said of
+    /// it then.
+    pub(crate) fn published(&self, card: &MissionCard) -> Option<String> {
+        const NOT: &str = "Not published yet.";
+        let version = card.version.as_ref();
+        let number = version.map(|version| version.version.number.as_str());
+        if let Some(number) = number.filter(|_| version.is_some_and(VersionCard::released)) {
+            return Some(format!("Published, {number}."));
+        }
+        let (mut merged, mut open, mut unknown) = (Vec::new(), Vec::new(), 0);
+        let mut into = Vec::new();
+        for (repo, landed) in self.landings(card) {
+            match landed {
+                Some(Landed::In(base)) => {
+                    merged.push(repo);
+                    into.push(base);
+                }
+                Some(Landed::Not) => open.push(repo),
+                None => unknown += 1,
+            }
+        }
+        let held = self.holds_work(card);
+        let said = if merged.is_empty() {
+            if open.is_empty() {
+                return None;
+            } else if self.is_ready(card) {
+                "Ready to merge.".to_owned()
+            } else if unknown > 0 && !open.is_empty() {
+                format!("Not published yet in {}.", listed(open))
+            } else {
+                NOT.to_owned()
+            }
+        } else if merged.iter().any(|repo| open.contains(repo)) {
+            // Two branches in one repository: neither can be named.
+            NOT.to_owned()
+        } else if !open.is_empty() {
+            format!("Merged in {}, not in {}.", listed(merged), listed(open))
+        } else if unknown > 0 {
+            format!("Merged in {}.", listed(merged))
+        } else if held {
+            "Merged, but some of its work is not.".to_owned()
+        } else if let Some(number) = number {
+            format!("Merged, {number}.")
         } else {
-            "Not published yet."
+            let base = into.pop().flatten();
+            let base = base.filter(|base| into.iter().all(|other| other.as_ref() == Some(base)));
+            base.map_or_else(
+                || "Merged.".to_owned(),
+                |base| format!("Merged into {base}."),
+            )
         };
-        Some(said.to_owned())
+        Some(said)
+    }
+
+    /// The same for one of its branches, beside its name.
+    pub(super) fn published_in(&self, card: &MissionCard, tree: &TreeCard) -> Option<String> {
+        if card.trees.iter().filter(|tree| tree.shown).count() < 2 {
+            return self.published(card);
+        }
+        Some(match self.reads(card, tree).and_then(Landed::of)? {
+            Landed::In(Some(base)) => format!("Merged into {base}."),
+            Landed::In(None) => "Merged.".to_owned(),
+            Landed::Not if self.is_ready(card) => "Ready to merge.".to_owned(),
+            Landed::Not => "Not published yet.".to_owned(),
+        })
     }
 
     /// The mission this line is: the one its only agent works for, or the one

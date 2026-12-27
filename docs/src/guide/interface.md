@@ -234,7 +234,9 @@ A larger card is read like a few sentences, whole and always in this order:
    An agent that works right on the branch of its mission has no number of its own, and none
    is shown. A mission says `Not published yet.`, `Ready to merge.`, `Merged, 0.27.0.` or
    `Published, 0.27.0.`; `Ready to merge.` only when every action is done, everybody rests,
-   everything is committed and delivered, and the tests of its version passed.
+   its coordinator too, everything is committed and delivered, and the tests of its version
+   passed. In several repositories it is judged in each: `Merged in shop-api, not in
+   shop-web.` Once nobody who worked on its branch is listed, nothing is said of it.
 
 The card of a mission has the last words of its coordinator, who says what comes next, and
 names the agents that wait for you. When their cards do not all fit on the screen, it also

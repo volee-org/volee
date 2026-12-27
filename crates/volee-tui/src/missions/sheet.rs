@@ -373,23 +373,43 @@ impl App {
         let worker = self.hand_of(card).filter(|_| is_node(agent));
         // Another one beside it only hands its work over there.
         let of = self.work_on(card).or(worker).unwrap_or(agent);
-        let tree = card.trees.first();
-        let branch = tree.filter(|tree| tree.shown).map(|tree| {
-            // How much was written is in the diff.
-            let state = self.published(card).unwrap_or_default();
-            vec![
-                (tree.branch.clone(), fg(theme::LAVENDER)),
-                (format!("  {state}"), fg(theme::TEXT)),
-            ]
-        });
-        let repo = tree.and_then(|tree| super::facts::folder_name(&tree.repo));
-        let into = of.base.as_deref().filter(|_| branch.is_some());
-        let place = match (repo.or_else(|| of.repo.clone()), into) {
-            (Some(repo), Some(base)) => format!("{repo} → {base}"),
-            (Some(repo), None) => repo,
-            (None, _) => String::new(),
+        let place = |repo: Option<String>, base: Option<&str>| {
+            let place = match (repo, base) {
+                (Some(repo), Some(base)) => format!("{repo} → {base}"),
+                (Some(repo), None) => repo,
+                (None, _) => String::new(),
+            };
+            vec![(place, fg(theme::DIM))]
         };
-        let nothing = || vec![("nothing written yet".to_owned(), fg(theme::DIM))];
+        // Each branch with its own state and its own repository.
+        let mut branches: Vec<Row> = Vec::new();
+        for tree in card.trees.iter().filter(|tree| tree.shown) {
+            // How much was written is in the diff.
+            let state = self.published_in(card, tree).unwrap_or_default();
+            let base = match self.reads(card, tree) {
+                Some(agent) => agent.base.as_deref(),
+                None if card.trees.len() == 1 => of.base.as_deref(),
+                None => None,
+            };
+            let base = base.filter(|base| *base != tree.branch);
+            branches.push(Row {
+                left: vec![
+                    (tree.branch.clone(), fg(theme::LAVENDER)),
+                    (format!("  {state}"), fg(theme::TEXT)),
+                ],
+                right: place(super::facts::folder_name(&tree.repo), base),
+                of: None,
+            });
+        }
+        if branches.is_empty() {
+            let repo = card.trees.first();
+            let repo = repo.and_then(|tree| super::facts::folder_name(&tree.repo));
+            branches.push(Row {
+                left: vec![("nothing written yet".to_owned(), fg(theme::DIM))],
+                right: place(repo.or_else(|| of.repo.clone()), None),
+                of: None,
+            });
+        }
         let mut rows = vec![Row {
             left,
             right: vec![(asked, fg(theme::DIM))],
@@ -399,11 +419,7 @@ impl App {
             left: vec![line],
             ..Row::default()
         }));
-        rows.push(Row {
-            left: branch.unwrap_or_else(nothing),
-            right: vec![(place, fg(theme::DIM))],
-            of: None,
-        });
+        rows.append(&mut branches);
         rows.push(Row::default());
         rows
     }

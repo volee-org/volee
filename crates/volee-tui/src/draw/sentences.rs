@@ -53,6 +53,9 @@ fn now(app: &App, agent: &UiAgent) -> Option<String> {
     if app.own_status(agent) != Status::Working {
         return None;
     }
+    if let Some(what) = &agent.doing_for {
+        return Some(ended(format!("Now: {what}")));
+    }
     let doing = agent.doing.as_deref()?.trim();
     let what = match doing.split_once(": ") {
         Some(("Edit" | "MultiEdit" | "Write" | "NotebookEdit", path)) => {
@@ -63,9 +66,10 @@ fn now(app: &App, agent: &UiAgent) -> Option<String> {
             let to = app.agent(&app.addressed(&sent.to)?)?;
             format!("writes to {}", App::name(to))
         }
-        Some((tool, _)) if !tool.contains(' ') => return None,
+        // The name of a tool, or a tool and what it was given.
+        Some(_) => return None,
         None if !doing.contains(' ') => return None,
-        _ => doing.to_owned(),
+        None => doing.to_owned(),
     };
     Some(ended(format!("Now: {what}")))
 }
@@ -84,16 +88,37 @@ pub(crate) fn last_said(agent: &UiAgent) -> Option<String> {
     (!again).then(|| format!("Last said: {said}"))
 }
 
-/// What it waits for and from whom, after its name: `waits for you: Which
-/// port?`.
-fn waiting(app: &App, agent: &UiAgent) -> Option<String> {
+/// What keeps an agent from going on, those the person can unblock first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stuck {
+    You,
+    Stopped,
+    Lead,
+}
+
+fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
     let status = app.own_status(agent);
     if !status.waits_for_you() {
         return None;
     }
+    let card = app.decision(&agent.session_id);
+    let first = card.and_then(|card| app.snapshot.lead_first.get(&card.id));
+    Some(if first.is_some_and(|until| *until > app.now) {
+        Stuck::Lead
+    } else if status == Status::Failed {
+        Stuck::Stopped
+    } else {
+        Stuck::You
+    })
+}
+
+/// What it waits for and from whom, after its name: `waits for you: Which
+/// port?`.
+fn waiting(app: &App, agent: &UiAgent) -> Option<String> {
+    let stuck = stuck(app, agent)?;
+    let status = app.own_status(agent);
     if let Some(card) = app.decision(&agent.session_id) {
-        let first = app.snapshot.lead_first.get(&card.id);
-        let whom = if first.is_some_and(|until| *until > app.now) {
+        let whom = if stuck == Stuck::Lead {
             "its lead"
         } else {
             "you"
@@ -125,19 +150,20 @@ pub(crate) fn waits(app: &App, agent: &UiAgent) -> Option<String> {
     waiting(app, agent).map(|words| capital(&words))
 }
 
-/// What became of its commits. One that works right on the branch of its
-/// mission has no number of its own: nothing is said then.
+/// What became of its commits, only when it has a sure count of its own: one that
+/// works right on the branch of its mission has none.
 pub(crate) fn commits(app: &App, agent: &UiAgent) -> Option<String> {
     let changes = agent.changes?;
     if matches!(agent.place, Place::Lead | Place::Mission) || app.branch_of(agent).is_none() {
         return None;
     }
     let left = changes.ahead;
-    let said = match (agent.on_mission, agent.delivered.unwrap_or(0)) {
-        (Some(OnMission::Shared), _) => None,
-        (Some(_), 0) if left == 0 => None,
-        (Some(_), 0) => Some(format!("{}, not delivered yet.", commits_words(left))),
-        (Some(_), done) => {
+    let said = match (agent.on_mission, agent.delivered) {
+        // `ahead` is then that of the branch of the mission.
+        (Some(_), None) | (Some(OnMission::Shared), _) => None,
+        (Some(_), Some(0)) if left == 0 => None,
+        (Some(_), Some(0)) => Some(format!("{}, not delivered yet.", commits_words(left))),
+        (Some(_), Some(done)) => {
             let left = match left {
                 0 => "none left to deliver".to_owned(),
                 n => format!("{n} not delivered yet"),
@@ -171,21 +197,33 @@ pub(crate) fn commits(app: &App, agent: &UiAgent) -> Option<String> {
 pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
     let mut team = tree::subtree(app, on).split_off(1);
     team.retain(|agent| !is_node(agent));
-    let (stuck, others): (Vec<&UiAgent>, Vec<&UiAgent>) = team
-        .into_iter()
-        .partition(|agent| app.own_status(agent).waits_for_you());
-    let mut said: Vec<String> = stuck
+    let mut held: Vec<(Stuck, &UiAgent)> = Vec::new();
+    let mut others = Vec::new();
+    for agent in team {
+        match stuck(app, agent) {
+            Some(by) => held.push((by, agent)),
+            None => others.push(agent),
+        }
+    }
+    held.sort_by_key(|(by, _)| *by);
+    let more = held.split_off(held.len().min(NAMED));
+    let mut said: Vec<String> = held
         .iter()
-        .take(NAMED)
-        .filter_map(|agent| Some(format!("{} {}", app.title(agent), waiting(app, agent)?)))
+        .filter_map(|(_, agent)| Some(format!("{} {}", app.title(agent), waiting(app, agent)?)))
         .collect();
-    if stuck.len() > NAMED {
-        let more = stuck.len() - NAMED;
-        let wait = if more == 1 { "waits" } else { "wait" };
-        said.push(format!("{more} more {wait} for you."));
+    for (by, one, several) in [
+        (Stuck::You, "waits for you", "wait for you"),
+        (Stuck::Stopped, "stopped", "stopped"),
+        (Stuck::Lead, "waits for its lead", "wait for their lead"),
+    ] {
+        match more.iter().filter(|(of, _)| *of == by).count() {
+            0 => {}
+            1 => said.push(format!("1 more {one}.")),
+            n => said.push(format!("{n} more {several}.")),
+        }
     }
     if out && !others.is_empty() {
-        said.push(what_they_do(app, &others, !stuck.is_empty()));
+        said.push(what_they_do(app, &others, !held.is_empty()));
     }
     (!said.is_empty()).then(|| said.join(" "))
 }

@@ -7,7 +7,7 @@ expression: shown
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
 │ ▾ LEADS ──────────────────── │ ┃  search-cart · Search inside the cart                                                         asked by lead, 07:40  ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead                   ○ │ ┃  mission/search-cart  Not published yet.                                                           shop-api → main  ┃│                                    │
+│   ◆ lead                   ○ │ ┃  mission/search-cart                                                                               shop-api → main  ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 1                      │
 │ ▾ MISSIONS ───────────────── │ ┃  ▸ ● 1  Index the cart lines                                                                  opus medium   20 min  ┃│ login-times   to read       6 min  │
 │   ◆ checkout-slow   2 next ● │ ┃    ● 2  Draw the search box                                                                   opus medium   18 min  ┃│   How long does a login last?      │

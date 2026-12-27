@@ -447,7 +447,9 @@ fn a_mission_says_in_sentences_where_it_is_at_every_size() {
         for workers in [1, 3, 8] {
             let mut app = on_a_mission(workers, false, size);
             let shown = screen(&mut app, size);
-            assert!(shown.contains("Not published yet."), "{shown}");
+            // With one, it has its own branch: nobody reads that of the mission.
+            let said = shown.contains("Not published yet.");
+            assert_eq!(said, workers > 1, "{shown}");
             insta::assert_snapshot!(format!("mission_of_{workers}_{name}"), shown);
         }
         let mut app = on_a_mission(3, true, size);
@@ -555,45 +557,212 @@ fn a_mission_where_all_rests_says_who_says_what_comes_next() {
     assert!(shown.contains(next), "{shown}");
 }
 
+/// The mission of `team` where all is done, committed and delivered: cart-api has
+/// a branch of its own, cart-web works right on that of the mission.
+fn all_done() -> Snapshot {
+    let mut machine = team(2, true);
+    for agent in &mut machine.agents {
+        agent.state = Some(volee_core::AgentState::Idle);
+        agent.drones.clear();
+    }
+    machine.agents[2].changes = Some(volee_proto::ui::Changes::default());
+    // As the daemon says of one that rests with nothing left to commit.
+    machine.agents[3].on_mission = Some(volee_proto::ui::OnMission::Delivered);
+    for action in &mut machine.missions[0].actions {
+        action.state = volee_proto::work::Step::Done;
+    }
+    machine
+}
+
+fn merge(agent: &mut volee_proto::ui::UiAgent) {
+    agent.changes.as_mut().unwrap().merged = true;
+    agent.merged_commit = Some("e632641".to_owned());
+}
+
+/// The same with the same branch in a second repository, where cart-more works
+/// right on it.
+fn two_repositories() -> Snapshot {
+    let mut machine = all_done();
+    let mut tree = machine.missions[0].trees[0].clone();
+    tree.repo = "/work/shop-web".into();
+    tree.folder = "/work/shop-web/.claude/worktrees/cart".into();
+    machine.agents[3].cwd = machine.missions[0].trees[0].folder.clone();
+    let mut more = machine.agents[3].clone();
+    more.session_id = "cart-more".to_owned();
+    more.name = Some("cart-more".to_owned());
+    more.launch = Some("launch-cart-more".to_owned());
+    more.repo = Some("shop-web".to_owned());
+    more.cwd = tree.folder.clone();
+    machine.missions[0].trees.push(tree);
+    machine.agents.push(more);
+    machine
+}
+
+fn state_of(machine: Snapshot) -> Option<String> {
+    let app = on("cart", machine, (200, 56));
+    app.published(app.card("cart").unwrap())
+}
+
 #[test]
 fn ready_to_merge_is_never_a_guess() {
-    use volee_core::AgentState::Idle;
+    use volee_core::AgentState::Working;
     use volee_proto::work::Step;
     let said = |change: &dyn Fn(&mut Snapshot)| {
-        let mut machine = team(2, true);
-        for agent in &mut machine.agents {
-            agent.state = Some(Idle);
-            if let Some(changes) = &mut agent.changes {
-                (changes.dirty, changes.merged) = (false, false);
-            }
-        }
-        // The one with a branch of its own delivered everything.
-        machine.agents[2].changes = Some(volee_proto::ui::Changes::default());
-        machine.agents[3].changes.as_mut().unwrap().ahead = 322;
-        for action in &mut machine.missions[0].actions {
-            action.state = Step::Done;
-        }
+        let mut machine = all_done();
         change(&mut machine);
-        let app = on("cart", machine, (200, 56));
-        app.published(app.card("cart").unwrap()).unwrap()
+        state_of(machine).unwrap()
     };
     assert_eq!(said(&|_| {}), "Ready to merge.");
-    let not: [&dyn Fn(&mut Snapshot); 5] = [
+    let not: [&dyn Fn(&mut Snapshot); 10] = [
         &|m| m.missions[0].actions[0].state = Step::Next,
         &|m| m.missions[0].actions.clear(),
         &|m| m.agents[2].changes.as_mut().unwrap().ahead = 1,
         &|m| m.agents[3].changes.as_mut().unwrap().dirty = true,
-        &|m| m.agents[2].state = Some(volee_core::AgentState::Working),
+        &|m| m.agents[2].state = Some(Working),
+        // Whoever coordinates it works, waits, or stopped on an error.
+        &|m| m.agents[1].state = Some(Working),
+        &|m| {
+            m.agents[1].waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+                since: NOW,
+                why: "Shall I publish it?".to_owned(),
+                declared: true,
+            });
+        },
+        &|m| m.agents[1].state = Some(volee_core::AgentState::Failed),
+        // It rests, and a subagent of its own does not.
+        &|m| m.agents[2].drones = team(1, false).agents.remove(2).drones,
+        // git said nothing of what this one has.
+        &|m| m.agents[2].changes = None,
     ];
-    for change in not {
-        assert_eq!(said(change), "Not published yet.");
+    for (n, change) in not.into_iter().enumerate() {
+        assert_eq!(said(change), "Not published yet.", "{n}");
     }
-    let merged = said(&|m| {
-        let web = &mut m.agents[3];
-        web.changes.as_mut().unwrap().merged = true;
-        web.merged_commit = Some("e632641".to_owned());
-    });
-    assert_eq!(merged, "Merged into main.");
+    assert_eq!(said(&|m| merge(&mut m.agents[3])), "Merged into main.");
+}
+
+#[test]
+fn merged_is_said_of_a_mission_only_when_every_repository_is() {
+    let said = |api: bool, web: bool| {
+        let mut machine = two_repositories();
+        for (at, is) in [(3, api), (4, web)] {
+            if is {
+                merge(&mut machine.agents[at]);
+            }
+        }
+        machine
+    };
+    let state = |api, web| state_of(said(api, web)).unwrap();
+    assert_eq!(state(false, false), "Ready to merge.");
+    assert_eq!(state(true, false), "Merged in shop-api, not in shop-web.");
+    assert_eq!(state(false, true), "Merged in shop-web, not in shop-api.");
+    assert_eq!(state(true, true), "Merged into main.");
+    // Nobody reads the branch of the other one any more.
+    let mut machine = said(true, false);
+    machine.agents.pop();
+    assert_eq!(state_of(machine).unwrap(), "Merged in shop-api.");
+    let mut machine = said(false, false);
+    machine.agents.pop();
+    let one = state_of(machine).unwrap();
+    assert_eq!(one, "Not published yet in shop-api.");
+
+    // In the sheet, each branch has its own state, beside its own repository.
+    let mut app = on("cart", said(true, false), (200, 56));
+    zoom(&mut app);
+    let shown = screen(&mut app, (200, 56));
+    let line = |repo: &str| {
+        let mut lines = shown.lines();
+        let its = |l: &&str| l.contains("mission/cart  ") && l.contains(repo);
+        lines.find(its).unwrap_or_else(|| panic!("{repo}: {shown}"))
+    };
+    assert!(
+        line("shop-api → main").contains("Merged into main."),
+        "{shown}"
+    );
+    assert!(
+        line("shop-web → main").contains("Not published yet."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn nothing_is_said_of_a_branch_nobody_listed_works_on() {
+    let mut machine = all_done();
+    // It was released: only the one with a branch of its own is left.
+    machine.agents.remove(3);
+    assert_eq!(state_of(machine.clone()), None);
+    let mut app = on("cart", machine, (200, 56));
+    zoom(&mut app);
+    let shown = screen(&mut app, (200, 56));
+    assert!(shown.contains("mission/cart"), "{shown}");
+    for word in ["published", "Merged", "Ready to merge"] {
+        assert!(!shown.contains(word), "{word}: {shown}");
+    }
+}
+
+#[test]
+fn one_that_works_right_on_the_mission_branch_has_no_number_of_its_own() {
+    use volee_proto::ui::OnMission;
+    let app = on("cart", all_done(), (200, 56));
+    let web = app.agent("cart-web").unwrap();
+    assert_eq!(web.on_mission, Some(OnMission::Delivered));
+    assert_eq!((web.delivered, web.changes.unwrap().ahead), (None, 322));
+    assert_eq!(crate::draw::sentences::commits(&app, web), None);
+    // One with its own branch that delivered all it has says how much.
+    let mut machine = all_done();
+    machine.agents[2].on_mission = Some(OnMission::Delivered);
+    let app = on("cart", machine, (200, 56));
+    let said = crate::draw::sentences::commits(&app, app.agent("cart-api").unwrap());
+    let all = "11 commits delivered to the mission, none left to deliver.";
+    assert_eq!(said.as_deref(), Some(all));
+}
+
+#[test]
+fn those_that_wait_for_the_person_are_counted_without_the_others() {
+    use volee_core::AgentState::Failed;
+    let mut machine = team(8, false);
+    let wait = machine.agents[4].waits_for_person.clone();
+    // Agents 2 to 6 wait for the person, 7 and 8 stopped, 9 asked its lead.
+    for (at, agent) in machine.agents.iter_mut().enumerate().skip(2) {
+        agent.waits_for_person = wait.clone().filter(|_| at < 7);
+        agent.state = Some(if at == 7 || at == 8 {
+            Failed
+        } else {
+            volee_core::AgentState::Idle
+        });
+    }
+    let mut asked = snapshot().decisions.remove(0);
+    asked.id = "q1".to_owned();
+    asked.kind = volee_proto::ui::DecisionKind::Question;
+    asked.session_id.clone_from(&machine.agents[9].session_id);
+    machine.decisions = vec![asked];
+    machine.lead_first.insert("q1".to_owned(), NOW + 60_000);
+    let app = on("cart", machine, (200, 56));
+    let on = app.agent("cart").unwrap();
+    let said = crate::draw::sentences::crew(&app, on, false).unwrap();
+    let rest = "2 more wait for you. 2 more stopped. 1 more waits for its lead.";
+    assert!(said.ends_with(rest), "{said}");
+}
+
+#[test]
+fn the_command_is_shown_where_it_is_judged_and_what_it_is_for_in_the_zoom() {
+    use volee_core::state::InputRequest;
+    let mut machine = team(1, false);
+    let api = &mut machine.agents[2];
+    api.doing = Some("Bash: cd $J; make guide".to_owned());
+    api.doing_for = Some("Build the guide".to_owned());
+    let app = on("cart-api", machine.clone(), (200, 56));
+    let api = app.agent("cart-api").unwrap();
+    let does = crate::draw::sentences::does(&app, api);
+    assert_eq!(does.as_deref(), Some("Now: Build the guide."));
+
+    let tool = Some("Bash".to_owned());
+    let request = InputRequest::Permission { tool };
+    machine.agents[2].state = Some(volee_core::AgentState::NeedsInput { request });
+    let mut app = on("cart-api", machine, (200, 56));
+    let shown = screen(&mut app, (200, 56));
+    assert!(shown.contains("Waits for"), "{shown}");
+    assert!(shown.contains("Bash: cd $J; make guide"), "{shown}");
+    assert!(!shown.contains("Build the guide"), "{shown}");
 }
 
 #[test]

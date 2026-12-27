@@ -74,7 +74,8 @@ and `13 done` for subagents, with three quarters of the screen empty.
   no raw command, no count of what is done, no number of commits that is not the agent's own.
 - **The mission says where it is**: its objective, the last words of its coordinator, who
   waits for the person, and whether it is published. `Ready to merge.` is said only when all
-  of it is known. This holds with and without actions.
+  of it is known, and `Merged` only when every repository of the mission is. A branch nobody
+  listed works on says nothing. This holds with and without actions.
 - **The last words come from the daemon** (`last_said`): the first one or two sentences of the
   newest message that teaches something, by a rule on their length and no list of words, over
   five turns. No model is asked. They may quote anything, so they are bounded, without control
