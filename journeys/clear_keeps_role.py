@@ -463,8 +463,9 @@ def launched_elsewhere(j, mission):
     early = j.volee("release", guest)
     j.check("it is not released before it delivered", early.returncode != 0
             and "deliver" in early.stderr + early.stdout, (early.stdout, early.stderr))
-    sent = j.volee("tell", guest, "Good. Now deliver that commit to the branch of your "
-                   "mission with the `volee deliver` command of your instructions.",
+    sent = j.volee("tell", guest, "Good. I linked you to the mission " + host + ": it is yours "
+                   "now. Deliver that commit to its branch, with the `volee deliver` command of "
+                   "your instructions. I ask you nothing else.",
                    "--wait", "120")
     j.require("it is asked to deliver", sent.returncode == 0, sent.stderr[-300:])
     subjects = lambda: j.sandbox.git("log", "--format=%s", "mission/" + host).stdout
