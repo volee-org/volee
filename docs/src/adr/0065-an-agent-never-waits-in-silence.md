@@ -169,6 +169,8 @@ nothing lets volee answer a hook that has ended.
 - Known limit: when the interface panics, the terminal is given back but goes on reporting its
   focus, and may print `^[[I` and `^[[O` until it is reset. Left to a later version: it
   takes a panic hook of volee's own.
+- Known limit, left to a later version: a message of the person that has no proof of its
+  arrival counts as an answer on its way, and holds the next action of that agent up to a day.
 - The answer sent as a message starts a new turn; the model reads it as words, not as the
   result of its tool.
 - A model can still ignore the instructions. That is what point 2 is for.
