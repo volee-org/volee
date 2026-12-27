@@ -162,6 +162,7 @@ fn the_views_and_their_actions_stay_inside() {
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
+    assert!(told(&demo).contains("i writes to it, ctrl+q stops writing"));
     press(&mut demo, KeyCode::Esc);
     keys(&mut demo, "p");
     assert!(told(&demo).contains("agent's own screen"));
