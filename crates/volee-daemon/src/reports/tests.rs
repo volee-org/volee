@@ -1559,3 +1559,40 @@ fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
     );
     assert_eq!(waits("last"), 1);
 }
+
+/// The hook of the turn the reminder starts comes before the listing says that the
+/// worker works: its mission does not rest in between.
+#[test]
+fn a_mission_does_not_rest_while_a_reminded_worker_begins_its_turn() {
+    let mut tree = coordinator_tree(10_000, 10_500);
+    tree.agents[2].launch = Some("l".to_owned());
+    (tree.agents[2].state, tree.agents[2].alive) = (Some(AgentState::Idle), true);
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_at: Some(NOW - 900_000),
+            reminded_at: Some(NOW - 3000),
+            state: ActionStep::Doing,
+            ..Action::default()
+        }],
+        ..MissionCard::default()
+    });
+    let rests = |open| {
+        let stop = |at, open| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            open,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, None)),
+            ("api".to_owned(), stop(NOW - 10_500, open)),
+        ]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    assert!(!rests(None), "on its way");
+    assert!(!rests(Some((5, NOW - 200))), "its turn began");
+}

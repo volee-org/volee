@@ -943,7 +943,10 @@ pub(crate) fn events(
             }
             // One that volee reminds now works again in a moment.
             let reminded = |w: &UiAgent| {
-                settled(w) && is_reminded_first(snapshot, w, stops.get(&w.session_id), now)
+                let facts = stops.get(&w.session_id);
+                // Its hook says that its turn began, before the listing says it works.
+                let began = facts.is_some_and(|f| f.open.is_some() && f.cut(now).is_none());
+                (w.alive && began) || settled(w) && is_reminded_first(snapshot, w, facts, now)
             };
             let all_rest = workers
                 .iter()
