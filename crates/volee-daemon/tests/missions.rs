@@ -1345,6 +1345,64 @@ async fn a_mission_goes_under_the_lead_its_only_agent_is_linked_to() {
     world.snapshot(|s| s.agents.iter().any(alone)).await;
 }
 
+/// The person opened it, and linked it to a mission: it says what it did, and
+/// nobody but the person ends it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_opened_by_hand_and_linked_says_what_it_did() {
+    let world = start().await;
+    let coordinator = common::a_process();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    let hand = common::a_process();
+    world.list("hand", &world.repo, AgentState::Idle, hand);
+    let seen = |s: &Snapshot| s.agents.iter().filter(|a| a.alive).count() == 2;
+    world.snapshot(seen).await;
+    assert!(world.act("refunds", ask("Send the refunds")).await.ok);
+    let action = world.mission("refunds", |m| !m.actions.is_empty()).await;
+    let id = action.actions[0].id;
+    let as_hand = |result: &'static str, action: Option<(&'static str, u32)>| {
+        let by = common::run_by(hand);
+        let world = &world;
+        async move {
+            let said = world.done(result, &[], action).await;
+            drop(by);
+            said
+        }
+    };
+    let said = as_hand("Sent", Some(("refunds", id))).await;
+    assert!(!said.ok, "nobody linked it: {}", said.message);
+    let link = LinkParams {
+        session: "hand".to_owned(),
+        role: Role::Worker {
+            mission: Some("refunds".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    // volee gave it nothing: it says which one it did.
+    let said = as_hand("Sent", None).await;
+    let how = format!("--action refunds/{id}");
+    assert!(!said.ok && said.message.contains(&how), "{}", said.message);
+    let said = as_hand("Sent", Some(("refunds", id))).await;
+    assert!(said.ok, "{}", said.message);
+    let card = world
+        .mission("refunds", |m| step(m, id) == Some(Step::Done))
+        .await;
+    let done_by = card.actions[0].done_by.as_ref();
+    assert_eq!(done_by.and_then(|by| by.session.as_deref()), Some("hand"));
+    let (ok, why) = world.release("hand", ReleaseStep::Check).await;
+    assert!(!ok && why.contains("the person opened it"), "{why}");
+}
+
 /// The table of ADR 0061: any other agent has `volee fix`, and nothing else.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stranger_starts_no_work_in_a_coordinated_mission() {

@@ -126,7 +126,11 @@ pub(super) async fn alone(
     let store = crate::ui::launch_store(shared)?;
     let did = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = crate::trees::with_links(store.open()?, &snapshot);
+        let launches = store.open()?;
+        let launches = match &caller {
+            Caller::Agent(session) => crate::trees::with_caller(launches, &snapshot, session),
+            _ => crate::trees::with_links(launches, &snapshot),
+        };
         let by = asker(&snapshot, &caller);
         let now = crate::acts::now_ms();
         let did = work(&Here {
@@ -206,9 +210,32 @@ fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), Stri
     Ok((mission, launch))
 }
 
+/// Whether an action is to do and nobody has it.
+fn is_free(action: &Action) -> bool {
+    next::is_wanted(action) && action.agent.is_none()
+}
+
 /// The action the caller has in progress, when it names none. Its words may be
 /// about one it had before: then it has to say which.
 fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a Action, String> {
+    if crate::trees::is_by_hand(launch) {
+        // volee gave it nothing: it cannot know which one it did.
+        let free: Vec<_> = mission.actions.iter().filter(|a| is_free(a)).collect();
+        let name = name_of(mission);
+        let Some(first) = free.first() else {
+            return Err(format!(
+                "not noted: no action of {name} waits for somebody. If you did something else, \
+                 tell who linked you here"
+            ));
+        };
+        let all: Vec<String> = free.iter().map(|a| next::cited(a)).collect();
+        return Err(format!(
+            "not noted: say which action you did. Nobody has: {}. For example: volee done \
+             \"<what came of it>\" --action {name}/{}",
+            all.join("; "),
+            first.id
+        ));
+    }
     let its = |a: &&Action| a.agent.as_ref() == Some(&launch.id);
     let had: Vec<&Action> = mission.actions.iter().filter(its).collect();
     // One that says it has it, before volee saw that.
@@ -240,7 +267,14 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         }
         Some(named) => {
             let (mission, action) = find(here, &named.mission, named.id)?;
-            let mine = own(here).is_ok_and(|(_, launch)| action.agent.as_ref() == Some(&launch.id));
+            let mine = own(here).is_ok_and(|(its, launch)| {
+                action.agent.as_ref() == Some(&launch.id)
+                    // One the person opened and linked takes what nobody has.
+                    || its.id == mission.id
+                        && crate::trees::is_by_hand(launch)
+                        && is_free(action)
+                        && !next::is_launching(action, here.now)
+            });
             if !mine {
                 // Not a coordinator: only who is above says it of somebody else's.
                 may_lead(
@@ -259,7 +293,7 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
         Step::Doing => {}
         Step::Done => return Err(format!("action {id} is done already")),
         // It went to its agent, which says so before volee saw it arrive.
-        Step::Next if action.agent.is_some() => {}
+        Step::Next if action.agent.is_some() || mine => {}
         Step::Next => return Err(format!("action {id} did not start: drop it instead")),
     }
     let result = words(&params.result, &here.by, "the result")?;

@@ -171,6 +171,13 @@ pub(crate) async fn release(
         .or_else(|| called(&launches, &params.session_id))
         .cloned()
     else {
+        if crate::trees::opened_by_hand(&launches, &snapshot, &params.session_id).is_some() {
+            return refused(
+                "refused: volee did not launch this session, the person opened it: only the \
+                 person ends it. What it delivered is in the mission"
+                    .to_owned(),
+            );
+        }
         return refused(
             "refused: only a worker of a mission with a branch of its own is released. The \
              others leave when the mission is closed"

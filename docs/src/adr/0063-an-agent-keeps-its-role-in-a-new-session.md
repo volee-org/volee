@@ -76,7 +76,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 6. **An agent that was linked counts as what it was linked to**, for `volee deliver`,
    `volee release` and `volee done` too, whatever it was launched for. Its place is the
    worktree it works in, when that is one of a repository where the mission has a branch.
-   Only a recorded link counts, never what the caller says.
+   Only a recorded link counts, never what the caller says. A session the person opened
+   themselves and linked to a mission delivers and says what it did as well, naming the
+   action, since volee gave it none. `volee release` refuses it: only the person ends it.
 
 ## Consequences
 
