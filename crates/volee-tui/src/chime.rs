@@ -56,7 +56,7 @@ fn kind_of(sound: &Sound, kind: Kind) -> &volee_config::SoundKind {
     }
 }
 
-fn kind_mut(sound: &mut Sound, kind: Kind) -> &mut volee_config::SoundKind {
+pub(crate) fn kind_mut(sound: &mut Sound, kind: Kind) -> &mut volee_config::SoundKind {
     match kind {
         Kind::Question => &mut sound.question,
         Kind::Permission => &mut sound.permission,

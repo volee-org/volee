@@ -15,7 +15,7 @@ const WIDTH: u16 = 56;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picker {
     at: usize,
-    theme: String,
+    pub(crate) theme: String,
     background: Background,
 }
 

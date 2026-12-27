@@ -53,6 +53,7 @@ mod run;
 mod saver;
 pub mod see;
 mod select;
+mod settings;
 pub mod setup;
 pub mod stale;
 mod talk;

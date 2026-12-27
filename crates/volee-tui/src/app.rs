@@ -547,6 +547,7 @@ impl App {
         let around = self.around();
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
+        self.follow_settings(&snapshot.settings);
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
