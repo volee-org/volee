@@ -171,6 +171,43 @@ fn letting_the_lead_answer_is_asked_and_taking_it_back_is_not() {
 }
 
 #[test]
+fn a_yes_changes_only_what_was_asked() {
+    let mut app = with(invented());
+    on(&mut app, "lead.answers");
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    // Another daemon lists something else on that line.
+    let mut others = invented();
+    others.retain(|row| row.key != "lead.answers");
+    take(&mut app, others);
+    let shown = screen(&mut app, 120, 40);
+    assert!(!shown.contains("yes, I let it"), "{shown}");
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+    // And the question is closed: it does not come back with the line.
+    take(&mut app, invented());
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+    assert_eq!(value(&app, "lead.answers"), json!(false));
+}
+
+#[test]
+fn every_limit_of_the_lead_is_read_before_a_yes() {
+    for (width, height) in [(190, 50), (120, 40), (80, 24)] {
+        // Off, asked, and held by config.lua.
+        for (settings, asks) in [(invented(), false), (invented(), true), (rows(), false)] {
+            let mut app = with(settings);
+            on(&mut app, "lead.answers");
+            if asks {
+                key(&mut app, KeyCode::Right);
+            }
+            let shown = screen(&mut app, width, height);
+            for end in ["another lead.", " so."] {
+                assert!(shown.contains(end), "{width}x{height}\n{shown}");
+            }
+            assert_eq!(shown.contains("y yes, I let it   esc no"), asks, "{shown}");
+        }
+    }
+}
+
+#[test]
 fn a_line_config_lua_holds_does_not_change_and_opens_there() {
     let mut app = with(rows());
     on(&mut app, "lead.answers");

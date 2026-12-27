@@ -15,13 +15,13 @@ expression: "screen(app, width, height)"
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               Ping                          chosen here  ║┃
 ┃║      finished work              none                              default  ║┃
-┃║    system notification          when unseen                       default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 6 more ──║┃
-┗║  Written in config.lua, which wins. To change it here, remove this:        ║┛
-╭║  12  lead = { answers = true },                                            ║╮
-│║  It can never accept the permission of a tool, change this setting, or     ║│
+┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
+┃║  Written in config.lua, which wins. To change it here, remove this:        ║┃
+┗║  12  lead = { answers = true },                                            ║┛
+╭║  It can never accept the permission of a tool, change this setting, or     ║╮
 │║  answer for the agent of another lead.                                     ║│
-│║  Only you can turn it on in volee, never an agent. Written in…             ║│
+│║  No agent that volee knows can turn it on. Written by a program, it        ║│
+│║  counts in config.lua only, and the Journal says so.                       ║│
 │║                                                                            ║│
 │║  ↑↓ line   e open config.lua   tab agent   esc close                       ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯

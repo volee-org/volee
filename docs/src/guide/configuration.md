@@ -75,7 +75,7 @@ may change the theme, the animations, the birds and the sounds, among those of t
 system (`volee sound ls`), but neither the reminder nor the quiet hours. The rest
 needs a terminal of yours, and `lead.answers` the window or `config.lua`. A program
 in a terminal is not proven to be you, and the Journal says so: while the lead answers
-for you, the top line of every open volee says it. If something else writes `lead.answers` in `settings.json`, it does not
+for you, the top line of every open volee says it, and when `config.lua` holds it. If something else writes `lead.answers` in `settings.json`, it does not
 count, and the Journal says so. An agent that can run any command can still edit
 `config.lua` itself: see
 [ADR 0066](../adr/0066-settings-volee-writes.md).

@@ -15,13 +15,13 @@ expression: "screen(app, width, height)"
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               none                              default  ║┃
 ┃║      finished work              none                              default  ║┃
-┃║    system notification          when unseen                       default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 6 more ──║┃
-┗║  Let the lead answer in your place, even to publish or to install?         ║┛
-╭║  It can never accept the permission of a tool, change this setting, or     ║╮
-│║  answer for the agent of another lead.                                     ║│
+┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
+┃║  Let the lead answer in your place, even to publish or to install?         ║┃
+┗║  It can never accept the permission of a tool, change this setting, or     ║┛
+╭║  answer for the agent of another lead.                                     ║╮
+│║  No agent that volee knows can turn it on. Written by a program, it        ║│
+│║  counts in config.lua only, and the Journal says so.                       ║│
 │║  y yes, I let it   esc no                                                  ║│
-│║                                                                            ║│
 │║                                                                            ║│
 │║                                                                            ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯

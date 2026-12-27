@@ -9,7 +9,7 @@ use volee_sound::{Kind, Settings};
 use crate::app::{App, Effect, Overlay};
 
 /// The one setting whose change is asked twice.
-const ANSWERS: &str = "lead.answers";
+pub(super) const ANSWERS: &str = "lead.answers";
 
 /// How much a key moves a number.
 const STEP: u64 = 5;
@@ -44,8 +44,8 @@ pub(super) fn words(key: &str) -> Option<Words> {
             limits: &[
                 "It can never accept the permission of a tool, change this setting, or answer \
                  for the agent of another lead.",
-                "Only you can turn it on in volee, never an agent. Written in settings.json by a \
-                 program, it does not count; in config.lua it does, and the Journal says so.",
+                "No agent that volee knows can turn it on. Written by a program, it counts in \
+                 config.lua only, and the Journal says so.",
             ],
         }),
         "review.auto" => ("automatic review", "Finished work is read by a small model as soon as it is there. It is an opinion: it stops nothing. When off, you ask for it with r."),
@@ -126,7 +126,8 @@ impl App {
         window.said = None;
         if window.asks {
             window.asks = false;
-            let yes = code == KeyCode::Char('y');
+            // The list may be another one since: a yes is for what was asked.
+            let yes = code == KeyCode::Char('y') && setting.key == ANSWERS;
             return if yes {
                 self.set(window, &setting, Some(true.into()))
             } else {

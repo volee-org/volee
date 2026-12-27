@@ -17,11 +17,11 @@ expression: "screen(app, width, height)"
 │   ⠋ ║    sounds                       on                  default │ tool, change this setting, or answer for   ║min  ┃
 │   ○ ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║in   ┃
 │     ║      a question                 Glass               default │                                            ║38%  ┃
-│     ║      a permission               none                default │ y yes, I let it   esc no                   ║22%  ┃
-│     ║      finished work              none                default │                                            ║     ┃
-│     ║    system notification          when unseen         default │                                            ║     ┃
+│     ║      a permission               none                default │ No agent that volee knows can turn it on.  ║22%  ┃
+│     ║      finished work              none                default │ Written by a program, it counts in         ║     ┃
+│     ║    system notification          when unseen         default │ config.lua only, and the Journal says so.  ║     ┃
 │     ║    remind me after              30 min              default │                                            ║     ┃
-│     ║    quiet hours                  none                default │                                            ║     ┃
+│     ║    quiet hours                  none                default │ y yes, I let it   esc no                   ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
 │     ║    theme                        auto                default │                                            ║     ┃

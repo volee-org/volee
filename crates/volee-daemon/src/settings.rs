@@ -392,7 +392,9 @@ impl Live {
         let mut told = false;
         for row in rows {
             let held = kept.held.insert(row.key.clone(), row.value.clone());
-            // The first time, only a right that is on is news.
+            // The first time, only a right that is on is news. What it was before is
+            // not known: a volee without this memory may have had it on.
+            let first = held.is_none();
             let held = held.or_else(|| (row.key == ANSWERS).then(|| row.default.clone()));
             let Some(was) = held.filter(|was| *was != row.value) else {
                 continue;
@@ -414,12 +416,12 @@ impl Live {
                 }
                 (None, None) => ("config.lua", "in config.lua".to_owned()),
             };
-            let mut message = format!(
-                "{}: {} → {}, {how}",
-                row.key,
-                shown(&was),
-                shown(&row.value)
-            );
+            let (key, now) = (&row.key, shown(&row.value));
+            let mut message = if first {
+                format!("{key} is {now}, {how}")
+            } else {
+                format!("{key}: {} → {now}, {how}", shown(&was))
+            };
             if row.key == ANSWERS {
                 message.push_str(if row.on() {
                     ". The lead may answer the questions of its agents for you"
@@ -469,32 +471,33 @@ impl Live {
         name.is_empty() || known.any(|sound| sound.eq_ignore_ascii_case(name))
     }
 
+    /// The line of the settings `key`, or one of the keys a line is made of, as it
+    /// is in `now`.
+    fn find(&self, now: &Now, key: &str) -> Option<Setting> {
+        let known = now.rows.iter().find(|row| row.key == key).cloned();
+        known.or_else(|| {
+            let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
+            Some(setting(
+                &row_named(key)?,
+                &now.values,
+                &text,
+                &[],
+                &now.loud,
+            ))
+        })
+    }
+
     /// Changes the setting `key`, or puts its default back. Whoever calls this
     /// checked who asks.
     pub(crate) fn set(&self, key: &str, value: Option<&Value>, by: By) -> Acted {
         let mut state = self.state();
-        // A line of the settings, or one of the keys it is made of.
-        let part = rules::find(key);
-        let line = part.map(|spec| Row {
-            key: spec.key,
-            group: rules::Group::Decides,
-            shape: Shape::One,
-            parts: std::slice::from_ref(spec),
-        });
-        let Some(row) = rules::row_of(key).copied().or(line) else {
+        let Some(row) = row_named(key) else {
             return acted(
                 false,
                 format!("there is no setting named {key}: `volee config ls` lists them"),
             );
         };
-        let find = |state: &State| {
-            let now = &state.now;
-            let known = now.rows.iter().find(|row| row.key == key).cloned();
-            known.or_else(|| {
-                let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
-                Some(setting(&row, &now.values, &text, &[], &now.loud))
-            })
-        };
+        let find = |state: &State| self.find(&state.now, key);
         let Some(before) = state.as_ref().and_then(find) else {
             return acted(false, "the settings cannot be read");
         };
@@ -572,6 +575,20 @@ impl Live {
             format!("{key} is {now} (it was {})", shown(&before.value)),
         )
     }
+}
+
+/// A line of the settings, or one of the keys it is made of.
+fn row_named(key: &str) -> Option<Row> {
+    let part = || {
+        let spec = rules::find(key)?;
+        Some(Row {
+            key: spec.key,
+            group: rules::Group::Decides,
+            shape: Shape::One,
+            parts: std::slice::from_ref(spec),
+        })
+    };
+    rules::row_of(key).copied().or_else(part)
 }
 
 /// Puts in `lines` what cannot be read of the choice of the notification: it is
@@ -658,10 +675,7 @@ fn setting(
         let at = lines
             .first()
             .map_or_else(String::new, |line| format!(", line {}", line.number));
-        format!(
-            "config.lua says {}{at}, and it wins: change it there, or remove it to choose here",
-            part.spec.key
-        )
+        format!("config.lua says {}{at}, and it wins{THERE}", part.spec.key)
     });
     let (mut choices, up_to) = row.offered();
     if row.shape == Shape::Sound {
@@ -778,6 +792,20 @@ fn who_changes(caller: &Caller, key: &str, interface: bool) -> Result<By, String
     }
 }
 
+/// How the person changes what `config.lua` holds.
+const THERE: &str = ": change it there, or remove it to choose in volee";
+
+/// What is said to who does not change a setting, `why`. `held`: what is said of one
+/// that `config.lua` holds. That comes first: volee itself does not change it. Only
+/// the person is told to edit their file.
+fn told(caller: &Caller, held: Option<&str>, why: String) -> String {
+    match held {
+        Some(held) if *caller == Caller::Person => held.to_owned(),
+        Some(held) => format!("{}. {why}", held.strip_suffix(THERE).unwrap_or(held)),
+        None => why,
+    }
+}
+
 /// Why who calls does not change `key`.
 fn refusal(caller: &Caller, key: &str) -> String {
     let what = if key == ANSWERS {
@@ -799,7 +827,7 @@ pub(crate) async fn list(
     let mut rows = shared.live.now().await?.rows().to_vec();
     for row in &mut rows {
         if let Err(why) = who_changes(&caller, &row.key, true) {
-            row.refused = Some(why);
+            row.refused = Some(told(&caller, row.refused.as_deref(), why));
         }
     }
     Ok(rows)
@@ -813,11 +841,15 @@ pub(crate) async fn set(
 ) -> Result<Acted, DaemonError> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
     let interface = shared.ui.get().is_some_and(|ui| ui.is_open_in(peer));
+    let live = Arc::clone(&shared.live);
     let by = match who_changes(&caller, &params.key, interface) {
         Ok(by) => by,
-        Err(why) => return Ok(acted(false, why)),
+        Err(why) => {
+            let find = move || live.find(&live.read_now(), &params.key);
+            let held = blocking(find).await?.and_then(|row| row.refused);
+            return Ok(acted(false, told(&caller, held.as_deref(), why)));
+        }
     };
-    let live = Arc::clone(&shared.live);
     let done = blocking(move || live.set(&params.key, params.value.as_ref(), by)).await?;
     if done.ok
         && let Some(ui) = shared.ui.get()
@@ -1142,6 +1174,64 @@ mod tests {
                 assert!(why.contains("only the person"), "{why}");
             }
         }
+    }
+
+    #[test]
+    fn what_config_lua_holds_is_said_first_to_whoever_asks() {
+        let bench = Bench::new();
+        bench.write(
+            "config.lua",
+            "return {\n  lead = { answers = true },\n  sound = { volume = 30 },\n}\n",
+        );
+        let live = bench.live();
+        let refused = |key: &str| live.find(&live.read_now(), key).unwrap().refused;
+        for (key, line) in [(ANSWERS, 2), ("sound.volume", 3)] {
+            let says = format!("config.lua says {key}, line {line}, and it wins");
+            for by in [By::Interface, By::Command, By::Unknown] {
+                let done = live.set(key, Some(&json!(40)), by);
+                assert!(!done.ok && done.message.starts_with(&says), "{done:?}");
+            }
+            // The person is told where to change it, never by a command or not.
+            let to_the_person = told(&Caller::Person, refused(key).as_deref(), "no".to_owned());
+            assert_eq!(to_the_person, format!("{says}{THERE}"));
+            // Another is told why it changes nothing, and not to edit the file.
+            let agent = Caller::Agent("s-lead".to_owned());
+            for who in [agent, Caller::Unknown(Doubt::Unlisted)] {
+                let why = refusal(&who, key);
+                let said = told(&who, refused(key).as_deref(), why);
+                assert!(said.starts_with(&format!("{says}. ")), "{said}");
+                assert!(said.contains("only the person"), "{said}");
+                assert!(!said.contains("change it there"), "{said}");
+            }
+        }
+        assert_eq!(refused("review.auto"), None);
+    }
+
+    #[test]
+    fn a_right_that_was_on_before_this_memory_is_not_said_to_be_turned_on() {
+        let bench = Bench::new();
+        bench.write(
+            "config.lua",
+            "return { lead = { answers = true }, review = { auto = false } }",
+        );
+        let said = "lead.answers is on, in config.lua. The lead may answer the questions of \
+                    its agents for you";
+        bench.live().read_now();
+        assert_eq!(bench.journal(), [said]);
+        // Once, not at each start; and a change made later is one.
+        let live = bench.live();
+        live.read_now();
+        bench.write("config.lua", "return {}  -- mine again");
+        live.read_now();
+        let journal = bench.journal();
+        assert_eq!(journal[0], said);
+        assert_eq!(
+            journal[1..],
+            [
+                "lead.answers: on → off, in config.lua. Only you answer the questions of the agents",
+                "review.auto: off → on, in config.lua",
+            ]
+        );
     }
 
     #[test]

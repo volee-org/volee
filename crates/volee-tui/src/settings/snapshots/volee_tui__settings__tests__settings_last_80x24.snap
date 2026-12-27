@@ -5,8 +5,7 @@ expression: "screen(app, width, height)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗1
 ─║                                                                            ║─
-┏║      a question                 Glass                             default  ║┓
-┃║      a permission               Ping                          chosen here  ║┃
+┏║      a permission               Ping                          chosen here  ║┓
 ┃║      finished work              none                              default  ║┃
 ┃║    system notification          when unseen                       default  ║┃
 ┃║    remind me after              30 min                            default  ║┃
@@ -17,7 +16,8 @@ expression: "screen(app, width, height)"
 ┃║    birds at rest                after 5 min                       default  ║┃
 ┃║  ▸ plumage                    ‹ swallow ›                         default  ║┃
 ┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
-┗║  How the birds are drawn, the same everywhere.                             ║┛
+┃║  How the birds are drawn, the same everywhere.                             ║┃
+┗║                                                                            ║┛
 ╭║                                                                            ║╮
 │║                                                                            ║│
 │║                                                                            ║│

@@ -20,11 +20,11 @@ expression: "screen(app, width, height)"
 │                           ║  TELLING YOU ──────────────────────────────────────────────────── │ It can never accept the permission of a tool, change this      ║                           │
 ╰─ ? keys ──────────────────║    sounds                       on                        default │ setting, or answer for the agent of another lead.              ║                           │
 ╭─ worker · api-orders ─────║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║                           │
-│ repo     shop-api         ║      a question                 Glass                     default │ y yes, I let it   esc no                                       ║                           │
-│ branch   feat/orders      ║      a permission               none                      default │                                                                ║                           │
-│ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │
+│ repo     shop-api         ║      a question                 Glass                     default │ No agent that volee knows can turn it on. Written by a         ║                           │
+│ branch   feat/orders      ║      a permission               none                      default │ program, it counts in config.lua only, and the Journal says    ║                           │
+│ model    Opus 5.5         ║      finished work              none                      default │ so.                                                            ║                           │
 │ ctx      38%              ║    system notification          when unseen               default │                                                                ║                           │
-│ state    ◉ permission 12 m║    remind me after              30 min                    default │                                                                ║                           │
+│ state    ◉ permission 12 m║    remind me after              30 min                    default │ y yes, I let it   esc no                                       ║                           │
 │ mission  checkout         ║    quiet hours                  none                      default │                                                                ║                           │
 │ role     worker           ║                                                                   │                                                                ║                           │
 │ changes  +212 −18 ↑3      ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║                           │

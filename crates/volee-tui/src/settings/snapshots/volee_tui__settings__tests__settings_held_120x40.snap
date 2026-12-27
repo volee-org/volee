@@ -24,10 +24,10 @@ expression: "screen(app, width, height)"
 │     ║    quiet hours                  none                default │ tool, change this setting, or answer for   ║     ┃
 │     ║                                                             │ the agent of another lead.                 ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
-│     ║    theme                        auto                default │ Only you can turn it on in volee, never    ║     ┃
-│     ║    animations                   on                  default │ an agent. Written in settings.json by a    ║     ┃
-│     ║    birds at rest                after 5 min         default │ program, it does not count; in config.lua  ║     ┃
-│     ║    plumage                      swallow             default │ it does, and the Journal says so.          ║     ┃
+│     ║    theme                        auto                default │ No agent that volee knows can turn it on.  ║     ┃
+│     ║    animations                   on                  default │ Written by a program, it counts in         ║     ┃
+│     ║    birds at rest                after 5 min         default │ config.lua only, and the Journal says so.  ║     ┃
+│     ║    plumage                      swallow             default │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃

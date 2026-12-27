@@ -512,10 +512,16 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
     }
     // A right of the person's, which nothing proves that they gave (ADR 0066): said
-    // as long as it is on, with the key that takes it back.
+    // as long as it is on, with what takes it back: the key, or their own file.
     if app.snapshot.lead_answers {
-        let key = crate::gestures::SETTINGS.label();
-        let words = format!(" · the lead answers for you ({key} changes it)");
+        let row = volee_proto::settings::find(&app.snapshot.settings, "lead.answers");
+        let theirs = row.is_some_and(|r| r.source == volee_proto::settings::Source::ConfigLua);
+        let how = if theirs {
+            "in config.lua".to_owned()
+        } else {
+            format!("{} changes it", crate::gestures::SETTINGS.label())
+        };
+        let words = format!(" · the lead answers for you ({how})");
         x = put(buffer, x, area.y, area.width, &words, fg(theme::PEACH));
     }
     x

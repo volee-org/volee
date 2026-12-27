@@ -7,7 +7,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::settings::{Group, Setting, Source, find};
 
-use super::window::{Window, beneath_sounds, is_heard, said, under_sounds, words};
+use super::window::{ANSWERS, Window, beneath_sounds, is_heard, said, under_sounds, words};
 use crate::app::App;
 use crate::draw::windows::{keep_the_colors, keys, open_at, wrap};
 use crate::draw::{put, windows};
@@ -19,7 +19,7 @@ const BESIDE: u16 = 110;
 /// Where the values start, from the names.
 const VALUES: u16 = 31;
 /// The most lines under the list.
-const UNDER: usize = 5;
+const UNDER: usize = 6;
 
 /// The frame of a window of settings, in the middle of `area`. `tabs` are the
 /// windows `tab` goes through, `on` is the one shown. Returns the whole of it,
@@ -202,7 +202,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         // Under the list: a rule, what the line does, what was said, the keys.
         whole
             .height
-            .saturating_sub(if beside { 6 } else { 11 })
+            .saturating_sub(if beside { 6 } else { 12 })
             .max(1),
     );
     lines(app, buffer, list, at, beside);
@@ -223,10 +223,10 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             list.x,
             y,
             list.width,
-            whole.bottom().saturating_sub(y + 3).min(5),
+            whole.bottom().saturating_sub(y + 3).min(6),
         )
     };
-    if window.asks {
+    if window.asks && current.key == ANSWERS {
         asks(buffer, room, current, beside);
     } else {
         detail(buffer, room, current, beside);
@@ -446,7 +446,8 @@ fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     }
     let question = "Let the lead answer in your place, even to publish or to install?";
     column.say(question, usize::MAX, bold(theme::YELLOW));
-    if let Some(limit) = words.and_then(|words| words.limits.first()) {
+    // All of them: a yes is given to what was read.
+    for limit in words.map_or(&[][..], |words| words.limits) {
         column.say(limit, usize::MAX, fg(theme::DIM));
     }
     let Rect { x, y, width, .. } = column.room;

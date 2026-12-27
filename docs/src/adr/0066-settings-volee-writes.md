@@ -99,11 +99,16 @@ remembered, so that a switch never spends the quota on all of them at once.
 never says that the person made it: for what decides, spends or warns, it says "from a
 terminal, not proven to be you". One found in a file is said without an author, since
 the daemon cannot tell who wrote it: that is also so for the theme, the sounds and the
-birds kept by their own windows.
+birds kept by their own windows. At the first start with this memory, a lead that
+answers already is said to be on, not to be turned on: what it was is not known.
 
 **A lead that answers for the person is on screen as long as it does.** The top line
-of every open interface says so, with the key that changes it. Nothing proves that
-the person gave this right, so they must see it without reading the Journal.
+of every open interface says so, with the key that changes it, or "in
+config.lua" when that file holds it. Nothing proves that the person gave this right, so
+they must see it without reading the Journal.
+
+**What `config.lua` holds is said first**, with its line, to whoever asks to change it.
+Only the person is told to change it there: an agent is told why it changes nothing.
 
 ## Consequences
 
