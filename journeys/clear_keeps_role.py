@@ -11,8 +11,9 @@ of the coordinator twice, once more in the middle of a turn, once more while the
 stopped; goes back to an earlier conversation with `/resume`; and moves it to the background
 too. Each time the new session has the place, the mission, the agent above, the agents under and
 the colours, once Claude Code lists it. A report of the worker reaches that one, which is told
-its role at its first turn; that of a turn that ended a moment before a clear too, once. The session before is not listed by volee, nor running, nor started
-again by a report, a message or `volee resume`. Then the person ends the last one: the report
+its role at its first turn; that of a turn that ended a moment before a clear too, once. The
+session before is not listed by volee, nor running, nor started again by a report, a message or
+`volee resume`. Then the person ends the last one: the report
 waits, and nobody is started. Last, a session that was launched for a mission of its own and
 linked since as a worker of another one delivers there and is released from it.
 
@@ -67,6 +68,28 @@ def fresh(j, source):
         return None
     there = [s.get("sessionId") for s in j.claude_sessions(unfiltered=True) if s.get("pid")]
     return next((session for session in found if session in there), None)
+
+
+def spares(j):
+    """The programs that Claude Code's background service of the run has ready, by `ps`: their
+    command names no session, before and after one takes a conversation."""
+    taken = [s.get("pid") for s in j.claude_sessions(unfiltered=True)]
+    return [pid for pid, command in j.helpers_left().items()
+            if "--bg-spare" in command and "bg-pty-host" not in command and pid not in taken]
+
+
+def measured(j, before, session):
+    """How far from the end of the last turn of `before` its copy `session` says that the last
+    answer was, in milliseconds, and what it said."""
+    events = [e for e in j.events() if e.get("session_id") in (before, session)]
+    start = next(e for e in events if e["session_id"] == session)
+    payload = start.get("payload")
+    payload = json.loads(payload) if isinstance(payload, str) else payload or {}
+    ago = payload.get("seconds_since_last_response")
+    ends = [e["received_at"] for e in events if e["session_id"] == before and e["event"] == "Stop"]
+    if not isinstance(ago, int) or not ends:
+        return None, ago
+    return abs(start["received_at"] - ago * 1000 - ends[-1]), ago
 
 
 def take(j, session):
@@ -124,10 +147,13 @@ def run(j):
     mission = j.prefix + "-clear"
 
     # ---- the agents ------------------------------------------------------------------------------
-    lead = j.agent("lead", "Reply with the single word ready.")
+    # A report may make any of them look at volee: nobody is there to allow it.
+    lead = j.agent("lead", "Reply with the single word ready.", mode="auto")
     boss = j.agent("boss", "Reply with the single word ready.", mode="auto")
-    worker = j.agent("worker", "Reply with the single word ready.")
-    for agent in (lead, boss, worker):
+    worker = j.agent("worker", "Reply with the single word ready.", mode="auto")
+    # It has no role: once it is in the background, Claude Code has a program ready for the next.
+    first = j.agent("first", "Reply with the single word ready.", mode="auto")
+    for agent in (lead, boss, worker, first):
         j.require(agent.name + " rests", j.wait(agent.resting, 90, 1))
 
     def linked(*words):
@@ -159,13 +185,21 @@ def run(j):
                   agent.pane.screen()[-600:])
         return take(j, found)
 
-    def moved(agent):
-        """The session the left arrow gave."""
+    def moved(agent, before=None):
+        """The session the left arrow gave. With `before`, the session it leaves, a program that
+        was ready takes it: the usual case of who uses the background."""
         rests(agent)
+        ready = j.wait(lambda: spares(j), 60, 1) if before else []
         agent.pane.keys("Left")
         found = j.wait(lambda: fresh(j, "fork"), 30, 1)
         j.require("the conversation of " + agent.name + " is in the background", found,
                   agent.pane.screen()[-600:])
+        if before:
+            pid = running(j, found)[0]["pid"]
+            j.check("a program that was ready took it", pid in (ready or []), (pid, ready))
+            far, ago = measured(j, before, found)
+            j.check("its first hook says when the last answer was: {} s ago, {} ms from the end "
+                    "of the turn".format(ago, far), far is not None and far <= 3000)
         return take(j, found)
 
     # ---- before the update, and the update -------------------------------------------------------
@@ -225,7 +259,8 @@ def run(j):
     under(worker.name, boss.session_id, "the worker, cleared before the update")
 
     # ---- the lead, to the background: nothing was heard of it since the update -------------------
-    away = moved(lead)
+    moved(first)
+    away = moved(lead, lead.session_id)
     follows(lead, away, lead.session_id, "the lead, moved to the background")
     under(boss.name, away, "the lead, moved to the background")
     ui.show("the lead, in the background")
@@ -305,7 +340,7 @@ def run(j):
             and not running(j, alone), (refused.stdout, refused.stderr))
 
     # ---- the left arrow --------------------------------------------------------------------------
-    last = moved(boss)
+    last = moved(boss, two)
     boss_follows(last, two, "moved to the background")
     hears(last, two, "moved to the background")
     ui.show("the coordinator, in the background")

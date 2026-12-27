@@ -23,7 +23,9 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, DecideParams, Decision};
 use volee_proto::letters::{Letter, LetterState, SendLetter};
 use volee_proto::methods::{AgentCard, AgentsView};
-use volee_proto::ui::{DecisionCard, DecisionKind, Settled, Snapshot, UiAgent, WaitsForPerson};
+use volee_proto::ui::{
+    DecisionCard, DecisionKind, Place, Settled, Snapshot, UiAgent, WaitsForPerson,
+};
 use volee_proto::waits::{
     DeclareWait, Lapsed, Lost, MAX_WHY, SetWaitAside, Unanswered, unanswered,
 };
@@ -370,6 +372,24 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
         let session = agent.session_id.as_str();
         let held = scene.decisions.iter().any(|d| d.session_id == session);
         let closed = agent.mission.as_deref().is_some_and(scene.closed);
+        // Nobody but the person knows where it went on (ADR 0063): its work and its
+        // reports wait for their word.
+        if agent.place != Place::Own
+            && agent.left_by.is_none()
+            && !closed
+            && let Some(why) = volee_proto::mission::doubt_of(agent)
+        {
+            let last = (scene.digest)(session).last.as_ref().map(|last| last.at);
+            let since = last.or(agent.since).unwrap_or_default();
+            if scene.kept.aside.get(session) != Some(&since) {
+                agent.waits_for_person = Some(WaitsForPerson {
+                    since,
+                    why: format!("{why}."),
+                    declared: false,
+                });
+            }
+            continue;
+        }
         if held || agent.preparation.is_some() || is_over(agent, closed) {
             continue;
         }

@@ -28,7 +28,15 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - **The left arrow** on an empty prompt sends no `SessionEnd`. A new id starts with the
   source `fork`, in **another** process, which inherits the variables of the terminal.
   The first process goes on, on the list of the agents, and its session is listed no
-  more. The new process is `claude --session-id <new> --fork-session --resume <path>`.
+  more. The new process is `claude --session-id <new> --fork-session --resume <path>`, or
+  one that Claude Code had ready (`claude bg-spare`), whose command names no session. That
+  second case was seen each time a spare program was there: the usual one for somebody who
+  uses the background.
+- **The first hook of such a copy** says how long ago the last answer of the conversation
+  was, in whole seconds: `seconds_since_last_response`. Twice, it was 63 ms and 217 ms from
+  the end of the last turn (15 s and 165 s before). The field is
+  [documented](https://code.claude.com/docs/en/hooks) for a start by `resume` or `fork`,
+  when the transcript has an answer, from Claude Code 2.1.251 on.
 - **At that same moment a spare session starts**, for later. It has the same inherited
   variables and is never listed.
 - **The transcript** of the new session has, in its first lines, `derived-from` with the
@@ -69,6 +77,12 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
      **and** the first session is listed no more, never said that it ended, and its
      process still runs. That is what tells it from a copy the person makes on purpose,
      which is another agent.
+     When the program was ready before, neither says it until something is said there. Then
+     the time of the last answer does, when the first hook gives it, from the listed process:
+     the one session volee knows that was in the same folder, is listed no more, said no end,
+     runs in another process, and whose last turn ended within three seconds of that time. A
+     turn the person cut has no such time. When two fit, or the field is missing or is no
+     whole number, nothing moves.
    - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
      back with it. The same when that one is opened elsewhere, once the last one is gone:
      it said so, or its process ended, and no copy of it is listed.
@@ -88,6 +102,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    another one, and the first is an agent that stopped, as any other. The refusal gives both
    commands. When nobody can tell which session it is, only a coordinator can be named that
    way, since a mission has one.
+   A doubt about an agent with a role is said in For you, once, with the session it may be
+   when there is only one, and those commands. `x` sets it aside, and the rest still waits.
    The end by a `/clear` alone is a doubt too, after ten seconds, while the program runs: the
    daemon was down when the new session began.
    Before there is a doubt, in the seconds a step takes, nothing is handed to a session
@@ -124,7 +140,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   session before knows of it. Once the new one works, its own turns are the ones to tell.
 - What the old conversation had been told and not written down is lost, as `/clear` means.
 - After the left arrow, and until something is said there, the link rests on the command
-  line of a process. If Claude Code changes it, the reports wait until the first message.
+  line of a process or on a field of a hook. If Claude Code changes them, the reports wait
+  until the first message or the word of the person, and then go to the new session.
 - A daemon that was down during the left arrow, and starts once the first terminal is
   closed, cannot tell it from a copy: the reports wait for the person.
 - An agent of another AI is followed only when its hooks say the same pair with its

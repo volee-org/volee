@@ -139,9 +139,11 @@ version is outdated, and volee offers the update at its next start, as for any o
 Agents that volee launches get the entry with `--settings`. Claude Code reads its
 settings when a session starts: one that already runs keeps what it had.
 
-**Not proven yet**: that Claude Code accepts such a timeout and holds past an hour. Its
-documentation gives no maximum. `journeys/long_hold.py` measures it (65 minutes). If
-it did cut the hook before, point 5 is what remains, with nothing lost.
+**Measured** with `journeys/long_hold.py` on Claude Code 2.1.358: a question held for 65
+minutes was still held by volee and open in its terminal, and the answer given in volee was the
+result of the tool. Claude Code accepts such a timeout, then, and goes past the hour it gives by
+default. **Not measured**: the whole day. Its documentation gives no maximum; if it cut the hook
+before, point 5 is what remains, with nothing lost.
 
 **When the daemon stops**, a held question loses its hook, and its dialog stays in the
 terminal. The new daemon finds in the hook events that it was asked and not answered,

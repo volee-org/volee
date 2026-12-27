@@ -777,3 +777,54 @@ fn a_killed_session_stays_while_its_question_has_no_answer() {
     assert_eq!(once(&|_| {}, &Arc::default()), 0);
     assert_eq!(once(&|_| {}, &left), 0);
 }
+
+/// Its reports and its work wait for the person, who is told once.
+#[test]
+fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says("The export is done.");
+    let away = |place: Place| UiAgent {
+        alive: false,
+        place,
+        mission: (place == Place::Mission).then(|| "cart".to_owned()),
+        ended: Some(volee_proto::ui::Ended::ByThePerson),
+        doubt: Some(volee_proto::ui::Doubt {
+            session: Some("9e2c2f32-3d14".to_owned()),
+            pid: None,
+        }),
+        ..Session::agent(AgentState::Stopped)
+    };
+    let shown = |agent: UiAgent, kept: &Kept| session.marked(agent, kept).0;
+    for (place, command) in [
+        (Place::Lead, "volee link 9e2c2f32 lead"),
+        (Place::Mission, "volee link 9e2c2f32 mission cart"),
+    ] {
+        let wait = shown(away(place), &Kept::default()).unwrap();
+        assert!(wait.why.contains(command), "{}", wait.why);
+        assert!(!wait.declared);
+        let mut kept = Kept::default();
+        kept.aside.insert("s".to_owned(), wait.since);
+        assert_eq!(shown(away(place), &kept), None);
+    }
+    let kept = Kept::default();
+    assert_eq!(
+        shown(away(Place::Own), &kept),
+        None,
+        "volee keeps nothing for it"
+    );
+    let left = UiAgent {
+        left_by: Some("s2".to_owned()),
+        ..away(Place::Lead)
+    };
+    assert_eq!(shown(left, &kept), None);
+    let over = UiAgent {
+        mission: Some("closed".to_owned()),
+        ..away(Place::Worker)
+    };
+    assert_eq!(shown(over, &kept), None);
+    let sure = UiAgent {
+        doubt: None,
+        ..away(Place::Lead)
+    };
+    assert_eq!(shown(sure, &kept), None);
+}

@@ -8,7 +8,9 @@
 //!   while the first one still runs and shows the list of the agents.
 //! - The transcript of the new session names the one before it, in a line
 //!   `derived-from`, with `clear` or `fork`. After the left arrow the file is
-//!   there only once something was said.
+//!   there only once something was said. That program is one started as a copy,
+//!   whose command names the session, or one that was ready before, whose command
+//!   names none. The hook of its start says how long ago the last answer was.
 //!
 //! A hook is the word of whoever calls: nothing goes anywhere until Claude Code
 //! lists the new session, in the program the hooks named, and the old one no
@@ -44,6 +46,9 @@ const LISTED_MS: i64 = 10_000;
 const STARTS_MS: i64 = 15_000;
 /// A program says its session started a moment after it did.
 const STARTED_MS: i64 = 2_000;
+/// How far from the end of a turn a copy may say that the last answer was: it
+/// counts in seconds (63 ms and 15 s, measured once on 2.1.358).
+const ANSWERED_MS: i64 = 3_000;
 /// How long the program table is believed.
 const TABLE: Duration = Duration::from_secs(5);
 /// How long after a transcript was not found it is looked for again.
@@ -183,6 +188,77 @@ fn cleared_into(
     ends.sort();
     let mut ends = ends.into_iter().map(|(_, id)| id);
     ends.find(|id| digests.of(store, id).program() == Some(pid))
+}
+
+/// The hook that says that `one` was started as a copy, in the program it is listed
+/// in, and when it came.
+fn copied_at(store: &Store, one: &Listed) -> Option<(i64, Value)> {
+    let mut first = None;
+    let read = store.each_event_from_the_first(&one.session, |event| {
+        first = Some(event);
+        false
+    });
+    let first = read.map_or(None, |()| first)?;
+    let payload: Value = serde_json::from_str(&first.payload).ok()?;
+    let is = first.event == "SessionStart"
+        && text(&payload, "source") == Some("fork")
+        && program_in(&payload) == Some(one.pid);
+    is.then_some((first.received_at, payload))
+}
+
+/// Whether what volee heard of a session lets `one`, a copy that began at `began`
+/// in another program, be it: it was in that folder, and said neither its end nor
+/// anything of a turn since.
+pub(super) fn may_be_copied(digest: &Digest, one: &Listed, began: i64) -> bool {
+    let cwd = one.cwd.to_string_lossy();
+    let started = [
+        &digest.started_in,
+        &digest.first_started_in,
+        &digest.worked_in,
+    ];
+    let was_there = started.into_iter().flatten().any(|at| *at == cwd)
+        || digest
+            .worked_at
+            .as_ref()
+            .is_some_and(|all| all.contains(&*cwd));
+    digest.left.is_none()
+        && digest.program().is_some_and(|pid| pid != one.pid)
+        && was_there
+        && Memory::ran_at(digest).is_some_and(|at| at <= began)
+        && digest.prompted.is_none_or(|at| at <= began)
+}
+
+/// The session that `one` is a copy of, when its program was ready before and names
+/// none: the only one volee knows that Claude Code lists no more, that may be it, and
+/// whose last turn ended when the copy says that the last answer was. That its own
+/// program still runs is asked for later, as of any copy.
+fn answered_then(
+    store: &Store,
+    digests: &Digests,
+    one: &Listed,
+    is_listed: &dyn Fn(&str) -> bool,
+    ways: &Ways,
+    known: Known<'_>,
+) -> Option<String> {
+    let (began, payload) = copied_at(store, one)?;
+    let ago = payload.get("seconds_since_last_response")?.as_u64()?;
+    let ago = i64::try_from(ago).ok()?.checked_mul(1000)?;
+    let answered = began.checked_sub(ago)?;
+    let is_it = |session: &&String| {
+        if is_listed(session) || ways.left(session) {
+            return false;
+        }
+        let digest = digests.of(store, session);
+        // A turn the person cut has no end, and its answer has no time.
+        let ended = digest.ended.as_ref().map(|ended| ended.at);
+        let ended = ended.filter(|at| digest.prompted.is_none_or(|prompt| prompt <= *at));
+        may_be_copied(&digest, one, began)
+            && ended.is_some_and(|at| at <= began && (at - answered).abs() <= ANSWERED_MS)
+    };
+    let all: HashSet<&String> = known.sessions().filter(is_it).collect();
+    let mut all = all.into_iter();
+    // Of two, nobody knows which one.
+    all.next().filter(|_| all.next().is_none()).cloned()
 }
 
 /// Whether the program that a session started in still runs, read now by
@@ -346,6 +422,31 @@ impl Memory {
             .or_else(|| digest.last.as_ref().map(|last| last.at))
     }
 
+    /// The listed copies that may be `session`, when nothing says which session they
+    /// come from.
+    #[allow(clippy::too_many_arguments)]
+    fn copies_of<'a>(
+        &mut self,
+        store: &Store,
+        eyes: &dyn Eyes,
+        listed: &'a [Listed],
+        digest: &Digest,
+        ways: &Ways,
+        known: Known<'_>,
+    ) -> Vec<&'a Listed> {
+        let mut found = Vec::new();
+        for one in listed {
+            if !ways.follows(&one.session)
+                && !known.launched(&one.session)
+                && copied_at(store, one).is_some_and(|(at, _)| may_be_copied(digest, one, at))
+                && self.origin(eyes, &one.session, &one.cwd) == Origin::Unread
+            {
+                found.push(one);
+            }
+        }
+        found
+    }
+
     /// Whether the program `session` started in still runs: `None` when nobody
     /// can tell.
     fn runs(&mut self, eyes: &dyn Eyes, session: &str, digest: &Digest) -> Option<bool> {
@@ -495,11 +596,30 @@ impl Memory {
                 .find(|one| Some(one.pid) == digest.program())
                 .map(|one| one.session.as_str());
             let last = digest.last.as_ref().map_or(i64::MAX, |last| last.at);
+            // A copy that nobody spoke to yet says nothing of where it comes from.
+            let copies = self.copies_of(store, eyes, listed, &digest, &ways, known);
+            // The person gave the role to one, and no other agent that went away has it.
+            let mut others = known.sessions().filter(|other| *other != session);
+            let same_copy = copies
+                .iter()
+                .map(|one| one.session.as_str())
+                .find(|one| known.same(one, session))
+                .filter(|one| {
+                    !others.any(|other| {
+                        let digest = digests.of(store, other);
+                        !is_listed(other)
+                            && !ways.left(other)
+                            && digest.left.is_none()
+                            && known.same(one, other)
+                            && self.runs(eyes, other, &digest) == Some(true)
+                    })
+                });
             let is_it = |one: &&Listed| {
                 let one = one.session.as_str();
                 !ways.follows(one)
                     && !known.launched(one)
                     && (there == Some(one) && known.same(one, session)
+                        || same_copy == Some(one)
                         || known.same_coordinator(one, session, last))
             };
             if let Some(one) = listed.iter().find(is_it) {
@@ -520,7 +640,20 @@ impl Memory {
             {
                 continue;
             }
-            let doubt = there.filter(|one| !another(one)).map_or_else(
+            // They said it of the copies too, since it went away.
+            let told = |one: &&Listed| {
+                let link = known.link(&one.session);
+                link.is_some_and(|link| link.at > last && !known.same(&one.session, session))
+            };
+            let (told, copies): (Vec<_>, Vec<_>) = copies.into_iter().partition(told);
+            if copies.is_empty() && !told.is_empty() {
+                continue;
+            }
+            let copy = match copies.as_slice() {
+                [one] => Some(one.session.as_str()),
+                _ => None,
+            };
+            let doubt = there.filter(|one| !another(one)).or(copy).map_or_else(
                 || Doubt {
                     session: None,
                     pid: digest.program(),
@@ -566,11 +699,15 @@ impl Memory {
                 Origin::Forked(from) => (from, true),
                 // Nothing was said in it yet: the program tells.
                 Origin::Unread if into == one.session => {
-                    let copy = self.copies.entry(one.pid).or_insert_with(|| {
-                        eyes.command(one.pid)
-                            .and_then(|line| copied(&line, &one.session))
-                    });
-                    match copy.clone() {
+                    if !self.copies.contains_key(&one.pid)
+                        && let Some(line) = eyes.command(one.pid)
+                    {
+                        let copy = copied(&line, &one.session);
+                        self.copies.insert(one.pid, copy);
+                    }
+                    let copy = self.copies.get(&one.pid).cloned().flatten();
+                    let then = || answered_then(store, digests, one, is_listed, ways, known);
+                    match copy.or_else(then) {
                         Some(from) => (from, true),
                         None => break,
                     }
