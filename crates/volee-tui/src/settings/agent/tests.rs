@@ -1,0 +1,253 @@
+//! The window as a person uses it: what the arrows choose, what `↵` asks of
+//! the daemon, and what is said of a change that waits, failed or is over.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use volee_proto::tune::{Change, Ends};
+use volee_proto::ui::Snapshot;
+
+use super::*;
+use crate::fixture::snapshot;
+use crate::screen_tests::{app, screen};
+
+fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+fn setting(field: Field, value: &str, source: Source) -> Setting {
+    Setting {
+        field,
+        value: Some(value.to_owned()),
+        source,
+        fixed: None,
+    }
+}
+
+fn tuning(session: &str) -> Tuning {
+    Tuning {
+        session_id: session.to_owned(),
+        name: session.to_owned(),
+        settings: vec![
+            setting(Field::Model, "Opus 5.5", Source::Turn),
+            setting(Field::Effort, "high", Source::Turn),
+            setting(Field::PermissionMode, "auto", Source::Launch),
+            setting(Field::LeadAnswers, "yes", Source::General),
+        ],
+        way: Way::Copy,
+        context_tokens: Some(269_612),
+        ..Tuning::default()
+    }
+}
+
+/// The window on the selected agent, `read` from the daemon.
+fn open(change: impl FnOnce(&mut Tuning)) -> (App, String) {
+    let mut app = app();
+    let session = app.selected.clone().unwrap();
+    assert_eq!(
+        app.open_agent_settings(),
+        Some(Effect::Call(Call::Tuning(session.clone())))
+    );
+    let mut read = tuning(&session);
+    change(&mut read);
+    app.tuning_read(&session, Ok(read));
+    (app, session)
+}
+
+fn asked(effect: Option<Effect>) -> AskParams {
+    match effect {
+        Some(Effect::Call(Call::Tune(params))) => *params,
+        other => panic!("nothing was asked: {other:?}"),
+    }
+}
+
+/// A snapshot in which `session` has this change.
+fn with(session: &str, progress: Progress) -> Snapshot {
+    let mut next = snapshot();
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == session).unwrap();
+    agent.change = Some(Change {
+        wanted: Wanted {
+            model: Some("sonnet".to_owned()),
+            ..Wanted::default()
+        },
+        by: None,
+        asked_at: 1,
+        since: 2,
+        progress,
+    });
+    next
+}
+
+#[test]
+fn nothing_is_asked_before_enter_and_only_what_changed_is() {
+    let (mut app, session) = open(|read| {
+        read.ends_with_it = vec![Ends {
+            id: "bg1".to_owned(),
+            what: "command: npm run dev".to_owned(),
+        }];
+    });
+    assert_eq!(key(&mut app, KeyCode::Enter), None, "nothing is chosen");
+    assert_eq!(key(&mut app, KeyCode::Right), None);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Right);
+    key(&mut app, KeyCode::Left);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("about 270 000 tokens"), "{text}");
+    assert!(text.contains("copy of its conversation"), "{text}");
+    assert!(text.contains("npm run dev"), "{text}");
+    let params = asked(key(&mut app, KeyCode::Enter));
+    assert_eq!(params.session_id, session);
+    assert_eq!(params.seen, ["bg1"], "the yes is about what was shown");
+    let only = Wanted {
+        model: Some("sonnet".to_owned()),
+        ..Wanted::default()
+    };
+    assert_eq!(params.wanted, only, "back on its effort, it is not named");
+}
+
+#[test]
+fn who_answers_changes_without_touching_the_conversation() {
+    let (mut app, _) = open(|_| {});
+    for _ in 0..3 {
+        key(&mut app, KeyCode::Down);
+    }
+    key(&mut app, KeyCode::Left);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("Holds at once"), "{text}");
+    let params = asked(key(&mut app, KeyCode::Enter));
+    assert_eq!(params.wanted.lead_answers, Some(Answers::No));
+    assert!(!params.wanted.restarts());
+}
+
+#[test]
+fn a_setting_that_stays_says_why() {
+    let why = "it runs in a terminal, which volee does not close under you";
+    let (mut app, _) = open(|read| {
+        for setting in &mut read.settings[..3] {
+            setting.fixed = Some(why.to_owned());
+        }
+    });
+    key(&mut app, KeyCode::Right);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    key(&mut app, KeyCode::Right);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("not from here"), "{text}");
+    assert!(text.contains("the model stays"), "{text}");
+}
+
+#[test]
+fn a_refusal_is_said_in_the_window_and_what_was_chosen_stays() {
+    let (mut app, session) = open(|_| {});
+    key(&mut app, KeyCode::Right);
+    key(&mut app, KeyCode::Enter);
+    let no = Acted {
+        ok: false,
+        message: "it started something since".to_owned(),
+    };
+    let again = app.tuned(&session, &no);
+    assert_eq!(again, Some(Effect::Call(Call::Tuning(session))));
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("it started something since"), "{text}");
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Enter)).wanted.model.as_deref(),
+        Some("sonnet")
+    );
+}
+
+#[test]
+fn a_change_that_waits_is_cancelled_by_x_and_nothing_else_is_chosen() {
+    let (mut app, session) = open(|_| {});
+    let why = "a subagent of it works".to_owned();
+    let read = app.take(with(&session, Progress::Waiting { why }));
+    assert_eq!(read, Some(Effect::Call(Call::Tuning(session.clone()))));
+    key(&mut app, KeyCode::Right);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("a subagent of it works"), "{text}");
+    assert!(text.contains("x cancel"), "{text}");
+    assert_eq!(
+        key(&mut app, KeyCode::Char('x')),
+        Some(Effect::Call(Call::TuneCancel(session)))
+    );
+}
+
+#[test]
+fn a_new_yes_is_about_the_same_change_and_what_runs_now() {
+    let (mut app, session) = open(|_| {});
+    let why = "it started something".to_owned();
+    app.take(with(&session, Progress::AskAgain { why }));
+    let mut read = tuning(&session);
+    read.ends_with_it = vec![Ends {
+        id: "new".to_owned(),
+        what: "command: cargo watch".to_owned(),
+    }];
+    app.tuning_read(&session, Ok(read));
+    let params = asked(key(&mut app, KeyCode::Enter));
+    assert_eq!(params.seen, ["new"]);
+    assert_eq!(params.wanted.model.as_deref(), Some("sonnet"));
+}
+
+#[test]
+fn stopped_for_the_change_nothing_can_be_cancelled() {
+    let (mut app, session) = open(|_| {});
+    app.take(with(&session, Progress::Stopped));
+    assert_eq!(key(&mut app, KeyCode::Char('x')), None);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("Stopped for the change"), "{text}");
+}
+
+#[test]
+fn a_change_that_failed_says_whether_the_agent_runs() {
+    let (mut app, session) = open(|_| {});
+    let failed = |restored| Progress::Failed {
+        why: "Claude Code does not know the model sonnet".to_owned(),
+        restored,
+    };
+    app.take(with(&session, failed(true)));
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("It runs as before"), "{text}");
+    app.take(with(&session, failed(false)));
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("volee resume"), "{text}");
+}
+
+#[test]
+fn the_window_follows_its_agent_into_a_copy() {
+    let mut app = app();
+    let session = app.selected.clone().unwrap();
+    let mut first = snapshot();
+    let agent = |s: &mut Snapshot| s.agents.iter().position(|a| a.session_id == session);
+    let at = agent(&mut first).unwrap();
+    first.agents[at].launch = Some("l1".to_owned());
+    app.take(first.clone());
+    app.open_agent_settings();
+    app.tuning_read(&session, Ok(tuning(&session)));
+    // The copy runs, and the session it left is still listed, stopped.
+    let mut copy = first.agents[at].clone();
+    copy.session_id = "copy".to_owned();
+    first.agents[at].alive = false;
+    first.agents.push(copy);
+    assert_eq!(
+        app.take(first),
+        Some(Effect::Call(Call::Tuning("copy".to_owned())))
+    );
+    app.tuning_read("copy", Ok(tuning("copy")));
+    key(&mut app, KeyCode::Right);
+    assert_eq!(asked(key(&mut app, KeyCode::Enter)).session_id, "copy");
+}
+
+#[test]
+fn tokens_read_as_a_round_number() {
+    assert_eq!(thousands(912), "912");
+    assert_eq!(thousands(4_051), "4 051");
+    assert_eq!(thousands(269_612), "270 000");
+}
+
+#[test]
+fn how_it_looks() {
+    let (mut app, _) = open(|_| {});
+    key(&mut app, KeyCode::Right);
+    insta::assert_snapshot!("agent_80x24", screen(&mut app, 80, 24));
+    insta::assert_snapshot!("agent_120x40", screen(&mut app, 120, 40));
+    insta::assert_snapshot!("agent_190x50", screen(&mut app, 190, 50));
+}
