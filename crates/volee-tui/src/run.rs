@@ -592,14 +592,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         let _ = sender.send(Message::Reply(Box::new(Reply::Setting(said))));
                     });
                 }
-                Some(Effect::KeepSound(chosen)) => {
-                    if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
+                Some(Effect::KeepSound(kept)) => {
+                    let file = &options.sound_file;
+                    if let Err(error) = volee_sound::save_changes(file, &kept.before, &kept.after) {
                         app.note = Some(format!(
                             "sound not kept: {}: {error}",
                             options.sound_file.display()
                         ));
                     } else {
-                        app.sound.chosen = chosen;
+                        app.sound.chosen = volee_sound::load_chosen(file);
                         app.note =
                             Some("sound kept: the daemon uses it at the next one".to_owned());
                     }

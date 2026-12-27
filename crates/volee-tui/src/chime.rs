@@ -41,11 +41,22 @@ const ROWS: [Row; 5] = [
     Row::Kind(Kind::Finished),
 ];
 
-/// The cursor, and what is chosen so far.
+/// The cursor, what was chosen when it opened, and what is chosen so far.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
     at: usize,
+    before: Sound,
     working: Sound,
+}
+
+/// What the window changed, to write only that: a command may have changed the
+/// rest of `sound.json` since it was read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    /// What was chosen when it opened.
+    pub before: Sound,
+    /// What is chosen now.
+    pub after: Sound,
 }
 
 fn kind_of(sound: &Sound, kind: Kind) -> &volee_config::SoundKind {
@@ -91,6 +102,7 @@ impl App {
     pub fn choose_sound(&mut self) {
         self.overlay = Some(Overlay::Sound(Window {
             at: 0,
+            before: self.sound.chosen.clone(),
             working: self.sound.chosen.clone(),
         }));
     }
@@ -105,7 +117,10 @@ impl App {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Enter => {
                 self.overlay = None;
-                return Some(Effect::KeepSound(window.working));
+                return Some(Effect::KeepSound(Box::new(Kept {
+                    before: window.before,
+                    after: window.working,
+                })));
             }
             KeyCode::Up | KeyCode::Char('k') => window.at = window.at.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1).min(ROWS.len() - 1),
@@ -339,9 +354,11 @@ mod tests {
         press(&mut app, KeyCode::Char(' '));
         press(&mut app, KeyCode::Right);
         let kept = press(&mut app, KeyCode::Enter);
-        let Some(Effect::KeepSound(chosen)) = kept else {
+        let Some(Effect::KeepSound(kept)) = kept else {
             panic!("nothing kept: {kept:?}");
         };
+        assert_eq!(kept.before, app.sound.chosen);
+        let chosen = kept.after;
         assert_eq!(chosen.volume, Some(80));
         assert_eq!(chosen.permission.enabled, Some(true));
         assert!(chosen.permission.name.is_some());
@@ -398,9 +415,10 @@ mod tests {
         press(&mut app, KeyCode::Right);
         let kept = press(&mut app, KeyCode::Enter);
         // Only what the person could change is kept: the chosen names stay.
-        let Some(Effect::KeepSound(chosen)) = kept else {
+        let Some(Effect::KeepSound(kept)) = kept else {
             panic!("nothing kept: {kept:?}");
         };
+        let chosen = kept.after;
         assert_eq!(chosen.volume, None);
         assert_eq!(chosen.question.name.as_deref(), Some("Glass"));
     }

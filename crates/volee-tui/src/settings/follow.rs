@@ -7,6 +7,7 @@ use volee_proto::settings::{Setting, Source, find};
 use volee_sound::Kind;
 
 use crate::app::{App, Overlay};
+use crate::birds::Plumage;
 use crate::idle::After;
 
 impl App {
@@ -50,6 +51,10 @@ impl App {
                 let after = After::read(value);
                 self.saver.waits.config = after.filter(|_| config);
                 self.saver.waits.chosen = after.filter(|_| chosen);
+            }
+            "birds.feathers" => {
+                let plumage = value.as_str().and_then(Plumage::called);
+                self.aviary.wear(plumage.unwrap_or_default());
             }
             "sound.enabled" => {
                 let on = value.as_bool();
@@ -148,6 +153,39 @@ mod tests {
         // Said again by nobody: back to what the daemon says it is.
         take(&mut app, said("auto", true, Source::Default));
         assert_eq!((app.look.theme.as_str(), &app.look.config), ("auto", &None));
+    }
+
+    #[test]
+    fn the_plumage_is_the_one_of_the_birds_and_keeps_their_pixels() {
+        use volee_config::settings::{Kind as Accepts, find as spec};
+        // The list of the settings and the birds know the same ones.
+        let known = spec("birds.feathers").expect("a setting");
+        let Accepts::OneOf(names) = known.kind else {
+            panic!("{:?}", known.kind);
+        };
+        let names: Vec<Value> = names.iter().map(|name| name.value()).collect();
+        let drawn: Vec<Value> = Plumage::ALL.iter().map(|p| json!(p.name())).collect();
+        assert_eq!(names, drawn);
+        assert_eq!(known.default.value(), json!(Plumage::default().name()));
+
+        let mut app = App::new("volee");
+        app.now = NOW;
+        let pixels = app.aviary.taste.pixels.next();
+        app.aviary.taste.pixels = pixels;
+        let say = |feathers: &str, source| vec![setting("birds.feathers", json!(feathers), source)];
+        take(&mut app, say("swallow", Source::Default));
+        take(&mut app, say("pompon", Source::Chosen));
+        assert_eq!(app.aviary.taste.plumage, Plumage::Pompon);
+        assert_eq!(app.aviary.taste.pixels, pixels);
+        // What the daemon writes there is read by the birds, and back.
+        let dir = tempfile::tempdir().expect("a directory");
+        let file = dir.path().join("tui.json");
+        crate::theme::settings::save_birds(&file, app.aviary.taste).expect("written");
+        let one = json!("nightingale");
+        volee_config::chosen::choose(&file, &[(known, Some(&one))]).expect("written");
+        let taste = crate::theme::settings::load_birds(&file);
+        assert_eq!(taste.plumage, Plumage::Nightingale);
+        assert_eq!(taste.pixels, pixels);
     }
 
     #[test]

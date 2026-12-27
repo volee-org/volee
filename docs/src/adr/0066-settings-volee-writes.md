@@ -38,7 +38,7 @@ changes, whoever changed it, so every value holds without a restart: reports,
 reviews, notifications, the right of the lead. The settings are part of the
 snapshot, so every open interface follows. The theme picker, the sound window and the
 window of the birds still write their own file: they try things out before they keep
-one.
+one, and write only what they changed.
 
 **Who may change one.** The daemon looks at who calls, as in
 [0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says.
@@ -64,17 +64,25 @@ Journal says it did not go through volee.
 `config.lua` does not load, the lead does not answer. The other settings keep what
 the daemon remembers of the person's choice. When it remembers nothing, the reviews
 are off, since they spend a quota, and the rest is at its default: volee does not
-go silent because of a broken file.
+go silent because of a broken file. The daemon also remembers what `config.lua` said
+when it last loaded: a "no" to the reviews written there still holds after a restart,
+and the window says why.
 
-**Every change is in the Journal**: what, from what, to what, and by whom. The
-tries of a sound or of a theme, which the interface keeps itself, are not.
+**The automatic review follows at once, both ways.** Switched off, no review starts
+any more, one that waits for its turn included; one that runs ends. Switched on, it
+covers what finishes from then on: the works that finished while it was off are
+remembered, so that a switch never spends the quota on all of them at once.
+
+**Every change is in the Journal**: what, from what, to what, and by whom. One found
+in a file is said without an author, since the daemon cannot tell who wrote it: that
+is also so for the theme, the sounds and the birds kept by their own windows.
 
 ## Consequences
 
 - The window lists what the daemon lists. A setting added to the table is there with
   its key as its name, even in an interface that is older.
 - The names of the keys are the ones of `config.lua`: what is chosen in the window
-  can be moved there word for word.
+  can be moved there word for word, but for the plumage, which is not one.
 - `volee theme set` and `volee sound set` go through the daemon, and start it when
   none runs.
 - **This guards against an agent that oversteps, not against a program built to

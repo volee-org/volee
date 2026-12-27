@@ -18,7 +18,7 @@ mod settings;
 pub use catalog::{available, default_name, resolve_file};
 pub use player::{PlayError, Player, play, play_with};
 pub use report::report;
-pub use settings::{DEFAULT_VOLUME, FILE, Kind, Resolved, Settings, load_chosen, save_chosen};
+pub use settings::{DEFAULT_VOLUME, FILE, Kind, Resolved, Settings, load_chosen, save_changes};
 
 /// The terminal bell: the last resort of a terminal program (the command line,
 /// the interface) when the machine has no player. The daemon has no terminal

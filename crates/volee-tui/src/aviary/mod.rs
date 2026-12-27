@@ -97,6 +97,14 @@ struct Stage {
 }
 
 impl Aviary {
+    /// Draws the birds in `plumage`, those on screen too: it was chosen elsewhere.
+    pub(crate) fn wear(&mut self, plumage: Plumage) {
+        self.taste.plumage = plumage;
+        if let Some(stage) = &mut self.stage {
+            stage.painter.set_plumage(plumage);
+        }
+    }
+
     /// What to draw with; `None` is the list in words.
     fn fineness(&self) -> Option<Fineness> {
         match self.taste.pixels {

@@ -361,7 +361,7 @@ pub enum Effect {
     /// Ask the daemon to change a setting.
     Setting(volee_proto::settings::SetParams),
     /// Write the sound chosen.
-    KeepSound(volee_config::Sound),
+    KeepSound(Box<crate::chime::Kept>),
     /// Play a sound once, to hear it.
     PlaySound {
         /// A system sound or a file.

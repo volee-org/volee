@@ -59,6 +59,7 @@ pub(super) fn words(key: &str) -> Option<Words> {
         "theme" => ("theme", "It changes as you move, in every volee that is open."),
         "animations" => ("animations", "What moves in the Tree and around the birds."),
         "birds_after" => ("birds at rest", "The tree and its birds come by themselves once you no longer touch volee."),
+        "birds.feathers" => ("plumage", "How the birds are drawn, the same everywhere."),
         _ => return None,
     };
     Some(Words { name, about, limits: &[] })

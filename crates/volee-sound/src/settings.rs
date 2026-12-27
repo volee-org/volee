@@ -179,13 +179,15 @@ pub fn load_chosen(path: &Path) -> Sound {
     })
 }
 
-/// Writes what is chosen, keeping the other keys of the file. One that cannot
-/// be read is left as it is.
-pub fn save_chosen(path: &Path, chosen: &Sound) -> io::Result<()> {
+/// Writes what changed between `before` and `after`, and nothing else: the file
+/// may say more than `before` did, or something newer. One that cannot be read is
+/// left as it is.
+pub fn save_changes(path: &Path, before: &Sound, after: &Sound) -> io::Result<()> {
     let mut table = chosen::read(path)?;
-    let said = serde_json::to_value(chosen)?;
-    for key in KEYS {
-        put(&mut table, key, at(&said, key));
+    let (before, after) = (serde_json::to_value(before)?, serde_json::to_value(after)?);
+    let changed = |key: &&str| at(&before, key) != at(&after, key);
+    for key in KEYS.into_iter().filter(changed) {
+        put(&mut table, key, at(&after, key));
     }
     chosen::write(path, &table)
 }
@@ -264,11 +266,12 @@ mod tests {
             },
             ..Sound::default()
         };
-        save_chosen(&path, &chosen).expect("saved");
+        save_changes(&path, &Sound::default(), &chosen).expect("saved");
         assert_eq!(load_chosen(&path), chosen);
         std::fs::write(&path, "{ not json").expect("written");
         assert_eq!(load_chosen(&path), Sound::default());
-        save_chosen(&path, &chosen).expect_err("a broken file is left as it is");
+        save_changes(&path, &Sound::default(), &chosen)
+            .expect_err("a broken file is left as it is");
         assert_eq!(std::fs::read_to_string(&path).expect("read"), "{ not json");
     }
 
@@ -278,15 +281,42 @@ mod tests {
         let path = dir.path().join(FILE);
         let text = r#"{"volume": 30, "quiet": "22-8", "question": {"twice": 1}}"#;
         std::fs::write(&path, text).expect("written");
-        let mut chosen = load_chosen(&path);
+        let before = load_chosen(&path);
+        let mut chosen = before.clone();
         assert_eq!(chosen.volume, Some(30));
         chosen.volume = None;
         chosen.question.enabled = Some(false);
-        save_chosen(&path, &chosen).expect("saved");
+        save_changes(&path, &before, &chosen).expect("saved");
         let table = Value::Object(chosen::read(&path).expect("a table"));
         assert_eq!(
             table,
             serde_json::json!({ "quiet": "22-8", "question": { "twice": 1, "enabled": false } })
+        );
+    }
+
+    #[test]
+    fn what_was_written_there_meanwhile_stays() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let path = dir.path().join(FILE);
+        // Written after the interface read the file.
+        let text = r#"{"name": "Hero", "player": "/bin/play", "permission": {"name": "Ping"}}"#;
+        std::fs::write(&path, text).expect("written");
+        let before = Sound::default();
+        save_changes(&path, &before, &before).expect("nothing to save");
+        let louder = Sound {
+            volume: Some(80),
+            ..Sound::default()
+        };
+        save_changes(&path, &before, &louder).expect("saved");
+        let table = Value::Object(chosen::read(&path).expect("a table"));
+        assert_eq!(
+            table,
+            serde_json::json!({
+                "name": "Hero",
+                "player": "/bin/play",
+                "permission": { "name": "Ping" },
+                "volume": 80,
+            })
         );
     }
 

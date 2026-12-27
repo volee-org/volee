@@ -44,6 +44,7 @@ written in `config.lua`, under the same names:
 | `theme` | theme | `auto` |
 | `animations` | animations | on |
 | `birds_after` | birds at rest | 5 minutes |
+| `birds.feathers` | plumage: `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
 
 **What `config.lua` says always wins**, then what you chose in volee, then the
 default. volee never writes `config.lua`: to change in volee a setting that is
@@ -54,7 +55,11 @@ What you choose goes to `settings.json`, `tui.json` or `sound.json`. volee keeps
 it does not know in them. When one of them cannot be read, volee leaves it as it
 is, refuses to change it and says so in the window and in the Journal. The lead then
 does not answer for you, and nothing is reviewed by itself unless volee remembers
-that you chose it.
+that you chose it. When it is `config.lua` that does not load, what it said last holds.
+
+The automatic review switched off starts nothing more, not even a review that was
+waiting; one that runs ends. Switched on again, it reads what finishes from then on: ask
+with `r` for the rest.
 
 ```sh
 volee config ls                   # each setting, its value, where it comes from
