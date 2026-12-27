@@ -203,13 +203,23 @@ enum For {
     End,
     /// Its settings are being changed (ADR 0067): it can be stopped for that.
     Change,
+    /// What says whose settings are being changed cannot be read: it may be.
+    Unread,
+}
+
+impl For {
+    /// Whether it is for a change of settings: no clock ends it, and only what makes
+    /// the changes does.
+    fn a_change(self) -> bool {
+        matches!(self, Self::Change | Self::Unread)
+    }
 }
 
 impl Claimed {
     fn stands(&self) -> bool {
         // The daemon makes a change itself, and takes it up again when it
         // starts: no clock ends that one, or two sessions could run at once.
-        self.what == For::Change || self.since.elapsed() < CLAIM
+        self.what.a_change() || self.since.elapsed() < CLAIM
     }
 
     fn said(&self) -> String {
@@ -217,6 +227,11 @@ impl Claimed {
             For::Start => return "it is being started right now".to_owned(),
             For::Change => {
                 return "volee stopped it to change its settings, and brings it back".to_owned();
+            }
+            For::Unread => {
+                return "volee cannot read which agents it stopped to change their settings, and \
+                        this one may be: see the Journal"
+                    .to_owned();
             }
             For::End => {}
         }
@@ -245,7 +260,7 @@ impl Handing {
         loop {
             held.claimed.retain(|_, claim| claim.stands());
             let claim = held.claimed.get(session);
-            if claim.is_some_and(|claim| claim.what == For::Change) {
+            if claim.is_some_and(|claim| claim.what.a_change()) {
                 return None;
             }
             if claim.is_none() && !held.held.contains(session) {
@@ -287,7 +302,9 @@ impl Handing {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.claimed.retain(|_, claim| claim.stands());
         held.started.retain(|_, since| since.elapsed() < STARTED);
-        if let Some(claim) = held.claimed.get(session) {
+        // What was not known is: it is being changed.
+        let known = |claim: &&Claimed| claim.what != For::Unread || what != For::Change;
+        if let Some(claim) = held.claimed.get(session).filter(known) {
             return Err(claim.said());
         }
         if held.held.contains(session) {
@@ -325,7 +342,7 @@ impl Handing {
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(claim) = held.claimed.get_mut(session) {
-            if claim.what == For::Change {
+            if claim.what.a_change() {
                 return Err(claim.said());
             }
             claim.since = Instant::now();
@@ -337,7 +354,7 @@ impl Handing {
 
     /// The client is done with `session`; whether it had it.
     fn release(&self, session: &str, started: bool) -> bool {
-        self.end(session, started, |what| what != For::Change)
+        self.end(session, started, |what| !what.a_change())
     }
 
     /// Ends the claim on `session` when it is one that `may` end.
@@ -861,6 +878,18 @@ impl Actions {
             return Ok(());
         }
         self.claim_to_change(copy)
+    }
+
+    /// Keeps `session` while nobody can read whether its settings are being changed,
+    /// until [`Self::read_again`].
+    pub(crate) fn claim_unread(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, For::Unread)
+    }
+
+    /// It is known again whether the settings of `session` are being changed, or it
+    /// was seen running.
+    pub(crate) fn read_again(&self, session: &str) {
+        self.handing.end(session, false, |what| what == For::Unread);
     }
 
     /// The change of `session` is over.

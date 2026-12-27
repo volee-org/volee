@@ -70,14 +70,21 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   5. The Journal says who asked, the stop, the return, the failure and the cancel.
 - **No agent widens a right.** The permission mode and "the lead answers for it" are
   the person's, at the launch too. An agent does not change its own settings. A start
-  gives again only what volee wrote down: the options it launches agents with, in a closed
-  list, checked when a launch is written and again when it is read; and the mode the person
-  chose. **A hook shows a mode and gives none**, since any program of the agent can send
+  gives again only what volee wrote down: the options it launches agents with, and the mode
+  the person chose. The **kinds** of options are a closed list (the instructions file, a folder
+  given with `--add-dir`, the effort, and the tools a lead does not have), checked when a launch
+  is written and again when it is read. The file and the folder can be any absolute path: a lead
+  already chose them freely at a launch before this decision, since it runs that command itself. **A hook shows a mode and gives none**, since any program of the agent can send
   one: when it says another mode than the one written down, none is given, and the
   conversation keeps the one the person set in it.
 - **A mode changed in the session is not undone without a word.** The person who asks for a
   change reads, before the yes, the mode of today, the one they had chosen, and which one the
-  agent comes back with. When a lead asks, the agent is not restarted: the change waits for the
+  agent comes back with. The mode they had chosen stays written on the launch, and the one the
+  conversation was left in is written beside it: the same is said at each later change, until
+  they choose a mode here. No start gives that mode on its own. A change names none, and the
+  conversation keeps the one of the session. `volee resume` never names one, after a restart of
+  the machine either: it is in the conversation
+  ([0052](0052-resuming-the-agents-that-were-cut.md)). When a lead asks, the agent is not restarted: the change waits for the
   yes of the person.
 - **A yes is given on a request of its own.** A change that waits for the person's yes, whoever
   asked it, is a request beside the questions and the permissions: counted, with the sound, the
@@ -90,7 +97,13 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   Claude Code that does not answer, or that misses an agent whose process lives, leaves the
   change at its step, and volee looks again. "Not changed, it runs as before" is said only
   of an agent that was seen running. After a minute out of sight, the person is told, once,
-  that it may be stopped, with the command that brings it back; volee goes on looking.
+  that it may be stopped, with the command that brings it back; volee goes on looking. A process is known by its number
+  and its start: a number that is used again is not the agent.
+- **When volee cannot read which agents it stopped, it does not know, and holds them all.** Each
+  agent it launched is held before anything can start one: it is handed nothing and started by
+  nobody. One that is seen running a minute later is free. The person is told once, in the
+  Journal; the file is not written. Put right, it says who stays held. Moved away by the person,
+  nobody is: what was chosen for one agent alone goes with it, and they are told so before.
 - **A session is known by its id, never by its name nor its process.** The one that goes on is
   the first one, or the one `claude` answered that it started. That answer is a lead: the session
   must also be listed by Claude Code, in the background, in the folder of the agent, absent from
@@ -185,7 +198,8 @@ is gone. The sessions are listed once more, and any that runs in its folder, or 
 said it started, is shown first; the word of the person holds for those and no other. The change
 ends as failed, the Journal says that the person decided it, the messages that waited are not
 delivered, and the agent counts as ended by them: nothing but a new message of theirs starts it
-again. No agent can say it.
+again. No agent can say it. Until then the agent waits for the person: it is shown so, not as one
+that starts. It still counts as running, so that nothing closes, tidies or starts it meanwhile.
 
 A copy that Claude Code named and lists outside the folder of the agent is not followed until it is
 listed there. The person reads that the agent is coming back, not that it is lost, and its messages

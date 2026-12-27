@@ -420,6 +420,8 @@ pub(crate) fn show(
     for agent in agents {
         let record = launches
             .iter()
+            // Proven to be of this session, as everywhere here, or not started yet.
+            .filter(|r| r.is_of(&agent.session_id) || r.id == agent.session_id)
             .find(|r| Some(&r.id) == agent.launch.as_ref());
         let given = kept.given.get(&agent.session_id);
         let runs = digest(&agent.session_id);
@@ -449,18 +451,41 @@ pub(crate) fn show(
 }
 
 /// Holds the agents a daemon that was cut left stopped, before anything else can
-/// start them.
-pub(crate) fn hold(path: &Path, actions: &Actions) {
-    let kept = match kept::read(path) {
-        Ok(kept) => kept,
-        Err(error) => {
-            tracing::error!(
-                error,
-                "the changes of settings that were asked are lost to volee"
-            );
-            return;
+/// start them. When what says which cannot be read, nobody knows whether one was:
+/// each agent of `launches` is held, and returned.
+pub(crate) fn hold(
+    path: &Path,
+    actions: &Actions,
+    launches: impl FnOnce() -> Result<Vec<LaunchRecord>, String>,
+) -> HashSet<String> {
+    let error = match kept::read(path) {
+        Ok(kept) => {
+            hold_cut(&kept, actions);
+            return HashSet::new();
         }
+        Err(error) => error,
     };
+    tracing::error!(error, "nobody knows which agents were stopped for a change");
+    let launches = launches().unwrap_or_else(|error| {
+        tracing::error!(error, "nor which agents there are");
+        Vec::new()
+    });
+    let mut held = HashSet::new();
+    for session in launches.into_iter().filter_map(|record| record.session_id) {
+        // A copy it may go on in already is the agent as well.
+        let copy = actions.end_of(&session);
+        for session in [Some(session), copy].into_iter().flatten() {
+            match actions.claim_unread(&session) {
+                Ok(()) => _ = held.insert(session),
+                Err(why) => tracing::warn!(why, session, "an agent could not be held"),
+            }
+        }
+    }
+    held
+}
+
+/// Holds those that `kept` says were stopped.
+fn hold_cut(kept: &kept::Kept, actions: &Actions) {
     let cut = kept
         .changes
         .iter()
@@ -478,6 +503,31 @@ pub(crate) fn hold(path: &Path, actions: &Actions) {
     }
 }
 
+/// `kept` was read again: those it says were stopped stay held for that, before the
+/// others of `held` are free.
+fn known_again(kept: &kept::Kept, held: &mut HashSet<String>, actions: &Actions) {
+    if held.is_empty() {
+        return;
+    }
+    hold_cut(kept, actions);
+    for session in held.drain() {
+        actions.read_again(&session);
+    }
+}
+
+/// Frees those of `held` that run: an agent that was stopped for a change is not
+/// listed so long after the daemon started. The others stay.
+fn seen_running(snapshot: &Snapshot, held: &mut HashSet<String>, actions: &Actions) {
+    held.retain(|session| {
+        let mut agents = snapshot.agents.iter();
+        let runs = agents.any(|agent| agent.session_id == *session && agent.alive);
+        if runs {
+            actions.read_again(session);
+        }
+        !runs
+    });
+}
+
 /// The task that makes the changes.
 struct Tuner {
     shared: Arc<Shared>,
@@ -491,6 +541,10 @@ struct Tuner {
     missing: Mutex<HashMap<String, i64>>,
     /// When a change was last taken up.
     tried: Mutex<HashMap<String, i64>>,
+    /// The agents held because nobody could read which ones were stopped.
+    unread: Mutex<HashSet<String>>,
+    /// Since when that cannot be read; the person was told.
+    unread_since: Mutex<Option<i64>>,
 }
 
 /// Makes the changes asked, each when its time comes, until `stop`.
@@ -498,6 +552,7 @@ pub(crate) async fn watch(
     shared: Arc<Shared>,
     path: PathBuf,
     actions: Arc<Actions>,
+    unread: HashSet<String>,
     mut stop: watch::Receiver<bool>,
 ) {
     let Some(ui) = shared.ui.get().cloned() else {
@@ -529,6 +584,8 @@ pub(crate) async fn watch(
         under_way: Mutex::default(),
         missing: Mutex::default(),
         tried: Mutex::default(),
+        unread: Mutex::new(unread),
+        unread_since: Mutex::default(),
         shared,
     });
     // The daemon before this one can have been cut before it did.
@@ -558,10 +615,15 @@ impl Tuner {
         let kept = match kept::read(&self.path) {
             Ok(kept) => kept,
             Err(error) => {
-                tracing::warn!(error, "cannot read the changes of settings");
+                self.unreadable(&error);
                 return;
             }
         };
+        let since = &self.unread_since;
+        *since.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        let mut held = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        known_again(&kept, &mut held, &self.actions);
+        drop(held);
         for (session, entry) in &kept.changes {
             let busy = self
                 .under_way
@@ -595,6 +657,43 @@ impl Tuner {
                 ) => self.confirm(session, entry),
                 _ => {}
             }
+        }
+    }
+
+    /// Nobody knows which agents are stopped for a change: nothing is started, the file
+    /// stays as it is, and the person is told, once.
+    fn unreadable(&self, error: &str) {
+        let now = now_ms();
+        let since = &self.unread_since;
+        let mut since = since.lock().unwrap_or_else(PoisonError::into_inner);
+        let told = since.is_some();
+        let from = *since.get_or_insert(now);
+        drop(since);
+        if !told {
+            tracing::warn!(error, "cannot read the changes of settings");
+            self.actions.note(&NewJournalEntry {
+                at: now,
+                repo: "",
+                branch: "volee",
+                tip: "",
+                kind: "settings",
+                ok: false,
+                automatic: false,
+                message: &format!(
+                    "{error}. It says which agents volee stopped to change their settings: volee \
+                     does not know whether one was, starts none of those it does not see running, \
+                     and keeps what is written to them. The file is left as it is. Put it right, \
+                     or look at your agents in `claude agents` and move it away: what was chosen \
+                     for one agent alone, \"the lead answers\" included, goes with it"
+                ),
+            });
+        }
+        if now - from < DOUBT_MS {
+            return;
+        }
+        if let Some(snapshot) = self.snapshot() {
+            let mut held = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+            seen_running(&snapshot, &mut held, &self.actions);
         }
     }
 
@@ -1269,7 +1368,7 @@ mod tests {
         .unwrap();
         let store = volee_store::Store::open(&database).unwrap();
         store.go_on("a", "b", "fork", 1).unwrap();
-        hold(&path, &actions);
+        assert!(hold(&path, &actions, || panic!("it can be read")).is_empty());
         actions.claim_copy("b").expect("held once is enough");
 
         let held = |session: &str| {
@@ -1293,6 +1392,90 @@ mod tests {
         actions.change_is_over("a");
         actions.change_is_over("b");
         assert!(!actions.claimed("a") && !actions.claimed("b"));
+    }
+
+    /// The daemon was cut while it changed one, and the file that says so is broken.
+    #[tokio::test]
+    async fn when_nobody_can_read_who_was_stopped_every_agent_is_held() {
+        use crate::actions::subject_of;
+        use crate::actions::tests::{Nobody, agent, opened};
+
+        let dir = tempfile::tempdir().unwrap();
+        let database = dir.path().join("db");
+        let actions = opened(dir.path(), &database, Arc::new(Nobody));
+        let store = volee_store::Store::open(&database).unwrap();
+        store.go_on("a", "b", "fork", 1).unwrap();
+        let path = dir.path().join(kept::FILE);
+        std::fs::write(&path, "{ cut").unwrap();
+        let launch = |session: &str| LaunchRecord {
+            session_id: Some(session.to_owned()),
+            ..LaunchRecord::default()
+        };
+        let launches = || Ok(vec![launch("a"), launch("c"), launch("d")]);
+        let mut held = hold(&path, &actions, launches);
+        for session in ["a", "b", "c", "d"] {
+            assert!(held.contains(session), "{session}");
+            let subject = subject_of(&AgentCard {
+                session_id: session.to_owned(),
+                ..agent(dir.path())
+            });
+            assert_eq!(actions.hand(&subject, ("words", true), || true), None);
+            let why = actions.claim(session).unwrap_err();
+            assert!(why.contains("cannot read"), "{why}");
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ cut");
+
+        // One that runs is no agent that was stopped.
+        let snapshot = Snapshot {
+            agents: vec![UiAgent {
+                session_id: "d".to_owned(),
+                alive: true,
+                ..UiAgent::default()
+            }],
+            ..Snapshot::default()
+        };
+        seen_running(&snapshot, &mut held, &actions);
+        assert!(!actions.claimed("d") && actions.claimed("c"));
+
+        // Put right, it says that only one was: that one stays held, in its copy too.
+        let mut kept = kept::Kept::default();
+        let wanted = Wanted {
+            effort: Some("high".to_owned()),
+            ..Wanted::default()
+        };
+        kept.ask("a", &wanted, None, Vec::new(), String::new(), 1)
+            .unwrap();
+        kept.changes.get_mut("a").unwrap().stage = Stage::Starting;
+        known_again(&kept, &mut held, &actions);
+        assert!(held.is_empty() && !actions.claimed("c"));
+        for session in ["a", "b"] {
+            let why = actions.claim(session).unwrap_err();
+            assert!(why.contains("volee stopped it"), "{why}");
+        }
+    }
+
+    #[test]
+    fn a_launch_that_is_not_proven_to_be_of_a_session_says_nothing_of_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(kept::FILE);
+        let launch = LaunchRecord {
+            id: "l1".to_owned(),
+            session_id: Some("mine".to_owned()),
+            permission_mode: Some("auto".to_owned()),
+            lead_answers: Some(true),
+            ..LaunchRecord::default()
+        };
+        let of = |session: &str| UiAgent {
+            session_id: session.to_owned(),
+            launch: Some("l1".to_owned()),
+            ..UiAgent::default()
+        };
+        let mut agents = [of("mine"), of("other")];
+        show(&path, &[launch], &|_| Arc::default(), &mut agents);
+        let [mine, other] = agents;
+        assert_eq!(mine.permission_mode.as_deref(), Some("auto"));
+        assert_eq!(mine.lead_answers, Some(true));
+        assert_eq!((other.permission_mode, other.lead_answers), (None, None));
     }
 
     #[test]

@@ -7,6 +7,7 @@ use volee_proto::tune::{Change, Ends, ModeMoved};
 use volee_proto::ui::Snapshot;
 
 use super::*;
+use crate::app::Status;
 use crate::fixture::snapshot;
 use crate::screen_tests::{app, screen};
 
@@ -360,7 +361,10 @@ fn a_lost_agent_is_let_go_by_x() {
     let mut agents = lost.agents.iter_mut();
     let agent = agents.find(|a| a.session_id == session).unwrap();
     agent.change.as_mut().unwrap().doubt = Some("no answer".to_owned());
+    lost.decisions.retain(|card| card.session_id != session);
     app.take(lost);
+    let agent = app.agent(&session).unwrap();
+    assert_eq!(app.own_status(agent), Status::Waiting, "it does not start");
     let text = screen(&mut app, 80, 24);
     assert!(text.contains("x it is gone"), "{text}");
     assert_eq!(

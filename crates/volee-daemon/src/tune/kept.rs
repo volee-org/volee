@@ -71,6 +71,9 @@ pub(crate) struct Given {
     pub(crate) model: Option<String>,
     pub(crate) effort: Option<String>,
     pub(crate) permission_mode: Option<String>,
+    /// The mode its conversation was left in, when none was given: the person had
+    /// changed it in the session.
+    pub(crate) left_in: Option<String>,
     pub(crate) at: i64,
 }
 

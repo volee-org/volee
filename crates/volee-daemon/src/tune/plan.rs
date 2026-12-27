@@ -38,8 +38,9 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
         model: record.model.clone(),
         effort,
         permission_mode: record.permission_mode.clone(),
-        at: 0,
+        ..Given::default()
     };
+    let left_in = given.and_then(|given| given.left_in.clone());
     // Said before the last change, it is not so any more.
     let since = |said: &Option<Said>| {
         let said = said.as_ref()?;
@@ -53,8 +54,8 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
     Given {
         model,
         effort: since(&turn.effort).or(asked.effort),
-        permission_mode: since(&turn.mode).or(asked.permission_mode),
-        at: 0,
+        permission_mode: since(&turn.mode).or(left_in).or(asked.permission_mode),
+        ..Given::default()
     }
 }
 
@@ -64,12 +65,13 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
 /// chose it; none, when the hooks say another: the conversation keeps the one the
 /// person set in it, and volee, not knowing, does not set it back.
 pub(crate) fn granted(record: &LaunchRecord, runs: &Given, given: Option<&Given>) -> Given {
-    let mode = match moved(record, runs, given) {
-        Some(_) => None,
-        None => chosen(record, given).cloned(),
+    let (mode, left_in) = match moved(record, runs, given) {
+        Some(moved) => (None, Some(moved.now)),
+        None => (chosen(record, given).cloned(), None),
     };
     Given {
         permission_mode: mode,
+        left_in,
         ..runs.clone()
     }
 }
@@ -130,6 +132,10 @@ pub(crate) fn changed(now: &Given, wanted: &Wanted) -> Given {
         model: or(&wanted.model, &now.model),
         effort: or(&wanted.effort, &now.effort),
         permission_mode: or(&wanted.permission_mode, &now.permission_mode),
+        left_in: now
+            .left_in
+            .clone()
+            .filter(|_| wanted.permission_mode.is_none()),
         at: now.at,
     }
 }
@@ -246,10 +252,14 @@ pub(crate) fn plan(
 }
 
 /// Writes on `record` what the agent runs with now: a later `volee resume` gives
-/// it again.
+/// it again, but for the mode, which its conversation keeps. The mode the person
+/// chose stays written when none is given: it is what the one of today is
+/// compared with, at each change.
 pub(crate) fn write_down(record: &mut LaunchRecord, given: &Given) {
     record.model.clone_from(&given.model);
-    record.permission_mode.clone_from(&given.permission_mode);
+    if given.permission_mode.is_some() {
+        record.permission_mode.clone_from(&given.permission_mode);
+    }
     record.options = without(&record.options, EFFORT);
     if let Some(effort) = &given.effort {
         record.options.extend([EFFORT.to_owned(), effort.clone()]);
@@ -438,6 +448,52 @@ mod tests {
         assert_eq!(of(&record, &said("auto"), given), None);
     }
 
+    /// Chosen auto, moved to plan in the session: neither a change nor a second one
+    /// loses that, before the first turn of the copy as after it.
+    #[test]
+    fn a_mode_changed_in_the_session_is_said_at_each_change() {
+        let (_, mut record) = worker();
+        record.permission_mode = some("auto");
+        let turn = |mode: &str, at: i64| RunsWith {
+            mode: Some(Said {
+                value: mode.to_owned(),
+                at,
+            }),
+            ..RunsWith::default()
+        };
+        let effort = Wanted {
+            effort: some("high"),
+            ..Wanted::default()
+        };
+        let mut given: Option<Given> = None;
+        // Its hooks said plan; then a copy, which said nothing yet; then its turn.
+        for said in [turn("plan", 10), RunsWith::default(), turn("plan", 90)] {
+            let runs = current(&record, &said, given.as_ref());
+            assert_eq!(runs.permission_mode, some("plan"));
+            let moved = moved(&record, &runs, given.as_ref()).unwrap();
+            assert_eq!((&*moved.chosen, &*moved.now), ("auto", "plan"));
+            let gets = changed(&granted(&record, &runs, given.as_ref()), &effort);
+            assert_eq!(gets.permission_mode, None, "its conversation keeps its own");
+            write_down(&mut record, &gets);
+            assert_eq!(record.permission_mode, some("auto"), "what was chosen");
+            given = Some(Given { at: 20, ..gets });
+        }
+        // Chosen here, it is given, and there is nothing more to say.
+        let runs = current(&record, &RunsWith::default(), given.as_ref());
+        let plan = Wanted {
+            permission_mode: some("manual"),
+            ..Wanted::default()
+        };
+        let gets = changed(&granted(&record, &runs, given.as_ref()), &plan);
+        assert_eq!(
+            (&gets.permission_mode, &gets.left_in),
+            (&some("manual"), &None)
+        );
+        write_down(&mut record, &gets);
+        let runs = current(&record, &RunsWith::default(), Some(&gets));
+        assert_eq!(moved(&record, &runs, Some(&gets)), None);
+    }
+
     #[test]
     fn only_the_options_volee_writes_are_given_again() {
         let written = words(
@@ -492,6 +548,7 @@ mod tests {
             effort: some("high"),
             permission_mode: some("auto"),
             at: 1,
+            ..Given::default()
         };
         write_down(&mut record, &given);
         assert_eq!(crate::missions::effort_of(&record), Some("high"));

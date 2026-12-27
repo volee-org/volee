@@ -14,6 +14,13 @@ use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
 use crate::theme::{self, fg};
 
+/// What is said of an agent that was stopped for a change of its settings, and not
+/// seen since (ADR 0067).
+pub(crate) const OUT_OF_SIGHT: &str = "Stopped for a change of its settings, and not seen since.";
+/// Where the person says what became of it.
+pub(crate) const OUT_OF_SIGHT_DOES: &str =
+    "Its settings (, then tab) say where to look, and x there lets it go.";
+
 /// The keys that answer a held request from the panel.
 fn held_keys(app: &App, kind: DecisionKind) -> String {
     match kind {
@@ -158,7 +165,12 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
         lines.push((keys, theme::LAVENDER.into()));
         return lines;
     }
+    let lost = agent.change.as_ref().filter(|change| change.is_lost());
     match status {
+        Status::Waiting if lost.is_some() => {
+            lines.push((OUT_OF_SIGHT.to_owned(), theme::RED.into()));
+            lines.push((OUT_OF_SIGHT_DOES.to_owned(), theme::TEXT.into()));
+        }
         Status::Permission | Status::Question | Status::Waiting => {
             let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
             lines.push((

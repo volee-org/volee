@@ -55,6 +55,8 @@ pub(crate) struct Plan {
     pub(crate) renamed: Option<String>,
     /// Its process, before it was told to stop.
     pub(crate) pid: Option<u32>,
+    /// When that process started: a pid is used again.
+    pub(crate) began: Option<String>,
     /// When the change was asked, or last waited.
     pub(crate) asked_at: i64,
     /// The launch it comes from.
@@ -165,9 +167,12 @@ pub(crate) trait Hands {
     /// Whether the conversation of `row` says that it is a copy of the one of
     /// `plan`. It does after its first turn only. A name proves nothing.
     fn goes_on_from(&self, row: &Row, plan: &Plan) -> bool;
-    /// Whether `claude` still runs in the process `pid`; `None` when the system
-    /// does not say.
-    fn lives(&self, pid: u32) -> Option<bool>;
+    /// When the process `pid` started, as the system writes it.
+    fn began(&self, pid: u32) -> Option<String>;
+    /// Whether the process `pid` is still the one that `began` then; `None` when the
+    /// system does not say. With no start written down, one that runs `claude` is
+    /// taken for it.
+    fn lives(&self, pid: u32, began: Option<&str>) -> Option<bool>;
     /// Waits.
     fn pause(&self, how_long: Duration);
 }
@@ -223,16 +228,19 @@ enum Seen {
     Unknown(String),
 }
 
-/// `pid` is the process `session` had: a listing can miss a session that runs.
-fn see(hands: &dyn Hands, session: &str, pid: Option<u32>) -> Seen {
+/// A process, and when it started.
+type Process<'a> = (u32, Option<&'a str>);
+
+/// `had` is the process of `session`: a listing can miss a session that runs.
+fn see(hands: &dyn Hands, session: &str, had: Option<Process<'_>>) -> Seen {
     let rows = match hands.listed() {
         Ok(rows) => rows,
         Err(why) => return Seen::Unknown(why),
     };
-    match (rows.iter().find(|row| row.session == session), pid) {
+    match (rows.iter().find(|row| row.session == session), had) {
         (Some(row), _) if row.runs() => Seen::Runs,
         (Some(_), _) | (None, None) => Seen::Stopped,
-        (None, Some(pid)) => match hands.lives(pid) {
+        (None, Some((pid, began))) => match hands.lives(pid, began) {
             Some(false) => Seen::Stopped,
             Some(true) => Seen::Unknown("its process is there, but not listed".to_owned()),
             None => Seen::Unknown("the system does not say which programs run".to_owned()),
@@ -241,11 +249,11 @@ fn see(hands: &dyn Hands, session: &str, pid: Option<u32>) -> Seen {
 }
 
 /// Waits until `session` is seen stopped. Else what was seen of it last.
-fn stops(hands: &dyn Hands, session: &str, pid: Option<u32>) -> Seen {
+fn stops(hands: &dyn Hands, session: &str, had: Option<Process<'_>>) -> Seen {
     let mut silent = 0;
     let mut last = Seen::Unknown("nobody looked".to_owned());
     for _ in 0..LOOKS {
-        last = see(hands, session, pid);
+        last = see(hands, session, had);
         match &last {
             Seen::Stopped => break,
             Seen::Runs => silent = 0,
@@ -389,6 +397,7 @@ pub(crate) fn make(hands: &dyn Hands, plan: &mut Plan, stage: Stage, note: Note<
             let known = rows.iter().map(|row| row.session.clone()).collect();
             let row = rows.into_iter().find(|row| row.session == plan.session);
             plan.pid = row.and_then(|row| row.pid);
+            plan.began = plan.pid.and_then(|pid| hands.began(pid));
             plan.known = known;
             if plan.pid.is_none() {
                 return End::Later("Claude Code does not list it as running now".to_owned());
@@ -436,7 +445,8 @@ fn never_ran(hands: &dyn Hands, plan: &Plan) -> bool {
 }
 
 fn stop_and_go_on(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
-    match stops(hands, &plan.session, plan.pid) {
+    let had = plan.pid.map(|pid| (pid, plan.began.as_deref()));
+    match stops(hands, &plan.session, had) {
         Seen::Stopped => {}
         Seen::Runs => return End::StillRuns("it does not stop".to_owned()),
         Seen::Unknown(why) => return End::NotYet(why),

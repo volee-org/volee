@@ -12,6 +12,7 @@ use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::prepare::Phase;
+use volee_proto::tune::Change;
 use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Act, Call, Open};
@@ -746,6 +747,8 @@ impl App {
                 InputRequest::Question => Status::Question,
                 InputRequest::Dialog | InputRequest::Other { .. } => Status::Waiting,
             },
+            // Kept alive so that nothing is done without it: the person says what it is.
+            _ if agent.change.as_ref().is_some_and(Change::is_lost) => Status::Waiting,
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,

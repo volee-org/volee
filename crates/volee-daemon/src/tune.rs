@@ -172,7 +172,7 @@ pub(crate) fn values(
             Field::Effort => (&turn.effort, given.and_then(|g| g.effort.as_ref()), effort),
             _ => (
                 &turn.mode,
-                given.and_then(|g| g.permission_mode.as_ref()),
+                given.and_then(|g| g.permission_mode.as_ref().or(g.left_in.as_ref())),
                 record.and_then(|r| r.permission_mode.as_deref()),
             ),
         };

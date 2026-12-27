@@ -195,7 +195,12 @@ impl Hands for Fake {
         self.proven.contains(&row.session)
     }
 
-    fn lives(&self, _: u32) -> Option<bool> {
+    fn began(&self, _: u32) -> Option<String> {
+        Some("then".to_owned())
+    }
+
+    fn lives(&self, _: u32, began: Option<&str>) -> Option<bool> {
+        assert_eq!(began, Some("then"), "written down before the stop");
         let left = self.alive.get();
         self.alive.set(left.saturating_sub(1));
         Some(left > 0)
@@ -331,6 +336,7 @@ fn one_that_is_not_listed_while_its_process_lives_is_not_taken_for_stopped() {
     let fake = Fake::default();
     let mut plan = Plan {
         pid: Some(1),
+        began: Some("then".to_owned()),
         ..plan(Way::Same)
     };
     let mut go = || make(&fake, &mut plan, Stage::Stopping, &mut |_, _| Ok(()));

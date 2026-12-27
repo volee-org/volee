@@ -38,6 +38,14 @@ pub(crate) struct Claude {
     pub(crate) ended: Ended,
 }
 
+/// Whether the process `pid` of `rows` is the one that `began` then. A list
+/// without this program itself, `me`, was not read whole: it says nothing.
+fn is_still(rows: &[process::Row], pid: u32, began: &str, me: u32) -> Option<bool> {
+    let of = |pid: u32| rows.iter().find(|row| row.pid == pid);
+    of(me)?;
+    Some(of(pid).is_some_and(|row| row.start == began))
+}
+
 /// The start of a session id, as `claude stop` and `claude rm` take it.
 fn short(session: &str) -> &str {
     session.get(..8).unwrap_or(session)
@@ -274,7 +282,16 @@ impl Hands for Claude {
         from == Some(Origin::Forked(plan.session.clone()))
     }
 
-    fn lives(&self, pid: u32) -> Option<bool> {
+    fn began(&self, pid: u32) -> Option<String> {
+        let rows = process::list(false)?;
+        let row = rows.into_iter().find(|row| row.pid == pid)?;
+        Some(row.start)
+    }
+
+    fn lives(&self, pid: u32, began: Option<&str>) -> Option<bool> {
+        if let Some(began) = began {
+            return is_still(&process::list(false)?, pid, began, std::process::id());
+        }
         let command = process::commands()?.remove(&pid);
         Some(command.is_some_and(|command| command.contains("claude")))
     }
@@ -287,6 +304,23 @@ impl Hands for Claude {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pid_that_is_used_again_is_another_process() {
+        let row = |pid, start: &str| process::Row {
+            pid,
+            ppid: 1,
+            age_s: 1,
+            since: start.to_owned(),
+            start: start.to_owned(),
+            path: "/bin/claude".to_owned(),
+        };
+        let rows = [row(7, "Mon"), row(9, "Tue")];
+        assert_eq!(is_still(&rows, 7, "Mon", 9), Some(true));
+        assert_eq!(is_still(&rows, 7, "Sun", 9), Some(false), "used again");
+        assert_eq!(is_still(&rows, 8, "Mon", 9), Some(false), "ended");
+        assert_eq!(is_still(&rows, 8, "Mon", 3), None, "not a whole list");
+    }
 
     #[test]
     fn the_listing_says_who_runs() {

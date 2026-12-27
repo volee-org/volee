@@ -564,11 +564,15 @@ fn spawn_tuner(
         return;
     };
     let path = notices.with_file_name(crate::tune::FILE);
-    crate::tune::hold(&path, actions);
+    let unread = crate::tune::hold(&path, actions, || {
+        let store = crate::ui::launch_store(shared).map_err(|error| error.to_string())?;
+        store.open()
+    });
     tokio::spawn(crate::tune::watch(
         Arc::clone(shared),
         path,
         Arc::clone(actions),
+        unread,
         stop.clone(),
     ));
 }

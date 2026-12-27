@@ -3,12 +3,14 @@
 
 use serde_json::Value;
 use volee_proto::prepare::CARD_PREFIX;
+use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
 
 use super::effect::{self, Effect};
 use crate::act::asked;
 use crate::act::draw::{honest, request_text};
 use crate::app::{App, Status};
+use crate::draw::panel;
 
 /// The line that folds what was settled.
 pub(crate) const SETTLED: &str = "\u{1}settled";
@@ -285,6 +287,11 @@ impl App {
                 item.choices = open("Open it", "You see what happened.");
             }
             Status::Finished | Status::Result => self.finished_item(&mut item, agent),
+            Status::Waiting if agent.change.as_ref().is_some_and(Change::is_lost) => {
+                panel::OUT_OF_SIGHT.clone_into(&mut item.title);
+                panel::OUT_OF_SIGHT.clone_into(&mut item.ask);
+                panel::OUT_OF_SIGHT_DOES.clone_into(&mut item.why);
+            }
             status if status.waits_for_you() => {
                 let what = agent.waiting_for.clone().unwrap_or_else(|| status.words());
                 item.title = honest(&what);
