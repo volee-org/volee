@@ -211,7 +211,7 @@ fn a_rex_pane_takes_the_size_of_the_view_and_a_tmux_pane_does_not() {
     assert!(
         rex.live
             .as_ref()
-            .is_some_and(super::LiveView::takes_the_size)
+            .is_some_and(LiveView::takes_the_size)
     );
     let mut tmux = app();
     press(&mut tmux, KeyCode::Enter, KeyModifiers::NONE);
@@ -472,7 +472,7 @@ fn top_lines(name: &str, multiplexer: Option<&'static str>) -> String {
     let mut app = App::new("volee-dev");
     app.now = NOW;
     app.take(crate::fixture::missions());
-    app.live = Some(super::LiveView::own(name, name));
+    app.live = Some(LiveView::own(name, name));
     app.live_said(multiplexer.map_or(Said::Own, Said::Found));
     app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 22)))));
     if let (Some(name), Some(view)) = (multiplexer, app.live.as_mut()) {
