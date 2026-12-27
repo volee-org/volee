@@ -263,6 +263,7 @@ mod tests {
         all.split_whitespace().map(str::to_owned).collect()
     }
 
+    #[allow(clippy::unnecessary_wraps)] // As the fields hold it.
     fn some(word: &str) -> Option<String> {
         Some(word.to_owned())
     }

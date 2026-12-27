@@ -274,8 +274,8 @@ mod tests {
         }
     }
 
-    fn lead() -> Option<(String, String)> {
-        Some(("lead".to_owned(), "chief".to_owned()))
+    fn lead() -> (String, String) {
+        ("lead".to_owned(), "chief".to_owned())
     }
 
     fn asked(kept: &mut Kept, wanted: &Wanted, by: Option<(String, String)>) -> Result<(), String> {
@@ -308,7 +308,7 @@ mod tests {
             kept.changes["w"].change.wanted.words(),
             "model opus, effort high"
         );
-        assert!(asked(&mut kept, &model("haiku"), lead()).is_err());
+        assert!(asked(&mut kept, &model("haiku"), Some(lead())).is_err());
     }
 
     #[test]
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn what_is_known_follows_the_conversation() {
         let mut kept = Kept::default();
-        asked(&mut kept, &model("opus"), lead()).unwrap();
+        asked(&mut kept, &model("opus"), Some(lead())).unwrap();
         kept.answers.insert("w".to_owned(), Some(false));
         kept.follow("w", "copy");
         assert!(kept.changes.contains_key("copy") && !kept.changes.contains_key("w"));

@@ -154,7 +154,15 @@ pub(crate) struct RunsWith {
 }
 
 impl RunsWith {
-    fn take(&mut self, payload: &Value, at: i64) {
+    fn take(&mut self, event: &HookEvent, payload: &Value) {
+        // A start says a model that no turn proved, and a failed turn proves none.
+        if !matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "Stop"
+        ) {
+            return;
+        }
+        let at = event.received_at;
         let note = |said: &mut Option<Said>, value: Option<&str>| {
             if let Some(value) = value {
                 let value = value.to_owned();
@@ -336,13 +344,7 @@ impl Digest {
         if !main {
             return;
         }
-        // A start says a model that no turn proved, and a failed turn proves none.
-        if matches!(
-            event.event.as_str(),
-            "UserPromptSubmit" | "PreToolUse" | "Stop"
-        ) {
-            self.runs_with.take(&payload, at);
-        }
+        self.runs_with.take(event, &payload);
         match event.event.as_str() {
             "StopFailure" => {
                 self.failed = Some(Failure {

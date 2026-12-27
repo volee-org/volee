@@ -146,6 +146,8 @@ name, the mission is `<repository>-<name>`, and volee says so. With `--mission M
 action to the mission M. `launch mission` starts a coordinator for an objective
 that needs several agents or repositories. `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
+`--permission-mode` (`manual`, `acceptEdits`, `auto` or `plan`), and `--lead-answers yes|no`
+for a worker or a mission, are yours: volee refuses them from an agent.
 
 A name is never used twice: nothing starts, the reason is printed and the exit
 code is not zero when the name of a worker is a live worker's in that repository

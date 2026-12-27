@@ -12,8 +12,7 @@ struct Fake {
     /// Starting without a problem of its own never runs.
     dead: Cell<bool>,
     missing: Option<String>,
-    never_stops: bool,
-    /// The listing says it runs this many times more after its stop.
+    /// The listing says this many times that it runs, whatever was done.
     slow: Cell<usize>,
     /// The listing answers nothing this many times, once something was done.
     silent: Cell<usize>,
@@ -88,11 +87,9 @@ impl Hands for Fake {
     }
 
     fn stop(&self, session: &str) -> Result<(), String> {
-        if !self.never_stops {
-            for row in self.rows.borrow_mut().iter_mut() {
-                if row.session.starts_with(session) {
-                    row.pid = None;
-                }
+        for row in self.rows.borrow_mut().iter_mut() {
+            if row.session.starts_with(session) {
+                row.pid = None;
             }
         }
         self.do_it(format!("stop {session}"));
@@ -156,8 +153,8 @@ impl Hands for Fake {
     fn pause(&self, _: Duration) {}
 }
 
-fn first() -> Option<String> {
-    Some("first000".to_owned())
+fn first() -> String {
+    "first000".to_owned()
 }
 
 fn plan(way: Way) -> Plan {
@@ -220,7 +217,7 @@ fn nothing_is_stopped_when_it_cannot_be_written_down() {
     let full = &mut |_: Stage, _: &Plan| Err("disk full".to_owned());
     let end = make(&fake, &mut plan(Way::Same), Stage::Untouched, full);
     assert!(matches!(end, End::Untouched(_)), "{end:?}");
-    assert!(fake.did().is_empty());
+    assert_eq!(fake.did(), "");
 }
 
 #[test]
@@ -233,8 +230,8 @@ fn nothing_is_stopped_when_nobody_can_say_that_it_runs() {
 
 #[test]
 fn an_agent_that_does_not_stop_is_seen_running_and_told_so_once() {
-    let mut fake = Fake::with("first000", true);
-    fake.never_stops = true;
+    let fake = Fake::with("first000", true);
+    fake.slow.set(usize::MAX);
     let (end, noted) = run(&fake, Way::Same, Stage::Untouched);
     assert!(matches!(end, End::StillRuns(_)), "{end:?}");
     assert_eq!(noted, [Stage::Stopping], "the step stays");
@@ -273,7 +270,7 @@ fn one_that_is_not_listed_while_its_process_lives_is_not_taken_for_stopped() {
     fake.alive.set(SILENT);
     let end = go();
     assert!(matches!(end, End::NotYet(_)), "{end:?}");
-    assert!(fake.did().is_empty());
+    assert_eq!(fake.did(), "");
     assert_eq!(go(), End::Back("first000".to_owned()));
 }
 
@@ -282,7 +279,7 @@ fn a_change_that_fails_is_undone_once() {
     let mut same = Fake::with("first000", true);
     same.refuses = true;
     let (end, noted) = run(&same, Way::Same, Stage::Untouched);
-    assert_eq!(end, End::Failed("claude said no".to_owned(), first()));
+    assert_eq!(end, End::Failed("claude said no".to_owned(), Some(first())));
     assert_eq!(
         same.did(),
         "stop first000, rm first000, start new, start old"
@@ -292,7 +289,7 @@ fn a_change_that_fails_is_undone_once() {
     let mut copy = Fake::with("first000", true);
     copy.refuses = true;
     let (end, _) = run(&copy, Way::Copy, Stage::Untouched);
-    assert_eq!(end, End::Failed("claude said no".to_owned(), first()));
+    assert_eq!(end, End::Failed("claude said no".to_owned(), Some(first())));
     assert_eq!(copy.did(), "stop first000, start new, start");
     assert_eq!(copy.running(), ["first000"]);
 }
@@ -302,7 +299,10 @@ fn one_that_never_comes_up_is_undone_too() {
     let fake = Fake::with("first000", true);
     fake.dead.set(true);
     let (end, _) = run(&fake, Way::Copy, Stage::Untouched);
-    assert_eq!(end, End::Failed("it did not start".to_owned(), first()));
+    assert_eq!(
+        end,
+        End::Failed("it did not start".to_owned(), Some(first()))
+    );
     assert_eq!(fake.running(), ["first000"]);
 }
 
@@ -312,7 +312,7 @@ fn a_folder_that_went_is_said_and_nothing_starts_without_it() {
     fake.loses_the_folder = true;
     let (end, _) = run(&fake, Way::Same, Stage::Untouched);
     assert!(matches!(end, End::Failed(_, None)), "{end:?}");
-    assert!(fake.running().is_empty());
+    assert_eq!(fake.running(), [""; 0]);
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn a_daemon_cut_after_the_start_makes_no_second_copy() {
     fake.proven = vec!["copy1".to_owned()];
     let (end, _) = run(&fake, Way::Copy, Stage::Starting);
     assert_eq!(end, End::Back("copy1".to_owned()));
-    assert!(fake.did().is_empty());
+    assert_eq!(fake.did(), "");
 
     let not_yet = Fake::with("first000", false);
     let (end, _) = run(&not_yet, Way::Copy, Stage::Starting);
@@ -376,7 +376,7 @@ fn a_session_of_the_person_is_neither_taken_nor_stopped() {
     let mut refuses = Fake::with("first000", true).and("person00", "/home");
     refuses.refuses = true;
     let (end, _) = run(&refuses, Way::Copy, Stage::Untouched);
-    assert_eq!(end, End::Failed("claude said no".to_owned(), first()));
+    assert_eq!(end, End::Failed("claude said no".to_owned(), Some(first())));
     assert_eq!(refuses.did(), "stop first000, start new, start");
 
     // Without a worktree, only its own id is.
@@ -421,7 +421,7 @@ fn a_put_back_that_nobody_saw_is_looked_at_again_and_not_made_twice() {
     fake.refuses = true;
     let mut plan = plan(Way::Copy);
     let mut from = |stage| make(&fake, &mut plan, stage, &mut |_, _| Ok(()));
-    let put_back = End::Failed("claude said no".to_owned(), first());
+    let put_back = End::Failed("claude said no".to_owned(), Some(first()));
     assert_eq!(from(Stage::Untouched), put_back);
     // The plan says that it was put back: had nobody seen it, it is looked for.
     fake.silent.set(1);
