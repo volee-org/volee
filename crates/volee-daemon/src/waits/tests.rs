@@ -691,7 +691,7 @@ fn a_session_resumed_while_no_daemon_ran_keeps_its_question() {
     };
     // The person closed the dialog of the process that asked.
     session.started = Some(500);
-    assert!(shown(&session).is_empty());
+    assert_eq!(shown(&session).len(), 0);
     session.started = Some(session.seq * 1000 + 1);
     let late = shown(&session);
     assert_eq!(late.len(), 1);
@@ -715,7 +715,7 @@ fn a_question_the_person_closed_is_over_once_the_prompt_waits() {
     assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 1);
     notified(&mut session, "idle_prompt");
     session.hook("SessionEnd", &json!({"reason": "other"}));
-    assert!(session.marked(ended(), &Kept::default()).1.is_empty());
+    assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 0);
 }
 
 /// Claude Code no longer lists a session opened by hand that was killed.
@@ -747,8 +747,8 @@ fn a_killed_session_stays_while_its_question_has_no_answer() {
     };
     let store = Mutex::new(Store::open_in_memory().unwrap());
     // Never seen listed: nothing says which process it is.
-    assert!(look(&store, &[], &digest, true).is_empty());
-    assert!(look(&store, &listed, &digest, true).is_empty());
+    assert_eq!(look(&store, &[], &digest, true).len(), 0);
+    assert_eq!(look(&store, &listed, &digest, true).len(), 0);
     // A listing that forgot it does not end it.
     let there = look(&store, &[], &digest, false);
     assert!(there[0].alive && there[0].pid == Some(7));
