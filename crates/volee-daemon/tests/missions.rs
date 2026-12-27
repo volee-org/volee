@@ -3034,6 +3034,19 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     assert!(!finished_work(&world, false).await, "something waits");
     let refused = merge().await;
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
+    // Its agent did not get it: nothing starts it again by itself, so what is committed
+    // is there to read, and the merge still says what to do with it.
+    for body in world.store.open_launches().unwrap() {
+        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == 2) {
+            action.missed = Some("its session ended".to_owned());
+            let body = serde_json::to_string(&record).unwrap();
+            world.store.put_launch(&record.id, &body, 1).unwrap();
+        }
+    }
+    assert!(finished_work(&world, true).await, "it was not received");
+    let refused = merge().await;
+    assert!(refused.message.contains("action 2, asked"), "{refused:?}");
     assert!(world.act("a", Change::Drop { id: 2 }).await.ok);
     assert!(finished_work(&world, true).await);
 }

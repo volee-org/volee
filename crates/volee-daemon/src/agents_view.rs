@@ -708,9 +708,14 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
                 note_landed(&mut card, &tree.folder, sources, memory);
             }
             let open = bases.open_mission(&tree.repo, &tree.branch);
+            // One its agent did not get waits for somebody, maybe for ever: it holds
+            // the merge, and hides nothing that is committed.
+            let starts = |of: &volee_proto::records::LaunchRecord| {
+                waiting(&of.actions).iter().any(|a| a.missed.is_none())
+            };
             card.finished_work = finished(&card, sources)
                 && at_rest(cards, &bases, tree, now)
-                && open.is_none_or(|of| waiting(&of.actions).is_empty());
+                && !open.is_some_and(starts);
             let some = card.git.as_ref().is_some_and(|g| g.ahead > 0 && !g.merged);
             if some || read.is_none() {
                 read = Some(card);
