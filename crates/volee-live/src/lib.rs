@@ -12,6 +12,7 @@
 //! the agent is the program in front of the pane's terminal.
 
 mod encode;
+mod place;
 mod presence;
 mod pty;
 mod rex;

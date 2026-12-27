@@ -101,7 +101,8 @@ mod unix {
 
     use alacritty_terminal::Term;
     use alacritty_terminal::event::{Event, EventListener, OnResize, WindowSize};
-    use alacritty_terminal::term::Config;
+    use alacritty_terminal::grid::{Dimensions, Scroll};
+    use alacritty_terminal::term::{Config, TermMode};
     use alacritty_terminal::tty::{
         self, ChildEvent, EventedPty, EventedReadWrite, Options, Pty, Shell,
     };
@@ -110,7 +111,9 @@ mod unix {
     use super::Watch;
     use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
     use super::{Sender, Update, command, mpsc};
+    use crate::Input;
     use crate::encode;
+    use crate::place::{self, Wheel};
     use crate::presence;
     use crate::screen::{self, Cursor};
     use crate::worker::{CLOSING, FRESH_FOR_A_FRAME, FRESH_FOR_A_KEY};
@@ -359,12 +362,8 @@ mod unix {
 
         let (questions, asked) = mpsc::channel();
         let grid = screen::Size(usize::from(size.columns), usize::from(size.rows));
-        let config = Config {
-            scrolling_history: 0,
-            kitty_keyboard: true,
-            ..Config::default()
-        };
-        let mut term = Term::new(config, &grid, Questions(questions));
+        let mut term = Term::new(config(size), &grid, Questions(questions));
+        let mut wheel = Wheel::default();
         let mut parser: Processor<StdSyncHandler> = Processor::new();
 
         let mut shown: Option<crate::Frame> = None;
@@ -409,6 +408,10 @@ mod unix {
             if (dirty && next_frame <= now) || ended.is_some() {
                 dirty = false;
                 next_frame = now + GAP;
+                if term.mode().intersects(TermMode::MOUSE_MODE) {
+                    // The program moves in its own history from now on.
+                    term.scroll_display(Scroll::Bottom);
+                }
                 let frame = screen::frame_of(&term, cursor_of(&term));
                 if shown.as_ref() != Some(&frame) {
                     if ended.is_none()
@@ -436,7 +439,7 @@ mod unix {
                     if let Err(why) = guard.key() {
                         return Err(settled(why, &mut pty));
                     }
-                    let bytes = encode::bytes(&input, *term.mode());
+                    let bytes = typed(&input, &mut term, &mut wheel, &mut dirty);
                     write(&mut pty, &bytes).map_err(gone)?;
                 }
                 Ok(Message::Resize(size)) => {
@@ -448,11 +451,68 @@ mod unix {
         }
     }
 
+    fn config(size: Size) -> Config {
+        Config {
+            scrolling_history: place::kept(size.columns),
+            kitty_keyboard: true,
+            ..Config::default()
+        }
+    }
+
+    /// What the program gets for `input`. A move in the history kept here is
+    /// not for it, and marks the screen `dirty`.
+    fn typed<L: EventListener>(
+        input: &Input,
+        term: &mut Term<L>,
+        wheel: &mut Wheel,
+        dirty: &mut bool,
+    ) -> Vec<u8> {
+        let mode = *term.mode();
+        let reads_the_mouse = mode.intersects(TermMode::MOUSE_MODE);
+        let turned = |up: bool, turns: u32| {
+            let size = size_now(term);
+            let (column, row) = Wheel::cell(size.columns, size.rows);
+            let turn = encode::bytes(&Input::Wheel { up, column, row }, mode);
+            turn.repeat(usize::try_from(turns).unwrap_or(0))
+        };
+        match input {
+            Input::Scroll { up, lines } if reads_the_mouse => {
+                let turns = wheel.turns(*up, *lines);
+                turned(*up, turns)
+            }
+            Input::Scroll { up, lines } => {
+                let lines = i32::from(*lines);
+                term.scroll_display(Scroll::Delta(if *up { lines } else { -lines }));
+                *dirty = true;
+                Vec::new()
+            }
+            Input::Follow if reads_the_mouse => {
+                let turns = wheel.back();
+                turned(false, turns)
+            }
+            Input::Follow | Input::Key(_) | Input::Paste(_) => {
+                if term.grid().display_offset() > 0 {
+                    term.scroll_display(Scroll::Bottom);
+                    *dirty = true;
+                }
+                encode::bytes(input, mode)
+            }
+            Input::Wheel { up, .. } => {
+                if reads_the_mouse {
+                    wheel.turned(*up, 1);
+                }
+                encode::bytes(input, mode)
+            }
+        }
+    }
+
     /// Gives the program's terminal the size of the view.
     fn resized<L: EventListener>(term: &mut Term<L>, pty: &mut Pty, size: Size) -> bool {
         if size.columns == 0 || size.rows == 0 {
             return false;
         }
+        // The bound first: a wider terminal keeps fewer rows.
+        term.set_options(config(size));
         term.resize(screen::Size(
             usize::from(size.columns),
             usize::from(size.rows),
@@ -462,7 +522,6 @@ mod unix {
     }
 
     fn size_now<L: EventListener>(term: &Term<L>) -> Size {
-        use alacritty_terminal::grid::Dimensions;
         Size {
             columns: u16::try_from(term.columns()).unwrap_or(u16::MAX),
             rows: u16::try_from(term.screen_lines()).unwrap_or(u16::MAX),
@@ -470,10 +529,7 @@ mod unix {
     }
 
     fn cursor_of<L: EventListener>(term: &Term<L>) -> Cursor {
-        if term
-            .mode()
-            .contains(alacritty_terminal::term::TermMode::SHOW_CURSOR)
-        {
+        if term.mode().contains(TermMode::SHOW_CURSOR) {
             Cursor::InBytes
         } else {
             Cursor::Hidden
@@ -746,6 +802,120 @@ mod tests {
             assert!(end.starts_with("Left("), "{end}");
             assert!(!end.contains("ab"), "{end}");
         });
+    }
+
+    /// Waits for a frame that `wanted` accepts.
+    fn frame_where(heard: &Rx<Update>, wanted: impl Fn(&crate::Frame) -> bool) -> crate::Frame {
+        let mut last = None;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            if let Ok(Update::Frame(frame)) = heard.recv_timeout(Duration::from_millis(200)) {
+                if wanted(&frame) {
+                    return *frame;
+                }
+                last = Some((text(&frame), frame.history));
+            }
+        }
+        panic!("never seen; the last one: {last:?}");
+    }
+
+    fn scroll(up: bool, lines: u16) -> Input {
+        Input::Scroll { up, lines }
+    }
+
+    fn typed(handle: &Handle, text: &str) {
+        for c in text.chars() {
+            handle.send(Input::Key(Key {
+                code: if c == '\n' {
+                    Code::Enter
+                } else {
+                    Code::Char(c)
+                },
+                shift: false,
+                ctrl: false,
+                alt: false,
+            }));
+        }
+    }
+
+    #[test]
+    fn the_history_is_read_without_the_program_and_stays_under_the_eyes() {
+        // 30 lines, then one more for each line typed.
+        let script = "stty -echo; seq 1 30; while read l; do echo \"got $l\"; done";
+        let (handle, heard, _thread) = start(script, SMALL);
+        // The last row is the empty one the cursor is on.
+        let end = frame_where(&heard, |f| text(f).contains("30"));
+        assert_eq!(
+            end.history,
+            crate::History::Kept {
+                above: 21,
+                below: 0
+            }
+        );
+        handle.send(scroll(true, 5));
+        let up = frame_where(&heard, |f| text(f).starts_with("17\n"));
+        assert_eq!(
+            up.history,
+            crate::History::Kept {
+                above: 16,
+                below: 5
+            }
+        );
+        assert_eq!(up.cursor, None);
+        // Past the top, then one line down: nothing is owed.
+        handle.send(scroll(true, 100));
+        handle.send(scroll(false, 1));
+        frame_where(&heard, |f| text(f).starts_with("2\n"));
+        // A key goes back to the end, and reaches the program whole.
+        typed(&handle, "abc\n");
+        let end = frame_where(&heard, |f| text(f).contains("got abc"));
+        assert!(matches!(end.history, crate::History::Kept { below: 0, .. }));
+        drop(handle);
+    }
+
+    #[test]
+    fn new_output_does_not_move_what_is_read() {
+        let script = "seq 1 30; sleep 0.6; seq 31 40; sleep 30";
+        let (handle, heard, _thread) = start(script, SMALL);
+        frame_where(&heard, |f| text(f).contains("30"));
+        handle.send(scroll(true, 5));
+        frame_where(&heard, |f| text(f).starts_with("17\n"));
+        let later = frame_where(&heard, |f| {
+            matches!(f.history, crate::History::Kept { below: 15, .. })
+        });
+        assert!(text(&later).starts_with("17\n"), "{}", text(&later));
+        handle.send(Input::Follow);
+        frame_where(&heard, |f| text(f).contains("40"));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_reads_the_mouse_gets_turns_of_the_wheel_and_no_key() {
+        // Button tracking with SGR reports, and what comes in shown as is.
+        let script = "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        frame_where(&heard, |f| f.history == crate::History::Program);
+        handle.send(scroll(true, 4));
+        frame_where(&heard, |f| {
+            text(f).starts_with("^[[<64;21;4M^[[<64;21;4M") && !text(f).contains("<65")
+        });
+        // Back down before the first key, in this order.
+        handle.send(Input::Follow);
+        typed(&handle, "x");
+        let end = frame_where(&heard, |f| text(f).trim_end().ends_with('x'));
+        assert!(text(&end).contains("<65;21;4M"), "{}", text(&end));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_draws_the_whole_screen_has_no_history_to_show() {
+        let script = "seq 1 30; printf '\\033[?1049h'; echo full; sleep 30";
+        let (handle, heard, _thread) = start(script, SMALL);
+        let frame = frame_where(&heard, |f| text(f).contains("full"));
+        assert!(matches!(frame.history, crate::History::None(_)));
+        handle.send(scroll(true, 5));
+        assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+        drop(handle);
     }
 
     #[test]

@@ -19,8 +19,9 @@ use tungstenite::http::HeaderValue;
 use tungstenite::protocol::frame::coding::CloseCode;
 use tungstenite::{Message as Ws, WebSocket};
 
+use crate::place::{Place, Wheel, kept};
 use crate::presence::Processes;
-use crate::screen::{Cursor, Frame, render};
+use crate::screen::{self, Cursor, Frame, History, Page};
 use crate::worker::{Backend, Fault, Message};
 use crate::{Code, Input, Key, Size};
 
@@ -247,12 +248,11 @@ impl Where {
 struct Rex {
     control: Control,
     sizing: Sizing,
-    session: String,
-    block: String,
+    at: Where,
+    screen: Screen,
     /// The data connection, closed to stop its reader.
     stream: UnixStream,
     stopping: Arc<AtomicBool>,
-    mouse: bool,
 }
 
 pub(crate) fn connect(
@@ -293,11 +293,13 @@ pub(crate) fn connect(
     Ok(Box::new(Rex {
         control,
         sizing: Sizing::default(),
-        session: pane.session.clone(),
-        block: pane.id.clone(),
+        at: Where {
+            session: pane.session.clone(),
+            block: pane.id.clone(),
+        },
+        screen: Screen::default(),
         stream,
         stopping,
-        mouse: false,
     }))
 }
 
@@ -332,11 +334,7 @@ impl Drop for Rex {
     fn drop(&mut self) {
         // The pane goes back to its size and its owner before anything is
         // closed: the view ends by this drop on every way out.
-        let at = Where {
-            session: self.session.clone(),
-            block: self.block.clone(),
-        };
-        self.sizing.restore(&mut self.control, &at);
+        self.sizing.restore(&mut self.control, &self.at);
         self.stopping.store(true, Ordering::SeqCst);
         let _ = self.stream.shutdown(Shutdown::Both);
         let _ = self.control.ws.close(None);
@@ -344,35 +342,47 @@ impl Drop for Rex {
     }
 }
 
-impl Rex {
-    fn terminal(&mut self, method: &str, args: &Value) -> Result<Value, Fault> {
-        self.control.call(
-            &format!("com.superlogical.terminal.{method}"),
-            &json!({"session_id": self.session, "block_id": self.block, "args": args}),
+/// The modes of the program that matter here.
+struct Modes {
+    /// It reads the wheel, in the encoding volee writes.
+    mouse: bool,
+    cursor: bool,
+    /// It draws the alternate screen, which has no scrollback.
+    whole_screen: bool,
+}
+
+/// What a view reads of a pane and types into it.
+#[derive(Default)]
+struct Screen {
+    mouse: bool,
+    size: (u16, u16),
+    place: Place,
+    wheel: Wheel,
+}
+
+impl Screen {
+    fn event(api: &mut dyn Api, at: &Where, kind: &str, payload: &Value) -> Result<(), Fault> {
+        api.call(
+            "block.event",
+            &json!({
+                "session_id": at.session,
+                "block_id": at.block,
+                "event": {"type": kind, "payload": payload},
+            }),
         )
+        .map(drop)
     }
 
-    fn event(&mut self, kind: &str, payload: &Value) -> Result<(), Fault> {
-        self.control
-            .call(
-                "block.event",
-                &json!({
-                    "session_id": self.session,
-                    "block_id": self.block,
-                    "event": {"type": kind, "payload": payload},
-                }),
-            )
+    fn write(api: &mut dyn Api, at: &Where, data: &str) -> Result<(), Fault> {
+        at.terminal(api, "write", &json!({ "data": data }))
             .map(drop)
-    }
-
-    fn write(&mut self, data: &str) -> Result<(), Fault> {
-        self.terminal("write", &json!({ "data": data })).map(drop)
     }
 
     /// The screen as escape sequences, the cursor's position last. A program
     /// that is not on the alternate screen comes with its whole scrollback.
-    fn format(&mut self) -> Result<String, Fault> {
-        let mut reply = self.terminal(
+    fn format(api: &mut dyn Api, at: &Where) -> Result<String, Fault> {
+        let mut reply = at.terminal(
+            api,
             "format",
             &json!({"format": "vt", "extra_cursor": true, "max_bytes": PART}),
         )?;
@@ -384,7 +394,8 @@ impl Rex {
             return Ok(content);
         };
         loop {
-            let part = self.terminal(
+            let part = at.terminal(
+                api,
                 "blob_read",
                 &json!({"id": id, "offset": content.len(), "max_bytes": PART}),
             )?;
@@ -395,11 +406,139 @@ impl Rex {
             }
         }
     }
+
+    fn modes(api: &mut dyn Api, at: &Where) -> Result<Modes, Fault> {
+        let modes = at.terminal(api, "modes", &json!({}))?;
+        let on = |number: u64| {
+            modes["modes"].as_array().is_some_and(|all| {
+                all.iter()
+                    .any(|m| m["number"] == number && m["ansi"] != true && m["set"] == true)
+            })
+        };
+        Ok(Modes {
+            // The wheel is written only as the program reads it.
+            mouse: on(1006) && (on(1000) || on(1002) || on(1003)),
+            cursor: on(25),
+            whole_screen: on(1049) || on(1047) || on(47),
+        })
+    }
+
+    fn read(&mut self, api: &mut dyn Api, at: &Where) -> Result<Frame, Fault> {
+        let grid = at.terminal(api, "size", &json!({}))?;
+        let side = |name: &str| {
+            grid[name]
+                .as_u64()
+                .and_then(|n| u16::try_from(n).ok())
+                .unwrap_or(0)
+        };
+        let (columns, rows) = (side("columns"), side("rows"));
+        self.size = (columns, rows);
+        let modes = Self::modes(api, at)?;
+        self.mouse = modes.mouse;
+        let cursor = if modes.cursor {
+            Cursor::InBytes
+        } else {
+            Cursor::Hidden
+        };
+        let content = Self::format(api, at)?;
+        if columns == 0 || rows == 0 {
+            return Ok(Frame::default());
+        }
+        let own = modes.mouse || modes.whole_screen;
+        let above = if own { 0 } else { kept(columns) };
+        let mut page = Page::new(content.as_bytes(), columns, rows, above);
+        if own {
+            self.place.follow();
+        }
+        let frame = page.settle(&mut self.place, cursor);
+        Ok(Frame {
+            mouse: modes.mouse,
+            history: match frame.history {
+                _ if modes.mouse => History::Program,
+                _ if modes.whole_screen => History::None(screen::WHOLE_SCREEN),
+                // The modes above are the ones that count, not what the bytes
+                // set again.
+                History::Kept { .. } => frame.history,
+                History::Program | History::None(_) => screen::kept(page.above(), 0),
+            },
+            ..frame
+        })
+    }
+
+    /// Turns the wheel over the conversation.
+    fn turn(&self, api: &mut dyn Api, at: &Where, up: bool, turns: u32) -> Result<(), Fault> {
+        if turns == 0 {
+            return Ok(());
+        }
+        let (column, row) = Wheel::cell(self.size.0, self.size.1);
+        let turns = usize::try_from(turns).unwrap_or(0);
+        Self::write(api, at, &wheel(up, column, row).repeat(turns))
+    }
+
+    fn send(&mut self, api: &mut dyn Api, at: &Where, input: &Input) -> Result<(), Fault> {
+        match input {
+            Input::Key(key) => {
+                self.place.follow();
+                match encode(*key) {
+                    Encoded::Text(text) => Self::write(api, at, &text),
+                    Encoded::Event(payload) => {
+                        for action in ["press", "release"] {
+                            let mut payload = payload.clone();
+                            payload["action"] = action.into();
+                            Self::event(api, at, "key", &payload)?;
+                        }
+                        Ok(())
+                    }
+                }
+            }
+            Input::Paste(text) => {
+                self.place.follow();
+                Self::event(api, at, "paste", &json!({ "text": text }))
+            }
+            Input::Wheel { up, column, row } => {
+                if !self.mouse {
+                    return Ok(());
+                }
+                self.wheel.turned(*up, 1);
+                Self::write(api, at, &wheel(*up, *column, *row))
+            }
+            Input::Scroll { up, lines } => {
+                // Asked again: a program that stopped reading the mouse since
+                // would take the turns for keys.
+                if self.mouse && Self::modes(api, at)?.mouse {
+                    let turns = self.wheel.turns(*up, *lines);
+                    return self.turn(api, at, *up, turns);
+                }
+                if !self.mouse {
+                    self.place.scroll(*up, *lines);
+                }
+                Ok(())
+            }
+            Input::Follow => {
+                self.place.follow();
+                let turns = self.wheel.back();
+                if turns > 0 && Self::modes(api, at)?.mouse {
+                    return self.turn(api, at, false, turns);
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// One turn of the wheel, as a program that asked for SGR reports reads it.
+pub(crate) fn wheel(up: bool, column: u16, row: u16) -> String {
+    let button = if up { 64 } else { 65 };
+    format!(
+        "\x1b[<{button};{};{}M",
+        u32::from(column) + 1,
+        u32::from(row) + 1
+    )
 }
 
 impl Backend for Rex {
     fn tty(&mut self, processes: &dyn Processes) -> Result<Option<String>, Fault> {
-        let process = self.terminal("process", &json!({}))?;
+        let process = self.at.terminal(&mut self.control, "process", &json!({}))?;
         Ok(process
             .pointer("/child/pid")
             .and_then(Value::as_u64)
@@ -408,62 +547,11 @@ impl Backend for Rex {
     }
 
     fn read(&mut self) -> Result<Frame, Fault> {
-        let grid = self.terminal("size", &json!({}))?;
-        let side = |name: &str| {
-            grid[name]
-                .as_u64()
-                .and_then(|n| u16::try_from(n).ok())
-                .unwrap_or(0)
-        };
-        let (columns, rows) = (side("columns"), side("rows"));
-        let modes = self.terminal("modes", &json!({}))?;
-        let on = |number: u64| {
-            modes["modes"].as_array().is_some_and(|all| {
-                all.iter()
-                    .any(|m| m["number"] == number && m["ansi"] != true && m["set"] == true)
-            })
-        };
-        // The wheel is written only as the program reads it.
-        self.mouse = on(1006) && (on(1000) || on(1002) || on(1003));
-        let cursor = if on(25) {
-            Cursor::InBytes
-        } else {
-            Cursor::Hidden
-        };
-        let content = self.format()?;
-        Ok(Frame {
-            mouse: self.mouse,
-            ..render(content.as_bytes(), columns, rows, cursor)
-        })
+        self.screen.read(&mut self.control, &self.at)
     }
 
     fn send(&mut self, input: &Input) -> Result<(), Fault> {
-        match input {
-            Input::Key(key) => match encode(*key) {
-                Encoded::Text(text) => self.write(&text),
-                Encoded::Event(payload) => {
-                    for action in ["press", "release"] {
-                        let mut payload = payload.clone();
-                        payload["action"] = action.into();
-                        self.event("key", &payload)?;
-                    }
-                    Ok(())
-                }
-            },
-            Input::Paste(text) => self.event("paste", &json!({ "text": text })),
-            Input::Wheel { up, column, row } => {
-                if !self.mouse {
-                    return Ok(());
-                }
-                let button = if *up { 64 } else { 65 };
-                self.write(&format!(
-                    "\x1b[<{button};{};{}M",
-                    u32::from(*column) + 1,
-                    u32::from(*row) + 1
-                ))
-            }
-            Input::Scroll { .. } | Input::Follow => Ok(()),
-        }
+        self.screen.send(&mut self.control, &self.at, input)
     }
 
     fn idle(&mut self) -> Result<(), Fault> {
@@ -471,11 +559,7 @@ impl Backend for Rex {
     }
 
     fn resize(&mut self, size: Size) -> Result<(), Fault> {
-        let at = Where {
-            session: self.session.clone(),
-            block: self.block.clone(),
-        };
-        self.sizing.apply(&mut self.control, &at, size)
+        self.sizing.apply(&mut self.control, &self.at, size)
     }
 }
 
@@ -650,6 +734,133 @@ mod tests {
                 block: "b".into(),
             },
         )
+    }
+
+    /// A pane whose program printed `lines`, in a terminal of 10 by 4.
+    struct Printed {
+        lines: Vec<String>,
+        modes: Vec<u64>,
+        written: String,
+        events: usize,
+    }
+
+    impl Api for Printed {
+        fn call(&mut self, method: &str, payload: &Value) -> Result<Value, Fault> {
+            Ok(match method.rsplit('.').next().unwrap_or_default() {
+                "size" => json!({"columns": 10, "rows": 4}),
+                "modes" => json!({"modes": self
+                    .modes
+                    .iter()
+                    .map(|n| json!({"number": n, "ansi": false, "set": true}))
+                    .collect::<Vec<_>>()}),
+                "format" => json!({"content": self.lines.join("\r\n")}),
+                "write" => {
+                    self.written
+                        .push_str(payload["args"]["data"].as_str().unwrap_or_default());
+                    json!({})
+                }
+                "event" => {
+                    self.events += 1;
+                    json!({})
+                }
+                _ => json!({}),
+            })
+        }
+    }
+
+    fn printed(lines: std::ops::Range<u32>, modes: &[u64]) -> (Printed, Where, Screen) {
+        (
+            Printed {
+                lines: lines.map(|n| format!("line {n}")).collect(),
+                modes: modes.to_vec(),
+                written: String::new(),
+                events: 0,
+            },
+            fake().1,
+            Screen::default(),
+        )
+    }
+
+    fn top(frame: &Frame) -> String {
+        let row: String = frame.row(0).iter().map(|c| c.text.as_str()).collect();
+        row.trim_end().to_owned()
+    }
+
+    #[test]
+    fn the_scrollback_is_read_and_new_lines_do_not_move_it() {
+        let (mut api, at, mut screen) = printed(0..20, &[25]);
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(
+            (top(&frame).as_str(), frame.history),
+            ("line 16", screen::kept(16, 0))
+        );
+        let up = Input::Scroll { up: true, lines: 6 };
+        screen.send(&mut api, &at, &up).expect("moved");
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(
+            (top(&frame).as_str(), frame.history),
+            ("line 10", screen::kept(10, 6))
+        );
+        api.lines.extend((20..25).map(|n| format!("line {n}")));
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(
+            (top(&frame).as_str(), frame.history),
+            ("line 10", screen::kept(10, 11))
+        );
+        // Rex's own scrollback is full: it drops its first lines.
+        api.lines.drain(..8);
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(
+            (top(&frame).as_str(), frame.history),
+            ("line 10", screen::kept(2, 11))
+        );
+        screen.send(&mut api, &at, &Input::Follow).expect("moved");
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(top(&frame), "line 21");
+        assert_eq!((api.written.as_str(), api.events), ("", 0));
+    }
+
+    #[test]
+    fn a_key_goes_back_to_the_end_and_is_written() {
+        let (mut api, at, mut screen) = printed(0..20, &[25]);
+        screen.read(&mut api, &at).expect("read");
+        let up = Input::Scroll { up: true, lines: 6 };
+        screen.send(&mut api, &at, &up).expect("moved");
+        let typed = Input::Key(key(Code::Char('x'), false, false));
+        screen.send(&mut api, &at, &typed).expect("typed");
+        assert_eq!(api.written, "x");
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(frame.history, screen::kept(16, 0));
+    }
+
+    #[test]
+    fn a_program_that_reads_the_mouse_gets_only_the_wheel() {
+        let (mut api, at, mut screen) = printed(0..4, &[25, 1049, 1002, 1006]);
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(frame.history, History::Program);
+        let up = Input::Scroll { up: true, lines: 6 };
+        screen.send(&mut api, &at, &up).expect("turned");
+        assert_eq!(api.written, "\x1b[<64;6;2M".repeat(2));
+        api.written.clear();
+        screen.send(&mut api, &at, &Input::Follow).expect("turned");
+        assert!(api.written.starts_with("\x1b[<65;6;2M") && !api.written.contains("<64"));
+        api.written.clear();
+        screen.send(&mut api, &at, &Input::Follow).expect("nothing");
+        // It stopped reading the mouse since the last frame.
+        api.modes = vec![25];
+        screen.send(&mut api, &at, &up).expect("nothing");
+        assert_eq!((api.written.as_str(), api.events), ("", 0));
+    }
+
+    #[test]
+    fn the_alternate_screen_has_no_history_and_says_so() {
+        let (mut api, at, mut screen) = printed(0..4, &[25, 1049]);
+        let up = Input::Scroll { up: true, lines: 6 };
+        screen.send(&mut api, &at, &up).expect("nothing");
+        let frame = screen.read(&mut api, &at).expect("read");
+        assert_eq!(frame.history, History::None(screen::WHOLE_SCREEN));
+        assert_eq!(top(&frame), "line 0");
+        assert_eq!((api.written.as_str(), api.events), ("", 0));
     }
 
     fn names(fake: &Fake) -> Vec<&str> {

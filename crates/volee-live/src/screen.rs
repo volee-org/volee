@@ -3,11 +3,13 @@
 
 use alacritty_terminal::Term;
 use alacritty_terminal::event::{EventListener, VoidListener};
-use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::grid::{Dimensions, Row, Scroll};
 use alacritty_terminal::index::{Column, Line};
-use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::cell::{Cell as Raw, Flags};
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::{Color as Ansi, NamedColor, Processor, StdSyncHandler};
+
+use crate::place::Place;
 
 /// A colour of a cell.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -138,18 +140,129 @@ pub(crate) fn render(bytes: &[u8], columns: u16, rows: u16, cursor: Cursor) -> F
     if columns == 0 || rows == 0 {
         return Frame::default();
     }
-    let config = Config {
-        scrolling_history: 0,
-        ..Config::default()
-    };
-    let size = Size(usize::from(columns), usize::from(rows));
-    let mut term = Term::new(config, &size, VoidListener);
-    let mut parser: Processor<StdSyncHandler> = Processor::new();
-    parser.advance(&mut term, bytes);
-    frame_of(&term, cursor)
+    frame_of(&Page::new(bytes, columns, rows, 0).term, cursor)
 }
 
-/// The visible screen of `term`, as cells.
+/// A screen and the rows above it, after reading some bytes.
+pub(crate) struct Page {
+    term: Term<VoidListener>,
+}
+
+impl Page {
+    /// Keeps at most `history` rows above the screen.
+    pub(crate) fn new(bytes: &[u8], columns: u16, rows: u16, history: usize) -> Self {
+        let config = Config {
+            scrolling_history: history,
+            ..Config::default()
+        };
+        let size = Size(usize::from(columns.max(1)), usize::from(rows.max(1)));
+        let mut term = Term::new(config, &size, VoidListener);
+        let mut parser: Processor<StdSyncHandler> = Processor::new();
+        parser.advance(&mut term, bytes);
+        Self { term }
+    }
+
+    /// How many rows are above the screen.
+    pub(crate) fn above(&self) -> usize {
+        self.term.grid().history_size()
+    }
+
+    /// Whether the row of index `n`, 0 being the oldest, shows these cells.
+    pub(crate) fn same(&self, n: usize, cells: &[Cell]) -> bool {
+        let grid = self.term.grid();
+        let Ok(line) =
+            i32::try_from(n).and_then(|n| i32::try_from(self.above()).map(|above| n - above))
+        else {
+            return false;
+        };
+        if line >= i32::try_from(grid.screen_lines()).unwrap_or(0) || cells.len() != grid.columns()
+        {
+            return false;
+        }
+        let row = &grid[Line(line)];
+        cells
+            .iter()
+            .enumerate()
+            .all(|(column, cell)| *cell == cell_of(&row[Column(column)]))
+    }
+
+    /// The screen as it was `offset` rows higher.
+    pub(crate) fn frame(&mut self, offset: usize, cursor: Cursor) -> Frame {
+        scroll_to(&mut self.term, offset);
+        frame_of(&self.term, cursor)
+    }
+
+    /// The frame where `place` is, told again where that is.
+    pub(crate) fn settle(&mut self, place: &mut Place, cursor: Cursor) -> Frame {
+        let above = self.above();
+        let offset = if place.at_the_end() {
+            0
+        } else {
+            place.target(place.find(above, &|n, row| self.same(n, row)), above)
+        };
+        let frame = self.frame(offset, cursor);
+        place.shown(offset, above, (0..frame.rows).map(|row| frame.row(row)));
+        frame
+    }
+}
+
+/// Shows what is `offset` rows above the end.
+pub(crate) fn scroll_to<L: EventListener>(term: &mut Term<L>, offset: usize) {
+    term.scroll_display(Scroll::Bottom);
+    term.scroll_display(Scroll::Delta(i32::try_from(offset).unwrap_or(i32::MAX)));
+}
+
+/// Why there is nothing to move in: the program draws the whole screen.
+pub(crate) const WHOLE_SCREEN: &str =
+    "This program draws the whole screen itself: volee has no history of it to show.";
+
+/// [`History::Kept`], from rows counted by the emulator or the multiplexer.
+pub(crate) fn kept(above: usize, below: usize) -> History {
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    History::Kept {
+        above: count(above),
+        below: count(below),
+    }
+}
+
+/// How far back a terminal of ours can be read.
+fn history_of<L: EventListener>(term: &Term<L>) -> History {
+    if term.mode().intersects(TermMode::MOUSE_MODE) {
+        return History::Program;
+    }
+    if term.mode().contains(TermMode::ALT_SCREEN) {
+        return History::None(WHOLE_SCREEN);
+    }
+    let offset = term.grid().display_offset();
+    kept(term.grid().history_size() - offset, offset)
+}
+
+fn cell_of(cell: &Raw) -> Cell {
+    let flags = cell.flags;
+    let mut text = String::new();
+    if !flags.intersects(Flags::WIDE_CHAR_SPACER) {
+        // A tab leaves itself in the cell it was typed in.
+        text.push(if cell.c == '\t' { ' ' } else { cell.c });
+        text.extend(cell.zerowidth().into_iter().flatten());
+    }
+    Cell {
+        text,
+        style: Style {
+            fg: color(cell.fg),
+            bg: color(cell.bg),
+            bold: flags.contains(Flags::BOLD),
+            dim: flags.contains(Flags::DIM),
+            italic: flags.contains(Flags::ITALIC),
+            underline: flags.intersects(Flags::ALL_UNDERLINES),
+            inverse: flags.contains(Flags::INVERSE),
+            strike: flags.contains(Flags::STRIKEOUT),
+            hidden: flags.contains(Flags::HIDDEN),
+        },
+        wide: flags.contains(Flags::WIDE_CHAR),
+    }
+}
+
+/// What `term` shows, as cells.
 pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Frame {
     let grid = term.grid();
     let columns = u16::try_from(grid.columns()).unwrap_or(u16::MAX);
@@ -157,39 +270,17 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
     if columns == 0 || rows == 0 {
         return Frame::default();
     }
+    // What is shown is this many rows above the end.
+    let offset = i32::try_from(grid.display_offset()).unwrap_or(0);
     let mut cells = Vec::with_capacity(usize::from(columns) * usize::from(rows));
     let mut wrapped = Vec::new();
     for row in 0..i32::from(rows) {
-        let last = &grid[Line(row)][Column(usize::from(columns) - 1)];
+        let line: &Row<Raw> = &grid[Line(row - offset)];
+        let last = &line[Column(usize::from(columns) - 1)];
         if last.flags.contains(Flags::WRAPLINE) && row + 1 < i32::from(rows) {
             wrapped.extend(u16::try_from(row));
         }
-        for column in 0..usize::from(columns) {
-            let cell = &grid[Line(row)][Column(column)];
-            let flags = cell.flags;
-            let spacer = flags.intersects(Flags::WIDE_CHAR_SPACER);
-            let mut text = String::new();
-            if !spacer {
-                // A tab leaves itself in the cell it was typed in.
-                text.push(if cell.c == '\t' { ' ' } else { cell.c });
-                text.extend(cell.zerowidth().into_iter().flatten());
-            }
-            cells.push(Cell {
-                text,
-                style: Style {
-                    fg: color(cell.fg),
-                    bg: color(cell.bg),
-                    bold: flags.contains(Flags::BOLD),
-                    dim: flags.contains(Flags::DIM),
-                    italic: flags.contains(Flags::ITALIC),
-                    underline: flags.intersects(Flags::ALL_UNDERLINES),
-                    inverse: flags.contains(Flags::INVERSE),
-                    strike: flags.contains(Flags::STRIKEOUT),
-                    hidden: flags.contains(Flags::HIDDEN),
-                },
-                wide: flags.contains(Flags::WIDE_CHAR),
-            });
-        }
+        cells.extend((0..usize::from(columns)).map(|column| cell_of(&line[Column(column)])));
     }
     let at = |column: usize, row: i32| {
         let column = u16::try_from(column).unwrap_or(0).min(columns - 1);
@@ -200,7 +291,12 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         Cursor::Hidden => None,
         Cursor::InBytes => Some(at(grid.cursor.point.column.0, grid.cursor.point.line.0)),
         Cursor::At(column, row) => Some((column.min(columns - 1), row.min(rows - 1))),
-    };
+    }
+    // It goes down with the screen it is on, out of sight at the end.
+    .and_then(|(column, row)| {
+        let row = u16::try_from(i32::from(row) + offset).ok()?;
+        (row < rows).then_some((column, row))
+    });
     Frame {
         columns,
         rows,
@@ -208,7 +304,7 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         cursor,
         mouse: term.mode().intersects(TermMode::MOUSE_MODE),
         wrapped,
-        history: History::default(),
+        history: history_of(term),
     }
 }
 

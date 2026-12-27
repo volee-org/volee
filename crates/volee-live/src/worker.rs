@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use crate::presence::{self, Processes, Watch};
-use crate::screen::Frame;
+use crate::screen::{Frame, History};
 use crate::{Input, Update};
 
 /// The shortest time between two reads: thirty a second.
@@ -195,6 +195,9 @@ fn view(
             Ok(Message::Input(input)) => {
                 watch.check(FRESH_FOR_A_KEY).map_err(left)?;
                 backend.send(&input)?;
+                // What is shown moves with the view, not only with the pane.
+                changed |= matches!(input, Input::Scroll { .. } | Input::Follow)
+                    || shown.as_ref().is_some_and(is_up);
             }
             Ok(Message::Changed) => changed = true,
             Ok(Message::Resize(size)) => {
@@ -205,10 +208,24 @@ fn view(
                 }
             }
             Ok(Message::Lost(fault)) => return Err(fault.into()),
-            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                // The pane is left as it was found: at the end of its program's
+                // own history, when the view moved in it.
+                if shown.is_some_and(|f| f.history == History::Program)
+                    && watch.check(FRESH_FOR_A_KEY).is_ok()
+                {
+                    let _ = backend.send(&Input::Follow);
+                }
+                return Ok(());
+            }
             Err(RecvTimeoutError::Timeout) => backend.idle()?,
         }
     }
+}
+
+/// Whether the frame shows an earlier part of the history.
+fn is_up(frame: &Frame) -> bool {
+    matches!(frame.history, History::Kept { below, .. } if below > 0)
 }
 
 #[cfg(test)]
