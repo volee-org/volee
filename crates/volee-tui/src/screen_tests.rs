@@ -367,11 +367,11 @@ fn plus_opens_the_dialog_and_enter_asks_for_the_launch() {
     // Nothing typed: the dialog stays and says why.
     assert_eq!(press(&mut app, &[KeyCode::Enter]), None);
     assert!(screen(&mut app, 100, 30).contains("a name is up to 40"));
-    for c in "cart".chars() {
+    for c in "q: show it".chars() {
         press(&mut app, &[KeyCode::Char(c)]);
     }
-    press(&mut app, &[KeyCode::Tab]);
-    for c in "q: show it".chars() {
+    press(&mut app, &[KeyCode::Tab; 2]);
+    for c in "cart".chars() {
         press(&mut app, &[KeyCode::Char(c)]);
     }
     let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
@@ -390,18 +390,37 @@ fn a_mission_on_a_small_screen() {
     app.launching = launching();
     app.inside = None;
     screen(&mut app, 80, 24);
-    // No repository preselected: the dialog opens on it, one up is the kind.
-    press(
-        &mut app,
-        &[
-            KeyCode::Char(' '),
-            KeyCode::Char('a'),
-            KeyCode::Char('w'),
-            KeyCode::Up,
-            KeyCode::Right,
-        ],
-    );
+    space(&mut app, "am");
     insta::assert_snapshot!("new_mission_80x24", screen(&mut app, 80, 24));
+}
+
+#[test]
+fn the_launch_window_says_what_it_proposes_and_what_depth_costs() {
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.launching = launching();
+        let api = crate::launch::Repo::at(std::path::Path::new("/work/shop-api"));
+        app.launching.repos.push(api);
+        screen(&mut app, width, height);
+        space(&mut app, "aw");
+        app.paste("Is the checkout slow? Look at the cart queries");
+        let shown = screen(&mut app, width, height);
+        for said in [
+            "checkout-slow   from your words",
+            "‹ one ›   or a coordinator",
+            "best: looks at something",
+        ] {
+            assert!(shown.contains(said), "{said}: {shown}");
+        }
+        insta::assert_snapshot!(format!("launch_{width}x{height}"), shown);
+        app.paste(", in depth");
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("‹ max ›"), "{shown}");
+        assert!(shown.contains("quota · ← high"), "{shown}");
+        assert_eq!(shown.contains("you wrote \"in depth\""), width > 80);
+        app.look.colorless = true;
+        assert_eq!(screen(&mut app, width, height), shown);
+    }
 }
 
 #[test]
@@ -1086,7 +1105,7 @@ fn help_scrolls_in_a_terminal_of_24_rows() {
     assert!(top.contains("EVERYWHERE"), "{top}");
     assert!(top.contains("more keys"), "{top}");
     assert!(!top.contains("No key decides"), "{top}");
-    press(&mut app, &[KeyCode::Down; 12]);
+    press(&mut app, &[KeyCode::Down; 15]);
     let end = screen(&mut app, 80, 24);
     assert!(end.contains("e E"), "{end}");
     assert!(end.contains("No key decides"), "{end}");
@@ -1374,8 +1393,8 @@ fn space_a_t_tells_the_role_that_waits() {
 }
 
 #[test]
-fn a_dialog_opens_on_the_name_unless_the_repository_is_what_is_missing() {
-    for (keys, field) in [("am", "name"), ("al", "name")] {
+fn a_mission_opens_on_what_is_asked_and_a_lead_on_its_name() {
+    for (keys, field) in [("aw", "what"), ("am", "what"), ("al", "name")] {
         let mut app = app();
         app.launching = launching();
         screen(&mut app, 100, 30);
@@ -1386,12 +1405,6 @@ fn a_dialog_opens_on_the_name_unless_the_repository_is_what_is_missing() {
             "{keys}: {shown}"
         );
     }
-    // A worker with no repository picked opens on the repository.
-    let mut app = app();
-    app.launching = launching();
-    screen(&mut app, 100, 30);
-    space(&mut app, "aw");
-    assert!(screen(&mut app, 100, 30).contains("▸ repository"));
 }
 
 #[test]
@@ -1404,7 +1417,7 @@ fn the_command_of_the_dialog_breaks_between_words_and_a_blank_name_is_not_an_err
     let shown = screen(&mut first, 80, 24);
     assert!(!shown.contains("a name is up to 40"), "{shown}");
     // A name that cannot be used is said.
-    press(&mut first, &[KeyCode::Right, KeyCode::Tab]);
+    press(&mut first, &[KeyCode::Tab, KeyCode::Right, KeyCode::Tab]);
     for c in "-bad".chars() {
         press(&mut first, &[KeyCode::Char(c)]);
     }
@@ -1414,13 +1427,27 @@ fn the_command_of_the_dialog_breaks_between_words_and_a_blank_name_is_not_an_err
     long.launching = launching();
     screen(&mut long, 80, 24);
     space(&mut long, "aw");
-    press(&mut long, &[KeyCode::Right, KeyCode::Tab]);
+    press(&mut long, &[KeyCode::Tab, KeyCode::Right, KeyCode::Tab]);
     for c in "a-rather-long-worker-name-x".chars() {
         press(&mut long, &[KeyCode::Char(c)]);
     }
+    // On one line, then whole behind a key no field takes.
+    let one = screen(&mut long, 80, 24);
+    assert!(
+        one.contains("WILL RUN  claude --bg -w a-rather-long"),
+        "{one}"
+    );
+    assert!(one.contains("ctrl+o the whole command"), "{one}");
+    let control = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL);
+    assert_eq!(long.key(control), None);
+    insta::assert_snapshot!("whole_command_80x24", screen(&mut long, 80, 24));
+    press(&mut long, &[KeyCode::Esc]);
+    let back = screen(&mut long, 80, 24);
+    assert!(back.contains("a-rather-long-worker-name-x▏"), "{back}");
+    long.key(control);
     let shown = screen(&mut long, 80, 24);
     assert!(
-        shown.contains("--model sonnet") || shown.contains("--model\u{20}"),
+        shown.contains("--model opus") || shown.contains("--model\u{20}"),
         "{shown}"
     );
     assert!(

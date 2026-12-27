@@ -161,7 +161,7 @@ def run(j):
     ui.sees("new", "WILL RUN")
     seen.append(ui.screen())
     j.check("the new-agent dialog names every field and key",
-            ui.sees("repository", "name", "task", "model", "effort", "tab next field", "esc cancel"))
+            ui.sees("what", "repository", "name", "agents", "model", "effort", "tab next field", "esc cancel"))
     ui.keys("Escape")
     ui.keys("Space", "u", "t")
     ui.sees("theme")

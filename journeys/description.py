@@ -15,7 +15,7 @@ import re
 
 import journey as J
 import nomux as N
-from common import launch, to_field
+from common import choose, launch, to_field
 
 TASK = ("Corrige le bug de connexion du formulaire de login et ajoute un test. "
         "(Essai : dis seulement ok, sans utiliser d'outil.)")
@@ -63,15 +63,14 @@ def run(j):
     j.require("the Tree is up", ui.sees("1 Tree"))
 
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens on a worker", ui.sees("new", "\u25cf worker", "\u25b8 path"))
+    j.require("the dialog opens on what is wanted", ui.sees("new mission", "\u25b8 what"))
+    ui.type(TASK)
+    j.require("the cursor can go to the path", to_field(ui, "path"))
     ui.type(sandbox[:-1])
     ui.keys("Tab")
     j.require("tab leaves the path for the name", to_field(ui, "name"))
     ui.type(worker)
-    ui.keys("Tab")
-    ui.type(TASK)
-    ui.keys("Tab", "Tab", "Right", "Right")
-    j.check("the model is haiku", ui.sees("model        \u2039 haiku \u203a"))
+    choose(j, ui, "model", "haiku")
     launch(j, ui, worker)
     j.require("volee follows it as a worker",
               j.wait(lambda: any(a.get("name") == worker

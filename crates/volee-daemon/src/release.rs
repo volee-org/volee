@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use volee_core::AgentState;
 use volee_git::GitCli;
 use volee_proto::methods::Empty;
+use volee_proto::mission::display_name;
 use volee_proto::records::{EndingParams, LaunchRecord, Seat};
 use volee_proto::trees::{Looking, Release, ReleaseParams, ReleaseStep};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
@@ -106,7 +107,7 @@ fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
 
 /// Why what it did would be lost, from its folder.
 /// With `taken`, somebody went on with its commits, and its branch keeps them.
-fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
+pub(crate) fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), String> {
     if !seat.folder.is_dir() {
         return Ok(());
     }
@@ -209,7 +210,7 @@ pub(crate) async fn release(
     if matches!(step, ReleaseStep::Kept | ReleaseStep::Tidied) {
         let_go();
         if step == ReleaseStep::Kept {
-            tell_reports(shared, &session, false, &snapshot).await?;
+            tell_reports(shared, &caller, &session, false, &snapshot).await?;
         }
     } else {
         if let Some(why) = holds(
@@ -228,7 +229,7 @@ pub(crate) async fn release(
             return refused(not(&why));
         }
         match step {
-            ReleaseStep::Ends => tell_reports(shared, &session, true, &snapshot).await?,
+            ReleaseStep::Ends => tell_reports(shared, &caller, &session, true, &snapshot).await?,
             ReleaseStep::Done => {
                 done(shared, &caller, &snapshot, &session, (&record, taken_by)).await?;
             }
@@ -266,6 +267,28 @@ fn called<'a>(launches: &'a [LaunchRecord], who: &str) -> Option<&'a LaunchRecor
     }
 }
 
+/// Why the agent of `record` may still come (ADR 0061): released now, it would
+/// run in a place given to another.
+async fn under_way(
+    shared: &Arc<Shared>,
+    snapshot: &Snapshot,
+    record: &LaunchRecord,
+) -> Result<Option<String>, DaemonError> {
+    let store = crate::ui::launch_store(shared)?;
+    let preparations = crate::missions::preparations(shared);
+    let (snapshot, record) = (snapshot.clone(), record.clone());
+    let why = blocking(move || {
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        all.why(&record)
+    });
+    let why = why.await?.map_err(DaemonError::Unavailable)?;
+    Ok(why.map(|why| format!("it {why}")))
+}
+
 /// What holds the worker back. Once its session ended, only its work does.
 async fn holds(
     shared: &Arc<Shared>,
@@ -275,6 +298,9 @@ async fn holds(
     step: ReleaseStep,
     person: bool,
 ) -> Result<Option<String>, DaemonError> {
+    if let Some(why) = under_way(shared, snapshot, record).await? {
+        return Ok(Some(why));
+    }
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
     let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
     if let Some(agent) = running {
@@ -313,9 +339,19 @@ async fn holds(
     blocking(move || undelivered(&GitCli::new(), &seat, taken).err()).await
 }
 
+/// The session and the name of the agent that asks; `None`: the person.
+pub(crate) fn agent_of(snapshot: &Snapshot, caller: &Caller) -> Option<(String, String)> {
+    let Caller::Agent(id) = caller else {
+        return None;
+    };
+    let known = snapshot.agents.iter().find(|a| a.session_id == *id);
+    Some((id.clone(), known.map_or_else(|| id.clone(), display_name)))
+}
+
 /// The reports must not start it again (ADR 0030).
 async fn tell_reports(
     shared: &Arc<Shared>,
+    caller: &Caller,
     session: &str,
     ends: bool,
     snapshot: &Arc<Snapshot>,
@@ -327,7 +363,11 @@ async fn tell_reports(
         ends,
         ..EndingParams::ends(session)
     };
-    crate::reports::ending(path, params, Arc::clone(snapshot))
+    let by = crate::reports::Ender {
+        client: None,
+        agent: agent_of(snapshot, caller),
+    };
+    crate::reports::ending(path, params, Arc::clone(snapshot), by)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))
 }
@@ -347,7 +387,15 @@ async fn done(
     let now = crate::acts::now_ms();
     let id = record.id.clone();
     let taker = taken_by.map(str::to_owned);
+    let judged = record.starts_at;
     let written = blocking(move || {
+        let _one = crate::trees::ONE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open()?;
+        if launches.iter().any(|l| l.id == id && l.starts_at != judged) {
+            return Err("it is not released: its agent was started meanwhile".to_owned());
+        }
         store.rewrite(&id, |record| {
             record.done_at = Some(now);
             record.taken_by = taker.or(record.taken_by.take());

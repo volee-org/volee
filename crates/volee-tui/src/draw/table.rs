@@ -5,12 +5,10 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Place, UiAgent};
+use volee_proto::ui::UiAgent;
 
-use super::{
-    Frame, boxed, changes_within, color, fit, glyph, percent, place_of, put, role_in, since,
-};
-use crate::app::{App, Section, Status, Zone};
+use super::{Frame, boxed, color, fit, glyph, percent, place_of, put, role_in, since};
+use crate::app::{App, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
 
@@ -58,10 +56,15 @@ impl Column {
             }
             Self::Since => (since(app, agent), dim),
             Self::Repository => (place_of(agent), text),
-            Self::Branch => (agent.branch.clone().unwrap_or_default(), text),
+            Self::Branch => (app.branch_of(agent).unwrap_or_default().to_owned(), text),
             Self::Model => (agent.model.clone().unwrap_or_default(), dim),
+            Self::Context if crate::missions::facts::is_node(agent) => (String::new(), dim),
             Self::Context => (percent(agent), dim),
-            Self::Changes => (changes_within(agent, width), text),
+            Self::Changes => (app.changes_of(agent, width), text),
+            // Its name says which mission it is already.
+            Self::Where if app.mission_shown(agent).is_some() => {
+                (app.counts_of(agent, usize::from(width)), dim)
+            }
             Self::Where if agent.background => ("background".to_owned(), dim),
             Self::Where => {
                 let mission = agent.mission.as_deref().or(app.left_by(agent));
@@ -162,8 +165,8 @@ const LEAST: u16 = 18;
 
 /// The words of a row that is no agent.
 fn heading(app: &App, id: &str) -> &'static str {
-    if id != crate::app::CLOSED {
-        return Section::Own.title();
+    if let Some(section) = rows::heads(id) {
+        return section.title();
     }
     let closed = app.closed_missions();
     let lead = |m: &crate::app::ClosedMission<'_>| matches!(m.from, crate::app::Left::Lead(_));
@@ -179,10 +182,10 @@ fn heading(app: &App, id: &str) -> &'static str {
 
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
-    let widest = items.iter().map(|item| {
-        let heading = || heading(app, &item.id).to_owned();
-        let name = app.agent(&item.id).map_or_else(heading, App::name);
-        2 * item.depth + 4 + name.width() + fold(item).width() + 1
+    // A heading has the whole line.
+    let widest = items.iter().filter_map(|item| {
+        let name = app.title(app.agent(&item.id)?);
+        Some(2 * item.depth + 4 + name.width() + fold(item).width() + 1)
     });
     u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
 }
@@ -229,7 +232,7 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
     };
     let (label, label_style, at) = if let Some(agent) = app.agent(&item.id) {
         let status = app.status(agent);
-        let lead = matches!(agent.place, Place::Lead | Place::Mission);
+        let lead = app.leads(agent);
         let (mark, mark_color): (&str, Color) = if item.waiting > 0 {
             ("◉", app.pulse(theme::RED.into(), 1_000))
         } else if lead && !status.waits_for_you() {
@@ -257,7 +260,7 @@ fn name(app: &App, buffer: &mut Buffer, x: u16, y: u16, width: u16, item: &Item)
         } else {
             fg(theme::TEXT)
         };
-        (App::name(agent), style, 4)
+        (app.title(agent), style, 4)
     } else {
         let style = if selected {
             bold(theme::LAVENDER)

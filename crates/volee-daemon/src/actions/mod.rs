@@ -249,6 +249,13 @@ impl Handing {
         held.claimed.get(session).is_some_and(Claimed::stands)
     }
 
+    /// Whether a client starts `session` again.
+    fn starts_again(&self, session: &str) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let claim = held.claimed.get(session);
+        claim.is_some_and(|claim| claim.stands() && !claim.ends)
+    }
+
     /// Keeps `session` for the client that has it already, or claims it.
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -345,7 +352,7 @@ impl Actions {
         let missions = bases.trees().map(|(record, tree)| Made {
             cwd: tree.repo.clone(),
             worker: record.name.clone(),
-            session: record.session_id.clone().unwrap_or_default(),
+            session: bases.shown_on(record, tree).unwrap_or_default().to_owned(),
             asked_by: record.parent.clone(),
             branch: tree.branch.clone(),
             within: (tree.absent_at / 1000)..=(tree.made_at / 1000),
@@ -447,6 +454,20 @@ impl Actions {
             .map(|(_, method)| *method)
     }
 
+    /// Why its mission keeps `target` from being merged.
+    pub(crate) fn held(&self, target: &Target) -> Option<String> {
+        let bases = self.bases();
+        let mission = bases.open_mission(&target.repo_root, &target.branch)?;
+        crate::missions::not_merged(mission)
+    }
+
+    /// Whether something asked of the mission of `target` has no result.
+    fn is_unsaid(&self, target: &Target) -> bool {
+        let bases = self.bases();
+        let mission = bases.open_mission(&target.repo_root, &target.branch);
+        mission.is_some_and(|m| !volee_proto::work::undone(&m.actions, false).is_empty())
+    }
+
     /// Merges the agent's finished work, or with `dry_run` only checks that
     /// it can be. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, dry_run: bool) -> Done {
@@ -459,6 +480,9 @@ impl Actions {
         let Some(tip) = target.tip() else {
             return fail("the branch has no commit to merge".to_owned());
         };
+        if let Some(why) = self.held(&target) {
+            return fail(why);
+        }
         if !agent.finished_work {
             return fail(
                 "this agent has no finished work to merge: it is working, or has nothing the base lacks"
@@ -547,6 +571,10 @@ impl Actions {
             };
             // Nobody reads a confirmation here: never on a guessed base.
             if target.guessed {
+                continue;
+            }
+            // Nor what its agent did not say to be done: that is the person's to judge.
+            if self.is_unsaid(&target) {
                 continue;
             }
             let Some(tip) = target.tip() else {
@@ -664,15 +692,20 @@ impl Actions {
 
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
     /// before, when nobody else hands it anything: `false` hands nothing
-    /// over. Blocking.
+    /// over. A stopped session is started again only `again`. Blocking.
     pub(crate) fn hand(
         &self,
         subject: &fix::Subject,
-        text: &str,
+        (text, again): (&str, bool),
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
         let _held = self.handing.unless_claimed(&subject.session_id)?;
-        claim().then(|| fix::hand(subject, text, &self.timing, self.resumer.as_ref()))
+        claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
+    }
+
+    /// Where the transcripts are.
+    pub(crate) fn projects(&self) -> Option<&Path> {
+        self.projects.as_deref()
     }
 
     /// Keeps `session` for a client that starts it again (ADR 0052).
@@ -693,6 +726,11 @@ impl Actions {
     /// Whether a client starts or ends `session`.
     pub(crate) fn claimed(&self, session: &str) -> bool {
         self.handing.claimed(session)
+    }
+
+    /// Whether a client starts `session` again.
+    pub(crate) fn starts_again(&self, session: &str) -> bool {
+        self.handing.starts_again(session)
     }
 
     /// Keeps `session` for the client that ended it (ADR 0050).

@@ -15,7 +15,7 @@ import subprocess
 import time
 
 import journey as J
-from common import arguments, launch, new_lead, to_field
+from common import arguments, choose, launch, new_lead, to_field
 
 
 def run(j):
@@ -25,9 +25,11 @@ def run(j):
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
 
-    # ---- a worker, from + -------------------------------------------------------
+    # ---- a mission that one agent does, from space a w -------------------------------------------------------
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens on a worker, on the path", ui.sees("new", "● worker", "▸ path"))
+    j.require("the dialog opens on what is wanted", ui.sees("new mission", "▸ what", "‹ one ›"))
+    ui.type("Reply with the single word ok. Use no tool.")
+    j.require("the cursor goes to the path", to_field(ui, "path"))
     ui.type(sandbox[:-1])  # Everything but the last letter of `beta`.
     j.check("a suggestion lists the repository, said to be one",
             ui.sees("› " + sandbox + "/", "git repository"))
@@ -35,12 +37,8 @@ def run(j):
     j.check("tab completes the path", ui.sees("path         " + sandbox + "/"))
     j.require("tab leaves the path for the name", to_field(ui, "name"))
     ui.type(worker)
-    ui.keys("Tab")
-    ui.type("Reply with the single word ok. Use no tool.")
-    ui.keys("Tab", "Tab", "Right", "Right")
-    j.check("the model is haiku", ui.sees("model        ‹ haiku ›"))
-    ui.keys("Tab", "Right")
-    j.check("the effort is low", ui.sees("effort       ‹ low ›"))
+    choose(j, ui, "model", "haiku")
+    choose(j, ui, "effort", "low")
     j.check("the dialog shows the command it will run",
             ui.sees("WILL RUN", "claude --bg -w " + worker, "haiku"))
     ui.show("the worker's dialog")
@@ -58,21 +56,21 @@ def run(j):
                 ["lsof", "-a", "-d", "cwd", "-Fn", "-p", str(session["pid"])],
                 capture_output=True, text=True, check=False).stdout)
     wt = os.path.join(sandbox, ".claude", "worktrees", worker)
-    j.check("claude made the worktree and the branch worktree-" + worker,
+    j.check("the worktree of the mission is made, on the branch mission/" + worker,
             j.wait(lambda: os.path.isdir(wt), 60)
-            and "worktree-" + worker in j.sandbox.read_branches())
+            and "mission/" + worker in j.sandbox.read_branches())
     j.check("volee follows it as a worker, in its worktree",
             j.wait(lambda: any(a.get("name") == worker and a.get("place") == "worker"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
     ui.keys("2")
-    j.check("the All view lists it with the role worker",
-            ui.sees(worker, "worker", "worktree-" + worker))
+    j.check("the All view lists it as a mission",
+            ui.sees(worker, "mission"))
 
     # ---- a lead whose workers are haiku and low ----------------------------------
     ui.keys("1")
     new_lead(j, ui, lead, "")
     ui.show("the lead's dialog")
-    j.check("workers' model is haiku", ui.sees("model        ‹ haiku ›", "its workers  ‹ haiku ›"))
+    j.check("workers' model is haiku", ui.sees("model        ‹ haiku ›", "its agents   ‹ haiku ›"))
     j.check("workers' effort is low", ui.sees("their effort ‹ low ›"))
     launch(j, ui, lead)
     line = arguments(j, lead)
@@ -82,8 +80,8 @@ def run(j):
     brief = re.search(r"--append-system-prompt-file (\S+)", line)
     text = J.read_text(brief.group(1).strip("'")) if brief else None
     j.check("it got instructions that name the workers' model and effort",
-            bool(text) and "chose the model haiku for workers" in text
-            and "chose the effort low for workers" in text
+            bool(text) and "chose the model haiku for what you launch" in text
+            and "chose the effort low for what you launch" in text
             and "--model haiku --effort low" in text, (text or "")[:200])
     j.check("and the commands it types are this volee's",
             bool(text) and j.binary in text)

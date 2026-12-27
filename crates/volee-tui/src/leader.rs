@@ -97,6 +97,17 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
+    /// Its word and what it says beside: a mission that is over is put away with
+    /// the others that are.
+    pub(crate) fn said(&self, app: &App) -> (&'static str, &'static str) {
+        match self.to {
+            To::Do(Act::SetAside) if app.on_one_over() => {
+                ("close finished", "every mission that is over (asks)")
+            }
+            _ => (self.word, self.help),
+        }
+    }
+
     /// Whether the line is in the menu now: its action can be done, or one of
     /// its group can. `Err` is why not.
     pub(crate) fn offered(&self, app: &App) -> Result<(), String> {
@@ -141,14 +152,14 @@ const AGENTS: &[Entry] = &[
     go('l', "new lead", "a session you talk to", Act::NewLead),
     go(
         'w',
-        "new worker",
-        "one task, one repository",
+        "new mission",
+        "say what: one agent does it all",
         Act::NewWorker,
     ),
     go(
         'm',
-        "new mission",
-        "one goal, several repositories",
+        "coordinated",
+        "its coordinator starts several agents",
         Act::NewMission,
     ),
     go(
@@ -216,14 +227,14 @@ const INTERFACE: &[Entry] = &[
     go(
         'b',
         "birds",
-        "every agent a bird in a tree (also b)",
+        "after how long they come (b: now)",
         Act::Birds,
     ),
     go('d', "demo", "the interface on invented agents", Act::Demo),
 ];
 
 pub(crate) const ROOT: &[Entry] = &[
-    group('a', "agents…", "lead, worker, mission, link, end", AGENTS),
+    group('a', "agents…", "lead, mission, link, end", AGENTS),
     group('g', "git…", "changes, review, fix, merge", GIT),
     go('o', "open", "everything volee knows of it", Act::Card),
     group('u', "interface…", "theme, sound, setup, demo", INTERFACE),
@@ -308,6 +319,7 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
     };
     let inside = windows::in_the_corner(buffer, area, width, rows, &heading);
     for (row, entry) in entries.iter().enumerate() {
+        let (word, help) = entry.said(app);
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         if y >= inside.bottom() {
             return;
@@ -325,7 +337,7 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
             x + 1,
             y,
             16,
-            &format!("{:<15}", entry.word),
+            &format!("{word:<15}"),
             fg(theme::TEXT),
         );
         put(
@@ -333,7 +345,7 @@ pub(crate) fn draw(app: &App, path: &[char], buffer: &mut Buffer, area: Rect) {
             x,
             y,
             inside.right().saturating_sub(x + 2),
-            entry.help,
+            help,
             fg(theme::DIM),
         );
     }

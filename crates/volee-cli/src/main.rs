@@ -35,6 +35,7 @@ mod text;
 use std::process::ExitCode;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use volee_proto::work::Change;
 
 /// See what your coding agents did and decide, with as little reading as the
 /// risk allows.
@@ -121,6 +122,40 @@ enum Command {
     /// else delivers, and never into another branch. Refused, with what to
     /// do, when somebody delivered before you or is changing the same file.
     Deliver,
+    /// Say that the action you do is done, and what came of it. Typed by the
+    /// agent that does it, from its own session. The next one asked reaches it
+    /// by itself; what it proposes waits for the person or the lead above. For
+    /// the action of another agent: that lead, or you, with `--action`.
+    Done {
+        /// What came of it, in a few lines.
+        result: String,
+        /// A step you propose after it, in one line; repeatable.
+        #[arg(long, value_name = "GOAL")]
+        next: Vec<String>,
+        /// The action: `<mission>/<number>`. Needed once you had several there,
+        /// or when it is not your own.
+        #[arg(long, value_name = "ACTION")]
+        action: Option<String>,
+    },
+    /// Say what is wrong in a repository, for its next version: it goes in the open
+    /// mission of that version, or opens it with one agent. In a repository whose
+    /// latest tag is no version, it opens a mission named after its subject.
+    /// Any agent may type it, from another repository too: it gives it no other
+    /// right there. It is not a fix request, which sends the author of a finished
+    /// work back to it (`f` in the interface).
+    Fix {
+        /// The repository: its name in the configuration, or a path.
+        repo: String,
+        /// What is wrong, in words that are enough alone.
+        words: String,
+        /// The model of the agent that does it, when it starts one; chosen from the
+        /// words without it.
+        #[arg(long)]
+        model: Option<String>,
+        /// Its effort, the same way.
+        #[arg(long)]
+        effort: Option<String>,
+    },
     /// Say that a worker of a mission is done: its session ends and its own
     /// worktree goes, with the branch volee made for it. Only when everything
     /// it did is in the branch of the mission, it rests, it asks nothing and
@@ -379,7 +414,8 @@ enum SoundCommand {
 
 #[derive(Debug, Subcommand)]
 enum LaunchCommand {
-    /// One task in one repository, in a worktree of its own.
+    /// One task in one repository: the mission of that name, with one agent. With
+    /// `--mission`, one more agent and one more action in an open mission.
     Worker {
         /// A repository of the configuration, or a directory.
         repository: String,
@@ -387,13 +423,13 @@ enum LaunchCommand {
         name: String,
         /// What it is asked to do.
         task: String,
-        /// The mission it works for.
+        /// The open mission it works for.
         #[arg(long)]
         mission: Option<String>,
-        /// Claude Code's `--model`.
+        /// Claude Code's `--model`; chosen from the words of the task without it.
         #[arg(long)]
         model: Option<String>,
-        /// Claude Code's `--effort`.
+        /// Claude Code's `--effort`, the same way.
         #[arg(long)]
         effort: Option<String>,
     },
@@ -614,6 +650,21 @@ impl From<LinkRole> for volee_proto::roles::Role {
     }
 }
 
+/// Who does an action.
+#[derive(Debug, clap::Args)]
+pub(crate) struct Who {
+    /// The model that does it: an agent on another one is replaced by a new one,
+    /// as the model of a session never changes.
+    #[arg(long)]
+    model: Option<String>,
+    /// The effort, the same way.
+    #[arg(long)]
+    effort: Option<String>,
+    /// It cannot wait: a new agent does it beside the one at work.
+    #[arg(long)]
+    now: bool,
+}
+
 #[derive(Debug, Subcommand)]
 enum MissionCommand {
     /// List the open missions.
@@ -624,6 +675,64 @@ enum MissionCommand {
         /// Print JSON instead of a table.
         #[arg(long)]
         json: bool,
+    },
+    /// Show what a mission has to do: each action, who asked or proposed it, its
+    /// state and its result.
+    Show {
+        /// The mission's name.
+        mission: String,
+        /// Print the mission as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Ask for one more thing in a mission: an action. It starts when its agent
+    /// is free. Its coordinator, the lead above it or you.
+    Ask {
+        /// The mission's name.
+        mission: String,
+        /// What is wanted: its first line is the goal.
+        words: String,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Start an action that waits, asked or proposed. The release of a version
+    /// only starts so: the lead above the mission, or you.
+    Start {
+        /// The mission's name.
+        mission: String,
+        /// The number of the action.
+        action: u32,
+        /// Release a version whose tests are not known to pass.
+        #[arg(long)]
+        untested: bool,
+        #[command(flatten)]
+        who: Who,
+    },
+    /// Take an action that is not done out of the list. The release of a version
+    /// goes back to waiting, and the list opens again.
+    Drop {
+        /// The mission's name.
+        mission: String,
+        /// The number of the action.
+        action: u32,
+    },
+    /// Put an action that did not start before another, or last.
+    Move {
+        /// The mission's name.
+        mission: String,
+        /// The number of the action.
+        action: u32,
+        /// The number of the one it goes before; last without it.
+        #[arg(long, value_name = "ACTION")]
+        before: Option<u32>,
+    },
+    /// Change the number of the version a mission prepares, until its release.
+    /// The name and the branch of the mission stay.
+    Version {
+        /// The mission's name.
+        mission: String,
+        /// The number: `x.y.z`.
+        number: String,
     },
     /// Close a mission, as `space a c` does: refused while a worker of it is
     /// working or waits for you; its finished agents are stopped, a worker's
@@ -654,6 +763,10 @@ enum MissionCommand {
         /// when this applies; an agent really at work always blocks.
         #[arg(long)]
         frozen: bool,
+        /// Drop these actions, asked and not done: their numbers, with commas.
+        /// The refusal names them; one that is not named here still blocks.
+        #[arg(long, value_name = "NUMBERS", value_delimiter = ',')]
+        undone: Vec<u32>,
     },
 }
 
@@ -754,6 +867,62 @@ fn block_on(command: impl Future<Output = anyhow::Result<()>>) -> ExitCode {
     report(runtime.block_on(command))
 }
 
+/// `volee mission ...`.
+async fn mission(what: MissionCommand) -> anyhow::Result<()> {
+    match what {
+        MissionCommand::Ls { all, json } => cmd::mission::list(all, json).await,
+        MissionCommand::Show { mission, json } => cmd::work::show(mission, json).await,
+        MissionCommand::Ask {
+            mission,
+            words,
+            who,
+        } => {
+            let what = Change::Ask {
+                words,
+                model: who.model,
+                effort: who.effort,
+                now: who.now,
+            };
+            cmd::work::act(mission, what).await
+        }
+        MissionCommand::Start {
+            mission,
+            action: id,
+            untested,
+            who,
+        } => {
+            let what = Change::Start {
+                id,
+                untested,
+                model: who.model,
+                effort: who.effort,
+                now: who.now,
+            };
+            cmd::work::act(mission, what).await
+        }
+        MissionCommand::Drop { mission, action } => {
+            cmd::work::act(mission, Change::Drop { id: action }).await
+        }
+        MissionCommand::Move {
+            mission,
+            action: id,
+            before,
+        } => cmd::work::act(mission, Change::Move { id, before }).await,
+        MissionCommand::Version { mission, number } => {
+            cmd::work::act(mission, Change::Version { number }).await
+        }
+        MissionCommand::Close {
+            name,
+            summary,
+            dry_run,
+            json,
+            remove,
+            frozen,
+            undone,
+        } => cmd::mission::close(name, summary, dry_run, json, remove, frozen, undone).await,
+    }
+}
+
 fn async_main(command: Command) -> ExitCode {
     block_on(async {
         match command {
@@ -773,6 +942,17 @@ fn async_main(command: Command) -> ExitCode {
                 taken_by,
             } => cmd::lead_acts::release(worker, dry_run, taken_by).await,
             Command::Deliver => cmd::lead_acts::deliver().await,
+            Command::Fix {
+                repo,
+                words,
+                model,
+                effort,
+            } => cmd::work::fix(repo, words, model, effort).await,
+            Command::Done {
+                result,
+                next,
+                action,
+            } => cmd::work::done(result, next, action).await,
             Command::Answer {
                 agent,
                 question,
@@ -813,17 +993,7 @@ fn async_main(command: Command) -> ExitCode {
                     cmd::agent_hooks::remove(&hooks_options(args, false))
                 }
             },
-            Command::Mission(MissionCommand::Ls { all, json }) => {
-                cmd::mission::list(all, json).await
-            }
-            Command::Mission(MissionCommand::Close {
-                name,
-                summary,
-                dry_run,
-                json,
-                remove,
-                frozen,
-            }) => cmd::mission::close(name, summary, dry_run, json, remove, frozen).await,
+            Command::Mission(what) => mission(what).await,
             Command::Mcp { join, harness } => cmd::mcp::join(&join, &harness).await,
             Command::Completions { shell } => match completions(shell, &mut std::io::stdout()) {
                 // The reader stopped early (`| head`): nothing to report.

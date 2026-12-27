@@ -18,7 +18,7 @@ import shutil
 import time
 
 import journey as J
-from common import claude_line, listed, session_id, state, unfold
+from common import claude_line, listed, say_done, session_id, state, unfold
 
 
 def rows(ui):
@@ -74,7 +74,7 @@ def end(j, ui, name):
 
 def remove(j, ui, name, tree):
     """`c` then `y` on the row of `name`, and what follows."""
-    branch = "worktree-" + name
+    branch = "mission/" + name
     j.require("the cursor goes to the row of " + name, select(ui, branch))
     ui.keys("c")
     j.check("c asks before it removes " + name, ui.sees("remove", timeout=5), ui.screen()[-600:])
@@ -119,7 +119,7 @@ def run(j):
     j.require("volee lists both as workers",
               j.wait(lambda: all(listed(j).get(n, {}).get("place") == "worker" for n in names), 90))
     j.require("the second worker committed its file",
-              j.wait(lambda: j.sandbox.git("rev-list", "--count", "main..worktree-" + commits)
+              j.wait(lambda: j.sandbox.git("rev-list", "--count", "main..mission/" + commits)
                      .stdout.strip() == "1", 120, 2))
     j.require("and both agents rest", j.wait(
         lambda: all(state(listed(j).get(n)) == "idle" for n in names), 120, 2))
@@ -127,11 +127,11 @@ def run(j):
     # ---- the screen -------------------------------------------------------------
     ui.keys("5")
     j.require("the Worktrees screen lists both branches",
-              ui.sees("WORKTREES", "worktree-" + empty, "worktree-" + commits, timeout=30))
+              ui.sees("WORKTREES", "mission/" + empty, "mission/" + commits, timeout=30))
     ui.show("worktrees")
     screen = ui.screen()
     j.check("it names the repository and its main checkout",
-            "beta" in screen and "the main checkout" in screen)
+            j.sandbox.name in screen and "the main checkout" in screen)
     j.check("each worktree says why it stays: its agent is in it",
             all(n + " is in it" in screen for n in names))
     base = {n: (listed(j)[n].get("base"), listed(j)[n].get("base_source")) for n in names}
@@ -143,19 +143,20 @@ def run(j):
 
     # ---- c on a worktree in use is refused ----------------------------------------
     for name in names:
-        j.require("the cursor goes to the row of " + name, select(ui, "worktree-" + name))
+        j.require("the cursor goes to the row of " + name, select(ui, "mission/" + name))
         ui.keys("c")
         j.check("c is refused, with the reason: " + name,
                 ui.sees("Not removed: " + name + " is in it"))
     j.check("nothing was removed", all(os.path.isdir(t) for t in trees.values())
-            and all("worktree-" + n in j.sandbox.read_branches() for n in names))
+            and all("mission/" + n in j.sandbox.read_branches() for n in names))
 
     # ---- the agents end -------------------------------------------------------------
+    say_done(j, commits)
     for name in names:
         end(j, ui, name)
     ui.keys("5")
     j.check("the worker's commit is not delivered: its worktree stays, and says why",
-            ui.sees("worktree-" + commits, "no proof that its work landed", timeout=30))
+            ui.sees("mission/" + commits, "no proof that its work landed", timeout=30))
     ui.show("after Space a k")
     # Its agent ended, its commit did not land: the work is still to read, and the
     # worker is still in the rail (on its own, nobody is above it).
@@ -163,7 +164,7 @@ def run(j):
     j.check("the ended worker's unmerged work is still to read, and listed",
             ui.sees("TO READ", commits, timeout=20), ui.screen()[:1500])
     ui.keys("5")
-    j.require("the cursor goes to the row", select(ui, "worktree-" + commits))
+    j.require("the cursor goes to the row", select(ui, "mission/" + commits))
     ui.keys("c")
     j.check("c on it is refused: the work did not land",
             ui.sees("Not removed: no proof that its work landed"))
@@ -173,10 +174,10 @@ def run(j):
               ui.lacks(empty + " is in it", timeout=20))
     # Nobody is in it any more: it went into the group of the old ones, folded.
     unfold(ui)
-    gone = ui.sees("worktree-" + empty + "  ", "can go", timeout=10)
+    gone = ui.sees("mission/" + empty + "  ", "can go", timeout=10)
     j.check("a worktree whose branch holds nothing the base lacks can go",
-            gone and "no proof" not in selected_row(ui, "worktree-" + empty),
-            selected_row(ui, "worktree-" + empty))
+            gone and "no proof" not in selected_row(ui, "mission/" + empty),
+            selected_row(ui, "mission/" + empty))
     if gone:
         # Files git ignores make no difference to git: c must say them, and keep them.
         exclude = os.path.join(sandbox, ".git", "info", "exclude")
@@ -189,8 +190,8 @@ def run(j):
             ui.keys("4", "5")
             j.check("its row now says which ignored files it holds",
                     ui.sees("it holds files git ignores", timeout=30),
-                    selected_row(ui, "worktree-" + empty))
-            j.require("the cursor goes to the row", select(ui, "worktree-" + empty))
+                    selected_row(ui, "mission/" + empty))
+            j.require("the cursor goes to the row", select(ui, "mission/" + empty))
             ui.keys("c")
             j.check("c is refused and says what, how many and what to do",
                     ui.sees("vj-lab/ (1 file, 5 B)", "Move or delete them"), ui.screen()[-900:])
@@ -205,17 +206,17 @@ def run(j):
             else:
                 J.write_text(exclude, before)
         ui.keys("4", "5")
-        j.require("without them it can go again", ui.sees("worktree-" + empty + "  ", "can go", timeout=30))
+        j.require("without them it can go again", ui.sees("mission/" + empty + "  ", "can go", timeout=30))
         remove(j, ui, empty, trees[empty])
 
     # ---- the work lands, as a person does it: then c removes the worktree -------------
     done = j.sandbox.git("-c", "user.name=journey", "-c", "user.email=journey@example.invalid",
-                         "merge", "--no-ff", "-m", "merge " + commits, "worktree-" + commits)
+                         "merge", "--no-ff", "-m", "merge " + commits, "mission/" + commits)
     j.require("the person merges the branch into main", done.returncode == 0,
               done.stdout + done.stderr)
     ui.keys("4", "5")
     j.check("its row now says it can go, with the proof",
-            ui.sees("can go: merged into main", timeout=30), selected_row(ui, "worktree-" + commits))
+            ui.sees("can go: merged into main", timeout=30), selected_row(ui, "mission/" + commits))
     ui.show("after the merge")
     remove(j, ui, commits, trees[commits])
     ui.show("after c")

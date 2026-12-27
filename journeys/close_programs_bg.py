@@ -17,6 +17,7 @@ import signal
 import subprocess
 
 import journey as J
+import ours
 from close_programs import NAME, SOURCE, row
 from common import rest_for_good
 
@@ -40,8 +41,9 @@ def run(j):
     finally:
         for file in pids.values():
             pid = J.read_text(file)
-            if pid and program in row(pid):
-                os.kill(int(pid), signal.SIGTERM)
+            left = pid and ours.known(pid, program)
+            if left:
+                ours.send(left, signal.SIGTERM)
 
 
 def _run(j, program, pids):

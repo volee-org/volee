@@ -13,9 +13,11 @@ Proved by the messages the daemon kept and who it says wrote them, never by what
 """
 import os
 import shutil
+import signal
 import sys
 
 import journey as J
+import ours
 import muxkit
 import nomux as N
 from common import listed
@@ -159,7 +161,7 @@ def run(j):
         j.require("the lead rests", j.wait(lead.resting, 90, 1))
         for row in j.claude_sessions():
             if row.get("sessionId") == lead.session_id and row.get("pid"):
-                os.kill(row["pid"], 15)
+                ours.send(ours.known(row["pid"], j.workdir), signal.SIGTERM)
         j.require("its process ended", j.wait(lambda: not lead.listed(), 30, 1))
 
     allowed = ["--model", j.model, "--name", lead.name, "--setting-sources", "project,local",

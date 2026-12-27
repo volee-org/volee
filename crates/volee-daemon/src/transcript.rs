@@ -98,9 +98,21 @@ pub(crate) enum Outcome {
 /// A shell command the agent ran.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Command {
-    /// Whether it looks like a test run.
+    /// Whether it ran tests: [`Self::outcome`] is theirs then, and `Unknown`
+    /// when the exit code of the command does not tell it.
     pub(crate) is_test: bool,
     pub(crate) outcome: Outcome,
+    /// Whether they were all the tests there: a part that passes says nothing of
+    /// the others.
+    pub(crate) whole: bool,
+    /// [`crate::test_run::TestRun::one_package`].
+    pub(crate) one_package: bool,
+    /// The command that runs them all.
+    pub(crate) all: Option<String>,
+    /// When it was started, in milliseconds since the Unix epoch.
+    pub(crate) started_at: Option<i64>,
+    /// The folder its tests ran in, when that is known.
+    pub(crate) folder: Option<PathBuf>,
 }
 
 /// What the transcript says of the work.
@@ -481,6 +493,11 @@ enum Event {
         id: String,
         name: String,
         command: Option<String>,
+        /// When, and in which folder.
+        at: Option<i64>,
+        cwd: Option<PathBuf>,
+        /// Its result does not say how it ended.
+        in_background: bool,
         /// Kept only for the tools that carry the plan.
         input: Option<Value>,
     },
@@ -488,6 +505,9 @@ enum Event {
         id: String,
         is_error: bool,
         text: String,
+        at: Option<i64>,
+        /// Whether the command still ran when this came; `None` when it is not said.
+        went_on: Option<bool>,
     },
 }
 
@@ -542,7 +562,8 @@ fn collect(value: &Value, events: &mut Vec<Event>) -> bool {
     if kind == "user" {
         collect_user(value, content, at, events)
     } else {
-        collect_assistant(content, events)
+        let cwd = value.get("cwd").and_then(Value::as_str).map(Path::new);
+        collect_assistant(content, at, cwd, events)
     }
 }
 
@@ -572,6 +593,8 @@ fn collect_user(
                             id,
                             is_error: block.get("is_error").and_then(Value::as_bool) == Some(true),
                             text: result_text(block.get("content")),
+                            at,
+                            went_on: went_on(line.get("toolUseResult")),
                         });
                     }
                     Some("text") => {
@@ -594,7 +617,12 @@ fn collect_user(
     }
 }
 
-fn collect_assistant(content: Option<&Value>, events: &mut Vec<Event>) -> bool {
+fn collect_assistant(
+    content: Option<&Value>,
+    at: Option<i64>,
+    cwd: Option<&Path>,
+    events: &mut Vec<Event>,
+) -> bool {
     let Some(Value::Array(blocks)) = content else {
         // A bare string is an assistant line too.
         if let Some(Value::String(text)) = content {
@@ -624,6 +652,12 @@ fn collect_assistant(content: Option<&Value>, events: &mut Vec<Event>) -> bool {
                 events.push(Event::ToolUse {
                     id: str_of(block, "id").unwrap_or_default(),
                     command: input.and_then(|i| str_of(i, "command")),
+                    at,
+                    cwd: cwd.map(Path::to_owned),
+                    in_background: input
+                        .and_then(|i| i.get("run_in_background"))
+                        .and_then(Value::as_bool)
+                        == Some(true),
                     input: input.filter(|_| carries_plan).cloned(),
                     name,
                 });
@@ -708,10 +742,17 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
     let window = &events[start..];
 
     let mut transcript = Transcript::default();
-    let mut results: HashMap<&str, (bool, &str)> = HashMap::new();
+    let mut results: HashMap<&str, Answered<'_>> = HashMap::new();
     for event in window {
-        if let Event::ToolResult { id, is_error, text } = event {
-            results.insert(id, (*is_error, text));
+        if let Event::ToolResult {
+            id,
+            is_error,
+            text,
+            at,
+            went_on,
+        } = event
+        {
+            results.insert(id, (*is_error, text, *at, *went_on));
         }
     }
 
@@ -729,12 +770,17 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                 name,
                 command,
                 input,
+                at,
+                cwd,
+                in_background,
             } => match name.as_str() {
                 "Bash" => {
                     if let Some(command) = command {
+                        let result = results.get(id.as_str()).copied();
+                        let result = result.filter(|_| !in_background);
                         transcript
                             .commands
-                            .push(command_of(command, results.get(id.as_str()).copied()));
+                            .push(command_of(command, *at, cwd.as_deref(), result));
                     }
                 }
                 "TodoWrite" => {
@@ -748,7 +794,7 @@ fn reduce(events: &[Event], since: Option<i64>) -> Transcript {
                             .or_else(|| str_of(input, "content"))
                             .or_else(|| str_of(input, "description"));
                         if let Some(text) = subject {
-                            let made = results.get(id.as_str()).map(|(_, t)| *t);
+                            let made = results.get(id.as_str()).map(|(_, t, ..)| *t);
                             let task_id = made
                                 .and_then(task_number)
                                 .unwrap_or_else(|| (tasks.len() + 1).to_string());
@@ -858,20 +904,69 @@ fn final_text(window: &[Event]) -> Option<String> {
     Some(parts.join("\n\n").trim().to_owned()).filter(|text| !text.is_empty())
 }
 
-fn command_of(command: &str, result: Option<(bool, &str)>) -> Command {
+/// The result of a tool: whether it is an error, its text, when it came, and
+/// whether the command still ran then.
+type Answered<'a> = (bool, &'a str, Option<i64>, Option<bool>);
+
+/// Whether a command was cut, or sent to the background while it ran, as Claude
+/// Code notes it next to its result.
+fn went_on(noted: Option<&Value>) -> Option<bool> {
+    let noted = noted?.as_object()?;
+    let has = |key: &str| noted.get(key).is_some_and(|value| !value.is_null());
+    let cut = noted.get("interrupted").and_then(Value::as_bool) == Some(true);
+    Some(cut || has("backgroundTaskId") || has("timedOutAfterMs"))
+}
+
+/// What a launcher says first when it has no such command: no test ran.
+const NOT_THERE: &[&str] = &[
+    "no such command",
+    "Missing script",
+    "does not contain recipe",
+];
+
+fn command_of(
+    command: &str,
+    started_at: Option<i64>,
+    cwd: Option<&Path>,
+    result: Option<Answered<'_>>,
+) -> Command {
+    let tests = crate::test_run::of(command);
+    let told = |passed: bool| match &tests {
+        Some(tests) if passed => tests.tells_pass,
+        Some(tests) => tests.tells_failure,
+        None => true,
+    };
     let outcome = match result {
-        None => Outcome::Unknown,
-        Some((is_error, text)) => {
-            if is_error || exit_code(text).is_some_and(|code| code != 0) {
-                Outcome::Failed
-            } else {
-                Outcome::Ok
+        Some((is_error, text, _, went_on)) => {
+            let code = exit_code(text).filter(|code| *code != 0);
+            // One that gave its exit code ended.
+            let went_on = code.is_none()
+                && went_on.unwrap_or_else(|| text.to_lowercase().contains("background"));
+            let first = text.lines().nth(1).unwrap_or_default();
+            let there = !NOT_THERE.iter().any(|said| first.contains(said));
+            match is_error || code.is_some() {
+                // Tests that were refused, or cut, did not fail.
+                true if tests.is_none()
+                    || told(false) && there && code.is_some_and(|c| c < 126) =>
+                {
+                    Outcome::Failed
+                }
+                false if told(true) && !went_on => Outcome::Ok,
+                _ => Outcome::Unknown,
             }
         }
+        None => Outcome::Unknown,
     };
+    let folder = tests.as_ref().and_then(|tests| tests.folder.as_ref());
+    let folder = folder.and_then(|to| Some(cwd?.join(to)));
     Command {
-        is_test: looks_like_test(command),
+        is_test: tests.is_some(),
         outcome,
+        whole: tests.as_ref().is_some_and(|tests| tests.whole),
+        one_package: tests.as_ref().is_some_and(|tests| tests.one_package),
+        all: tests.and_then(|tests| tests.all),
+        started_at,
+        folder,
     }
 }
 
@@ -880,16 +975,6 @@ fn exit_code(text: &str) -> Option<i32> {
     let rest = text.trim_start().strip_prefix("Exit code ")?;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     digits.parse().ok()
-}
-
-/// Whether a shell command looks like a test run.
-fn looks_like_test(command: &str) -> bool {
-    let lower = command.to_ascii_lowercase();
-    const WORDS: [&str; 12] = [
-        "test", "pytest", "nextest", "vitest", "jest", "mocha", "rspec", "phpunit", "go vet",
-        "tsc", "clippy", "eslint",
-    ];
-    WORDS.iter().any(|word| lower.contains(word))
 }
 
 fn todo_steps(input: &Value) -> Option<Vec<Step>> {
@@ -1097,7 +1182,10 @@ mod tests {
         let t = read_str(REAL, Some(0));
         let tests: Vec<&Command> = t.commands.iter().filter(|c| c.is_test).collect();
         assert!(!tests.is_empty(), "a bun test run is a test");
-        assert!(t.commands.iter().all(|c| c.outcome != Outcome::Unknown));
+        // `bun ...; echo "exit=$?"`: the line ends well whatever they did.
+        assert!(tests.iter().all(|c| c.outcome == Outcome::Unknown));
+        let mut others = t.commands.iter().filter(|c| !c.is_test);
+        assert!(others.all(|c| c.outcome != Outcome::Unknown));
         let summary = t.summary.expect("a final summary");
         assert!(summary.len() > 20);
     }

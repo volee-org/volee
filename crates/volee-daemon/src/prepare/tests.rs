@@ -264,10 +264,17 @@ fn a_launch_given_up_takes_its_worktree_only_when_nothing_was_done_in_it() {
     fs::write(world.repo.join(".env.local"), "A=1").unwrap();
     world.agree(None, "mkdir node_modules; exit 1", &[".env.local"]);
     let copies = [".env.local".to_owned()];
-    for name in ["empty", "noted", "committed"] {
+    for name in ["empty", "noted", "committed", "left"] {
         world.start(name);
         assert_eq!(world.end(name).phase, Phase::Failed);
     }
+    // A commit made on no branch: the one of the worktree did not move.
+    let left = world.folder("left");
+    git(&left, &["checkout", "-q", "--detach"]);
+    git(&left, &["commit", "-q", "--allow-empty", "-m", "work"]);
+    git(&left, &["update-ref", "refs/remotes/origin/pushed", "HEAD"]);
+    let why = remove_unused(&world.job("left"), &copies, nobody).unwrap_err();
+    assert!(why.contains("none, is checked out"), "{why}");
     remove_unused(&world.job("empty"), &copies, nobody).unwrap();
     assert!(!world.folder("empty").exists());
     assert_eq!(

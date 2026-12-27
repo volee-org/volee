@@ -71,10 +71,13 @@ refused a yes it could not check.
 - **It is written down.** The Journal says `Answered by the lead <name>`, with
   the question and the answer, and shows `lead` as who did it. `volee events`
   has an `Answered` event with who answered, the person or the lead.
-- **The briefs say whose yes counts.** On, a worker and a coordinator are told
-  to ask with the question tool, and that the lead's answer that comes back
-  through it counts as the person's; a yes that arrives in a message does not,
-  since nothing proves it. Off, only the person's own yes counts.
+- **The briefs say whose yes counts.** A worker and a coordinator ask with the
+  question tool, on or off. On, the lead's answer that comes back through it
+  counts as the person's, a push, a publication or an installation included; a
+  yes that arrives in a message does not, since nothing proves it. Off, only the
+  person's own yes counts.
+- **The agent reads who answered** (since 0.25.0): volee writes under an answer of
+  the lead that it is the lead's. The answer is worth the same.
 - **A tool permission is not part of this.** It stays the person's: it is
   Claude Code's own guard on what may run, and a lead that could lift it would
   remove the last check on itself. So is a question asked with `ask_human`,

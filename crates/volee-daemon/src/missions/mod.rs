@@ -1,0 +1,239 @@
+//! What a mission has to do (ADR 0061): its list of actions, kept on its launch
+//! record. Pure: who may change it is in [`rights`], and what reads and writes
+//! the records is in [`launched`].
+
+mod acts;
+mod alive;
+mod closes;
+mod facts;
+mod keep;
+mod launched;
+mod next;
+mod rights;
+mod under_way;
+mod version;
+
+use std::path::Path;
+
+use volee_proto::records::{LaunchRecord, MissionTree};
+use volee_proto::ui::Place;
+use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
+
+use crate::ui::LaunchStore;
+
+pub(crate) use acts::{act, done};
+pub(crate) use alive::{Alive, another_lives, harness, lives_in};
+pub(crate) use closes::may_close;
+pub(crate) use facts::{Looker, look};
+pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
+pub(crate) use launched::{
+    Halves, asked_again, given_up, joined, linked, not_started, opened, started, told,
+};
+pub(crate) use next::effort_of;
+pub(crate) use next::{cited, inline, whose};
+pub(crate) use rights::{asker, may_lead};
+pub(crate) use under_way::{Launches, preparations, starts};
+pub(crate) use version::fix;
+
+/// The open launch that makes `mission`, whether an agent coordinates it or
+/// not.
+pub(crate) fn record_of<'a>(
+    launches: &'a [LaunchRecord],
+    mission: &str,
+) -> Option<&'a LaunchRecord> {
+    launches
+        .iter()
+        .rev()
+        .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
+}
+
+/// Whether an open mission is called `name`: launched, or made by links alone.
+pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str) -> bool {
+    record_of(launches, name).is_some() || store.is_linked(name)
+}
+
+/// Whether the name `mission` is somebody's: an open mission has it, or an open
+/// launch does, which was started for a mission that is no more. A new one would
+/// take them in.
+pub(crate) fn is_taken(store: &LaunchStore, launches: &[LaunchRecord], mission: &str) -> bool {
+    let of = |record: &LaunchRecord| record.mission.as_deref() == Some(mission);
+    launches.iter().any(of) || store.is_linked(mission)
+}
+
+/// Why nothing more goes in the version `mission` prepares.
+pub(crate) fn closed_list(mission: &LaunchRecord) -> Option<&'static str> {
+    if frozen(&mission.actions) {
+        return Some(
+            "the release of this version started: its list is closed. Drop the release to open \
+             it again",
+        );
+    }
+    let out = mission.version.as_ref()?.tagged_at.is_some();
+    out.then_some("this version is released: `volee fix` puts what comes next in the next one")
+}
+
+/// Why nobody merges the branch of `mission` now.
+pub(crate) fn not_merged(mission: &LaunchRecord) -> Option<String> {
+    let name = mission.mission.as_deref().unwrap_or_default();
+    if let Some(action) = waiting(&mission.actions).first() {
+        return Some(format!(
+            "{} of the mission {name} did not start. Once it is done: volee done \"<what came of it>\" \
+             --action {name}/{}, or drop it",
+            cited(action),
+            action.id
+        ));
+    }
+    let version = mission.version.as_ref()?;
+    let release = mission.actions.iter().find(|a| a.release)?;
+    Some(format!(
+        "this is the version {}, which only its release merges: volee mission start {name} {}",
+        version.number, release.id
+    ))
+}
+
+/// Nothing new goes in a mission while it is being closed.
+pub(crate) fn not_closing(store: &LaunchStore, mission: &str) -> Result<(), String> {
+    if store.is_closing(mission) {
+        return Err(format!(
+            "the mission {mission} is being closed: ask again once that is over. `volee mission \
+             close {mission}` takes up a close that stopped halfway"
+        ));
+    }
+    Ok(())
+}
+
+/// A mission nobody coordinates in a session of its own: whoever asked for it
+/// does. Its session is its own id, so that a volee that does not know
+/// `no_session` takes no agent of the same name for its coordinator.
+pub(crate) fn new(
+    id: String,
+    name: &str,
+    objective: &str,
+    cwd: &Path,
+    parent: Option<String>,
+) -> LaunchRecord {
+    LaunchRecord {
+        session_id: Some(id.clone()),
+        id,
+        kind: Place::Mission,
+        name: name.to_owned(),
+        mission: Some(name.to_owned()),
+        objective: Some(one_line(objective)),
+        parent,
+        task: Some(objective.trim().to_owned()),
+        cwd: cwd.to_owned(),
+        trees: Some(Vec::new()),
+        no_session: true,
+        ..LaunchRecord::default()
+    }
+}
+
+/// The next number.
+fn number(actions: &[Action]) -> u32 {
+    actions.iter().map(|a| a.id).max().unwrap_or(0) + 1
+}
+
+/// Adds an action that waits, before the release if there is one, and returns
+/// its number.
+pub(crate) fn add(
+    record: &mut LaunchRecord,
+    words: &str,
+    origin: Origin,
+    by: Asker,
+    at: i64,
+) -> u32 {
+    let goal = one_line(words);
+    let id = number(&record.actions);
+    let action = Action {
+        id,
+        words: (words.trim() != goal).then(|| words.trim().to_owned()),
+        goal,
+        origin,
+        by,
+        at,
+        ..Action::default()
+    };
+    let last = record.actions.iter().position(|a| a.release);
+    let place = last.unwrap_or(record.actions.len());
+    record.actions.insert(place, action);
+    id
+}
+
+/// Notes that the action `id` goes to the agent of `launch`, which does not have
+/// it yet: it is in progress once that agent got it ([`received`]).
+pub(crate) fn begin(record: &mut LaunchRecord, id: u32, launch: &str, by: Asker, at: i64) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.state = Step::Next;
+        action.agent = Some(launch.to_owned());
+        (action.started_by, action.started_at) = (Some(by), Some(at));
+        (action.reminded_at, action.silent_at, action.missed) = (None, None, None);
+    }
+}
+
+/// Notes that its agent has the action since `at`.
+pub(crate) fn received(action: &mut Action, at: i64) {
+    (action.state, action.missed) = (Step::Doing, None);
+    action.started_at = Some(at);
+}
+
+/// The key of the letter that takes `action` to its agent: another one each time
+/// it is handed over.
+pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
+    let at = action.started_at.unwrap_or(action.at);
+    format!("action:{mission}:{}:{at}", action.id)
+}
+
+/// Puts back what the agent of `launch` was started for: it never came.
+pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str) {
+    let its = |a: &&mut Action| a.agent.as_deref() == Some(launch) && a.state != Step::Done;
+    for action in record.actions.iter_mut().filter(its) {
+        action.state = Step::Next;
+        (action.agent, action.started_by, action.started_at) = (None, None, None);
+        action.missed = None;
+    }
+}
+
+/// The id of the mission the launch of a worker opens.
+pub(crate) fn opened_by(launch: &str) -> String {
+    format!("mission-{launch}")
+}
+
+/// Whether a mission is only the start of the agent of `launch`, which never
+/// came: nothing else was asked of it and no other agent is, or was, in it. Not
+/// one `volee fix` opened: what somebody asked there is not lost.
+pub(crate) fn is_only(record: &LaunchRecord, launch: &str, launches: &[LaunchRecord]) -> bool {
+    let others = launches
+        .iter()
+        .any(|l| l.id != record.id && l.id != launch && l.mission == record.mission);
+    let asked = record.actions.iter().filter(|a| !a.release).count();
+    record.id == opened_by(launch) && !others && asked <= 1
+}
+
+/// The branch and the worktree made with the mission that the launch of `worker`
+/// opened, while that launch is all there is in it.
+pub(crate) fn made_with<'a>(
+    worker: &LaunchRecord,
+    launches: &'a [LaunchRecord],
+) -> Option<&'a MissionTree> {
+    let mission = record_of(launches, worker.mission.as_deref()?)?;
+    let folder = &worker.seat.as_ref()?.folder;
+    let mut trees = mission.trees.iter().flatten();
+    trees
+        .find(|tree| tree.folder == *folder)
+        .filter(|_| is_only(mission, &worker.id, launches))
+}
+
+/// Whether the work in `folder` is all there is of the mission of `record`:
+/// nobody coordinates it, it has this one worktree, no other agent is in it and
+/// nothing asked, or chosen, waits. Setting that work aside is setting the mission aside.
+pub(crate) fn is_all_of(record: &LaunchRecord, launches: &[LaunchRecord], folder: &Path) -> bool {
+    let trees = record.trees.as_deref().unwrap_or_default();
+    let mut crew = next::crew(record, launches).into_iter();
+    record.no_session
+        && matches!(trees, [tree] if tree.folder == folder)
+        && crew.all(|l| l.seat.as_ref().is_some_and(|seat| seat.folder == folder))
+        && !record.actions.iter().any(next::is_wanted)
+}
+
+#[cfg(test)]
+mod tests;

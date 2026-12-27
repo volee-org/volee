@@ -59,7 +59,7 @@ const UNDER_WAY: [(&str, &str); 7] = [
 ];
 
 /// The names of a list separated by NUL.
-fn names(stdout: &[u8]) -> Vec<String> {
+pub(crate) fn names(stdout: &[u8]) -> Vec<String> {
     String::from_utf8_lossy(stdout)
         .split('\0')
         .filter(|name| !name.is_empty())
@@ -282,7 +282,11 @@ impl GitCli {
 
     /// The files that differ from the commit `from` in `worktree`: committed
     /// since, not committed, or untracked and not ignored.
-    fn changed_since(&self, worktree: &Path, from: &str) -> Result<BTreeSet<String>, GitError> {
+    ///
+    /// # Errors
+    ///
+    /// When git does not answer.
+    pub fn changed_since(&self, worktree: &Path, from: &str) -> Result<BTreeSet<String>, GitError> {
         let changed = self
             .git(worktree)
             .args([

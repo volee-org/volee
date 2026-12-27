@@ -150,7 +150,9 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
 }
 
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
-    let panel_height = panel_height(body.height);
+    // What came of an action takes the place of the panel on a small screen.
+    let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
+    let panel_height = if reads { 0 } else { panel_height(body.height) };
     let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
     let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
     let mut view = upper;
@@ -178,9 +180,16 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
         cards::tree(app, buffer, view);
     }
     // The whole request is in the panel: the keys may decide from here.
+    if reads {
+        return;
+    }
     if let Some(id) = panel::action(app, buffer, lower) {
         app.act.whole = Some(id);
     }
+}
+
+fn size(columns: usize) -> u16 {
+    u16::try_from(columns).unwrap_or(u16::MAX)
 }
 
 fn panel_height(body: u16) -> u16 {
@@ -442,6 +451,9 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
             &format!("✓ {to_read} to read"),
             bold(theme::GREEN),
         )
+    } else if waiting == 0 && app.to_start() > 0 {
+        let words = format!("○ {} next", app.to_start());
+        put(buffer, x, area.y, area.width, &words, bold(theme::TEXT))
     } else if waiting == 0 {
         put(
             buffer,
@@ -510,7 +522,13 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         }
         x = put(buffer, x + 3, area.y, area.width, &band, fg(theme::MAUVE));
     }
-    let place = |place: Place| agents.iter().filter(|a| a.place == place).count();
+    let leads = agents.iter().filter(|a| a.place == Place::Lead).count();
+    // Those the rail lists, whether their agents still run or not.
+    let missions = app.snapshot.agents.iter().filter(|a| app.listed(a));
+    let missions = missions.filter(|a| app.section_of(a) == Some(Section::Missions));
+    let missions = missions.count();
+    let worker = |a: &&&UiAgent| a.place == Place::Worker && app.mission_shown(a).is_none();
+    let workers = agents.iter().filter(worker).count();
     let subagents = agents
         .iter()
         .flat_map(|a| &a.drones)
@@ -525,9 +543,9 @@ fn counts(app: &App, buffer: &mut Buffer, area: Rect) {
         .filter(|a| a.changes.is_some_and(|c| c.pull_request.is_some()))
         .count();
     let parts: Vec<String> = [
-        ("leads", place(Place::Lead)),
-        ("missions", place(Place::Mission)),
-        ("workers", place(Place::Worker)),
+        ("leads", leads),
+        ("missions", missions),
+        ("workers", workers),
         ("launched", subagents),
         ("on their own", own),
         ("PR", pull_requests),
@@ -601,7 +619,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::Waiting
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
-        Status::Finished => theme::GREEN.into(),
+        Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
     }
@@ -727,7 +745,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
             }
             Line::Head(section, folded, count) => {
                 let mark = if *folded { "▸" } else { "▾" };
-                let mut text = format!("{mark} {}", section.title());
+                let room = usize::from(inside.width.saturating_sub(4));
+                let mut text = format!("{mark} {}", section.title_in(room));
                 if *folded && *count > 0 {
                     text = format!("{text} {count}");
                 }
@@ -753,7 +772,7 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 };
                 let selected = Some(id) == app.selected.as_ref();
                 let status = app.status(agent);
-                let lead = matches!(agent.place, Place::Lead | Place::Mission);
+                let lead = app.leads(agent);
                 let mark = if lead { "◆" } else { glyph(app, status) };
                 if selected {
                     put(buffer, inside.x, y, 1, "▸", bold(theme::LAVENDER));
@@ -775,14 +794,21 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                         color(status)
                     }),
                 );
-                put(
+                let end = put(
                     buffer,
                     inside.x + 5 + indent,
                     y,
                     inside.width.saturating_sub(8 + indent),
-                    &App::name(agent),
+                    &app.title(agent),
                     name_style,
                 );
+                // Whole after the name, or not at all.
+                if let Some(next) = app.next_of(agent)
+                    && end + 1 + size(next.width()) < inside.right() - 2
+                {
+                    let x = inside.right() - 3 - size(next.width());
+                    put(buffer, x, y, size(next.width()), &next, fg(theme::DIM));
+                }
                 let (badge, badge_color) = if app.calls(agent) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
                 } else if status == Status::Working {
@@ -867,7 +893,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::TEXT)
             };
             let status = app.status(agent);
-            put(buffer, inside.x + 1, y, 13, &App::name(agent), style);
+            put(buffer, inside.x + 1, y, 13, &app.title(agent), style);
             put(
                 buffer,
                 inside.x + 15,
@@ -889,7 +915,7 @@ fn columns(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     .or_else(|| agent.waiting_for.clone())
                     .unwrap_or_default()
             } else {
-                changes(agent)
+                app.left_to_read(agent)
             };
             put(
                 buffer,
@@ -1002,10 +1028,24 @@ pub(crate) fn place_of(agent: &UiAgent) -> String {
     })
 }
 
+/// The same, saying which of the two it is, for a line of several names.
+pub(crate) fn place_named(agent: &UiAgent) -> String {
+    let word = if agent.repo.is_some() {
+        "repo"
+    } else {
+        "folder"
+    };
+    format!("{word} {}", place_of(agent))
+}
+
 pub(crate) fn role(agent: &UiAgent) -> &'static str {
     match agent.place {
         Place::Lead => "lead",
         Place::Mission => "mission",
+        // Launched by volee and nothing written yet (ADR 0061).
+        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.before_missions => {
+            "agent"
+        }
         Place::Worker => "worker",
         Place::Own => "on its own",
     }
@@ -1015,6 +1055,9 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
 /// mission has no record any more, and was still its coordinator.
 pub(crate) fn role_in(app: &App, agent: &UiAgent) -> &'static str {
     if agent.place == Place::Own && app.left_by(agent).is_some() {
+        return "mission";
+    }
+    if app.is_mission(agent) {
         return "mission";
     }
     role(agent)
@@ -1067,6 +1110,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::Told(_))) => ("SEE".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
+        (_, Some(crate::app::Overlay::Wait(_))) => ("BIRDS".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Leader(_))) => ("MENU".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Link(_))) => ("LINK".to_owned(), theme::YELLOW.into()),
@@ -1106,7 +1150,9 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {
-        app.selected_agent().map(App::name).unwrap_or_default()
+        app.selected_agent()
+            .map(|agent| app.title(agent))
+            .unwrap_or_default()
     };
     x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
     let mut keys: Vec<String> = Vec::new();
@@ -1116,7 +1162,11 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("esc close   ⌫ back".to_owned());
     } else if matches!(
         app.overlay,
-        Some(crate::app::Overlay::Themes(_) | crate::app::Overlay::Sound(_))
+        Some(
+            crate::app::Overlay::Themes(_)
+                | crate::app::Overlay::Sound(_)
+                | crate::app::Overlay::Wait(_)
+        )
     ) {
         keys.push("↵ keep   esc back".to_owned());
     } else if app.overlay.is_some() {

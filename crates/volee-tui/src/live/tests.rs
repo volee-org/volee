@@ -437,3 +437,39 @@ fn a_program_that_ended_in_volee_s_own_terminal_says_so() {
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(app.live.is_none());
 }
+
+/// The top line of the view of `name`, at three widths.
+fn top_lines(name: &str, multiplexer: Option<&'static str>) -> String {
+    let mut app = App::new("volee-dev");
+    app.now = NOW;
+    app.take(crate::fixture::missions());
+    app.live = Some(super::LiveView::own(name, name));
+    app.live_said(multiplexer.map_or(Said::Own, Said::Found));
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 22)))));
+    if let (Some(name), Some(view)) = (multiplexer, app.live.as_mut()) {
+        view.own = false;
+        view.multiplexer = name;
+    }
+    [80, 100, 190]
+        .map(|width| {
+            screen(&mut app, width, 24)
+                .lines()
+                .next()
+                .unwrap()
+                .to_owned()
+        })
+        .join("\n")
+}
+
+#[test]
+fn the_top_line_says_what_each_of_its_names_is() {
+    let all = [
+        ("a lead", top_lines("lead", None)),
+        ("one of several", top_lines("index", None)),
+        ("alone in its mission", top_lines("checkout-slow", None)),
+        ("that wrote nothing", top_lines("login-times", None)),
+        ("in tmux", top_lines("jumps", Some("tmux"))),
+    ]
+    .map(|(what, lines)| format!("{what}\n{lines}"));
+    insta::assert_snapshot!("top_lines", all.join("\n"));
+}

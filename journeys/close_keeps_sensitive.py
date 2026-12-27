@@ -24,6 +24,7 @@ import subprocess
 import time
 
 import journey as J
+import ours
 from common import launch, listed, new_lead, rest_for_good
 from worktrees import row_of, select, unfold
 
@@ -60,8 +61,7 @@ def run(j):
         else:
             J.write_text(path, before)
         for process in sleepers:
-            if process.poll() is None:
-                process.send_signal(signal.SIGTERM)
+            if ours.send(process, signal.SIGTERM):
                 process.wait(timeout=10)
         # The worktrees and the branches go with the sandbox's own cleanup, once no agent
         # is in them any more, wherever the journey stopped.
@@ -284,7 +284,7 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     j.check("the sleep still runs: nothing proves that it is the mission's", sleeper.poll() is None)
     j.check("the branch of the kept worktree stays too", branch_of(m4) in branches())
     closed_listed(j, m4)
-    sleeper.send_signal(signal.SIGTERM)
+    ours.send(sleeper, signal.SIGTERM)
     j.check("the journey stops its sleep", j.wait(lambda: sleeper.poll() is not None, 10))
 
     # ---- what stayed can also go from Worktrees, by keyboard ------------------------------

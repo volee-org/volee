@@ -78,6 +78,7 @@ mod held;
 mod hidden;
 mod mission;
 mod parse;
+mod refs;
 mod remote;
 mod replay;
 pub mod sensitive;
@@ -133,8 +134,7 @@ pub trait Git: Send + Sync {
     /// a path that is not a worktree of the repository, the main checkout, a
     /// locked or prunable worktree, a worktree with changes to tracked files
     /// or untracked files (whatever `status.showUntrackedFiles` says), and a
-    /// detached `HEAD` that no branch, tag or remote-tracking branch
-    /// contains. The worktree's branch is always kept.
+    /// detached `HEAD` that no local branch contains. The worktree's branch is always kept.
     ///
     /// Ignored files (build outputs, `.env` files...) are deleted with the
     /// worktree. git may still refuse in rarer cases, such as a worktree that

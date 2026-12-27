@@ -10,6 +10,8 @@
 //!   draft stays in the prompt while the message starts a turn.
 //! - A session that asks something (a permission, a question, a dialog) gets
 //!   nothing until it is answered.
+//! - What the person ended is started again by a message of theirs only, and
+//!   nothing by a message while its mission is being closed (ADR 0030).
 //! - It arrived when Claude Code's `UserPromptSubmit` hook shows it, which
 //!   fires at rest and in the middle of a turn, or when the transcript shows it
 //!   in a turn. An agent that turns to work proves nothing.
@@ -28,7 +30,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::Acted;
 use volee_proto::letters::{self, Letter, LetterRef, LetterSent, ListLetters, SendLetter};
 use volee_proto::mission::display_name;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_store::{LetterState, NewJournalEntry, NewLetter, Store, StoreError, StoredLetter};
 
 use crate::actions::Actions;
@@ -56,6 +58,12 @@ const HOOK_FIRST_MS: i64 = 3_000;
 /// otherwise.
 const SOON: Duration = Duration::from_secs(1);
 const LATER: Duration = Duration::from_secs(10);
+
+/// Who writes what volee itself says: no session has this id.
+pub(crate) const VOLEE: &str = "volee";
+/// Who writes a reminder of volee's, which holds nobody back: an agent may be
+/// released without having read it, and none is started again for it.
+pub(crate) const REMINDER: &str = "volee-reminder";
 
 /// What proves that a message arrived.
 const BY_HOOK: &str = "its prompt hook";
@@ -124,6 +132,28 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
     // answer, may be over: a dialog may be open since.
     if snapshot.error.is_some() || snapshot.updated_at.is_none() {
         return Step::Hold("Claude Code does not list its sessions now".to_owned());
+    }
+    match &agent.ended {
+        Some(Ended::WithItsMission) => {
+            return Step::Hold("its mission is being closed".to_owned());
+        }
+        // A message of theirs opens it again.
+        Some(Ended::ByThePerson) if letter.sender.is_some() => {
+            return Step::Hold(
+                "the person ended it, and it gets this once they open it again".to_owned(),
+            );
+        }
+        // So does one of the agent that ended it.
+        Some(Ended::ByAnAgent { session, name })
+            if letter.sender.as_ref().is_some_and(|(id, _)| id != session) =>
+        {
+            return Step::Hold(format!(
+                "{name} ended it, and it gets this once they or the person open it again"
+            ));
+        }
+        // Its program quits: what it is handed now would go with it.
+        Some(_) if agent.alive => return Step::Hold("it is being ended".to_owned()),
+        _ => {}
     }
     if let Some(what) = asks(snapshot, agent) {
         return Step::Hold(format!("{what}, and gets your message once that is over"));
@@ -221,7 +251,8 @@ pub(crate) fn may_write(
     })
 }
 
-/// The agent `to` names: an agent, or a mission, which is its coordinator.
+/// The agent `to` names: an agent, or a mission, which is its coordinator or,
+/// without one, its only agent (ADR 0061).
 pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAgent, String> {
     let to = to.trim();
     let (mission, only) = match to.strip_prefix("mission:") {
@@ -233,11 +264,28 @@ pub(crate) fn addressee<'a>(snapshot: &'a Snapshot, to: &str) -> Result<&'a UiAg
         if mission_closed(snapshot, Some(mission)) {
             return Err(format!("the mission {mission} is closed"));
         }
-        snapshot
+        let mut of_it = snapshot
             .agents
             .iter()
-            .find(|a| a.place == Place::Mission && a.mission.as_deref() == Some(mission))
-            .ok_or_else(|| format!("the mission {mission} has no coordinator volee can see"))
+            .filter(|a| a.mission.as_deref() == Some(mission));
+        if let Some(coordinator) = of_it.clone().find(|a| a.place == Place::Mission) {
+            return Ok(coordinator);
+        }
+        // Without one, its only agent; those that were released are gone.
+        let agents: Vec<&UiAgent> = of_it.clone().filter(|a| a.place == Place::Worker).collect();
+        let at_work: Vec<&UiAgent> = agents.iter().filter(|a| a.alive).copied().collect();
+        match (agents.as_slice(), at_work.as_slice()) {
+            ([only], _) | (_, [only]) => Ok(only),
+            ([], _) => Err(format!("the mission {mission} has no agent volee can see")),
+            _ => Err(format!(
+                "the mission {mission} has no coordinator, and several agents. Name one: {}",
+                of_it
+                    .by_ref()
+                    .map(display_name)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        }
     };
     if only {
         return if known {
@@ -329,6 +377,23 @@ impl Post {
             busy: Mutex::default(),
             searches: Mutex::default(),
         })
+    }
+
+    /// Leaves a message of volee's own, which goes as the others do: once.
+    /// Whether it was not there yet.
+    pub(crate) fn leave(&self, letter: NewLetter) -> Result<bool, String> {
+        let at = letter.at;
+        let new = NewLetter {
+            nonce: self.actions.nonce(),
+            ..letter
+        };
+        let kept = self.store().put_letter(&new).map_err(|e| e.to_string())?;
+        if kept.nonce != new.nonce || kept.created_at != at {
+            return Ok(false);
+        }
+        self.knock.notify_one();
+        self.ui.look_again();
+        Ok(true)
     }
 
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {
@@ -431,6 +496,12 @@ impl Post {
             pid: agent.pid,
             alive: agent.alive,
         };
+        let is_reminder = letter.sender.as_ref().is_some_and(|(id, _)| id == REMINDER);
+        // Nobody is started again to be reminded.
+        if is_reminder && !self.actions.runs(&subject) {
+            self.lost(letter, "its session is stopped")?;
+            return Ok(Carried::Next);
+        }
         let runs = || self.actions.runs(&subject);
         let taken = match places::take_back(&launches, &snapshot, &subject, runs) {
             Ok(taken) => taken,
@@ -442,26 +513,10 @@ impl Post {
         if let Some(folder) = &taken.folder {
             subject.cwd.clone_from(folder);
         }
-        let text = match &letter.sender {
-            None => fix::message_text(&letter.text, &letter.nonce),
-            Some((session, name)) => {
-                let place = snapshot.agents.iter().find(|a| a.session_id == *session);
-                let role = place.map_or("agent", |a| match a.place {
-                    Place::Lead => "lead",
-                    Place::Mission => "coordinator",
-                    Place::Worker => "worker",
-                    Place::Own => "agent",
-                });
-                fix::agent_text(
-                    &format!("the {role} \"{name}\""),
-                    &letter.text,
-                    &letter.nonce,
-                )
-            }
-        };
+        let text = words_of(&snapshot, letter);
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
-        let handed = self.actions.hand(&subject, &text, || {
+        let handed = self.actions.hand(&subject, (&text, !is_reminder), || {
             match self.store().claim_letter(letter.id, now_ms()) {
                 Ok(mine) => mine,
                 Err(error) => {
@@ -584,6 +639,26 @@ impl Post {
     }
 }
 
+/// The text the agent reads, which says who writes to it.
+fn words_of(snapshot: &Snapshot, letter: &StoredLetter) -> String {
+    let (session, name) = match &letter.sender {
+        None => return fix::message_text(&letter.text, &letter.nonce),
+        Some((session, _)) if session == VOLEE || session == REMINDER => {
+            return fix::volee_text(&letter.text, &letter.nonce);
+        }
+        Some(sender) => sender,
+    };
+    let place = snapshot.agents.iter().find(|a| a.session_id == *session);
+    let role = place.map_or("agent", |a| match a.place {
+        Place::Lead => "lead",
+        Place::Mission => "coordinator",
+        Place::Worker => "worker",
+        Place::Own => "agent",
+    });
+    let from = format!("the {role} \"{name}\"");
+    fix::agent_text(&from, &letter.text, &letter.nonce)
+}
+
 /// What became of one message that was to be handed over. Those of a session
 /// go in order.
 enum Carried {
@@ -637,9 +712,11 @@ fn stored<T>(result: Result<T, StoreError>) -> Result<T, DaemonError> {
 }
 
 /// The words as they are kept: without the control characters a terminal
-/// would act on, but line ends and tabs.
-fn cleaned(text: &str) -> String {
+/// would act on, but line ends and tabs. The two other marks of Unicode that end
+/// a line become one: a quote would lose its mark on the line after.
+pub(crate) fn cleaned(text: &str) -> String {
     text.replace("\r\n", "\n")
+        .replace(['\u{2028}', '\u{2029}'], "\n")
         .chars()
         .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
         .collect::<String>()

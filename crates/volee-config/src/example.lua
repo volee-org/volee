@@ -17,6 +17,7 @@ return {
   --     path = "~/code/billing",
   --     base = "develop",      -- pins the base; unset, volee finds it from git (ADR 0018)
   --     merge = "squash",      -- "merge", "squash" or "rebase"
+  --     versions = false,      -- its work is not sorted by version, whatever its tags
   --   },
   -- },
 
@@ -45,6 +46,10 @@ return {
     -- The Claude Code program volee runs itself (the review, the resume of a
     -- stopped session). Set it when `claude` is not on the daemon's PATH.
     -- command = "claude",
+    -- The models volee chooses between when a launch names none: for code and
+    -- anything that needs thought, and for preparing and tidying.
+    -- best = "opus",
+    -- light = "haiku",
   },
 
   notifications = {
@@ -121,6 +126,11 @@ return {
   -- travel, a border that pulses for you, a working agent that spins). They
   -- run only while something moves. false = a still screen, no frame clock.
   -- animations = true,
+
+  -- After how many minutes without a key or the mouse the birds show by
+  -- themselves: 1, 5, 10, 30 or "never". Set here, it wins over the choice made
+  -- in the interface.
+  -- birds_after = 5,
 
   -- The theme of the terminal interface (see `volee theme ls`). Set here, it
   -- wins over the one chosen with `space u t` in the interface.

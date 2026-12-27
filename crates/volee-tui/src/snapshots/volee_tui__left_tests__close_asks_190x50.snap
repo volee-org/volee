@@ -48,7 +48,7 @@ expression: shown
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
-│ shop-api · feat/orders · worker of checkout                                                                                                                                                │
+│ repo shop-api · branch feat/orders · worker of checkout                                                                                                                                    │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                                                                                                                  ↵ close   esc cancel

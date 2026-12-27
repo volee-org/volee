@@ -91,6 +91,20 @@ pub fn list(names: bool) -> Option<Vec<Row>> {
     Some(found)
 }
 
+/// The command line of every running program, by its pid. `None` when `ps` did
+/// not answer.
+#[must_use]
+pub fn commands() -> Option<HashMap<u32, String>> {
+    let mut command = ps();
+    command.args(["-axww", "-o", "pid=,command="]);
+    let out = exec::run(command, "", TIMEOUT).ok()?;
+    let read = |line: &str| {
+        let (pid, command) = line.trim().split_once(' ')?;
+        Some((pid.parse().ok()?, command.trim().to_owned()))
+    };
+    Some(out.lines().filter_map(read).collect())
+}
+
 /// What Linux says better than its `ps`: when a program started, counted by
 /// the kernel, and its whole path, of which `ps` gives 15 characters of the
 /// name. What cannot be read (the program of another user, or one that ended)

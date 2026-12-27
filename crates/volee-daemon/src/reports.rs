@@ -37,10 +37,14 @@ use volee_proto::notice::NoticeState;
 use volee_proto::prepare::Phase;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::report::ReportView;
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+use volee_proto::ui::{
+    DecisionCard, DecisionKind, Ended as LeftEnded, MissionCard, Place, Snapshot, UiAgent,
+};
+use volee_proto::work::{Action, Origin, Step as ActionStep};
 
 use crate::delegation;
 use crate::digest::{Digest, Wrote};
+use crate::missions::{cited, inline, whose};
 
 /// The name of the file, in the state directory.
 pub(crate) const FILE: &str = "child-reports.json";
@@ -80,6 +84,10 @@ pub(crate) const CLOSING_MS: i64 = 10 * 60_000;
 /// How long after volee was told that it ends a session, that session may
 /// still say something.
 pub(crate) const ENDING_MS: i64 = 15_000;
+/// How long an agent that was asked to end may still run.
+const QUITS_MS: i64 = 4 * ENDING_MS;
+/// The reasons of a `SessionEnd` that say that the person quit: see [`stop_facts`].
+const QUIT: [&str; 1] = ["prompt_input_exit"];
 /// How long a session the person ended is remembered.
 const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
@@ -204,6 +212,51 @@ pub(crate) struct Report {
 pub(crate) struct Closing {
     pub(crate) until: i64,
     pub(crate) sessions: BTreeSet<String>,
+    /// The program that closes it: once it is gone, nobody does any more.
+    #[serde(default)]
+    pub(crate) client: Option<Client>,
+}
+
+/// A program that asked something, told apart from one that has its pid later.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Client {
+    pid: u32,
+    start: String,
+}
+
+impl Client {
+    /// The program `pid`, as it runs now.
+    pub(crate) fn of(pid: u32) -> Option<Self> {
+        let rows = volee_mux::process::list(false)?;
+        let row = rows.into_iter().find(|row| row.pid == pid)?;
+        Some(Self {
+            pid,
+            start: row.start,
+        })
+    }
+}
+
+/// Who ends sessions.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Ender {
+    /// The program they do it with.
+    pub(crate) client: Option<Client>,
+    /// The session and the name of an agent; the person when empty.
+    pub(crate) agent: Option<(String, String)>,
+}
+
+/// An agent that was asked to end, until its program is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Order {
+    /// Its program then: with another one, it was opened again.
+    #[serde(default)]
+    pub(crate) pid: Option<u32>,
+    /// The agent that ended it; the person when empty.
+    #[serde(default)]
+    pub(crate) by: Option<(String, String)>,
+    /// The program that ends it: once it is gone, nobody does any more.
+    #[serde(default)]
+    pub(crate) client: Option<Client>,
 }
 
 /// The file.
@@ -235,6 +288,9 @@ pub(crate) struct File {
     /// started again to read a report.
     #[serde(default)]
     pub(crate) ended: BTreeMap<String, i64>,
+    /// More of those: what a volee before 0.25 does not write.
+    #[serde(default)]
+    pub(crate) orders: BTreeMap<String, Order>,
     /// When the newest report that was let go was made: of what was asked
     /// before, nothing here says any more whether it was reported.
     #[serde(default)]
@@ -250,7 +306,7 @@ pub(crate) enum Parent {
     Rests,
     /// Its session stopped: it is resumed.
     Stopped,
-    /// The person ended it through volee: it is not resumed. `up` says that
+    /// The person ended it: it is not resumed. `up` says that
     /// an agent above it can hear in its place.
     Ended { up: bool },
     /// volee cannot find it any more.
@@ -289,6 +345,8 @@ pub(crate) struct StopFacts {
     pub(crate) wrote: Option<Wrote>,
     /// When it was last given a prompt.
     pub(crate) prompted: Option<i64>,
+    /// The person quit it in its own terminal, and it did not start again.
+    pub(crate) quit: bool,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -300,10 +358,11 @@ fn name_of(agent: &UiAgent) -> String {
 
 fn role_of(agent: &UiAgent) -> String {
     match (agent.place, &agent.mission) {
-        (Place::Worker, Some(mission)) => {
+        // Alone in a mission named after it, the name is said once.
+        (Place::Worker, Some(mission)) if agent.name.as_ref() != Some(mission) => {
             format!("worker \"{}\" of the mission \"{mission}\"", name_of(agent))
         }
-        (Place::Worker, None) => format!("worker \"{}\"", name_of(agent)),
+        (Place::Worker, _) => format!("worker \"{}\"", name_of(agent)),
         (Place::Mission, Some(mission)) => {
             format!(
                 "coordinator \"{}\" of the mission \"{mission}\"",
@@ -363,7 +422,7 @@ fn changes_of(agent: &UiAgent) -> Option<String> {
 
 /// The end of `text`, at most [`QUOTE`] characters, on one line.
 fn quote(text: &str) -> String {
-    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = inline(text);
     let count = flat.chars().count();
     if count <= QUOTE {
         return flat;
@@ -427,6 +486,103 @@ const fn busy(state: Option<&AgentState>) -> bool {
         state,
         Some(AgentState::Working | AgentState::NeedsInput { .. } | AgentState::Launching)
     )
+}
+
+/// Whether `agent` ended its turn, and nothing follows it: a subagent or a task
+/// may, for a moment, and a task left running for longer.
+pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> bool {
+    if facts.is_some_and(|stop| stop.cut(now).is_some()) {
+        // A session with no process is told as dead by the reports.
+        return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
+    }
+    let ended = facts.and_then(|stop| stop.at).or(agent.since);
+    let over = facts.map_or(agent.stopped_last, |stop| {
+        stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
+    });
+    let tasks = facts.map_or(0, |stop| stop.background_tasks);
+    at_rest(agent.state.as_ref())
+        && over
+        && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
+}
+
+/// The open mission of `agent`.
+fn mission_of<'a>(snapshot: &'a Snapshot, agent: &UiAgent) -> Option<&'a MissionCard> {
+    let name = agent.mission.as_ref()?;
+    let mut open = snapshot.missions.iter().filter(|m| m.closed_on.is_none());
+    open.find(|m| &m.name == name)
+}
+
+/// Whether `child` ended its turn without a result for its action, and volee
+/// reminds it now (ADR 0061): the turn after that is the one to report. For a
+/// minute at most: a reminder that does not arrive hides no work.
+fn is_reminded_first(
+    snapshot: &Snapshot,
+    child: &UiAgent,
+    facts: Option<&StopFacts>,
+    now: i64,
+) -> bool {
+    let Some(ended) = facts.and_then(|stop| stop.at).filter(|_| child.alive) else {
+        return false;
+    };
+    let tasks = facts.map_or(0, |stop| stop.background_tasks);
+    let settles = if tasks == 0 { SETTLE_MS } else { TASKS_MS };
+    let waits = |a: &Action| {
+        a.state == ActionStep::Doing
+            && a.agent.is_some()
+            && a.agent == child.launch
+            // Noted: nothing more is asked of it.
+            && a.silent_at.is_none()
+            && a.reminded_at.is_none_or(|at| at >= ended)
+            && a.started_at.is_some_and(|at| at < ended)
+    };
+    now - ended < settles + DEAD_MS
+        && mission_of(snapshot, child).is_some_and(|m| m.actions.iter().any(waits))
+}
+
+/// What the actions of the mission say of the turn `child` ended.
+fn actions_of(
+    snapshot: &Snapshot,
+    child: &UiAgent,
+    facts: Option<&StopFacts>,
+    program: &str,
+) -> String {
+    let Some(mission) = mission_of(snapshot, child) else {
+        return String::new();
+    };
+    let mut text = String::new();
+    let its = |a: &&Action| a.agent.is_some() && a.agent == child.launch;
+    let turn = facts.and_then(|stop| stop.prompted).unwrap_or_default();
+    for action in mission.actions.iter().filter(its) {
+        if action.state == ActionStep::Done && action.done_at.is_some_and(|at| at >= turn) {
+            let _ = write!(text, " Done: {}.", cited(action));
+            if let Some(result) = &action.result {
+                let by = action.done_by.as_ref();
+                let by = by.map_or_else(|| "whoever did it".to_owned(), whose);
+                let _ = write!(text, " Its result, said by {by}: \"{}\".", quote(result));
+            }
+        } else if action.state == ActionStep::Doing && action.silent_at.is_none_or(|at| at >= turn)
+        {
+            let _ = write!(text, " It did not say what came of {}.", cited(action));
+        }
+    }
+    let waits: Vec<String> = mission
+        .actions
+        .iter()
+        .filter(|a| a.state == ActionStep::Next && a.started_by.is_none() && !a.release)
+        .filter(|a| a.origin == Origin::Proposed)
+        .map(cited)
+        .collect();
+    if !waits.is_empty() {
+        let _ = write!(
+            text,
+            " None of these words is the person's yes. Started only by the person, or by you if \
+             they told you to: {} \
+             ({program} mission start {} <number>).",
+            waits.join("; "),
+            mission.name
+        );
+    }
+    text
 }
 
 /// What volee can say to a parent, given everything it sees. `stops` holds
@@ -554,7 +710,7 @@ pub(crate) fn events(
                             format!(
                                 "{asked} Only the person answers it, there or in the terminal of \
                                  {name}: an answer from you is refused. If you know something they \
-                                 need for it, tell them with ask_human."
+                                 need for it, say it in your last message."
                             ),
                         ));
                         continue;
@@ -568,7 +724,8 @@ pub(crate) fn events(
                             summary.clone(),
                             format!(
                                 "{asked} The person lets you answer it for them, and your answer \
-                                 counts as theirs: {program} answer {called} --question \
+                                 counts as theirs, unless it asks for a yes to losing something, \
+                                 which stays theirs: {program} answer {called} --question \
                                  {} \"<answer>\" (one answer per question, in order: the words, \
                                  or the number of the choice). They may answer first; volee \
                                  tells you then.",
@@ -621,8 +778,8 @@ pub(crate) fn events(
                         format!(
                             "The {who} waits for an answer to a question in its own terminal; \
                              volee no longer holds it. The person answers it there (it is in \
-                             their For you). If you know the answer, tell the person with \
-                             ask_human."
+                             their For you). If you know the answer, say it in your last \
+                             message."
                         ),
                     )
                 });
@@ -694,21 +851,7 @@ pub(crate) fn events(
             });
         }
         // A worker that ended its turn.
-        let settled = |agent: &UiAgent| {
-            let facts = stops.get(&agent.session_id);
-            if facts.is_some_and(|stop| stop.cut(now).is_some()) {
-                // A session with no process is told as dead, above.
-                return matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
-            }
-            let ended = facts.and_then(|stop| stop.at).or(agent.since);
-            let over = facts.map_or(agent.stopped_last, |stop| {
-                stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
-            });
-            let tasks = facts.map_or(0, |stop| stop.background_tasks);
-            at_rest(agent.state.as_ref())
-                && over
-                && ended.is_some_and(|at| now - at >= if tasks == 0 { SETTLE_MS } else { TASKS_MS })
-        };
+        let settled = |agent: &UiAgent| settled(agent, stops.get(&agent.session_id), now);
         // A turn that ended in an error whose process is gone too.
         if settled(child)
             && let Some(error) = facts
@@ -723,7 +866,10 @@ pub(crate) fn events(
             ));
             continue;
         }
-        if child.place == Place::Worker && settled(child) {
+        if child.place == Place::Worker
+            && settled(child)
+            && !is_reminded_first(snapshot, child, facts, now)
+        {
             let mut text = format!("The {who} ended its turn and rests");
             match changes_of(child) {
                 Some(changes) => {
@@ -743,6 +889,7 @@ pub(crate) fn events(
             if let Some(words) = &last_words {
                 let _ = write!(text, " Its last words: \"{words}\"");
             }
+            text.push_str(&actions_of(snapshot, child, facts, program));
             found.push(event(
                 format!("e:{}:{}", child.session_id, turn_of(child)),
                 What::Ended,
@@ -789,7 +936,13 @@ pub(crate) fn events(
                 }
                 continue;
             }
-            let all_rest = workers.iter().all(|w| !busy(w.state.as_ref()));
+            // One that volee reminds now works again in a moment.
+            let reminded = |w: &UiAgent| {
+                settled(w) && is_reminded_first(snapshot, w, stops.get(&w.session_id), now)
+            };
+            let all_rest = workers
+                .iter()
+                .all(|w| !busy(w.state.as_ref()) && !reminded(w));
             let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
             if all_rest && mine > latest {
                 let said: Vec<String> = workers
@@ -855,7 +1008,7 @@ impl StopFacts {
     /// The turn that is over without a `Stop`: the session rests, and the last
     /// thing its hooks said is a minute old. The hook was lost, or the turn
     /// was interrupted.
-    fn cut(&self, now: i64) -> Option<(i64, i64)> {
+    pub(crate) fn cut(&self, now: i64) -> Option<(i64, i64)> {
         self.open.filter(|(_, at)| now - at >= DEAD_MS)
     }
 }
@@ -890,11 +1043,64 @@ impl File {
 
     /// Whether its mission is being closed: nobody reads it now.
     fn held(&self, report: &Report, now: i64) -> bool {
-        self.closing.values().any(|closing| {
-            now < closing.until
-                && (closing.sessions.contains(&report.parent)
-                    || closing.sessions.contains(&report.child))
+        self.closes(&report.parent, now) || self.closes(&report.child, now)
+    }
+
+    /// Whether the mission of `session` is being closed.
+    fn closes(&self, session: &str, now: i64) -> bool {
+        let mut open = self.closing.values().filter(|c| now < c.until);
+        open.any(|closing| closing.sessions.contains(session))
+    }
+
+    /// Whether `mission` is being closed.
+    pub(crate) fn is_closing(&self, mission: &str, now: i64) -> bool {
+        self.closing.get(mission).is_some_and(|c| now < c.until)
+    }
+
+    /// Why nothing but who ended `session`, or the person, starts it again: the
+    /// one rule of the reports, the messages and the actions. It holds from the
+    /// word to end it, in volee or in its own terminal. `alive` is its program,
+    /// while it runs; `facts` is what its hooks say.
+    pub(crate) fn left_ended(
+        &self,
+        session: &str,
+        alive: Option<u32>,
+        facts: impl Fn(&str) -> StopFacts,
+        now: i64,
+    ) -> Option<LeftEnded> {
+        if self.closes(session, now) {
+            return Some(LeftEnded::WithItsMission);
+        }
+        let facts = facts(session);
+        if facts.quit && alive.is_none() {
+            return Some(LeftEnded::ByThePerson);
+        }
+        let at = self.ended.get(session)?;
+        let order = self.orders.get(session);
+        let quits = alive.is_none_or(|pid| {
+            now < at + QUITS_MS && order.is_some_and(|order| order.pid == Some(pid))
+        });
+        if !quits || !self.ended_by_person(session, facts.sign()) {
+            return None;
+        }
+        Some(match order.and_then(|order| order.by.clone()) {
+            Some((session, name)) => LeftEnded::ByAnAgent { session, name },
+            None => LeftEnded::ByThePerson,
         })
+    }
+
+    /// Says it on each agent.
+    pub(crate) fn mark_ended(
+        &self,
+        agents: &mut [UiAgent],
+        facts: impl Fn(&str) -> StopFacts,
+        now: i64,
+    ) {
+        for agent in agents {
+            // One with no known program is alive all the same.
+            let alive = agent.alive.then(|| agent.pid.unwrap_or(0));
+            agent.ended = self.left_ended(&agent.session_id, alive, &facts, now);
+        }
     }
 
     /// Whether it can be handed over now.
@@ -903,7 +1109,13 @@ impl File {
     }
 
     /// What volee is about to end, or did not end after all.
-    pub(crate) fn ending(&mut self, params: &EndingParams, snapshot: &Snapshot, now: i64) {
+    pub(crate) fn ending(
+        &mut self,
+        params: &EndingParams,
+        snapshot: &Snapshot,
+        by: &Ender,
+        now: i64,
+    ) {
         if let Some(mission) = &params.mission {
             self.closing.remove(mission);
             if params.ends {
@@ -915,17 +1127,62 @@ impl File {
                     .chain(params.sessions.iter().cloned())
                     .collect();
                 let until = now + CLOSING_MS;
-                self.closing
-                    .insert(mission.clone(), Closing { until, sessions });
+                let closing = Closing {
+                    until,
+                    sessions,
+                    client: by.client.clone(),
+                };
+                self.closing.insert(mission.clone(), closing);
             }
         }
         for session in &params.sessions {
             if params.ends {
+                let mut agents = snapshot.agents.iter();
+                let its = agents.find(|a| a.session_id == *session && a.alive);
+                let order = Order {
+                    pid: its.and_then(|a| a.pid),
+                    by: by.agent.clone(),
+                    client: by.client.clone(),
+                };
                 self.ended.insert(session.clone(), now);
+                self.orders.insert(session.clone(), order);
             } else {
                 self.ended.remove(session);
+                self.orders.remove(session);
             }
         }
+    }
+
+    /// Whether something waits for a program that ends sessions.
+    fn waits_for_a_client(&self, now: i64) -> bool {
+        let late = |at: &i64| (*at + ENDING_MS..*at + QUITS_MS).contains(&now);
+        self.closing
+            .values()
+            .any(|closing| closing.client.is_some())
+            || self.orders.iter().any(|(session, order)| {
+                order.client.is_some() && self.ended.get(session).is_some_and(late)
+            })
+    }
+
+    /// Forgets the closes whose program is gone, stopped before it could say
+    /// that it is over, and its orders to agents that did not end in the time
+    /// one takes: they never heard of it.
+    fn let_go(&mut self, now_is: impl Fn(u32) -> Option<Client>, now: i64) {
+        let gone = |client: &Client| now_is(client.pid).as_ref() != Some(client);
+        self.closing
+            .retain(|_, closing| !closing.client.as_ref().is_some_and(gone));
+        let ended = &mut self.ended;
+        self.orders.retain(|session, order| {
+            let runs = order.pid.is_some_and(|pid| now_is(pid).is_some());
+            let late = |at: &i64| (*at + ENDING_MS..*at + QUITS_MS).contains(&now);
+            let forgotten = runs
+                && ended.get(session).is_some_and(late)
+                && order.client.as_ref().is_some_and(gone);
+            if forgotten {
+                ended.remove(session);
+            }
+            !forgotten
+        });
     }
 
     /// The mission is closed: what waits about its agents is taken back.
@@ -947,8 +1204,10 @@ impl File {
                 .agents
                 .iter()
                 .any(|a| &a.session_id == session && a.alive);
-            now - *at < if lives { 4 * ENDING_MS } else { ENDED_KEPT_MS }
+            now - *at < if lives { QUITS_MS } else { ENDED_KEPT_MS }
         });
+        let ended = &self.ended;
+        self.orders.retain(|session, _| ended.contains_key(session));
     }
 
     /// Whether the person ended `session` and it did nothing since; `sign` is
@@ -1194,7 +1453,8 @@ impl File {
                 Parent::Busy | Parent::Ended { up: false } => {}
                 Parent::Ended { up: true } => steps.push(Step::GiveUp {
                     ids: fresh.iter().map(|r| r.id.clone()).collect(),
-                    why: "the person ended it in volee, which does not start it again".to_owned(),
+                    why: "it was ended on purpose in volee, which does not start it again"
+                        .to_owned(),
                 }),
                 Parent::Rests | Parent::Stopped => {
                     if !wake || !fresh.iter().any(|r| r.what.wakes()) {
@@ -1361,10 +1621,25 @@ impl File {
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn read_file(path: &Path) -> File {
-    std::fs::read_to_string(path)
+    let mut file: File = std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let now = now_ms();
+    // The programs are read only while something is being closed.
+    if file.waits_for_a_client(now)
+        && let Some(rows) = volee_mux::process::list(false)
+    {
+        let now_is = |pid| {
+            let row = rows.iter().find(|row| row.pid == pid)?;
+            Some(Client {
+                pid,
+                start: row.start.clone(),
+            })
+        };
+        file.let_go(now_is, now);
+    }
+    file
 }
 
 fn write_file(path: &Path, file: &File) -> std::io::Result<()> {
@@ -1454,7 +1729,13 @@ pub(crate) fn program() -> String {
 }
 
 /// What the hooks of a session say of its last turn.
-fn stop_facts(digest: &Digest) -> StopFacts {
+///
+/// [`QUIT`] holds the reasons of a `SessionEnd` that only the person gives, and that
+/// end the conversation. Measured on Claude Code 2.1.358: `/exit`, ctrl+c twice and
+/// ctrl+d in the session's own terminal. In `claude attach` they only detach, and
+/// nothing is said; `/clear` goes on in another session; a closed terminal, a signal
+/// and `claude stop` say `other`.
+pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
     let ended = digest.ended.clone();
     let after = ended.as_ref().map(|ended| ended.seq);
     let facts = StopFacts {
@@ -1463,6 +1744,10 @@ fn stop_facts(digest: &Digest) -> StopFacts {
             .filter(|(seq, _)| after.is_none_or(|ended| *seq > ended)),
         wrote: digest.wrote.clone(),
         prompted: digest.prompted,
+        quit: digest.left.as_ref().is_some_and(|left| {
+            let reason = left.reason.as_deref();
+            reason.is_some_and(|reason| QUIT.contains(&reason))
+        }),
         ..StopFacts::default()
     };
     let Some(ended) = ended else {
@@ -1576,10 +1861,11 @@ pub(crate) async fn ending(
     path: PathBuf,
     params: EndingParams,
     snapshot: Arc<Snapshot>,
+    by: Ender,
 ) -> std::io::Result<()> {
     tokio::task::spawn_blocking(move || {
         update(&path, |file| {
-            file.ending(&params, &snapshot, now_ms());
+            file.ending(&params, &snapshot, &by, now_ms());
             ((), true)
         })
     })
@@ -1705,7 +1991,7 @@ fn round(
             },
         });
     }
-    let (whole, stops, with_workers) = {
+    let (whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
         let launches: Vec<LaunchRecord> = store
             .open_launches()
@@ -1724,7 +2010,8 @@ fn round(
         let stops: HashMap<String, StopFacts> = whole
             .agents
             .iter()
-            .filter(|a| a.parent.is_some() || a.place == Place::Lead)
+            // Everyone who has a place: one with nobody above it is a parent too.
+            .filter(|a| a.parent.is_some() || a.place != Place::Own)
             .map(|a| {
                 (
                     a.session_id.clone(),
@@ -1733,13 +2020,29 @@ fn round(
             })
             .collect();
         let with_workers: HashSet<String> = launches
-            .into_iter()
+            .iter()
             .filter(|r| r.kind == Place::Worker)
-            .filter_map(|r| r.mission)
+            .filter_map(|r| r.mission.clone())
             .collect();
-        (whole, stops, with_workers)
+        (whole, stops, with_workers, launches)
     };
-    let found = events(&whole, &stops, &with_workers, lead_answers, program, now);
+    let mut found = events(&whole, &stops, &with_workers, lead_answers, program, now);
+    for event in found.iter_mut().filter(|e| e.what == What::Ended) {
+        let mut agents = whole.agents.iter();
+        let child = agents.find(|a| a.session_id == event.child);
+        let Some(mission) = child.and_then(|a| a.mission.as_deref()) else {
+            continue;
+        };
+        let waits = crate::missions::wait_for_an_agent(&whole, &launches, mission);
+        if !waits.is_empty() {
+            let _ = write!(
+                event.text,
+                " Waiting for a new agent, which volee does not start alone: {} ({program} mission \
+                 start {mission} <number>).",
+                waits.join("; ")
+            );
+        }
+    }
     // A stopped parent that a wake resumed shows a turn, or its report goes
     // again; one that works will read it.
     let signs: HashMap<String, i64> = whole
@@ -1786,14 +2089,14 @@ fn round(
     for report in &added {
         note(actions, report, now, true, "waits for a turn of its parent");
     }
-    let sign = |parent: &str| stops.get(parent).and_then(StopFacts::sign);
+    let said = |parent: &str| stops.get(parent).cloned().unwrap_or_default();
     let file = read(path);
     let parents: HashMap<String, Parent> = file
         .reports
         .iter()
         .filter(|r| r.state == NoticeState::Waiting)
         .map(|r| {
-            let state = subject_of(&r.parent, agents, snapshot, &file, sign(&r.parent))
+            let state = subject_of(&r.parent, agents, snapshot, &file, &said(&r.parent))
                 .map_or(Parent::Gone, |(_, state, _)| state);
             (r.parent.clone(), state)
         })
@@ -1833,7 +2136,7 @@ fn round(
                 let fresh = latest.borrow().clone();
                 let fresh = fresh.as_deref().unwrap_or(snapshot);
                 let Some((subject, state, working)) =
-                    subject_of(&parent, agents, fresh, &read(path), sign(&parent))
+                    subject_of(&parent, agents, fresh, &read(path), &said(&parent))
                 else {
                     continue;
                 };
@@ -1896,16 +2199,17 @@ fn round(
 
 /// Who `parent` is now, what it is, and whether it works: Claude Code's
 /// listing first, else the snapshot, which keeps a session volee launched
-/// after Claude Code stopped listing it. `sign` is the last its hooks said.
+/// after Claude Code stopped listing it. `said` is what its hooks said.
 fn subject_of(
     parent: &str,
     agents: &crate::agents_view::Agents,
     snapshot: &Snapshot,
     file: &File,
-    sign: Option<i64>,
+    said: &StopFacts,
 ) -> Option<(crate::actions::fix::Subject, Parent, bool)> {
     let stopped = || {
-        if file.ended_by_person(parent, sign) {
+        let left = file.left_ended(parent, None, |_| said.clone(), now_ms());
+        if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
             Parent::Ended {
                 up: lead_of(snapshot, parent).is_some(),
             }

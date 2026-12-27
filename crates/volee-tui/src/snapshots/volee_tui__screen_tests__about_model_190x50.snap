@@ -48,7 +48,7 @@ expression: by_model
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
 │                                                                                                                                                                                            │
-│ shop-web · feat/checkout · worker of checkout                                                                                                                                              │
+│ repo shop-web · branch feat/checkout · worker of checkout                                                                                                                                  │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   web-checkout                                                                                                                                                              esc close

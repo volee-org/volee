@@ -197,7 +197,14 @@ pub(crate) fn text(role: &Role, lead: Option<&str>) -> String {
         Role::Alone => "on its own".to_owned(),
     };
     let under = match (role, lead) {
-        (Role::Coordinator { .. }, Some(lead)) => format!(" Its lead is \"{lead}\"."),
+        (
+            Role::Coordinator { .. }
+            | Role::Worker {
+                mission: Some(_),
+                lead: Some(_),
+            },
+            Some(lead),
+        ) => format!(" Its lead is \"{lead}\"."),
         _ => String::new(),
     };
     format!(

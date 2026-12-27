@@ -223,13 +223,17 @@ pub fn wait(setup: &Setup, launch: &str, adapters: &[Box<dyn Multiplexer>]) -> R
     let started = read(&taken, setup, adapters)
         .and_then(|plan| super::run::place(&plan, setup, adapters).map(drop));
     if let Err(why) = started {
-        // It can be tried again.
-        let _ = fs::rename(&taken, file(setup, launch));
         let params = UnstartedParams {
             launch: launch.to_owned(),
             why: why.clone(),
         };
-        let _ = blocking::call::<PrepareUnstarted>(&setup.socket, params, RECORD);
+        let said = blocking::call::<PrepareUnstarted>(&setup.socket, params, RECORD);
+        if matches!(said, Err(BlockingError::Rpc(_))) {
+            // The launch is over: nothing is left to try again.
+            let _ = fs::remove_file(taken);
+        } else {
+            let _ = fs::rename(&taken, file(setup, launch));
+        }
         return Err(why);
     }
     let _ = fs::remove_file(taken);

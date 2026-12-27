@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ○ 2 next     leads 1  ·  missions 4  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  ╔═ close 1 mission? ═════════════════════════════════════════════════════╗  ┃
+┃ ▸║                                                                        ║  ┃
+┃  ║  Each is marked closed, with today's date.                             ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  CLOSES · 1                                                            ║  ┃
+┃  ║    login-times · 3 proposed, never chosen                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  STAYS OPEN · 1                                                        ║  ┃
+┃  ║    search-cart                                                         ║  ┃
+┃  ║      Kept the worktree of box: it has uncommitted changes.             ║  ┃
+┃  ║                                                                        ║  ┃
+┗━ ║  ␣ a c closes one of these, and asks about what it holds.              ║━━┛
+╭─ ║                                                                        ║ ─╮
+│ I║  y close 1   ↑↓ scroll   esc cancel                                    ║  │
+│ M║                                                                        ║  │
+│ 1╚════════════════════════════════════════════════════════════════════════╝  │
+│ repo shop-web · one agent                                                    │
+│ w Write    L Link    o Open its card    space a z Close what is over         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   login-times                                         y yes   esc no

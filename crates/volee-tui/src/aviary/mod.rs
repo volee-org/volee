@@ -126,7 +126,7 @@ impl App {
     }
 
     /// Closes it and forgets what it drew: nothing is left to run.
-    fn close_birds(&mut self) {
+    pub(crate) fn close_birds(&mut self) {
         self.aviary.on = false;
         self.aviary.stage = None;
         self.aviary.film = None;
@@ -278,6 +278,9 @@ impl App {
         if let Connection::Offline(_) = self.connection {
             return "daemon unreachable: this is the last picture".to_owned();
         }
+        if self.saver.shown() {
+            return "any key brings volee back".to_owned();
+        }
         if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
             return words;
         }
@@ -287,12 +290,14 @@ impl App {
         let Some(agent) = self.selected_agent().filter(|a| self.perches(a)) else {
             return "arrows choose a bird   r film   ? keys   esc back".to_owned();
         };
-        let mut said = Self::name(agent);
-        if let Some(mission) = agent.mission.as_ref().filter(|m| **m != said) {
+        let mut said = self.title(agent);
+        let whole = self.mission_shown(agent).is_some();
+        if let Some(mission) = agent.mission.as_ref().filter(|m| !whole && **m != said) {
             said = format!("{said} · {mission}");
         }
         // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.
-        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        let above = self.above(agent);
+        let above = above.as_deref().and_then(|id| self.agent(id));
         if let Some(lead) = above.filter(|a| a.place == Place::Lead && self.perches(a)) {
             said = format!("{said} · under {}", Self::name(lead));
         }

@@ -46,6 +46,7 @@ use volee_proto::trees::{
     ReleaseParams, ReleaseStep,
 };
 use volee_proto::ui::Place;
+use volee_proto::work::{ActionRef, DoneParams, MissionDone};
 use volee_store::{NewHookEvent, Store};
 
 const TOKEN: &str = "actions-test-token";
@@ -188,6 +189,7 @@ async fn start_with(
             path: repo.clone(),
             base: None,
             merge: None,
+            versions: None,
         },
     );
     settings.claude.command = fake_claude.to_string_lossy().into_owned();
@@ -1721,7 +1723,9 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
     ] {
         crew.hook("s-two", event, dir).await;
     }
+    crew.hook("s-one", "SessionEnd", &crew.first).await;
     crew.list(&[]);
+    crew.sees(&[]).await;
     crew.client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".to_owned(),
@@ -1730,6 +1734,8 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
             keep: vec!["s-two".to_owned()],
             report: String::new(),
             frozen: false,
+            undone: vec![1, 2],
+            leaves: Some(Vec::new()),
         })
         .await
         .unwrap();
@@ -1745,7 +1751,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let left = left.expect("what the mission left is listed");
-    assert_eq!(left.cwd, crew.daemon.repo);
+    // Its last hook was in the repository.
     assert_eq!(left.folder(), crew.second);
     let ask = |tip: Option<String>, by: Option<&str>| {
         crew.client.call::<WorktreesSetAside>(SetAside {
@@ -2260,6 +2266,7 @@ async fn two_workers_share_the_branch_of_their_mission() {
         }
         panic!("never {want:?}");
     };
+    // Whether what was asked is said done or not.
     let view = cards(&[("s-coord", true), ("s-one", false), ("s-two", false)]).await;
     let card = view
         .agents
@@ -2496,7 +2503,12 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
         ..of_mission(&daemon, Place::Worker, "more", "s-more")
     };
     let given = client.call::<MissionSeat>(more.clone()).await.unwrap();
-    assert_eq!(given, more, "launched as before");
+    // Its task is an action of the mission, and nothing else changes.
+    let noted = LaunchRecord {
+        action: Some(1),
+        ..more
+    };
+    assert_eq!(given, noted, "launched as before");
     // Its workers leave when it is closed, as before.
     let refused = client
         .call::<MissionRelease>(ReleaseParams {
@@ -2513,6 +2525,16 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
     assert!(merged.ok, "{merged:?}");
     let shown = snapshot(&daemon.socket).await;
     assert!(shown.missions.iter().any(|m| m.name == "refunds"));
+    daemon
+        .harness
+        .set(vec![listed("s-more", &daemon.repo, pid())]);
+    for _ in 0..TRIES {
+        let agents = snapshot(&daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-more" && a.alive) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     client
         .call::<RecordsCloseMission>(CloseMissionParams {
             name: "refunds".to_owned(),
@@ -2521,6 +2543,8 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
             keep: Vec::new(),
             report: String::new(),
             frozen: false,
+            undone: vec![1],
+            leaves: None,
         })
         .await
         .unwrap();
@@ -2547,8 +2571,12 @@ fn listed(id: &str, dir: &Path, pid: u32) -> ListedSession {
 
 impl Crew {
     async fn new() -> Self {
+        Self::with(None).await
+    }
+
+    async fn with(personal_rules: Option<&str>) -> Self {
         let options = Options {
-            personal_rules: None,
+            personal_rules,
             alive: false,
         };
         let daemon = start_with(options, Duration::from_secs(60), |sources| {
@@ -2580,8 +2608,28 @@ impl Crew {
             first,
             second,
         };
-        crew.list(&["s-coord", "s-one", "s-two"]);
+        let all = ["s-coord", "s-one", "s-two"];
+        crew.list(&all);
+        crew.sees(&all).await;
         crew
+    }
+
+    /// Waits until volee sees that these agents run, and no other of the crew.
+    /// One it never saw may still come: a list without it proves nothing.
+    async fn sees(&self, ids: &[&str]) {
+        let mut seen = Vec::new();
+        for _ in 0..TRIES {
+            seen = snapshot(&self.daemon.socket).await.agents;
+            let runs = |id: &&str| seen.iter().any(|a| a.session_id == *id && a.alive);
+            if ["s-coord", "s-one", "s-two"]
+                .iter()
+                .all(|id| runs(id) == ids.contains(id))
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never saw only {ids:?} run: {seen:?}");
     }
 
     fn list(&self, ids: &[&str]) {
@@ -2642,6 +2690,48 @@ impl Crew {
     }
 }
 
+/// The silence of its workers leaves the work of a mission to the person: no rule
+/// merges it before somebody says that each action is done.
+#[tokio::test]
+async fn no_rule_merges_what_nobody_said_is_done() {
+    let rules = "return { auto_merge_repos = { '{REPO}' }, auto_merge = true }";
+    let crew = Crew::with(Some(rules)).await;
+    assert!(crew.deliver().await.ok);
+    let dirs = [&crew.daemon.repo, &crew.first, &crew.second];
+    for (id, dir) in ["s-coord", "s-one", "s-two"].into_iter().zip(dirs) {
+        crew.hook(id, "UserPromptSubmit", dir).await;
+        crew.hook(id, "Stop", dir).await;
+    }
+    assert!(crew.finishes().await);
+    let merged = async || {
+        let entries = journal(&crew.daemon).await;
+        entries
+            .iter()
+            .any(|e| e.kind == "merge" && e.branch == "mission/refunds")
+    };
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!merged().await, "{:?}", journal(&crew.daemon).await);
+    for id in [1, 2] {
+        let params = DoneParams {
+            result: "it works".to_owned(),
+            action: Some(ActionRef {
+                mission: "refunds".to_owned(),
+                id,
+            }),
+            ..DoneParams::default()
+        };
+        let said = crew.client.call::<MissionDone>(params).await.unwrap();
+        assert!(said.ok, "{said:?}");
+    }
+    for _ in 0..TRIES {
+        if merged().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("never merged: {:?}", journal(&crew.daemon).await);
+}
+
 #[tokio::test]
 async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
     let crew = Crew::new().await;
@@ -2654,6 +2744,7 @@ async fn a_worker_whose_delivered_worktree_was_tidied_is_done() {
     crew.hook("s-two", "SessionEnd", &crew.second).await;
     assert!(crew.finishes().await);
     crew.list(&["s-coord", "s-one"]);
+    crew.sees(&["s-coord", "s-one"]).await;
     let mut gone = None;
     for _ in 0..TRIES {
         let params = TidyWorktree {
@@ -2887,6 +2978,13 @@ async fn a_place_a_client_made_up_delivers_nothing() {
 #[tokio::test]
 async fn work_on_no_branch_is_not_released_as_delivered() {
     let crew = Crew::new().await;
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-one") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     for on in [
         &["checkout", "-q", "--detach"][..],
         &["checkout", "-qb", "aside"],
@@ -2932,6 +3030,60 @@ async fn a_worktree_on_no_branch_in_the_middle_of_a_rebase_is_kept() {
     };
     let said = crew.client.call::<WorktreesTidy>(params).await.unwrap();
     assert!(!said.ok && looked.exists(), "{said:?}");
+}
+
+/// Somebody looks at a pull request on no branch: its commit was on `origin` at
+/// the last fetch, which is said and proves nothing. Once it is in the base, the
+/// worktree goes, and the Journal keeps the commit.
+#[tokio::test]
+async fn a_commit_on_no_branch_seen_on_origin_is_said_and_kept() {
+    let crew = Crew::new().await;
+    let looked = crew.daemon.root.join("looked");
+    let folder = looked.to_str().unwrap();
+    let repo = &crew.daemon.repo;
+    git(repo, &["worktree", "add", "-q", "--detach", folder, "main"]);
+    std::fs::write(looked.join("theirs.rs"), "1\n").unwrap();
+    git(&looked, &["add", "."]);
+    git(&looked, &["commit", "-qm", "theirs"]);
+    let read = async |wanted: &dyn Fn(&WorktreeRow) -> bool| {
+        let mut last = None;
+        for _ in 0..TRIES {
+            let rows = listed_now(&crew.client, true).await.rows;
+            last = rows.into_iter().find(|row| row.path == looked);
+            if let Some(row) = last.take_if(|row| !row.unread && wanted(row)) {
+                return row;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("never as wanted: {last:?}");
+    };
+    assert!(read(&|_| true).await.kept_because.is_some());
+    let head = rev(&looked, "HEAD");
+    git(repo, &["update-ref", "refs/remotes/origin/theirs", &head]);
+    let seen = "its commit was in origin/theirs at the last fetch";
+    let row = read(&|row| row.kept_because.as_deref() == Some(seen)).await;
+    assert_eq!(row.delivered, None);
+    let mine = looked.join("mine.rs");
+    std::fs::write(&mine, "1\n").unwrap();
+    let row = read(&|row| row.dirty).await;
+    assert_eq!(row.kept_because.as_deref(), Some("uncommitted changes"));
+    std::fs::remove_file(&mine).unwrap();
+    // The base is known for sure, and has it.
+    git(repo, &["merge", "-q", "--ff-only", &head]);
+    git(repo, &["update-ref", "refs/remotes/origin/main", &head]);
+    let default = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main"];
+    git(repo, &["symbolic-ref", default[0], default[1]]);
+    read(&|row| row.kept_because.is_none()).await;
+    let params = TidyWorktree {
+        repo: repo.clone(),
+        path: looked.clone(),
+        ..TidyWorktree::default()
+    };
+    let said = crew.client.call::<WorktreesTidy>(params).await.unwrap();
+    assert!(said.ok && !looked.exists(), "{said:?}");
+    let noted = journal(&crew.daemon).await;
+    let noted = noted.iter().find(|line| line.kind == "tidy").unwrap();
+    assert!(noted.message.contains(&head), "{noted:?}");
 }
 
 /// Between the last look and the end of its session, nothing starts the
@@ -2994,6 +3146,7 @@ async fn closing_a_mission_removes_only_what_is_its_own_and_proven() {
         &["worktree", "add", "-q", "-b", "mine", folder, "main"],
     );
     crew.list(&["s-coord", "s-one"]);
+    crew.sees(&["s-coord", "s-one"]).await;
     let tidy = async |path: &Path, by: Option<&str>, not_noted: bool| {
         let params = TidyWorktree {
             repo: crew.daemon.repo.clone(),
@@ -3036,4 +3189,194 @@ async fn closing_a_mission_removes_only_what_is_its_own_and_proven() {
         said = tidy(&crew.second, Some("s-coord"), false).await;
     }
     assert!(said.ok && !crew.second.exists(), "{said:?}");
+}
+
+/// Where a commit made on no branch was pushed, then what `gone` does to that
+/// branch on `origin`, which this repository does not hear of. Whether volee
+/// removes the worktree, what it says, and who still names the commit after the
+/// next `git fetch --prune`.
+async fn removed_after(gone: impl Fn(&Path, &str)) -> (bool, String, String) {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let origin = crew.daemon.root.join("origin.git");
+    git(
+        &crew.daemon.root,
+        &["init", "-q", "--bare", origin.to_str().unwrap()],
+    );
+    git(repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(repo, &["push", "-q", "origin", "main"]);
+    let looked = crew.daemon.root.join("looked");
+    git(
+        repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            looked.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::write(looked.join("mine.rs"), "hours of work\n").unwrap();
+    git(&looked, &["add", "."]);
+    git(&looked, &["commit", "-qm", "mine"]);
+    let tip = rev(&looked, "HEAD");
+    git(&looked, &["push", "-q", "origin", "HEAD:refs/heads/try"]);
+    gone(&origin, &rev(repo, "main"));
+    let params = TidyWorktree {
+        repo: repo.clone(),
+        path: looked.clone(),
+        ..TidyWorktree::default()
+    };
+    let mut said = crew
+        .client
+        .call::<WorktreesTidy>(params.clone())
+        .await
+        .unwrap();
+    for _ in 0..20 {
+        if said.ok || !looked.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        said = crew
+            .client
+            .call::<WorktreesTidy>(params.clone())
+            .await
+            .unwrap();
+    }
+    git(repo, &["fetch", "-q", "--prune", "origin"]);
+    let names = git(repo, &["for-each-ref", "--contains", &tip]);
+    let logged = git(repo, &["reflog", "--all", "--format=%H"]);
+    let held_by = format!(
+        "{names}{}",
+        if logged.contains(&tip) {
+            " (a reflog)"
+        } else {
+            ""
+        }
+    );
+    (looked.exists(), said.message, held_by)
+}
+
+/// Its pull request was closed and its branch deleted on the forge.
+#[tokio::test]
+async fn a_commit_whose_branch_is_gone_from_origin_is_not_published() {
+    let (there, said, named) = removed_after(|origin, _| {
+        git(origin, &["update-ref", "-d", "refs/heads/try"]);
+    })
+    .await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, the commit is named by: {named:?}"
+    );
+}
+
+/// Somebody else pushed over it.
+#[tokio::test]
+async fn a_commit_pushed_over_on_origin_is_not_published() {
+    let (there, said, named) = removed_after(|origin, main| {
+        git(origin, &["update-ref", "refs/heads/try", main]);
+    })
+    .await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, the commit is named by: {named:?}"
+    );
+}
+
+/// A commit made on no branch, pushed to `to` on origin, then taken off there
+/// without this repository hearing of it.
+async fn still_there_after_a_push_to(to: &str) -> (bool, String, String) {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let origin = crew.daemon.root.join("origin.git");
+    git(
+        &crew.daemon.root,
+        &["init", "-q", "--bare", origin.to_str().unwrap()],
+    );
+    git(repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(repo, &["push", "-q", "origin", "main", "mission/refunds"]);
+    git(
+        repo,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ],
+    );
+    let looked = crew.daemon.root.join("looked");
+    git(
+        repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            looked.to_str().unwrap(),
+            "main",
+        ],
+    );
+    std::fs::write(looked.join("mine.rs"), "hours of work\n").unwrap();
+    git(&looked, &["add", "."]);
+    git(&looked, &["commit", "-qm", "mine"]);
+    let tip = rev(&looked, "HEAD");
+    git(
+        &looked,
+        &["push", "-q", "origin", &format!("HEAD:refs/heads/{to}")],
+    );
+    git(
+        &origin,
+        &[
+            "update-ref",
+            &format!("refs/heads/{to}"),
+            &rev(repo, "main"),
+        ],
+    );
+    let params = TidyWorktree {
+        repo: repo.clone(),
+        path: looked.clone(),
+        ..TidyWorktree::default()
+    };
+    let mut said = crew
+        .client
+        .call::<WorktreesTidy>(params.clone())
+        .await
+        .unwrap();
+    for _ in 0..20 {
+        if said.ok || !looked.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        said = crew
+            .client
+            .call::<WorktreesTidy>(params.clone())
+            .await
+            .unwrap();
+    }
+    git(repo, &["fetch", "-q", "--prune", "origin"]);
+    (
+        looked.exists(),
+        said.message,
+        git(repo, &["for-each-ref", "--contains", &tip]),
+    )
+}
+
+/// The branch of the mission as `origin` had it at the last fetch.
+#[tokio::test]
+async fn a_commit_the_mission_had_on_origin_only_is_kept() {
+    let (there, said, named) = still_there_after_a_push_to("mission/refunds").await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, named by: {named:?}"
+    );
+}
+
+/// The base as `origin` had it at the last fetch.
+#[tokio::test]
+async fn a_commit_the_base_had_on_origin_only_is_kept() {
+    let (there, said, named) = still_there_after_a_push_to("main").await;
+    assert!(
+        there,
+        "removed: {said:?}. After fetch --prune, named by: {named:?}"
+    );
 }

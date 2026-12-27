@@ -40,6 +40,8 @@ pub(crate) struct Zoom {
     pub(crate) waits: i64,
     /// Until when volee opens.
     pub(crate) opening: i64,
+    /// The actions of the mission zoomed on.
+    pub(crate) sheet: crate::missions::sheet::Sheet,
 }
 
 /// How long volee opens after it has the first agents: the daemon gives the
@@ -65,7 +67,8 @@ impl App {
     /// frame, its margins and the line that says why leave.
     fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
-        let taken = 2 + i32::from(self.why_overview().is_some());
+        let above = i32::from(self.zoom.sheet.rows);
+        let taken = 2 + i32::from(self.why_overview().is_some()) + above;
         (i32::from(area.width) - 4, i32::from(area.height) - taken)
     }
 
@@ -182,6 +185,7 @@ impl App {
         } else if let Some(on) = self.selected.clone() {
             self.zoom.on.push(on);
             self.zoom.top = 0;
+            self.zoom.sheet.at = None;
         }
         self.zone = crate::app::Zone::View;
     }
@@ -211,6 +215,52 @@ impl App {
             .collect()
     }
 
+    /// The mission the selection is of, and that line.
+    pub(crate) fn mission_selected(&self) -> Option<(String, String)> {
+        let agent = self.selected_agent()?;
+        let card = self.mission_of(agent)?;
+        Some((card.name.clone(), agent.session_id.clone()))
+    }
+
+    /// Stays on it when that line left the list.
+    pub(crate) fn follow_selected(&mut self, on: Option<(String, String)>) {
+        let Some((mission, was)) = on.filter(|(_, was)| self.selected.as_ref() == Some(was)) else {
+            return;
+        };
+        let there = self.agent(&was).is_some_and(|a| self.shown(a));
+        if there || self.decision(&was).is_some() {
+            return;
+        }
+        if let Some(now) = self.line_of(&mission).filter(|a| self.shown(a)) {
+            self.selected = Some(now.session_id.clone());
+        }
+    }
+
+    /// The missions zoomed on, and the line each one is.
+    pub(crate) fn missions_zoomed(&self) -> Vec<(String, String)> {
+        let on = self.zoom.on.iter().filter_map(|id| {
+            let card = self.mission_shown(self.agent(id)?)?;
+            Some((card.name.clone(), id.clone()))
+        });
+        on.collect()
+    }
+
+    /// Stays on them when another agent went on with one: its line is now that
+    /// agent's, or one above both.
+    pub(crate) fn follow_missions(&mut self, missions: Vec<(String, String)>) {
+        for (mission, was) in missions {
+            let Some(now) = self.line_of(&mission).map(|a| a.session_id.clone()) else {
+                continue;
+            };
+            for id in self.zoom.on.iter_mut().filter(|id| **id == was) {
+                id.clone_from(&now);
+            }
+            if self.selected.as_ref() == Some(&was) {
+                self.selected = Some(now);
+            }
+        }
+    }
+
     /// Leaves a zoom that has not the selection any more.
     pub(crate) fn settle_zoom(&mut self) {
         while let Some(on) = self.zoom.on.last() {
@@ -232,6 +282,9 @@ impl App {
     /// fit of the selected agent, then to the one that is there on screen.
     pub(crate) fn walk(&mut self, way: Way) {
         let level = self.level();
+        if matches!(way, Way::Up | Way::Down) && self.walk_actions(way == Way::Down) {
+            return;
+        }
         let (width, height) = self.room();
         let top = self.settle_top(level, width, height);
         let plan = layout::plan(self, level, width);

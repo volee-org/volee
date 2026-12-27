@@ -12,7 +12,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-use super::{Frame, age, boxed, changes, panel, percent, place_of, put, rail, role_in, since};
+use super::{Frame, age, boxed, panel, percent, place_of, put, rail, role_in, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
@@ -270,6 +270,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Some(Overlay::Update(file)) => update(buffer, area, &file),
         Some(Overlay::Themes(picker)) => crate::picker::draw(app, &picker, buffer, area),
+        Some(Overlay::Wait(window)) => crate::saver::draw(app, window, buffer, area),
         Some(Overlay::Sound(window)) => crate::chime::draw(app, &window, buffer, area),
         Some(Overlay::Link(form)) => crate::link::draw(&form, buffer, area),
         Some(Overlay::Diff(choice)) => crate::act::diff::draw(&choice, buffer, area),
@@ -388,7 +389,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
     let line = |act, what: &str| format!("  {:<12} {what}", crate::leader::sequence(act));
     let new = line(
         crate::leader::Act::NewWorker,
-        "new worker (a m mission, a l lead)",
+        "new mission (a m: with a coordinator, a l: lead)",
     );
     let close = line(
         crate::leader::Act::CloseMission,
@@ -469,6 +470,15 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         ("  s            Worktrees: set aside work nobody took", text),
+        ("ACTIONS (+ on a mission)", head),
+        (
+            "  ↑↓  o  s     one action; its whole result; start it",
+            text,
+        ),
+        (
+            "  n  v  1      one more; a version: its number, its release",
+            text,
+        ),
         (
             "  f F  p       Worktrees: free its builds, all; its setup",
             text,
@@ -551,12 +561,15 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         ("mission", agent.mission.clone().unwrap_or_default()),
         ("repo", place_of(agent)),
-        ("branch", agent.branch.clone().unwrap_or_default()),
+        (
+            "branch",
+            app.branch_of(agent).unwrap_or_default().to_owned(),
+        ),
         (
             "base",
             crate::act::draw::shown_base(agent.base.as_deref(), agent.base_source.as_deref()),
         ),
-        ("changes", changes(agent)),
+        ("changes", app.work_of(agent, u16::MAX)),
         (
             "model",
             agent.model.clone().unwrap_or_else(|| "?".to_owned()),

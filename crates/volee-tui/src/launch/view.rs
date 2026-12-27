@@ -3,10 +3,12 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
+use unicode_width::UnicodeWidthStr;
 
 use super::form::Field;
-use super::{EFFORTS, Form, Kind, MODELS, Setup, Where, plan};
+use super::{Form, Kind, Setup, Where, plan};
 use crate::draw::{put, windows};
+use crate::missions::choice;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
 
@@ -15,19 +17,29 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
     const WIDTH: u16 = 92;
     // The frame, and two columns on each side.
     let room = usize::from(WIDTH.min(area.width.saturating_sub(2)).saturating_sub(6));
-    let mut lines = wrapped(body(form, setup, room, true), room);
+    // One line says what will run on a screen of this size.
+    let small = area.width <= 100;
+    let said = |explained| {
+        if form.whole {
+            whole(form, setup, room)
+        } else {
+            wrapped(body(form, setup, room, explained, small), room)
+        }
+    };
+    let mut lines = said(true);
     // An empty line above the keys, when there is room; it is no smaller for
     // a form that says less.
-    let rows = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX).max(22);
-    let inside = windows::window(buffer, area, WIDTH, rows, "new");
+    let rows = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX).max(20);
+    let inside = windows::window(buffer, area, WIDTH, rows, title(form.kind));
     // The keys stay on screen, whatever else does not fit.
     let tall = usize::from(inside.height.saturating_sub(1));
     // A sentence that does not fit goes on the next line, never cut.
     if lines.len() > tall {
-        lines = wrapped(body(form, setup, room, false), room);
+        lines = said(false);
     }
     lines.truncate(tall);
     let keys = match form.current() {
+        _ if form.whole => "↵ launch   esc back to the fields",
         Field::Path if form.kind == Kind::Mission && !form.adds_path() => {
             "path of one more repository   ↵ launch   tab next field   esc cancel"
         }
@@ -38,7 +50,7 @@ pub(crate) fn draw(form: &Form, setup: &Setup, buffer: &mut Buffer, area: Rect) 
         Field::Repositories => "tab next field   ←→ move   space tick   ↵ launch   esc cancel",
         Field::Path => "tab complete, then next field   ↑↓ suggestion   ↵ launch   esc cancel",
         Field::Remember => "tab next field   space tick   ↵ launch   esc cancel",
-        Field::Name => "tab next field   shift+tab back to the kind   ↵ launch   esc cancel",
+        Field::Task | Field::Name => "tab next field   ↵ launch   esc cancel",
         _ => "tab next field   ←→ change   ↵ launch   esc cancel",
     };
     for (y, (line, style)) in (inside.y..).zip(lines) {
@@ -91,67 +103,57 @@ fn wrapped(lines: Vec<(String, Style)>, room: usize) -> Vec<(String, Style)> {
     out
 }
 
-/// The three things that can be launched, each with its line.
-fn choices(form: &Form, room: usize) -> Vec<(String, Style)> {
-    [
-        (
-            Kind::Worker,
-            "one task in one repository, on its own branch.",
-            " Say it in one sentence.",
-        ),
-        (
-            Kind::Mission,
-            "one goal over several repositories. A coordinator splits it.",
-            "",
-        ),
-        (
-            Kind::Lead,
-            "a session you talk to. It starts the others and edits nothing.",
-            "",
-        ),
-    ]
-    .map(|(kind, line, more)| {
-        let chosen = kind == form.kind;
-        let pointer = if chosen && form.current() == Field::Kind {
-            "▸"
-        } else {
-            " "
-        };
-        let dot = if chosen { "●" } else { "○" };
-        let mut text = format!("{pointer} {dot} {:<9}{line}", kind.word());
-        if text.chars().count() + more.len() <= room {
-            text.push_str(more);
-        }
-        let style = if chosen {
-            bold(theme::LAVENDER)
-        } else {
-            fg(theme::DIM)
-        };
-        (text, style)
-    })
-    .into()
+/// What the window makes.
+fn title(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Worker | Kind::Mission => "new mission",
+        Kind::Lead => "new lead",
+    }
 }
 
-/// What the chosen kind costs and when to take it, two lines at most.
-fn about(kind: Kind) -> [&'static str; 2] {
+/// What it costs and what it does, two lines at most.
+fn about(kind: Kind) -> &'static [&'static str] {
     match kind {
-        Kind::Worker => [
-            "One session, the cheapest: take it when the task fits in one sentence.",
-            "It gets volee's hooks. The repository's files are not changed.",
+        Kind::Worker => &["One agent does it all. No branch is shown until it writes something."],
+        Kind::Mission => &[
+            "The coordinator splits it, starts one agent per action and reports.",
+            "Each agent spends your quota.",
         ],
-        Kind::Mission => [
-            "You launch the mission; its coordinator launches one worker per task and reports.",
-            "Each worker spends your quota.",
-        ],
-        Kind::Lead => [
+        Kind::Lead => &[
             "Take a lead to ask rather than launch: \"fix the menu, then the refunds\".",
-            "One lead is enough. You can launch workers yourself with or without it.",
+            "One lead is enough. You can launch missions yourself with or without it.",
         ],
     }
 }
 
+/// `value`, then the first of `said` that leaves the line whole in `room`.
+fn with_words(value: &str, said: &[String], room: usize) -> String {
+    let fits = |words: &&String| value.width() + 3 + words.width() + 16 <= room;
+    let words = said.iter().filter(|words| !words.is_empty()).find(fits);
+    words.map_or_else(|| value.to_owned(), |words| format!("{value}   {words}"))
+}
+
+/// What is said of the effort: the words that asked for it, what it costs.
+fn effort_words(form: &Form) -> [String; 2] {
+    if choice::EFFORTS[form.effort] != "max" {
+        return [String::new(), String::new()];
+    }
+    let cost = "costs far more of your quota · ← high".to_owned();
+    if form.measured {
+        return [String::new(), cost];
+    }
+    let asked = choice::asked_for_depth(&form.task);
+    [format!("{asked} · {cost}"), cost]
+}
+
 #[allow(clippy::too_many_lines)] // One field per arm, read from top to bottom.
-fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String, Style)> {
+fn body(
+    form: &Form,
+    setup: &Setup,
+    room: usize,
+    explained: bool,
+    small: bool,
+) -> Vec<(String, Style)> {
     let marked = |field: Field| if form.current() == field { "▸" } else { " " };
     let style = |field: Field| {
         if form.current() == field {
@@ -180,11 +182,9 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
         .checked_sub(1)
         .and_then(|at| form.unders().get(at).map(|u| u.1.clone()))
         .unwrap_or_else(|| "nobody".to_owned());
-    let mut lines = choices(form, room);
-    lines.push((String::new(), fg(theme::TEXT)));
+    let mut lines = Vec::new();
     for field in form.fields() {
         match field {
-            Field::Kind => {}
             Field::Repository => {
                 let label = if form.kind == Kind::Lead {
                     "directory"
@@ -231,13 +231,24 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
                 };
                 lines.push((format!("{} [{tick}] {what}", marked(field)), style(field)));
             }
-            Field::Name => lines.push(line(field, "name", typed(field, &form.name))),
-            Field::Task => {
-                let label = match form.kind {
-                    Kind::Mission => "goal",
-                    Kind::Lead => "first task",
-                    Kind::Worker => "task",
+            Field::Name => {
+                let proposed = !form.named && !form.name.is_empty();
+                let said = if proposed { "from your words" } else { "" };
+                let value = with_words(&typed(field, &form.name), &[said.to_owned()], room);
+                lines.push(line(field, "name", value));
+            }
+            Field::Agents => {
+                let (value, said) = if form.kind == Kind::Mission {
+                    ("a coordinator", "it starts one agent per action")
+                } else {
+                    ("one", "or a coordinator that starts several")
                 };
+                let value = with_words(&pick(value), &[said.to_owned()], room);
+                lines.push(line(field, "agents", value));
+            }
+            Field::Task => {
+                let lead = form.kind == Kind::Lead;
+                let label = if lead { "first task" } else { "what" };
                 lines.push(line(field, label, typed(field, &form.task)));
             }
             Field::Under => lines.push(line(field, "under", pick(&under))),
@@ -268,20 +279,28 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
                 }
                 lines.push(line(field, "repositories", ticks.join("  ")));
             }
-            Field::Model => lines.push(line(
-                field,
-                if form.kind == Kind::Mission {
+            Field::Model => {
+                let label = if form.kind == Kind::Mission {
                     "coordinator"
                 } else {
                     "model"
-                },
-                pick(MODELS[form.model]),
-            )),
-            Field::Effort => lines.push(line(field, "effort", pick(EFFORTS[form.effort]))),
+                };
+                let proposed = form.choice_of_words().filter(|_| !form.modelled);
+                let asked = !form.task.trim().is_empty() || form.kind == Kind::Mission;
+                let why = proposed.filter(|_| asked).map(|c| choice::why(&c));
+                let model = pick(form.models.get(form.model).map_or("default", |m| m));
+                let value = with_words(&model, &[why.unwrap_or_default()], room);
+                lines.push(line(field, label, value));
+            }
+            Field::Effort => {
+                let effort = pick(choice::EFFORTS[form.effort]);
+                let value = with_words(&effort, &effort_words(form), room);
+                lines.push(line(field, "effort", value));
+            }
             Field::WorkerModel => {
                 lines.push(line(
                     field,
-                    "its workers",
+                    "its agents",
                     pick(form.worker_models()[form.worker_model]),
                 ));
             }
@@ -303,10 +322,14 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
                 fg(theme::DIM),
             ));
         } else {
-            lines.extend(about(form.kind).map(|l| (l.to_owned(), fg(theme::DIM))));
+            lines.extend(
+                about(form.kind)
+                    .iter()
+                    .map(|l| ((*l).to_owned(), fg(theme::DIM))),
+            );
         }
     }
-    lines.extend(will_run(form, setup, room));
+    lines.extend(will_run(form, setup, room, small));
     if let Some(why) = &form.refused {
         lines.extend(why.lines().map(|line| (line.to_owned(), fg(theme::RED))));
     }
@@ -314,13 +337,63 @@ fn body(form: &Form, setup: &Setup, room: usize, explained: bool) -> Vec<(String
 }
 
 /// Where it will run and the command, so that the person sees both before.
-fn will_run(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
-    let mut lines = Vec::new();
-    lines.push((String::new(), fg(theme::TEXT)));
+fn will_run(form: &Form, setup: &Setup, room: usize, small: bool) -> Vec<(String, Style)> {
+    let mut lines = vec![(String::new(), fg(theme::TEXT))];
+    let shown = planned(form, setup).map(|plan| plan.shown().replacen(" -", " --bg -", 1));
+    if small {
+        let run = shown.unwrap_or_else(|why| format!("({why})"));
+        let width = room.saturating_sub(10).max(1);
+        lines.extend(
+            wrap_command(&run, width, 1)
+                .into_iter()
+                .map(|line| (format!("WILL RUN  {line}"), fg(theme::DIM))),
+        );
+        lines.push((format!("          {WHOLE}"), fg(theme::DIM)));
+        return lines;
+    }
     lines.push((
         "WILL RUN  opens here, in volee: a Claude background session".to_owned(),
         bold(theme::MAUVE),
     ));
+    match shown {
+        Ok(command) => {
+            let width = room.saturating_sub(2).max(1);
+            let command = wrap_command(&command, width, 3).into_iter();
+            lines.extend(command.map(|line| (format!("  {line}"), fg(theme::DIM))));
+            lines.push((format!("  {WHOLE}"), fg(theme::DIM)));
+        }
+        Err(why) => lines.push((format!("  ({why})"), fg(theme::DIM))),
+    }
+    lines
+}
+
+/// The key that shows all of it: no field takes it.
+const WHOLE: &str = "ctrl+o the whole command";
+
+/// All that will run, each word whole.
+fn whole(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
+    let mut lines = vec![
+        (
+            "WILL RUN  opens here, in volee: a Claude background session".to_owned(),
+            bold(theme::MAUVE),
+        ),
+        (String::new(), fg(theme::TEXT)),
+    ];
+    match planned(form, setup) {
+        Ok(plan) => {
+            let words = plan.argv.iter().map(|word| volee_mux::shell::quote(word));
+            let command: Vec<String> = words.collect();
+            let command = command.join(" ").replacen(" -", " --bg -", 1);
+            let command = wrap_command(&command, room.max(1), usize::MAX);
+            lines.extend(command.into_iter().map(|line| (line, fg(theme::TEXT))));
+        }
+        Err(why) => lines.push((format!("({why})"), fg(theme::DIM))),
+    }
+    lines
+}
+
+/// The launch as it would be now.
+fn planned(form: &Form, setup: &Setup) -> Result<super::Plan, String> {
     // Nothing is refused while a field is only empty: the command is shown
     // with a stand-in, and a refusal is said only for a name that was typed.
     let mut request = form.request();
@@ -330,19 +403,7 @@ fn will_run(form: &Form, setup: &Setup, room: usize) -> Vec<(String, Style)> {
     if request.task.trim().is_empty() {
         "…".clone_into(&mut request.task);
     }
-    match plan(&request, setup, "…", Where::Background) {
-        Ok(plan) => {
-            let command = plan.shown().replacen(" -", " --bg -", 1);
-            let width = room.saturating_sub(2).max(1);
-            lines.extend(
-                wrap_command(&command, width, 3)
-                    .into_iter()
-                    .map(|line| (format!("  {line}"), fg(theme::DIM))),
-            );
-        }
-        Err(why) => lines.push((format!("  ({why})"), fg(theme::DIM))),
-    }
-    lines
+    plan(&request, setup, "…", Where::Background)
 }
 
 /// `command` cut between its words into at most `lines` lines of `width`

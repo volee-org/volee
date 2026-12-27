@@ -19,7 +19,7 @@ import subprocess
 import time
 
 import journey as J
-from common import listed, listed_session, processes, to_field
+from common import choose, listed, listed_session, processes, to_field
 
 SIZES = ((80, 24), (100, 30), (190, 50))
 
@@ -135,15 +135,13 @@ def run(j):
     one = j.prefix + "-one"
     ui.keys("1")
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens on a worker", ui.sees("● worker", "‹ choose ›"))
-    ui.keys("Right")
-    j.require("the project is one that is offered", ui.sees("‹ app ›"), ui.screen())
-    j.require("then its name", to_field(ui, "name"))
-    ui.type(one)
-    ui.keys("Tab")
+    j.require("the dialog opens on what is wanted", ui.sees("▸ what", "‹ choose ›"))
     ui.type("Run exactly this one shell command, then stop: {} prepare never {}".format(
         j.binary, app))
-    ui.keys("Tab", "Tab", "Right", "Right")
+    choose(j, ui, "repository", "app")
+    j.require("then its name", to_field(ui, "name"))
+    ui.type(one)
+    choose(j, ui, "model", "haiku")
     ui.keys("Enter")
     j.require("the worker says that its worktree is prepared",
               ui.sees("preparing", "bun install", timeout=30), ui.screen())
@@ -166,7 +164,7 @@ def run(j):
     j.check("the production one was not", not os.path.exists(os.path.join(place, ".env.production")))
     j.check("the worktree is on its own branch",
             j.run(["git", "-C", place, "branch", "--show-current"], env=j.env).stdout.strip()
-            == "worktree-" + one)
+            == "mission/" + one)
     j.check("and it is the only worktree made",
             len(git("worktree", "list").stdout.splitlines()) == 2, git("worktree", "list").stdout)
 
@@ -268,7 +266,7 @@ def run(j):
 
     # git takes the folder away first, then the branch.
     j.check("and its branch",
-            j.wait(lambda: "worktree-" + three not in branches(), 10), branches())
+            j.wait(lambda: "mission/" + three not in branches(), 10), branches())
 
     # ---- volee stops while it prepares ---------------------------------------------------------
     four = j.prefix + "-four"

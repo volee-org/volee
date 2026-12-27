@@ -33,6 +33,7 @@ pub(crate) async fn close(
     json: bool,
     remove: Vec<String>,
     frozen: bool,
+    undone: Vec<u32>,
 ) -> Result<()> {
     use anyhow::{Context, bail};
     let snapshot = snapshot().await?;
@@ -75,6 +76,7 @@ pub(crate) async fn close(
             summary: summary.unwrap_or_default(),
             by,
             frozen,
+            undone,
         };
         tokio::task::spawn_blocking(move || volee_tui::close::run(&plan, &closing, &reach, &say))
             .await

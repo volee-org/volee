@@ -136,7 +136,9 @@ impl App {
         // Aligned on the steps, so that none is skipped or drawn twice.
         let next = self.now * fps / 1_000 + 1;
         let at = (next * 1_000 + fps - 1) / fps;
-        u64::try_from(at - self.now).ok().map(|ms| ms.max(1))
+        u64::try_from(at - self.now)
+            .ok()
+            .map(|ms| self.saver.slowed(ms.max(1)))
     }
 
     /// The spinner of an agent at work, or `still` when nothing moves.
@@ -173,6 +175,8 @@ impl App {
     pub(crate) fn call_of(&self, agent: &UiAgent, status: Status) -> Option<Color> {
         if status.waits_for_you() {
             Some(self.pulse(theme::RED.into(), 1_000))
+        } else if status == Status::Result {
+            Some(theme::GREEN.into())
         } else if status == Status::Finished
             && self.animates()
             && !self.motion.read.contains(&agent.session_id)
@@ -277,6 +281,7 @@ impl App {
                 } else if status != was {
                     match status {
                         Status::Finished if !unread => say(session, parent, Said::Finished),
+                        Status::Result => say(session, parent, Said::Finished),
                         Status::Idle | Status::Merged if was == Status::Working => {
                             say(session, parent, Said::Rested);
                         }

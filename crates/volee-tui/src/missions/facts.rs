@@ -1,0 +1,503 @@
+//! What a mission without a coordinator is on screen: with one agent, that
+//! agent's own card and line; with several, a line of its own above them.
+
+use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::work::{Action, Origin, Step};
+
+use crate::app::{App, Status, TO_CLOSE};
+
+/// The start of the id of a mission shown above its agents: no session id
+/// looks like this.
+const NODE: &str = "\u{1}mission:";
+
+/// Whether this line is a mission, and no agent.
+pub(crate) fn is_node(agent: &UiAgent) -> bool {
+    agent.session_id.starts_with(NODE)
+}
+
+/// Whether nobody was started to coordinate it: its agents, or the one it has,
+/// are all there is to show.
+fn stands_alone(card: &MissionCard) -> bool {
+    card.no_session && card.closed_on.is_none()
+}
+
+/// Whether it works on a branch beside that of its mission, and hands its work
+/// over there: that branch is then what its own is compared with.
+fn on_its_own(agent: &UiAgent) -> bool {
+    agent.branch.is_some() && agent.branch == agent.base
+}
+
+pub(super) fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
+    agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
+}
+
+/// Whether this agent is listed whatever the person reads or hides: it runs,
+/// it is prepared, or the daemon keeps it.
+fn stays(agent: &UiAgent) -> bool {
+    let stopped = matches!(
+        agent.state,
+        Some(volee_core::AgentState::Stopped | volee_core::AgentState::Lost)
+    );
+    agent.kept || agent.preparation.is_some() || agent.alive && !stopped
+}
+
+/// The snapshot where every open mission has exactly one line: its coordinator,
+/// or its only agent when that one is there to stay. A line of its own is added
+/// for any other, with its agents under it, if it has some.
+pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
+    let mut nodes = Vec::new();
+    for card in snapshot.missions.iter().filter(|c| c.closed_on.is_none()) {
+        let is_it = if card.no_session {
+            let mut team = snapshot.agents.iter().filter(|a| works_for(a, card));
+            team.next().is_some_and(stays) && team.next().is_none()
+        } else {
+            let mut agents = snapshot.agents.iter();
+            agents.any(|a| {
+                a.place == Place::Mission
+                    && a.mission.as_ref() == Some(&card.name)
+                    && (stays(a) || a.finished)
+            })
+        };
+        if is_it {
+            continue;
+        }
+        let id = format!("{NODE}{}", card.name);
+        for agent in &mut snapshot.agents {
+            if works_for(agent, card) {
+                agent.parent = Some(id.clone());
+            }
+        }
+        let folder = card.trees.first().map(|tree| tree.folder.clone());
+        nodes.push(UiAgent {
+            session_id: id,
+            name: Some(card.name.clone()),
+            place: Place::Mission,
+            parent: card.parent.clone(),
+            mission: Some(card.name.clone()),
+            objective: card.objective.clone(),
+            repo: card.trees.first().and_then(|tree| folder_name(&tree.repo)),
+            cwd: folder.unwrap_or_default(),
+            // It has no session: nothing reads it as one that runs.
+            kept: true,
+            ..UiAgent::default()
+        });
+    }
+    snapshot.agents.extend(nodes);
+    snapshot
+}
+
+/// The agents and missions as the daemon says them: closing one acts on
+/// sessions, and a line made here has none.
+pub(crate) fn without_nodes(snapshot: &Snapshot) -> Snapshot {
+    let mut snapshot = snapshot.clone();
+    snapshot.agents.retain(|agent| !is_node(agent));
+    snapshot
+}
+
+pub(crate) fn folder_name(path: &std::path::Path) -> Option<String> {
+    path.file_name().map(|n| n.to_string_lossy().into_owned())
+}
+
+/// The name of a mission on screen: that of the version it prepares, else its
+/// own.
+pub(crate) fn title_of(card: &MissionCard) -> String {
+    let version = card.version.as_ref().map(|card| &card.version);
+    version
+        .and_then(|v| Some(format!("{} {}", folder_name(&v.repo)?, v.number)))
+        .unwrap_or_else(|| card.name.clone())
+}
+
+/// How many of its actions are done, in progress and not started, asked or
+/// proposed. The release of a version is none of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Counts {
+    done: usize,
+    doing: usize,
+    next: usize,
+}
+
+impl Counts {
+    pub(crate) fn of(card: &MissionCard) -> Self {
+        let mut counts = Self::default();
+        for action in card.actions.iter().filter(|a| !a.release) {
+            match action.state {
+                Step::Done => counts.done += 1,
+                Step::Doing => counts.doing += 1,
+                Step::Next => counts.next += 1,
+            }
+        }
+        counts
+    }
+
+    /// `2 done · 1 doing · 1 next`, or `1 next` alone within less than that;
+    /// nothing for a mission of one action, which its state already says.
+    pub(crate) fn words(self, next: &str, room: usize) -> String {
+        let all = [
+            (self.done, "done"),
+            (self.doing, "doing"),
+            (self.next, next),
+        ];
+        if self.done + self.doing + self.next < 2 {
+            return String::new();
+        }
+        let some = all.iter().filter(|(n, _)| *n > 0);
+        let words: Vec<String> = some.map(|(n, word)| format!("{n} {word}")).collect();
+        let words = words.join(" · ");
+        if words.chars().count() <= room {
+            return words;
+        }
+        self.next_words(next)
+            .filter(|words| words.len() <= room)
+            .unwrap_or_default()
+    }
+
+    /// `2 next`, when something is.
+    fn next_words(self, next: &str) -> Option<String> {
+        (self.next > 0).then(|| format!("{} {next}", self.next))
+    }
+}
+
+/// How many actions were proposed and never chosen.
+pub(crate) fn proposals(card: &MissionCard) -> usize {
+    let left = |a: &&Action| {
+        a.origin == Origin::Proposed && a.state == Step::Next && a.started_by.is_none()
+    };
+    card.actions.iter().filter(left).count()
+}
+
+impl App {
+    /// The open mission `agent` works for, when nobody coordinates it, or the
+    /// one this line was made for.
+    pub(crate) fn mission_of(&self, agent: &UiAgent) -> Option<&MissionCard> {
+        let name = agent.mission.as_ref()?;
+        self.snapshot
+            .missions
+            .iter()
+            .find(|card| &card.name == name && card.closed_on.is_none())
+            .filter(|card| is_node(agent) || stands_alone(card) && works_for(agent, card))
+    }
+
+    /// The mission this line is: the one its only agent works for, or the one
+    /// written above its agents.
+    pub(crate) fn mission_shown(&self, agent: &UiAgent) -> Option<&MissionCard> {
+        let card = self.mission_of(agent)?;
+        // Under its line, it is one of several.
+        let one = agent.parent.as_deref().is_none_or(|p| !p.starts_with(NODE));
+        one.then_some(card)
+    }
+
+    /// The line that is this mission now: another agent may have taken over, or
+    /// several work for it.
+    pub(crate) fn line_of(&self, mission: &str) -> Option<&UiAgent> {
+        let mut agents = self.snapshot.agents.iter();
+        agents.find(|a| self.mission_shown(a).is_some_and(|c| c.name == mission))
+    }
+
+    /// Whether it was all of an open mission, wrote something, stopped, and has
+    /// nobody that runs above it: the daemon judges the rest.
+    pub(crate) fn left_whole(&self, agent: &UiAgent) -> bool {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        !agent.alive
+            && agent.wrote
+            && self.mission_shown(agent).is_some()
+            && above.is_none_or(|above| !above.alive)
+    }
+
+    /// Whether this line is a mission: a coordinator, or [`App::mission_shown`].
+    pub(crate) fn is_mission(&self, agent: &UiAgent) -> bool {
+        agent.place == Place::Mission || self.mission_shown(agent).is_some()
+    }
+
+    /// Whether it carries the mark of what others hang from: a lead or a
+    /// mission.
+    pub(crate) fn leads(&self, agent: &UiAgent) -> bool {
+        agent.place == Place::Lead || self.is_mission(agent)
+    }
+
+    /// The name a line has: that of the mission it is, else the agent's.
+    pub(crate) fn title(&self, agent: &UiAgent) -> String {
+        self.mission_shown(agent)
+            .map_or_else(|| Self::name(agent), title_of)
+    }
+
+    /// The branch of an agent, once something is written on it: before that,
+    /// nobody has to be told that a mission has one.
+    pub(crate) fn branch_of<'a>(&self, agent: &'a UiAgent) -> Option<&'a str> {
+        let branch = agent.branch.as_deref()?;
+        let hidden = |card: &&MissionCard| {
+            Some(&card.name) == agent.mission.as_ref()
+                && card.trees.iter().any(|t| t.branch == branch && !t.shown)
+        };
+        let cards = &self.snapshot.missions;
+        (!cards.iter().any(|card| hidden(&card))).then_some(branch)
+    }
+
+    /// What git says of its work, within `width` columns; nothing before
+    /// something is written on the branch of its mission.
+    pub(crate) fn changes_of(&self, agent: &UiAgent, width: u16) -> String {
+        if agent.branch.is_some() && self.branch_of(agent).is_none() {
+            return String::new();
+        }
+        self.work_of(agent, width)
+    }
+
+    /// The same, wherever it is. In a mission nobody coordinates, nobody ends an
+    /// agent because it handed its work over, and its work is in no base yet:
+    /// the numbers of the mission are said where the mission is.
+    pub(crate) fn work_of(&self, agent: &UiAgent, width: u16) -> String {
+        let Some(card) = self.mission_of(agent) else {
+            return crate::draw::changes_within(agent, width);
+        };
+        if is_node(agent) || self.mission_shown(agent).is_some() && !on_its_own(agent) {
+            let line = agent;
+            return self.work_on(card).map_or_else(String::new, |agent| {
+                let on_mission = None;
+                let agent = UiAgent {
+                    on_mission,
+                    ..agent.clone()
+                };
+                let said = crate::draw::changes_within(&agent, width);
+                // A line above its agents says only what there is.
+                if is_node(line) && said == "no commit" {
+                    return String::new();
+                }
+                said
+            });
+        }
+        let clean = |c: volee_proto::ui::Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
+        match &agent.branch {
+            Some(branch)
+                if on_its_own(agent) && agent.wrote && agent.changes.is_some_and(clean) =>
+            {
+                format!("in {branch}")
+            }
+            _ => crate::draw::changes_within(agent, width),
+        }
+    }
+
+    /// The agent that works, or worked, right on the branch of the mission: its
+    /// numbers are those of the mission.
+    pub(crate) fn work_on(&self, card: &MissionCard) -> Option<&UiAgent> {
+        let on = |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some();
+        let team = self.snapshot.agents.iter().filter(on);
+        team.max_by_key(|a| (a.alive, a.since))
+    }
+
+    /// `2 done · 1 doing · 1 next` for the line of a mission.
+    pub(crate) fn counts_of(&self, agent: &UiAgent, room: usize) -> String {
+        let next = if self.to_close(agent) {
+            "proposed"
+        } else {
+            "next"
+        };
+        self.mission_shown(agent)
+            .map(|card| Counts::of(card).words(next, room))
+            .unwrap_or_default()
+    }
+
+    /// `2 next`, or `to close`, for a line with no room for the rest.
+    pub(crate) fn next_of(&self, agent: &UiAgent) -> Option<String> {
+        let card = self.mission_shown(agent)?;
+        if self.to_close(agent) {
+            return Some(TO_CLOSE.to_owned());
+        }
+        Counts::of(card).next_words("next")
+    }
+
+    /// Whether its mission is over: nothing is asked or on its way, somebody
+    /// said what came of it and that was read, and the sessions that did it
+    /// ended with nothing left to take. What was proposed and never chosen does
+    /// not hold it.
+    pub(crate) fn to_close(&self, agent: &UiAgent) -> bool {
+        self.mission_of(agent)
+            .is_some_and(|card| self.is_over(card))
+    }
+
+    fn is_over(&self, card: &MissionCard) -> bool {
+        let version = card.version.as_ref();
+        let waits = |a: &Action| {
+            let left = a.origin == Origin::Proposed && a.state == Step::Next;
+            !(a.state == Step::Done || a.release || left && a.started_by.is_none())
+        };
+        if !stands_alone(card)
+            || newest_result(card).is_none()
+            || self.result_to_read(card).is_some()
+            || version.is_some_and(|version| !version.released())
+            || card.actions.iter().any(waits)
+        {
+            return false;
+        }
+        let team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        let team: Vec<&UiAgent> = team.collect();
+        // Nobody is left to say what became of what its branch holds.
+        if team.is_empty() && card.trees.iter().any(|tree| tree.shown) {
+            return false;
+        }
+        // An agent cut in the middle of a turn did not finish, and may have left
+        // work all the same.
+        let holds = |c: volee_proto::ui::Changes| c.dirty || c.ahead > 0 && !c.merged;
+        team.iter().all(|agent| {
+            !agent.alive
+                && self.own_status(agent) == Status::Gone
+                && !agent.changes.is_some_and(holds)
+        })
+    }
+
+    /// The missions that are over, by name.
+    pub(crate) fn over(&self) -> Vec<String> {
+        let open = self.snapshot.missions.iter().filter(|c| stands_alone(c));
+        let mut over: Vec<String> = open
+            .filter(|card| self.is_over(card))
+            .map(|card| card.name.clone())
+            .collect();
+        over.sort();
+        over
+    }
+
+    /// Why a mission that was over is not any more, for the person who asked to
+    /// close it.
+    pub(crate) fn went_on(&self, name: &str) -> Option<String> {
+        let mut open = self.snapshot.missions.iter();
+        let Some(card) = open.find(|c| c.name == name && c.closed_on.is_none()) else {
+            return Some("it is closed already".to_owned());
+        };
+        runs_again(&self.snapshot, name)
+            .or_else(|| (!self.is_over(card)).then(|| "it went on meanwhile".to_owned()))
+    }
+
+    /// Whether the selection is one of them.
+    pub(crate) fn on_one_over(&self) -> bool {
+        !self.reading_work()
+            && self
+                .selected_agent()
+                .is_some_and(|agent| self.shown(agent) && self.to_close(agent))
+    }
+
+    /// What is to read of a mission: the newest thing that came of it and that
+    /// the person did not open.
+    pub(crate) fn result_to_read<'a>(&self, card: &'a MissionCard) -> Option<&'a Action> {
+        let read = self.kept.read.get(key(card)).copied().unwrap_or(0);
+        newest_result(card).filter(|action| action.done_at.unwrap_or(0) > read)
+    }
+
+    /// The person opened what came of an action. A newer one stays to read, and
+    /// an older one opened again changes nothing. Whether it was the newest.
+    pub(crate) fn result_is_read(&mut self, mission: &str, id: u32) -> bool {
+        let cards = &self.snapshot.missions;
+        let Some(card) = cards.iter().find(|c| c.name == mission) else {
+            return false;
+        };
+        let done = card.actions.iter().find(|a| a.id == id);
+        if let Some(at) = done.and_then(|a| a.done_at) {
+            let read = self.kept.read.entry(key(card).to_owned()).or_insert(at);
+            *read = at.max(*read);
+        }
+        newest_result(card).is_none_or(|a| a.id == id)
+    }
+
+    /// Whether what came of its mission is to read on the line of this agent.
+    pub(crate) fn has_result(&self, agent: &UiAgent) -> bool {
+        let Some(action) = self
+            .mission_of(agent)
+            .and_then(|card| self.result_to_read(card))
+        else {
+            return false;
+        };
+        // One of several answers for what it did itself.
+        self.mission_shown(agent).is_some() && !is_node(agent)
+            || action.agent.is_some() && action.agent == agent.launch
+    }
+
+    /// Who does a mission nobody coordinates: `one agent`, `one worker`, or how
+    /// many they are.
+    pub(crate) fn who_works(&self, agent: &UiAgent) -> String {
+        if !is_node(agent) {
+            return format!("one {}", crate::draw::role(agent));
+        }
+        match self.under(&agent.session_id).len() {
+            1 => "1 agent".to_owned(),
+            n => format!("{n} agents"),
+        }
+    }
+
+    /// What a line of what is to read says under the name.
+    pub(crate) fn left_to_read(&self, agent: &UiAgent) -> String {
+        let card = self.mission_of(agent).filter(|_| !agent.finished);
+        let result = card.and_then(|card| self.result_to_read(card));
+        result.map_or_else(|| self.work_of(agent, u16::MAX), |a| a.goal.clone())
+    }
+
+    /// What the agents of a mission do, for the line above them: it has no
+    /// state of its own.
+    pub(crate) fn state_of_all(&self, node: &UiAgent) -> Status {
+        let states: Vec<Status> = self
+            .under(&node.session_id)
+            .iter()
+            .map(|a| self.own_status(a))
+            .collect();
+        let waiting = states.iter().filter(|s| s.waits_for_you()).count();
+        if waiting > 0 {
+            return Status::Waits(waiting);
+        }
+        [Status::Finished, Status::Result, Status::Working]
+            .into_iter()
+            .find(|s| states.contains(s))
+            .unwrap_or(Status::Idle)
+    }
+
+    /// The same in words: `1 waits · 2 working · 1 idle`.
+    pub(crate) fn summary(&self, node: &UiAgent) -> String {
+        let mut said: Vec<(String, usize)> = Vec::new();
+        let mut waiting = 0;
+        for agent in self.under(&node.session_id) {
+            let status = self.own_status(agent);
+            if status.waits_for_you() {
+                waiting += 1;
+                continue;
+            }
+            let words = status.words();
+            match said.iter_mut().find(|(known, _)| *known == words) {
+                Some((_, n)) => *n += 1,
+                None => said.push((words, 1)),
+            }
+        }
+        let mut parts = Vec::new();
+        if waiting > 0 {
+            parts.push(Status::Waits(waiting).words());
+        }
+        parts.extend(said.iter().map(|(words, n)| format!("{n} {words}")));
+        if parts.is_empty() {
+            let begun = |a: &Action| a.state != Step::Next;
+            let card = self.mission_of(node);
+            return if card.is_some_and(|c| c.actions.iter().any(Action::on_its_way)) {
+                "its agent starts"
+            } else if card.is_some_and(|c| c.actions.iter().any(begun)) {
+                "no agent"
+            } else {
+                "no agent yet"
+            }
+            .to_owned();
+        }
+        parts.join(" · ")
+    }
+}
+
+/// Who runs for the mission `name`, in words, when somebody does.
+pub(crate) fn runs_again(snapshot: &Snapshot, name: &str) -> Option<String> {
+    let runs = |a: &&UiAgent| a.alive && !is_node(a) && a.mission.as_deref() == Some(name);
+    let agent = snapshot.agents.iter().find(runs)?;
+    Some(format!("its agent {} is back", App::name(agent)))
+}
+
+/// What names a mission for good: another one may take its name later.
+fn key(card: &MissionCard) -> &str {
+    card.launch.as_deref().unwrap_or(&card.name)
+}
+
+fn newest_result(card: &MissionCard) -> Option<&Action> {
+    let said = |a: &&Action| a.state == Step::Done && !a.release && a.result.is_some();
+    card.actions
+        .iter()
+        .filter(said)
+        .max_by_key(|a| (a.done_at, a.id))
+}

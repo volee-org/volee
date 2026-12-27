@@ -387,7 +387,7 @@ fn judge(
         return Err("it is not a worktree volee lists, or it is a main checkout".to_owned());
     }
     let inside = |dir: &Path| acts::inside_dir(dir, &params.path);
-    if let Some((_, name)) = facts.live.iter().find(|(dir, _)| inside(dir)) {
+    if let Some((_, name, _)) = facts.live.iter().find(|(dir, ..)| inside(dir)) {
         return Err(format!("{name} is in it"));
     }
     if let Some(why) = volee_mux::programs::why_occupied(&params.path, programs) {

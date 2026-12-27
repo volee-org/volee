@@ -26,6 +26,7 @@ import subprocess
 import time
 
 import journey as J
+import ours
 from common import launch, listed, new_lead, pid_of, rest_for_good
 from worktrees import row_of, select, unfold
 
@@ -73,11 +74,11 @@ def run(j):
     finally:
         for file in pids.values():
             pid = J.read_text(file)
-            if pid and program in row(pid):
-                os.kill(int(pid), signal.SIGTERM)
+            left = pid and ours.known(pid, program)
+            if left:
+                ours.send(left, signal.SIGTERM)
         for shell in shells:
-            if shell.poll() is None:
-                shell.terminate()
+            if ours.send(shell, signal.SIGTERM):
                 shell.wait(timeout=10)
 
 
@@ -184,7 +185,7 @@ def _run(j, program, pids, shells):
     j.check("the shell and the worktree are still there", shell.poll() is None and os.path.isdir(tree))
 
     # ---- the person ends their shell ------------------------------------------------------
-    shell.terminate()
+    ours.send(shell, signal.SIGTERM)
     shell.wait(timeout=10)
     ui.keys("c")  # Refused by what was read before; that reads the list again.
     j.check("Worktrees then says that it can go",

@@ -48,7 +48,7 @@ def run(j):
 def _run(j, exclude):
     sandbox = j.sandbox.path
     lead, worker = j.prefix + "-boss", j.prefix + "-w"
-    branch = "worktree-" + worker
+    branch = "mission/" + worker
     tree = os.path.join(sandbox, ".claude", "worktrees", worker)
     git = j.sandbox.git
     j.require("the journey's daemon starts", j.start_daemon())

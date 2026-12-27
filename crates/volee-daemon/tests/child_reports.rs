@@ -669,6 +669,16 @@ async fn answer(
         .unwrap()
 }
 
+/// The agent that asked reads whose answer it is.
+fn assert_said_by_the_lead(answered: &Value) {
+    let read = &answered["hookSpecificOutput"]["decision"]["updatedInput"]["answers"];
+    let read = read["Which color?"].as_str().unwrap();
+    assert!(
+        read.starts_with("blue\n(Answered by the lead \"boss\", not by the person"),
+        "{read}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it() {
     let mut running = start(AgentState::Working, false).await;
@@ -751,7 +761,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
         "answered by the lead boss: \"Which color?\": blue"
     );
     let answered: Value = serde_json::from_str(&hook.await.unwrap()).unwrap();
-    assert!(answered.to_string().contains("blue"), "{answered}");
+    assert_said_by_the_lead(&answered);
     let settled = until(&mut running.updates, |s| s.decisions.is_empty()).await;
     assert_eq!(settled.settled[0].id, card);
     assert_eq!(settled.settled[0].how, "answered by the lead boss");
@@ -952,6 +962,8 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
             mission: None,
             ends: true,
             by: None,
+            undone: Vec::new(),
+            leaves: None,
         })
         .await
         .unwrap();
@@ -966,6 +978,41 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
     let summary = &lead.unwrap().report.as_ref().unwrap().summary;
     assert!(summary.contains("api ended its turn"), "{summary}");
     assert_eq!(resumes(&running), "", "it was started again");
+}
+
+/// `/exit`, or ctrl+c twice, in its own terminal: only the person does that, and
+/// Claude Code says so. Any other end may be nobody's choice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_the_person_quit_stays_ended_and_its_lead_hears() {
+    for (reason, stays) in [("prompt_input_exit", true), ("other", false)] {
+        let mut running = start(AgentState::Working, true).await;
+        let mut end = hook(&running, "s-coord", "SessionEnd");
+        end["reason"] = json!(reason);
+        post(running.addr, "SessionEnd", &end).await;
+        ends_under_a_stopped_coordinator(&mut running).await;
+        if stays {
+            let told = until(&mut running.updates, |s| {
+                s.agents
+                    .iter()
+                    .any(|a| a.session_id == "s-lead" && a.report.is_some())
+            })
+            .await;
+            let quit = told.agents.iter().find(|a| a.session_id == "s-coord");
+            assert_eq!(
+                quit.unwrap().ended,
+                Some(volee_proto::ui::Ended::ByThePerson)
+            );
+            assert_eq!(resumes(&running), "", "it was started again");
+            continue;
+        }
+        for _ in 0..TRIES {
+            if !resumes(&running).is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(resumes(&running).lines().next(), Some("s-coord"));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -997,6 +1044,8 @@ async fn a_mission_being_closed_starts_no_coordinator_again() {
         mission: Some("refunds".to_owned()),
         ends,
         by: None,
+        undone: Vec::new(),
+        leaves: None,
     };
     running
         .client
@@ -1222,4 +1271,72 @@ async fn an_agent_makes_itself_no_lead_and_closes_no_launch_of_its_mission() {
         refused.to_string().contains("is a coordinator"),
         "{refused}"
     );
+}
+
+/// The coordinator has nobody above it: the person started it themselves.
+async fn with_no_lead(running: &mut Running) {
+    the_person_calls(running).await;
+    running
+        .client
+        .call::<RolesLink>(LinkParams {
+            session: "s-coord".to_owned(),
+            role: Role::Coordinator {
+                mission: "refunds".to_owned(),
+                objective: None,
+                lead: None,
+            },
+            source: RoleSource::Linked,
+            by: None,
+        })
+        .await
+        .unwrap();
+    until(&mut running.updates, |s| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == "s-coord" && a.parent.is_none())
+    })
+    .await;
+}
+
+async fn is_resumed(running: &Running) -> bool {
+    for _ in 0..TRIES {
+        if !resumes(running).is_empty() {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    false
+}
+
+/// Nobody is told: its reports wait for the person to open it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_with_no_lead_the_person_quit_stays_ended_too() {
+    for (reason, stays) in [("prompt_input_exit", true), ("other", false)] {
+        let mut running = start(AgentState::Working, true).await;
+        with_no_lead(&mut running).await;
+        let mut end = hook(&running, "s-coord", "SessionEnd");
+        end["reason"] = json!(reason);
+        post(running.addr, "SessionEnd", &end).await;
+        ends_under_a_stopped_coordinator(&mut running).await;
+        assert_ne!(is_resumed(&running).await, stays, "{reason}");
+    }
+}
+
+/// Ended in volee, then opened again: what it does after that is no part of the
+/// end the person asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_with_no_lead_opened_again_hears_its_workers() {
+    let mut running = start(AgentState::Working, true).await;
+    with_no_lead(&mut running).await;
+    let ends = EndingParams::ends("s-coord");
+    running.client.call::<RecordsEnding>(ends).await.unwrap();
+    // Longer than an end takes: the turn that follows is another one.
+    tokio::time::sleep(Duration::from_secs(16)).await;
+    turn(
+        &running,
+        "s-coord",
+        &["SessionStart", "UserPromptSubmit", "Stop"],
+    )
+    .await;
+    ends_under_a_stopped_coordinator(&mut running).await;
+    assert!(is_resumed(&running).await, "its reports never reach it");
 }

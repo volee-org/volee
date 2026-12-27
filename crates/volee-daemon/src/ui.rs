@@ -192,9 +192,10 @@ impl Ui {
     /// just linked, or taken back, counts before the next snapshot shows it.
     pub(crate) fn with_roles(&self) -> Option<Arc<Snapshot>> {
         let mut snapshot = self.newest()?;
-        if let Some(path) = self.sources.files.roles_file.as_deref() {
+        if self.sources.files.roles_file.is_some() {
             let now = Arc::make_mut(&mut snapshot);
-            roles::apply(&roles::read(path), &mut now.agents, &mut now.missions);
+            roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
+            self.sources.mark_ended(&mut now.agents);
         }
         Some(snapshot)
     }
@@ -547,13 +548,7 @@ pub(crate) async fn put_record(
     record: LaunchRecord,
 ) -> Result<Empty, DaemonError> {
     may_put_record(shared, peer, &record).await?;
-    let store = launch_store(shared)?;
-    let open = tokio::task::spawn_blocking(move || {
-        store.with(|store| crate::launches::told(store, record, peer, crate::acts::now_ms()))
-    })
-    .await
-    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
-    .map_err(DaemonError::Unavailable)?;
+    let open = crate::missions::told(shared, peer, record).await?;
     if !open {
         return Err(DaemonError::InvalidParams(
             "this launch was closed meanwhile".to_owned(),
@@ -651,13 +646,59 @@ impl LaunchStore {
         self.with(crate::launches::open)
     }
 
+    /// Whether a hook of `session` was ever received.
+    pub(crate) fn was_heard(&self, session: &str) -> bool {
+        self.0.digest(session).last.is_some()
+    }
+
+    /// Whether `session` said that it ended, and did not start again.
+    pub(crate) fn has_left(&self, session: &str) -> bool {
+        self.0.digest(session).left.is_some()
+    }
+
+    /// Whether links alone make a mission of this name.
+    pub(crate) fn is_linked(&self, mission: &str) -> bool {
+        let named =
+            |role: &Role| matches!(role, Role::Coordinator { mission: m, .. } if m == mission);
+        self.0.roles().roles.iter().any(|r| named(&r.role))
+    }
+
+    /// The message left with `key`.
+    pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
+        self.with(|store| store.letter_of(key))
+    }
+
+    /// Takes back the message left with `key`, when it was not handed over yet.
+    pub(crate) fn take_letter_back(&self, key: &str) -> Result<bool, String> {
+        self.with(|store| match store.letter_of(key)? {
+            Some(letter) => store.take_letter_back(letter.id),
+            None => Ok(true),
+        })
+    }
+
+    /// When the open launch `id` was first written.
+    pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
+        self.with(|store| store.launch_opened_at(id))
+    }
+
     /// Whether a message written to `session` did not reach it yet.
     pub(crate) fn has_unread(&self, session: &str) -> Result<bool, String> {
         use volee_store::LetterState::{Sent, Waiting};
         let open = self.with(|store| store.open_letters(crate::acts::now_ms()))?;
         Ok(open
             .iter()
+            .filter(|l| {
+                l.sender
+                    .as_ref()
+                    .is_none_or(|(id, _)| id != crate::letters::REMINDER)
+            })
             .any(|l| l.session_id == session && matches!(l.state, Waiting | Sent)))
+    }
+
+    /// Whether `mission` is being closed: nothing new goes in it.
+    pub(crate) fn is_closing(&self, mission: &str) -> bool {
+        let reports = self.0.reports();
+        reports.is_some_and(|file| file.is_closing(mission, crate::acts::now_ms()))
     }
 
     /// Changes an open launch as it is now; `false` when it was closed.
@@ -674,15 +715,22 @@ impl LaunchStore {
         self.with(|store| crate::launches::is_written(store, id, from))
     }
 
-    /// Opens the launch of a worker, unless `coordinator` was closed.
+    /// Writes what a client says of a launch; `false` when it was closed.
+    pub(crate) fn told(&self, record: LaunchRecord, from: Option<u32>) -> Result<bool, String> {
+        self.with(|store| crate::launches::told(store, record, from, crate::acts::now_ms()))
+    }
+
+    /// Opens the launch of a worker, unless `coordinator` was closed: what it is
+    /// started for is noted there by `begin`, in the same write.
     pub(crate) fn join(
         &self,
         record: &LaunchRecord,
         coordinator: Option<&str>,
+        begin: impl FnOnce(&mut LaunchRecord),
         from: Option<u32>,
     ) -> Result<bool, String> {
         let now = crate::acts::now_ms();
-        self.with(|store| crate::launches::join(store, record, coordinator, from, now))
+        self.with(|store| crate::launches::join(store, record, coordinator, begin, from, now))
     }
 }
 
@@ -956,6 +1004,17 @@ pub(crate) async fn close_mission(
     if let Some(lines) = volee_proto::mission::refusal(&snapshot, &params.name, params.frozen) {
         return Err(DaemonError::InvalidParams(lines.join("\n")));
     }
+    may_drop(
+        shared,
+        &snapshot,
+        &params.name,
+        Known {
+            undone: params.undone.clone(),
+            knows: params.leaves.clone(),
+            stopped: true,
+        },
+    )
+    .await?;
     // Whoever asks, for the journal and for what stays.
     let by = match caller {
         crate::delegation::Caller::Agent(session) => Some(session),
@@ -993,8 +1052,8 @@ pub(crate) async fn close_mission(
         .ui
         .get()
         .and_then(|ui| ui.sources.files.roles_file.clone());
-    let linked = roles_file.as_deref().map_or_else(Vec::new, |path| {
-        roles::as_launches(&roles::read(path), &params.name, &snapshot.agents)
+    let linked = shared.ui.get().map_or_else(Vec::new, |ui| {
+        roles::as_launches(&ui.sources.roles(), &params.name, &snapshot.agents)
     });
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
@@ -1100,6 +1159,75 @@ pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 
+/// What whoever closes a mission says of it.
+struct Known {
+    /// The actions they know are not done.
+    undone: Vec<u32>,
+    /// The living agents they know of: those they stop, and those they leave.
+    /// `None`: an earlier volee, which does not say it.
+    knows: Option<Vec<String>>,
+    /// Whether those to stop were stopped.
+    stopped: bool,
+}
+
+/// How long an agent that was just stopped may take to be gone.
+const GONE: Duration = Duration::from_secs(5);
+
+/// Refuses to close `mission` when something asked is not done, or an agent
+/// lives there, that whoever closes it does not know of. The one rule of every
+/// close, asked before anything is stopped and again before it is written.
+async fn may_drop(
+    shared: &Arc<Shared>,
+    snapshot: &Arc<Snapshot>,
+    mission: &str,
+    told: Known,
+) -> Result<(), DaemonError> {
+    let Ok(store) = launch_store(shared) else {
+        return Ok(());
+    };
+    let (snapshot, mission) = (Arc::clone(snapshot), mission.to_owned());
+    let preparations = crate::missions::preparations(shared);
+    let harness = crate::missions::harness(shared);
+    let actions = shared.services.get().and_then(|s| s.actions.clone());
+    crate::support::blocking(move || {
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        crate::missions::may_close(&all, &mission, &told.undone)?;
+        let Some(knows) = told.knows else {
+            return Ok(());
+        };
+        let not_closed = volee_proto::mission::NOT_CLOSED;
+        // volee was asked to start it again, and it runs in a moment.
+        let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+        if let Some(actions) = actions
+            && let Some(agent) = there.find(|a| actions.starts_again(&a.session_id))
+        {
+            let name = volee_proto::mission::display_name(agent);
+            return Err(format!(
+                "{not_closed}\n{name} is being started again. Try again in a moment."
+            ));
+        }
+        let until = std::time::Instant::now() + GONE;
+        loop {
+            let found = crate::missions::Alive::read(harness.as_deref())
+                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive));
+            let why = match found {
+                Ok(None) => return Ok(()),
+                Ok(Some(why)) | Err(why) => why,
+            };
+            if !told.stopped || std::time::Instant::now() >= until {
+                return Err(format!("{not_closed}\n{why}"));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    })
+    .await?
+    .map_err(DaemonError::InvalidParams)
+}
+
 /// `records.ending`: what is ended on purpose is not started again for a
 /// report. Only the person says so, or a lead of what is under it: it holds
 /// the reports of a mission, and marks a session as ended by the person.
@@ -1118,7 +1246,33 @@ pub(crate) async fn ending(
         .get()
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
-    crate::reports::ending(path, params, snapshot)
+    // Before the first agent is stopped: once it is, it is late to refuse.
+    if let Some(mission) = params.mission.as_ref().filter(|_| params.ends) {
+        may_drop(
+            shared,
+            &snapshot,
+            mission,
+            Known {
+                undone: params.undone.clone(),
+                knows: params
+                    .leaves
+                    .clone()
+                    .map(|leaves| [leaves, params.sessions.clone()].concat()),
+                stopped: false,
+            },
+        )
+        .await?;
+    }
+    let by = crate::reports::Ender {
+        client: match peer {
+            Some(pid) if params.ends => {
+                crate::support::blocking(move || crate::reports::Client::of(pid)).await?
+            }
+            _ => None,
+        },
+        agent: crate::release::agent_of(&seen, &caller),
+    };
+    crate::reports::ending(path, params, snapshot, by)
         .await
         .map_err(|error| DaemonError::Unavailable(format!("cannot note it: {error}")))?;
     // What the person leaves ended is no longer to resume.
@@ -1318,6 +1472,46 @@ impl Sources {
         self.digest(session).pane.clone()
     }
 
+    /// The roles the person, or a lead, linked, without those older than the
+    /// mission they name.
+    fn roles(&self) -> volee_proto::roles::RolesFile {
+        let path = self.files.roles_file.as_deref();
+        let mut file = path.map(roles::read).unwrap_or_default();
+        if file.roles.is_empty() {
+            return file;
+        }
+        let store = self.store();
+        let store = store.as_deref();
+        let open = store.and_then(|store| crate::launches::open(store).ok());
+        let open = open.unwrap_or_default();
+        let closed = store.and_then(|store| store.closed_missions(u32::MAX).ok());
+        let closed = closed.unwrap_or_default();
+        roles::of_now(&mut file, &|name| {
+            if let Some(mission) = crate::missions::record_of(&open, name) {
+                return store?.launch_opened_at(&mission.id).ok()?;
+            }
+            let named = closed.iter().filter(|mission| mission.name == name);
+            named.map(|mission| mission.closed_at).max()
+        });
+        file
+    }
+
+    /// What the reports know of the sessions the person ended, and of the
+    /// missions being closed.
+    fn reports(&self) -> Option<crate::reports::File> {
+        let roles = self.files.roles_file.as_deref()?;
+        let path = roles.with_file_name(crate::reports::FILE);
+        Some(crate::reports::read(&path))
+    }
+
+    /// Says which agents are left ended.
+    fn mark_ended(&self, agents: &mut [UiAgent]) {
+        if let Some(reports) = self.reports() {
+            let facts = |session: &str| crate::reports::stop_facts(&self.digest(session));
+            reports.mark_ended(agents, facts, crate::acts::now_ms());
+        }
+    }
+
     /// What the hook events of `session` say.
     fn digest(&self, session: &str) -> Arc<Digest> {
         self.store()
@@ -1358,10 +1552,7 @@ impl Sources {
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
         // Who stays once its session ended: the links of the person count too.
-        let known = self.files.roles_file.as_deref().map_or_else(
-            || launches.clone(),
-            |path| roles::over(&roles::read(path), &launches),
-        );
+        let known = roles::over(&self.roles(), &launches);
         let ended = self.ended(&known, &agents);
         agents.extend(ended);
         let mut decisions = decisions;
@@ -1388,7 +1579,16 @@ impl Sources {
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
         if let Some(path) = self.files.roles_file.as_deref() {
-            roles::apply(&roles::read(path), &mut agents, &mut missions);
+            roles::apply(&self.roles(), &mut agents, &mut missions);
+            // Linked elsewhere since, it hands nothing over there.
+            for agent in agents.iter_mut().filter(|a| a.on_mission.is_some()) {
+                let launch = launches
+                    .iter()
+                    .find(|r| Some(&r.id) == agent.launch.as_ref());
+                if launch.is_none_or(|record| record.mission != agent.mission) {
+                    agent.on_mission = None;
+                }
+            }
             let notices = crate::notices::read(&notices_path(path));
             let now = i64::try_from(
                 SystemTime::now()
@@ -1400,6 +1600,7 @@ impl Sources {
             for agent in &mut agents {
                 agent.report = reports.view(&agent.session_id, now);
             }
+            self.mark_ended(&mut agents);
             for agent in &mut agents {
                 agent.role_notice = notices
                     .iter()
@@ -1474,7 +1675,7 @@ impl Sources {
             .and_then(|store| store.open_letters(crate::acts::now_ms()).ok());
         crate::again::Scene {
             launches: &launches,
-            roles: &roles::read(roles_file),
+            roles: &self.roles(),
             missions,
             agents,
             digest: &|session| self.digest(session),
@@ -1596,6 +1797,7 @@ impl Sources {
                 objective: mission.objective,
                 closed_on: Some(mission.closed_on),
                 summary: Some(mission.summary),
+                ..MissionCard::default()
             })
             .collect()
     }

@@ -19,3 +19,5 @@ extend-exclude = [
 ratatui = "ratatui"
 volee = "volee"
 reste = "reste"
+# A French word that the choice of a model knows.
+sur = "sur"

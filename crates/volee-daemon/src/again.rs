@@ -544,7 +544,13 @@ pub(crate) async fn claim(
         return Ok(refused(why));
     }
     let start = crate::ui::startable(shared, params.session_id.clone()).await;
+    let mission = start.as_ref().and_then(|start| start.agent.mission.clone());
+    let closing = match (mission, crate::ui::launch_store(shared)) {
+        (Some(mission), Ok(store)) => crate::missions::not_closing(&store, &mission).err(),
+        _ => None,
+    };
     let answer = match start {
+        Some(_) if closing.is_some() => refused(closing.unwrap_or_default()),
         None => refused("it runs already, or it has nothing left to do".to_owned()),
         Some(start) => match &start.agent.hold {
             Some(Hold::Cannot(why)) => refused(why.clone()),

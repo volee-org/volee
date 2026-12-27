@@ -8,6 +8,7 @@ import os
 import tempfile
 
 import journey as J
+from common import to_field
 
 
 def run(j):
@@ -18,7 +19,9 @@ def run(j):
     ui = j.interface()
     j.require("the Tree is up", ui.sees("1 Tree"))
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens on the path", ui.sees("new", "▸ path"))
+    j.require("the dialog opens on what is wanted", ui.sees("new mission", "▸ what"))
+    ui.type("Say what this repository is")
+    j.require("the cursor goes to the path", to_field(ui, "path"))
     ui.type(link_dir + "/alpha-l")
     j.check("a suggestion lists the link, said to be a repository",
             ui.sees("› " + link + "/", "git repository"))

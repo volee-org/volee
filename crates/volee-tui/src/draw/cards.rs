@@ -8,9 +8,7 @@ use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 
-use super::{
-    Frame, age, aside, boxed, changes_within, color, glyph, percent, place_of, put, role_in, since,
-};
+use super::{Frame, age, aside, boxed, color, glyph, percent, place_of, put, role_in, since};
 use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::layout::{self, Look, Node, Point};
@@ -27,17 +25,20 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     };
     let roots = tree::roots(app);
     let title = match roots.as_slice() {
-        [root] => format!("TREE · {}", App::name(root)),
+        [root] => format!("TREE · {}", app.title(root)),
         [] => "TREE".to_owned(),
         [root, ..] => match app.left_under(root) {
             Some(from) => format!("TREE · left by {}", from.title()),
+            None if app.to_close(root) => "TREE · to close".to_owned(),
+            None if app.mission_shown(root).is_some() => "TREE · missions".to_owned(),
+            None if root.before_missions => "TREE · no mission · launched before 0.25.0".to_owned(),
             None => "TREE · on their own".to_owned(),
         },
     };
     app.zoom.area = area;
     let level = app.level();
     let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
-        (Level::Zoom, Some(on)) => format!("TREE · {} · zoom", App::name(on)),
+        (Level::Zoom, Some(on)) => format!("TREE · {} · zoom", app.title(on)),
         (Level::Overview, _) => format!("{title} · overview"),
         _ => title,
     };
@@ -52,6 +53,10 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         }
         Level::Outline => outline(app, buffer, inside),
         Level::Cards => cards(app, buffer, inside),
+        Level::Zoom if app.sheet().is_some() => match app.draw_sheet(buffer, inside) {
+            Some(under) => upright(app, buffer, under, level),
+            None => Out::default(),
+        },
         Level::Zoom => upright(app, buffer, inside, level),
     };
     let left = levels(app, buffer, area, level);
@@ -237,7 +242,7 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
     width + 2
 }
 
-pub(super) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
+pub(crate) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
     let what = drone.task.clone().map_or_else(
         || drone.kind.clone(),
         |task| format!("{}: {task}", drone.kind),
@@ -316,7 +321,7 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
             if selected {
                 put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
             }
-            let lead = matches!(agent.place, Place::Lead | Place::Mission);
+            let lead = app.leads(agent);
             let working = status == Status::Working;
             let (mark, mark_color) = if lead {
                 ("◆", theme::MAUVE.into())
@@ -336,9 +341,10 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
                 x + 2,
                 y,
                 room.saturating_sub(2),
-                &App::name(agent),
+                &app.title(agent),
                 style,
             );
+            counted(app, buffer, (x, y), room, agent);
             let mut at = column;
             if roomy {
                 put(buffer, at, y, 11, role_in(app, agent), fg(theme::DIM));
@@ -383,6 +389,17 @@ fn outline(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     out
 }
 
+/// Where a mission is in its actions, after its name and whole or not at all.
+fn counted(app: &App, buffer: &mut Buffer, (x, y): (u16, u16), room: u16, agent: &UiAgent) {
+    let said = app.title(agent).width() + 4;
+    let free = usize::from(room).saturating_sub(said + 2);
+    let counts = app.counts_of(agent, free);
+    if counts.width() <= free {
+        let x = x + u16::try_from(said).unwrap_or(0);
+        put(buffer, x, y, room, &counts, fg(theme::DIM));
+    }
+}
+
 /// The agents with a row, or a row of a subagent, among `rows`.
 fn gone(app: &App, rows: &[Row]) -> Gone {
     let id = |row: &Row| {
@@ -407,8 +424,9 @@ fn subagent_of<'a>(app: &'a App, row: &Row) -> Option<&'a Drone> {
 /// Drones listed under a card before "+N more".
 const SUBAGENTS: usize = 5;
 
-pub(crate) fn size(agent: &UiAgent) -> (i32, i32) {
+pub(crate) fn size(app: &App, agent: &UiAgent) -> (i32, i32) {
     match agent.place {
+        Place::Worker if app.mission_shown(agent).is_some() => (30, 10),
         Place::Lead => (44, 6),
         Place::Mission => (32, 5),
         Place::Worker | Place::Own => (25, 9),
@@ -771,7 +789,7 @@ fn reveal(app: &App, window: &Window, buffer: &mut Buffer, node: &Node, age: i64
     border.extend((1..bottom).rev().map(|y| ((0, y), "│")));
     let count =
         usize::try_from(age).unwrap_or(0) * border.len() / usize::try_from(REVEAL_MS).unwrap_or(1);
-    let lead = matches!(node.agent.place, Place::Lead | Place::Mission);
+    let lead = app.leads(node.agent);
     let color = if lead { theme::MAUVE } else { theme::BLUE };
     for (index, &((x, y), symbol)) in border.iter().take(count).enumerate() {
         let (symbol, color) = if index + 3 >= count {
@@ -805,8 +823,8 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     };
     let big = matches!(agent.place, Place::Lead | Place::Mission);
     let title = match (&agent.model, big) {
-        (Some(model), true) => format!("{} · {model}", App::name(agent)),
-        _ => App::name(agent),
+        (Some(model), true) => format!("{} · {model}", app.title(agent)),
+        _ => app.title(agent),
     };
     let whole = own.area;
     let inside = aside(&mut own, whole, &title, frame);
@@ -821,7 +839,11 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             y += 1;
         }
     };
+    let node_above = crate::missions::facts::is_node(agent);
     let state = match status {
+        _ if node_above && !app.to_close(agent) => {
+            format!("{} {}", glyph(app, status), app.summary(agent))
+        }
         Status::Waits(1) => "◉ 1 worker waits".to_owned(),
         Status::Waits(n) => format!("◉ {n} workers wait"),
         _ => {
@@ -829,10 +851,13 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
                 Some(_) => String::new(), // It counts by the second.
                 None => since(app, agent),
             };
-            if age.is_empty() {
+            let next = app.next_of(agent).filter(|_| status == Status::Result);
+            if let Some(next) = next {
+                format!("{} {} · {next}", glyph(app, status), status.said())
+            } else if age.is_empty() || app.to_close(agent) {
                 format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
-                format!("{} {} · {age}", glyph(app, status), status.words())
+                format!("{} {} · {age}", glyph(app, status), status.said())
             }
         }
     };
@@ -842,11 +867,18 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         gauge(agent.context_percent, if big { 12 } else { 8 }),
         percent(agent)
     );
-    if big {
+    let card = app.mission_shown(agent);
+    let counts = app.counts_of(agent, usize::from(text));
+    let goal = card.and_then(|card| card.objective.as_deref()?.lines().next());
+    if node_above {
+        line(&mut own, goal.unwrap_or_default(), fg(theme::TEXT));
+        line(&mut own, &counts, fg(theme::DIM));
+    } else if big {
         let under = app.under(&agent.session_id);
         let what = if agent.place == Place::Lead {
-            let missions = under.iter().filter(|a| a.place == Place::Mission).count();
-            let workers = under.iter().filter(|a| a.place == Place::Worker).count();
+            let missions = under.iter().filter(|a| app.is_mission(a)).count();
+            let workers = under.iter().filter(|a| a.place == Place::Worker);
+            let workers = workers.filter(|a| app.mission_shown(a).is_none()).count();
             format!("missions {missions}  workers {workers}")
         } else {
             let mut repos: Vec<&str> = under.iter().filter_map(|a| a.repo.as_deref()).collect();
@@ -864,11 +896,16 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             line(&mut own, &place_of(agent), fg(theme::DIM));
         }
     } else {
-        line(
-            &mut own,
-            &agent.branch.clone().unwrap_or_else(|| place_of(agent)),
-            fg(theme::TEXT),
-        );
+        if card.is_some() {
+            line(&mut own, goal.unwrap_or_default(), fg(theme::TEXT));
+            if !counts.is_empty() {
+                line(&mut own, &counts, fg(theme::DIM));
+            }
+        }
+        let place = app
+            .branch_of(agent)
+            .map_or_else(|| place_of(agent), str::to_owned);
+        line(&mut own, &place, fg(theme::TEXT));
         // No model is known before the agent starts: what it waits for is.
         let step = agent.preparation.as_ref().map(crate::prepare::step);
         let model = step.as_deref().or(agent.model.as_deref());
@@ -883,7 +920,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             line(&mut own, &app.activity(&agent.session_id), fg(curve));
         }
         line(&mut own, &context, fg(theme::DIM));
-        line(&mut own, &changes_within(agent, text), fg(theme::TEXT));
+        line(&mut own, &app.changes_of(agent, text), fg(theme::TEXT));
         let doing = app
             .decision(&agent.session_id)
             .map(|d| d.summary.clone())

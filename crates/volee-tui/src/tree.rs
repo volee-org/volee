@@ -17,7 +17,16 @@ pub(crate) struct Row {
     pub(crate) links: String,
 }
 
+/// Whether the line is a mission that is over: it left the tree of its lead,
+/// and is drawn beside the others that are to close.
+fn apart(app: &App, agent: &UiAgent) -> bool {
+    app.to_close(agent) && app.mission_shown(agent).is_some()
+}
+
 pub(crate) fn parent_of<'a>(app: &'a App, agent: &UiAgent) -> Option<&'a UiAgent> {
+    if apart(app, agent) {
+        return None;
+    }
     app.agent(agent.parent.as_deref()?)
         .filter(|p| app.shown(p) && app.hangs(agent, p))
 }
@@ -41,7 +50,7 @@ pub(crate) fn children<'a>(app: &'a App, agent: &UiAgent) -> Vec<&'a UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| app.hangs(a, agent) && app.shown(a))
+        .filter(|a| app.hangs(a, agent) && app.shown(a) && !apart(app, a))
         .collect();
     children.sort_by_key(|a| (a.place, App::name(a), a.session_id.clone()));
     children
@@ -60,7 +69,12 @@ fn alone(app: &App, agent: &UiAgent) -> bool {
 /// own when the selection is one of them, or all that a closed mission left.
 pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     let selected = app.selected_agent().filter(|a| app.shown(a));
-    let Some(first) = selected.or_else(|| app.urgent().first().copied()) else {
+    let urgent = || {
+        let urgent = app.urgent();
+        let here = urgent.iter().find(|a| !app.to_close(a));
+        here.or(urgent.first()).copied()
+    };
+    let Some(first) = selected.or_else(urgent) else {
         return Vec::new();
     };
     let root = root_of(app, first);
@@ -72,6 +86,12 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         agents.retain(|a| parent_of(app, a).is_none());
         return agents;
     }
+    let agents = app.snapshot.agents.iter();
+    if apart(app, root) {
+        let mut over: Vec<&UiAgent> = agents.filter(|a| app.shown(a) && apart(app, a)).collect();
+        over.sort_by_key(|a| (App::name(a), a.session_id.clone()));
+        return over;
+    }
     if !alone(app, root) {
         return vec![root];
     }
@@ -79,8 +99,12 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         .snapshot
         .agents
         .iter()
-        .filter(|a| app.shown(a) && alone(app, a))
+        .filter(|a| app.shown(a) && alone(app, a) && !apart(app, a))
         .collect();
+    // Missions with nobody above them, workers of before the missions, or
+    // sessions on their own.
+    let kind = |a: &UiAgent| (app.mission_shown(a).is_some(), a.before_missions);
+    own.retain(|a| kind(a) == kind(root));
     own.sort_by_key(|a| (a.background, App::name(a), a.session_id.clone()));
     own
 }

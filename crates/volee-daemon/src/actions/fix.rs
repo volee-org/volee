@@ -337,6 +337,11 @@ pub(crate) fn agent_text(from: &str, words: &str, nonce: &str) -> String {
     )
 }
 
+/// The text an agent receives from volee itself: it says so in its first words.
+pub(crate) fn volee_text(words: &str, nonce: &str) -> String {
+    format!("{}\n\n{MARK}{nonce})", words.trim())
+}
+
 /// Whether `c` shows nothing on a screen: Unicode's format characters and what
 /// joins or varies the character before it.
 fn is_unseen(c: char) -> bool {
@@ -507,10 +512,11 @@ const HAND_ATTEMPTS: u32 = 4;
 /// stopped one. Only a resume that made a copy, stopped at once, is tried
 /// again: the session itself had nothing. Blocking. Liveness is read again
 /// here, as in [`deliver`], and before each resume: Claude Code's service
-/// sometimes brings back by itself a session that was cut.
+/// sometimes brings back by itself a session that was cut. With no `again`, a
+/// session found stopped here stays so: nobody is started again to be reminded.
 pub(crate) fn hand(
     subject: &Subject,
-    text: &str,
+    (text, again): (&str, bool),
     timing: &Timing,
     resumer: &dyn Resumer,
 ) -> Handed {
@@ -520,6 +526,9 @@ pub(crate) fn hand(
     };
     if let Some(handed) = written() {
         return handed;
+    }
+    if !again {
+        return Handed::Nothing("its session is stopped".to_owned());
     }
     if !subject.cwd.is_dir() {
         return Handed::Nothing(format!(
@@ -1155,11 +1164,11 @@ mod tests {
         let lines = listen(dir.path(), 4400);
         let live = subject(dir.path(), 4400, true);
         // NoResume panics if a resume is attempted.
-        let handed = hand(&live, "hello", &quick(dir.path()), &NoResume);
+        let handed = hand(&live, ("hello", true), &quick(dir.path()), &NoResume);
         assert_eq!(handed, Handed::Written);
         assert_eq!(received(&lines).len(), 1);
         let without = subject(dir.path(), 4401, true);
-        let handed = hand(&without, "hello", &quick(dir.path()), &NoResume);
+        let handed = hand(&without, ("hello", true), &quick(dir.path()), &NoResume);
         assert!(matches!(&handed, Handed::Nothing(why) if why.contains("no socket")));
     }
 
@@ -1169,12 +1178,15 @@ mod tests {
         let stopped = subject(dir.path(), 1, false);
         let copy = |id: &str| Err(ResumeFailure::Copied(id.into()));
         let copying = Script::new(vec![copy("ab12"), copy("cd34"), Ok(())]);
-        let handed = hand(&stopped, "hello", &quick(dir.path()), &copying);
+        // A reminder starts nobody again, even one that ran a moment before.
+        let handed = hand(&stopped, ("hello", false), &quick(dir.path()), &NoResume);
+        assert_eq!(handed, Handed::Nothing("its session is stopped".to_owned()));
+        let handed = hand(&stopped, ("hello", true), &quick(dir.path()), &copying);
         assert_eq!(handed, Handed::Resumed);
         assert_eq!(*copying.stopped.lock().unwrap(), ["ab12", "cd34"]);
         // Not for ever.
         let copying = Script::new(vec![copy("a1"), copy("b2"), copy("c3"), copy("d4"), Ok(())]);
-        let handed = hand(&stopped, "hello", &quick(dir.path()), &copying);
+        let handed = hand(&stopped, ("hello", true), &quick(dir.path()), &copying);
         assert!(
             matches!(&handed, Handed::Nothing(why) if why.contains("d4")),
             "{handed:?}"
@@ -1202,7 +1214,7 @@ mod tests {
         let lines = listen(dir.path(), 4402);
         let cut = subject(dir.path(), 4402, false);
         let resumer = Revived(Mutex::new(vec![false, true]));
-        let handed = hand(&cut, "hello", &quick(dir.path()), &resumer);
+        let handed = hand(&cut, ("hello", true), &quick(dir.path()), &resumer);
         assert_eq!(handed, Handed::Written);
         assert_eq!(received(&lines).len(), 1);
     }
@@ -1211,7 +1223,7 @@ mod tests {
     fn a_stopped_session_whose_directory_is_gone_is_not_resumed_and_says_so() {
         let dir = tempfile::tempdir().unwrap();
         let gone = subject(&dir.path().join("gone"), 1, false);
-        let handed = hand(&gone, "hello", &quick(dir.path()), &NoResume);
+        let handed = hand(&gone, ("hello", true), &quick(dir.path()), &NoResume);
         assert!(matches!(&handed, Handed::Nothing(why) if why.contains("no longer exists")));
     }
 

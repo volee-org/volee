@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Notify, watch};
 use volee_core::delivery::PrState;
 use volee_core::finished::{BranchWork, is_finished_work};
+use volee_proto::work::waiting;
 use volee_rules::FinishedFacts;
 
 use crate::digest::{Digest, Digests};
@@ -207,6 +208,11 @@ impl Agents {
     /// What the hook events of each session say.
     pub(crate) fn digests(&self) -> &Arc<Digests> {
         &self.sources.digests
+    }
+
+    /// What reads the sessions, for whoever cannot wait for the next reading.
+    pub(crate) fn harness(&self) -> Arc<dyn Harness> {
+        Arc::clone(&self.harness)
     }
 
     /// The projects ignored.
@@ -686,7 +692,10 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
             if !card.alive {
                 note_landed(&mut card, &tree.folder, sources, memory);
             }
-            card.finished_work = finished(&card, sources) && at_rest(cards, &bases, tree, now);
+            let open = bases.open_mission(&tree.repo, &tree.branch);
+            card.finished_work = finished(&card, sources)
+                && at_rest(cards, &bases, tree, now)
+                && open.is_none_or(|of| waiting(&of.actions).is_empty());
             let some = card.git.as_ref().is_some_and(|g| g.ahead > 0 && !g.merged);
             if some || read.is_none() {
                 read = Some(card);

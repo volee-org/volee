@@ -26,6 +26,7 @@ import time
 import fcntl
 
 import journey as J
+import ours
 import livekit as K
 
 # Public palettes: the mauve each draws the header with.
@@ -114,7 +115,7 @@ def pty_run(j, background, foreground, seconds=6):
                 else:
                     colour = background if found.group(1) == b"11" else foreground
                     os.write(master, b"\x1b]" + found.group(1) + b";" + colour + b"\x1b\\")
-    os.killpg(process.pid, signal.SIGTERM)
+    ours.send_group(process, signal.SIGTERM)
     process.wait()
     os.close(master)
     return out.decode("utf-8", "replace")

@@ -33,6 +33,7 @@ use volee_proto::methods::Empty;
 use volee_proto::mission::{display_name, frozen, frozen_line, parts, refusal, resumed};
 use volee_proto::records::{CloseMissionParams, EndingParams, LaunchRecord, RecordsCloseMission};
 use volee_proto::ui::{AgentPanes, PaneParams, Place, Snapshot, UiAgent, UiSubscribe};
+use volee_proto::work::{self, Action, VersionCard};
 
 use crate::end::{self, Target};
 
@@ -117,6 +118,8 @@ impl Tidy {
 pub struct Plan {
     /// The mission.
     pub mission: String,
+    /// What was asked in it and nobody said to be done.
+    pub undone: Vec<Action>,
     /// Agents to stop.
     pub stop: Vec<Stop>,
     /// Agents volee cannot place with certainty: not touched.
@@ -142,6 +145,9 @@ pub struct Plan {
     pub roots: Vec<u32>,
     /// The launches of the mission's agents that are stopped or ended.
     pub launches: Vec<String>,
+    /// Those that live and are not stopped, by session. The report names them,
+    /// and the daemon refuses the close when another one lives.
+    pub leaves: Vec<String>,
     /// The sessions of those agents.
     pub sessions: Vec<String>,
     /// The worktrees of the mission's agents, those that stay too.
@@ -160,6 +166,8 @@ pub struct Report {
     pub dry_run: bool,
     /// The mission was closed already: this is about what that close left.
     pub resumed: bool,
+    /// What was asked and nobody said to be done, closed past on confirmation.
+    pub undone: Vec<Action>,
     /// Agents stopped.
     pub stopped: Vec<String>,
     /// Agents left alone, with why.
@@ -257,6 +265,7 @@ pub fn plan(
         mission: mission.to_owned(),
         resumed: resumed(snapshot, mission),
         frozen: frozen(snapshot, mission),
+        undone: asked_in(snapshot, mission, work::undone),
         ..Plan::default()
     };
     // A lead is never part of what closing tidies.
@@ -277,6 +286,7 @@ pub fn plan(
                 ..Note::default()
             });
             unplaced.push(&agent.session_id);
+            plan.leaves.push(agent.session_id.clone());
             continue;
         }
         match find(agent) {
@@ -296,6 +306,10 @@ pub fn plan(
                     ..Note::default()
                 });
                 unplaced.push(&agent.session_id);
+                // The card of one that is being launched is no agent yet.
+                if agent.preparation.is_none() {
+                    plan.leaves.push(agent.session_id.clone());
+                }
             }
         }
     }
@@ -352,8 +366,10 @@ pub fn plan(
                 stays = true;
             }
         } else if row.main {
-            // Taken up again, only what can still be tidied counts.
-            if agent.place == Place::Worker && !plan.resumed {
+            // Taken up again, only what can still be tidied counts. The worktree
+            // of a worker that was released is gone: nothing of it was kept.
+            let gone = agent.folder().starts_with(row.path.join(WORKTREES));
+            if agent.place == Place::Worker && !plan.resumed && !gone {
                 plan.kept.push(Note {
                     name,
                     branch: agent.branch.clone(),
@@ -428,6 +444,26 @@ pub fn plan(
     }
     Ok(plan)
 }
+
+/// The actions of `mission` that `which` takes, told whether its version is out.
+fn asked_in(
+    snapshot: &Snapshot,
+    mission: &str,
+    which: fn(&[Action], bool) -> Vec<&Action>,
+) -> Vec<Action> {
+    let mut cards = snapshot.missions.iter();
+    let card = cards.find(|m| m.name == mission && m.closed_on.is_none());
+    card.map_or_else(Vec::new, |card| {
+        let released = card.version.as_ref().is_some_and(VersionCard::released);
+        which(&card.actions, released)
+            .into_iter()
+            .cloned()
+            .collect()
+    })
+}
+
+/// Where the worktrees of agents are, in the main checkout.
+const WORKTREES: &str = ".claude/worktrees";
 
 /// Whether it is known that an agent of `mission` works in `row`: volee made
 /// that worktree for the mission, or the agent was given it or started in it.
@@ -570,6 +606,7 @@ impl Plan {
             && self.tidy.is_empty()
             && self.kept.is_empty()
             && self.untouched.is_empty()
+            && self.undone.is_empty()
             && !self.programs.iter().any(|p| p.proven)
     }
 
@@ -580,6 +617,7 @@ impl Plan {
             mission: self.mission.clone(),
             dry_run: true,
             resumed: self.resumed,
+            undone: self.undone.clone(),
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
@@ -637,6 +675,7 @@ impl Report {
                 format!("{name} seemed frozen: closed past it on your confirmation.")
             });
         }
+        lines.extend(self.action_lines());
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
         }
@@ -741,6 +780,23 @@ impl Report {
         lines
     }
 
+    /// What is said of the actions nobody said to be done.
+    fn action_lines(&self) -> Vec<String> {
+        let line = |action: &Action| {
+            let line = work::undone_line(action);
+            if self.dry_run {
+                format!(
+                    "Needs your confirmation: {line}. It is closed past only with `--undone {}`, \
+                     or Enter in the window.",
+                    action.id
+                )
+            } else {
+                format!("Closed on your confirmation: {line}.")
+            }
+        };
+        self.undone.iter().map(line).collect()
+    }
+
     /// What is said of one branch.
     fn branch_line(&self, branch: &BranchFate) -> String {
         let BranchFate { name, tip, why, .. } = branch;
@@ -758,6 +814,7 @@ impl Report {
     #[must_use]
     pub fn line(&self) -> String {
         let mut parts = Vec::new();
+        parts.extend(self.undone.iter().map(work::undone_line));
         if !self.stopped.is_empty() {
             parts.push(format!("stopped {}", self.stopped.join(", ")));
         }
@@ -814,6 +871,7 @@ impl Report {
             "resumed": self.resumed,
             "stopped": self.stopped,
             "frozen": self.frozen,
+            "undone": self.undone,
             "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
             "left": self.seem_left().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
@@ -1013,13 +1071,16 @@ struct Announced<'a> {
 }
 
 impl<'a> Announced<'a> {
-    fn new(plan: &'a Plan, by: Option<&'a str>, reach: &'a Reach) -> Result<Self, String> {
+    fn new(plan: &'a Plan, closing: &'a Closing, reach: &'a Reach) -> Result<Self, String> {
+        let by = closing.by.as_deref();
         let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
         end::allowed(
             &reach.socket,
             EndingParams {
                 sessions,
                 mission: Some(plan.mission.clone()),
+                undone: closing.undone.clone(),
+                leaves: Some(plan.leaves.clone()),
                 ends: true,
                 by: by.map(str::to_owned),
             },
@@ -1039,6 +1100,8 @@ impl Drop for Announced<'_> {
             EndingParams {
                 sessions: Vec::new(),
                 mission: Some(self.mission.to_owned()),
+                undone: Vec::new(),
+                leaves: None,
                 ends: false,
                 by: self.by.map(str::to_owned),
             },
@@ -1056,6 +1119,9 @@ pub struct Closing {
     /// The person confirmed that a coordinator which seems frozen may be
     /// closed past (`--frozen`, or Enter in the window).
     pub frozen: bool,
+    /// The numbers of what was asked and nobody said to be done, that the person
+    /// agreed to close past (`--undone`, or Enter in the window).
+    pub undone: Vec<u32>,
 }
 
 /// How long a stopped agent has to leave the daemon's view before its
@@ -1081,14 +1147,20 @@ pub fn run(
         mission: plan.mission.clone(),
         resumed: plan.resumed,
         frozen: plan.frozen.clone(),
+        undone: plan.undone.clone(),
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
         ..Report::default()
     };
     let mut under_lead = plan.under_lead.clone();
+    let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
-    let _closing = Announced::new(plan, closing.by.as_deref(), reach)
-        .map_err(|why| format!("Not closed, nothing changed: {why}"))?;
+    let _closing = Announced::new(plan, closing, reach).map_err(|why| {
+        if why.starts_with(volee_proto::mission::NOT_CLOSED) {
+            return why;
+        }
+        format!("{} {why}", volee_proto::mission::NOT_CLOSED)
+    })?;
     // Read again before the agents are stopped: afterwards the link is lost.
     let (before, mut blind) = match tied_now(plan, reach) {
         Ok(now) => (announced(plan, now), None),
@@ -1118,6 +1190,7 @@ pub fn run(
             Ok(_) => report.stopped.push(stop.name.clone()),
             Err(why) => {
                 all_stopped = false;
+                leaves.push(stop.session.clone());
                 report.untouched.push(Note {
                     name: stop.name.clone(),
                     why,
@@ -1178,6 +1251,8 @@ pub fn run(
         keep: under_lead,
         report: report.line(),
         frozen: closing.frozen,
+        undone: closing.undone.clone(),
+        leaves: Some(leaves),
     };
     // Nothing was left by the first close: there is no record to change.
     if plan.resumed && plan.is_empty() {

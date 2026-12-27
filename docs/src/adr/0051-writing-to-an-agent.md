@@ -3,7 +3,8 @@
 - Status: Accepted. Supersedes the parts of
   [0013](0013-merge-and-fix-requests.md) and
   [0015](0015-launching-and-proposing.md) that limit what volee sends to a fix
-  request, and to reports ([0030](0030-reports-to-the-parent.md)).
+  request, and to reports ([0030](0030-reports-to-the-parent.md)). Amended by
+  [0061](0061-all-work-is-a-mission.md): the next action of a mission is a letter too.
 - Date: 2026-12-24
 
 ## Context
@@ -56,7 +57,9 @@ it saved.
   roles share a lock per session: two resumes at once would start a copy.
 - **Each case has its way.** Working: its socket, read at its next step. At
   rest: its socket, which starts a turn. Stopped: `claude --bg --resume` with
-  the text, from its directory. Starting: it waits. Closed mission, missing
+  the text, from its directory; one the person ended, only by a message of
+  theirs ([0030](0030-reports-to-the-parent.md)). Starting, or its mission is being
+  closed: it waits. Closed mission, missing
   directory: refused, with the reason. A multiplexer changes nothing.
 - **Only the person signs as the person.** The daemon reads who calls from the
   process at the other end of the socket and its ancestors. An agent writes

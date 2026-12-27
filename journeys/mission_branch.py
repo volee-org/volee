@@ -20,7 +20,7 @@ import sqlite3
 import time
 
 import journey as J
-from common import REST, launch, listed, new_lead, state
+from common import REST, launch, listed, new_lead, rest_for_good, say_done, state
 from resume import cut, running, to_resume
 
 
@@ -187,8 +187,10 @@ def run(j):
         lambda: (listed(j).get(three) or {}).get("branch") == branch, 60), listed(j).get(three))
     j.check("nothing was made beside it", not os.path.exists(
         os.path.join(sandbox, ".claude", "worktrees", three)))
-    j.require("they rest", j.wait(lambda: all(
-        state(row) in REST for name, row in listed(j).items() if name in met), 240, 2), listed(j))
+    # The report of the last worker wakes the coordinator: they rest once that turn ended too.
+    # Its coordinator may have released the worker: it is then in no list.
+    rest_for_good(j, "the coordinator rests", [mission], [])
+    say_done(j, mission)
 
     # ---- the person reads, merges and closes ---------------------------------------------
     ui.keys("/")

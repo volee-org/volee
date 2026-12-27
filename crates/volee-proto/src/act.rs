@@ -815,6 +815,10 @@ pub struct Aside {
     /// The command that takes the work up again.
     #[serde(default)]
     pub back: String,
+    /// The mission this work was all of, which is closed with it: nobody
+    /// coordinates it, and nothing else is left in it (ADR 0061).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closes: Option<String>,
 }
 
 /// What [`WorktreesTidy`] did.

@@ -7,9 +7,9 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
-use super::{Frame, boxed, changes, color, percent, place_of, put, role_in, since};
+use super::{Frame, boxed, color, percent, place_named, place_of, put, role_in, since};
 use crate::act;
-use crate::app::{App, Status};
+use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
 use crate::theme::{self, fg};
 
@@ -136,7 +136,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 .under(&agent.session_id)
                 .into_iter()
                 .filter(|a| app.status(a).waits_for_you())
-                .map(App::name)
+                .map(|a| app.title(a))
                 .collect();
             lines.push((
                 format!("Under it, waiting for you: {}", waiting.join(", ")),
@@ -151,7 +151,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 lines.push((
                     format!(
                         "{} in {} files · {} commits{pr}",
-                        changes(agent),
+                        app.work_of(agent, u16::MAX),
                         found.files,
                         found.ahead
                     ),
@@ -166,9 +166,25 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
                 lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
             }
         }
+        Status::Result => {
+            let action = app.mission_of(agent).and_then(|c| app.result_to_read(c));
+            if let Some(action) = action {
+                lines.push((format!("✓ {}", action.goal), theme::GREEN.into()));
+                let said = action.result.as_deref().unwrap_or_default().lines();
+                let mut said = said.filter(|line| !line.trim().is_empty());
+                let first = said.by_ref().take(3);
+                lines.extend(first.map(|line| (line.to_owned(), theme::TEXT.into())));
+                if said.next().is_some() {
+                    lines.push((MORE.to_owned(), theme::DIM.into()));
+                }
+            }
+        }
+        Status::Idle | Status::Merged if crate::missions::facts::is_node(agent) => {
+            lines.push((app.summary(agent), theme::DIM.into()));
+        }
         Status::Idle | Status::Merged => {
             if agent.changes.is_some_and(|c| c.merged) && agent.merged_commit.is_some() {
-                lines.push((changes(agent), theme::GREEN.into()));
+                lines.push((app.work_of(agent, u16::MAX), theme::GREEN.into()));
             }
             lines.push((
                 "Waits for its next instruction.".to_owned(),
@@ -181,16 +197,36 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::
             lines.extend(whereabouts(agent).map(|said| (said, theme::DIM.into())));
         }
     }
-    if let Some(objective) = &agent.objective {
+    lines.extend(mission_lines(app, agent));
+    lines
+}
+
+/// The mission it works for, or is: its goal, and how far it is.
+fn mission_lines(app: &App, agent: &UiAgent) -> Vec<(String, ratatui::style::Color)> {
+    let mut lines = Vec::new();
+    let card = app.mission_shown(agent);
+    let objective = card.and_then(|card| card.objective.as_ref());
+    if let Some(objective) = objective.or(agent.objective.as_ref()) {
         let first = objective.lines().next().unwrap_or_default();
         lines.push((format!("Mission: {first}"), theme::DIM.into()));
+        let counts = app.counts_of(agent, 60);
+        lines.extend((!counts.is_empty()).then(|| (counts, theme::DIM.into())));
     }
     lines
 }
 
+/// Said under what is cut.
+const MORE: &str = "… (o opens the whole of it)";
+
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
 fn role_line(app: &App, agent: &UiAgent) -> String {
+    if agent.before_missions {
+        return format!(
+            "{} · no mission: launched before 0.25.0",
+            role_in(app, agent)
+        );
+    }
     match (agent.role_source, agent.place) {
         (Some(source), _) => format!("{} · {}", role_in(app, agent), source.words()),
         (None, Place::Own) if app.left_by(agent).is_none() => {
@@ -212,12 +248,17 @@ fn whereabouts(agent: &UiAgent) -> Option<String> {
     ))
 }
 
-/// `shop-api · feat/orders · worker of checkout`.
+/// `repo shop-api · branch feat/orders · worker of checkout`.
 fn whose(app: &App, agent: &UiAgent) -> String {
-    let mut parts = vec![place_of(agent)];
-    parts.extend(agent.branch.clone());
+    let mut parts = vec![place_named(agent)];
+    parts.extend(
+        app.branch_of(agent)
+            .map(|branch| format!("branch {branch}")),
+    );
     parts.push(match (&agent.mission, agent.place) {
-        (Some(mission), Place::Worker) => format!("worker of {mission}"),
+        (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
+        (None, _) if agent.before_missions => format!("{} · no mission", role_in(app, agent)),
+        (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
         _ => match (app.left_by(agent), &agent.former_lead) {
             (Some(mission), _) => format!("left by the mission {mission}"),
             (None, Some(lead)) => format!("left by the former lead {lead}"),
@@ -279,6 +320,28 @@ fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     }
 }
 
+/// A result in `room` lines of `width`: what is known of its mission goes
+/// first, and what is cut of the result itself is said.
+fn result_in(
+    app: &App,
+    agent: &UiAgent,
+    mut lines: Vec<(String, ratatui::style::Color)>,
+    width: usize,
+    room: usize,
+) -> Vec<(String, ratatui::style::Color)> {
+    let below = mission_lines(app, agent).len();
+    if lines.len() > room {
+        lines.truncate(lines.len().saturating_sub(below));
+    }
+    let cut = |(line, _): &(String, _)| line.width() > width;
+    if lines.iter().any(cut) && !lines.iter().any(|(line, _)| line == MORE) {
+        let mission = if lines.len() < room { below } else { 0 };
+        lines.truncate((lines.len() - mission).min(room.saturating_sub(1)));
+        lines.push((MORE.to_owned(), theme::DIM.into()));
+    }
+    lines
+}
+
 /// What to do about hooks that do not reach volee is advice: all of it is
 /// read, so it wraps in `width` columns instead of being cut at the edge.
 fn wrap_advice(
@@ -318,19 +381,40 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         ];
         app.key_line(&keys, "   ", width)
     } else {
+        // `o` opens what came of an action before the card.
+        let result = app.selected_agent().is_some_and(|a| app.has_result(a))
+            || app.can(Do::ReadResult).is_ok();
+        let open = if result {
+            "o Whole result"
+        } else {
+            "o Open its card"
+        };
+        let aside = if app.on_one_over() {
+            "space a z Close what is over"
+        } else {
+            "space a z Set aside"
+        };
         let keys = [
             ("↵ View", Do::View),
             there,
             ("w Write", Do::Write),
             ("d Diff", Do::Diff),
             ("L Link", Do::Link),
-            ("o Open its card", Do::Open),
+            (open, Do::Open),
+            (aside, Do::SetAside),
             ("space a c Close mission", Do::CloseMission),
-            ("space a z Set aside", Do::SetAside),
             ("/ Filter", Do::Filter),
         ];
         app.key_line(&keys, "    ", width)
     }
+}
+
+/// Its state, whole.
+fn said(app: &App, agent: &UiAgent, status: Status) -> String {
+    if app.to_close(agent) {
+        return TO_CLOSE.to_owned();
+    }
+    app.preparing(agent).unwrap_or_else(|| status.said())
 }
 
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
@@ -346,8 +430,8 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     let title = format!(
         "▸ {} · {} · {}",
         role_in(app, agent),
-        App::name(agent),
-        app.preparing(agent).unwrap_or_else(|| status.words())
+        app.title(agent),
+        said(app, agent, status)
     );
     let frame = if status.waits_for_you() {
         Frame::Waiting
@@ -380,9 +464,12 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
     for (line, _) in &mut lines {
         *line = act::draw::honest(line);
     }
-    let mut lines = wrap_advice(lines, width);
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
+    if status == Status::Result {
+        lines = result_in(app, agent, lines, usize::from(width), room);
+    }
+    let mut lines = wrap_advice(lines, width);
     // Cut lines count as not read.
     let whole = lines.len() <= room
         && lines
@@ -396,7 +483,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         .map(|held| held.id.clone());
     if lines.len() > room {
         lines.truncate(room.saturating_sub(1));
-        lines.push(("… (o opens the whole of it)".to_owned(), theme::DIM.into()));
+        lines.push((MORE.to_owned(), theme::DIM.into()));
     }
     for (index, (line, line_color)) in lines.iter().enumerate() {
         let y = inside.y + u16::try_from(index).unwrap_or(0);
@@ -444,7 +531,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         boxed(buffer, area, "", Frame::Plain);
         return;
     };
-    let title = format!("{} · {}", role_in(app, agent), App::name(agent));
+    let title = format!("{} · {}", role_in(app, agent), app.title(agent));
     let inside = boxed(buffer, area, &title, Frame::Plain);
     let status = app.status(agent);
     let age = since(app, agent);
@@ -452,7 +539,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ("repo", place_of(agent), theme::TEXT.into()),
         (
             "branch",
-            agent.branch.clone().unwrap_or_default(),
+            app.branch_of(agent).unwrap_or_default().to_owned(),
             theme::TEXT.into(),
         ),
         (
@@ -520,7 +607,7 @@ pub(super) fn side(app: &App, buffer: &mut Buffer, area: Rect) {
         ),
         (
             "changes",
-            super::changes_within(agent, inside.width.saturating_sub(10)),
+            app.changes_of(agent, inside.width.saturating_sub(10)),
             theme::TEXT.into(),
         ),
         (

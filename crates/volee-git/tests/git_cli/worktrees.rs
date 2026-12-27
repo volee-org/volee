@@ -233,8 +233,16 @@ fn remove_worktree_keeps_a_detached_head_that_nothing_else_contains() {
     );
     assert!(path.exists());
 
-    // Once a tag keeps the commit, removing loses nothing.
+    // Neither a tag nor what origin had at the last fetch keeps it for sure.
     sandbox.git(&repo, &["tag", "kept", &lonely]);
+    sandbox.git(
+        &repo,
+        &["update-ref", "refs/remotes/origin/pushed", &lonely],
+    );
+    assert!(cli.remove_worktree(&repo, &path).is_err());
+
+    // Once a branch here has the commit, removing loses nothing.
+    sandbox.git(&repo, &["branch", "kept", &lonely]);
     cli.remove_worktree(&repo, &path).unwrap();
     assert!(!path.exists());
 }

@@ -1,0 +1,330 @@
+//! `volee done` and the changes to what a mission has to do (ADR 0061). The
+//! daemon judges who asks. An action that needs a new agent is launched here:
+//! the daemon starts none.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result, bail};
+use volee_proto::client::ClientError;
+use volee_proto::methods::Method;
+use volee_proto::ui::MissionCard;
+use volee_proto::work::{
+    ActParams, Action, ActionRef, Answer, Change, DoneParams, FixParams, MissionAct, MissionDone,
+    MissionFix, NewAgent, Origin, Step,
+};
+
+use super::lead_acts::by;
+use crate::connect::connect_or_start;
+use crate::text::printable;
+
+/// `<mission>/<number>`.
+fn action_named(text: &str) -> Result<ActionRef> {
+    text.rsplit_once('/')
+        .and_then(|(mission, id)| {
+            Some(ActionRef {
+                mission: mission.to_owned(),
+                id: id.parse().ok()?,
+            })
+        })
+        .filter(|action| !action.mission.is_empty())
+        .with_context(|| format!("{} is not <mission>/<number>", printable(text)))
+}
+
+/// The key of this request: the daemon takes it once, whatever is sent again.
+fn key() -> String {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    let since = since.unwrap_or_default().as_millis();
+    format!("ask-{}-{since}", std::process::id())
+}
+
+/// Asks the daemon, and once more when it stopped before it answered.
+async fn asked<M: Method>(params: M::Params) -> Result<M::Output>
+where
+    M::Params: Clone,
+{
+    let client = connect_or_start().await?;
+    match client.call::<M>(params.clone()).await {
+        Err(ClientError::Closed | ClientError::Io(_)) => {
+            let client = connect_or_start().await?;
+            Ok(client.call::<M>(params).await?)
+        }
+        said => Ok(said?),
+    }
+}
+
+pub(crate) async fn done(result: String, next: Vec<String>, action: Option<String>) -> Result<()> {
+    let action = action.as_deref().map(action_named).transpose()?;
+    let client = connect_or_start().await?;
+    let params = DoneParams {
+        result,
+        next,
+        action,
+        by: by(),
+    };
+    said(client.call::<MissionDone>(params).await?).await
+}
+
+pub(crate) async fn fix(
+    repo: String,
+    words: String,
+    model: Option<String>,
+    effort: Option<String>,
+) -> Result<()> {
+    let setup = super::launch::setup(&crate::connect::paths()?)?;
+    let found =
+        volee_tui::launch::repo_named(&setup, &repo, &setup.here).map_err(anyhow::Error::msg)?;
+    let params = FixParams {
+        repo: found.path,
+        words,
+        model,
+        effort,
+        by: by(),
+        key: key(),
+    };
+    said(asked::<MissionFix>(params).await?).await
+}
+
+pub(crate) async fn act(mission: String, what: Change) -> Result<()> {
+    let params = ActParams {
+        mission,
+        what,
+        by: by(),
+        key: key(),
+    };
+    said(asked::<MissionAct>(params).await?).await
+}
+
+pub(crate) async fn show(mission: String, json: bool) -> Result<()> {
+    let snapshot = crate::connect::snapshot().await?;
+    // The open one first: a closed one may have had its name.
+    let named = || snapshot.missions.iter().filter(|m| m.name == mission);
+    let card = named()
+        .find(|m| m.closed_on.is_none())
+        .or_else(|| named().next())
+        .with_context(|| {
+            format!(
+                "no mission is called {}: see `{} mission ls --all`",
+                printable(&mission),
+                super::name()
+            )
+        })?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(card)?);
+    } else {
+        print!("{}", shown(card));
+    }
+    Ok(())
+}
+
+/// The mission in lines.
+fn shown(card: &MissionCard) -> String {
+    let mut lines = vec![match &card.objective {
+        Some(goal) => format!("{}: {}", card.name, volee_proto::work::one_line(goal)),
+        None => card.name.clone(),
+    }];
+    for tree in card.trees.iter().filter(|tree| tree.shown) {
+        lines.push(format!("branch     {}", tree.branch));
+    }
+    if let Some(version) = &card.version {
+        let state = if version.released() {
+            "released: the mission can be closed".to_owned()
+        } else if version.frozen {
+            "its release started".to_owned()
+        } else if let Some(why) = version
+            .tests_unknown
+            .as_ref()
+            .filter(|_| version.can_release())
+        {
+            format!("tests not known: {why}")
+        } else if version.can_release() {
+            "ready".to_owned()
+        } else {
+            format!("waits for: {}", version.waits_for.join(", "))
+        };
+        lines.push(format!("version    {}, {state}", version.version.number));
+    }
+    let rows: Vec<[String; 4]> = card.actions.iter().map(row).collect();
+    if rows.is_empty() {
+        lines.push("no action: it was opened before missions had some".to_owned());
+        return format!("{}\n", printable(&lines.join("\n")));
+    }
+    format!(
+        "{}\n{}",
+        printable(&lines.join("\n")),
+        crate::table::align(&rows)
+    )
+}
+
+/// One action: its number, where it is, its goal, and who or what came of it.
+fn row(action: &Action) -> [String; 4] {
+    // An agent reads this too: "you" would be nobody.
+    let by = if action.by.is_person() {
+        "the person".to_owned()
+    } else {
+        action.by.spoken()
+    };
+    let verb = match action.origin {
+        Origin::Asked => "asked",
+        Origin::Proposed => "proposed",
+    };
+    let state = match action.state {
+        Step::Done => "done",
+        Step::Doing if action.silent_at.is_some() => "doing, no result yet",
+        Step::Doing => "doing",
+        Step::Next if action.missed.is_some() => "not received",
+        Step::Next if action.on_its_way() => "on its way",
+        Step::Next if action.release => "the release",
+        Step::Next if action.started_by.is_some() => "started, waits for its agent",
+        Step::Next if action.origin == Origin::Proposed => "proposed",
+        Step::Next => "next",
+    };
+    let more = match &action.result {
+        // Whose words the goal is, always: an agent reads this too.
+        Some(result) => {
+            let result = volee_proto::work::one_line(result);
+            // Its agent says it, else whoever ended it for it.
+            let said = match &action.done_by {
+                Some(who) if who.is_person() => " (in the person's words)".to_owned(),
+                Some(who) => format!(" (in the words of {})", who.spoken()),
+                None => String::new(),
+            };
+            format!("{verb} by {by}{said} -> {result}")
+        }
+        None if action.release => String::new(),
+        None => match &action.missed {
+            Some(why) => format!("{verb} by {by}. Its agent did not get it: {why}"),
+            None => format!("{verb} by {by}"),
+        },
+    };
+    [
+        action.id.to_string(),
+        state.to_owned(),
+        action.goal.clone(),
+        more,
+    ]
+    .map(|cell| crate::text::one_line(&cell).into_owned())
+}
+
+/// Prints what came of it, and launches the agent it needs.
+pub(super) async fn said(answer: Answer) -> Result<()> {
+    if !answer.ok {
+        bail!("{}", printable(&answer.message));
+    }
+    println!("{}", printable(&answer.message));
+    match answer.launch {
+        Some(agent) => launched(*agent).await,
+        None => Ok(()),
+    }
+}
+
+async fn launched(agent: NewAgent) -> Result<()> {
+    let action = agent.record.action.unwrap_or_default();
+    let mission = agent.record.mission.clone().unwrap_or_default();
+    let done = tokio::task::spawn_blocking(move || {
+        let setup = super::launch::setup(&crate::connect::paths()?)?;
+        let adapters = super::launch::adapters(&setup);
+        let place = super::launch::typed_in(&setup, &adapters);
+        Ok::<_, anyhow::Error>(volee_tui::launch::for_action(
+            &agent, &setup, &adapters, place,
+        ))
+    })
+    .await
+    .context("the launch did not finish")??;
+    let text = done.report.lines.join("\n");
+    if !done.ok {
+        // What was asked is not lost with the launch.
+        bail!(
+            "{}\nAction {action} of {} waits: `{} mission start {} {action}` tries again",
+            printable(&text),
+            printable(&mission),
+            super::name(),
+            printable(&mission),
+        );
+    }
+    println!("{}", printable(&text));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mission_says_where_each_action_is() {
+        use volee_proto::work::{Asker, Version, VersionCard};
+        let action = |id, goal: &str, state| Action {
+            id,
+            goal: goal.to_owned(),
+            state,
+            ..Action::default()
+        };
+        let card = MissionCard {
+            name: "shop-1.2.1".to_owned(),
+            objective: Some("the next patch".to_owned()),
+            actions: vec![
+                Action {
+                    result: Some("the total is right".to_owned()),
+                    done_by: Some(Asker::agent("s-1", "cart")),
+                    ..action(1, "fix the total", Step::Done)
+                },
+                Action {
+                    silent_at: Some(5),
+                    ..action(2, "fix the tax", Step::Doing)
+                },
+                Action {
+                    origin: Origin::Proposed,
+                    by: Asker::agent("s-1", "cart"),
+                    ..action(4, "test the refunds", Step::Next)
+                },
+                Action {
+                    release: true,
+                    origin: Origin::Proposed,
+                    ..action(3, "release it", Step::Next)
+                },
+            ],
+            version: Some(VersionCard {
+                version: Version {
+                    number: "1.2.1".to_owned(),
+                    ..Version::default()
+                },
+                waits_for: vec!["1 in progress".to_owned()],
+                ..VersionCard::default()
+            }),
+            ..MissionCard::default()
+        };
+        assert_eq!(
+            shown(&card),
+            "shop-1.2.1: the next patch\n\
+             version    1.2.1, waits for: 1 in progress\n\
+             1  done                  fix the total     asked by the person (in the words of cart) -> the total is right\n\
+             2  doing, no result yet  fix the tax       asked by the person\n\
+             4  proposed              test the refunds  proposed by cart\n\
+             3  the release           release it\n"
+        );
+    }
+
+    #[test]
+    fn an_action_its_agent_does_not_have_is_said_so() {
+        let sent = Action {
+            agent: Some("w".to_owned()),
+            started_by: Some(volee_proto::work::Asker::person()),
+            ..Action::default()
+        };
+        assert_eq!(row(&sent)[1], "on its way");
+        let missed = row(&Action {
+            missed: Some("its session ended".to_owned()),
+            ..sent
+        });
+        assert_eq!(missed[1], "not received");
+        assert!(missed[3].ends_with("did not get it: its session ended"));
+    }
+
+    #[test]
+    fn an_action_is_named_by_its_mission_and_its_number() {
+        let named = action_named("volee-0.25.1/12").unwrap();
+        assert_eq!((named.mission.as_str(), named.id), ("volee-0.25.1", 12));
+        for not in ["12", "/12", "cart/", "cart/x"] {
+            assert!(action_named(not).is_err(), "{not}");
+        }
+    }
+}

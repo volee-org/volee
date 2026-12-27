@@ -33,6 +33,21 @@ impl Store {
         Ok(())
     }
 
+    /// Remembers a new launch and changes an open one, both or neither: a daemon
+    /// that dies in between leaves no half of it.
+    pub fn put_launch_with(
+        &self,
+        (id, body): (&str, &str),
+        (of, of_body): (&str, &str),
+        at: i64,
+    ) -> Result<(), StoreError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        self.put_launch(id, body, at)?;
+        self.rewrite_launch(of, of_body)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
     /// Changes an open launch; `false`, and nothing written, when there is none
     /// open of that id.
     pub fn rewrite_launch(&self, id: &str, body: &str) -> Result<bool, StoreError> {

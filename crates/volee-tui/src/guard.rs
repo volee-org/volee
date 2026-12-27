@@ -29,7 +29,7 @@ const TYPING_MS: i64 = 1_000;
 const LONGEST_MS: i64 = 3_000;
 
 /// Keys closer than this are one burst: held or taken together.
-const BURST_MS: i64 = 250;
+pub(crate) const BURST_MS: i64 = 250;
 
 /// How long the bottom line says that a key was dropped.
 const SAID_MS: i64 = 1_500;
@@ -132,6 +132,9 @@ impl App {
             | Mode::Fix { session, .. }
             | Mode::Write { session, .. }
             | Mode::End { session, .. } => session.clone(),
+            Mode::Next(next) => self.next_about(next),
+            Mode::Ask(ask) => self.ask_about(ask),
+            Mode::Release(mission) => self.release_about(mission),
             Mode::TidyAll { go, .. } => format!("{go:?}"),
             // The session under the cursor, whatever `on` says.
             Mode::Again { on, ask } if ask.is_empty() => {
@@ -141,6 +144,7 @@ impl App {
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::Aside(aside) => format!("{} {}", aside.path.display(), aside.tip),
             Mode::CloseMission { name, .. } => name.clone(),
+            Mode::CloseOver { names, looked } => format!("{names:?} {}", looked.is_some()),
             Mode::Prepare(open) => open.about(),
             Mode::Clean(these) => format!("{these:?}"),
             Mode::Projects => {
@@ -183,7 +187,8 @@ impl App {
                     let row = (self.view == View::Worktrees)
                         .then(|| self.tree_place())
                         .flatten()
-                        .map(|place| format!("{place:?}"));
+                        .map(|place| format!("{place:?}"))
+                        .or_else(|| self.sheet_row());
                     Surface::Views(self.selected.clone(), row)
                 },
                 Surface::Window,
@@ -192,7 +197,7 @@ impl App {
     }
 
     /// Whether the keys write text now.
-    fn writes(&self) -> bool {
+    pub(crate) fn writes(&self) -> bool {
         match self.surface() {
             Surface::Popup | Surface::Filter(_) => true,
             Surface::Live(_, typing) => typing,
@@ -202,7 +207,10 @@ impl App {
                     || matches!(&self.act.mode, Mode::Prepare(open) if open.typing())
                     || matches!(
                         self.act.mode,
-                        Mode::Fix { .. } | Mode::CloseMission { .. } | Mode::Write { .. }
+                        Mode::Fix { .. }
+                            | Mode::CloseMission { .. }
+                            | Mode::Write { .. }
+                            | Mode::Ask(_)
                     )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,

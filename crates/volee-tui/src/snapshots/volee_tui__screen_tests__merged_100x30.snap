@@ -28,7 +28,7 @@ expression: shown
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-docs · docs/orders · worker of checkout                                                     │
+│ repo shop-docs · branch docs/orders · worker of checkout                                         │
 │ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   TREE   docs-api               . 4 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

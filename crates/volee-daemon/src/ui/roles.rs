@@ -156,6 +156,16 @@ fn mission_of(role: &Role) -> Option<&str> {
     }
 }
 
+/// Leaves out the links that are not of the mission that has their name now:
+/// one that is not newer than `begun`, when that mission was opened or, for one
+/// that only links make, when the last of that name was closed.
+pub(super) fn of_now(file: &mut RolesFile, begun: &dyn Fn(&str) -> Option<i64>) {
+    file.roles.retain(|linked| {
+        let begun = mission_of(&linked.role).and_then(begun);
+        begun.is_none_or(|begun| linked.at > begun)
+    });
+}
+
 /// The linked sessions of `mission` as launches, so that closing treats them
 /// as those volee launched.
 pub(super) fn as_launches(
@@ -301,6 +311,33 @@ mod tests {
     }
 
     #[test]
+    fn a_link_older_than_its_mission_says_nothing() {
+        let worker = |at: i64, mission: Option<&str>| RoleRecord {
+            at,
+            ..record(
+                "w",
+                Role::Worker {
+                    mission: mission.map(str::to_owned),
+                    lead: None,
+                },
+            )
+        };
+        let mut file = RolesFile {
+            version: 1,
+            roles: vec![
+                worker(4, Some("cart")),
+                worker(5, Some("cart")),
+                worker(6, Some("cart")),
+                worker(1, Some("other")),
+                worker(1, None),
+            ],
+        };
+        of_now(&mut file, &|name| (name == "cart").then_some(5));
+        let left: Vec<i64> = file.roles.iter().map(|r| r.at).collect();
+        assert_eq!(left, [6, 1, 1]);
+    }
+
+    #[test]
     fn a_lead_and_a_mission_linked_by_hand_stay_once_their_sessions_ended() {
         let coordinator = Role::Coordinator {
             mission: "refunds".to_owned(),
@@ -332,9 +369,17 @@ mod tests {
             session_id: Some("b".to_owned()),
             ..LaunchRecord::default()
         };
-        let records = over(&file, &[boss]);
+        let records = over(&file, std::slice::from_ref(&boss));
         let names = crate::ui::records::lasting(&records).map(|r| r.name.as_str());
         assert_eq!(names.collect::<Vec<_>>(), ["boss", "refunds"]);
+        // Closed after the link, which an older volee left in the file: nobody
+        // stays. Linked again since, the mission is open.
+        for (closed, stay) in [(1, 0), (0, 2)] {
+            let mut file = file.clone();
+            of_now(&mut file, &|name| (name == "refunds").then_some(closed));
+            let records = over(&file, std::slice::from_ref(&boss));
+            assert_eq!(crate::ui::records::lasting(&records).count(), stay);
+        }
     }
 
     #[test]

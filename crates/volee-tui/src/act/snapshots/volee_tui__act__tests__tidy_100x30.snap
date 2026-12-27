@@ -28,7 +28,7 @@ expression: screen(&mut app)
 │ 1 Tree, or 3 Messages, to decide                                                                 │
 │                                                                                                  │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout                                                      │
+│ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                                              y yes   esc no

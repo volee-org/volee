@@ -145,6 +145,18 @@ impl Store {
             .optional()?)
     }
 
+    /// The message left with `key`.
+    pub fn letter_of(&self, key: &str) -> Result<Option<StoredLetter>, StoreError> {
+        Ok(self
+            .connection
+            .query_row(
+                &format!("SELECT {COLUMNS} FROM letters WHERE key = ?1"),
+                [key],
+                letter,
+            )
+            .optional()?)
+    }
+
     /// The messages that may still move, the oldest first: those that wait,
     /// those handed over without a proof, and those given up after `since`,
     /// which a late proof can still save.

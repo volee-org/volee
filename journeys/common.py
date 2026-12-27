@@ -83,6 +83,30 @@ def state(agent):
 # The states of an agent at rest: a session of Claude Code's background is `done`.
 REST = ("idle", "done")
 
+
+def card(j, mission):
+    """The mission, as `volee mission show --json` gives it, or {}."""
+    done = j.volee("mission", "show", mission, "--json")
+    try:
+        return json.loads(done.stdout) if done.returncode == 0 else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def steps(j, mission):
+    """The state of each action of the mission but its release, in order."""
+    return [a["state"] for a in card(j, mission).get("actions", []) if not a.get("release")]
+
+def say_done(j, mission):
+    """The person says that what its agents did not is done: work that somebody asked for and
+    that has no result is not finished work, to read or to merge."""
+    for action in card(j, mission).get("actions", []):
+        if action["state"] != "done" and not action.get("release"):
+            said = j.volee("done", "Read.", "--action", "{}/{}".format(mission, action["id"]))
+            j.require("the person says that action {} is done".format(action["id"]),
+                      said.returncode == 0, said.stdout + said.stderr)
+
+
 # These wait for the parent's next turn: they never wake it.
 SILENT = ("permission", "question-to-lead")
 
@@ -103,7 +127,8 @@ class Rest:
     def look(self):
         """(whether nothing is under way now, what was seen)."""
         agents = listed(self.j)
-        ids = {name: (agents.get(name) or {}).get("session_id") for name in self.names}
+        ids = {name: (agents.get(name) or {}).get("session_id")
+               for name in set(self.names) | set(self.workers)}
         try:
             with open(os.path.join(self.j.state_dir, "child-reports.json"), encoding="utf-8") as file:
                 reports = json.load(file).get("reports", [])
@@ -112,7 +137,7 @@ class Rest:
         states = {name: state(agents.get(name)) for name in self.names}
         told = {r["child"] for r in reports if r["what"] == "ended" and r["state"] == "delivered"}
         coming = [r["summary"] for r in reports if r["state"] == "waiting"
-                  and r["parent"] in ids.values() and r["what"] not in SILENT]
+                  and r["parent"] in [ids[name] for name in self.names] and r["what"] not in SILENT]
         untold = [name for name in self.workers if not ids[name] or ids[name] not in told]
         seen = {"states": states, "reports on their way": coming, "workers not told about": untold,
                 "reports": len(reports)}
@@ -151,73 +176,82 @@ def to_field(ui, label):
     return ui.sees("▸ " + label, timeout=1.5)
 
 
-def new_lead(j, ui, name, task, model_steps=2, worker_model_steps=3, worker_effort_steps=2):
-    """Fills `+` as a lead in the directory volee runs in: haiku for itself (two steps
-    right of sonnet), haiku and low for its workers. Returns after pressing Enter."""
-    ui.keys("Space", "a", "w")
-    j.require("the dialog opens", ui.sees("● worker"))
-    ui.keys("BTab", "BTab", "Right", "Right")
-    j.require("it is a lead", ui.sees("● lead", "its workers"))
+def choose(j, ui, label, value):
+    """Goes to the choice `label` and turns it until it shows `value`: what it starts on
+    follows the words of the mission."""
+    j.require("the cursor can go to " + label, to_field(ui, label))
+    line = "▸ {:<12} ‹ {} ›".format(label, value)
+    for _ in range(8):
+        if ui.sees(line, timeout=1.5):
+            return
+        ui.keys("Right")
+    j.require("{} is {}".format(label, value), ui.sees(line), ui.screen())
+
+
+def light(j, ui, *pairs):
+    """Haiku and low for each model and effort named."""
+    for model, effort in pairs:
+        choose(j, ui, model, "haiku")
+        choose(j, ui, effort, "low")
+
+
+def new_lead(j, ui, name, task):
+    """Fills `space a l`, in the directory volee runs in: haiku for the lead, haiku and low
+    for its workers. Returns just before the final Enter."""
+    ui.keys("Space", "a", "l")
+    j.require("the dialog of a lead opens", ui.sees("new lead", "its agents"))
     j.require("the cursor can go to the name", to_field(ui, "name"))
     ui.type(name)
     j.require("then to the task", to_field(ui, "first task"))
     if task:
         ui.type(task)
-    j.require("then to the model", to_field(ui, "model"))
-    ui.keys(*["Right"] * model_steps)
-    ui.keys("Tab", "Tab")  # Its effort is left; then its workers' model.
-    ui.keys(*["Right"] * worker_model_steps)
-    ui.keys("Tab", *["Right"] * worker_effort_steps)
+    choose(j, ui, "model", "haiku")
+    light(j, ui, ("its agents", "their effort"))
 
 
 def new_mission(j, ui, name, goal, sandbox, under_steps=1):
-    """Fills `+` as a mission, opened with the repository of the selected agent ticked:
-    its goal, put under the lead (`under_steps` right of nobody), the box of the
-    repository unticked and ticked again, haiku and low for the coordinator and for its
-    workers. Returns just before the final Enter."""
-    ui.keys("Space", "a", "w")
-    j.require("the dialog opens", ui.sees("● worker"))
-    ui.keys("BTab", "BTab", "Right")
-    j.require("it is a mission", ui.sees("● mission"))
-    j.require("the cursor can go to the name", to_field(ui, "name"))
-    ui.type(name)
-    j.require("then to the goal", to_field(ui, "goal"))
+    """Fills `space a m`, opened with the repository of the selected agent ticked: its goal,
+    put under the lead (`under_steps` right of nobody), the box of the repository unticked and
+    ticked again, haiku and low for the coordinator and for its workers. Returns just before
+    the final Enter."""
+    ui.keys("Space", "a", "m")
+    j.require("the dialog opens on what is wanted, with a coordinator",
+              ui.sees("new mission", "▸ what", "a coordinator"))
     if goal:
         ui.type(goal)
-    j.require("then to who it is under", to_field(ui, "under"))
-    ui.keys(*["Right"] * under_steps)
-    j.require("then to the repositories", to_field(ui, "repositories"))
+    j.require("the cursor can go to the repositories", to_field(ui, "repositories"))
     base = os.path.basename(sandbox)
     j.check("the selected agent's repository is ticked", ui.sees("[x] " + base))
     ui.keys("Space")
     j.check("space unticks it", ui.sees("[ ] " + base))
     ui.keys("Space")
     j.check("and ticks it again", ui.sees("[x] " + base))
-    j.require("then to the coordinator's model", to_field(ui, "coordinator"))
-    ui.keys("Right", "Right")
-    ui.keys("Tab", "Right")  # its effort: medium -> low
-    ui.keys("Tab", "Right", "Right")  # its workers' model: sonnet -> haiku
-    ui.keys("Tab", "Right")  # their effort
+    j.require("then to the name", to_field(ui, "name"))
+    ui.type(name)
+    j.require("then to who it is under", to_field(ui, "under"))
+    ui.keys(*["Right"] * under_steps)
+    light(j, ui, ("coordinator", "effort"), ("its agents", "their effort"))
 
 
-def new_worker(j, ui, sandbox, name, task, model_steps=2):
-    """Fills `+` as a worker in `sandbox`: its path typed and completed with tab the
-    first time, then listed by volee (the dialog opens on it), haiku and low. Returns
-    just before the final Enter."""
+def new_worker(j, ui, sandbox, name, task):
+    """Fills `space a w`, a mission that one agent does, in `sandbox`: its path typed and
+    completed with tab the first time, then listed by volee; haiku and low. Returns just
+    before the final Enter."""
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens on a worker", ui.sees("new", "● worker"))
-    if ui.sees("▸ path", timeout=2):
+    j.require("the dialog opens on what is wanted", ui.sees("new mission", "▸ what", "‹ one ›"))
+    ui.type(task)
+    if ui.sees("path   ", timeout=2):
+        j.require("the cursor can go to the path", to_field(ui, "path"))
         ui.type(sandbox[:-1])
         ui.keys("Tab")
         j.require("tab completes the path", ui.sees("path         " + sandbox + "/"))
     else:
+        if ui.sees("‹ choose ›", timeout=1):
+            choose(j, ui, "repository", os.path.basename(sandbox))
         j.require("the repository is the one volee lists", ui.sees("‹ " + os.path.basename(sandbox) + " ›", sandbox))
     j.require("the cursor can go to the name", to_field(ui, "name"))
     ui.type(name)
-    ui.keys("Tab")
-    ui.type(task)
-    ui.keys("Tab", "Tab", *["Right"] * model_steps)
-    ui.keys("Tab", "Right")
+    light(j, ui, ("model", "effort"))
 
 
 def launch(j, ui, name, after=None):

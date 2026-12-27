@@ -149,7 +149,7 @@ never the proof of a removal: the worktree is read again first.
 Removing a worktree is asked for in the
 [Worktrees view](../guide/interface.md), and volee never forces it. It refuses to remove the main checkout, a locked
 worktree, a worktree with uncommitted changes or untracked files, and a detached
-`HEAD` that no branch, tag or remote-tracking branch contains, since those
-commits would be lost with the worktree. The daemon refuses too when a program
+`HEAD` that no local branch contains, since those commits could be lost with the
+worktree: what `origin` had at the last fetch may be gone from there. The daemon refuses too when a program
 runs in it, or when it cannot tell. Ignored files, such as build outputs,
 are deleted with it. The branch is always kept.

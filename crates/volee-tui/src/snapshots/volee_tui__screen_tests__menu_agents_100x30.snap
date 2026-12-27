@@ -20,15 +20,15 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃      ╰╔═ ␣ a · agents · applies to api-orders ═══════════════════════╗┃
 │                        │ ┃       ║                                                              ║┃
 │                        │ ┃       ║  l new lead       a session you talk to                      ║┃
-│                        │ ┃       ║  w new worker     one task, one repository                   ║┃
-╰─ ? keys ───────────────╯ ┗━ + zoo║  m new mission    one goal, several repositories             ║┛
+│                        │ ┃       ║  w new mission    say what: one agent does it all            ║┃
+╰─ ? keys ───────────────╯ ┗━ + zoo║  m coordinated    its coordinator starts several agents      ║┛
 ╭─ ▸ worker · api-orders · permissi║  s write to it    without opening it, and followed (also w)  ║╮
 │ Bash  pytest tests/orders -q     ║  a link…          put the selected one under a lead          ║│
 │       Run the order tests        ║  u unlink         back to: on its own                        ║│
 │ y allow once  n deny  r reason  t║  p prepare        what runs in a new worktree first          ║│
 │                                  ║  k end agent      asks first, never by typing                ║│
 │                                  ║                                                              ║│
-│ shop-api · feat/orders · worker o║  esc close   ⌫ back                                          ║│
+│ repo shop-api · branch feat/order║  esc close   ⌫ back                                          ║│
 │ ↵ View    w Write    d Diff    L ║                                                              ║│
 ╰──────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯
   MENU   api-orders                                                             esc close   ⌫ back

@@ -18,7 +18,7 @@ use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, window, wrap};
-use crate::draw::{Frame, age, boxed, changes, fit, place_of, put, role};
+use crate::draw::{Frame, age, boxed, fit, place_named, place_of, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -115,8 +115,11 @@ fn request_text(card: &DecisionCard) -> String {
 fn whose(app: &App, card: &DecisionCard) -> (String, String) {
     match app.agent(&card.session_id) {
         Some(agent) => {
-            let mut parts = vec![place_of(agent)];
-            parts.extend(agent.branch.clone());
+            let mut parts = vec![place_named(agent)];
+            parts.extend(
+                app.branch_of(agent)
+                    .map(|branch| format!("branch {branch}")),
+            );
             parts.push(role(agent).to_owned());
             parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
             (App::name(agent), parts.join(" · "))
@@ -371,13 +374,17 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
         aside.branch
     );
     wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    if let Some(mission) = &aside.closes {
+        let said = format!("The mission {mission}, which was only that, is closed with it.");
+        wrapped(&mut lines, &said, width, fg(theme::TEXT));
+    }
     let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
     wrapped(&mut lines, &back, width, fg(theme::DIM));
     let title = "set this work aside?";
     small(buffer, area, title, &lines, "y set aside   esc cancel");
 }
 
-fn small<'a>(
+pub(crate) fn small<'a>(
     buffer: &mut Buffer,
     area: Rect,
     title: impl Into<Title<'a>>,
@@ -432,7 +439,11 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
     match app.act.mode.clone() {
-        Mode::None | Mode::Work(_) => {}
+        Mode::None | Mode::Work(_) | Mode::Next(_) => {}
+        Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
+        Mode::Release(mission) => {
+            crate::missions::window::draw_release(app, buffer, area, &mission);
+        }
         Mode::Request(_) => {
             let Some(card) = app.request().cloned() else {
                 return;
@@ -571,6 +582,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Write { session, .. } => write_window(app, buffer, area, &session),
         Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
         Mode::Clean(these) => super::builds::ask(app, buffer, area, &these),
+        Mode::CloseOver { looked, .. } => {
+            super::over::window(app, buffer, area, looked.as_deref());
+        }
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
         Mode::Tidy {
             path,
@@ -902,8 +916,10 @@ fn close_mission(
         );
         return;
     }
-    // What an agent was doing, or files the person gave up.
-    let loss = plan.tidy.iter().any(|tidy| tidy.consented)
+    // What an agent was doing, files the person gave up, or what they asked for
+    // and nobody did.
+    let loss = !plan.undone.is_empty()
+        || plan.tidy.iter().any(|tidy| tidy.consented)
         || plan
             .stop
             .iter()
@@ -936,7 +952,7 @@ pub(crate) fn shown_base(base: Option<&str>, source: Option<&str>) -> String {
 pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
         app.act.mode,
-        Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. }
+        Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. } | Mode::Next(_)
     ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
 }
 
@@ -954,6 +970,10 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Work(session) | Mode::Merge { session, .. } | Mode::Fix { session, .. } => {
             let session = session.clone();
             work(app, buffer, area, &session);
+        }
+        Mode::Next(next) => {
+            let next = next.clone();
+            crate::missions::window::draw_next(app, buffer, area, &next);
         }
         _ => match app.view {
             View::Messages if app.talk.on => between(app, buffer, area),
@@ -1244,11 +1264,11 @@ fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
             Some(agent) => {
                 let what = match card {
                     Some(card) => card.summary.clone(),
-                    None if reading => changes(agent),
+                    None if reading => app.left_to_read(agent),
                     None => agent.waiting_for.clone().unwrap_or_default(),
                 };
                 (
-                    App::name(agent),
+                    app.title(agent),
                     what,
                     place_of(agent),
                     agent.since.map(|at| age(app.now - at)).unwrap_or_default(),
@@ -1567,10 +1587,16 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
         Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
+        Mode::Next(_) => ("RESULT", theme::GREEN.into(), "esc later   ? help"),
+        Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help   q quit"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
         Mode::Projects => ("PROJECTS", theme::LAVENDER.into(), "esc close"),
+        Mode::CloseOver {
+            looked: Some(looked),
+            ..
+        } if !super::over::some_go(looked) => ("CLOSE", theme::LAVENDER.into(), "esc close"),
         Mode::Again { ask, .. } if ask.is_empty() => {
             ("RESUME", theme::LAVENDER.into(), "esc close")
         }
@@ -1581,6 +1607,8 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         | Mode::TidyAll { .. }
         | Mode::Clean(_)
         | Mode::End { .. }
+        | Mode::Release(_)
+        | Mode::CloseOver { .. }
         | Mode::Ignore { .. } => ("CONFIRM", theme::YELLOW.into(), "y yes   esc no"),
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),

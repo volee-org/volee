@@ -27,10 +27,16 @@ pub(crate) fn demo() -> ExitCode {
     crate::report(needs_a_terminal().and_then(|()| {
         let paths = paths()?;
         let (settings, theme) = (super::theme::file(&paths), super::theme::configured(&paths));
-        let mouse = volee_config::Config::load(&paths.config_file(), &super::repos::home())
-            .unwrap_or_default()
-            .mouse;
-        Ok(volee_tui::demo(&super::name(), settings, theme, mouse)?)
+        let config = volee_config::Config::load(&paths.config_file(), &super::repos::home())
+            .unwrap_or_default();
+        let (mouse, after) = (config.mouse, config.birds_after);
+        Ok(volee_tui::demo(
+            &super::name(),
+            settings,
+            theme,
+            mouse,
+            after,
+        )?)
     }))
 }
 
@@ -65,6 +71,7 @@ fn open(setup: bool, finish: bool) -> Result<()> {
         theme: super::theme::configured(&paths),
         sound_file: paths.config_dir.join(volee_sound::FILE),
         view_file: paths.state_dir.join(volee_tui::kept::FILE),
+        birds_after: config.birds_after,
         sound: config.sound,
         mouse: config.mouse,
         host: Some(std::sync::Arc::new(super::setup_host::Host::new(

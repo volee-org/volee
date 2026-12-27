@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use ratatui::crossterm::event::KeyCode;
 
 use super::paths::{self, Suggestion};
-use super::{EFFORTS, ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, MODELS, Repo, Request, Taken};
+use super::{ITS_CHOICE, Kind, LEAD_EFFORTS, LEAD_MODELS, Repo, Request, Taken};
+use crate::missions::choice;
+use volee_core::choice::{self as table, Choice};
 
 /// Who a new agent can be put under.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -20,14 +22,16 @@ pub struct Parents {
 /// One field of the dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Field {
-    Kind,
+    /// What is asked, in the person's words: the rest is proposed from it.
+    Task,
     Repository,
     /// The typed path, when the repository is "a path".
     Path,
     /// Whether the typed repository is listed for next time.
     Remember,
     Name,
-    Task,
+    /// One agent, or a coordinator that starts several.
+    Agents,
     Under,
     Repositories,
     Model,
@@ -50,6 +54,7 @@ pub enum FormKey {
 }
 
 /// The state of the dialog.
+#[allow(clippy::struct_excessive_bools)] // Independent facts of the fields.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Form {
     pub(crate) kind: Kind,
@@ -78,14 +83,29 @@ pub struct Form {
     pub(crate) parents: Parents,
     /// 0 is nobody.
     pub(crate) under: usize,
+    /// The models offered, and the best and the light one of the settings.
+    pub(crate) models: Vec<String>,
+    pub(crate) tiers: (String, String),
     pub(crate) model: usize,
     pub(crate) effort: usize,
     pub(crate) worker_model: usize,
     pub(crate) worker_effort: usize,
+    /// The person wrote the name, chose the model, the effort: what they type
+    /// after that no longer changes it.
+    pub(crate) named: bool,
+    pub(crate) modelled: bool,
+    pub(crate) measured: bool,
+    /// The whole command is read, instead of the fields.
+    pub(crate) whole: bool,
     /// Why the last Enter was refused.
     pub(crate) refused: Option<String>,
     /// A free name offered after a refusal for a name in use: Tab takes it.
     pub(crate) offered: Option<String>,
+}
+
+/// Where `value` is in `list`.
+fn at(list: &[impl AsRef<str>], value: &str) -> usize {
+    list.iter().position(|v| v.as_ref() == value).unwrap_or(0)
 }
 
 fn turn(at: usize, by: isize, len: usize) -> usize {
@@ -106,39 +126,89 @@ impl Form {
         repo: Option<&str>,
         home: &Path,
         here: &Path,
+        tiers: (String, String),
     ) -> Self {
         let at = repo.and_then(|name| repos.iter().position(|r| r.name == name));
         // With no repository listed, a path is the only choice.
         let chosen = at.or_else(|| repos.is_empty().then_some(0));
-        Self {
+        let mut form = Self {
             ticked: (0..repos.len()).map(|i| at == Some(i)).collect(),
             repo: chosen,
             tick: at.unwrap_or(0),
             repos,
             parents,
-            // On the name; on what is missing when the repository is.
-            field: match at {
-                Some(_) => 2,
-                None if chosen.is_some() => 2,
-                None => 1,
-            },
             directory: volee_config::with_tilde(here, home),
             remember: true,
             home: home.to_owned(),
+            models: choice::models(&tiers.0, &tiers.1),
+            tiers,
             ..Self::default()
+        };
+        form.follow_the_words();
+        form
+    }
+
+    /// Chooses the kind and puts the cursor on what is asked.
+    pub(crate) fn open_as(&mut self, kind: Kind) {
+        self.kind = kind;
+        self.field = 0;
+        self.follow_the_words();
+    }
+
+    /// What the words propose; a lead is not chosen from its first task.
+    pub(crate) fn choice_of_words(&self) -> Option<Choice> {
+        match self.kind {
+            Kind::Worker => Some(table::choose(&self.task)),
+            Kind::Mission => Some(Choice::COORDINATES),
+            Kind::Lead => None,
         }
     }
 
-    /// Chooses the kind and puts the cursor on what is missing: the repository
-    /// (or its path) of a worker that has none, else the name.
-    pub(crate) fn open_as(&mut self, kind: Kind) {
-        self.kind = kind;
-        let want = match kind {
-            Kind::Worker if self.choice().is_none() => Field::Repository,
-            Kind::Worker if self.by_path() => Field::Path,
-            _ => Field::Name,
+    /// Proposes the name, the model and the effort again, but for what the
+    /// person chose.
+    fn follow_the_words(&mut self) {
+        if !self.named {
+            self.name = if self.kind == Kind::Lead {
+                String::new()
+            } else {
+                choice::name_from(&self.task)
+            };
+        }
+        let choice = self.choice_of_words();
+        if !self.modelled {
+            let (best, light) = &self.tiers;
+            let model = choice.map_or("sonnet", |c| choice::model(&c, best, light));
+            self.model = at(&self.models, model);
+        }
+        if !self.measured {
+            self.effort = at(&choice::EFFORTS, choice.map_or("medium", |c| c.effort));
+        }
+    }
+
+    /// One agent, or a coordinator: what was chosen stays, in the fields of
+    /// the other.
+    fn turn_agents(&mut self) {
+        let under = self.under.checked_sub(1).and_then(|at| {
+            let unders = self.unders();
+            unders.get(at).map(|(_, _, id)| id.clone())
+        });
+        self.kind = if self.kind == Kind::Worker {
+            if let Some(ticked) = self.repo.and_then(|at| self.ticked.get_mut(at)) {
+                *ticked = true;
+            }
+            Kind::Mission
+        } else {
+            let only = self.ticked.iter().position(|ticked| *ticked);
+            self.repo = self.repo.or(only);
+            Kind::Worker
         };
-        self.field = self.fields().iter().position(|f| *f == want).unwrap_or(0);
+        let mut unders = self.unders().into_iter();
+        self.under = under
+            .and_then(|id| unders.position(|(_, _, other)| other == id))
+            .map_or(0, |at| at + 1);
+        self.follow_the_words();
+        let fields = self.fields();
+        self.field = fields.iter().position(|f| *f == Field::Agents).unwrap_or(0);
     }
 
     /// The repository a worker or a lead is on; a lead starts on a path.
@@ -177,27 +247,26 @@ impl Form {
         let by_path = self.by_path();
         let mut fields = match self.kind {
             Kind::Worker => vec![
-                Field::Kind,
+                Field::Task,
                 Field::Repository,
                 Field::Name,
-                Field::Task,
+                Field::Agents,
                 Field::Under,
                 Field::Model,
                 Field::Effort,
             ],
             Kind::Mission => vec![
-                Field::Kind,
-                Field::Name,
                 Field::Task,
-                Field::Under,
                 Field::Repositories,
+                Field::Name,
+                Field::Agents,
+                Field::Under,
                 Field::Model,
                 Field::Effort,
                 Field::WorkerModel,
                 Field::WorkerEffort,
             ],
             Kind::Lead => vec![
-                Field::Kind,
                 Field::Name,
                 Field::Repository,
                 Field::Task,
@@ -239,7 +308,7 @@ impl Form {
         if self.kind == Kind::Lead {
             &LEAD_MODELS
         } else {
-            &MODELS
+            &super::MODELS
         }
     }
 
@@ -248,7 +317,7 @@ impl Form {
         if self.kind == Kind::Lead {
             &LEAD_EFFORTS
         } else {
-            &EFFORTS
+            &super::EFFORTS
         }
     }
 
@@ -316,16 +385,7 @@ impl Form {
 
     fn change(&mut self, by: isize) {
         match self.current() {
-            Field::Kind => {
-                const KINDS: [Kind; 3] = [Kind::Worker, Kind::Mission, Kind::Lead];
-                let at = KINDS.iter().position(|k| *k == self.kind).unwrap_or(0);
-                self.kind = KINDS[turn(at, by, KINDS.len())];
-                self.field = 0;
-                self.under = 0;
-                // Their first choice is not the same for a lead.
-                self.worker_model = 0;
-                self.worker_effort = 0;
-            }
+            Field::Agents => self.turn_agents(),
             Field::Repository => {
                 let count = self.repos.len() + 1;
                 self.repo = Some(match self.choice() {
@@ -336,8 +396,14 @@ impl Form {
             }
             Field::Repositories => self.tick = turn(self.tick, by, self.repos.len() + 1),
             Field::Under => self.under = turn(self.under, by, self.unders().len() + 1),
-            Field::Model => self.model = turn(self.model, by, MODELS.len()),
-            Field::Effort => self.effort = turn(self.effort, by, EFFORTS.len()),
+            Field::Model => {
+                self.model = turn(self.model, by, self.models.len());
+                self.modelled = true;
+            }
+            Field::Effort => {
+                self.effort = turn(self.effort, by, choice::EFFORTS.len());
+                self.measured = true;
+            }
             Field::WorkerModel => {
                 self.worker_model = turn(self.worker_model, by, self.worker_models().len());
             }
@@ -351,10 +417,15 @@ impl Form {
     /// A key press.
     pub fn key(&mut self, key: KeyCode) -> FormKey {
         self.refused = None;
+        // Back to the fields; `esc` does no more than that.
+        if std::mem::take(&mut self.whole) && key == KeyCode::Esc {
+            return FormKey::Filling;
+        }
         if let Some(offered) = self.offered.take()
             && key == KeyCode::Tab
         {
             self.name = offered;
+            self.named = true;
             return FormKey::Filling;
         }
         let fields = self.fields().len();
@@ -398,8 +469,17 @@ impl Form {
             }
             KeyCode::Char(' ') if on == Field::Remember => self.remember = !self.remember,
             KeyCode::Char(c) => match on {
-                Field::Name => self.name.push(if c == ' ' { '-' } else { c }),
-                Field::Task => self.task.push(c),
+                Field::Name => {
+                    // The first letter takes the place of what was proposed.
+                    if !std::mem::replace(&mut self.named, true) {
+                        self.name.clear();
+                    }
+                    self.name.push(if c == ' ' { '-' } else { c });
+                }
+                Field::Task => {
+                    self.task.push(c);
+                    self.follow_the_words();
+                }
                 Field::Path => {
                     self.typed_mut().push(c);
                     self.list();
@@ -409,9 +489,13 @@ impl Form {
             KeyCode::Backspace => match on {
                 Field::Name => {
                     self.name.pop();
+                    // Emptied, it follows the words again.
+                    self.named = !self.name.is_empty();
+                    self.follow_the_words();
                 }
                 Field::Task => {
                     self.task.pop();
+                    self.follow_the_words();
                 }
                 Field::Path => {
                     self.typed_mut().pop();
@@ -441,8 +525,8 @@ impl Form {
     /// What the dialog asks for.
     pub fn request(&self) -> Request {
         let chosen = |list: &[&str], at: usize| {
-            let value = list[at];
-            (value != "default" && value != ITS_CHOICE).then(|| value.to_owned())
+            let value = list.get(at)?;
+            (*value != "default" && *value != ITS_CHOICE).then(|| (*value).to_owned())
         };
         let under = self.under.checked_sub(1).and_then(|at| {
             self.unders()
@@ -490,14 +574,21 @@ impl Form {
             mission: under.as_ref().and_then(|(mission, _, _)| mission.clone()),
             parent_name: under.as_ref().map(|(_, name, _)| name.clone()),
             parent: under.map(|(_, _, id)| id),
-            model: chosen(&MODELS, self.model),
-            effort: chosen(&EFFORTS, self.effort),
+            model: self
+                .models
+                .get(self.model)
+                .filter(|m| *m != "default")
+                .cloned(),
+            effort: chosen(&choice::EFFORTS, self.effort),
             worker_model: coordinates
                 .then(|| chosen(self.worker_models(), self.worker_model))
                 .flatten(),
             worker_effort: coordinates
                 .then(|| chosen(self.worker_efforts(), self.worker_effort))
                 .flatten(),
+            action: None,
+            words: None,
+            from_outside: false,
         }
     }
 
@@ -532,6 +623,7 @@ mod tests {
             Some("web"),
             Path::new("/home/me"),
             Path::new("/home/me/code"),
+            Default::default(),
         )
     }
 
@@ -547,17 +639,20 @@ mod tests {
         }
     }
 
+    fn go_to(form: &mut Form, field: Field) {
+        form.field = form.fields().iter().position(|f| *f == field).unwrap();
+    }
+
     #[test]
-    fn a_worker_is_typed_field_by_field() {
+    fn a_mission_with_one_agent_is_typed_field_by_field() {
         let mut form = form();
-        // Opens on the name.
-        text(&mut form, "cart view");
-        keys(&mut form, &[KeyCode::Tab]);
+        // Opens on what is asked.
         text(&mut form, "Show the cart");
-        keys(
-            &mut form,
-            &[KeyCode::Tab, KeyCode::Right, KeyCode::Tab, KeyCode::Right],
-        );
+        assert_eq!(form.name, "show-cart", "proposed from the words");
+        go_to(&mut form, Field::Name);
+        text(&mut form, "cart view");
+        go_to(&mut form, Field::Under);
+        keys(&mut form, &[KeyCode::Right, KeyCode::Tab, KeyCode::Left]);
         let request = form.request();
         assert_eq!(request.kind, Kind::Worker);
         assert_eq!(request.name, "cart-view");
@@ -565,34 +660,61 @@ mod tests {
         assert_eq!(request.repos[0].name, "web");
         assert_eq!(request.mission.as_deref(), Some("refunds"));
         assert_eq!(request.parent.as_deref(), Some("s-mission"));
-        assert_eq!(request.model.as_deref(), Some("opus"));
+        assert_eq!(request.model.as_deref(), Some("sonnet"));
         assert_eq!(request.effort.as_deref(), Some("medium"));
         assert_eq!(request.worker_model, None);
     }
 
     #[test]
-    fn a_mission_takes_the_ticked_repositories_and_a_lead_as_parent() {
+    fn what_is_proposed_follows_the_words_until_the_person_changes_it() {
         let mut form = form();
-        keys(&mut form, &[KeyCode::Up, KeyCode::Up, KeyCode::Right]);
+        text(&mut form, "Is the checkout slow? Explain.");
+        let request = form.request();
+        assert_eq!(request.name, "checkout-slow");
+        assert_eq!(request.model.as_deref(), Some("opus"));
+        assert_eq!(request.effort.as_deref(), Some("medium"));
+        text(&mut form, " Look in depth");
+        assert_eq!(form.request().effort.as_deref(), Some("max"));
+        // One step left is the next cheaper one, and it is theirs.
+        go_to(&mut form, Field::Effort);
+        keys(&mut form, &[KeyCode::Left]);
+        go_to(&mut form, Field::Task);
+        text(&mut form, " and a deep review");
+        assert_eq!(form.request().effort.as_deref(), Some("high"));
+        // A name of theirs stays; emptied, it follows the words again.
+        go_to(&mut form, Field::Name);
+        text(&mut form, "ab");
+        assert_eq!(form.name, "ab");
+        keys(&mut form, &[KeyCode::Backspace, KeyCode::Backspace]);
+        assert_eq!(form.name, "checkout-slow");
+    }
+
+    #[test]
+    fn a_coordinator_takes_the_repositories_and_the_parent_already_chosen() {
+        let mut form = form();
+        text(&mut form, "Why is it slow, in depth");
+        go_to(&mut form, Field::Under);
+        keys(&mut form, &[KeyCode::Right, KeyCode::Right]);
+        assert_eq!(form.request().parent.as_deref(), Some("s-lead"));
+        go_to(&mut form, Field::Agents);
+        keys(&mut form, &[KeyCode::Right]);
         assert_eq!(form.kind, Kind::Mission);
-        keys(
-            &mut form,
-            &[
-                KeyCode::Tab,
-                KeyCode::Tab,
-                KeyCode::Tab,
-                KeyCode::Right,
-                KeyCode::Tab,
-            ],
-        );
-        assert_eq!(form.current(), Field::Repositories);
+        assert_eq!(form.current(), Field::Agents);
+        go_to(&mut form, Field::Repositories);
         keys(&mut form, &[KeyCode::Left, KeyCode::Char(' ')]);
         let request = form.request();
         let names: Vec<_> = request.repos.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, ["api", "web"]);
         assert_eq!(request.parent.as_deref(), Some("s-lead"));
         assert_eq!(request.mission, None);
+        // The words are about what its agents do, not about coordinating.
+        assert_eq!(request.model.as_deref(), Some("opus"));
+        assert_eq!(request.effort.as_deref(), Some("medium"));
         assert_eq!(request.worker_model.as_deref(), Some("sonnet"));
+        go_to(&mut form, Field::Agents);
+        keys(&mut form, &[KeyCode::Left]);
+        assert_eq!(form.request().repos[0].name, "web");
+        assert_eq!(form.request().effort.as_deref(), Some("max"));
     }
 
     #[test]
@@ -620,8 +742,7 @@ mod tests {
     #[test]
     fn the_workers_of_a_lead_are_its_choice_unless_named() {
         let mut form = form();
-        keys(&mut form, &[KeyCode::Up, KeyCode::Up, KeyCode::Left]);
-        assert_eq!(form.kind, Kind::Lead);
+        form.open_as(Kind::Lead);
         assert_eq!(form.request().worker_model, None);
         assert_eq!(form.request().worker_effort, None);
         // The last two fields: their model, their effort.

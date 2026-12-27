@@ -5,6 +5,7 @@
 //! See the [architecture overview](https://volee-org.github.io/volee/architecture/overview.html)
 //! for how the crates fit together.
 
+pub mod choice;
 pub mod chord;
 pub mod delivery;
 pub mod finished;

@@ -376,13 +376,13 @@ pub(crate) struct Past {
 /// already: its launch names a session volee does not list. Never one of the
 /// person or of another.
 fn launched(snapshot: &Snapshot, caller: &Caller, launch: &LaunchRecord) -> bool {
+    let by = launch.launched_by.as_ref().or(launch.parent.as_ref());
     match caller {
         Caller::Person => true,
-        Caller::Agent(id) => launch.parent.as_ref() == Some(id),
-        Caller::Unknown(_) => launch
-            .parent
-            .as_ref()
-            .is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id)),
+        Caller::Agent(id) => by == Some(id),
+        Caller::Unknown(_) => {
+            by.is_some_and(|id| !snapshot.agents.iter().any(|a| a.session_id == *id))
+        }
     }
 }
 
@@ -435,14 +435,19 @@ pub(crate) fn may_put(
             None => Ok(()),
         };
     };
-    let said = |l: &LaunchRecord| LaunchRecord {
-        session_id: None,
-        left_by: None,
-        taken_by: None,
-        trees: None,
-        seat: None,
-        done_at: None,
-        ..l.clone()
+    // Without what the daemon noted on it since.
+    let said = |l: &LaunchRecord| {
+        let mut said = LaunchRecord {
+            session_id: None,
+            left_by: None,
+            taken_by: None,
+            trees: None,
+            seat: None,
+            done_at: None,
+            ..l.clone()
+        };
+        crate::launches::not_said(&mut said);
+        said
     };
     if said(known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
@@ -621,6 +626,14 @@ fn of_its_own(
     let Some(lead) = acting_lead(snapshot, caller, what)? else {
         return Ok(());
     };
+    // One nobody coordinates may have no agent any more: it is still under the
+    // lead who asked for it.
+    let mut asked = snapshot.missions.iter().filter(|m| m.closed_on.is_none());
+    let asked = asked
+        .find(|m| mission == Some(m.name.as_str()))
+        .and_then(|m| m.parent.as_deref())
+        .and_then(|id| snapshot.agents.iter().find(|a| a.session_id == id))
+        .filter(|a| a.place == Place::Lead);
     // Those a first close left behind are taken up by a second one.
     let of_it = |a: &UiAgent| {
         mission.is_some() && (a.mission.as_deref() == mission || a.left_by.as_deref() == mission)
@@ -630,6 +643,7 @@ fn of_its_own(
     if let Some(other) = members
         .iter()
         .filter_map(|a| lead_above(snapshot, &a.session_id))
+        .chain(asked)
         .find(|above| above.alive && above.session_id != lead.session_id)
     {
         return Err(format!(
@@ -673,6 +687,8 @@ mod tests {
             mission: Some("refunds".to_owned()),
             ends: true,
             by: None,
+            undone: Vec::new(),
+            leaves: None,
         };
         for asked in [&one, &mission] {
             assert_eq!(may_end(&tree, &Caller::Person, asked), Ok(()));
@@ -754,6 +770,14 @@ mod tests {
         };
         assert_eq!(put(&by("coord"), &started, &new, new_here), Ok(()));
         assert_eq!(put(&Caller::Person, &started, &new, new_here), Ok(()));
+        // The daemon noted something on it meanwhile.
+        let noted = LaunchRecord {
+            starts_at: Some(1),
+            wrote_at: Some(1),
+            launched_by: Some("coord".to_owned()),
+            ..new.clone()
+        };
+        assert_eq!(put(&by("coord"), &started, &noted, new_here), Ok(()));
         for caller in [by("boss"), by("api"), by("solo")] {
             assert!(put(&caller, &started, &new, new_here).is_err());
         }
@@ -842,6 +866,8 @@ mod tests {
             mission: Some("refunds".to_owned()),
             ends: true,
             by: None,
+            undone: Vec::new(),
+            leaves: None,
         };
         ["boss", "other", "coord", "api", "solo"]
             .into_iter()

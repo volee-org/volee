@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import signal
 import socket
 import stat
 import subprocess
@@ -22,8 +23,10 @@ import time
 import common
 import fence
 import journey as J
+import ours
 import run as R
 import nomux as N
+from lead_answers import rung_for
 
 FAKE = "fake-selftest-token-0123456789abcdef"
 results = []
@@ -133,7 +136,7 @@ def fenced(root, number, act, seconds=6, during=None):
     finally:
         os.remove(link)
         server.close()
-        outside.kill()
+        ours.send(outside, signal.SIGKILL)
         outside.wait()
         subprocess.run(["tmux", "-L", os.path.basename(run), "kill-server"], check=False,
                        stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
@@ -159,6 +162,11 @@ def check_fence(root):
         for path in files:
             J.write_text(path, "the person wrote this")
         return True
+
+    line = "kernel (Sandbox) Sandbox: claude(7) deny(1) signal others [{}(8)] signum:15"
+    told = {name: bool(fence.refusals(line.format(name), root)[0]) for name in ("ps", "psql", "volee")}
+    check("a signal to a program out of the fence is told, but not to a `ps`: the run's is one too",
+          told == {"ps": False, "psql": True, "volee": True}, told)
 
     acts = list(FAULTS.items())
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -277,6 +285,100 @@ def check_rest(root):
     j.agents["m"] = "idle"
     check("back at rest: not at the first look", not rest(), rest.seen)
     check("but once nothing moved for a while", holds(), rest.seen)
+
+
+def check_rung():
+    """A sound is counted for who asks, not for who still waits when another asks."""
+    w, boss = "w", "boss"
+    check("a sound made for another agent that asks is not for the one that waits",
+          rung_for(w, [[w, boss]]) == [])
+    check("the next one, with nobody new, is", rung_for(w, [[w, boss], [w, boss]]) == [[w, boss]])
+    check("so is the first, alone or beside one that waits already",
+          rung_for(w, [[w]]) == [[w]] and rung_for(w, [[boss], [boss, w]]) == [[boss, w]])
+
+
+def check_signals():
+    """A signal goes to a program proven to be the run's, or nowhere."""
+    said = []
+
+    def say(text, **_):
+        said.append(text)
+
+    def never(*seen):
+        raise AssertionError("a signal was sent: " + str(seen))
+    mark = "/tmp/vj-mark-" + str(os.getpid())
+    # Not Apple's: the process table hides the environment of its programs.
+    sleep = [sys.executable, "-c", "import time; print(flush=True); time.sleep(60)"]
+    started = [subprocess.Popen([*sleep, *cited], env=dict(os.environ, **given), stdout=subprocess.PIPE,
+                                start_new_session=True) for given, cited in (
+                                    ({"VJ_MARK": mark + "/home"}, []),
+                                    # All a program of the person may say of the same path.
+                                    ({"PWD": mark, "OLDPWD": mark, "VJ_MARK": mark + "-2",
+                                      "VJ_NOTE": "look at " + mark + " today"},
+                                     [mark + "/log", "read " + mark]))]
+    mine, person = started
+    try:
+        for one in started:
+            one.stdout.readline()
+        kept = ours.known(mine.pid, mark, say)
+        check("a process of the run is known by its number, its program and its start",
+              kept and ours.runs(kept) and not said, (kept, said))
+        check("one that only cites the folder of the run is not, and that is said",
+              ours.known(person.pid, mark, say) is None and "nothing proves" in said.pop(), said)
+        check("nothing is sent to it", ours.send(None, signal.SIGTERM, say, never) is False
+              and "not known" in said.pop())
+        # The number of the first one, given again to the second: what a script noted is the first.
+        for what, noted in (
+                ("started at another time", kept._replace(pid=person.pid, started="Mon Jan 1 00:00:00 2001")),
+                ("another program", ours.read(person.pid)._replace(program="/bin/sleep"))):
+            check("a number used again, {}: nothing is sent, and that is said".format(what),
+                  not ours.runs(noted) and not ours.send(noted, signal.SIGTERM, say, never)
+                  and not ours.send_group(noted, signal.SIGTERM, say, never)
+                  and len(said) == 2 and all("it was" in line for line in said), said)
+            said.clear()
+        check("the program that has the number now goes on", person.poll() is None)
+        check("a group is stopped by the process that leads it",
+              ours.send_group(kept, signal.SIGTERM, say) and mine.wait(10) == -signal.SIGTERM, said)
+        check("once it ended, nothing is sent to its number",
+              not ours.send(kept, signal.SIGTERM, say, never)
+              and not ours.send_group(kept, signal.SIGTERM, say, never)
+              and not ours.send(mine, signal.SIGTERM, say))
+        check("never to the group of the run itself",
+              not ours.send_group(ours.read(os.getpgrp()), signal.SIGTERM, say, never), said)
+    finally:
+        for one in started:
+            ours.send(one, signal.SIGKILL)
+            one.wait()
+            one.stdout.close()
+    # What sends a signal on its own is a mistake: `ours.py` is the only one. Signal 0 only asks,
+    # a process knows its own number, and FAULTS above is what the fence must refuse.
+    alone = re.compile(r"""os\.kill(pg)?\b|\.(kill|terminate|send_signal)\(|\bpkill\b|\bkillall\b"""
+                       r"""|\bkill (\$|\{|%[sd]|\d|-(?!0))|["'](/bin/)?kill["']|["']kill ["']"""
+                       r"""|import .*\bkill(pg)?\b""")
+    fine = re.compile(r"os\.kill\((pid, 0|os\.getpid\(\), )|OUTSIDE, 15|re\.compile|# only words$"
+                      # A session of Rex, by its name, and what `--dry-run` printed.
+                      r"|\"rex\", \"kill\", session|\) in dry\.stdout")
+    # A child whose end was not read yet: the system still keeps its number.
+    children = {"bench-daemon.py": "daemon.send_signal(signal.SIGTERM)",  # only words
+                "tui-measure.py": "os.kill(self.pid, signal.SIGKILL)"}  # only words
+    bads = ('["kill", str(pid)]', 'f"kill {pid}"', '"kill {}".format(pid)', "'/bin/kill'", '"kill " + pid',  # only words
+            "from os import kill", "from os import getpid, killpg", "stop = os.kill", 'kill -9 "$pid"',  # only words
+            "kill $!", "one.terminate()", "pkill volee", "kill %d")  # only words
+    check("every way to send a signal is seen", all(alone.search(bad) for bad in bads),
+          [bad for bad in bads if not alone.search(bad)])
+    here, found, read = os.path.dirname(os.path.abspath(__file__)), [], 0
+    for folder in (here, os.path.join(os.path.dirname(here), "scripts")):
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name == "ours.py" or not os.path.isfile(path):
+                continue
+            if not name.endswith((".py", ".sh")):
+                continue
+            read += 1
+            for number, line in enumerate(J.read_text(path).splitlines(), 1):
+                if alone.search(line) and not fine.search(line) and line.strip() != children.get(name):
+                    found.append("{}:{}: {}".format(name, number, line.strip()))
+    check("no journey and no script sends a signal but through ours.py", read and not found, found or "")
 
 
 def main():
@@ -438,6 +540,8 @@ def main():
 
     check_restore(root)
     check_rest(root)
+    check_rung()
+    check_signals()
     check_fence(os.path.realpath(root))
 
     failed = results.count(False)

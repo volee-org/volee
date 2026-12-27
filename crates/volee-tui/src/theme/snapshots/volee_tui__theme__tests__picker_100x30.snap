@@ -28,7 +28,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ y allow once  n deny║                                                      ║                     │
 │                     ╚══════════════════════════════════════════════════════╝                     │
 │                                                                                                  │
-│ shop-api · feat/orders · worker of checkout                                                      │
+│ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   THEME   api-orders                                                             ↵ keep   esc back

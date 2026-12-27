@@ -81,11 +81,19 @@ and chose to have volee wake the parent.
   delivered*, with the reason, in the Journal and on the parent's row.
 - **What the person ended stays ended.** A session ended through volee (the end
   key, the close of a mission) is not started again to read a report, until
-  someone opens it again and it does a turn. The report goes up instead: a
-  coordinator's to its lead. A lead has nobody above it, so its reports wait
-  for it, a day at most. A session that stopped another way, by Claude Code
-  itself or by `claude stop` in a terminal, is resumed as before: volee cannot
-  tell that the person meant it.
+  someone opens it again and it does a turn. Nor, since 0.25.0, is one the person quit
+  in its own terminal, until it is opened again: `/exit`, ctrl+c twice and ctrl+d
+  give `SessionEnd` a reason that nothing else has (`prompt_input_exit`, measured on
+  Claude Code 2.1.358). The report goes up instead: a
+  coordinator's to its lead. A lead has nobody above it, nor has a coordinator that
+  the person started, so its reports wait for it, a day at most. A session that stopped another way, by Claude Code
+  itself, by `claude stop` or with its terminal, is resumed as before: they all say
+  `other`, and volee cannot tell that the person meant it. In `claude attach` the same
+  keys only leave the view: the session goes on. Known limit: after `←`, which moves the
+  conversation to a new session, or `/clear`, volee still resumes the old conversation
+  of a coordinator for a report. The same rule, at one place in the code, holds for
+  the messages of agents ([0051](0051-writing-to-an-agent.md)) and for actions
+  ([0061](0061-all-work-is-a-mission.md)).
 - **Nobody is woken about a mission being closed.** Whoever closes it tells the
   daemon before stopping the first agent (`records.ending`) and when it is over,
   done or failed. The daemon takes this only from the person, or from a lead
@@ -126,10 +134,12 @@ and chose to have volee wake the parent.
   session's own next step shows that its dialog is over.
 - **Briefs.** A worker launched by volee gets one: commit on its branch, end
   the turn with a short report (what, commits, tests, what is left), ask the
-  parent by message and in its last message, never with the question tool.
+  parent by message. What only the person can decide is asked with the question
+  tool since [0061](0061-all-work-is-a-mission.md), which replaces what this record
+  said of it.
   A lead and a coordinator are told that volee reports to them and wakes them,
-  so they end their turn instead of waiting, and that their own questions go
-  up by message or to the person with `ask_human`.
+  so they end their turn instead of waiting. A lead and a coordinator
+  ask the person as a worker does.
 - **State is true.** A session whose process is at rest shows `idle`, whatever
   its task state says; one with no process shows `ended`.
 - **The person decides.** `reports = { enabled = false }` turns reports off,

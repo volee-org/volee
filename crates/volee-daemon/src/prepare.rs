@@ -1024,11 +1024,26 @@ pub(crate) async fn abandon(
         return Ok(acted(false, why));
     }
     let job = lock(&all.jobs).get(&params.launch).cloned();
-    let Some(job) = job else {
+    let Some(mut job) = job else {
         return Ok(acted(false, "nothing is being prepared for it"));
     };
     if job.view.phase.goes_on() {
         return Ok(acted(false, "it still runs: stop it first"));
+    }
+    if job.made.is_none() {
+        let store = crate::ui::launch_store(shared)?;
+        let launches = blocking(move || store.open())
+            .await?
+            .map_err(DaemonError::Unavailable)?;
+        // The worktree of the mission that this launch opened (ADR 0061).
+        if let Some(tree) = crate::missions::made_with(&record, &launches) {
+            job.view.repo.clone_from(&tree.repo);
+            job.view.folder.clone_from(&tree.folder);
+            job.made = Some(Made {
+                branch: tree.branch.clone(),
+                tip: tree.start.clone(),
+            });
+        }
     }
     let machine = shared.programs;
     let copies = {
@@ -1049,15 +1064,17 @@ pub(crate) async fn abandon(
     )
     .await?;
     all.forget(|view| view.launch == params.launch);
-    let name = record.name;
-    blocking(move || {
+    let name = record.name.clone();
+    let said = blocking(move || {
         let what = match remove_unused(&job, &copies, machine) {
             Ok(()) => "its worktree was empty of work and is removed".to_owned(),
             Err(why) => format!("its worktree stays: {why}"),
         };
         acted(true, format!("{name} is given up; {what}."))
     })
-    .await
+    .await?;
+    crate::missions::given_up(shared, record).await?;
+    Ok(said)
 }
 
 /// Removes the worktree a preparation made, when nothing in it is anybody's
@@ -1075,6 +1092,10 @@ fn remove_unused(
     let words = |error: volee_git::GitError| error.to_string();
     if git.branch_tip(&view.repo, &made.branch).map_err(words)? != Some(made.tip.clone()) {
         return Err("its branch has moved".to_owned());
+    }
+    // Whoever works there may have left the branch, with commits of theirs.
+    if git.current_branch(&view.folder).map_err(words)?.as_ref() != Some(&made.branch) {
+        return Err("another branch, or none, is checked out in it".to_owned());
     }
     let found = volee_git::sensitive::inspect(&view.folder, None);
     if found.unread || found.modified > 0 || found.untracked_total > 0 {

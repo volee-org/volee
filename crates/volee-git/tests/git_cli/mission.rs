@@ -348,3 +348,25 @@ fn a_thousand_files_are_copied_with_a_few_calls_to_git() {
     assert!(!mission.shared.join("new.txt").exists());
     assert!(fs::read_to_string(&calls).unwrap().lines().count() <= 3);
 }
+
+#[test]
+fn a_tag_is_on_origin_only_once_pushed_and_a_commit_names_its_published_branch() {
+    let sandbox = Sandbox::new();
+    let (clone, _) = sandbox.cloned("cloned");
+    let cli = sandbox.cli();
+    assert_eq!(cli.newest_tags(&clone).unwrap(), []);
+    sandbox.git(&clone, &["tag", "v1.0.0"]);
+    let tags = cli.newest_tags(&clone).unwrap();
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0].0, "v1.0.0");
+    assert!(!cli.tag_on_origin(&clone, "v1.0.0").unwrap());
+    sandbox.git(&clone, &["push", "-q", "origin", "v1.0.0"]);
+    assert!(cli.tag_on_origin(&clone, "v1.0.0").unwrap());
+    assert!(!cli.tag_on_origin(&clone, "v1.0").unwrap());
+    let published = cli.commit_of(&clone, "HEAD").unwrap().unwrap();
+    let branch = cli.published_in(&clone, &published).unwrap();
+    assert!(branch.is_some_and(|name| name.starts_with("origin")));
+    sandbox.commit(&clone, "b.rs", "b\n", "b");
+    let own = cli.commit_of(&clone, "HEAD").unwrap().unwrap();
+    assert_eq!(cli.published_in(&clone, &own).unwrap(), None);
+}

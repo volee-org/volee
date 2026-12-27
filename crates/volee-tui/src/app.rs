@@ -77,18 +77,30 @@ pub enum Section {
     Leads,
     /// Mission coordinators.
     Missions,
+    /// Workers launched before every launch had a mission (0.25.0), with none.
+    Before,
     /// Sessions nobody ranked under a lead or a mission, wherever they run.
     Own,
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 3] = [Self::Leads, Self::Missions, Self::Own];
+    pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Before, Self::Own];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Leads => "LEADS",
             Self::Missions => "MISSIONS",
+            Self::Before => "NO MISSION · LAUNCHED BEFORE 0.25.0",
             Self::Own => "ON THEIR OWN",
+        }
+    }
+
+    /// The same in `room` columns, whole words only.
+    pub(crate) fn title_in(self, room: usize) -> &'static str {
+        let title = self.title();
+        match title.split_once(" · ") {
+            Some((short, _)) if title.width() > room => short,
+            _ => title,
         }
     }
 
@@ -148,6 +160,8 @@ pub enum Status {
     Waiting,
     /// It stopped and left commits to read.
     Finished,
+    /// It said what came of its action, and the person did not read it.
+    Result,
     /// Running a turn.
     Working,
     /// Idle itself, while this many agents under it wait.
@@ -171,12 +185,26 @@ impl Status {
         )
     }
 
+    /// The same, where there is room to say what is to read.
+    pub(crate) fn said(self) -> String {
+        match self {
+            Self::Result => "result to read".to_owned(),
+            _ => self.words(),
+        }
+    }
+
+    /// Whether it left something to read.
+    pub(crate) fn is_to_read(self) -> bool {
+        matches!(self, Self::Finished | Self::Result)
+    }
+
     pub(crate) fn words(self) -> String {
         match self {
             Self::Permission => "permission".to_owned(),
             Self::Question => "question".to_owned(),
             Self::Waiting => "waits for you".to_owned(),
             Self::Finished => "finished".to_owned(),
+            Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
             Self::Waits(1) => "1 waits".to_owned(),
             Self::Waits(n) => format!("{n} wait"),
@@ -190,7 +218,7 @@ impl Status {
     pub(crate) fn glyph(self) -> &'static str {
         match self {
             Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
-            Self::Finished | Self::Merged => "✓",
+            Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
             Self::Failed => "✗",
@@ -206,11 +234,12 @@ impl Status {
             Self::Waiting => 2,
             Self::Failed => 3,
             Self::Finished => 4,
-            Self::Working => 5,
-            Self::Waits(_) => 6,
-            Self::Merged => 7,
-            Self::Idle => 8,
-            Self::Gone => 9,
+            Self::Result => 5,
+            Self::Working => 6,
+            Self::Waits(_) => 7,
+            Self::Merged => 8,
+            Self::Idle => 9,
+            Self::Gone => 10,
         }
     }
 }
@@ -244,6 +273,8 @@ pub enum Overlay {
     Themes(crate::picker::Picker),
     /// The sound window.
     Sound(crate::chime::Window),
+    /// After how long the birds come by themselves.
+    Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
     Link(Box<crate::link::LinkForm>),
     /// The menu `␣` opens, at the end of the keys pressed so far.
@@ -274,6 +305,9 @@ impl Report {
     }
 }
 
+/// What is said of a mission that is over and still open.
+pub(crate) const TO_CLOSE: &str = "to close";
+
 /// What happens outside the state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -294,6 +328,8 @@ pub enum Effect {
     Relay(volee_live::Input),
     /// Start this agent.
     Launch(Box<launch::Request>),
+    /// Start the agent an action of a mission needs.
+    ForAction(Box<volee_proto::work::NewAgent>),
     /// Look whether this session can be ended, before asking to confirm.
     CheckEnd(String),
     /// End this session, as confirmed.
@@ -304,6 +340,12 @@ pub enum Effect {
     PlanClose(String),
     /// Close the mission as planned and confirmed, keeping this line.
     Close(Box<crate::close::Plan>, String),
+    /// Look at what closing each of these missions would do, for the window that
+    /// has this number.
+    PlanOver(u32, Vec<String>),
+    /// Close these missions, each as planned; the words are of those that went
+    /// on and stay open.
+    CloseOver(Vec<crate::close::Plan>, Vec<String>),
     /// Ask the daemon.
     Call(Call),
     /// Prepare a worktree, or read what prepares it.
@@ -312,6 +354,8 @@ pub enum Effect {
     KeepLook(crate::theme::settings::Settings),
     /// Remember how the birds are drawn.
     KeepBirds(crate::aviary::Taste),
+    /// Remember after how long they come by themselves.
+    KeepWait(crate::idle::After),
     /// Write the sound chosen.
     KeepSound(volee_config::Sound),
     /// Play a sound once, to hear it.
@@ -451,6 +495,8 @@ pub struct App {
     pub look: crate::theme::Look,
     /// The birds' screen.
     pub(crate) aviary: crate::aviary::Aviary,
+    /// When it comes by itself.
+    pub(crate) saver: crate::saver::Saver,
     /// The sound settings the sound window works on.
     pub sound: crate::chime::Setup,
 }
@@ -502,7 +548,10 @@ impl App {
         self.follow_work(&snapshot);
         self.follow_letters(&snapshot);
         self.launching.busy = launch::Busy::of(&snapshot);
-        self.snapshot = snapshot;
+        let (missions, on) = (self.missions_zoomed(), self.mission_selected());
+        self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.follow_missions(missions);
+        self.follow_selected(on);
         self.connection = Connection::Online;
         self.talk_is_old();
         // Before the selection of an agent that is gone moves elsewhere.
@@ -511,7 +560,7 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_closed = self.on_the_heading()
+        let on_closed = self.on_a_heading()
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
@@ -609,6 +658,8 @@ impl App {
             // What it left is still to read, whether it runs or not.
             return if agent.finished {
                 Status::Finished
+            } else if self.has_result(agent) {
+                Status::Result
             } else {
                 Status::Gone
             };
@@ -623,6 +674,7 @@ impl App {
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
             _ if agent.finished => Status::Finished,
+            _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
             // branch with nothing on it yet.
             _ if agent.changes.is_some_and(|c| c.merged && !c.dirty)
@@ -637,6 +689,9 @@ impl App {
     /// The words for `status`, that of `agent`: where its worktree is, while it
     /// did not start yet.
     pub(crate) fn words(&self, agent: &UiAgent, status: Status) -> String {
+        if self.to_close(agent) {
+            return TO_CLOSE.to_owned();
+        }
         self.preparing_short(agent)
             .unwrap_or_else(|| status.words())
     }
@@ -659,8 +714,14 @@ impl App {
     }
 
     pub(crate) fn status(&self, agent: &UiAgent) -> Status {
+        if crate::missions::facts::is_node(agent) {
+            return self.state_of_all(agent);
+        }
         let own = self.own_status(agent);
-        if matches!(own, Status::Idle | Status::Merged | Status::Finished) {
+        if matches!(
+            own,
+            Status::Idle | Status::Merged | Status::Finished | Status::Result
+        ) {
             let waiting = self
                 .under(&agent.session_id)
                 .iter()
@@ -680,10 +741,17 @@ impl App {
         let waiting = agents
             .iter()
             .filter(|a| (a.alive || a.preparation.is_some()) && self.status(a).waits_for_you());
-        let to_read = agents
-            .iter()
-            .filter(|a| self.own_status(a) == Status::Finished);
+        let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
         (waiting.count(), to_read.count())
+    }
+
+    /// How many actions somebody asked for did not start, in the open missions:
+    /// the work of these missions is not to read before they did.
+    pub(crate) fn to_start(&self) -> usize {
+        let open = self.snapshot.missions.iter();
+        let open = open.filter(|card| card.closed_on.is_none());
+        open.map(|card| volee_proto::work::waiting(&card.actions).len())
+            .sum()
     }
 
     /// Whether the agent or one under it needs the person, for the rail.
@@ -727,6 +795,7 @@ impl App {
                 agent.repo.clone(),
                 agent.branch.clone(),
                 agent.former_lead.clone(),
+                agent.mission.as_ref().map(|_| self.title(agent)),
             ]
             .into_iter()
             .flatten()
@@ -745,10 +814,12 @@ impl App {
 
     /// Whether the agent keeps its place, running or not: a lead, or somebody of
     /// an open mission, for as long as it is listed. The Tree and the birds ask
-    /// the same question, so they never disagree on who is there.
+    /// the same question, so they never disagree on who is there. One whose
+    /// mission is over leaves both: the mission stays in MISSIONS, to close.
     pub(crate) fn has_a_place(&self, agent: &UiAgent) -> bool {
         self.listed(agent)
             && self.left_under(agent).is_none()
+            && !self.to_close(agent)
             && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
     }
 
@@ -968,6 +1039,13 @@ impl App {
         if self.left_under(agent).is_some() {
             return None;
         }
+        if self.mission_shown(agent).is_some() {
+            return Some(Section::Missions);
+        }
+        // Listed even under the lead that has them, as the missions are.
+        if agent.before_missions {
+            return Some(Section::Before);
+        }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
 
@@ -1005,7 +1083,7 @@ impl App {
             urgent
                 .iter()
                 .copied()
-                .filter(|a| self.own_status(a) == Status::Finished)
+                .filter(|a| self.own_status(a).is_to_read())
                 .collect(),
         )
     }
@@ -1277,6 +1355,7 @@ impl App {
             repo.as_deref(),
             Path::new(&home),
             &self.launching.here,
+            self.launching.models.clone(),
         )
     }
 
@@ -1384,7 +1463,7 @@ impl App {
             Act::Setup => return self.open_setup(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
-            Act::Birds => return self.open_birds(),
+            Act::Birds => self.choose_wait(),
             Act::Demo => {
                 return Some(Effect::Demo);
             }
@@ -1693,6 +1772,7 @@ impl App {
                 key
             });
             self.settle_zoom();
+            self.leave_words();
             self.arm();
             self.played(effect)
         };
@@ -1717,6 +1797,13 @@ impl App {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         if control && key.code == KeyCode::Char('c') {
             return Some(Effect::Quit);
+        }
+        if control
+            && key.code == KeyCode::Char('o')
+            && let Some(Overlay::New(form)) = &mut self.overlay
+        {
+            form.whole = !form.whole;
+            return None;
         }
         if control && (self.filtering || self.overlay.is_some() || self.setup.is_some()) {
             return None;
@@ -1767,6 +1854,9 @@ impl App {
         }
         if let Some(Overlay::Sound(window)) = self.overlay.clone() {
             return self.sound_key(window, key.code);
+        }
+        if let Some(Overlay::Wait(window)) = self.overlay {
+            return self.wait_key(window, key.code);
         }
         if matches!(self.overlay, Some(Overlay::New(_))) {
             return self.form_key(key.code);
@@ -1856,12 +1946,10 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(c @ '1'..='5') => {
-                // Only All has the heading: elsewhere, what it heads.
-                if self.selected.as_deref() == Some(crate::rows::OWN) {
-                    let first = self
-                        .section(Section::Own)
-                        .first()
-                        .map(|a| a.session_id.clone());
+                // Only All has the headings: elsewhere, what one heads.
+                if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
+                    let first = self.section(section);
+                    let first = first.first().map(|a| a.session_id.clone());
                     self.selected = first;
                 }
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
@@ -1913,8 +2001,8 @@ impl App {
                     self.zone = Zone::Rail;
                 }
             }
-            KeyCode::Enter if self.view == View::All && self.on_the_heading() => {
-                self.toggle_own();
+            KeyCode::Enter if self.view == View::All && self.on_a_heading() => {
+                self.toggle_heading();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.open_closed(!self.closed_open);

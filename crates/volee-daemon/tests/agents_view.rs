@@ -280,6 +280,7 @@ fn start_configured(
                 path: repo.clone(),
                 base: Some(base.to_owned()),
                 merge: None,
+                versions: None,
             },
         );
     }

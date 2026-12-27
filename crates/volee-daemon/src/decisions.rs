@@ -286,7 +286,7 @@ impl Decisions {
 
     /// Applies the person's decision to the card `id`.
     pub(crate) fn decide(&self, id: &str, decision: Decision) -> Result<(), DecideError> {
-        self.decide_as(id, decision, "answered by the person in volee")
+        self.decide_as(id, decision, None).map(|_| ())
     }
 
     /// How the last requests ended, the oldest first.
@@ -310,26 +310,31 @@ impl Decisions {
         });
     }
 
-    /// Applies a decision to the card `id`; `how` says who made it. The first
-    /// one wins.
+    /// Applies a decision to the card `id`, of the person or of the `lead` that
+    /// answers for them, and says who made it. The first one wins.
     pub(crate) fn decide_as(
         &self,
         id: &str,
         decision: Decision,
-        how: &str,
-    ) -> Result<(), DecideError> {
+        lead: Option<&str>,
+    ) -> Result<String, DecideError> {
+        let how = lead.map_or_else(
+            || "answered by the person in volee".to_owned(),
+            |name| format!("answered by the lead {name}"),
+        );
         let mut pending = self.lock();
         let position = pending
             .iter()
             .position(|p| p.card.id == id)
             .ok_or(DecideError::Gone)?;
         // Checked before the card leaves: a wrong decision keeps it open.
-        let outcome = outcome_of(&pending[position], decision)?;
+        let outcome = outcome_of(&pending[position], decision, lead)?;
         let taken = pending.remove(position);
-        self.remember(&taken.card, how);
+        self.remember(&taken.card, &how);
         drop(pending);
         self.changed();
-        taken.reply.send(outcome).map_err(|_| DecideError::Gone)
+        taken.reply.send(outcome).map_err(|_| DecideError::Gone)?;
+        Ok(how)
     }
 
     /// Drops the held requests a hook event shows to be pointless: the
@@ -422,8 +427,25 @@ fn settles(pending: &Pending, seen: &Observed<'_>) -> bool {
     }
 }
 
-/// What a decision answers, or why it does not fit the card.
-fn outcome_of(pending: &Pending, decision: Decision) -> Result<Outcome, DecideError> {
+/// An answer as the agent that asked reads it: one of its `lead` says so. What
+/// it is worth is in the instructions of that agent (ADR 0031).
+fn signed(answer: String, lead: Option<&str>) -> String {
+    match lead {
+        Some(name) => format!(
+            "{answer}\n(Answered by the lead \"{name}\", not by the person, who lets it \
+             answer for them.)"
+        ),
+        None => answer,
+    }
+}
+
+/// What a decision of the person, or of the `lead` that answers for them,
+/// answers, or why it does not fit the card.
+fn outcome_of(
+    pending: &Pending,
+    decision: Decision,
+    lead: Option<&str>,
+) -> Result<Outcome, DecideError> {
     let card = &pending.card;
     let invalid = |text: &str| Err(DecideError::Invalid(text.to_owned()));
     match (card.kind, decision) {
@@ -486,6 +508,10 @@ fn outcome_of(pending: &Pending, decision: Decision) -> Result<Outcome, DecideEr
             if answers.keys().any(|key| !asked.contains(key)) {
                 return invalid("an answer names a question that was not asked");
             }
+            let answers: std::collections::BTreeMap<_, _> = answers
+                .into_iter()
+                .map(|(question, answer)| (question, signed(answer, lead)))
+                .collect();
             let updated = json!({ "questions": card.questions, "answers": answers });
             Ok(Outcome::Answer(match pending.origin {
                 Origin::PermissionRequest => json!({

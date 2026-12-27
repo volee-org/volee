@@ -22,7 +22,7 @@ expression: shown
 │ W║  mission.                                                              ║  │
 │  ║                                                                        ║  │
 │  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  │
-│ s║                                                                        ║  │
+│ r║                                                                        ║  │
 │ ↵╚════════════════════════════════════════════════════════════════════════╝  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   api-orders                                    ↵ close   esc cancel

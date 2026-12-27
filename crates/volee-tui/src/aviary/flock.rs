@@ -6,6 +6,7 @@ use volee_proto::ui::{Place, UiAgent};
 
 use crate::app::{App, Status};
 use crate::birds::{Flock, Member, Mission, State, Worker};
+use crate::missions::facts::is_node;
 
 /// How many agents outside a mission share a branch.
 const TOGETHER: usize = 5;
@@ -52,6 +53,8 @@ pub(super) struct Perched {
     /// The session above it.
     pub(super) parent: Option<String>,
     pub(super) mission: Option<String>,
+    /// It is all of its mission: one line and one card, everywhere.
+    pub(super) whole: bool,
     pub(super) launched: Vec<Member>,
 }
 
@@ -60,7 +63,8 @@ pub(super) struct Perched {
 enum Branch {
     /// Under this coordinator.
     Led(String),
-    /// Of this mission, whose coordinator is not there.
+    /// Of this mission, which has no coordinator, or whose coordinator is not
+    /// there.
     Left(String),
     /// Outside a mission.
     Own,
@@ -89,6 +93,10 @@ impl App {
     /// A lead and whoever is of an open mission keep theirs once their session ended, as in the
     /// Tree: Claude Code stops one that rested for some hours.
     pub(crate) fn perches(&self, agent: &UiAgent) -> bool {
+        // The line above the agents of a mission nobody coordinates is no agent.
+        if is_node(agent) {
+            return false;
+        }
         let over = match self.own_status(agent) {
             Status::Gone => true,
             Status::Finished | Status::Merged => !agent.alive,
@@ -101,7 +109,7 @@ impl App {
     pub(super) fn grounded(&self) -> usize {
         let agents = self.snapshot.agents.iter();
         agents
-            .filter(|a| self.listed(a) && !self.perches(a))
+            .filter(|a| self.listed(a) && !is_node(a) && !self.perches(a))
             .count()
     }
 
@@ -124,14 +132,24 @@ impl App {
         Perched {
             member: Member {
                 id: agent.session_id.clone(),
-                name: Self::name(agent),
+                name: self.title(agent),
                 state: self.bird_state(agent),
                 commits: agent.changes.map_or(0, |c| c.ahead),
             },
             place: agent.place,
-            parent: agent.parent.clone(),
+            parent: self.above(agent),
             mission: agent.mission.clone(),
+            whole: self.mission_shown(agent).is_some(),
             launched: self.chicks(agent),
+        }
+    }
+
+    /// The session above it, past the line of its mission, which is none.
+    pub(super) fn above(&self, agent: &UiAgent) -> Option<String> {
+        let parent = agent.parent.as_ref()?;
+        match self.agent(parent).filter(|above| is_node(above)) {
+            Some(node) => node.parent.clone(),
+            None => Some(parent.clone()),
         }
     }
 
@@ -210,8 +228,14 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             })
             .collect();
         workers.sort_by_key(|w| w.slot);
-        let chief = match &branch {
-            Branch::Led(id) => known.get(id.as_str()),
+        let chief = match (&branch, birds.as_slice()) {
+            (Branch::Led(id), _) => known.get(id.as_str()).copied(),
+            // The one agent of a mission is that mission: its bird is where the
+            // branch is born, and the name is there once.
+            (Branch::Left(_), [one]) if one.whole => {
+                workers.clear();
+                Some(*one)
+            }
             _ => None,
         };
         let name = match (&branch, chief) {
@@ -219,13 +243,23 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             (Branch::Left(name), _) => name.clone(),
             _ => String::new(),
         };
+        // Whoever asked for a mission nobody coordinates is right above its
+        // agents.
+        let led_by = |bird: &&Perched| {
+            let parent = bird.parent.as_ref()?;
+            let above = known.get(parent.as_str())?;
+            (above.place == Place::Lead).then(|| parent.clone())
+        };
         let mission = |workers| Mission {
             name: name.clone(),
             coordinator: chief.map(|c| c.member.clone()),
             launched: chief.map(|c| c.launched.clone()).unwrap_or_default(),
             workers,
             slot: 0,
-            lead: chief.and_then(|c| c.parent.clone()),
+            lead: match (&branch, chief) {
+                (Branch::Left(_), _) => birds.iter().find_map(led_by),
+                (_, chief) => chief.and_then(|c| c.parent.clone()),
+            },
         };
         if branch != Branch::Own {
             seated.push((key, mission(workers)));

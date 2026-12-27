@@ -30,18 +30,14 @@ def run(j):
 
     # ---- the person does not wait -------------------------------------------------------
     ui.keys("Space", "a", "w")
-    j.require("the dialog opens again", ui.sees("new", "● worker"))
-    if ui.sees("▸ path", timeout=1):
-        ui.type(sandbox)
-        ui.keys("Tab")
-    ui.keys("Tab")
+    j.require("the dialog opens again", ui.sees("new mission", "▸ what"))
     ui.type("typed-before")
     said = ui.sees(first + " started", timeout=60, every=0.2)
     ui.show("the first worker started while the form is typed")
     j.check("the bottom line says that it started", said)
     ui.type("-and-after")
     j.check("the form is still there, with all of what was typed",
-            ui.sees("typed-before-and-after", "● worker"), ui.screen()[-900:])
+            ui.sees("typed-before-and-after", "new mission"), ui.screen()[-900:])
     found = j.wait(lambda: N.find_session(j, first, sandbox), 60, 1)
     j.require("Claude Code lists the first worker", found)
     N.adopt_id(j, found)
@@ -49,7 +45,7 @@ def run(j):
 
     # ---- it opens when asked --------------------------------------------------------------
     ui.keys("Escape")
-    j.check("esc closes the form", ui.lacks("● worker"))
+    j.check("esc closes the form", ui.lacks("new mission"))
     agent = J.Agent(j, first, found["sessionId"], None)
     j.require("the first worker answered", N.resting(j, first))
     j.check("and got nothing of what was typed in the form",

@@ -70,6 +70,7 @@ directory whether it is listed or not; an entry adds a name and settings.
 | `path` | The main checkout. `~` is expanded. Required. |
 | `base` | The branch work is compared with and merged into. When unset, volee reads it from git. |
 | `merge` | How a pull request is merged: `"merge"`, `"squash"` or `"rebase"`. When unset, the first the repository allows. A repository without a remote is merged with a merge commit. |
+| `versions` | Whether what is wrong in it goes in its next version (`volee fix`, [Versions](concepts.md#versions)). When unset, it does when its latest tag is a version: `v1.2.3` or `1.2.3`. |
 
 `repos.json`, beside `config.lua`, holds the repositories added with
 `volee repos add <path>` or by the setup. An entry of `config.lua` wins over one
@@ -136,6 +137,11 @@ under an idle card in the tree. See
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `command` | `"claude"` | The Claude Code program volee runs itself: the review and the resume of a stopped session. Set it when `claude` is not on the daemon's `PATH`. |
+| `best` | `"opus"` | The model of the work that needs the best one: code, a review, an analysis. A name that follows new versions, or an exact one. |
+| `light` | `"haiku"` | The model of what needs no thought: preparing, tidying. |
+
+`best` and `light` are what volee chooses between when a launch names no model
+([how it chooses](cli.md#the-model-and-the-effort)).
 
 ## reports
 
@@ -175,7 +181,7 @@ not through volee. Claude Code's own transcripts are not touched.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours: volee refuses them from any agent. A yes to losing something (unpublished work, ignored files, an unproven branch) is yours too, but there volee can only tell the lead to leave it to you: it cannot guess what a free question means. A question the lead may answer makes no sound and no notification for two minutes (half of its hold when that is shorter), then calls you if nobody answered; it calls you at once when no lead can answer it. |
+| `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included, and the agent reads that the lead gave it. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours: volee refuses them from any agent. A yes to losing something (unpublished work, ignored files, an unproven branch) is yours too, but there volee can only tell the lead to leave it to you: it cannot guess what a free question means. A question the lead may answer makes no sound and no notification for two minutes (half of its hold when that is shorter), then calls you if nobody answered; it calls you at once when no lead can answer it. |
 
 This one is read as soon as the file changes, without restarting the daemon.
 Agents already running keep the instructions they started with.
@@ -303,6 +309,7 @@ three seconds is stopped, and volee says so.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `animations` | `true` | Cards that unfold, messages that travel, a border that pulses for you, a spinner on a working agent. They run only while something moves. `false`: a still screen. |
+| `birds_after` | `5` | Minutes without a key or the mouse before the [birds](birds.md) show by themselves: `1`, `5`, `10`, `30` or `"never"`. It wins over the choice made in the interface, which is kept in `tui.json`. |
 | `theme` | unset | A name from `volee theme ls`. It wins over the theme chosen with `space u t`, which is kept in `tui.json`. Unset and unchosen, the interface [follows the terminal](../reference/themes.md). |
 
 ## agents
@@ -319,5 +326,6 @@ three seconds is stopped, and volee says so.
 
 `background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
 theme's own). `birds` keeps the feathers and the pixels of [the birds](birds.md):
-`{ "feathers": "swallow", "pixels": "auto" }`. volee writes this file and keeps
+`{ "feathers": "swallow", "pixels": "auto" }`. `birds_after` is the wait chosen with
+`space u b`: minutes, or `"never"`. volee writes this file and keeps
 what else it holds.

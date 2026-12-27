@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · volee 0.25.1 · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  volee 0.25.1 · Fixes after 0.25.0                    opened by lead, 03:00  ┃
+┃  mission/volee-0.25.1  +84 −12 ↑2                              volee → main  ┃
+┃                                                                              ┃
+┃    ✓ 1  A triple click copies the word                 asked by lead, 03:00  ┃
+┃  ╔═ the number of volee 0.25.1 ═══════════════════════════════════════════╗  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  │ 0.25.2▏                                                             ║  ┃
+┃  ║  The name and the branch of the mission stay as they are.              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ change   ^u clear   esc cancel                                      ║  ┃
+┃  ║                                                                        ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝━━┛
+╭─ ▸ mission · volee 0.25.1 · working ──────────────────────────────── 12 min ─╮
+│ working                                                                      │
+│ Mission: Fixes after 0.25.0                                                  │
+│ 1 done · 1 doing · 1 next                                                    │
+│ repo volee · branch mission/volee-0.25.1 · one worker                        │
+│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  INSERT   volee 0.25.1                                      ↵ send   esc back

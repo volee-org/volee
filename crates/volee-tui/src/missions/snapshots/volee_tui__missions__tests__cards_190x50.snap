@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ 1 to read     leads 1  ·  missions 3  ·  launched 1
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead · Opus 5.5 ────────────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead                   ○ │ ┃                                    │ ○ idle · 5 min                           │                                     ┃│                                    │
+│                              │ ┃                                    │ missions 3  workers 0                    │                                     ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ login-times   to read       6 min  │
+│   ◆ checkout-slow   2 next ● │ ┃                                    │ shop                                     │                                     ┃│   How long does a login last?      │
+│   ◆ volee 0.25.1    1 next ● │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│▸  ◆ login-times     3 next ○ │ ┃                                                          ┊                                                          ┃│                                    │
+│                              │ ┃                          •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                          ┃│                                    │
+│                              │ ┃                          ┊                               ┊                               ┊                          ┃│                                    │
+│                              │ ┃           ╭─ checkout-slow ────────────╮  ╭─ volee 0.25.1 ─────────────╮  ┏━ login-times ━━━━━━━━━━━━━━┓            ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃           │ ● working · 4 min          │  │ ● working · 12 min         │  ┃ ✓ result to read · 3 next  ┃            ┃│                                    │
+╭─ mission · login-times ──────╮ ┃           │ Why is the checkout slow?  │  │ Fixes after 0.25.0         │  ┃ How long does a login las… ┃            ┃│                                    │
+│ repo     shop-web            │ ┃           │ 1 done · 1 doing · 2 next  │  │ 1 done · 1 doing · 1 next  │  ┃ 1 done · 3 next            ┃            ┃│                                    │
+│ model    Opus 5.5            │ ┃           │ mission/checkout-slow      │  │ mission/volee-0.25.1       │  ┃ shop-web                   ┃            ┃│                                    │
+│ ctx      38%                 │ ┃           │ Opus 5.5                   │  │ Opus 5.5                   │  ┃ Opus 5.5                   ┃            ┃│                                    │
+│ state    ✓ to read 6 min     │ ┃           │ ctx ▰▰▰▱▱▱▱▱ 38%           │  │ ctx ▰▰▰▱▱▱▱▱ 38%           │  ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃            ┃│                                    │
+│ mission  login-times         │ ┃           │ +36 −8 ↑1                  │  │ +84 −12 ↑2                 │  ┃                            ┃            ┃│                                    │
+│ role     mission             │ ┃           │ Edit: src/cart/query.rs    │  │                            │  ┃                            ┃            ┃│                                    │
+│ where    a terminal          │ ┃           ╰────────────────────────────╯  ╰────────────────────────────╯  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛            ┃│                                    │
+│                              │ ┃             ╰─◇ product reads   ● 1 min                                                                             ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ + zoom · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ mission · login-times · result to read ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 6 min ─╮
+│ ✓ How long does a login last?                                                                                                                                                              │
+│ Thirty days, renewed at each visit.                                                                                                                                                        │
+│ The cookie is set in `session.ts` with `maxAge` of thirty days. Nothing shortens it when the password changes: a stolen cookie lives until it runs out.                                    │
+│                                                                                                                                                                                            │
+│ repo shop-web · one agent                                                                                                                                                                  │
+│ ↵ View    w Write    L Link    o Whole result    space a c Close mission    / Filter                                                                                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   login-times                                                                                                                   ↵ view   o open   / filter   ␣ menu   ? help   q quit

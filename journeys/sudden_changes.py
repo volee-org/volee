@@ -25,6 +25,7 @@ import time
 
 import common as C
 import journey as J
+import ours
 import livekit as K
 import nomux as N
 from live_view import prompt_line
@@ -85,7 +86,7 @@ def run(j):
     # ---- two texts refused in a row ------------------------------------------------------
     texts = {one: "not in this folder", two: "ask me tomorrow"}
     j.daemon_status()
-    os.kill(j.daemon_pid, signal.SIGSTOP)
+    j.require("it is held still", ours.send(j.daemon, signal.SIGSTOP))
     try:
         for agent, text in texts.items():
             pick(agent)
@@ -105,7 +106,7 @@ def run(j):
         ui.show("the second text comes back")
         ui.keys("Escape")
     finally:
-        os.kill(j.daemon_pid, signal.SIGCONT)
+        ours.send(j.daemon, signal.SIGCONT)
     j.require("the daemon goes on", j.wait(lambda: j.volee("ls").returncode == 0, 20))
     for agent in (one, two):
         if agent.pane.sees("Do you want", timeout=3):

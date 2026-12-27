@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use volee_git::Git;
 use volee_proto::act::{Aside, SetAside, TidyWorktree, WorktreeRow};
+use volee_proto::records::CloseMissionParams;
 use volee_proto::ui::{TakenOver, UiAgent};
+use volee_proto::work::Step;
 use volee_store::NewJournalEntry;
 
 use crate::acts;
@@ -66,6 +68,7 @@ pub(crate) async fn set_aside(
         Ok(lead) => lead,
         Err(why) => return Ok(refused(why)),
     };
+    let params_by = params.by.clone();
     if lead.is_some() && params.taken_by.is_some() {
         return Ok(refused(
             "refused: who went on with a work is said by the person, or by the coordinator of its \
@@ -112,12 +115,17 @@ pub(crate) async fn set_aside(
     let Some(row) = row else {
         return Ok(no("volee does not list this worktree"));
     };
+    let entire = match row.mission.clone() {
+        Some(name) => whole_mission(shared, name, &row.path).await?,
+        None => None,
+    };
+    let closes = entire.clone();
     let git = crate::support::git(shared)?;
     let actions = acts::actions(shared)?;
     let programs = shared.programs;
     let removed = row.path.clone();
-    let done = blocking(move || {
-        let (branch, tip) = match judge(git.as_ref(), &row, programs) {
+    let mut done = blocking(move || {
+        let (branch, tip) = match judge(git.as_ref(), &row, closes.as_deref(), programs) {
             Ok(found) => found,
             Err(why) => return no(why),
         };
@@ -137,6 +145,7 @@ pub(crate) async fn set_aside(
                 quoted(&row.path.to_string_lossy()),
                 quoted(&branch)
             ),
+            closes,
             ..Aside::default()
         };
         let Some(read) = params.tip else {
@@ -147,10 +156,6 @@ pub(crate) async fn set_aside(
             return no(format!("{branch} moved since you read it: look again"));
         }
         acts::unlock(&row, programs);
-        if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
-            return no(error);
-        }
-        aside.ok = true;
         let taken = aside.taken_over.as_ref();
         let taken = taken.map_or_else(String::new, |taken| format!(", {}", taken.words()));
         let who = by
@@ -162,16 +167,26 @@ pub(crate) async fn set_aside(
             row.path.display(),
             aside.back
         );
-        actions.note(&NewJournalEntry {
-            at: acts::now_ms(),
-            repo: &row.repo.to_string_lossy(),
-            branch: &branch,
-            tip: &tip,
-            kind: "aside",
-            ok: true,
-            automatic: by.is_some(),
-            message: &aside.message,
-        });
+        let note = |ok: bool, message: &str| {
+            actions.note(&NewJournalEntry {
+                at: acts::now_ms(),
+                repo: &row.repo.to_string_lossy(),
+                branch: &branch,
+                tip: &tip,
+                kind: "aside",
+                ok,
+                automatic: by.is_some(),
+                message,
+            });
+        };
+        // Said first: a daemon that stops in between leaves the way back.
+        note(true, &aside.message);
+        if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
+            let why = format!("{who}Not set aside after all, the worktree stays: {error}");
+            note(false, &why);
+            return no(error);
+        }
+        aside.ok = true;
         aside
     })
     .await?;
@@ -180,11 +195,65 @@ pub(crate) async fn set_aside(
         if let Some(by) = said {
             note_taker(shared, &whose, by).await?;
         }
+        if let Some(name) = entire {
+            let said = close(shared, peer, params_by.as_ref(), &name, &done.branch).await;
+            done.message.push_str(&said);
+        }
         if let Some(ui) = shared.ui.get() {
             ui.look_again();
         }
     }
     Ok(done)
+}
+
+/// The mission `name`, when the work in `folder` is all of it.
+async fn whole_mission(
+    shared: &Arc<Shared>,
+    name: String,
+    folder: &Path,
+) -> Result<Option<String>, DaemonError> {
+    let store = crate::ui::launch_store(shared)?;
+    let launches = blocking(move || store.open()).await?;
+    let launches = launches.map_err(DaemonError::Unavailable)?;
+    let record = crate::missions::record_of(&launches, &name);
+    let whole = record.is_some_and(|r| crate::missions::is_all_of(r, &launches, folder));
+    Ok(whole.then_some(name))
+}
+
+/// Closes the mission that was only the work just set aside, and says so.
+async fn close(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    by: Option<&String>,
+    name: &str,
+    branch: &str,
+) -> String {
+    // Its agent will not finish what it was doing: that is set aside too.
+    let given_up = {
+        let (store, name) = (crate::ui::launch_store(shared).ok(), name.to_owned());
+        let doing = move || {
+            let launches = store?.open().ok()?;
+            let record = crate::missions::record_of(&launches, &name)?;
+            let doing = record.actions.iter().filter(|a| a.state == Step::Doing);
+            Some(doing.map(|a| a.id).collect::<Vec<_>>())
+        };
+        blocking(doing).await.ok().flatten().unwrap_or_default()
+    };
+    let params = CloseMissionParams {
+        undone: given_up,
+        // Nobody is stopped here: whoever lives in it keeps it open.
+        leaves: Some(Vec::new()),
+        name: name.to_owned(),
+        by: by.cloned(),
+        summary: String::new(),
+        keep: Vec::new(),
+        report: format!("its work was set aside, and the branch {branch} stays"),
+        frozen: false,
+    };
+    match crate::ui::close_mission(shared, peer, params).await {
+        Ok(_) => format!(". The mission {name} is closed with it"),
+        Err(why) => format!(". The mission {name} stays open: {why}"),
+    }
 }
 
 /// Notes who went on with the work of these agents, once it was set aside.
@@ -232,9 +301,10 @@ fn worktree_of(git: &dyn Git, dir: &Path) -> Option<(PathBuf, PathBuf)> {
 fn judge(
     git: &dyn Git,
     row: &WorktreeRow,
+    closes: Option<&str>,
     programs: volee_mux::programs::ReadMachine,
 ) -> Result<(String, String), String> {
-    if let Some(mission) = &row.mission {
+    if let Some(mission) = row.mission.as_ref().filter(|_| closes.is_none()) {
         return Err(format!(
             "the mission {mission} is open: close it first, then set aside what it left"
         ));

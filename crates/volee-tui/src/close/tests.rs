@@ -314,8 +314,23 @@ fn a_worker_in_the_main_checkout_stays_and_moves_under_the_lead() {
 }
 
 #[test]
+fn nothing_is_said_kept_of_a_worker_that_was_released() {
+    // Its worktree is gone: git lists it no more.
+    let folder = "/r/.claude/worktrees/api";
+    let mut worker = agent("w1", "api", Place::Worker, folder);
+    worker.alive = false;
+    let found = plan(&snapshot(vec![worker]), "m", None, &[main_row()], &|a| {
+        pane(&a.session_id)
+    })
+    .unwrap();
+    assert!(found.kept.is_empty(), "{:?}", found.kept);
+    assert!(found.under_lead.is_empty(), "{:?}", found.under_lead);
+}
+
+#[test]
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
+        undone: Vec::new(),
         mission: "m".to_owned(),
         dry_run: true,
         resumed: false,
@@ -587,6 +602,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
         Some(at_rest(method))
     });
     let found = Plan {
+        leaves: vec!["w2".to_owned()],
         mission: "m".to_owned(),
         stop: vec![Stop {
             name: "api".to_owned(),
@@ -604,7 +620,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
     let (first, stopped) = asked.first().unwrap();
     assert_eq!(
         *first,
-        serde_json::json!({"sessions": ["w1"], "mission": "m", "ends": true})
+        serde_json::json!({"sessions": ["w1"], "mission": "m", "leaves": ["w2"], "ends": true})
     );
     assert!(!stopped, "said before anything is stopped");
     let (last, stopped) = asked.last().unwrap();
@@ -976,6 +992,37 @@ fn a_coordinator_that_ended_its_turn_needs_the_confirmation() {
     let refused = run(&found, &Closing::default(), &reach, &|_| {}).unwrap_err();
     assert!(refused.starts_with("Not closed, nothing changed:"));
     assert!(refused.contains("mission close m --frozen"));
+}
+
+#[test]
+fn what_was_asked_and_is_not_done_is_dropped_only_by_its_number() {
+    use volee_proto::work::{Action, Origin, Step};
+    let mut snap = snapshot(vec![agent("w1", "api", Place::Worker, "/r/.wt/api")]);
+    let action = |id, goal: &str, origin| Action {
+        id,
+        goal: goal.to_owned(),
+        origin,
+        ..Action::default()
+    };
+    snap.missions = vec![volee_proto::ui::MissionCard {
+        name: "m".to_owned(),
+        actions: vec![
+            action(2, "Fix the tax", Origin::Asked),
+            action(3, "Write the guide", Origin::Proposed),
+        ],
+        ..volee_proto::ui::MissionCard::default()
+    }];
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    let lines = found.expected().lines().join("\n");
+    let asks = "Needs your confirmation: Action 2, asked by the person, not started: Fix the tax";
+    assert!(lines.contains(asks), "{lines}");
+    assert!(!lines.contains("guide"), "{lines}");
+    // Nobody knows what came of one with no result, and volee says no more.
+    snap.missions[0].actions[0].state = Step::Doing;
+    let found = plan(&snap, "m", None, &rows, &|a| pane(&a.session_id)).unwrap();
+    let said = "Action 2, asked by the person, no result given: Fix the tax";
+    assert!(found.expected().line().starts_with(said));
 }
 
 #[test]

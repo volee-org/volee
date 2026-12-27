@@ -230,15 +230,9 @@ pub(crate) async fn answer_agent(
         Err(why) => return Ok(acted(false, why)),
     };
     let decision = Decision::Answer { answers };
-    let how = lead.as_ref().map_or_else(
-        || "answered by the person in volee".to_owned(),
-        |(_, name)| format!("answered by the lead {name}"),
-    );
-    match services
-        .decisions
-        .decide_as(&card.id, decision.clone(), &how)
-    {
-        Ok(()) => {
+    let by = lead.as_ref().map(|(_, name)| name.as_str());
+    match services.decisions.decide_as(&card.id, decision.clone(), by) {
+        Ok(how) => {
             record(shared, &card, &decision, lead.as_ref()).await;
             // Said back, so that whoever answered sees what they answered.
             Ok(acted(true, format!("{how}: {}", said(&decision))))
@@ -429,6 +423,8 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         .as_ref()
         .map(|actions| actions.crew(&agent.session_id))
         .unwrap_or_default();
+    let held = services.actions.as_ref().zip(target.as_ref());
+    let held = held.is_some_and(|(actions, target)| actions.held(target).is_some());
     let projects = services.projects.as_deref();
     let work = crate::work::build(agent, &crew, projects, tip.as_deref());
     let risk = services
@@ -503,7 +499,7 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
             .and_then(|git| git.pull_request.as_ref())
             .map(|pr| pr.number),
         diff_error: work.diff.error,
-        mergeable: agent.finished_work,
+        mergeable: agent.finished_work && !held,
     }
 }
 
@@ -995,8 +991,8 @@ pub(crate) async fn journal(
 pub(crate) struct Facts {
     /// The repositories: main checkouts, with the base the person set.
     pub(crate) repos: BTreeMap<PathBuf, Option<String>>,
-    /// Live sessions: their directory and name.
-    pub(crate) live: Vec<(PathBuf, String)>,
+    /// Live sessions: their directory, their name and their process.
+    pub(crate) live: Vec<(PathBuf, String, Option<u32>)>,
     /// Tips volee merged: they say into which base, not that it still has them.
     pub(crate) merged: BTreeSet<String>,
     /// Branches the launches made.
@@ -1034,6 +1030,7 @@ pub(crate) async fn facts(shared: &Arc<Shared>) -> Result<Facts, DaemonError> {
                     .name
                     .clone()
                     .unwrap_or_else(|| agent.session_id.chars().take(8).collect()),
+                agent.pid,
             ));
         }
     }
@@ -1435,7 +1432,7 @@ pub(crate) fn agents_in(
     facts
         .live
         .iter()
-        .filter(|(dir, _)| {
+        .filter(|(dir, ..)| {
             inside_dir(dir, &worktree.path)
                 // A linked worktree may live inside the main checkout.
                 && !worktrees.iter().skip(1).any(|other| {
@@ -1444,7 +1441,7 @@ pub(crate) fn agents_in(
                         && inside_dir(dir, &other.path)
                 })
         })
-        .map(|(_, name)| name.clone())
+        .map(|(_, name, _)| name.clone())
         .collect()
 }
 
@@ -1482,18 +1479,10 @@ pub(crate) fn held_at(root: &Path, at: &str, tip: &str) -> Option<&'static str> 
     }
 }
 
-/// Where the commit `tip` is, of `branch` and what the remote has of it.
-pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> Option<String> {
-    [
-        (format!("refs/heads/{branch}"), branch.to_owned()),
-        (
-            format!("refs/remotes/origin/{branch}"),
-            format!("origin/{branch}"),
-        ),
-    ]
-    .into_iter()
-    .find(|(reference, _)| part_of_base(root, reference, tip))
-    .map(|(_, name)| name)
+/// Whether the local `branch` has the commit `tip`. What `origin` had of it at
+/// the last fetch is no proof: it may be gone from there.
+pub(crate) fn has_commit(root: &Path, branch: &str, tip: &str) -> bool {
+    part_of_base(root, &format!("refs/heads/{branch}"), tip)
 }
 
 /// Why the work at `tip` counts as delivered, when it does.
@@ -1696,6 +1685,9 @@ pub(crate) async fn tidy(
     let by = lead
         .as_ref()
         .map_or_else(String::new, |name| format!("removed by agent {name}: "));
+    let harness = crate::missions::harness(shared);
+    let store = crate::ui::launch_store(shared).ok();
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     let key = lead.map_or_else(String::new, |_| format!(". {TIDY_KEY}"));
     let tidied = blocking(move || {
         let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
@@ -1709,6 +1701,24 @@ pub(crate) async fn tidy(
         };
         if let Some(why) = would_go {
             return acted(false, &format!("Kept: {why}{key}"));
+        }
+        // An agent started again since the list was read, for the same reason.
+        if let (Some(store), Some(snapshot)) = (&store, &snapshot)
+            && !params.dry_run
+        {
+            let all = crate::missions::Launches {
+                store,
+                snapshot,
+                preparations: &[],
+            };
+            let there = match crate::missions::Alive::read(harness.as_deref()) {
+                Ok(alive) => crate::missions::lives_in(&all, &row.path, &alive)
+                    .map(|name| format!("{name} is in it")),
+                Err(why) => Some(why),
+            };
+            if let Some(why) = there {
+                return acted(false, &format!("Kept: {why}{key}"));
+            }
         }
         // Whoever asks: the interface, a command or another client.
         if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {
@@ -1724,6 +1734,12 @@ pub(crate) async fn tidy(
                 ),
             );
         }
+        // Nothing names the commit of a worktree on no branch but the worktree.
+        let at = match (&row.branch, volee_git::GitCli::new().head(&row.path)) {
+            (Some(_), _) => None,
+            (None, Ok(Some(at))) => Some(at),
+            (None, _) => return acted(false, &format!("Kept: its commit could not be read{key}")),
+        };
         unlock(&row, programs);
         if let Err(error) = git.remove_worktree(&row.repo, &row.path) {
             return acted(false, &format!("Kept: {error}{key}"));
@@ -1737,11 +1753,14 @@ pub(crate) async fn tidy(
         if !params.delete_branches && !branch.is_empty() {
             let _ = write!(message, "; the branch {branch} is kept");
         }
+        if let Some(at) = &at {
+            let _ = write!(message, "; it was at the commit {at}");
+        }
         actions.note(&NewJournalEntry {
             at: now(),
             repo: &row.repo.to_string_lossy(),
             branch: &branch,
-            tip: "",
+            tip: at.as_deref().unwrap_or_default(),
             kind: "tidy",
             ok: true,
             automatic: !by.is_empty(),

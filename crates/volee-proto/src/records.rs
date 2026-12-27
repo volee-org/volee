@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::methods::{Empty, Method};
 use crate::ui::Place;
+use crate::work::{Action, Version};
 
 /// The variable volee sets, to the id of its record, in the environment of
 /// every agent it launches. What the agent starts keeps it, even a script
@@ -33,6 +34,11 @@ pub struct LaunchRecord {
     pub objective: Option<String>,
     /// The session that asked for it.
     pub parent: Option<String>,
+    /// The session that launched it, when it is not under it: an agent that
+    /// asked for something in the mission of another (ADR 0061). It may only say
+    /// which session came, or that none did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_by: Option<String>,
     /// The task it was given when it was launched, when it was given one.
     #[serde(default)]
     pub task: Option<String>,
@@ -67,6 +73,29 @@ pub struct LaunchRecord {
     /// (ADR 0052).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// On the launch of a mission: nobody coordinates it in a session of its
+    /// own, whoever asked for it does (ADR 0061). Its `session_id` is then its
+    /// own id, which no session has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_session: bool,
+    /// On the launch of a mission: what it has to do, in order. The daemon only
+    /// writes it, as the next two.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<Action>,
+    /// On the launch of a mission: the version it prepares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// On the launch of an agent: when it was first seen to have written code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrote_at: Option<i64>,
+    /// On the launch of an agent: the action of its mission it is started for.
+    /// Without one, its task is a new action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
+    /// On the launch of an agent: when a client last said that it starts it now,
+    /// in milliseconds since the Unix epoch. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
 }
 
 /// The branch of a mission in one repository, and its worktree.
@@ -87,6 +116,9 @@ pub struct MissionTree {
     /// The commit it was made at: a branch still there was not worked on.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub start: String,
+    /// When it was first seen with a commit or a change (ADR 0061).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_at: Option<i64>,
 }
 
 /// Where a worker of a mission works.
@@ -135,7 +167,19 @@ impl Method for RecordsClose {
     type Output = Empty;
 }
 
-/// Parameters of [`RecordsClose`].
+/// Asked by a client right before it starts the agent of a launch, which may
+/// have waited for its project to be prepared. Refused, with the reason, when
+/// that agent is not wanted any more: the client then starts nothing.
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchStarts;
+
+impl Method for LaunchStarts {
+    const NAME: &'static str = "launch.starts";
+    type Params = CloseParams;
+    type Output = Empty;
+}
+
+/// Parameters of [`RecordsClose`] and of [`LaunchStarts`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseParams {
     /// The record's id.
@@ -179,6 +223,15 @@ pub struct EndingParams {
     /// The mission being closed, when they are ended for that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mission: Option<String>,
+    /// The numbers of the actions that were asked and are not done, as the person
+    /// was told: the close drops them, and is refused when one is not named.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undone: Vec<u32>,
+    /// The agents of the mission that live and are not to be stopped, by session:
+    /// the close is refused when one lives that is neither here nor in
+    /// `sessions`. `None`: an earlier volee, which does not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaves: Option<Vec<String>>,
     /// True before they are ended; false when `mission` is no longer being
     /// closed, or when `sessions` could not be ended.
     pub ends: bool,
@@ -194,6 +247,8 @@ impl EndingParams {
         Self {
             sessions: vec![session.to_owned()],
             mission: None,
+            undone: Vec::new(),
+            leaves: None,
             ends: true,
             by: None,
         }
@@ -209,7 +264,7 @@ impl EndingParams {
 }
 
 /// Parameters of [`RecordsCloseMission`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseMissionParams {
     /// The mission's name.
     pub name: String,
@@ -232,4 +287,13 @@ pub struct CloseMissionParams {
     /// its turn is frozen (`volee_proto::mission`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub frozen: bool,
+    /// The numbers of the actions that were asked and are not done, as the person
+    /// was told: the close drops them, and is refused when one is not named.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub undone: Vec<u32>,
+    /// The agents of the mission that live and were not stopped, by session: the
+    /// close is refused when another one lives. `None`: an earlier volee, which
+    /// does not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaves: Option<Vec<String>>,
 }

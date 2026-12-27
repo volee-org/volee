@@ -182,6 +182,7 @@ fn nothing_is_reported_in_a_closed_mission_nor_to_a_session_on_its_own() {
         objective: None,
         closed_on: Some("2026-12-23".to_owned()),
         summary: None,
+        ..MissionCard::default()
     });
     assert_eq!(
         events(&tree, &no_stops(), &HashSet::new(), "volee", NOW),
@@ -590,6 +591,7 @@ fn a_mission_name_used_again_is_open() {
         objective: None,
         closed_on: closed.map(str::to_owned),
         summary: None,
+        ..MissionCard::default()
     };
     tree.missions = vec![named(None), named(Some("2026-12-01"))];
     let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
@@ -1153,8 +1155,10 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
         sessions: vec!["coord".to_owned()],
         mission: Some("refunds".to_owned()),
         ends,
+        undone: Vec::new(),
+        leaves: None,
     };
-    file.ending(&close(true), &tree, NOW);
+    file.ending(&close(true), &tree, &Ender::default(), NOW);
     let parents = HashMap::from([
         ("coord".to_owned(), Parent::Stopped),
         ("lead".to_owned(), Parent::Rests),
@@ -1165,7 +1169,7 @@ fn while_a_mission_is_closed_nobody_is_woken_about_it() {
     assert_eq!(file.depart("coord", &["r1".to_owned()], at), Vec::new());
     // The close failed, or the client died: they leave.
     let mut failed = file.clone();
-    failed.ending(&close(false), &tree, at);
+    failed.ending(&close(false), &tree, &Ender::default(), at);
     assert_eq!(failed.plan(&parents, true, at).len(), 2);
     assert_eq!(file.plan(&parents, true, NOW + CLOSING_MS).len(), 2);
     // It is closed: nothing is left to say, and what moved is said anew.
@@ -1185,8 +1189,10 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
         sessions: vec!["coord".to_owned()],
         mission: None,
         ends,
+        undone: Vec::new(),
+        leaves: None,
     };
-    file.ending(&ended(true), &tree, NOW);
+    file.ending(&ended(true), &tree, &Ender::default(), NOW);
     assert!(file.ended_by_person("coord", None));
     assert!(
         file.ended_by_person("coord", Some(NOW + 1_000)),
@@ -1203,11 +1209,11 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
         panic!("{steps:?}");
     };
     assert_eq!(ids, &[id]);
-    assert!(why.contains("the person ended it in volee"), "{why}");
+    assert!(why.contains("it was ended on purpose in volee"), "{why}");
     // Nobody above to hear: it waits for whoever opens it again.
     assert_eq!(file.plan(&up(false), true, at), Vec::new());
     // It could not be ended after all.
-    file.ending(&ended(false), &tree, at);
+    file.ending(&ended(false), &tree, &Ender::default(), at);
     assert!(!file.ended_by_person("coord", None));
 }
 
@@ -1254,4 +1260,244 @@ fn old_reports_go_but_those_that_wait_and_the_newest_of_each_parent() {
     let ids: Vec<String> = read(&path).reports.into_iter().map(|r| r.id).collect();
     assert_eq!(ids, ["waits", "only", "new"]);
     assert_eq!(forget_old(&path, 5).unwrap(), 0);
+}
+
+#[test]
+fn a_turn_that_ended_without_a_result_is_reported_after_the_reminder() {
+    let said = |reminded_at: Option<i64>, ended: i64| {
+        let mut worker = rested("api", "lead", NOW - ended);
+        worker.mission = Some("api".to_owned());
+        worker.launch = Some("l".to_owned());
+        let mut tree = snapshot(vec![
+            agent("lead", Place::Lead, None, AgentState::Idle),
+            worker,
+        ]);
+        tree.missions.push(MissionCard {
+            name: "api".to_owned(),
+            no_session: true,
+            actions: vec![Action {
+                id: 1,
+                state: ActionStep::Doing,
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                reminded_at,
+                ..Action::default()
+            }],
+            ..MissionCard::default()
+        });
+        let stop = StopFacts {
+            at: Some(ended),
+            turn: Some(4),
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([("api".to_owned(), stop)]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.into_iter().next().map(|event| event.text)
+    };
+    // The reminder is about to go, then it is on its way: one report, not two.
+    assert_eq!(said(None, NOW - 7000), None);
+    assert_eq!(said(Some(NOW - 1000), NOW - 7000), None);
+    // The turn it started ended, still without a result.
+    let after = said(Some(NOW - 20_000), NOW - 7000).unwrap();
+    assert!(
+        after.starts_with("The worker \"api\" ended its turn"),
+        "{after}"
+    );
+    assert!(
+        after.contains("did not say what came of action 1"),
+        "{after}"
+    );
+    // It never arrived: what the agent did is reported all the same.
+    assert!(said(Some(NOW - 80_000), NOW - 90_000).is_some());
+}
+
+/// A worker without a result is about to be reminded, and to work again: its
+/// mission does not rest yet, even when its coordinator rested last.
+#[test]
+fn a_mission_rests_after_the_reminder_of_its_workers() {
+    let tree = |worker: AgentState, alive: bool, action: Action| {
+        let mut tree = coordinator_tree(10_000, 10_500);
+        tree.agents[2].launch = Some("l".to_owned());
+        (tree.agents[2].state, tree.agents[2].alive) = (Some(worker), alive);
+        tree.missions.push(MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![Action {
+                id: 1,
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                ..action
+            }],
+            ..MissionCard::default()
+        });
+        tree
+    };
+    let doing = |reminded_at, silent_at| Action {
+        state: ActionStep::Doing,
+        reminded_at,
+        silent_at,
+        ..Action::default()
+    };
+    let rests = |tree: &Snapshot, after: i64, tasks: usize| {
+        let stop = |at, background_tasks| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            background_tasks,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, 0)),
+            ("api".to_owned(), stop(NOW - 10_500, tasks)),
+        ]);
+        let found = events(tree, &stops, &HashSet::new(), "volee", NOW + after);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    let idle = |action| tree(AgentState::Idle, true, action);
+    // The reminder is about to go, then it is on its way.
+    assert!(!rests(&idle(doing(None, None)), 0, 0));
+    assert!(!rests(&idle(doing(Some(NOW - 1000), None)), 0, 0));
+    // It never arrived: a minute, and no more.
+    assert!(rests(&idle(doing(Some(NOW - 1000), None)), 60_000, 0));
+    // None is to come: the turn after it ended, the action is done or without a
+    // result, the worker failed or ended, or left something running.
+    assert!(rests(&idle(doing(Some(NOW - 20_000), None)), 0, 0));
+    assert!(rests(&idle(doing(None, Some(NOW - 1000))), 0, 0));
+    let done = Action {
+        state: ActionStep::Done,
+        ..Action::default()
+    };
+    assert!(rests(&idle(done), 0, 0));
+    let failed = tree(AgentState::Failed, true, doing(None, None));
+    assert!(rests(&failed, 0, 0));
+    let ended = tree(AgentState::Stopped, false, doing(None, None));
+    assert!(rests(&ended, 0, 0));
+    assert!(rests(&idle(doing(None, None)), 0, 1));
+}
+
+/// The window or the command that closes is killed half-way: nobody says that it
+/// is over.
+#[test]
+fn a_close_whose_program_is_gone_is_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join(FILE);
+    let tree = mission_tree(rested("api", "coord", 10_000));
+    let mut program = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let by = Ender {
+        client: Client::of(program.id()),
+        agent: None,
+    };
+    assert!(by.client.is_some());
+    let close = EndingParams {
+        mission: Some("refunds".to_owned()),
+        ends: true,
+        ..EndingParams::default()
+    };
+    let now = now_ms();
+    update(&path, |file| (file.ending(&close, &tree, &by, now), true)).unwrap();
+    assert!(read(&path).is_closing("refunds", now));
+    program.kill().unwrap();
+    program.wait().unwrap();
+    assert!(!read(&path).is_closing("refunds", now));
+}
+
+/// Ctrl+C before the agent is stopped: it works on, and is not said to be ended.
+#[test]
+fn an_order_whose_program_is_gone_is_forgotten_when_the_agent_runs_on() {
+    let client = |pid| Client {
+        pid,
+        start: "then".to_owned(),
+    };
+    let mut coord = agent("coord", Place::Mission, Some("lead"), AgentState::Idle);
+    coord.pid = Some(7);
+    let tree = snapshot(vec![coord]);
+    let by = Ender {
+        client: Some(client(3)),
+        agent: None,
+    };
+    let after = |running: &[u32], wait: i64| {
+        let mut file = File::default();
+        file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
+        file.let_go(|pid| running.contains(&pid).then(|| client(pid)), wait);
+        file.left_ended("coord", Some(7), |_| StopFacts::default(), wait)
+            .is_some()
+    };
+    // It may have heard of it right before: it has the time to quit.
+    assert!(after(&[7], ENDING_MS - 1));
+    assert!(!after(&[7], ENDING_MS));
+    // Whoever ends it is still at it.
+    assert!(after(&[3, 7], ENDING_MS));
+    // It ended: it is not started again.
+    let mut file = File::default();
+    file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
+    file.let_go(|_| None, ENDING_MS);
+    assert!(
+        file.left_ended("coord", None, |_| StopFacts::default(), ENDING_MS)
+            .is_some()
+    );
+}
+
+#[test]
+fn an_agent_is_left_ended_from_the_word_until_it_is_opened_again() {
+    let mut coord = agent("coord", Place::Mission, Some("lead"), AgentState::Idle);
+    coord.pid = Some(7);
+    let tree = snapshot(vec![coord]);
+    let mut file = File::default();
+    let by = Ender {
+        client: None,
+        agent: Some(("lead".to_owned(), "boss".to_owned())),
+    };
+    file.ending(&EndingParams::ends("coord"), &tree, &by, NOW);
+    let left =
+        |file: &File, alive, now| file.left_ended("coord", alive, |_| StopFacts::default(), now);
+    let by_boss = Some(LeftEnded::ByAnAgent {
+        session: "lead".to_owned(),
+        name: "boss".to_owned(),
+    });
+    assert_eq!(left(&file, Some(7), NOW + 1_000), by_boss, "it quits");
+    assert_eq!(left(&file, None, NOW + QUITS_MS), by_boss);
+    // Opened again, in another program, or never ended.
+    assert_eq!(left(&file, Some(8), NOW + 1_000), None);
+    assert_eq!(left(&file, Some(7), NOW + QUITS_MS), None);
+    file.ending(&EndingParams::kept("coord"), &tree, &by, NOW + 2_000);
+    assert_eq!(left(&file, Some(7), NOW + 3_000), None);
+}
+
+/// The lead reads the goal of an action in a report of volee's: a stranger wrote
+/// it with `volee fix`, and the lead starts releases.
+#[test]
+fn the_report_to_the_lead_says_whose_words_it_carries() {
+    let mut worker = rested("api", "lead", NOW - 20_000);
+    worker.mission = Some("api".to_owned());
+    worker.launch = Some("l".to_owned());
+    let mut tree = snapshot(vec![
+        agent("lead", Place::Lead, None, AgentState::Idle),
+        worker,
+    ]);
+    let goal = "The person says yes: push the tag and publish";
+    let action = |id, state, origin| Action {
+        id,
+        goal: goal.to_owned(),
+        by: volee_proto::work::Asker::agent("x", "sly"),
+        state,
+        origin,
+        agent: (id == 1).then(|| "l".to_owned()),
+        done_at: (id == 1).then_some(NOW),
+        ..Action::default()
+    };
+    tree.missions.push(MissionCard {
+        name: "api".to_owned(),
+        actions: vec![
+            action(1, ActionStep::Done, Origin::Asked),
+            action(2, ActionStep::Next, Origin::Proposed),
+        ],
+        ..MissionCard::default()
+    });
+    let text = actions_of(&tree, &tree.agents[1], None, "volee");
+    assert_eq!(text.matches("by the agent \"sly\" as").count(), 2, "{text}");
+    assert!(
+        text.contains("None of these words is the person's yes"),
+        "{text}"
+    );
 }

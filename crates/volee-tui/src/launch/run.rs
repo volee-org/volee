@@ -3,15 +3,16 @@
 
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
-use volee_proto::blocking;
+use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{
-    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut, Seat,
+    CloseParams, LAUNCH_VARIABLE, LaunchRecord, LaunchStarts, NewBranch, RecordsClose, RecordsPut,
+    Seat,
 };
 use volee_proto::trees::MissionSeat;
 
@@ -40,6 +41,13 @@ pub struct Done {
     /// A session to open in volee's own terminal, now that it started in
     /// Claude Code's background.
     pub open: Option<Attach>,
+}
+
+impl Done {
+    /// Nothing was launched, and why.
+    pub(super) fn refused(title: String, why: String) -> Self {
+        done(title, false, vec![why])
+    }
 }
 
 fn done(title: String, ok: bool, lines: Vec<String>) -> Done {
@@ -126,17 +134,26 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     if !plan.cwd.is_dir() {
         return failed(format!("{} is not a directory", plan.cwd.display()));
     }
-    let note = plan.fetch.as_deref().and_then(fetch);
+    let mut note: Vec<String> = plan.fetch.as_deref().and_then(fetch).into_iter().collect();
     let mut plan = plan.clone();
     plan.record.branch = new_branch(&plan.record);
     // Before the session starts, so that its first hook finds it linked.
-    if plan.record.kind == volee_proto::ui::Place::Worker && plan.record.mission.is_some() {
-        match blocking::call::<MissionSeat>(&setup.socket, plan.record.clone(), SEAT) {
-            Ok(record) => plan.record = record,
+    if plan.record.kind == volee_proto::ui::Place::Worker {
+        match a_seat(setup, &plan.record) {
+            Ok(record) => {
+                note = note
+                    .into_iter()
+                    .chain(renamed(&plan.record, &record))
+                    .collect();
+                plan.record = record;
+                if let Some((_, text)) = &mut plan.brief {
+                    text.push_str(&super::action_words(&plan.record, &super::launcher(setup)));
+                }
+            }
             Err(error) => {
                 // Without an answer in time, it may have been given since.
                 close(setup, &plan.record.id);
-                return failed(format!("no place in the mission: {error}"));
+                return failed(format!("not launched: {error}"));
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
@@ -176,12 +193,49 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
     }
 }
 
-/// Starts the session of `plan`, in its tab or in the background.
+/// Asks for the place of a worker, and once more when the daemon stopped before
+/// it answered: the launch is the same one, so it gets one place.
+fn a_seat(setup: &Setup, record: &LaunchRecord) -> Result<LaunchRecord, BlockingError> {
+    let ask = || blocking::call::<MissionSeat>(&setup.socket, record.clone(), SEAT);
+    let said = ask();
+    if !matches!(said, Err(BlockingError::Closed | BlockingError::Io(_))) {
+        return said;
+    }
+    let mut again = Command::new(&setup.program);
+    again.args(["daemon", "start"]);
+    if let Err(why) = exec::run(again, "", FETCH) {
+        tracing::warn!(why, "cannot start the daemon again");
+    }
+    ask()
+}
+
+/// What is said when the mission a worker opened does not have its name.
+fn renamed(asked: &LaunchRecord, given: &LaunchRecord) -> Option<String> {
+    let mission = given.mission.as_ref()?;
+    (asked.mission.is_none() && *mission != asked.name).then(|| {
+        format!(
+            "mission    {mission}: another repository has something called {}",
+            asked.name
+        )
+    })
+}
+
+/// Starts the session of `plan`, in its tab or in the background. The daemon is
+/// asked right before: the launch may have waited, and its mission be closed or
+/// its agent released since.
 pub(super) fn place(
     plan: &Plan,
     setup: &Setup,
     adapters: &[Box<dyn Multiplexer>],
 ) -> Result<Placed, String> {
+    let params = CloseParams {
+        id: plan.record.id.clone(),
+    };
+    match blocking::call::<LaunchStarts>(&setup.socket, params, RECORD) {
+        // A daemon from before this cannot say.
+        Ok(_) | Err(BlockingError::OlderDaemon) => {}
+        Err(error) => return Err(format!("no agent was started: {error}")),
+    }
     match plan.place {
         Where::Tab(name) => in_tab(plan, adapters, name),
         Where::Background => in_background(plan, setup),
@@ -232,7 +286,7 @@ fn from_head(plan: &mut Plan, setup: &Setup) -> Result<(), String> {
 }
 
 /// Where the settings of this launch alone are.
-fn own_settings(plan: &Plan, setup: &Setup) -> std::path::PathBuf {
+fn own_settings(plan: &Plan, setup: &Setup) -> PathBuf {
     let name = format!("{}-{}.json", plan.record.name, plan.record.id);
     setup.briefs.join(name)
 }
@@ -290,11 +344,27 @@ fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<
     Ok((
         vec![
             format!("✓ started in a new {} tab, \"{tab}\"", spoken(name)),
-            format!("directory  {}", plan.cwd.display()),
+            format!("directory  {}", works_in(plan).display()),
             "If Claude Code asks to trust the directory, answer it there.".to_owned(),
         ],
         None,
     ))
+}
+
+/// The directory its agent works in: with `-w`, Claude Code puts the worktree
+/// under the repository, wherever in it the session starts.
+fn works_in(plan: &Plan) -> PathBuf {
+    let at = plan.argv.iter().position(|word| word == "-w");
+    let Some(name) = at.and_then(|at| plan.argv.get(at + 1)) else {
+        return plan.cwd.clone();
+    };
+    let inside = Path::new(".claude/worktrees");
+    let mut above = plan.cwd.ancestors();
+    let repo = above
+        .find(|dir| dir.ends_with(inside))
+        .and_then(|dir| dir.ancestors().nth(2))
+        .unwrap_or(&plan.cwd);
+    repo.join(inside).join(name)
 }
 
 /// The name of a multiplexer as people write it.
@@ -418,7 +488,7 @@ fn in_background(plan: &Plan, setup: &Setup) -> Result<Placed, String> {
     let session = record.session_id.clone();
     let mut said = vec![
         format!("✓ started in Claude Code's background, {id}"),
-        format!("directory  {}", plan.cwd.display()),
+        format!("directory  {}", works_in(plan).display()),
         format!("To attach in another terminal:  claude attach {id}"),
     ];
     if let Err(why) = put(setup, record) {
@@ -614,6 +684,26 @@ mod tests {
     }
 
     #[test]
+    fn the_directory_said_is_the_one_its_agent_works_in() {
+        let mut plan = Plan {
+            argv: ["claude", "-w", "cart-2"].map(str::to_owned).to_vec(),
+            env: Vec::new(),
+            cwd: "/work/api".into(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord::default(),
+            fetch: None,
+        };
+        let there = Path::new("/work/api/.claude/worktrees/cart-2");
+        assert_eq!(works_in(&plan), there);
+        // Started in the worktree of its mission, it works beside it.
+        plan.cwd = "/work/api/.claude/worktrees/cart".into();
+        assert_eq!(works_in(&plan), there);
+        plan.argv.truncate(1);
+        assert_eq!(works_in(&plan), plan.cwd);
+    }
+
+    #[test]
     fn a_worker_of_a_mission_starts_where_the_daemon_says() {
         let dir = tempfile::tempdir().unwrap();
         let shared = dir.path().join("launch-settings.json");
@@ -708,5 +798,91 @@ mod tests {
         assert_eq!(own[OsStr::new("TUIOS_PANE_TOKEN")], None);
         // A session that is no recorded launch carries none.
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
+    }
+
+    /// Its mission was closed while its project was prepared.
+    #[test]
+    fn an_agent_nobody_waits_for_is_not_started() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+
+        let dir = tempfile::tempdir().unwrap();
+        let (socket, ran) = (dir.path().join("s"), dir.path().join("ran"));
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let daemon = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+            let answer = serde_json::json!({"jsonrpc": "2.0", "id": request["id"],
+                "error": {"code": -32602, "message": "the mission cart was closed"}});
+            writeln!(&stream, "{answer}").unwrap();
+            request
+        });
+        let setup = Setup {
+            socket,
+            ..Setup::default()
+        };
+        let plan = Plan {
+            argv: vec!["touch".to_owned(), ran.display().to_string()],
+            env: Vec::new(),
+            cwd: dir.path().to_owned(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord {
+                id: "l1".to_owned(),
+                ..LaunchRecord::default()
+            },
+            fetch: None,
+        };
+        let why = place(&plan, &setup, &[]).unwrap_err();
+        assert!(why.contains("no agent was started: the mission cart was closed"));
+        let request = daemon.join().unwrap();
+        assert_eq!(request["method"], "launch.starts");
+        assert_eq!(request["params"]["id"], "l1");
+        assert!(!ran.exists());
+    }
+
+    /// A daemon that stops before it answers is asked again, for the same launch.
+    #[test]
+    fn a_place_is_asked_again_when_the_daemon_stopped() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("s");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let daemon = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answers in [false, true] {
+                let (stream, _) = listener.accept().unwrap();
+                let mut line = String::new();
+                BufReader::new(&stream).read_line(&mut line).unwrap();
+                let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+                if answers {
+                    let answer = serde_json::json!({
+                        "jsonrpc": "2.0", "id": request["id"], "result": request["params"],
+                    });
+                    writeln!(&stream, "{answer}").unwrap();
+                }
+                asked.push(request["params"].clone());
+            }
+            asked
+        });
+        let setup = Setup {
+            program: "/usr/bin/true".into(),
+            socket,
+            ..Setup::default()
+        };
+        let record = LaunchRecord {
+            id: "cart".to_owned(),
+            ..LaunchRecord::default()
+        };
+        assert_eq!(a_seat(&setup, &record).unwrap(), record);
+        let asked = daemon.join().unwrap();
+        assert_eq!(asked[0], asked[1]);
+        // A daemon that is not there, or that refuses, is not asked twice.
+        assert!(matches!(
+            a_seat(&setup, &record),
+            Err(BlockingError::Unreachable(_))
+        ));
     }
 }

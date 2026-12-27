@@ -10,15 +10,15 @@ expression: "screen(&mut demo, width, height)"
 │   ◆ lead             ◉ │ ┃   ◆ lead                             lead        ● working       31%  ┃
 │                        │ ┃   ├─ ◆ refunds                       mission     ● working       22%  ┃
 │ ▾ MISSIONS ─────────── │ ┃ ▸ │  ├─ ● refunds-api                worker      ◉ permission    48%  ┃
-│   ◆ refunds          ◉ │ ┃   │  │  ├─ ◎ monitor: watch the migration                   ● 1 min   ┃
-│                        │ ┃   │  │  ├─ ▷ bash: cargo test --workspace                   ● 2 min   ┃
-│ ▾ ON THEIR OWN ─────── │ ┃   │  │  ├─ ◇ Explore: how orders are paid                   ● 3 min   ┃
-│   ○ notes            ○ │ ┃   │  │  ├─ ▫ gate.sh                                        ● 40 min  ┃
-│   ◉ search-spike     ◉ │ ┃   │  │  ╰─ ✗ bash: npm run lint                             ✗ 1 min   ┃
-│                        │ ┃   │  ╰─ ● refunds-web                worker      ● working       27%  ┃
-│                        │ ┃   ╰─ ● docs-fix                      worker      ✓ finished      9%   ┃
-│                        │ ┃                                                                       ┃
-│                        │ ┃  A worker under a mission is launched by its coordinator.             ┃
+│   ◆ docs-fix         ○ │ ┃   │  │  ├─ ◎ monitor: watch the migration                   ● 1 min   ┃
+│   ◆ refunds          ◉ │ ┃   │  │  ├─ ▷ bash: cargo test --workspace                   ● 2 min   ┃
+│   ◆ slow-cart 3 next ○ │ ┃   │  │  ├─ ◇ Explore: how orders are paid                   ● 3 min   ┃
+│   ◆ web 1.4.1        ○ │ ┃   │  │  ├─ ▫ gate.sh                                        ● 40 min  ┃
+│                        │ ┃   │  │  ╰─ ✗ bash: npm run lint                             ✗ 1 min   ┃
+│ ▾ ON THEIR OWN ─────── │ ┃   │  ╰─ ● refunds-web                worker      ● working       27%  ┃
+│   ○ notes            ○ │ ┃   ╰─ ◆ docs-fix                      mission     ✓ finished      14%  ┃
+│   ◉ search-spike     ◉ │ ┃                                                                       ┃
+│                        │ ┃  A mission is one line while one agent does it: + shows its actions.  ┃
 │                        │ ┃  docs-fix is finished: select it and press o to read it.              ┃
 │                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -28,7 +28,7 @@ expression: "screen(&mut demo, width, height)"
 │ y allow once  a always  n deny  r reason  o whole                                                │
 │                                                                                                  │
 │                                                                                                  │
-│ api · refunds-api · worker of refunds                                                            │
+│ repo api · branch refunds-api · worker of refunds                                                │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                                           y allow   n deny   ? help   q leave

@@ -250,23 +250,6 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
     );
     web.doing = Some("Edit: src/orders/RefundButton.tsx".to_owned());
     web.changes = Some(changes(3, 71, 5, 1));
-    let mut docs = agent(
-        Sketch {
-            id: "docs-fix",
-            place: Place::Worker,
-            parent: Some("lead"),
-            mission: false,
-            repo: "docs",
-            branch: "docs-fix",
-            state: Idle,
-            minutes: 9,
-            context: 9,
-            model: "Haiku 4.5",
-        },
-        now,
-    );
-    docs.finished = true;
-    docs.changes = Some(changes(2, 15, 12, 1));
     let search = agent(
         Sketch {
             id: "search-spike",
@@ -297,6 +280,16 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         },
         now,
     );
+    let (alone, hands): (Vec<_>, Vec<_>) = super::work::missions(now).into_iter().unzip();
+    let mut agents = vec![lead, mission, api, web];
+    agents.extend(hands);
+    agents.extend([search, notes]);
+    let mut missions = vec![MissionCard {
+        name: "refunds".to_owned(),
+        objective: Some(OBJECTIVE.to_owned()),
+        ..MissionCard::default()
+    }];
+    missions.extend(alone);
     Snapshot {
         looks_again: true,
         rested: Vec::new(),
@@ -308,13 +301,9 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         revision: 1,
         updated_at: Some(now),
         error: None,
-        agents: vec![lead, mission, api, web, docs, search, notes],
+        agents,
         decisions: vec![permission(now), question(now)],
-        missions: vec![MissionCard {
-            name: "refunds".to_owned(),
-            objective: Some(OBJECTIVE.to_owned()),
-            ..MissionCard::default()
-        }],
+        missions,
     }
 }
 
@@ -602,7 +591,11 @@ fn worktree(
         unproven_only: !main && delivered.is_none() && agent.is_none(),
         if_agreed: None,
         taken_by: None,
-        mission: branch.starts_with("refunds-").then(|| "refunds".to_owned()),
+        mission: match branch {
+            _ if branch.starts_with("refunds-") => Some("refunds".to_owned()),
+            "docs-fix" => Some(branch.to_owned()),
+            _ => branch.strip_prefix("mission/").map(str::to_owned),
+        },
         branches: Vec::new(),
         kept_because: match (main, delivered, agent) {
             (true, ..) => Some("it is the main checkout".to_owned()),
@@ -642,6 +635,8 @@ pub(super) fn worktrees() -> Vec<WorktreeRow> {
         worktree("api", "refunds-api", 2, Some("refunds-api"), None),
         worktree("web", "main", 0, None, None),
         worktree("web", "refunds-web", 1, Some("refunds-web"), None),
+        worktree("web", "mission/slow-cart", 0, Some("slow-cart"), None),
+        worktree("web", "mission/web-1.4.1", 2, Some("web-1.4.1"), None),
         worktree("docs", "main", 0, Some("notes"), None),
         worktree("docs", "docs-fix", 1, Some("docs-fix"), None),
         worktree("docs", "old-links", 0, None, Some("merged into main")),

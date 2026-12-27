@@ -10,10 +10,10 @@ are on, and the bar at the bottom shows those that work right now.
 - **The second line**: what waits for you, and how many agents there are. When
   this window is older than what is installed, it says so instead
   ([an old window](#an-old-window)).
-- **The rail**, on the left: **Leads**, **Missions**, **On their own** and
-  **Background**, one line per agent with its state (a worker with nobody
-  above it is on its own; one under a mission is reached through the mission's
-  Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
+- **The rail**, on the left: **Leads**, **Missions**, **No mission** (what volee
+  launched before 0.25.0, as long as there is some), **On their own** (what you
+  opened yourself) and **Background**, one line per agent with its state (a worker
+  under a mission is reached through the mission's Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
   view, opened with `esc`.
 - **The view**, in the middle.
 - **For you**, on the right of the Tree from 150 columns: what waits for you,
@@ -24,7 +24,8 @@ are on, and the bar at the bottom shows those that work right now.
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
-to read; it says that nothing waits only when both are at zero. An agent at rest
+to read. With both at zero, `○ 1 next` says that something you or an agent asked for did
+not start yet; else it says that nothing waits. An agent at rest
 whose work was merged says `merged` instead of `idle`.
 
 ### When nothing waits for you
@@ -150,7 +151,7 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
 | --- | --- |
 | Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
 | Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
-| Zoom | The selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. `o` has the rest: the whole goal, the conversation |
+| Zoom | The selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. A mission with no coordinator shows [its actions](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
@@ -199,16 +200,17 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 
 | Keys | Effect |
 | --- | --- |
-| `space a l`, `a w`, `a m` | New [lead, worker, mission](#new-worker-mission-or-lead) |
+| `space a l`, `a w`, `a m` | New [lead, mission, mission with a coordinator](#new-mission-or-lead) |
 | `space a s` | [Write](#writing-to-an-agent) to the selected agent (also `w`) |
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
+| `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
-| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [the birds](birds.md), demo |
+| `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
 | `space n` | Messages |
 | `space q` | Quit |
@@ -263,7 +265,9 @@ rests after all its workers did, its lead gets one too
 The report goes with the parent's next tool call while it works. When the
 parent rests, volee wakes it on its own socket, or resumes its session if
 Claude Code stopped it (its documentation says that it can, after an hour or more of rest):
-at most once a minute per parent, with every report that waits. A permission is
+at most once a minute per parent, with every report that waits. One you ended in
+volee, or quit with `/exit` in its terminal, is left ended: its reports go to the
+lead above it, or wait until you open it again. A permission is
 told but never wakes anyone: it is yours. The parent's panel has a `report`
 line (*report waits*, *report delivered (socket)*, *report NOT delivered
 (why)*), its row shows `✉` while one waits (red when one could not be
@@ -446,6 +450,11 @@ pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
 
+Its top line says whose screen it is: the state, the name, the role, the mission
+with the action in progress, `repo`, `branch` and, for a pane, `in tmux`. The
+branch is there once the agent wrote code or left the base branch. On a narrow
+screen the end goes first, a whole piece at a time.
+
 The mouse stays volee's there: a drag selects and copies the agent's text, the
 wheel goes to the agent, a click does not.
 
@@ -502,39 +511,40 @@ until it ends when there is no multiplexer to float it in, as git's editor
 does, and volee comes back after. A command that `volee propose` types stays
 text to copy. The decision is [ADR 0024](../adr/0024-terminal-inside-volee.md).
 
-## New worker, mission or lead
+## New mission or lead
 
-`space a w` (worker), `space a m` (mission) and `space a l` (lead) open a dialog:
+All work is a mission, and a mission is a list of actions
+([ADR 0061](../adr/0061-all-work-is-a-mission.md)). `space a w` opens the dialog of a mission
+that one agent does, `space a m` the same with a coordinator, which splits the goal and
+starts one agent per action, over several repositories if need be. `space a l` opens
+the one of a **lead**: a session you talk to, that starts the others.
 
-| Choice | What it starts |
-| --- | --- |
-| **Worker** | One task, in one repository, on its own branch |
-| **Mission** | One goal over several repositories: a coordinator splits it |
-| **Lead** | A session you talk to: it starts the others |
+Type what you want, in your own words: the dialog opens there. The name comes from
+your words, and so do the model and the effort, with the reason beside:
 
-The dialog opens on the name; a worker with no repository picked opens on the
-repository (or on its path, when none is listed) instead, since that is what
-is missing. To change the kind,
-press `shift+tab` until the cursor is on the worker, mission and lead lines
-(twice from the name), then `←` `→`.
+```text
+▸ what         Why is the checkout slow? Look at the cart queries
+  repository   ‹ shop-api ›
+  name         checkout-slow   from your words
+  agents       ‹ one ›   or a coordinator that starts several
+  under        ‹ lead ›
+  model        ‹ opus ›   best: looks at something
+  effort       ‹ medium ›
+```
 
-Fields: the repository (a name, or a path you type, completed with `tab`), the
-name, the task or objective, **under** (the mission or lead it works for, or
-`nobody`), the model and the effort, and for a
-mission or a lead the model and effort of the workers it starts (`its choice`
-lets a lead pick for each). `tab` moves to the next field, `←` `→` change a
-choice, `space` ticks the repositories of a mission. In its `path`, `↵` adds
-what is typed and waits for the next one; on an empty path it launches. A typed
-path is never left out: `↵` adds it first, from any field. The dialog shows the
-command before `↵` runs it; `esc` cancels.
+They follow the words until you change them; then they are yours. `max` is
+proposed only when the words ask for depth, and the line says that it costs far more of your
+quota. `default` passes nothing, so Claude Code uses its own setting.
 
-The model cycles through `sonnet` (the one it starts on), `opus`, `haiku` and
-`default`, and the effort through `medium` (the start), `low`, `high` and
-`default`. `default` passes nothing, so Claude Code uses its own setting. The same
-choices apply to the workers a mission or a lead starts; for a lead they start
-on `its choice`.
+`tab` moves to the next field, `←` `→` change a choice. **under** is the lead it reports to, or
+`nobody`. The repository is a name, or a path you type, completed with `tab`. With a
+coordinator, `space` ticks the repositories, and two more fields give the model and the effort
+of the agents it starts. In its `path`, `↵` adds what is typed and waits for the next one; on
+an empty path it launches. A typed path is never left out: `↵` adds it first, from any field.
+The dialog shows the command before `↵` runs it, on one line on a small screen; `ctrl+o` shows
+all of it, and `esc` goes back to the fields. In the fields, `esc` cancels.
 
-A worker starts in Claude Code's own permission mode: `space a w` passes none, so under
+The agent starts in Claude Code's own permission mode: volee passes none, so under
 `auto` it decides permissions itself and none reaches volee (see
 [See it work](getting-started.md#see-it-work)).
 
@@ -543,13 +553,73 @@ volee, in a multiplexer or not; `p` then shows it in a tab. Claude Code asks to 
 worked in: answer it there. [`volee launch`](cli.md#launching) starts one
 from a shell.
 
-A name is never used twice. Before anything starts, volee refuses a worker
-whose name is already a live worker's in that repository (it would be the same
+A name is never used twice. Before anything starts, volee refuses a mission
+whose name is already a live agent's in that repository (it would be the same
 worktree and branch, two agents editing the same files) or whose worktree
 already exists, a mission whose name is an open mission, and a lead whose name
 is a live lead's. The dialog says why in one line, in red, and offers a free
 name such as `cart-2`: `Tab` puts it in the name field, then `↵` launches. Any
 other key drops the offer.
+
+## The actions of a mission
+
+A mission that one agent does is one card and one line: its name, its goal, the state
+of its agent, `2 done · 1 doing · 1 next` when it has several actions, and `result to read`
+when one ended. `next` counts what was asked and what is proposed, never the release of a
+version; where there is no room, only `1 next` is said. Its branch is shown once something is written, and only then is its agent
+called a worker. Every open mission has one line. While no agent of it is there (the next one starts,
+the last one left), that line stays and says so.
+
+`+` on it shows its actions, each with its number:
+
+| Mark | The action |
+| --- | --- |
+| `✓` | is done: who did it, how long it took, the beginning of its result |
+| `●` | is in progress: what its agent does now, and what it launched. `no result yet` when the agent rests without a word |
+| `○` | was asked. It starts by itself when the agent is free |
+| `?` | was proposed by an agent. It waits for you, or for the lead above |
+
+A result cut short ends with `…`, and `(o)` on the action under the cursor. The changes are those of
+the branch of the mission, and stay until it is merged, whichever agent goes on.
+
+`↑` `↓` choose one. `s` starts the one under the cursor, `o` opens its whole result, `n` asks for
+one more, `↵` views the agent. One request goes at a time: a key pressed twice asks once. While an agent asks for a permission, `n` and `y` answer it first.
+
+### The end of an action
+
+`o` on a result to read opens all of it, whether anything was changed, and what can come next:
+
+```text
+NEXT
+1  Read the products in one query     same agent · opus medium
+2  Rename the two config files        new agent · haiku low · prepares or tidies
+n  Something else...
+c  Close the mission                  nothing was written, nothing is lost
+```
+
+Up to three steps are always on screen: a long result is cut first, and `j` reads on.
+A digit starts the line it is on, as it reads, and only when it is on screen. The same agent goes on, unless your words
+call for another model; `e` changes the model and the effort of a line before you start it. The
+model and the effort of a new agent are always said, and are those it gets. `as it is` means that
+volee does not know what the agent there runs with: name one, and a new agent does the action.
+Nine steps have a digit; a line says how many more are proposed, and `+` shows them all.
+When the list changes under your fingers, the keys wait half a second. `w` writes to the agent,
+and `d`, `r`, `m` are there when it wrote something. `c` closes at once when the branch has no
+commit and no change and nothing would be left behind; otherwise it goes through
+[the window that says what closing does](#closing-a-mission).
+
+### A version
+
+A mission that prepares a version shows it: `volee 0.25.1`. Its zoom says who asked for each fix,
+and what it still waits for: `not ready: 1 in progress, 1 asked and not started`. Once it is
+ready, `1` offers the release, says who does it with which model, and `y` starts it: the list is closed then, a later fix goes to
+the next version, and the agent asks you before it pushes. `ready` is only for tests volee saw
+pass. When it saw no run since the last change, the zoom says `tests not known` and why, `1` still
+offers the release, and the window says it again before `y`. Tests that failed hold the release,
+as an action in progress or asked does. An action, or a release, that its agent did not get says
+`not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
+the number. When its tag is out, `y` opens the window that closes the mission. Nothing
+is released or closed by itself.
 
 ## Closing a mission
 
@@ -625,6 +695,21 @@ too, under the name of that lead: `lead-developer (gone)`. The line then says
 resumed. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
 
+### The missions that are over
+
+A mission with no coordinator is over when nothing asked waits or is in progress, you read
+what came last of it, its sessions ended, and they left nothing: no file that is not committed, no commit that is
+not merged. When no session is left to say what became of its branch, it is not over. What was proposed
+and never chosen does not hold it. It then leaves the Tree of its lead and
+[the birds](birds.md), and stays under **Missions** and in **All**, where it says `to close`. A
+mission nobody gave a result for stays where it is.
+
+`space a z` on one of them looks at **all** of them at once. A window says what closing each
+does, and `y` closes those that lose nothing. The others stay open, each with the reason: `space a c`
+closes one of them, and asks you about what it holds. Each is looked at again right before
+it closes: one whose agent runs again, or that changed since you read the window, stays open, and
+volee says why. Selected, they are drawn together in the Tree.
+
 ## Ending an agent
 
 Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves
@@ -667,8 +752,10 @@ read which programs run, nothing is removed. The row then says what and where
 again. Nothing is forced and the branch is kept.
 
 The worktree of a worker is judged by the branch it delivers into, the
-mission's. A worktree on no branch can go when its commit is in the base or in
-the branch of a mission. A lock Claude Code left when its session died no longer
+mission's. A worktree on no branch can go when its commit is in the base here, or in
+the branch of a mission. When only a branch of `origin` had it at the last fetch,
+the row says which and the worktree stays: that branch may be gone since. The
+Journal keeps the commit of one that was removed. A lock Claude Code left when its session died no longer
 keeps one; any other lock does.
 
 `C` asks once for all of them. The window names those that go, with the proof,

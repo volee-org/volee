@@ -23,6 +23,7 @@ import signal
 import time
 
 import journey as J
+import ours
 from child_report import REPORT, doubled
 from common import listed, state
 
@@ -179,7 +180,7 @@ def run(j):
                 "your turn, launch nothing more, and write no message to your lead, volee tells "
                 "it.").format(worker, sandbox, commit_task(worker))
             child = launch(kind, name, goal)
-        branch = "worktree-" + name if kind == "worker" else "mission/" + name
+        branch = "mission/" + name
         if kind == "mission":
             agent(worker)
         j.require("the work is committed on " + branch, j.wait(
@@ -215,8 +216,9 @@ def run(j):
             time.sleep(3)
             if killed:
                 pid = session(child).get("pid")
-                j.require("its process is known", pid, session(child))
-                os.kill(pid, signal.SIGKILL)
+                process = pid and ours.known(pid, j.workdir)
+                j.require("its process is known", process, session(child))
+                ours.send(process, signal.SIGKILL)
             else:
                 done = j.run([os.path.join(j.workdir, "bin", "claude"), "stop", session(child)["id"]])
                 j.require("`claude stop` stops it in its turn", done.returncode == 0, done.stderr[:300])

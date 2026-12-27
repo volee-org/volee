@@ -239,6 +239,7 @@ impl Player {
                 place: part.actor.place,
                 parent: part.actor.parent.clone(),
                 mission: part.actor.mission.clone(),
+                whole: false,
                 launched: part
                     .launched
                     .iter()

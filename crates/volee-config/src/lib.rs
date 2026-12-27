@@ -147,9 +147,46 @@ pub struct Config {
     /// Whether the terminal interface animates what moves; it does when
     /// unset.
     pub animations: Option<bool>,
+    /// After how long without a key or the mouse the birds show by themselves;
+    /// the interface chooses when unset.
+    pub birds_after: Option<BirdsAfter>,
     /// The theme of the terminal interface (`volee theme ls`). When set, it
     /// wins over the one chosen in the interface.
     pub theme: Option<String>,
+}
+
+/// `birds_after = 10` (minutes), or `"never"`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "BirdsAfterWritten")]
+pub enum BirdsAfter {
+    /// They show only when asked.
+    Never,
+    /// This many minutes: 1, 5, 10 or 30.
+    Minutes(u16),
+}
+
+/// What is written there, before it is checked.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BirdsAfterWritten {
+    Minutes(i64),
+    Word(String),
+    Other(Ignored),
+}
+
+impl TryFrom<BirdsAfterWritten> for BirdsAfter {
+    type Error = &'static str;
+
+    fn try_from(written: BirdsAfterWritten) -> Result<Self, Self::Error> {
+        match written {
+            BirdsAfterWritten::Minutes(1) => Ok(Self::Minutes(1)),
+            BirdsAfterWritten::Minutes(5) => Ok(Self::Minutes(5)),
+            BirdsAfterWritten::Minutes(10) => Ok(Self::Minutes(10)),
+            BirdsAfterWritten::Minutes(30) => Ok(Self::Minutes(30)),
+            BirdsAfterWritten::Word(word) if word == "never" => Ok(Self::Never),
+            _ => Err("birds_after is 1, 5, 10 or 30 (minutes), or \"never\""),
+        }
+    }
 }
 
 /// The live view of an agent (`view = { back = "ctrl+q", requests = "f2" }`).
@@ -278,12 +315,19 @@ impl Default for Descriptions {
 pub struct Claude {
     /// The program, a name found on `PATH` or a path.
     pub command: String,
+    /// The model of the work that needs the best one (ADR 0061): a name that
+    /// follows its new versions, or an exact one.
+    pub best: String,
+    /// The model of what needs no thought: preparing, tidying.
+    pub light: String,
 }
 
 impl Default for Claude {
     fn default() -> Self {
         Self {
             command: "claude".to_owned(),
+            best: "opus".to_owned(),
+            light: "haiku".to_owned(),
         }
     }
 }
@@ -514,6 +558,10 @@ pub struct Repo {
     /// method the repository allows when unset.
     #[serde(default)]
     pub merge: Option<MergeMethod>,
+    /// Whether its work is sorted by version (ADR 0061). Unset: when its latest
+    /// tag is one.
+    #[serde(default)]
+    pub versions: Option<bool>,
 }
 
 /// How a pull request is merged into its base branch.
@@ -663,6 +711,7 @@ impl Config {
                 path,
                 base: None,
                 merge: None,
+                versions: None,
             };
             self.repos.insert(name.clone(), repo);
             self.added.insert(name);
@@ -1343,6 +1392,32 @@ mod tests {
         std::fs::write(&file, "return {").unwrap();
         assert!(config.auto_review_now());
         assert!(config.current_repos().is_empty());
+    }
+
+    #[test]
+    fn the_birds_come_after_some_minutes_or_never() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(CONFIG_FILE);
+        let load = |value: &str| {
+            std::fs::write(&file, format!("return {{ {value} }}")).unwrap();
+            Config::load(&file, dir.path()).map(|config| config.birds_after)
+        };
+        assert_eq!(load("").unwrap(), None);
+        assert_eq!(
+            load("birds_after = \"never\"").unwrap(),
+            Some(BirdsAfter::Never)
+        );
+        for minutes in [1, 5, 10, 30] {
+            assert_eq!(
+                load(&format!("birds_after = {minutes}")).unwrap(),
+                Some(BirdsAfter::Minutes(minutes))
+            );
+        }
+        for wrong in ["7", "0", "-5", "2.5", "\"5\"", "false", "{}"] {
+            let error = load(&format!("birds_after = {wrong}")).unwrap_err();
+            let said = format!("{error:?} {error}");
+            assert!(said.contains("1, 5, 10 or 30"), "{wrong}: {said}");
+        }
     }
 
     #[test]

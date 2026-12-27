@@ -107,7 +107,9 @@ dist build --artifacts=global
 work="$(mktemp -d)"
 server=""
 cleanup() {
-    [ -n "$server" ] && kill "$server" 2>/dev/null || true
+    # By its job, the only one, and not by its number: once it ended, that
+    # number may be another program's.
+    [ -n "$server" ] && kill %1 2>/dev/null || true
     rm -rf "$work"
 }
 trap cleanup EXIT INT TERM

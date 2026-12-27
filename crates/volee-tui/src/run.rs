@@ -14,8 +14,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
-    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-    Event,
+    self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture, Event,
 };
 use ratatui::crossterm::execute;
 use ratatui::layout::Rect;
@@ -37,12 +37,15 @@ use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe
 use crate::act::{Call, Open, Reply};
 use crate::app::{App, Effect, Report};
 use crate::close::programs;
+use crate::idle::After;
 use crate::launch::{self, Repo, Setup};
+use crate::saver::{self, Saver, Waits};
 use crate::select::{self, Act, Select};
 use crate::setup::{Ask, Reply as SetupReply, SetupHost, Task};
 use crate::terminal::Attach;
 use crate::theme::{self, Look};
 use crate::{act, draw, end, live, see};
+use volee_config::BirdsAfter;
 
 /// How often the loop wakes to move the ages, which are in minutes: one may
 /// lag by this much. Nothing is written when none of them moved, and each
@@ -70,6 +73,8 @@ pub struct Options {
     pub settings: PathBuf,
     /// The `theme` of `config.lua`.
     pub theme: Option<String>,
+    /// The `birds_after` of `config.lua`, which wins over what `tui.json` keeps.
+    pub birds_after: Option<BirdsAfter>,
     /// `sound.json`, where the sound chosen is kept.
     pub sound_file: PathBuf,
     /// `view.json`, where what is folded is kept.
@@ -118,6 +123,8 @@ enum Message {
     CanEnd(String, Result<end::Target, String>),
     /// What closing a mission would do, or why it cannot be closed.
     CanClose(String, Box<Result<crate::close::Plan, Vec<String>>>),
+    /// The same for each mission that is over.
+    CanCloseOver(u32, Vec<(String, Result<crate::close::Plan, Vec<String>>)>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -138,11 +145,23 @@ struct Here {
 
 /// The terminal, with the mouse and pastes reported.
 fn capture() -> bool {
-    execute!(io::stdout(), EnableMouseCapture, EnableBracketedPaste).is_ok()
+    // The birds are drawn seldom while the terminal is not looked at.
+    execute!(
+        io::stdout(),
+        EnableMouseCapture,
+        EnableBracketedPaste,
+        EnableFocusChange
+    )
+    .is_ok()
 }
 
 fn release() {
-    let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
+    let _ = execute!(
+        io::stdout(),
+        DisableFocusChange,
+        DisableMouseCapture,
+        DisableBracketedPaste
+    );
 }
 
 pub(crate) fn now() -> i64 {
@@ -164,6 +183,7 @@ pub fn demo(
     settings: PathBuf,
     theme: Option<String>,
     mouse: volee_config::MouseSettings,
+    birds_after: Option<BirdsAfter>,
 ) -> Result<(), RunError> {
     let nothing = Options {
         socket: PathBuf::new(),
@@ -171,6 +191,7 @@ pub fn demo(
         launching: Setup::default(),
         settings,
         theme,
+        birds_after,
         sound_file: PathBuf::new(),
         view_file: PathBuf::new(),
         sound: volee_config::Sound::default(),
@@ -191,6 +212,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut app = App::new(&options.command);
     let adapters = volee_mux::detect(&home, &env);
     app.inside = volee_mux::current(&adapters, &env).map(volee_mux::Multiplexer::name);
+    app.zoom.sheet.shift = shift(now());
     app.launching = Setup {
         socket: options.socket.clone(),
         env: env.clone(),
@@ -217,6 +239,17 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     };
     app.aviary.taste = theme::settings::load_birds(&options.settings);
     app.aviary.terminal = crate::aviary::Terminal::of(&env);
+    app.saver = Saver::new(
+        Waits {
+            config: options.birds_after.map(|after| match after {
+                BirdsAfter::Never => After::Never,
+                BirdsAfter::Minutes(minutes) => After::Minutes(minutes),
+            }),
+            chosen: theme::settings::load_birds_after(&options.settings),
+            trial: env.get(saver::TRIAL).and_then(|wait| wait.parse().ok()),
+        },
+        now(),
+    );
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.kept = crate::kept::load(&options.view_file);
@@ -321,6 +354,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             // What is typed goes to the demo while it is open.
             if let Some(demo) = demo.as_deref_mut() {
                 demo.now = app_now;
+            }
+            if let Message::Input(event) = &message {
+                if demo.is_some() {
+                    app.saver.elsewhere(app_now);
+                }
+                if front(&mut demo, &mut app).touched(event) {
+                    let _ = go_on.send(());
+                    continue;
+                }
             }
             if matches!(message, Message::Input(Event::Resize(..))) {
                 on_screen = None;
@@ -461,6 +503,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Launch(request)) => {
                     start(&app, *request, &home, &sender);
                 }
+                Some(Effect::ForAction(agent)) => {
+                    start_for_action(&app, *agent, &home, &sender);
+                }
                 Some(Effect::Prepare(ask)) => {
                     let (setup, sender) = (app.launching.clone(), sender.clone());
                     thread::spawn(move || {
@@ -506,6 +551,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Close(plan, text)) => {
                     close_mission(&app, *plan, text, &options.socket, &home, &sender);
                 }
+                Some(Effect::PlanOver(look, missions)) => {
+                    plan_over(&app, look, missions, &options.socket, &home, &sender);
+                }
+                Some(Effect::CloseOver(plans, left)) => {
+                    close_over(&app, (plans, left), &options.socket, &home, &sender);
+                }
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
@@ -522,6 +573,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                             options.settings.display()
                         ));
                     }
+                }
+                Some(Effect::KeepWait(after)) => {
+                    app.note = Some(
+                        match theme::settings::save_birds_after(&options.settings, after) {
+                            Ok(()) => "kept: when the birds come by themselves".to_owned(),
+                            Err(error) => {
+                                format!("not kept: {}: {error}", options.settings.display())
+                            }
+                        },
+                    );
                 }
                 Some(Effect::KeepSound(chosen)) => {
                     if let Err(error) = volee_sound::save_chosen(&options.sound_file, &chosen) {
@@ -600,6 +661,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 live::io::tell_keys_apart(true, tmux);
                 on_screen = None;
+                // The person was there all along.
+                app.saver.elsewhere(now());
                 if let Err(error) = ran {
                     told(
                         &mut app,
@@ -632,6 +695,9 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
+        if let Some(Effect::Call(asked)) = shown.idles() {
+            call(&asked, &options.socket, &sender);
+        }
         shown.sample();
         let size = match terminal.size() {
             Ok(size) => size,
@@ -692,11 +758,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             on_screen = Some(next);
             cursor = at;
         }
+        shown.saver.drawn(now());
         let wait = if shown.reviewing() {
             Duration::from_secs(2)
         } else {
             shown.pace_ms().map_or(TICK, Duration::from_millis)
         };
+        let wait = shown
+            .idle_ms()
+            .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         // A frame clock only while something on screen moves.
         let wait = shown
             .frame()
@@ -823,6 +893,7 @@ fn over(app: &App) -> Box<App> {
     demo.look = app.look.clone();
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
+    demo.saver = Saver::new(app.saver.waits, now());
     Box::new(demo)
 }
 
@@ -896,8 +967,9 @@ fn received(
             app.can_end(session, found);
             None
         }
-        Message::CanClose(mission, found) => {
-            app.can_close(&mission, *found);
+        Message::CanClose(mission, found) => app.can_close(&mission, *found),
+        Message::CanCloseOver(look, found) => {
+            app.can_close_over(look, found);
             None
         }
         Message::Saw(report) => {
@@ -1028,6 +1100,21 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::Film(since) => {
                 let read = crate::aviary::read_film(&socket, since, slow);
                 let _ = sender.send(Message::Reply(Box::new(Reply::Film(read))));
+                return;
+            }
+            Call::Act(asked) => {
+                let said = blocking::call::<volee_proto::work::MissionAct>(
+                    &socket,
+                    (*asked).clone(),
+                    slow,
+                );
+                // Refused or unreachable: the words are given back.
+                let answer = said.unwrap_or_else(|error| volee_proto::work::Answer {
+                    message: error.to_string(),
+                    ..volee_proto::work::Answer::default()
+                });
+                let reply = Reply::Changed(asked, Box::new(answer));
+                let _ = sender.send(Message::Reply(Box::new(reply)));
                 return;
             }
             Call::MergeRead(id) => blocking::call::<WorkGet>(&socket, session(id), slow)
@@ -1443,7 +1530,7 @@ fn reach(app: &App, socket: &Path, home: &Path) -> crate::close::Reach {
 /// Looks at what closing a mission does, off the loop.
 fn plan_close(app: &App, mission: String, socket: &Path, home: &Path, sender: &Sender<Message>) {
     let (snapshot, reach, sender) = (
-        app.snapshot.clone(),
+        crate::missions::facts::without_nodes(&app.snapshot),
         reach(app, socket, home),
         sender.clone(),
     );
@@ -1471,6 +1558,7 @@ fn close_mission(
             by: None,
             // The window said it, and Enter confirmed.
             frozen: true,
+            undone: plan.undone.iter().map(|action| action.id).collect(),
         };
         let acted = match crate::close::run(&plan, &closing, &reach, &|_| {}) {
             Ok(report) => Acted {
@@ -1486,6 +1574,83 @@ fn close_mission(
             title: "close",
             about: mission,
             acted,
+        })));
+    });
+}
+
+/// Looks at what closing each of these would do, off the loop.
+fn plan_over(
+    app: &App,
+    look: u32,
+    missions: Vec<String>,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (snapshot, reach) = (
+        crate::missions::facts::without_nodes(&app.snapshot),
+        reach(app, socket, home),
+    );
+    let sender = sender.clone();
+    thread::spawn(move || {
+        let one = |mission: String| {
+            let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
+            (mission, found)
+        };
+        let found = missions.into_iter().map(one).collect();
+        let _ = sender.send(Message::CanCloseOver(look, found));
+    });
+}
+
+/// Closes these one after the other, off the loop, each judged again right
+/// before. One that fails or went on does not hold the next. `left` says which
+/// ones went on already.
+fn close_over(
+    app: &App,
+    (plans, left): (Vec<crate::close::Plan>, Vec<String>),
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    thread::spawn(move || {
+        let closing = crate::close::Closing {
+            summary: String::new(),
+            by: None,
+            // Nothing of that was in what the person agreed to.
+            frozen: false,
+            undone: Vec::new(),
+        };
+        let mut ok = true;
+        let mut said = left;
+        for plan in &plans {
+            let name = &plan.mission;
+            let quick = Duration::from_secs(5);
+            let judged = blocking::call::<UiSubscribe>(&reach.socket, Empty {}, quick)
+                .map_err(|error| error.to_string())
+                .and_then(|now| {
+                    let found = crate::close::plan_for(&now, name, None, &[], &reach);
+                    act::over::again(&now, plan, found)
+                });
+            let plan = match judged {
+                Ok(plan) => plan,
+                Err(why) => {
+                    said.push(act::over::stays_open(name, &why));
+                    continue;
+                }
+            };
+            match crate::close::run(&plan, &closing, &reach, &|_| {}) {
+                Ok(report) => said.extend(report.lines()),
+                Err(why) => {
+                    ok = false;
+                    said.push(format!("{} is not closed: {why}", plan.mission));
+                }
+            }
+        }
+        let message = said.join("\n");
+        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+            title: "close",
+            acted: Acted { ok, message },
         })));
     });
 }
@@ -1598,6 +1763,22 @@ fn start(app: &App, request: launch::Request, home: &Path, sender: &Sender<Messa
             Some(attach) => sender.send(Message::Opened(Box::new(attach))),
             None => sender.send(Message::Launched(request.name, report, unsent)),
         };
+    });
+}
+
+/// Launches the agent an action of a mission needs, off the loop.
+fn start_for_action(
+    app: &App,
+    agent: volee_proto::work::NewAgent,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (setup, home, sender) = (app.launching.clone(), home.to_owned(), sender.clone());
+    thread::spawn(move || {
+        let adapters = volee_mux::detect(&home, &setup.env);
+        let done = launch::for_action(&agent, &setup, &adapters, launch::Where::Background);
+        // It does not open: the person is at the mission, not at the agent.
+        let _ = sender.send(Message::Launched(agent.record.name, done.report, None));
     });
 }
 

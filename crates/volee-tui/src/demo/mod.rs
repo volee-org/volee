@@ -5,6 +5,7 @@
 
 mod film;
 mod scene;
+mod work;
 
 #[cfg(test)]
 mod tests;
@@ -60,7 +61,7 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
         return;
     }
     let finished = app.agent("docs-fix").is_some_and(|a| a.finished);
-    let mut lines = vec!["A worker under a mission is launched by its coordinator."];
+    let mut lines = vec!["A mission is one line while one agent does it: + shows its actions."];
     if finished {
         lines.push("docs-fix is finished: select it and press o to read it.");
     }
@@ -79,7 +80,7 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
 
 impl App {
     /// The demo closes a mission as the plan says, and writes nothing.
-    fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> Option<Effect> {
+    fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> String {
         let (closed, summary) = (plan.mission.clone(), summary.to_owned());
         let stopped: Vec<String> = plan.stop.iter().map(|s| s.session.clone()).collect();
         let gone: Vec<std::path::PathBuf> = plan.tidy.iter().map(|t| t.path.clone()).collect();
@@ -102,13 +103,37 @@ impl App {
             }
         }
         let report = plan.expected();
-        let message = crate::close::Report {
+        crate::close::Report {
             dry_run: false,
             ..report
         }
         .lines()
-        .join("\n");
-        self.done("close", message)
+        .join("\n")
+    }
+
+    /// What closing `mission` would do, on the invented machine.
+    fn would_close(&self, mission: &str) -> Option<Result<crate::close::Plan, Vec<String>>> {
+        let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
+        // Every invented session has a pane found for sure.
+        let find = |_: &UiAgent| {
+            Ok(Target::Pane {
+                multiplexer: "tmux",
+                pid: 0,
+            })
+        };
+        let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &rows,
+            find: &find,
+            inspect: &inspect,
+        };
+        Some(crate::close::plan(
+            &self.snapshot,
+            mission,
+            None,
+            &machine,
+            &[],
+        ))
     }
 
     /// In the demo, carries out what a key asked for and leaves only `q` to
@@ -138,25 +163,26 @@ impl App {
                 }
                 Effect::End(session, _) => self.ended(&session),
                 Effect::PlanClose(mission) => {
-                    let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
-                    // Every invented session has a pane found for sure.
-                    let find = |_: &UiAgent| {
-                        Ok(Target::Pane {
-                            multiplexer: "tmux",
-                            pid: 0,
-                        })
+                    let found = self.would_close(&mission)?;
+                    self.can_close(&mission, found)
+                }
+                Effect::PlanOver(asked, missions) => {
+                    let look = |mission: String| {
+                        let found = self.would_close(&mission)?;
+                        Some((mission, found))
                     };
-                    let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
-                    let machine = crate::close::Machine {
-                        rows: &rows,
-                        find: &find,
-                        inspect: &inspect,
-                    };
-                    let found = crate::close::plan(&self.snapshot, &mission, None, &machine, &[]);
-                    self.can_close(&mission, found);
+                    let found = missions.into_iter().filter_map(look).collect();
+                    self.can_close_over(asked, found);
                     None
                 }
-                Effect::Close(plan, summary) => self.closed(&plan, &summary),
+                Effect::CloseOver(plans, _) => {
+                    let said: Vec<String> = plans.iter().map(|p| self.closed(p, "")).collect();
+                    self.done("close", said.join("\n"))
+                }
+                Effect::Close(plan, summary) => {
+                    let said = self.closed(&plan, &summary);
+                    self.done("close", said)
+                }
                 Effect::Prepare(ask) => {
                     self.prepares(ask);
                     None
@@ -174,6 +200,7 @@ impl App {
                 // The demo writes nothing: a theme tried here is not kept.
                 // No invented agent was cut.
                 Effect::Again(..)
+                | Effect::ForAction(_)
                 | Effect::Relay(_)
                 | Effect::Tool(_)
                 | Effect::ToTool(_)
@@ -181,6 +208,7 @@ impl App {
                 | Effect::KeepLook(_)
                 | Effect::KeepBirds(_)
                 | Effect::KeepSound(_)
+                | Effect::KeepWait(_)
                 | Effect::PlaySound { .. }
                 | Effect::Setup(_)
                 | Effect::UpdateConnection
@@ -403,6 +431,14 @@ impl App {
                 self.reply(Reply::Disk(view))
             }
             Call::Clean(_) => self.done("free room", "The demo removes nothing.".to_owned()),
+            Call::Act(asked) => {
+                let mut answer = volee_proto::work::Answer::default();
+                let moved = self.changed(|snapshot, now| {
+                    answer = work::change(snapshot, now, &asked);
+                });
+                self.reply(Reply::Changed(asked, Box::new(answer)))
+                    .or(moved)
+            }
             Call::Ignore(_) | Call::Restore(_) => {
                 self.done("ignore", "Projects are not ignored in the demo.".to_owned())
             }
@@ -514,11 +550,23 @@ impl App {
         let name = self.agent(session).map(Self::name)?;
         self.act.busy = None;
         self.noted(session, "end", format!("Ended {name}."));
+        for row in self.demo.iter_mut().flat_map(|d| &mut d.worktrees) {
+            let before = row.agents.len();
+            row.agents.retain(|agent| agent != session);
+            if row.main || row.agents.len() == before {
+                continue;
+            }
+            // Nobody is in it any more: what it holds decides.
+            let nothing = row.ahead == 0;
+            row.delivered = nothing.then(|| "no commit of its own".to_owned());
+            row.kept_because = (!nothing).then(|| "its work is not in main".to_owned());
+        }
         let moved = self.changed(|snapshot, now| {
             snapshot.decisions.retain(|d| d.session_id != session);
             if let Some(agent) = find(snapshot, session) {
                 agent.alive = false;
-                agent.kept = false;
+                // As the daemon says it: who is of an open mission stays listed.
+                agent.kept = agent.mission.is_some();
                 agent.state = Some(AgentState::Stopped);
                 agent.since = Some(now);
             }

@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ 1 to read     leads 1  ·  missions 4  ·  workers 2  ·  launched 1
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃  checkout-slow · Why is the checkout slow?                                                     asked by you, 07:46  ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead                   ○ │ ┃  mission/checkout-slow  +36 −8 ↑1                                                                  shop-api → main  ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃    ✓ 1  Find why the checkout is slow                                                         opus medium    9 min  ┃│ login-times   to read       6 min  │
+│▸  ◆ checkout-slow   2 next ● │ ┃         The cart reads each product alone: 41 queries for 40 lines.                                                 ┃│   How long does a login last?      │
+│   ◆ volee 0.25.1    1 next ● │ ┃  ▸ ● 2  Read the products in one query                                                        opus medium    4 min  ┃│                                    │
+│   ◆ login-times     3 next ○ │ ┃         Edit: src/cart/query.rs                                                                                     ┃│                                    │
+│   ◆ search-cart            ● │ ┃         ◇ Explore: product reads                                                                           ● 1 min  ┃│                                    │
+│                              │ ┃    ○ 3  Add a test that counts the queries                                           asked by you, 07:58 · after 2  ┃│                                    │
+│                              │ ┃    ? 4  Do the same for the order page                                                   proposed by checkout-slow  ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ mission · checkout-slow ────╮ ┃                                                                                                                     ┃│                                    │
+│ repo     shop-api            │ ┃                                                                                                                     ┃│                                    │
+│ branch   mission/checkout-sl…│ ┃                                                                                                                     ┃│                                    │
+│ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
+│ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
+│ state    ● working 4 min     │ ┃                                                                                                                     ┃│                                    │
+│ mission  checkout-slow       │ ┃                                                                                                                     ┃│                                    │
+│ role     mission             │ ┃                                                                                                                     ┃│                                    │
+│ changes  +36 −8 ↑1           │ ┃                                                                                                                     ┃│                                    │
+│ where    a terminal          │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│ ◇ product reads              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃  ↵ view the agent   n new action   w write to it   esc back                                                         ┃│                                    │
+╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ mission · checkout-slow · working ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 4 min ─╮
+│ Edit: src/cart/query.rs                                                                                                                                                                    │
+│ Mission: Why is the checkout slow?                                                                                                                                                         │
+│ 1 done · 1 doing · 2 next                                                                                                                                                                  │
+│                                                                                                                                                                                            │
+│ repo shop-api · branch mission/checkout-slow · one worker                                                                                                                                  │
+│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter                                                                                                                        │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  TREE   checkout-slow                                                                                                                 ↵ view   o open   / filter   ␣ menu   ? help   q quit

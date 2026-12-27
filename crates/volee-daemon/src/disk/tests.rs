@@ -64,7 +64,7 @@ impl World {
             repos: std::iter::once((self.repo.clone(), None)).collect(),
             live: live
                 .iter()
-                .map(|(dir, name)| ((*dir).to_owned(), (*name).to_owned()))
+                .map(|(dir, name)| ((*dir).to_owned(), (*name).to_owned(), None))
                 .collect(),
             merged: BTreeSet::new(),
             made: Vec::new(),

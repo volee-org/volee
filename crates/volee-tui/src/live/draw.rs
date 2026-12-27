@@ -15,7 +15,8 @@ use volee_live::{Cell, Frame};
 
 use super::{LiveView, Phase, Placed};
 use crate::app::App;
-use crate::draw::{Frame as Box, boxed, color, place_of, put, role};
+use crate::draw::{Frame as Box, boxed, color, place_named, put, role_in};
+use crate::missions::facts::title_of;
 use crate::select::map::{self, Joint};
 use crate::theme::{self, badge, bold, fg};
 
@@ -197,6 +198,68 @@ fn rule(buffer: &mut Buffer, y: u16, width: u16) {
     }
 }
 
+/// What the top line says after the name, within `room`: the role, the mission
+/// and its action in progress, the repository, the branch and the multiplexer.
+/// What does not fit goes whole, from the end.
+fn about(app: &App, view: &LiveView, room: u16) -> String {
+    let mut head = Vec::new();
+    let mut goal = None;
+    let mut titled = false;
+    let mut tail = Vec::new();
+    if let Some(agent) = app.agent(&view.session) {
+        let role = role_in(app, agent);
+        if role != view.name {
+            head.push(role.to_owned());
+        }
+        let name = agent.mission.as_ref();
+        let card = name.and_then(|name| app.snapshot.missions.iter().find(|c| &c.name == name));
+        if let Some(card) = card {
+            let title = title_of(card);
+            let said = [&title, &card.name].contains(&&view.name);
+            let action = card.actions.iter().find(|a| Some(a.id) == agent.action);
+            goal = action.map(|action| {
+                let goal = action.goal.lines().next().unwrap_or_default();
+                if said {
+                    goal.to_owned()
+                } else {
+                    format!("{title}: {goal}")
+                }
+            });
+            if !said {
+                head.push(title);
+                titled = true;
+            }
+        }
+        tail.push(place_named(agent));
+        // A branch nobody works on says nothing: the base has no base.
+        let away = agent.base.is_some() && agent.base != agent.branch;
+        let branch = app.branch_of(agent).filter(|_| agent.wrote || away);
+        tail.extend(branch.map(|branch| format!("branch {branch}")));
+    }
+    if !view.own && !view.multiplexer.is_empty() {
+        tail.push(format!("in {}", view.multiplexer));
+    }
+    // The action gives way after what follows it, and what follows comes back
+    // when an action too long left the room.
+    let mut with = head.clone();
+    if let Some(goal) = goal {
+        // It says the title of its mission too.
+        with.truncate(with.len() - usize::from(titled));
+        with.push(goal);
+    }
+    for (first, least) in [(&with, with.len()), (&head, 0)] {
+        let mut parts: Vec<&str> = first.iter().chain(&tail).map(String::as_str).collect();
+        while parts.len() >= least.max(1) {
+            let line: String = parts.iter().flat_map(|part| ["  ·  ", part]).collect();
+            if line.width() <= usize::from(room) {
+                return line;
+            }
+            parts.pop();
+        }
+    }
+    String::new()
+}
+
 fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     let width = buffer.area.width;
     rule(buffer, 0, width);
@@ -231,18 +294,12 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         &view.name,
         bold(theme::TEXT),
     );
-    let mut about = Vec::new();
-    if let Some(agent) = agent {
-        about.push(place_of(agent));
-        about.extend(agent.branch.clone());
-        if view.multiplexer.is_empty() {
-            about.push(role(agent).to_owned());
-        }
-    }
-    about.extend((!view.multiplexer.is_empty()).then(|| view.multiplexer.to_owned()));
-    let about = about
-        .iter()
-        .fold(String::new(), |line, part| line + " · " + part);
+    let right = format!(" {info} ");
+    let wide = u16::try_from(right.width()).unwrap_or(0);
+    // The size alone gives way to the words; that the screen is cut, or old,
+    // does not.
+    let kept = if info.contains(' ') { wide + 3 } else { 1 };
+    let about = about(app, view, width.saturating_sub(x + kept));
     x = put(
         buffer,
         x,
@@ -251,8 +308,6 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         &format!("{about} "),
         fg(theme::DIM),
     );
-    let right = format!(" {info} ");
-    let wide = u16::try_from(right.width()).unwrap_or(0);
     let at = width.saturating_sub(wide + 2);
     if !info.is_empty() && at > x {
         put(buffer, at, 0, wide, &right, fg(theme::DIM));

@@ -925,18 +925,14 @@ fn a_worker_is_launched_in_a_typed_repository_that_is_remembered() {
     // With no repository listed, the path is what is asked.
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("‹ a path ›"), "{shown}");
+    for c in "Write the intro".chars() {
+        press(&mut app, &[KeyCode::Char(c)]);
+    }
+    press(&mut app, &[KeyCode::Tab; 2]);
     for c in "~/code/blog".chars() {
         press(&mut app, &[KeyCode::Char(c)]);
     }
     insta::assert_snapshot!("new_path_100x30", screen(&mut app, 100, 30));
-    press(&mut app, &[KeyCode::Tab]);
-    for c in "intro".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
-    press(&mut app, &[KeyCode::Tab]);
-    for c in "Write it".chars() {
-        press(&mut app, &[KeyCode::Char(c)]);
-    }
     let Some(Effect::Launch(request)) = press(&mut app, &[KeyCode::Enter]) else {
         panic!("not launched: {}", screen(&mut app, 100, 30));
     };
@@ -956,11 +952,9 @@ fn a_mission_adds_a_repository_by_its_path_and_ticks_it() {
     app.selected = None;
     press(
         &mut app,
-        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('w')],
+        &[KeyCode::Char(' '), KeyCode::Char('a'), KeyCode::Char('m')],
     );
-    // From the repository to the kind, then a mission.
-    press(&mut app, &[KeyCode::BackTab, KeyCode::Right]);
-    press(&mut app, &[KeyCode::Tab; 4]);
+    press(&mut app, &[KeyCode::Tab]);
     // Past api and web: "+ a path".
     press(
         &mut app,

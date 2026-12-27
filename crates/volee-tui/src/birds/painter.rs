@@ -557,7 +557,7 @@ fn tags(scene: &Scene) -> Vec<Tag<'_>> {
         (tag.names, tag.sign, tag.mission) = (names, true, Some(mission));
     };
     for b in &scene.birds {
-        let (Some((x, _)), Some(spot)) = (b.home, b.spot) else {
+        let (Some((x, _)), Some(spot), true) = (b.home, b.spot, says_something(&b.name)) else {
             continue;
         };
         let bough = &plan.boughs[spot.bough];
@@ -663,6 +663,11 @@ impl Label<'_> {
             _ => false,
         }
     }
+}
+
+/// A name with no letter and no digit, as `_`, is written under no bird.
+fn says_something(name: &str) -> bool {
+    name.chars().any(char::is_alphanumeric)
 }
 
 fn tag<'a>(
@@ -1281,5 +1286,20 @@ mod tests {
         assert_eq!(ends("refunds-api", 6), "re…api");
         assert_eq!(ends("refunds-web", 6), "re…web");
         assert!(ends("検索サービス", 6).width() <= 6);
+    }
+
+    #[test]
+    fn a_name_that_says_nothing_is_not_written() {
+        let mut flock = small_flock();
+        let written = |flock: Flock| {
+            let scene = Scene::new(190, 50, flock).expect("a tree");
+            let tags = tags(&scene);
+            tags.into_iter().filter_map(|t| t.bird).count()
+        };
+        let all = written(flock.clone());
+        "_".clone_into(&mut flock.missions[0].workers[0].member.name);
+        assert_eq!(written(flock.clone()), all - 1);
+        "7".clone_into(&mut flock.missions[0].workers[0].member.name);
+        assert_eq!(written(flock), all);
     }
 }

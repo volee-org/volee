@@ -75,6 +75,40 @@ fn an_agent_at_work_at_rest_failed_or_stopped_gets_it_now() {
 }
 
 #[test]
+fn what_the_person_ended_is_opened_again_by_a_message_of_theirs_only() {
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].alive = false;
+    let mut from_the_lead = letter(LetterState::Waiting, 0);
+    from_the_lead.sender = Some(("s-lead".to_owned(), "boss".to_owned()));
+    assert_eq!(step(&snapshot, &from_the_lead, NOW), Step::Hand);
+    snapshot.agents[2].ended = Some(Ended::ByThePerson);
+    assert!(matches!(
+        step(&snapshot, &from_the_lead, NOW),
+        Step::Hold(_)
+    ));
+    assert_eq!(waiting(&snapshot), Step::Hand);
+    // What the lead ended, the lead opens again.
+    snapshot.agents[2].ended = Some(Ended::ByAnAgent {
+        session: "s-lead".to_owned(),
+        name: "boss".to_owned(),
+    });
+    assert_eq!(step(&snapshot, &from_the_lead, NOW), Step::Hand);
+    assert_eq!(waiting(&snapshot), Step::Hand);
+    // Not while its program quits: that one would take it along.
+    snapshot.agents[2].alive = true;
+    assert!(matches!(waiting(&snapshot), Step::Hold(_)));
+    snapshot.agents[2].alive = false;
+    from_the_lead.sender = Some(("volee".to_owned(), "volee".to_owned()));
+    assert!(matches!(
+        step(&snapshot, &from_the_lead, NOW),
+        Step::Hold(_)
+    ));
+    // While its mission is being closed, nobody's.
+    snapshot.agents[2].ended = Some(Ended::WithItsMission);
+    assert!(matches!(waiting(&snapshot), Step::Hold(_)));
+}
+
+#[test]
 fn nothing_goes_while_the_agent_asks_whatever_it_asks() {
     for request in [
         InputRequest::Question,

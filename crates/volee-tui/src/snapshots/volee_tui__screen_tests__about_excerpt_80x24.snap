@@ -22,7 +22,7 @@ expression: excerpt
 │ Wai║  Waits for its next instruction.                                   ║    │
 │    ║                                                                    ║    │
 │    ║  esc close                                                         ║    │
-│ san║                                                                    ║    │
+│ rep║                                                                    ║    │
 │ ↵ V╚════════════════════════════════════════════════════════════════════╝    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   TREE   try-ratatui                                                 esc close

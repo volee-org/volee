@@ -16,13 +16,13 @@ expression: "screen(&mut demo, width, height)"
 ┃   │  │  ├─ ▫ gate.sh                                               ● 40 min  ┃
 ┃   │  │  ╰─ ✗ bash: npm run lint                                    ✗ 1 min   ┃
 ┃   │  ╰─ ● refunds-web                       worker      ● working       27%  ┃
-┃   ╰─ ● docs-fix                             worker      ✓ finished      9%   ┃
+┃   ╰─ ◆ docs-fix                             mission     ✓ finished      14%  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · refunds-api · permission ──────────────────────────── DEMO only ─╮
 │ Bash  make migrate                                                           │
 │       Apply the refunds table to the local database                          │
 │ y allow once  a always  n deny  r reason  o whole                            │
-│ api · refunds-api · worker of refunds                                        │
+│ repo api · branch refunds-api · worker of refunds                            │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   DEMO   refunds-api                       y allow   n deny   ? help   q leave

@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━━ ◉ 2 wait  lead-shop · shop · main · volee ━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━━ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxx╔═ api-orders wants to run a command · terminal asks in 10 min ══════════╗xxx
 xxx║                                                                        ║xxx
-xxx║  shop-api · feat/orders · worker · of checkout                         ║xxx
+xxx║  repo shop-api · branch feat/orders · worker · of checkout             ║xxx
 xxx║                                                                        ║xxx
 xxx║  BASH                                                                  ║xxx
 xxx║  rm build/cache                                                        ║xxx

@@ -161,6 +161,25 @@ pub struct MissionCard {
     pub closed_on: Option<String>,
     /// The line left when it was closed.
     pub summary: Option<String>,
+    /// What it has to do, in order (ADR 0061). Empty for a mission opened before
+    /// missions had actions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<crate::work::Action>,
+    /// The version it prepares.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<crate::work::VersionCard>,
+    /// Its branch in each repository.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trees: Vec<crate::work::TreeCard>,
+    /// The launch it is written on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch: Option<String>,
+    /// The session of the lead that asked for it; `None` for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Whoever asked for it coordinates it: no agent was started for that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_session: bool,
 }
 
 /// Where an agent stands in the tree of work.
@@ -322,6 +341,9 @@ pub struct UiAgent {
     /// (ADR 0051).
     #[serde(default)]
     pub letter: Option<crate::letters::Letter>,
+    /// Nothing but who ended it, or the person, starts it again or gives it work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
     /// It waits and volee has received no hook from it: why, when the
     /// settings of its project say, with the command that fixes it.
     #[serde(default)]
@@ -333,6 +355,20 @@ pub struct UiAgent {
     /// (ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<crate::prepare::Preparation>,
+    /// It wrote code since it was launched: it is a worker, and only an agent
+    /// before (ADR 0061).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrote: bool,
+    /// The effort it was launched with, when its launch named one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// The number of the action of its mission it does now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
+    /// volee launched it before every launch was part of a mission, and it is in
+    /// none: volee never puts it in one by itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub before_missions: bool,
 }
 
 impl UiAgent {
@@ -353,6 +389,24 @@ impl UiAgent {
             .iter()
             .any(|d| d.source == DroneSource::Subagent && d.ended_at.is_none())
     }
+}
+
+/// Why an agent is left as it is (ADR 0030).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Ended {
+    /// The person ended it in volee or quit it in its terminal, or is ending it, and
+    /// did not open it again.
+    ByThePerson,
+    /// The same, by an agent above it.
+    ByAnAgent {
+        /// The session of that agent.
+        session: String,
+        /// Its name.
+        name: String,
+    },
+    /// Its mission is being closed.
+    WithItsMission,
 }
 
 /// What an agent is for, in a line, and where that line comes from.

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/live/tests.rs
 expression: "screen(&mut app, 100, 30)"
 ---
-━━ ? unreachable  api-orders · shop-api · feat/orders · Rex ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 80x24 ━━
+━━ ? unreachable  api-orders  ·  worker  ·  repo shop-api  ·  branch feat/orders  ·  in Rex ━━━━━━━━
 
          ╭────────────────────────────────────────────────────────────────────────────────╮
          │line 0 ─────────────────────────────────────────────────────────────────────────│

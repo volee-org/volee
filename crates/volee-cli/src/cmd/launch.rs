@@ -32,6 +32,7 @@ pub(crate) fn setup(paths: &Paths) -> Result<Setup> {
         here: std::env::current_dir().unwrap_or_default(),
         env,
         busy: launch::Busy::default(),
+        models: (config.claude.best, config.claude.light),
     })
 }
 
@@ -91,6 +92,16 @@ pub(crate) struct Asked {
     pub(crate) worker_effort: Option<String>,
 }
 
+/// Where what is launched from this terminal runs.
+pub(super) fn typed_in(
+    setup: &Setup,
+    adapters: &[Box<dyn volee_mux::Multiplexer>],
+) -> launch::Where {
+    launch::Where::typed_in(
+        volee_mux::current(adapters, &setup.env).map(volee_mux::Multiplexer::name),
+    )
+}
+
 pub(crate) fn run(asked: Asked) -> ExitCode {
     crate::report(perform(asked))
 }
@@ -122,7 +133,7 @@ fn perform(asked: Asked) -> Result<()> {
             .collect::<Result<_, _>>()
             .map_err(anyhow::Error::msg)?
     };
-    let request = Request {
+    let mut request = Request {
         kind: asked.kind,
         name: asked.name,
         task: asked.task,
@@ -135,14 +146,21 @@ fn perform(asked: Asked) -> Result<()> {
         effort: asked.effort,
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
+        action: None,
+        words: None,
+        from_outside: false,
     };
+    let chosen = launch::choose(&mut request, &setup);
     let adapters = adapters(&setup);
-    let place = launch::Where::typed_in(
-        volee_mux::current(&adapters, &setup.env).map(volee_mux::Multiplexer::name),
-    );
+    let place = typed_in(&setup, &adapters);
     let plan = launch::plan(&request, &setup, &launch::new_session_id(), place)
         .map_err(anyhow::Error::msg)?;
-    say(&launch::launch(&plan, &setup, &adapters))
+    let mut done = launch::launch(&plan, &setup, &adapters);
+    if done.ok {
+        let chosen = chosen.map(|line| format!("model      {line}"));
+        done.report.lines.extend(chosen);
+    }
+    say(&done)
 }
 
 /// The lead `name`, started in `dir` for the guided start: in Claude Code's
@@ -409,7 +427,7 @@ mod tests {
     fn a_name_in_use_is_an_error_and_a_failing_exit_code() {
         let setup = Setup {
             busy: launch::Busy {
-                missions: vec!["refunds".to_owned()],
+                missions: vec![("refunds".to_owned(), Vec::new())],
                 ..launch::Busy::default()
             },
             ..Setup::default()

@@ -1,0 +1,817 @@
+//! `mission.done` and `mission.act` (ADR 0061): an agent says that its action is
+//! done, and who leads a mission changes what it has to do.
+
+use std::fmt::Write as _;
+use std::sync::{Arc, PoisonError};
+
+use volee_core::state::AgentState;
+use volee_git::GitCli;
+use volee_proto::records::LaunchRecord;
+use volee_proto::ui::{Place, Snapshot};
+use volee_proto::work::{
+    ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, NewAgent, Origin, Step,
+};
+use volee_store::NewJournalEntry;
+
+use super::next::{self, Who};
+use super::{add, asker, closed_list, may_lead, not_closing, record_of};
+use crate::delegation::Caller;
+use crate::error::DaemonError;
+use crate::server::Shared;
+use crate::support::blocking;
+use crate::trees::ONE;
+use crate::ui::LaunchStore;
+
+/// How long the words of an action or a result may be: more goes in a file.
+const LONGEST: usize = 8000;
+
+/// Words as they are kept, or why they are not.
+pub(super) fn words(text: &str, by: &Asker, what: &str) -> Result<String, String> {
+    let text = crate::letters::cleaned(text);
+    if text.is_empty() {
+        return Err(format!("{what} is empty"));
+    }
+    let long = text.chars().count();
+    if long > LONGEST {
+        return Err(format!(
+            "{what} has {long} characters, and {LONGEST} at most are kept: write it in a file and \
+             name it"
+        ));
+    }
+    if !by.is_person() && crate::actions::fix::signs_as_the_person(&text) {
+        return Err(format!(
+            "refused: {what} holds the words volee signs the person's messages with"
+        ));
+    }
+    Ok(text)
+}
+
+/// What one call did.
+#[derive(Debug, Default)]
+pub(super) struct Did {
+    pub(super) answer: Answer,
+    /// For the Journal, when something changed.
+    pub(super) noted: Option<String>,
+}
+
+impl Did {
+    pub(super) fn refused(why: impl Into<String>) -> Self {
+        Self {
+            answer: Answer {
+                message: why.into(),
+                ..Answer::default()
+            },
+            noted: None,
+        }
+    }
+
+    pub(super) fn done(mission: &str, id: Option<u32>, message: String) -> Self {
+        Self {
+            noted: Some(format!("{mission}: {message}")),
+            answer: Answer {
+                ok: true,
+                message,
+                action: id.map(|id| ActionRef {
+                    mission: mission.to_owned(),
+                    id,
+                }),
+                ..Answer::default()
+            },
+        }
+    }
+}
+
+/// What a call reads.
+pub(super) struct Here<'a> {
+    pub(super) snapshot: &'a Snapshot,
+    pub(super) caller: &'a Caller,
+    pub(super) by: Asker,
+    pub(super) launches: &'a [LaunchRecord],
+    pub(super) store: &'a LaunchStore,
+    pub(super) now: i64,
+}
+
+/// Notes that the client which has the answer launches an agent for the action:
+/// nobody else does meanwhile.
+fn launches_one(store: &LaunchStore, did: &Did, now: i64) -> Result<(), String> {
+    let Some(of) = did
+        .answer
+        .action
+        .as_ref()
+        .filter(|_| did.answer.launch.is_some())
+    else {
+        return Ok(());
+    };
+    let launches = store.open()?;
+    let Some(mission) = record_of(&launches, &of.mission) else {
+        return Ok(());
+    };
+    store.rewrite(&mission.id, |record| {
+        let mut actions = record.actions.iter_mut();
+        if let Some(action) = actions.find(|a| a.id == of.id) {
+            action.started_at = Some(now);
+        }
+    })?;
+    Ok(())
+}
+
+/// Runs `work` on the launches as they are, alone, then says what it did in the
+/// Journal and to the interfaces.
+pub(super) async fn alone(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    says: Option<String>,
+    work: impl FnOnce(&Here<'_>) -> Result<Did, String> + Send + 'static,
+) -> Result<Answer, DaemonError> {
+    let (caller, snapshot) = crate::acts::caller_of(shared, peer, says).await;
+    let store = crate::ui::launch_store(shared)?;
+    let did = blocking(move || {
+        let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open()?;
+        let by = asker(&snapshot, &caller);
+        let now = crate::acts::now_ms();
+        let did = work(&Here {
+            snapshot: &snapshot,
+            caller: &caller,
+            launches: &launches,
+            store: &store,
+            now,
+            by: by.clone(),
+        });
+        if let Ok(did) = &did {
+            launches_one(&store, did, now)?;
+        }
+        did.map(|did| (did, by))
+    })
+    .await?;
+    let (did, by) = match did {
+        Ok(did) => did,
+        Err(why) => (Did::refused(why), Asker::default()),
+    };
+    if let Some(noted) = did.noted {
+        if let Some(actions) = shared.services.get().and_then(|s| s.actions.clone()) {
+            let mission = did.answer.action.as_ref();
+            actions.note(&NewJournalEntry {
+                at: crate::acts::now_ms(),
+                repo: "",
+                branch: mission.map_or("", |action| action.mission.as_str()),
+                tip: "",
+                kind: "action",
+                ok: true,
+                automatic: false,
+                message: &if by.is_person() {
+                    noted
+                } else {
+                    format!("{noted} (by {})", by.spoken())
+                },
+            });
+        }
+        crate::ui::launches_changed(shared);
+    }
+    Ok(did.answer)
+}
+
+/// `mission.done`.
+pub(crate) async fn done(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: DoneParams,
+) -> Result<Answer, DaemonError> {
+    let says = params.by.clone();
+    alone(shared, peer, says, move |here| finish(here, &params)).await
+}
+
+/// The mission of the caller, and its launch.
+fn own<'a>(here: &Here<'a>) -> Result<(&'a LaunchRecord, &'a LaunchRecord), String> {
+    let id = match here.caller {
+        Caller::Agent(id) => id,
+        Caller::Person => {
+            return Err(
+                "an agent says it of its own action. For the action of an agent, name it: \
+                 --action <mission>/<number>"
+                    .to_owned(),
+            );
+        }
+        Caller::Unknown(doubt) => {
+            return Err(format!("refused: volee cannot tell who asks: {doubt}"));
+        }
+    };
+    let launch = crate::trees::launch_of(here.launches, here.snapshot, id);
+    let launch = launch.filter(|l| l.kind == Place::Worker);
+    let mission = launch
+        .and_then(|l| l.mission.as_deref())
+        .and_then(|name| record_of(here.launches, name));
+    let (Some(launch), Some(mission)) = (launch, mission) else {
+        return Err("refused: you do no action of an open mission".to_owned());
+    };
+    Ok((mission, launch))
+}
+
+/// The action the caller has in progress, when it names none. Its words may be
+/// about one it had before: then it has to say which.
+fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a Action, String> {
+    let its = |a: &&Action| a.agent.as_ref() == Some(&launch.id);
+    let had: Vec<&Action> = mission.actions.iter().filter(its).collect();
+    // One that says it has it, before volee saw that.
+    let open = |a: &&&Action| a.state != Step::Done;
+    let doing = had.iter().filter(|a| a.state == Step::Doing);
+    // One it said nothing of may still be there: the last it got is the one.
+    let doing = doing.max_by_key(|a| a.started_at);
+    let doing = doing.or_else(|| had.iter().find(open));
+    let doing = doing.ok_or_else(|| {
+        "nothing of yours is in progress: what you had is done already. volee gives you the next \
+         action when there is one"
+            .to_owned()
+    })?;
+    if had.len() == 1 {
+        return Ok(doing);
+    }
+    Err(format!(
+        "not noted: you had several actions here, say which one it is. The one in progress is \
+         {cited}: volee done \"<what came of it>\" --action {name}/{id}",
+        id = doing.id,
+        cited = next::cited(doing),
+        name = name_of(mission)
+    ))
+}
+
+fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
+    let (mission, action, mine) = match &params.action {
+        None => {
+            let (mission, launch) = own(here)?;
+            (mission, only_one(mission, launch)?, true)
+        }
+        Some(named) => {
+            let (mission, action) = find(here, &named.mission, named.id)?;
+            let mine = own(here).is_ok_and(|(_, launch)| action.agent.as_ref() == Some(&launch.id));
+            if !mine {
+                // Not a coordinator: only who is above says it of somebody else's.
+                may_lead(
+                    here.snapshot,
+                    here.caller,
+                    mission,
+                    true,
+                    "says that the action of another is done",
+                )?;
+            }
+            (mission, action, mine)
+        }
+    };
+    let id = action.id;
+    match action.state {
+        Step::Doing => {}
+        Step::Done => return Err(format!("action {id} is done already")),
+        // It went to its agent, which says so before volee saw it arrive.
+        Step::Next if action.agent.is_some() => {}
+        Step::Next => return Err(format!("action {id} did not start: drop it instead")),
+    }
+    let result = words(&params.result, &here.by, "the result")?;
+    let proposed: Vec<String> = params
+        .next
+        .iter()
+        .map(|goal| words(goal, &here.by, "a next step"))
+        .collect::<Result<_, _>>()?;
+    let closed = closed_list(mission).is_some();
+    let mut after = mission.clone();
+    let mut numbers = Vec::new();
+    let written = here.store.rewrite(&mission.id, |record| {
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+            action.state = Step::Done;
+            action.result = Some(result);
+            (action.done_by, action.done_at) = (Some(here.by.clone()), Some(here.now));
+            (action.silent_at, action.missed) = (None, None);
+        }
+        if !closed {
+            for goal in &proposed {
+                let by = here.by.clone();
+                numbers.push(add(record, goal, Origin::Proposed, by, here.now));
+            }
+        }
+        after = record.clone();
+    })?;
+    if !written {
+        return Err("the mission was closed meanwhile".to_owned());
+    }
+    let name = after.mission.clone().unwrap_or_default();
+    let mut message = format!("action {id} is done");
+    if closed && !proposed.is_empty() {
+        message.push_str(
+            ". What you propose is not kept: the release of this version started. `volee fix` puts \
+             it in the next one",
+        );
+    } else if let [one] = numbers.as_slice() {
+        let _ = write!(message, ". Proposed: action {one}, which waits for a yes");
+    } else if !numbers.is_empty() {
+        let all: Vec<String> = numbers.iter().map(ToString::to_string).collect();
+        let _ = write!(
+            message,
+            ". Proposed: actions {}, which wait for a yes",
+            all.join(", ")
+        );
+    }
+    let mut did = Did::done(&name, Some(id), message);
+    if mine {
+        let add = |did: &mut Did, text: String| did.answer.message.push_str(&text);
+        if after.actions.iter().any(next::is_wanted) {
+            add(
+                &mut did,
+                ". volee gives you the next action once you end your turn".to_owned(),
+            );
+        }
+        let its = here
+            .launches
+            .iter()
+            .find(|l| Some(&l.id) == action.agent.as_ref());
+        if let Some(seat) = its.and_then(|l| l.seat.as_ref()).filter(|seat| seat.own)
+            && let Err(why) = crate::release::undelivered(&GitCli::new(), seat, false)
+        {
+            add(
+                &mut did,
+                format!(". Your work is not in the mission yet: {why}"),
+            );
+        }
+    }
+    Ok(did)
+}
+
+fn find<'a>(
+    here: &Here<'a>,
+    mission: &str,
+    id: u32,
+) -> Result<(&'a LaunchRecord, &'a Action), String> {
+    let record = open(here, mission)?;
+    let action = record.actions.iter().find(|a| a.id == id);
+    action
+        .map(|action| (record, action))
+        .ok_or_else(|| format!("the mission {mission} has no action {id}"))
+}
+
+fn open<'a>(here: &Here<'a>, mission: &str) -> Result<&'a LaunchRecord, String> {
+    let record = record_of(here.launches, mission);
+    let record = record.ok_or_else(|| format!("no open mission is called {mission}"))?;
+    not_closing(here.store, mission)?;
+    Ok(record)
+}
+
+/// `mission.act`.
+pub(crate) async fn act(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: ActParams,
+) -> Result<Answer, DaemonError> {
+    let says = params.by.clone();
+    let out = match super::version::out_on_origin(shared, &params).await? {
+        Ok(out) => out,
+        Err(why) => return Ok(Did::refused(why).answer),
+    };
+    alone(shared, peer, says, move |here| {
+        change(here, params, out.as_deref())
+    })
+    .await
+}
+
+/// `out`: the tag this change needs, when `origin` has it already.
+fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, String> {
+    let mission = open(here, &params.mission)?;
+    let id = match &params.what {
+        Change::Start { id, .. } | Change::Drop { id } | Change::Move { id, .. } => Some(*id),
+        Change::Ask { .. } | Change::Version { .. } => None,
+    };
+    let action = match id {
+        Some(id) => Some(find(here, &params.mission, id)?.1),
+        None => None,
+    };
+    let release = action.is_some_and(|action| action.release);
+    let what = if release {
+        "starts or drops a release"
+    } else {
+        "changes what it has to do"
+    };
+    may_lead(here.snapshot, here.caller, mission, release, what)?;
+    match (params.what, action) {
+        (
+            Change::Ask {
+                words,
+                model,
+                effort,
+                now,
+            },
+            _,
+        ) => ask(here, mission, &words, (model, effort), now, &params.key),
+        (
+            Change::Start {
+                model,
+                effort,
+                now,
+                untested,
+                ..
+            },
+            Some(action),
+        ) => {
+            if action.release && action.state == Step::Next {
+                super::version::not_free(here, mission, out)?;
+            }
+            start(here, mission, action, (model, effort), now, untested)
+        }
+        (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action, out),
+        (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
+        (Change::Version { number }, _) => super::version::renumber(here, mission, &number, out),
+        _ => Err("this action is gone".to_owned()),
+    }
+}
+
+/// Rewrites a mission, and returns it as it is now.
+pub(super) fn rewritten(
+    here: &Here,
+    mission: &LaunchRecord,
+    change: impl FnOnce(&mut LaunchRecord),
+) -> Result<LaunchRecord, String> {
+    let mut after = mission.clone();
+    let written = here.store.rewrite(&mission.id, |record| {
+        change(record);
+        after = record.clone();
+    })?;
+    if written {
+        Ok(after)
+    } else {
+        Err("the mission was closed meanwhile".to_owned())
+    }
+}
+
+fn ask(
+    here: &Here,
+    mission: &LaunchRecord,
+    text: &str,
+    named: (Option<String>, Option<String>),
+    now: bool,
+    key: &str,
+) -> Result<Did, String> {
+    if let Some(id) = asked_with(mission, key, &here.by) {
+        let mut did = said(here, mission, id, now, "asked");
+        did.noted = None;
+        return Ok(did);
+    }
+    if let Some(why) = closed_list(mission) {
+        return Err(why.to_owned());
+    }
+    let text = words(text, &here.by, "what you ask")?;
+    let mut id = 0;
+    let after = rewritten(here, mission, |record| {
+        id = add(record, &text, Origin::Asked, here.by.clone(), here.now);
+        name(record, id, named);
+        keyed(record, id, key);
+        // Who coordinates asks for what is to be done: it says it once.
+        let asks = here.by.session.as_ref();
+        let own = !record.no_session && asks.is_some() && asks == record.session_id.as_ref();
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == id && own) {
+            action.started_by = Some(here.by.clone());
+        }
+    })?;
+    Ok(said(here, &after, id, now, "asked"))
+}
+
+/// The action `by` asked for with the request `key` already: a client that had
+/// no answer from a daemon that stopped asks again.
+pub(super) fn asked_with(mission: &LaunchRecord, key: &str, by: &Asker) -> Option<u32> {
+    let same = |a: &&Action| a.key.as_deref() == Some(key) && a.by.session == by.session;
+    mission.actions.iter().find(same).map(|a| a.id)
+}
+
+/// Notes the request an action comes from.
+pub(super) fn keyed(record: &mut LaunchRecord, id: u32, key: &str) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.key = (!key.is_empty()).then(|| key.to_owned());
+    }
+}
+
+/// Notes the model and the effort somebody named for an action.
+pub(super) fn name(
+    record: &mut LaunchRecord,
+    id: u32,
+    (model, effort): (Option<String>, Option<String>),
+) {
+    if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+        action.model = model.or(action.model.take());
+        action.effort = effort.or(action.effort.take());
+    }
+}
+
+fn start(
+    here: &Here,
+    mission: &LaunchRecord,
+    action: &Action,
+    named: (Option<String>, Option<String>),
+    now: bool,
+    untested: bool,
+) -> Result<Did, String> {
+    let id = action.id;
+    match action.state {
+        Step::Next if action.on_its_way() => {
+            return Err(format!(
+                "action {id} started already: it is on its way to {}",
+                name_of_agent(here, action)
+            ));
+        }
+        Step::Next if next::is_launching(action, here.now) => {
+            return Err(format!(
+                "action {id} started already: a new agent is being launched for it. If none comes \
+                 in two minutes, start it again"
+            ));
+        }
+        Step::Next => {}
+        Step::Doing => return Err(format!("action {id} started already")),
+        Step::Done => return Err(format!("action {id} is done already")),
+    }
+    if action.release {
+        // Its task lists what was done: nothing may still be on its way.
+        let left = |a: &&Action| !a.release && (a.state == Step::Doing || next::is_wanted(a));
+        let left: Vec<String> = mission
+            .actions
+            .iter()
+            .filter(left)
+            .map(next::cited)
+            .collect();
+        if !left.is_empty() {
+            return Err(format!(
+                "the release waits for what is asked: {}. Let it end, say what came of it \
+                 (volee done), or drop it",
+                left.join("; ")
+            ));
+        }
+        super::version::may_go_out(mission, id, untested)?;
+    } else if let Some(why) = closed_list(mission) {
+        return Err(why.to_owned());
+    }
+    let after = rewritten(here, mission, |record| {
+        name(record, id, named);
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+            action.started_by = Some(here.by.clone());
+            // One that was missed goes again, to whoever is free.
+            (action.agent, action.started_at, action.missed) = (None, None, None);
+            if let Some(version) = record.version.as_mut().filter(|_| action.release) {
+                version.began_at.get_or_insert(here.now);
+            }
+        }
+    })?;
+    Ok(said(here, &after, id, now, "started"))
+}
+
+/// Who does the action from now on, in words, with the launch when it needs a
+/// new agent.
+pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what: &str) -> Did {
+    let name = mission.mission.clone().unwrap_or_default();
+    let Some(action) = mission.actions.iter().find(|a| a.id == id) else {
+        return Did::refused("this action is gone");
+    };
+    let led = !mission.no_session && action.started_by.is_none();
+    if led {
+        let message =
+            format!("action {id} is {what}: the coordinator of the mission is told, and starts it");
+        return Did::done(&name, Some(id), message);
+    }
+    match next::who(here.snapshot, mission, action, here.launches, now) {
+        Who::Free(launch) => Did::done(
+            &name,
+            Some(id),
+            format!("action {id} is {what}: {} gets it now", launch.name),
+        ),
+        Who::Busy(launch) => {
+            // Within the minute volee waits before it says that what it did has no result.
+            let agent = next::agent_of(here.snapshot, launch);
+            let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
+                "does not run, and what it did has no result yet. Within two minutes volee gives \
+                 this to it, or asks for a new agent"
+            } else {
+                "gets it when what it does is done"
+            };
+            let message = format!("action {id} is {what}: {} {when}", launch.name);
+            Did::done(&name, Some(id), message)
+        }
+        Who::New(why) => {
+            let agent = new_agent(here, mission, action);
+            let mut did = Did::done(
+                &name,
+                Some(id),
+                format!("action {id} is {what}: a new agent does it, {why}"),
+            );
+            did.answer.launch = Some(Box::new(agent));
+            did
+        }
+    }
+}
+
+/// Whether it is the person, a lead or a coordinator: who may spend the most.
+pub(super) fn leads(snapshot: &Snapshot, who: &Asker) -> bool {
+    let place = |id: &String| {
+        let mut agents = snapshot.agents.iter();
+        agents.find(|a| a.session_id == *id).map(|a| a.place)
+    };
+    match &who.session {
+        None => true,
+        Some(id) => matches!(place(id), Some(Place::Lead | Place::Mission)),
+    }
+}
+
+/// The launch of the agent an action needs.
+pub(super) fn new_agent(here: &Here, mission: &LaunchRecord, action: &Action) -> NewAgent {
+    let name = mission.mission.clone().unwrap_or_default();
+    let taken = |name: &str| here.launches.iter().any(|l| l.name == name);
+    let first = here
+        .launches
+        .iter()
+        .all(|l| l.id == mission.id || l.mission != mission.mission);
+    let mut called = if first && mission.no_session {
+        name.clone()
+    } else {
+        format!("{name}-{}", action.id)
+    };
+    let mut more = 2;
+    while taken(&called) && !(first && mission.no_session) {
+        called = format!("{name}-{}-{more}", action.id);
+        more += 1;
+    }
+    let tree = mission.trees.iter().flatten().next();
+    let record = LaunchRecord {
+        kind: Place::Worker,
+        name: called,
+        mission: Some(name),
+        action: Some(action.id),
+        parent: mission
+            .parent
+            .clone()
+            .filter(|_| mission.no_session)
+            .or_else(|| mission.session_id.clone().filter(|_| !mission.no_session)),
+        task: Some(next::task(mission, action)),
+        cwd: tree.map_or_else(|| mission.cwd.clone(), |tree| tree.repo.clone()),
+        ..LaunchRecord::default()
+    };
+    NewAgent {
+        record,
+        words: action
+            .words
+            .as_ref()
+            .filter(|_| !action.release)
+            .unwrap_or(&action.goal)
+            .clone(),
+        from_outside: action.started_by.is_none() && !leads(here.snapshot, &action.by),
+        model: action.model.clone(),
+        effort: action.effort.clone(),
+        release_first: release_first(here, mission),
+    }
+}
+
+/// The agent to release before a new one, so that the new one works in the
+/// worktree of the mission: at rest, with nothing in progress, and everything
+/// it did delivered. The release itself checks it again.
+fn release_first(here: &Here, mission: &LaunchRecord) -> Option<String> {
+    let git = GitCli::new();
+    next::crew(mission, here.launches)
+        .into_iter()
+        .filter(|launch| launch.seat.as_ref().is_some_and(|seat| !seat.own))
+        .find(|launch| {
+            let rests = next::agent_of(here.snapshot, launch)
+                .is_none_or(|agent| next::rests(here.snapshot, agent));
+            let seat = launch.seat.as_ref();
+            !next::does_one(mission, launch)
+                && rests
+                && seat.is_some_and(|seat| crate::release::undelivered(&git, seat, false).is_ok())
+        })
+        .and_then(|launch| launch.session_id.clone())
+}
+
+fn drop_one(
+    here: &Here,
+    mission: &LaunchRecord,
+    action: &Action,
+    out: Option<&str>,
+) -> Result<Did, String> {
+    let id = action.id;
+    if action.state == Step::Done {
+        return Err(format!(
+            "action {id} is done: what was done stays in the list"
+        ));
+    }
+    if action.release
+        && mission
+            .version
+            .as_ref()
+            .is_some_and(|v| v.tagged_at.is_some())
+    {
+        return Err("this version is released: its mission can be closed".to_owned());
+    }
+    if action.release && action.state == Step::Next && action.started_by.is_none() {
+        return Err("the release did not start: it only waits".to_owned());
+    }
+    let made = action.release && super::version::is_out(mission, out)?;
+    rewritten(here, mission, |record| {
+        if action.release {
+            if let Some(version) = record.version.as_mut().filter(|_| !made) {
+                version.began_at = None;
+            }
+            if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
+                *action = Action {
+                    id,
+                    goal: action.goal.clone(),
+                    origin: Origin::Proposed,
+                    by: action.by.clone(),
+                    // A new one: what was said of the one before is not said again.
+                    at: here.now,
+                    release: true,
+                    ..Action::default()
+                };
+            }
+        } else {
+            record.actions.retain(|a| a.id != id);
+        }
+    })?;
+    let mut message = if action.release {
+        "the release is dropped: the list is open again".to_owned()
+    } else {
+        format!("action {id} is dropped: {}", action.goal)
+    };
+    if let Some(launch) = &action.agent {
+        // What an agent is launched for is in its hands from the start.
+        let launched = here
+            .launches
+            .iter()
+            .any(|l| l.id == *launch && l.action == Some(id));
+        // The next action of that number is another one.
+        here.store.rewrite(launch, |record| {
+            record.action = record.action.filter(|of| *of != id);
+        })?;
+        let key = super::letter_key(&mission.id, action);
+        let untold = !launched && action.on_its_way() && here.store.take_letter_back(&key)?;
+        if !untold {
+            let _ = write!(
+                message,
+                ". {} {} and is not stopped: tell it",
+                name_of_agent(here, action),
+                if action.state == Step::Doing {
+                    "was doing it"
+                } else {
+                    "may have it"
+                }
+            );
+        }
+    }
+    Ok(Did::done(&name_of(mission), Some(id), message))
+}
+
+/// The name of the agent an action went to.
+fn name_of_agent(here: &Here, action: &Action) -> String {
+    let its = |l: &&LaunchRecord| Some(&l.id) == action.agent.as_ref();
+    let launch = here.launches.iter().find(its);
+    launch.map_or_else(|| "its agent".to_owned(), |l| l.name.clone())
+}
+
+fn name_of(mission: &LaunchRecord) -> String {
+    mission.mission.clone().unwrap_or_default()
+}
+
+fn put_before(
+    here: &Here,
+    mission: &LaunchRecord,
+    action: &Action,
+    before: Option<u32>,
+) -> Result<Did, String> {
+    let id = action.id;
+    if action.release {
+        return Err("the release is always the last action".to_owned());
+    }
+    if action.state != Step::Next {
+        return Err(format!("action {id} started already"));
+    }
+    if before == Some(id) {
+        return Err("an action does not go before itself".to_owned());
+    }
+    if let Some(other) = before {
+        let there = mission.actions.iter().find(|a| a.id == other);
+        let there = there.ok_or_else(|| format!("the mission has no action {other}"))?;
+        if there.state != Step::Next {
+            return Err(format!(
+                "action {other} started already: nothing goes before it"
+            ));
+        }
+    }
+    rewritten(here, mission, |record| {
+        let Some(from) = record.actions.iter().position(|a| a.id == id) else {
+            return;
+        };
+        let moved = record.actions.remove(from);
+        let to = match before {
+            Some(other) => record.actions.iter().position(|a| a.id == other),
+            None => record.actions.iter().position(|a| a.release),
+        };
+        let to = to.unwrap_or(record.actions.len());
+        record.actions.insert(to, moved);
+    })?;
+    let place = before.map_or_else(
+        || "last".to_owned(),
+        |other| format!("before action {other}"),
+    );
+    Ok(Did::done(
+        &name_of(mission),
+        Some(id),
+        format!("action {id} goes {place}"),
+    ))
+}

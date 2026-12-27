@@ -82,6 +82,7 @@ volee ls [--json]                  # the agents, those that need you first
 volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
+volee mission show <name> [--json] # what it has to do: each action, its state, its result
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
@@ -107,6 +108,12 @@ A coordinator that Claude Code lists as working although it ended its turn
 at work) makes the command refuse and name `--frozen`, which confirms that
 it may be closed past; `--dry-run` says so without the option. An agent
 really at work, or waiting for you, always blocks, with or without it.
+What was asked in the mission and has no result makes it refuse too, with the list:
+`--undone 2,3` closes past those actions, and one you did not name still blocks. What an
+agent only proposed does not. No mission is closed while an agent is being launched in
+it, the preparation of its project included, or while one runs that the command was not
+to stop, because it came or was started again since it looked: run it again. One whose preparation failed or was stopped is given up first (`volee
+prepare give-up`).
 The programs its agents started and that outlive them are asked to quit, never
 forced, when they are proven to be the mission's. Those that only work in one
 of its worktrees are listed (name, pid, since, directory) and left alone. A worktree where a program
@@ -133,7 +140,11 @@ volee launch mission <name> "<objective>" --repo <repository> [--repo ...]
 volee launch lead <name> ["<first task>"] [--repo <repository>]
 ```
 
-`mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
+`launch worker` opens the mission `<name>`, with one action and the agent that does
+it, on the branch `mission/<name>`. When another repository has something of that
+name, the mission is `<repository>-<name>`, and volee says so. With `--mission M` it adds an agent and an
+action to the mission M. `launch mission` starts a coordinator for an objective
+that needs several agents or repositories. `mission` and `lead` also take `--model`, `--effort`, `--worker-model` and
 `--worker-effort`. A `<repository>` is a name volee knows or a directory.
 
 A name is never used twice: nothing starts, the reason is printed and the exit
@@ -147,6 +158,73 @@ a background session (`claude attach <id>` opens it; `↵` in volee too). A lead
 and a coordinator are told to launch with these commands: what they start lands
 in a tab beside them when they run in one, and in the background when they do.
 From the interface a launch always opens inside volee.
+
+### The model and the effort
+
+When you name no model, volee chooses the model and the effort from the words of
+the task, in English or in French, and prints its choice with the reason:
+
+| The words ask to | Model | Effort |
+| --- | --- | --- |
+| write code | best | medium; `high` when they say it is hard or risky |
+| look at something | best | medium |
+| review before a release | best | high |
+| analyse in depth, in so many words | best | max |
+| prepare, tidy, do something mechanical | light | low |
+
+In doubt it is code. The words are those of the action alone, never what was done
+before it. `max` is chosen only when you or a lead ask for a deep analysis in so
+many words: not for "fix the deep research screen", nor when they say it is not
+wanted, nor when another agent asks (`volee fix`), which cannot name it either.
+`best` and `light` are `opus` and `haiku` unless
+[`claude`](configuration.md#claude) of `config.lua` says otherwise. `--model` and
+`--effort` always win. A choice volee made never replaces the agent at work: only
+a model or an effort you name does.
+
+### The actions of a mission
+
+```sh
+volee fix <repository> "<what is wrong>" [--model M] [--effort E]
+```
+
+puts what is wrong in the mission of the next version of the repository, or opens
+it ([Versions](concepts.md#versions)). Any agent may type it, from another
+repository too. It gives that agent nothing else there: it cannot start, drop,
+release, write, deliver or close, and gets no report. The agent that does the work
+reads who wrote the words, never as yours.
+
+It is not a **fix request**. A fix request (`f` on finished work in the interface)
+sends the author of that work back to it, with your comments. `volee fix` is about
+the repository: something is wrong in it, whoever wrote it, and whether or not
+somebody works there.
+
+```sh
+volee mission ask <name> "<what>" [--model M] [--effort E] [--now]
+volee mission start <name> <number> [--model M] [--effort E] [--now] [--untested]
+volee mission drop <name> <number>
+volee mission move <name> <number> [--before <number>]
+volee mission version <name> <x.y.z>
+```
+
+ask for one more action, start one that waits, take one out, order them, and
+change the number of the version. `--now` does not wait for the agent at work: a
+new one starts beside it. They are for you, the lead above the mission and its
+coordinator; the release of a version starts and drops only for you and that lead.
+A release whose tests are not known to pass is refused with why, and starts with
+`--untested`.
+
+```sh
+volee done "<result>" [--action <mission>/<number>] [--next "<goal>"]...
+```
+
+is typed by an agent, in its own session: its action is done, and what came of it.
+Each `--next` proposes a step, which waits for a yes. What volee writes to an agent
+gives it the command with `--action`, the action its words are about. Without it,
+the command is taken for the only action the agent ever had there, and refused as
+soon as it had two. For the action of another agent, only you and the lead above say
+it.
+
+### Writing, resuming, tidying
 
 ```sh
 volee answer <agent> [--question <id>] "<answer>" ["<answer>" ...]
@@ -169,8 +247,8 @@ volee tell --list [--json]
 volee tell --take-back <number>
 ```
 
-writes to an agent, or to the coordinator of a mission, without opening its
-conversation ([what happens to it](interface.md#writing-to-an-agent)). The
+writes to an agent, or to the coordinator of a mission (to its only agent when it
+has none), without opening its conversation ([what happens to it](interface.md#writing-to-an-agent)). The
 command waits up to 20 seconds and says what is known: `arrived`, with the
 proof; `waits`, with the reason; or handed over without a proof yet. Its exit
 code is not zero when the message is refused or did not arrive. `-` as the
@@ -220,7 +298,8 @@ puts away the work of stopped agents that nothing proves and nobody wants now, a
 each worktree goes, its branch always stays, and the Journal keeps its commit and
 the command that takes it up again. Each name is judged on its own, with a line
 that says what was done or why not: one that is refused stops no other, and the
-exit code is then not zero. `--dry-run` says what would go and removes nothing. You
+exit code is then not zero. A mission nobody coordinates, with nothing left but that
+work, is closed with it. `--dry-run` says what would go and removes nothing. You
 can ask your lead to do it: typed by an agent, it is refused unless it is a lead, and
 the work is under it or under nobody, never under another lead.
 
@@ -242,8 +321,8 @@ volee release <worker> [--taken-by <who>] [--dry-run]
 
 says that a worker of a mission is done: its session ends, and its own worktree
 goes with the branch volee made for it. Its coordinator, the lead above it or you
-can ask for it. Nothing is ended, and the reason is said, when it works, asks
-something, has commits that are not in the mission's branch, something not
+can ask for it. Nothing is ended, and the reason is said, when it is being launched, when
+it works, asks something, has commits that are not in the mission's branch, something not
 committed or a message it did not get yet, when somebody looks at it in volee or
 with `claude attach`, or when a rule of [closing a
 mission](interface.md#closing-a-mission) would keep its worktree. volee cannot see that you are
