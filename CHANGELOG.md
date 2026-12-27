@@ -53,6 +53,7 @@ Upgrading:
 - **daemon**: Show committed work to read even when the agent did not receive what was asked next. Merging it still waits for that action
 - **tui**: Say what a close that failed really did, and send you to Worktrees for what it kept when no agent of the mission stays with it
 - **tui**: Show the errors of the daemon without their code
+- **tui**: Do nothing with a sentence typed after a key that could not open its line, such as `i` on a request that just came: its letters were read as commands, and a `y` could allow the request. The bottom line says that the keys wait, until you pause
 - **daemon**: Ring once for finished work, not again when its agent works and rests with nothing more on its branch
 
 ### Known limits
