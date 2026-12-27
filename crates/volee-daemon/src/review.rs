@@ -1187,6 +1187,7 @@ mod tests {
     /// The card of an agent whose work on `target` is finished.
     fn finished(target: &Target) -> AgentCard {
         AgentCard {
+            handle: None,
             session_id: "s1".to_owned(),
             name: Some("trial".to_owned()),
             background: true,
