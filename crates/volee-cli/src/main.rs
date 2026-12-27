@@ -835,8 +835,8 @@ enum MissionCommand {
         name: String,
     },
     /// Change the number of the version a mission prepares, until its release, or
-    /// make it the mission of that version when it prepares none: `volee fix` finds
-    /// it then. That is for you or the lead above it. The name and the branch of the
+    /// make it the mission of that version when it prepares none: `fix` finds it
+    /// then. That is for you or the lead above it. The name and the branch of the
     /// mission stay.
     Version {
         /// The mission's name.
