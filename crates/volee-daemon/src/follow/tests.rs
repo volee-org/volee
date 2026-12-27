@@ -1557,3 +1557,27 @@ fn a_copy_of_an_older_answer_is_not_the_agent_that_was_cut() {
         assert_eq!(memory.doubt("a").is_some(), doubt, "{ago}");
     }
 }
+
+/// One the person opened while no daemon ran, and never spoke to.
+#[test]
+fn a_session_nobody_heard_of_does_not_hold_what_is_proven_without_it() {
+    let eyes = || spare(spare(Fake::default().runs(10, T - 500), 40), 50);
+    // It was there before the agent went away.
+    let desk = Desk::new();
+    desk.mission();
+    let mut memory = Memory::default();
+    let both = [("c", 40), ("b", 50)];
+    desk.looks(&mut memory, &[("a", 10), ("c", 40)], &eyes(), T + 8000);
+    desk.look(&mut memory, &[("a", 10), ("c", 40)], &eyes(), T + 14_000);
+    desk.taken("b", 50, 15, T + 15_100);
+    desk.looks(&mut memory, &both, &eyes(), T + 22_000);
+    assert_eq!(desk.boss(), "b");
+    // Nobody knows since when it is there, but the transcript of the other one
+    // names the agent.
+    let desk = Desk::new();
+    desk.mission();
+    desk.taken("b", 50, 15, T + 15_100);
+    let said = eyes().from("b", forked("a"));
+    desk.looks(&mut Memory::default(), &both, &said, T + 40_000);
+    assert_eq!(desk.boss(), "b");
+}

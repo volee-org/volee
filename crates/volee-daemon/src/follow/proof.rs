@@ -635,11 +635,16 @@ impl Memory {
             let fits = self.may_be_in(copied, session, digest, ways, known);
             let is_it = |copy: &&Copied<'_>| copy.one.session == one.session;
             let others = copied.iter().filter(|copy| !is_it(copy));
+            // What names the agent goes before one that says nothing.
+            let named = mine.is_some_and(|copy| copy.from.is_some());
+            let unknown = |copy: &Copied<'_>| {
+                copy.is_unknown(digest)
+                    && known.link(&copy.one.session).is_none()
+                    && !self.lived_beside(copy.one, session)
+            };
             if !fits.iter().any(is_it)
                 || fits.len() > 1
-                || others
-                    .filter(|copy| known.link(&copy.one.session).is_none())
-                    .any(|copy| copy.is_unknown(digest))
+                || !named && others.into_iter().any(unknown)
             {
                 return false;
             }
