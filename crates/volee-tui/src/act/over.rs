@@ -68,6 +68,13 @@ pub(crate) fn again(
     {
         return Err("an action was started".to_owned());
     }
+    // An agent that was just started again shows by its programs first.
+    if found
+        .as_ref()
+        .is_ok_and(|plan| plan.programs.len() > read.programs.len())
+    {
+        return Err("its agent is back, or a program of it runs".to_owned());
+    }
     let looked = [(name.to_owned(), found)];
     if let Some((_, why)) = sorted(&looked).1.first() {
         return Err(why.join(" "));

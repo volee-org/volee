@@ -1109,7 +1109,7 @@ fn a_mission_is_judged_again_right_before_the_grouped_close() {
             .alive = true;
     });
     let why = again(&runs, &read, Ok(read.clone())).unwrap_err();
-    assert_eq!(why, "its agent login-times runs");
+    assert_eq!(why, "its agent login-times is back");
     let started = now(&|now| {
         let mut cards = now.missions.iter_mut();
         cards.find(|c| c.name == "login-times").unwrap().actions[1].state = Step::Doing;
@@ -1118,6 +1118,12 @@ fn a_mission_is_judged_again_right_before_the_grouped_close() {
     assert_eq!(why, "an action was started");
     let gone = now(&|now| now.missions.retain(|c| c.name != "login-times"));
     assert!(again(&gone, &read, Ok(read.clone())).is_err());
+    let back = crate::close::Plan {
+        programs: vec![crate::close::programs::Program::default()],
+        ..read.clone()
+    };
+    let why = again(&still, &read, Ok(back)).unwrap_err();
+    assert!(why.starts_with("its agent is back"), "{why}");
     let holds = crate::close::Plan {
         kept: vec![crate::close::Note {
             name: "box".to_owned(),

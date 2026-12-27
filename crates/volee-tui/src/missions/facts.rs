@@ -486,7 +486,7 @@ impl App {
 pub(crate) fn runs_again(snapshot: &Snapshot, name: &str) -> Option<String> {
     let runs = |a: &&UiAgent| a.alive && !is_node(a) && a.mission.as_deref() == Some(name);
     let agent = snapshot.agents.iter().find(runs)?;
-    Some(format!("its agent {} runs", App::name(agent)))
+    Some(format!("its agent {} is back", App::name(agent)))
 }
 
 /// What names a mission for good: another one may take its name later.
