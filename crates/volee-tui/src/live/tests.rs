@@ -754,6 +754,7 @@ fn the_next_and_the_previous_agent_open_in_normal_with_nothing_left_for_them() {
     let mut app = viewing(80, 24);
     press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     let mut seen = Vec::new();
+    assert!(app.with_a_screen().contains(&"api-orders".to_owned()));
     loop {
         pause(&mut app);
         let Some(Effect::View(next)) = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE)

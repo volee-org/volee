@@ -16,7 +16,7 @@ use ratatui::layout::Position;
 use volee_core::chord::{Chord, ChordKey};
 use volee_live::{Code, Frame, History, Input, Key, Update};
 
-use crate::app::{App, Connection, Effect, Overlay, Report, Section};
+use crate::app::{App, Connection, Effect, Overlay, Report};
 use crate::can::Do;
 
 /// Where a view is in its life.
@@ -530,15 +530,22 @@ impl App {
         None
     }
 
-    /// The agents that have a screen, in the order of the rail.
+    /// The agents that have a screen: in the order of the Tree, then those it
+    /// does not show.
     fn with_a_screen(&self) -> Vec<String> {
-        let sections = Section::ALL.into_iter();
-        let agents = sections.flat_map(|section| self.section(section));
-        agents
-            .filter(|a| a.alive || a.background)
-            .filter(|a| a.preparation.is_none() && !crate::missions::facts::is_node(a))
-            .map(|a| a.session_id.clone())
-            .collect()
+        let mut ids: Vec<String> = Vec::new();
+        let tree = crate::tree::rows(self);
+        let tree = tree.iter().filter_map(|row| self.agent(row.id.as_ref()?));
+        let others = self.snapshot.agents.iter().filter(|a| self.shown(a));
+        for agent in tree.chain(others) {
+            let has = (agent.alive || agent.background)
+                && agent.preparation.is_none()
+                && !crate::missions::facts::is_node(agent);
+            if has && !ids.contains(&agent.session_id) {
+                ids.push(agent.session_id.clone());
+            }
+        }
+        ids
     }
 
     /// `]` and `[`: the conversation of the next agent that has one, or of the
