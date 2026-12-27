@@ -38,9 +38,7 @@ impl Default for Chord {
 
 /// Why a text is not a chord.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "{0:?} is not a key volee can bind: write ctrl+<key> or alt+<key>, such as ctrl+q"
-)]
+#[error("{0:?} is not a key volee can bind: write ctrl+<key> or alt+<key>, such as ctrl+q")]
 pub struct NotAChord(String);
 
 impl FromStr for Chord {

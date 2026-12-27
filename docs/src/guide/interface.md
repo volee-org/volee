@@ -892,8 +892,8 @@ the agent starts once it is done. An agent of a project you never answered for
 starts at once, as before.
 
 When a commit changes the commands, a script, a lock file or a setting they depend
-on, the next agent waits for a new yes, like any request: it is in the count, `n`
-opens it, and it rings if questions do. `↵` says what changed, then shows it. The yes
+on, the next agent waits for a new yes, like any request: it is in the count, opens like
+the others, and rings if questions do. `↵` says what changed, then shows it. The yes
 you gave on another branch still stands there, until you change the commands
 yourself or say never.
 
