@@ -234,6 +234,34 @@ enum Command {
         #[arg(long, conflicts_with_all = ["all", "agent"])]
         json: bool,
     },
+    /// Show the settings of an agent, or change them: it is stopped once it
+    /// rests, and goes on with its conversation. A lead changes the model and
+    /// the effort of the agents under it; the rest is yours.
+    Tune {
+        /// The agent: its name, or the start of its session id.
+        agent: String,
+        /// Its model, as `claude --model` takes it.
+        #[arg(long)]
+        model: Option<String>,
+        /// Its effort: low, medium, high, xhigh or max.
+        #[arg(long)]
+        effort: Option<String>,
+        /// Its permission mode: manual, acceptEdits, auto or plan.
+        #[arg(long, value_name = "MODE")]
+        permission_mode: Option<String>,
+        /// Whether its lead answers its questions for you.
+        #[arg(long, value_name = "general|yes|no", value_parser = lead_answers)]
+        lead_answers: Option<volee_proto::tune::Answers>,
+        /// Agree to what runs with it and ends when it is stopped.
+        #[arg(long)]
+        yes: bool,
+        /// Let go of the change that waits.
+        #[arg(long, conflicts_with_all = ["model", "effort", "permission_mode", "lead_answers", "yes", "json"])]
+        cancel: bool,
+        /// Without a change: print JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// List the agents of the interface, the ones that need you first.
     Ls {
         /// Print JSON instead of a table.
@@ -794,6 +822,17 @@ fn cli(name: &str) -> clap::Command {
         .bin_name(name.to_owned())
 }
 
+/// Reads `general`, `yes` or `no`.
+fn lead_answers(word: &str) -> Result<volee_proto::tune::Answers, String> {
+    use volee_proto::tune::Answers;
+    match word {
+        "general" => Ok(Answers::General),
+        "yes" => Ok(Answers::Yes),
+        "no" => Ok(Answers::No),
+        _ => Err("general, yes or no".to_owned()),
+    }
+}
+
 fn main() -> ExitCode {
     let mut matches = cli(&cmd::name()).get_matches();
     let cli = match Cli::from_arg_matches_mut(&mut matches) {
@@ -993,6 +1032,29 @@ fn async_main(command: Command) -> ExitCode {
                 yes,
                 json,
             } => cmd::resume::run(agent, all, yes, json).await,
+            Command::Tune {
+                agent,
+                cancel: true,
+                ..
+            } => cmd::tune::cancel(&agent).await,
+            Command::Tune {
+                agent,
+                model,
+                effort,
+                permission_mode,
+                lead_answers,
+                yes,
+                json,
+                ..
+            } => {
+                let wanted = volee_proto::tune::Wanted {
+                    model,
+                    effort,
+                    permission_mode,
+                    lead_answers,
+                };
+                cmd::tune::run(&agent, wanted, yes, json).await
+            }
             Command::Anomalies { json } => cmd::anomalies::run(json).await,
             Command::Ls { json } => cmd::ls::run(json).await,
             Command::Agents {

@@ -1,0 +1,241 @@
+//! `volee tune`: the settings of one agent, and changing them (ADR 0067). The
+//! daemon checks who calls: a lead changes the model and the effort of the
+//! agents under it, the rest is the person's.
+
+use anyhow::{Result, bail};
+use volee_proto::act::AgentRef;
+use volee_proto::mission::display_name;
+use volee_proto::tune::{
+    AskParams, CancelParams, Progress, Source, TuneAsk, TuneCancel, TuneRead, Tuning, Wanted, Way,
+};
+use volee_proto::ui::{Snapshot, UiAgent};
+
+use crate::connect::{connect_or_start, snapshot};
+use crate::table::align;
+use crate::text::printable;
+
+fn by() -> Option<String> {
+    std::env::var("CLAUDE_CODE_SESSION_ID")
+        .ok()
+        .filter(|id| !id.is_empty())
+}
+
+/// The agent called `asked`, by its name or the start of its session id. One
+/// that runs goes before a stopped one of the same name.
+fn named<'a>(snapshot: &'a Snapshot, asked: &str) -> Result<&'a UiAgent> {
+    let called = |a: &&UiAgent| a.name.as_deref() == Some(asked);
+    let starts = |a: &&UiAgent| asked.len() >= 6 && a.session_id.starts_with(asked);
+    let mut found: Vec<&UiAgent> = snapshot.agents.iter().filter(called).collect();
+    if found.is_empty() {
+        found = snapshot.agents.iter().filter(starts).collect();
+    }
+    if found.iter().any(|agent| agent.alive) {
+        found.retain(|agent| agent.alive);
+    }
+    match found[..] {
+        [one] => Ok(one),
+        [] => bail!("volee sees no agent called {}", printable(asked)),
+        _ => bail!(
+            "several agents are called {}: give the start of a session id, {}",
+            printable(asked),
+            found
+                .iter()
+                .map(|a| a.session_id.chars().take(8).collect::<String>())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+fn progress(progress: &Progress) -> String {
+    match progress {
+        Progress::Waiting { why } => format!("waits: {why}"),
+        Progress::AskAgain { why } => format!("needs a new yes: {why}"),
+        Progress::Stopped => "stopped for it, back in a few seconds".to_owned(),
+        Progress::Back {
+            model_to_confirm: true,
+            ..
+        } => "back; its model is certain once it has answered".to_owned(),
+        Progress::Back { .. } => "back".to_owned(),
+        Progress::Failed {
+            why,
+            restored: true,
+        } => format!("did not take, it runs as before: {why}"),
+        Progress::Failed { why, .. } => format!("did not take, and it does not run: {why}"),
+        Progress::Dropped { why } => format!("let go: {why}"),
+    }
+}
+
+/// The settings of an agent, one per line.
+fn told(tuning: &Tuning) -> String {
+    let rows: Vec<[String; 3]> = (tuning.settings.iter())
+        .map(|setting| {
+            let known = match setting.source {
+                Source::Turn => "its last turn",
+                Source::Launch => "asked at its launch",
+                Source::Change => "asked by the last change",
+                Source::Agent => "chosen for it",
+                Source::General => "as for all",
+                Source::Unknown => "nothing says it",
+            };
+            let fixed = setting.fixed.as_ref();
+            [
+                setting.field.word().to_owned(),
+                printable(setting.value.as_deref().unwrap_or("unknown")).into_owned(),
+                fixed.map_or(known.to_owned(), |why| format!("{known}; stays: {why}")),
+            ]
+        })
+        .collect();
+    let mut said = align(&rows);
+    if let Some(change) = &tuning.change {
+        let line = format!(
+            "\nchange asked ({}): {}",
+            change.wanted.words(),
+            progress(&change.progress)
+        );
+        said.push_str(&printable(&line));
+    }
+    said
+}
+
+/// What stopping the agent does, for the one who asks.
+fn warned(tuning: &Tuning) -> Vec<String> {
+    let mut lines: Vec<String> = (tuning.ends_with_it.iter())
+        .map(|ends| format!("ends with it: {}", printable(&ends.what)))
+        .collect();
+    if tuning.way == Way::Copy {
+        lines.push(
+            "it goes on in a copy of its conversation; the old one stays, stopped".to_owned(),
+        );
+    }
+    lines
+}
+
+/// Shows the settings of an agent, or asks to change those named.
+pub(crate) async fn run(agent: &str, wanted: Wanted, yes: bool, json: bool) -> Result<()> {
+    let session_id = named(&snapshot().await?, agent)?.session_id.clone();
+    let client = connect_or_start().await?;
+    let tuning = client
+        .call::<TuneRead>(AgentRef {
+            session_id: session_id.clone(),
+        })
+        .await?;
+    if wanted.fields().is_empty() {
+        if json {
+            println!("{}", serde_json::to_string_pretty(&tuning)?);
+        } else {
+            println!("{}", told(&tuning));
+        }
+        return Ok(());
+    }
+    if wanted.restarts() {
+        for line in warned(&tuning) {
+            println!("{line}");
+        }
+        if !tuning.ends_with_it.is_empty() && !yes {
+            bail!("nothing was asked: --yes says that you agree to what ends with it");
+        }
+    }
+    let acted = client
+        .call::<TuneAsk>(AskParams {
+            session_id,
+            wanted,
+            seen: (tuning.ends_with_it.into_iter())
+                .map(|ends| ends.id)
+                .collect(),
+            by: by(),
+        })
+        .await?;
+    if !acted.ok {
+        bail!("{}", printable(&acted.message));
+    }
+    println!("{}", printable(&acted.message));
+    Ok(())
+}
+
+/// Lets go of the change that waits.
+pub(crate) async fn cancel(agent: &str) -> Result<()> {
+    let snapshot = snapshot().await?;
+    let agent = named(&snapshot, agent)?;
+    let acted = connect_or_start()
+        .await?
+        .call::<TuneCancel>(CancelParams {
+            session_id: agent.session_id.clone(),
+            by: by(),
+        })
+        .await?;
+    if !acted.ok {
+        bail!("{}: {}", display_name(agent), printable(&acted.message));
+    }
+    println!("{}", printable(&acted.message));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::tune::{Change, Ends, Field, Setting};
+
+    use super::*;
+
+    fn agent(id: &str, name: &str, alive: bool) -> UiAgent {
+        UiAgent {
+            session_id: id.to_owned(),
+            name: Some(name.to_owned()),
+            alive,
+            ..UiAgent::default()
+        }
+    }
+
+    #[test]
+    fn the_agent_that_runs_goes_before_the_session_it_left() {
+        let snapshot = Snapshot {
+            agents: vec![
+                agent("aaaaaaaa-1", "api", false),
+                agent("bbbbbbbb-1", "api", true),
+                agent("cccccccc-1", "web", true),
+                agent("dddddddd-1", "web", true),
+            ],
+            ..Snapshot::default()
+        };
+        let found = |asked| named(&snapshot, asked).map(|a| a.session_id.as_str());
+        assert_eq!(found("api").unwrap(), "bbbbbbbb-1");
+        assert_eq!(found("aaaaaaaa").unwrap(), "aaaaaaaa-1");
+        let two = found("web").unwrap_err().to_string();
+        assert!(two.contains("cccccccc, dddddddd"), "{two}");
+        assert!(found("a").is_err());
+    }
+
+    #[test]
+    fn what_is_not_known_and_what_ends_are_said() {
+        let tuning = Tuning {
+            settings: vec![Setting {
+                field: Field::Effort,
+                value: None,
+                source: Source::Unknown,
+                fixed: Some("volee did not launch it".to_owned()),
+            }],
+            ends_with_it: vec![Ends {
+                id: "1".to_owned(),
+                what: "command: npm run dev".to_owned(),
+            }],
+            change: Some(Change {
+                wanted: Wanted {
+                    model: Some("sonnet".to_owned()),
+                    ..Wanted::default()
+                },
+                by: None,
+                asked_at: 0,
+                since: 0,
+                progress: Progress::Waiting {
+                    why: "it works".to_owned(),
+                },
+            }),
+            ..Tuning::default()
+        };
+        let said = told(&tuning);
+        assert!(said.contains("unknown"), "{said}");
+        assert!(said.contains("stays: volee did not launch it"), "{said}");
+        assert!(said.contains("model sonnet): waits: it works"), "{said}");
+        assert_eq!(warned(&tuning).len(), 2);
+    }
+}

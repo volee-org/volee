@@ -28,4 +28,5 @@ pub(crate) mod sound;
 pub(crate) mod tell;
 pub(crate) mod theme;
 pub(crate) mod tui;
+pub(crate) mod tune;
 pub(crate) mod work;
