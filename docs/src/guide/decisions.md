@@ -42,7 +42,7 @@ wrote about it; when it wrote nothing, nothing is said.
 | `1` to `9` | Give that answer, and go to the next request |
 | `u` | Take the last answer back, during three seconds |
 | `i` | Answer in your own words |
-| `x` | The agent does not wait for you: only where volee guessed it from its text |
+| `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended |
 | `j` `k`, `J` `K` | Move; scroll a long request |
 | `l` | [What the agents wrote to one another](interface.md#between-agents) |
 

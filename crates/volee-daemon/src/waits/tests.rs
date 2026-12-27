@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use serde_json::json;
 use volee_store::HookEvent;
 
@@ -11,6 +13,8 @@ const PERSON: &str = "Do the export, then publish.";
 struct Session {
     digest: Digest,
     seq: i64,
+    /// When Claude Code says that its process started.
+    started: Option<i64>,
 }
 
 impl Session {
@@ -75,6 +79,7 @@ impl Session {
                     "s" => Arc::clone(&digest),
                     _ => Arc::default(),
                 },
+                started: &|_| self.started,
                 letter,
                 now: 1_000_000,
             },
@@ -133,6 +138,7 @@ fn after_a_report_only_its_last_message_counts() {
         let mut other = Session {
             digest: session.digest.clone(),
             seq: session.seq,
+            ..Session::default()
         };
         // Set aside, the old one does not hide the new one.
         other.prompt(&notice).says(OTHER);
@@ -347,6 +353,7 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
     let mut told = Session {
         digest: session.digest.clone(),
         seq: session.seq,
+        ..Session::default()
     };
     told.prompt("yes, publish");
     assert_eq!(lapsed(&told, idle()), []);
@@ -671,4 +678,102 @@ fn a_card_that_rests_says_what_it_waits_for() {
     let asked = Some((7, "Which?".to_owned(), true));
     // One that works again is ahead of the snapshot.
     assert_eq!(said, [words, None, asked, None]);
+}
+
+/// The daemon was not there to hear it start again.
+#[test]
+fn a_session_resumed_while_no_daemon_ran_keeps_its_question() {
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let shown = |session: &Session| {
+        let idle = Session::agent(AgentState::Idle);
+        session.marked(idle, &Kept::default()).1
+    };
+    // The person closed the dialog of the process that asked.
+    session.started = Some(500);
+    assert_eq!(shown(&session).len(), 0);
+    session.started = Some(session.seq * 1000 + 1);
+    let late = shown(&session);
+    assert_eq!(late.len(), 1);
+    assert_eq!(late[0].only_there, None, "answered by a message");
+}
+
+/// Closed with `esc`, a question does not come back when the session ends.
+#[test]
+fn a_question_the_person_closed_is_over_once_the_prompt_waits() {
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let ended = || UiAgent {
+        alive: false,
+        ..Session::agent(AgentState::Stopped)
+    };
+    let notified = |session: &mut Session, kind: &str| {
+        session.hook("Notification", &json!({"notification_type": kind}));
+    };
+    // What Claude Code says of the dialog itself closes nothing.
+    notified(&mut session, "permission_prompt");
+    assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 1);
+    notified(&mut session, "idle_prompt");
+    session.hook("SessionEnd", &json!({"reason": "other"}));
+    assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 0);
+}
+
+/// Claude Code no longer lists a session opened by hand that was killed.
+#[test]
+fn a_killed_session_stays_while_its_question_has_no_answer() {
+    use super::unlisted::unlisted;
+    use volee_core::harness::SessionKey;
+    use volee_core::reconcile::ListedSession;
+
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let digest = Arc::new(session.digest.clone());
+    let asked = digest.asked.as_ref().unwrap().at;
+    let mut end = session;
+    end.hook("SessionEnd", &json!({"reason": "prompt_input_exit"}));
+    let left = Arc::new(end.digest.clone());
+    let listed = [ListedSession {
+        name: Some("oak".to_owned()),
+        alive: true,
+        pid: Some(7),
+        ..ListedSession::new(SessionKey::claude("s"), "/w", AgentState::Working)
+    }];
+    let look = |store: &Mutex<Store>, listed: &[ListedSession], digest: &Arc<Digest>, gone| {
+        let read = |_: &str| Some(Arc::clone(digest));
+        unlisted(listed, store, &read, &|pid, at| {
+            assert_eq!((pid, at), (7, asked));
+            gone
+        })
+    };
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+    // Never seen listed: nothing says which process it is.
+    assert_eq!(look(&store, &[], &digest, true).len(), 0);
+    assert_eq!(look(&store, &listed, &digest, true).len(), 0);
+    // A listing that forgot it does not end it.
+    let there = look(&store, &[], &digest, false);
+    assert!(there[0].alive && there[0].pid == Some(7));
+    let gone = look(&store, &[], &digest, true);
+    assert_eq!(gone[0].name.as_deref(), Some("oak"));
+    assert!(!gone[0].alive && gone[0].pid.is_none());
+    assert_eq!(gone[0].state, AgentState::Stopped);
+    // Another process has its number now, and the daemon started again.
+    assert!(!look(&store, &[], &digest, false)[0].alive);
+
+    // Set aside, answered, or closed by the person, it leaves.
+    let digest_asked = Arc::clone(&digest);
+    let once = |change: &dyn Fn(&Store), digest: &Arc<Digest>| {
+        let store = Mutex::new(Store::open_in_memory().unwrap());
+        look(&store, &listed, &digest_asked, true);
+        change(&store.lock().unwrap());
+        look(&store, &[], digest, true).len()
+    };
+    assert_eq!(once(&|_| {}, &digest), 1);
+    let aside = |store: &Store| {
+        let mut kept = Kept::default();
+        kept.aside.insert("s".to_owned(), asked);
+        kept.write(store, asked).unwrap();
+    };
+    assert_eq!(once(&aside, &digest), 0);
+    assert_eq!(once(&|_| {}, &Arc::default()), 0);
+    assert_eq!(once(&|_| {}, &left), 0);
 }

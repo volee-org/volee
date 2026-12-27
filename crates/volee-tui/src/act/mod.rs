@@ -778,6 +778,15 @@ impl App {
                     form.ticked.insert(form.cursor);
                 }
             }
+            KeyCode::Char('x') => {
+                let since = self.may_set_aside(self.agent(&card.session_id)?)?;
+                if !self.armed(&card.id) {
+                    self.dropped("key");
+                    return None;
+                }
+                self.act.mode = Mode::None;
+                return Some(Effect::Call(Call::NotWaiting(card.session_id, since)));
+            }
             KeyCode::Char('t') if card.expires_at > 0 => {
                 if !self.armed(&card.id) {
                     return None;
@@ -1499,7 +1508,7 @@ impl App {
             }
             Ok(()) if what == Do::NotWaiting => {
                 let agent = self.agent_here().ok()?;
-                let since = self.guessed_wait(agent)?;
+                let since = self.may_set_aside(agent)?;
                 Some(Effect::Call(Call::NotWaiting(
                     agent.session_id.clone(),
                     since,

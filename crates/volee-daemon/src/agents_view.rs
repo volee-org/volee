@@ -284,6 +284,9 @@ impl Agents {
 
     async fn read(&self, inner: &mut Inner) {
         let harness = Arc::clone(&self.harness);
+        // Before the listing and what git takes: whoever asks something meanwhile may
+        // be another life of a session it says ended.
+        let asked_at = now();
         let listed = tokio::task::spawn_blocking(move || harness.list()).await;
         let listing = match listed {
             Ok(Ok(listing)) => listing,
@@ -303,7 +306,7 @@ impl Agents {
         // git can take seconds over many sessions: the first reading shows
         // who is there at once, and what git says when it is read.
         if inner.read_count == 0 && self.sources.git.is_some() {
-            self.show_listing(&listing).await;
+            self.show_listing(&listing, asked_at).await;
         }
         let sources = Arc::clone(&self.sources);
         let memory = std::mem::take(&mut inner.memory);
@@ -333,7 +336,7 @@ impl Agents {
                 inner.memory = memory;
                 let changed = inner.view.agents != cards || inner.view.error.is_some();
                 inner.view = AgentsView {
-                    updated_at: Some(now()),
+                    updated_at: Some(asked_at),
                     error: None,
                     agents: cards,
                 };
@@ -351,7 +354,7 @@ impl Agents {
     /// Publishes the sessions as listed, with nothing read from git. Only
     /// for whoever takes the last reading: a request for the agents still
     /// waits for the whole one.
-    async fn show_listing(&self, listing: &Listing) {
+    async fn show_listing(&self, listing: &Listing, asked_at: Timestamp) {
         let listing = listing.clone();
         let without_git = Sources {
             git: None,
@@ -372,7 +375,7 @@ impl Agents {
         .await;
         if let Ok(agents) = built {
             let view = AgentsView {
-                updated_at: Some(now()),
+                updated_at: Some(asked_at),
                 error: None,
                 agents,
             };
@@ -651,6 +654,18 @@ fn ended_cards(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec
         );
         session.name = Some(record.name.clone());
         found.push(card(&session, sources, memory));
+    }
+    // Those that asked something are not over because a listing lacks them, and the
+    // ones nobody launched are kept while the person has something to answer.
+    let digest = |id: &str| sources.digest(id);
+    let gone = &crate::waits::unlisted::gone;
+    for session in crate::waits::unlisted::unlisted(&listing.sessions, store, &digest, gone) {
+        let known = found.iter().position(|c| c.session_id == session.key.id);
+        match known {
+            Some(_) if !session.alive => {}
+            Some(at) => found[at] = card(&session, sources, memory),
+            None => found.push(card(&session, sources, memory)),
+        }
     }
     found
 }

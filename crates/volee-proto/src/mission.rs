@@ -189,7 +189,20 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 return Some(format!("{doubt}."));
             }
             let running = agent.alive && agent.runs_a_subagent();
+            // The person may wait for an answer that nobody will ever read.
+            let over = |did: &str| {
+                format!(
+                    "{name} {did} before its session ended: answer it in For you, or set it \
+                     aside there with `x`."
+                )
+            };
             let why = match standing(snapshot, agent) {
+                Standing::Question if !agent.alive => {
+                    return Some(over("asked you a question"));
+                }
+                Standing::Said if !agent.alive => {
+                    return Some(over("said that it waits for you"));
+                }
                 Standing::Permission => "waits for your permission",
                 Standing::Question => "asks you a question",
                 Standing::Waiting => "waits for you in its terminal",
@@ -433,13 +446,19 @@ mod tests {
         let late = serde_json::json!({"card": card, "at": 2});
         let mut snap = snapshot(vec![gone]);
         snap.lapsed.push(serde_json::from_value(late).unwrap());
+        let ended = "w asked you a question before its session ended: answer it in For you, or \
+                     set it aside there with `x`.";
+        assert_eq!(holds_open(&snap, "m"), [ended]);
+        // Started again, it is there to be answered.
+        snap.agents[0].alive = true;
         assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
     }
 
     #[test]
     fn what_an_agent_says_it_waits_for_holds_it_open_and_a_guess_does_not() {
-        let waits = |declared| {
+        let waits = |declared, alive| {
             let mut one = agent("s1", "w");
+            one.alive = alive;
             one.waits_for_person = Some(crate::ui::WaitsForPerson {
                 since: 1,
                 why: "Shall I close the mission?".to_owned(),
@@ -448,9 +467,11 @@ mod tests {
             holds_open(&snapshot(vec![one]), "m")
         };
         let said = "w says that it waits for you: answer it first.";
-        assert_eq!(waits(true), [said]);
+        assert_eq!(waits(true, true), [said]);
+        let ended = &waits(true, false)[0];
+        assert!(ended.contains("set it aside there with `x`"), "{ended}");
         // Closing answers it.
-        assert_eq!(waits(false), Vec::<String>::new());
+        assert_eq!(waits(false, true), Vec::<String>::new());
     }
 
     #[test]

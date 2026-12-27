@@ -1527,3 +1527,17 @@ async fn a_stored_merge_is_known_while_the_forge_client_does_not_answer() {
     assert!(facts.merged, "{facts:?}");
     assert_eq!(facts.merge_source.as_deref(), Some("pull-request"));
 }
+
+/// A session that starts again and asks something while the listing is read is not the
+/// one it says ended: the listing is as old as the moment it was asked for (ADR 0065).
+#[tokio::test]
+async fn a_reading_is_as_old_as_the_moment_its_listing_was_asked_for() {
+    let daemon = start(true);
+    daemon.harness.hold_listings(Duration::from_millis(400));
+    let read = view(&daemon).await.updated_at.unwrap().as_millis();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let age = i64::try_from(now.as_millis()).unwrap() - read;
+    assert!(age >= 400, "{age} ms");
+}

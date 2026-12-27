@@ -115,7 +115,7 @@ impl Lifetime {
 }
 
 /// When the machine started, in milliseconds since the Unix epoch.
-fn boot() -> Option<i64> {
+pub(crate) fn boot() -> Option<i64> {
     let seconds = if cfg!(target_os = "macos") {
         // `{ sec = 1795809798, usec = 198813 } Fri Nov 27 21:03:18 2026`
         let mut command = Command::new("/usr/sbin/sysctl");
