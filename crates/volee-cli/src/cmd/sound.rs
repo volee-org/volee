@@ -82,30 +82,18 @@ pub(crate) fn set(key: &str, value: &str) -> Result<()> {
     if config_sets(&config, key) {
         bail!("config.lua sets sound.{key}, which wins: change it there");
     }
-    let file = paths.config_dir.join(FILE);
-    let mut chosen = volee_sound::load_chosen(&file);
-    apply(&mut chosen, key, value)?;
-    // The general name is no line of the settings: it stays a matter of this
-    // command.
-    if key != "name" {
-        let full = format!("sound.{key}");
-        let spec = volee_config::settings::find(&full).context("no such setting")?;
-        let value = spec.read(value).map_err(anyhow::Error::msg)?;
-        return super::settings::choose(&full, Some(value));
-    }
-    volee_sound::save_chosen(&file, &chosen)
-        .with_context(|| format!("cannot write {}", file.display()))?;
-    println!("sound.{key} = {value} kept in {}", file.display());
-    println!("The daemon reads it at the next sound: no restart.");
-    Ok(())
+    super::settings::choose(&format!("sound.{key}"), Some(read(key, value)?))
 }
 
-fn switch(value: &str) -> Result<bool> {
-    match value {
-        "on" | "true" | "yes" => Ok(true),
-        "off" | "false" | "no" => Ok(false),
-        other => bail!("\"{other}\" is not on or off"),
-    }
+/// `value` as the setting `sound.<key>` keeps it.
+fn read(key: &str, value: &str) -> Result<serde_json::Value> {
+    let spec = volee_config::settings::find(&format!("sound.{key}")).with_context(|| {
+        format!(
+            "no key \"{key}\": the keys are enabled, volume, name, and \
+             <question|permission|finished>.<enabled|name>"
+        )
+    })?;
+    spec.read(value).map_err(anyhow::Error::msg)
 }
 
 fn kind_key(key: &str) -> Option<(Kind, &str)> {
@@ -134,64 +122,27 @@ fn config_sets(config: &Sound, key: &str) -> bool {
     }
 }
 
-/// Puts `value` at `key` of what is chosen.
-fn apply(chosen: &mut Sound, key: &str, value: &str) -> Result<()> {
-    let known =
-        "the keys are enabled, volume, name, and <question|permission|finished>.<enabled|name>";
-    match key {
-        "enabled" => chosen.enabled = Some(switch(value)?),
-        "volume" => {
-            let volume: u8 = value
-                .parse()
-                .ok()
-                .filter(|volume| *volume <= 100)
-                .with_context(|| format!("\"{value}\" is not a volume from 0 to 100"))?;
-            chosen.volume = Some(volume);
-        }
-        "name" => chosen.name = Some(value.to_owned()),
-        _ => {
-            let Some((kind, field)) = kind_key(key) else {
-                bail!("no key \"{key}\": {known}");
-            };
-            let one = match kind {
-                Kind::Question => &mut chosen.question,
-                Kind::Permission => &mut chosen.permission,
-                Kind::Finished => &mut chosen.finished,
-            };
-            match field {
-                "enabled" => one.enabled = Some(switch(value)?),
-                "name" => one.name = Some(value.to_owned()),
-                _ => bail!("no key \"{key}\": {known}"),
-            }
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_key_is_set_in_what_is_chosen() {
-        let mut chosen = Sound::default();
-        apply(&mut chosen, "volume", "35").expect("a volume");
-        apply(&mut chosen, "permission.enabled", "on").expect("a switch");
-        apply(&mut chosen, "finished.name", "Hero").expect("a name");
-        assert_eq!(chosen.volume, Some(35));
-        assert_eq!(chosen.permission.enabled, Some(true));
-        assert_eq!(chosen.finished.name.as_deref(), Some("Hero"));
-    }
-
-    #[test]
-    fn nonsense_is_refused() {
-        let mut chosen = Sound::default();
-        assert!(apply(&mut chosen, "volume", "101").is_err());
-        assert!(apply(&mut chosen, "volume", "loud").is_err());
-        assert!(apply(&mut chosen, "enabled", "maybe").is_err());
-        assert!(apply(&mut chosen, "colour", "red").is_err());
-        assert!(apply(&mut chosen, "question.colour", "red").is_err());
-        assert_eq!(chosen, Sound::default());
+    fn each_key_reads_its_value_and_refuses_nonsense() {
+        assert_eq!(read("volume", "35").unwrap(), 35);
+        assert_eq!(read("permission.enabled", "on").unwrap(), true);
+        assert_eq!(read("finished.name", "Hero").unwrap(), "Hero");
+        assert_eq!(read("name", "Hero").unwrap(), "Hero");
+        for (key, value) in [
+            ("volume", "101"),
+            ("volume", "loud"),
+            ("enabled", "maybe"),
+            ("colour", "red"),
+            ("question.colour", "red"),
+            // A program volee runs: no command names it.
+            ("player", "/tmp/anything"),
+        ] {
+            assert!(read(key, value).is_err(), "{key} {value}");
+        }
     }
 
     #[test]

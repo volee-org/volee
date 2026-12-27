@@ -176,9 +176,20 @@ pub const ROWS: &[Row] = &[
     row(Group::Looks, &[spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5))]),
 ];
 
-/// Every key of every row.
+/// The keys that no row shows: a command changes them, under the same rules.
+/// The one that is missing on purpose is `sound.player`, a program volee runs:
+/// it is written in a file, by hand.
+const UNLISTED: &[Spec] = &[spec(
+    "sound.name",
+    Kept::Sound,
+    "name",
+    Kind::Sound,
+    Literal::Word(""),
+)];
+
+/// Every key, of the rows and of the commands.
 pub fn all() -> impl Iterator<Item = &'static Spec> {
-    ROWS.iter().flat_map(|row| row.parts)
+    ROWS.iter().flat_map(|row| row.parts).chain(UNLISTED)
 }
 
 /// The key named `key`.
@@ -310,6 +321,8 @@ pub fn shown(value: &Value) -> String {
     match value {
         Value::Bool(true) => "on".to_owned(),
         Value::Bool(false) => "off".to_owned(),
+        // A sound that nobody named.
+        Value::String(word) if word.is_empty() => "the usual one".to_owned(),
         Value::String(word) => word.clone(),
         other => other.to_string(),
     }

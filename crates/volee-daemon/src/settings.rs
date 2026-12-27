@@ -771,6 +771,10 @@ mod tests {
         assert_eq!(kept["later"], json!(1));
         assert_eq!(kept["volume"], json!(40));
         assert!(!bench.dir.path().join("settings.json").exists());
+        // What no row shows goes the same way, and a program never does.
+        assert!(live.set("sound.name", Some(&json!("Hero"))).ok);
+        assert!(bench.text("sound.json").contains("\"name\": \"Hero\""));
+        assert!(!live.set("sound.player", Some(&json!("/tmp/x"))).ok);
         // The interface writes this file itself: no line for each try.
         let before = bench.journal();
         bench.write("sound.json", r#"{"volume": 10}"#);

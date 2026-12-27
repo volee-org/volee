@@ -60,5 +60,8 @@ pub(crate) fn set(name: &str) -> Result<()> {
     if let Some(why) = theme.unavailable {
         bail!("theme \"{name}\" is unavailable: {why}");
     }
+    if let Some(set) = configured(&paths()?) {
+        bail!("config.lua sets theme = \"{set}\", which wins: change it there");
+    }
     super::settings::choose("theme", Some(name.into()))
 }
