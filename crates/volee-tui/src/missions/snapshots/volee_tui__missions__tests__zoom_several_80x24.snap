@@ -7,7 +7,7 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────
 ┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃  search-cart · Search inside the cart                  asked by lead, 07:40  ┃
-┃  mission/search-cart                                        shop-api → main  ┃
+┃  mission/search-cart  Not published yet.                    shop-api → main  ┃
 ┃                                                                              ┃
 ┃  ▸ ● 1  Index the cart lines                           opus medium   20 min  ┃
 ┃    ● 2  Draw the search box                            opus medium   18 min  ┃
@@ -17,8 +17,8 @@ expression: shown
 ┃ ╭─ box ─────────────────────────────╮  ╭─ index ───────────────────────────╮ ┃
 ┃ │ ○ idle · 3 min                    │  │ ● working · 20 min                │ ┃
 ┃ │ shop-web                          │  │ shop-api                          │ ┃
-┃ │ no commit                         │  │ no commit                         │ ┃
 ┃ ╰───────────────────────────────────╯  ╰───────────────────────────────────╯ ┃
+┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

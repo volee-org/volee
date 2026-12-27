@@ -7,12 +7,12 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃  checkout-slow · Why is the checkout slow?       asked by you, 07:46  ┃
-│   ◆ lead             ○ │ ┃  mission/checkout-slow  +36 −8 ↑1                    shop-api → main  ┃
+│   ◆ lead             ○ │ ┃  mission/checkout-slow  Not published yet.           shop-api → main  ┃
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃    ✓ 1  Find why the checkout is slow           opus medium    9 min  ┃
 │▸  ◆ checkout-slow    ● │ ┃         The cart reads each product alone: 41 queries for 40 lines.   ┃
 │   ◆ volee 0.25.1     ● │ ┃  ▸ ● 2  Read the products in one query          opus medium    4 min  ┃
-│   ◆ login-times      ○ │ ┃         Edit: src/cart/query.rs                                       ┃
+│   ◆ login-times      ○ │ ┃         Now: changes query.rs.                                        ┃
 │   ◆ search-cart      ● │ ┃         ◇ Explore: product reads                             ● 1 min  ┃
 │                        │ ┃    ○ 3  Add a test that counts the queries                            ┃
 │                        │ ┃         asked by you, 07:58 · after 2                                 ┃

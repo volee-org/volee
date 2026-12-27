@@ -510,15 +510,14 @@ fn an_agent_linked_to_a_mission_is_in_it_everywhere() {
         assert!(linked.before_missions && !linked.outside_missions());
         assert_ne!(app.section_of(linked), Some(crate::app::Section::Before));
         assert_eq!(crate::draw::role_in(&app, linked), "worker");
-        for view in ["1", "2", "3"] {
-            press(&mut app, view);
+        for view in ['1', '2', '3'] {
+            // Messages asks the daemon for what it shows.
+            let _ = app.key(KeyEvent::new(KeyCode::Char(view), KeyModifiers::NONE));
             let shown = screen(&mut app, size);
             assert!(!shown.contains("NO MISSION"), "{size:?} {view}\n{shown}");
             assert!(!shown.contains("before 0.25.0"), "{size:?} {view}\n{shown}");
         }
-        press(&mut app, "1");
-        app.selected = Some("cart".to_owned());
-        zoom(&mut app);
+        let app = on_a_mission(5, false, size);
         assert!(app.zoomed().contains(&"cart-linked".to_owned()), "{size:?}");
     }
 }
@@ -595,4 +594,21 @@ fn ready_to_merge_is_never_a_guess() {
         web.merged_commit = Some("e632641".to_owned());
     });
     assert_eq!(merged, "Merged into main.");
+}
+
+#[test]
+fn with_no_action_left_its_coordinator_says_what_comes_next() {
+    use volee_proto::work::Step;
+    let words = "Last said: The two halves work together.";
+    let mut app = on_a_mission(3, true, ALONE);
+    let shown = screen(&mut app, ALONE);
+    assert!(!shown.contains(words), "an action comes next: {shown}");
+    let mut machine = team(3, true);
+    for action in &mut machine.missions[0].actions {
+        action.state = Step::Done;
+    }
+    let mut app = on("cart", machine, ALONE);
+    zoom(&mut app);
+    let shown = screen(&mut app, ALONE);
+    assert!(shown.contains(words), "{shown}");
 }

@@ -631,6 +631,7 @@ pub(crate) fn missions() -> Snapshot {
 /// The mission `cart` under a lead, with a coordinator and `workers` agents of
 /// every kind there is to read: with a branch of its own, right on the branch of
 /// the mission, waiting, silent, linked by hand since a daemon of before.
+#[allow(clippy::too_many_lines)] // One agent of each kind.
 pub(crate) fn team(workers: usize, actions: bool) -> Snapshot {
     use AgentState::{Idle, Working};
     use volee_proto::ui::{OnMission, Sent, WaitsForPerson};

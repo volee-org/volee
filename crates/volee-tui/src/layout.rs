@@ -484,7 +484,7 @@ const WHOLE: (i32, i32) = (72, 100);
 
 /// Under this many lines of view, counted without the panel, a lead with
 /// nothing running is one line.
-const SHORT: u16 = 21;
+pub(crate) const SHORT: u16 = 21;
 
 /// The lines a larger card has most often, its link included.
 const USUAL: usize = 9;

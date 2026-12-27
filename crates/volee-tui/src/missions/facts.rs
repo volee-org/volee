@@ -327,7 +327,7 @@ impl App {
                 said
             });
         }
-        let clean = |c: volee_proto::ui::Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
+        let clean = |c: Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
         match &agent.branch {
             Some(branch)
                 if on_its_own(agent) && agent.wrote && agent.changes.is_some_and(clean) =>
@@ -404,7 +404,7 @@ impl App {
         }
         // An agent cut in the middle of a turn did not finish, and may have left
         // work all the same.
-        let holds = |c: volee_proto::ui::Changes| c.dirty || c.ahead > 0 && !c.merged;
+        let holds = |c: Changes| c.dirty || c.ahead > 0 && !c.merged;
         team.iter().all(|agent| {
             !agent.alive
                 && self.own_status(agent) == Status::Gone

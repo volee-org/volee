@@ -5,7 +5,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr as _;
-use volee_proto::ui::{MissionCard, UiAgent};
+use volee_proto::ui::{MissionCard, Place, UiAgent};
 use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 
 use super::facts::{is_node, title_of};
@@ -680,6 +680,29 @@ impl App {
 
     // ---- the drawing -------------------------------------------------------
 
+    /// Who waits, and what the agents do when their cards do not all fit; on
+    /// few lines, the room is for the actions, which say who does them. With no
+    /// action left to start, whoever coordinates says what comes next.
+    fn where_it_is(&self, on: &UiAgent, card: &MissionCard, width: u16, above: usize) -> Vec<Row> {
+        let out = self.zoom.lines() >= crate::layout::SHORT
+            && crate::layout::overflows(self, on, i32::from(width) - 2, above);
+        let mut said = Vec::from_iter(sentences::crew(self, on, out));
+        let to_start = card.actions.iter().any(|action| action.state == Step::Next);
+        if !to_start && on.place == Place::Mission && !is_node(on) {
+            said.extend(sentences::last_said(on).or_else(|| sentences::next(self, on)));
+        }
+        let mut lines = Vec::new();
+        for sentence in said {
+            let room = usize::from(width.saturating_sub(4));
+            wrapped(&mut lines, &sentence, room, fg(theme::TEXT));
+        }
+        let row = |line| Row {
+            left: vec![line],
+            ..Row::default()
+        };
+        lines.into_iter().map(row).collect()
+    }
+
     /// Draws the actions of the mission zoomed on, and returns the room left
     /// under them for the cards of its agents.
     pub(crate) fn draw_sheet(&mut self, buffer: &mut Buffer, inside: Rect) -> Option<Rect> {
@@ -693,18 +716,10 @@ impl App {
         for action in listed(&card) {
             rows.extend(self.action_rows(&card, action, room));
         }
-        // Who waits, and what the agents do when their cards do not all fit.
-        let above = header.len() + rows.len();
-        let out = crate::layout::overflows(self, &on, i32::from(inside.width) - 2, above);
-        if let Some(crew) = sentences::crew(self, &on, out).filter(|_| !alone) {
-            let mut lines = Vec::new();
-            wrapped(&mut lines, &crew, room, fg(theme::TEXT));
+        if !alone {
+            let said = self.where_it_is(&on, &card, inside.width, header.len() + rows.len());
             let end = header.len() - 1;
-            let lines = lines.into_iter().map(|line| Row {
-                left: vec![line],
-                ..Row::default()
-            });
-            header.splice(end..end, lines);
+            header.splice(end..end, said);
         }
         let mut foot = self.version_rows(&card, room);
         if self.request().is_some() && self.sheet_row().is_some() {

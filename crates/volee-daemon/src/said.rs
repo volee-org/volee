@@ -144,11 +144,11 @@ fn unlinked(line: &str) -> String {
     let mut rest = line;
     while let Some(start) = rest.find('[') {
         let after = &rest[start + 1..];
-        let link = after.find("](").and_then(|end| {
+        let found = after.find("](").and_then(|end| {
             let close = after[end + 2..].find(')')?;
             (!after[..end].contains('[')).then_some((end, end + 2 + close + 1))
         });
-        let Some((end, close)) = link else {
+        let Some((end, close)) = found else {
             kept.push_str(&rest[..=start]);
             rest = after;
             continue;
@@ -176,7 +176,7 @@ fn without_marks(block: &str) -> String {
             .peekable();
         kept.push_str(&rest[..start]);
         if words.peek().is_none() || !words.all(is_a_mark) {
-            kept.push_str(&rest[start..start + 2 + end + 1]);
+            kept.push_str(&rest[start..=start + 2 + end]);
         }
         rest = &inside[end + 1..];
     }
@@ -246,9 +246,9 @@ fn clause(sentence: &str) -> String {
     });
     // Not so early that nothing is said.
     let end = ends
-        .filter(|(at, _)| *at > start.len() / 3)
+        .rev()
+        .find(|(at, _)| *at > start.len() / 3)
         .map(|(at, c)| if c == ')' { at + 1 } else { at })
-        .last()
         .or_else(|| start.rfind(' '))
         .unwrap_or(start.len());
     format!("{} …", start[..end].trim_end())
