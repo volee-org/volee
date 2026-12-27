@@ -264,7 +264,8 @@ def steps(j, mux):
 
     # ---- Enter: in volee ----------------------------------------------------------------
     j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
-    j.check("the view names the multiplexer", ui.sees("· " + mux.name))
+    j.check("the view names the multiplexer", ui.sees("·  in " + mux.name), ui.screen()[:400])
+    j.require("i writes to it", N.write(ui, agent.name))
     j.check("volee stays in front", mux.focused() == volee, mux.focused())
     text = "Reply OK only, no tools. Tag " + mux.name
     ui.type(text)
@@ -272,8 +273,7 @@ def steps(j, mux):
     j.check("what is typed reaches the agent", K.submitted(j, agent, text))
     j.require("the agent answers", K.rest(j, agent))
     j.say(ui.screen())
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", ui.lacks("keys go to " + agent.name))
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, agent.name))
     j.check("the agent is still there, in its pane",
             agent.listed() is not None and there in mux.panes())
 
@@ -295,8 +295,7 @@ def steps(j, mux):
     N.adopt_id(j, found)
     j.check("it opens at once inside volee", N.opened(ui, worker))
     j.check("no tab was opened", set(mux.panes()) == before, mux.panes())
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", N.closed(ui, worker))
+    j.check("ctrl+q gives the list back", N.leave(ui, worker))
     j.check("the worker lives", N.session_alive(j, worker))
 
     # ---- shift+enter, then p: one tab of the multiplexer --------------------------------

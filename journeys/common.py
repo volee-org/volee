@@ -256,7 +256,7 @@ def new_worker(j, ui, sandbox, name, task):
 
 def launch(j, ui, name, after=None):
     """The Enter that ends the dialog of `+`. In a multiplexer or not, the agent runs in Claude
-    Code's background and opens inside volee; ctrl+q gives the list back. `after` runs while it
+    Code's background and opens inside volee, in NORMAL; ctrl+q gives the list back. `after` runs while it
     is open. Returns the session, as Claude Code lists it."""
     if not os.path.exists(os.path.join(j.workdir, "bin", "claude-shim")):
         N.log_claude(j)
@@ -269,8 +269,7 @@ def launch(j, ui, name, after=None):
             N.opened(ui, name) and len(j.windows()) == tabs)
     if after:
         after()
-    ui.keys(N.BACK)
-    j.check(name + ": ctrl+q gives the list back", N.closed(ui, name))
+    j.check(name + ": ctrl+q gives the list back", N.leave(ui, name))
     return session
 
 

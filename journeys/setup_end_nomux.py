@@ -47,6 +47,7 @@ def run(j):
     j.require("Claude Code lists the setup session", session)
     N.adopt_id(j, session)
     agent = J.Agent(j, SETUP, session["sessionId"], None)
+    j.require("i answers it", N.write(ui, SETUP))
     proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
     told = []
 
@@ -83,8 +84,7 @@ def run(j):
     text = N.check_end(j, agent, "volee")
     ui.show("the end of the setup session, in volee")
     # ---- ctrl+q: the list waits, one Enter writes it ---------------------------------------
-    ui.keys(N.BACK)
-    j.check("ctrl+q gives volee's screen back", N.closed(ui, SETUP))
+    j.check("ctrl+q, twice, gives volee's screen back", N.leave(ui, SETUP))
     j.require("the list is on volee's screen", ui.sees("your projects", timeout=60))
     ui.show("the list")
     j.check("still nothing is written before the Enter", not os.path.exists(repos_file))

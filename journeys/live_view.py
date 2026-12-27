@@ -1,10 +1,11 @@
-"""Live view: Enter on an agent shows its screen in volee, and what you type goes to it.
+"""Live view: Enter on an agent shows its screen in volee; after `i`, what you type goes to it.
 
 A real haiku session runs in a tmux window (or, in `live-view-rex`, in a Rex session) and
 volee in another. Enter opens the agent's screen; text, Enter, Backspace, the arrows, Tab,
 Shift+Tab, Ctrl+C, Esc, a paste and Ctrl+Space are typed in volee and must reach the agent:
 proved by its transcript, by what the pane itself shows (read from the multiplexer, not from
-volee) and by the bytes an editor Claude Code started received. Ctrl+Q comes back. Then a
+volee) and by the bytes an editor Claude Code started received. Ctrl+Q goes back to NORMAL, and
+once more to volee. Then a
 pane bigger and smaller than the view, and an agent that leaves while it is viewed: GONE
 when its pane closes, LEFT when a shell stays, and no key reaches that shell.
 
@@ -17,6 +18,7 @@ import time
 
 import journey as J
 import livekit as K
+import nomux as N
 
 ESSAY = ("Use the Bash tool to run exactly this command, once: "
          "python3 -c 'import time; time.sleep(60)' . Then say done.")
@@ -39,7 +41,6 @@ def prompt_line(agent):
 
 def run(j, rex=False):
     os.makedirs(j.sandbox.trials, exist_ok=True)
-    where = "Rex" if rex else "tmux"
     j.require("the journey's daemon starts", j.start_daemon())
     editor, base = K.make_editor(j, "ed")
     agent = K.start_agent(j, "view", rex=rex, editor=editor, allow="Bash(python3:*)")
@@ -49,9 +50,13 @@ def run(j, rex=False):
 
     # ---- opening ----------------------------------------------------------------------
     j.require("Enter opens its live view", K.open_view(j, ui, agent))
-    j.check("the view says LIVE and where the agent runs",
-            ui.sees("LIVE") and ui.sees(where, "back to volee"))
+    j.check("in NORMAL, and it says how to write and how to go",
+            ui.sees("i writes to " + agent.name, "esc back to volee"))
+    # A Rex window is 80 columns wide here: the title has no room for it.
+    j.check("the title says where the agent runs", rex or ui.sees("·  in tmux"), ui.screen()[:400])
     j.check("it shows the agent's own screen", ui.sees("Claude Code", "❯"))
+    j.require("i goes to INSERT, and the keys go to the agent",
+              N.write(ui, agent.name) and ui.sees("keys go to " + agent.name, "ctrl+q back to NORMAL"))
 
     # ---- text, Enter -----------------------------------------------------------------
     first = "Reply OK only, no tools. Tag alpha"
@@ -174,11 +179,13 @@ def run(j, rex=False):
 
     # ---- the way back --------------------------------------------------------------------------
     ui.keys("ctrl+q")
-    j.check("Ctrl+Q comes back to volee",
-            ui.lacks("keys go to " + agent.name) and ui.sees("1 Tree", agent.name[:12]))
+    j.check("Ctrl+Q goes back to NORMAL", N.opened(ui, agent.name, 5))
+    ui.keys("ctrl+q")
+    j.check("once more, it comes back to volee",
+            N.closed(ui, agent.name) and ui.sees("1 Tree", agent.name[:12]))
     j.check("and the agent was not ended by it", agent.listed() is not None)
     ui.keys("Enter")
-    j.check("Enter opens the view again", ui.sees("keys go to " + agent.name))
+    j.check("Enter opens the view again, in NORMAL", N.opened(ui, agent.name))
     ui.keys("ctrl+q")
 
     # ---- a pane bigger and smaller than the view --------------------------------------------------
@@ -206,13 +213,14 @@ def sizes(j, rex, ui, agent):
         word = "size{}".format(cols)
         j.check("the view says the pane is {}x{}".format(cols, rows),
                 ui.sees("{}x{}".format(cols, rows), timeout=15))
+        j.require("i writes to it", N.write(ui, agent.name))
         text = "Reply OK only, no tools. Tag " + word
         ui.type(text)
         ui.keys("Enter")
         j.check("keys still reach an agent in a pane {}x{}".format(cols, rows),
                 K.submitted(j, agent, text))
         j.require("the agent answers", K.rest(j, agent))
-        ui.keys("ctrl+q")
+        N.leave(ui, agent.name)
     K.tmux_window_size(j, agent.pane, 200, 50)
 
 
@@ -224,7 +232,7 @@ def leaves(j, rex, ui, shell):
     j.require("the {} agent rests".format(label), K.rest(j, agent))
     K.clear_filter(ui)  # the filter an earlier view left
     j.require("volee lists it", ui.sees(agent.name, timeout=40))
-    j.require("its view opens ({})".format(label), K.open_view(j, ui, agent))
+    j.require("its view opens, to write ({})".format(label), K.talk_to(j, ui, agent))
     # The agent quits by itself, typed in its own pane, not through volee.
     agent.pane.type("/exit")
     agent.pane.keys("Enter")
