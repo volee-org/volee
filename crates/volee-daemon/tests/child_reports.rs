@@ -89,6 +89,8 @@ struct Running {
     socket: std::path::PathBuf,
     /// Where the stand-in for the system's notifications writes.
     notified: std::path::PathBuf,
+    /// Where volee keeps what is chosen.
+    files: std::path::PathBuf,
     /// Where the stand-in for `claude` writes the sessions it is asked to
     /// resume; it never manages to.
     resumed: std::path::PathBuf,
@@ -164,8 +166,11 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     evidence.settings.reports.wake = wake;
     let rung = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = Arc::clone(&rung);
+    let (config_file, home) = (paths.config_file(), root.clone());
+    let files = config_file.parent().unwrap().to_owned();
+    std::fs::create_dir_all(&files).unwrap();
     evidence.chime = Some(volee_daemon::Chime::new(
-        volee_sound::Settings::default,
+        move || volee_sound::Settings::load(&config_file, &home),
         move |_, _| {
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         },
@@ -233,6 +238,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         sockets,
         socket,
         notified,
+        files,
         resumed,
         rung,
         _dir: dir,
@@ -918,6 +924,70 @@ async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
     assert!(!said.contains("make seen"), "{said}");
     seen.abort();
     unseen.abort();
+}
+
+/// The interface closes: nothing but a hook or a file wakes the daemon then.
+async fn closes(running: &mut Running) {
+    running.client = Client::connect(&running.socket).await.unwrap();
+    running.updates.close();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+}
+
+/// The notifications shown, once `wanted` is among them.
+async fn told(running: &Running, wanted: &str) -> String {
+    for _ in 0..TRIES {
+        let said = std::fs::read_to_string(&running.notified).unwrap_or_default();
+        if said.contains(wanted) {
+            return said;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("{wanted} was never told");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn quiet_hours_taken_away_by_hand_end_at_once() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let mut running = start(AgentState::Working, true).await;
+    closes(&mut running).await;
+    let at = |hours: i64| {
+        let time = chrono::Local::now() + chrono::Duration::hours(hours);
+        time.format("%H:%M").to_string()
+    };
+    let sounds = running.files.join("sound.json");
+    let write = |hours: Option<String>| {
+        let said = json!({"quiet_hours": hours, "permission": {"enabled": true}});
+        std::fs::write(&sounds, said.to_string()).unwrap();
+    };
+    write(Some(format!("{}-{}", at(-2), at(2))));
+    let asked = asks_to_run(&running, "make later");
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(running.rung.load(SeqCst), 0, "it is quiet");
+    assert!(!running.notified.exists(), "it is quiet");
+    write(None);
+    told(&running, "make later").await;
+    assert_eq!(running.rung.load(SeqCst), 1);
+    asked.abort();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_came_while_the_notifications_were_off_is_not_told_later() {
+    let mut running = start(AgentState::Working, true).await;
+    closes(&mut running).await;
+    let write = |on: bool| {
+        let said = json!({"notifications": {"enabled": on}});
+        std::fs::write(running.files.join("settings.json"), said.to_string()).unwrap();
+    };
+    write(false);
+    let muted = asks_to_run(&running, "make muted");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!running.notified.exists(), "they are off");
+    write(true);
+    let heard = asks_to_run(&running, "make heard");
+    let said = told(&running, "make heard").await;
+    assert!(!said.contains("make muted"), "{said}");
+    muted.abort();
+    heard.abort();
 }
 
 /// The coordinator's session stopped, its worker ends its turn after it.

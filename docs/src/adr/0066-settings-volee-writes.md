@@ -35,7 +35,8 @@ shows the line and opens it.
 **The daemon changes them.** The interface and the commands ask it
 (`settings.list`, `settings.set`). It reads the files again when one of them
 changes, whoever changed it, so every value holds without a restart: reports,
-reviews, notifications, the right of the lead. The settings are part of the
+reviews, notifications, the quiet hours, the right of the lead. It looks at them
+every two seconds, since an edit by hand tells it nothing. The settings are part of the
 snapshot, so every open interface follows. The theme picker, the sound window and the
 window of the birds still write their own file: they try things out before they keep
 one, and write only what they changed.
@@ -77,8 +78,12 @@ holds after a restart, and the window says why.
 a kind whose own switch cannot be read is silent alone: someone who cut the sounds
 is not woken by a typing mistake. Any other key is at its default,
 `notify_unfocused` included, so the notification is never cut by one. The screen
-names the file, the key and what it cuts, until it is corrected. A key `config.lua`
-already sets cuts nothing.
+names the file, the key and what it cuts, until it is corrected, and so it does for
+the choice of the notification in `settings.json`. A key `config.lua` already sets
+cuts nothing.
+
+**What came while the notifications were off is not told later.** The daemon counts
+it as seen: switched on again, they tell what comes from then on.
 
 **The automatic review follows at once, both ways.** Switched off, no review starts
 any more, one that waits for its turn included; one that runs ends. Switched on, it

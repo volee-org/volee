@@ -51,7 +51,7 @@ written in `config.lua`, under the same names:
 **What `config.lua` says always wins**, then what you chose in volee, then the
 default. volee never writes `config.lua`: to change in volee a setting that is
 written there, remove its line. A change holds at once, in the daemon and in every
-open interface, wherever it was made.
+open interface; an edit by hand, within two seconds.
 
 What you choose goes to `settings.json`, `tui.json` or `sound.json`. A `notify_unfocused`
 written in `sound.json` for volee 0.26 counts until you choose one here. volee keeps what

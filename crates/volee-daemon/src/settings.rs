@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,7 +37,10 @@ pub(crate) const UNFOCUSED: &str = "sound.notify_unfocused";
 /// What the daemon keeps its memory as.
 const MEMORY: &str = "settings";
 
-type Stamp = Option<(SystemTime, u64, u64)>;
+/// How often the files are looked at: whoever edits one by hand tells nobody.
+const LOOK_EVERY: Duration = Duration::from_secs(2);
+
+pub(crate) type Stamp = Option<(SystemTime, u64, u64)>;
 
 /// When a file was written, how long it is, and which one it is.
 fn stamp(path: &Path) -> Stamp {
@@ -190,6 +193,12 @@ impl Live {
         }
     }
 
+    /// What cannot be read of the sounds and of the notification, and what that
+    /// cuts, on one line.
+    pub(crate) fn trouble(&self) -> Option<String> {
+        self.state().as_ref().and_then(|state| state.loud.trouble())
+    }
+
     /// Every setting, as the person sees them.
     pub(crate) fn rows(&self) -> Arc<Vec<Setting>> {
         self.state()
@@ -198,7 +207,18 @@ impl Live {
             .unwrap_or_default()
     }
 
-    fn stamps(&self) -> Vec<Stamp> {
+    /// Returns once a file is not what it was at `read`. An edit by hand wakes
+    /// nobody by itself, and it holds at once all the same.
+    pub(crate) async fn edited(&self, read: &[Stamp]) {
+        loop {
+            tokio::time::sleep(LOOK_EVERY).await;
+            if self.stamps() != read {
+                return;
+            }
+        }
+    }
+
+    pub(crate) fn stamps(&self) -> Vec<Stamp> {
         let files = Kept::ALL.map(|kept| kept.beside(&self.config_file));
         std::iter::once(&self.config_file)
             .chain(&files)
@@ -266,17 +286,20 @@ impl Live {
             })
             .collect();
         let sounds = volee_sound::available(&self.home);
-        let loud = volee_sound::Settings::load(&self.config_file, &self.home);
-        // The sounds read their file themselves: what they make of it is shown.
+        let mut loud = volee_sound::Settings::load(&self.config_file, &self.home);
+        if let Some(unfocused) = values.get(UNFOCUSED) {
+            notification(&mut loud.unreadable, unfocused, chosen.said(unfocused.spec));
+        }
+        // The sounds read their file themselves: what they make of it is shown, in
+        // their words.
         for (key, settled) in &mut values {
             let Some(real) = heard(key, &loud).filter(|real| *real != settled.value) else {
                 continue;
             };
             settled.value = real;
-            settled.problem.get_or_insert_with(|| {
-                "sound.json says something volee cannot read: this is what holds meanwhile"
-                    .to_owned()
-            });
+            if settled.problem.is_none() {
+                settled.problem = loud.trouble();
+            }
         }
         let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
         let mut rows: Vec<Setting> = ROWS
@@ -504,6 +527,25 @@ impl Live {
             format!("{key} is {now} (it was {})", shown(&before.value)),
         )
     }
+}
+
+/// Puts in `lines` what cannot be read of the choice of the notification: it is
+/// in `settings.json` now, and what `sound.json` says of it counts for nothing once
+/// something is chosen there.
+fn notification(lines: &mut Vec<String>, unfocused: &Settled, said: Said<'_>) {
+    let Said::This(value) = said else { return };
+    let old = format!("{}: \"notify_unfocused\"", Kept::Sound.file());
+    lines.retain(|line| !line.starts_with(&old));
+    if unfocused.source == rules::Source::ConfigLua || unfocused.spec.accepts(value) {
+        return;
+    }
+    let holds = if unfocused.source == rules::Source::Chosen {
+        "what you chose before holds"
+    } else {
+        "default used"
+    };
+    let (file, at) = (unfocused.spec.kept.file(), unfocused.spec.at);
+    lines.push(format!("{file}: \"{at}\" unreadable, {holds}"));
 }
 
 /// What the sounds go by for `key`; `None` for what is no switch nor number of
@@ -1054,7 +1096,48 @@ mod tests {
         let loud = volee_sound::Settings::load(&live.config_file, &live.home);
         assert_eq!(row(&live, "sound.volume").value, json!(loud.volume));
         assert_eq!(row(&live, "sound.enabled").value, json!(loud.enabled));
-        assert!(row(&live, "sound.volume").problem.is_some());
+        let volume = r#"sound.json: "volume" unreadable, default used"#;
+        assert_eq!(live.trouble().as_deref(), Some(volume));
+        // What cuts the sounds is said where they are switched on.
+        bench.write("sound.json", r#"{"quiet_hours": "night"}"#);
+        let hours = r#"sound.json: "quiet_hours" unreadable, no sound"#;
+        let sounds = row(&live, "sound.enabled");
+        assert_eq!(sounds.value, json!(false));
+        assert_eq!(sounds.problem.as_deref(), Some(hours));
+    }
+
+    #[test]
+    fn a_wrong_choice_of_the_notification_is_said_where_it_counts() {
+        let bench = Bench::new();
+        bench.write("sound.json", r#"{"notify_unfocused": "no"}"#);
+        let live = bench.live();
+        let old = r#"sound.json: "notify_unfocused" unreadable, default used"#;
+        assert_eq!(live.trouble().as_deref(), Some(old));
+        // Chosen since, what sound.json says cuts nothing.
+        bench.write(
+            "settings.json",
+            r#"{"notifications": {"unfocused": false}}"#,
+        );
+        assert_eq!(live.trouble(), None);
+        bench.write(
+            "settings.json",
+            r#"{"notifications": {"unfocused": "never"}}"#,
+        );
+        let kept =
+            r#"settings.json: "notifications.unfocused" unreadable, what you chose before holds"#;
+        assert_eq!(live.trouble().as_deref(), Some(kept));
+        assert!(!live.on(UNFOCUSED));
+        // Nothing chosen before.
+        let other = Bench::new();
+        other.write("settings.json", r#"{"notifications": {"unfocused": 3}}"#);
+        let said = other.live().trouble().unwrap();
+        assert!(said.ends_with("unreadable, default used"), "{said}");
+        // What config.lua says is not cut.
+        other.write(
+            "config.lua",
+            "return { sound = { notify_unfocused = false } }",
+        );
+        assert_eq!(other.live().trouble(), None);
     }
 
     #[test]

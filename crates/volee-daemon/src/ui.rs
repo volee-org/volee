@@ -416,6 +416,7 @@ async fn feed(
         {
             receiver.borrow_and_update();
         }
+        let settings_read = shared.live.stamps();
         let (view, whole) = current(&agents, &mut readings).await;
         let failed = view.agents.iter().filter(|card| card.git_error.is_some());
         let git = GitRead {
@@ -439,12 +440,11 @@ async fn feed(
         let watched = open.any();
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
-        let sound = chime.clone();
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
-            built.unreadable = sound.and_then(|sound| sound.trouble());
+            built.unreadable = settings.live.trouble();
             built
         })
         .await;
@@ -513,6 +513,7 @@ async fn feed(
             () = changed(&mut asked) => {}
             () = changed(&mut described) => {}
             () = until(rings_at) => {}
+            () = shared.live.edited(&settings_read) => {}
             () = opened.notified() => {}
             // Nothing tells that a program started or ended: while someone
             // looks, the process table is read again now and then.

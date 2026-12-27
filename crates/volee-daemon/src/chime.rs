@@ -59,11 +59,6 @@ impl Chime {
         }
     }
 
-    /// What of its settings cannot be read now, on one line.
-    pub(crate) fn trouble(&self) -> Option<String> {
-        (self.settings)().trouble()
-    }
-
     /// The system's: the player of the settings, else the first one found.
     /// `home` finds sounds named `~/...` and the person's own.
     pub fn system(
