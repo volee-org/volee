@@ -3,12 +3,29 @@
 use std::io;
 use std::path::Path;
 
+use serde_json::{Map, Value};
 use volee_config::Sound;
+use volee_config::chosen::{self, Kept};
+use volee_config::settings::{at, put};
 
 use crate::catalog::default_name;
 
 /// The name of the file inside volee's config directory.
-pub const FILE: &str = "sound.json";
+pub const FILE: &str = Kept::Sound.file();
+
+/// What volee reads in it. The other keys are a later volee's: they stay.
+const KEYS: [&str; 10] = [
+    "enabled",
+    "volume",
+    "name",
+    "player",
+    "question.enabled",
+    "question.name",
+    "permission.enabled",
+    "permission.name",
+    "finished.enabled",
+    "finished.name",
+];
 
 /// The volume when nothing says.
 pub const DEFAULT_VOLUME: u8 = 70;
@@ -149,27 +166,28 @@ impl Settings {
 
 /// What `sound.json` says; nothing when it is missing or cannot be read.
 pub fn load_chosen(path: &Path) -> Sound {
-    match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
-            tracing::warn!("{}: {error}", path.display());
-            Sound::default()
-        }),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Sound::default(),
-        Err(error) => {
-            tracing::warn!("{}: {error}", path.display());
-            Sound::default()
+    let read = chosen::read(path).and_then(|table| {
+        let (table, mut known) = (Value::Object(table), Map::new());
+        for key in KEYS {
+            put(&mut known, key, at(&table, key));
         }
-    }
+        serde_json::from_value(Value::Object(known)).map_err(io::Error::from)
+    });
+    read.unwrap_or_else(|error| {
+        tracing::warn!("{}: {error}", path.display());
+        Sound::default()
+    })
 }
 
-/// Writes what is chosen.
+/// Writes what is chosen, keeping the other keys of the file. One that cannot
+/// be read is left as it is.
 pub fn save_chosen(path: &Path, chosen: &Sound) -> io::Result<()> {
-    let mut text = serde_json::to_string_pretty(chosen)?;
-    text.push('\n');
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+    let mut table = chosen::read(path)?;
+    let said = serde_json::to_value(chosen)?;
+    for key in KEYS {
+        put(&mut table, key, at(&said, key));
     }
-    std::fs::write(path, text)
+    chosen::write(path, &table)
 }
 
 #[cfg(test)]
@@ -250,5 +268,48 @@ mod tests {
         assert_eq!(load_chosen(&path), chosen);
         std::fs::write(&path, "{ not json").expect("written");
         assert_eq!(load_chosen(&path), Sound::default());
+        save_chosen(&path, &chosen).expect_err("a broken file is left as it is");
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "{ not json");
+    }
+
+    #[test]
+    fn a_key_volee_does_not_know_stays_and_spoils_nothing() {
+        let dir = tempfile::tempdir().expect("a directory");
+        let path = dir.path().join(FILE);
+        let text = r#"{"volume": 30, "quiet": "22-8", "question": {"twice": 1}}"#;
+        std::fs::write(&path, text).expect("written");
+        let mut chosen = load_chosen(&path);
+        assert_eq!(chosen.volume, Some(30));
+        chosen.volume = None;
+        chosen.question.enabled = Some(false);
+        save_chosen(&path, &chosen).expect("saved");
+        let table = Value::Object(chosen::read(&path).expect("a table"));
+        assert_eq!(
+            table,
+            serde_json::json!({ "quiet": "22-8", "question": { "twice": 1, "enabled": false } })
+        );
+    }
+
+    #[test]
+    fn the_list_of_settings_has_the_same_defaults() {
+        let settings = Settings::default();
+        let mut listed = 0;
+        for spec in volee_config::settings::ALL {
+            let Some(key) = spec.key.strip_prefix("sound.") else {
+                continue;
+            };
+            listed += 1;
+            assert!(KEYS.contains(&key) && spec.at == key, "{key}");
+            let own = match key.split_once('.') {
+                Some((word, _)) => settings
+                    .kind(Kind::parse(word).expect("a kind"))
+                    .enabled
+                    .into(),
+                None if key == "volume" => settings.volume.into(),
+                None => Value::from(settings.enabled),
+            };
+            assert_eq!(spec.default.value(), own, "{key}");
+        }
+        assert_eq!(listed, 5);
     }
 }

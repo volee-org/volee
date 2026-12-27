@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
+pub mod chosen;
 pub mod hook_port;
 mod repos;
+pub mod settings;
 
 pub use repos::{
     Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
@@ -107,6 +109,10 @@ pub struct Config {
     /// home directory, to see one written since.
     #[serde(skip)]
     pub absent: Option<(PathBuf, PathBuf)>,
+    /// The settings of [`settings::ALL`] that the file says, as it says them:
+    /// what tells a value the person wrote from a default.
+    #[serde(skip)]
+    pub written: settings::Written,
     /// Accepted and ignored: a `config.lua` with a `messages` table loads.
     pub messages: Ignored,
     /// Accepted and ignored: a `config.lua` with a `git` table loads.
@@ -767,6 +773,13 @@ impl Config {
                 message: error.to_string(),
             })?;
         config.resolve(path, home)?;
+        // It just loaded: what it returned is a table, and stays one.
+        config.written = volee_rules::load_data(&source, volee_rules::Limits::default())
+            .map(|table: serde_json::Value| settings::Written::of(&table))
+            .map_err(|error| ConfigError::Parse {
+                path: path.to_owned(),
+                message: error.to_string(),
+            })?;
         Ok(config)
     }
 

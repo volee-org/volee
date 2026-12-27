@@ -1,0 +1,178 @@
+//! The files volee keeps beside `config.lua` for what is chosen in it
+//! (ADR 0066). `config.lua` is the person's and is never written.
+//!
+//! They are written whole or not at all, the keys volee does not know stay,
+//! and one that cannot be read is left as it is.
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+
+use crate::settings::{Said, Spec, at, put};
+
+/// A file of volee's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Kept {
+    /// `settings.json`: what has no other file. Only the daemon writes it,
+    /// since it checks who asks.
+    Settings,
+    /// `sound.json` (ADR 0032).
+    Sound,
+    /// `tui.json`: how the interface looks.
+    Interface,
+}
+
+impl Kept {
+    /// Every one of them.
+    pub const ALL: [Self; 3] = [Self::Settings, Self::Sound, Self::Interface];
+
+    /// Its name.
+    pub const fn file(self) -> &'static str {
+        match self {
+            Self::Settings => "settings.json",
+            Self::Sound => "sound.json",
+            Self::Interface => "tui.json",
+        }
+    }
+
+    /// Where it is, beside `config_file`.
+    pub fn beside(self, config_file: &Path) -> PathBuf {
+        config_file.with_file_name(self.file())
+    }
+}
+
+/// What a file of volee's holds; nothing when it is not there. An error when
+/// it cannot be read, or is no table.
+pub fn read(path: &Path) -> io::Result<Map<String, Value>> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(io::Error::from),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(error) => Err(error),
+    }
+}
+
+/// Writes a file of volee's, whole or not at all. One that is a link stays
+/// one: what it leads to is written.
+pub fn write(path: &Path, table: &Map<String, Value>) -> io::Result<()> {
+    let mut text = serde_json::to_string_pretty(table)?;
+    text.push('\n');
+    let path = match std::fs::canonicalize(path) {
+        Ok(real) => real,
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
+            path.to_owned()
+        }
+        Err(error) => return Err(error),
+    };
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Of this process: two that write at once do not share it.
+    let half = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let written = std::fs::write(&half, text).and_then(|()| std::fs::rename(&half, &path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&half);
+    }
+    written
+}
+
+/// Keeps `value` for `spec` in its file at `path`, or takes away what was
+/// chosen. A file that cannot be read is left as it is.
+pub fn choose(path: &Path, spec: &Spec, value: Option<&Value>) -> io::Result<()> {
+    let mut table = read(path)?;
+    let before = table.clone();
+    put(&mut table, spec.at, value);
+    if table == before {
+        return Ok(());
+    }
+    write(path, &table)
+}
+
+/// What volee's own files said when they were read.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Chosen(Vec<(Kept, Option<Value>)>);
+
+impl Chosen {
+    /// Reads those beside `config_file`.
+    pub fn read(config_file: &Path) -> Self {
+        Self(
+            Kept::ALL
+                .into_iter()
+                .map(|kept| {
+                    let table = read(&kept.beside(config_file));
+                    (kept, table.ok().map(Value::Object))
+                })
+                .collect(),
+        )
+    }
+
+    /// What its file says of `spec`.
+    pub fn said(&self, spec: &Spec) -> Said<'_> {
+        match self.0.iter().find(|(kept, _)| *kept == spec.kept) {
+            Some((_, None)) => Said::Unreadable,
+            Some((_, Some(table))) => at(table, spec.at).map_or(Said::Nothing, Said::This),
+            None => Said::Nothing,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::settings::find;
+
+    #[test]
+    fn a_choice_is_kept_beside_config_lua_with_the_keys_volee_does_not_know() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.lua");
+        let file = Kept::Settings.beside(&config);
+        let auto = find("review.auto").unwrap();
+        assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
+        std::fs::write(&file, r#"{"later": {"x": 1}, "review": {"new": 2}}"#).unwrap();
+        choose(&file, auto, Some(&json!(false))).unwrap();
+        assert_eq!(Chosen::read(&config).said(auto), Said::This(&json!(false)));
+        assert_eq!(
+            Value::Object(read(&file).unwrap()),
+            json!({ "later": { "x": 1 }, "review": { "new": 2, "auto": false } })
+        );
+        choose(&file, auto, None).unwrap();
+        assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
+        assert!(!config.exists(), "config.lua is never written");
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(left.len(), 1, "nothing is left behind: {left:?}");
+    }
+
+    #[test]
+    fn a_broken_file_is_left_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.lua");
+        let file = Kept::Settings.beside(&config);
+        let auto = find("review.auto").unwrap();
+        for broken in ["{ \"review\": ", "[]", ""] {
+            std::fs::write(&file, broken).unwrap();
+            assert_eq!(Chosen::read(&config).said(auto), Said::Unreadable);
+            choose(&file, auto, Some(&json!(true))).expect_err("not written over");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_is_a_link_stays_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("dotfiles.json");
+        std::fs::write(&real, "{}").unwrap();
+        let file = dir.path().join("settings.json");
+        std::os::unix::fs::symlink(&real, &file).unwrap();
+        let auto = find("review.auto").unwrap();
+        choose(&file, auto, Some(&json!(false))).unwrap();
+        assert!(file.is_symlink());
+        assert!(std::fs::read_to_string(&real).unwrap().contains("false"));
+        // One that leads nowhere is not replaced by a file.
+        std::fs::remove_file(&real).unwrap();
+        choose(&file, auto, Some(&json!(false))).expect_err("a link that leads nowhere");
+        assert!(file.is_symlink());
+    }
+}
