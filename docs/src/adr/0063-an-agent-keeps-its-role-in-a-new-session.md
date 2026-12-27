@@ -51,6 +51,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   When it does not, the link waits for the transcript.
 - What `/branch` does was not measured. It is taken for a copy, as below.
 
+- **The terminal an agent left** says the end of the old session when the person closes it:
+  a `SessionEnd` with the reason `other`, 18 seconds after the left arrow.
+
 ## Decision
 
 1. **One function makes the step**, `follow::go_on`, given the two session ids. It writes
@@ -91,6 +94,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
      believed five seconds after the first session is listed no more, when the others would be
      listed too, or at once when it began after that. The word of the person goes before all of
      it, when they said it since the agent went away: a second lead they named is another lead.
+     An end that the first session said once it was listed no more, or when a copy of it that
+     it was never listed beside had begun, is that of the terminal it left: it counts for
+     nothing, and proves as well as a program that runs. When it was cut within ten seconds of
+     the start of a copy and the listings do not tell, it is a doubt.
    - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
      back with it. The same when that one is opened elsewhere, once the last one is gone:
      it said so, or its process ended, and no copy that may be it is listed.

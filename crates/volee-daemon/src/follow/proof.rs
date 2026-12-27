@@ -22,6 +22,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -303,7 +304,7 @@ impl Copied<'_> {
 /// program still runs is asked for later, as of any copy.
 fn answered_then(
     store: &Store,
-    digests: &Digests,
+    heard: &dyn Fn(&str) -> Arc<Digest>,
     one: &Listed,
     is_listed: &dyn Fn(&str) -> bool,
     ways: &Ways,
@@ -315,7 +316,7 @@ fn answered_then(
         if is_listed(session) || ways.left(session) {
             return false;
         }
-        let digest = digests.of(store, session);
+        let digest = heard(session);
         may_be_copied(&digest, one, began)
             && ended_at(&digest)
                 .is_some_and(|at| at <= began && (at - answered).abs() <= ANSWERED_MS)
@@ -371,6 +372,17 @@ pub(crate) struct Listed {
     pub(crate) session: String,
     pub(crate) pid: u32,
     pub(crate) cwd: PathBuf,
+}
+
+/// What the end that a session said is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ending {
+    /// Its own, if it said one.
+    Said,
+    /// That of the terminal it had left before.
+    OfItsTerminal,
+    /// One or the other: a copy that may be it had just begun.
+    Unsure,
 }
 
 /// What is read outside of the store.
@@ -582,6 +594,49 @@ impl Memory {
             .is_some_and(|(from, to)| to - from >= LISTED_MS)
     }
 
+    /// What was heard of `session`, and what its end is. The end that a terminal says
+    /// once it is closed, after the agent left it, is not that of the agent: what is
+    /// heard is given without it.
+    fn heard(
+        &self,
+        store: &Store,
+        digests: &Digests,
+        made: &[Copied<'_>],
+        session: &str,
+    ) -> (Arc<Digest>, Ending) {
+        let digest = digests.of(store, session);
+        let Some(left) = &digest.left else {
+            return (digest, Ending::Said);
+        };
+        let reason = left.reason.as_deref();
+        // Those two are said when something else begins in its program.
+        if matches!(reason, Some("clear" | "resume")) {
+            return (digest, Ending::Said);
+        }
+        let (end, cut) = (left.at, !crate::again::on_purpose(reason));
+        let Some(seen) = self.seen.get(session) else {
+            return (digest, Ending::Said);
+        };
+        let mut open = (*digest).clone();
+        open.left = None;
+        let mut began = made
+            .iter()
+            .filter(|copy| copy.may_be(session, &open))
+            .filter_map(|copy| copy.start.as_ref().map(|(at, _)| *at))
+            .filter(|at| *at <= end);
+        // It was listed no more by then, or never beside a copy that had begun.
+        let ending = if self.gone.get(session).is_some_and(|gone| *gone < end)
+            || began.clone().any(|at| *seen < at)
+        {
+            Ending::OfItsTerminal
+        } else if cut && began.any(|at| end - at < LISTED_MS) {
+            Ending::Unsure
+        } else {
+            return (digest, Ending::Said);
+        };
+        (Arc::new(open), ending)
+    }
+
     /// Whether the person said, since `session` went away, that `one` is it. Said
     /// before, it is of a second one with that role.
     fn is_said(&self, known: Known<'_>, one: &str, session: &str, digest: &Digest) -> bool {
@@ -709,7 +764,7 @@ impl Memory {
                 continue;
             }
             let steps = self.steps(
-                store, digests, eyes, one, &is_listed, &ways, &mut held, known, now,
+                store, digests, eyes, one, &made, &is_listed, &ways, &mut held, known, now,
             );
             // What nothing is kept for goes nowhere.
             let kept = |step: &Step| {
@@ -725,7 +780,7 @@ impl Memory {
                 }
             };
             for step in &steps {
-                let digest = digests.of(store, &step.from);
+                let (digest, ending) = self.heard(store, digests, &made, &step.from);
                 // It said that it ended: the person made a copy of it.
                 let is_copy = step.fork && digest.left.is_some();
                 if step.fork && !is_copy {
@@ -735,7 +790,12 @@ impl Memory {
                     }
                 }
                 let proven = if step.fork {
-                    !is_copy && self.runs(eyes, &step.from, &digest) == Some(true)
+                    !is_copy
+                        && match ending {
+                            Ending::Said => self.runs(eyes, &step.from, &digest) == Some(true),
+                            Ending::OfItsTerminal => true,
+                            Ending::Unsure => false,
+                        }
                 } else {
                     // Else nobody heard of it, not even which program it ran in.
                     !step.unsure && (digest.events > 0 || !known.has(&step.from))
@@ -778,7 +838,7 @@ impl Memory {
             if end == one.session || is_listed(end) || held.contains_key(end) {
                 continue;
             }
-            let digest = digests.of(store, end);
+            let (digest, _) = self.heard(store, digests, &made, end);
             // A listing older than the step still shows the one before.
             let after = match &digest.left {
                 Some(left) => left.reason.as_deref() != Some("clear") && at >= left.at,
@@ -798,7 +858,7 @@ impl Memory {
             if is_listed(session) || ways.left(session) || held.contains_key(session) {
                 continue;
             }
-            let digest = digests.of(store, session);
+            let (digest, _) = self.heard(store, digests, &made, session);
             let cleared = digest.left.as_ref().map(|left| {
                 let cleared = left.reason.as_deref() == Some("clear");
                 cleared && now - left.at >= LISTED_MS
@@ -836,7 +896,7 @@ impl Memory {
                         !is_listed(other)
                             && !ways.left(other)
                             && known.same(&copy.one.session, other)
-                            && copy.may_be(other, &digests.of(store, other))
+                            && copy.may_be(other, &self.heard(store, digests, &made, other).0)
                             && !self.lived_beside(copy.one, other)
                     })
                 })
@@ -905,6 +965,7 @@ impl Memory {
         digests: &Digests,
         eyes: &dyn Eyes,
         one: &Listed,
+        made: &[Copied<'_>],
         is_listed: &dyn Fn(&str) -> bool,
         ways: &Ways,
         held: &mut HashMap<String, Doubt>,
@@ -928,7 +989,8 @@ impl Memory {
                 // Nothing was said in it yet: the program tells.
                 Origin::Unread if into == one.session => {
                     let copy = self.copy_in(eyes, one);
-                    let then = || answered_then(store, digests, one, is_listed, ways, known);
+                    let heard = |session: &str| self.heard(store, digests, made, session).0;
+                    let then = || answered_then(store, &heard, one, is_listed, ways, known);
                     match copy.or_else(then) {
                         Some(from) => (from, true),
                         None => break,

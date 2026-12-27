@@ -1581,3 +1581,59 @@ fn a_session_nobody_heard_of_does_not_hold_what_is_proven_without_it() {
     desk.looks(&mut Memory::default(), &both, &said, T + 40_000);
     assert_eq!(desk.boss(), "b");
 }
+
+/// Seen on 2.1.358: closed after the left arrow, the first terminal says the end of
+/// the session it left, which goes on elsewhere.
+#[test]
+fn the_end_said_by_the_terminal_an_agent_left_is_not_its_end() {
+    let eyes = || spare(Fake::default(), 50);
+    let ended = |reason: &str, closed: i64, first: Option<i64>| {
+        let desk = Desk::new();
+        desk.mission();
+        let mut memory = Memory::default();
+        desk.look(&mut memory, &[("a", 10)], &eyes(), T + 14_000);
+        desk.taken("b", 50, 15, T + 15_100);
+        if let Some(at) = first {
+            // Claude Code may list it for a while.
+            desk.look(&mut memory, &[("a", 10), ("b", 50)], &eyes(), T + at);
+            desk.look(&mut memory, &[("b", 50)], &eyes(), T + at + 1000);
+        }
+        desk.end("a", reason, T + closed);
+        desk.looks(&mut memory, &[("b", 50)], &eyes(), T + 30_000);
+        (desk.boss(), memory.doubt("a").is_some())
+    };
+    let moved = |closed: i64, first: Option<i64>| ended("other", closed, first);
+    // Before any listing, and once it was listed no more.
+    assert_eq!(moved(15_500, None), ("b".to_owned(), false));
+    assert_eq!(moved(18_000, Some(16_000)), ("b".to_owned(), false));
+    // It said it while it was still listed: the person may have closed the terminal of
+    // one of two, and only they know.
+    assert_eq!(moved(16_500, Some(16_000)), ("a".to_owned(), true));
+    let quit = ended("prompt_input_exit", 16_500, Some(16_000));
+    assert_eq!(quit, ("a".to_owned(), false), "the person quit it");
+    // The copy had been there for a while: it is another one.
+    assert_eq!(moved(28_000, Some(27_500)), ("a".to_owned(), false));
+
+    // Nothing proves where it went: the end takes no doubt away.
+    let desk = Desk::new();
+    desk.mission();
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("a", 10)], &eyes(), T + 11_000);
+    let prompt = json!({"prompt": "go on"});
+    desk.hook("a", "UserPromptSubmit", &prompt, T + 12_000);
+    desk.taken("b", 50, 15, T + 15_100);
+    desk.end("a", "other", T + 20_000);
+    desk.look(&mut memory, &[("b", 50)], &eyes(), T + 21_000);
+    let doubt = memory.doubt("a").unwrap();
+    assert_eq!(doubt.session.as_deref(), Some("b"));
+    assert_eq!(desk.boss(), "a");
+    // It went to another conversation in its program: that one is no copy.
+    let desk = Desk::new();
+    desk.mission();
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("a", 10)], &eyes(), T + 14_000);
+    desk.taken("b", 50, 15, T + 15_100);
+    desk.end("a", "resume", T + 15_500);
+    desk.looks(&mut memory, &[("b", 50)], &eyes(), T + 30_000);
+    assert_eq!(desk.boss(), "a");
+}
