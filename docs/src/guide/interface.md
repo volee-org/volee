@@ -264,7 +264,9 @@ rests after all its workers did, its lead gets one too
 The report goes with the parent's next tool call while it works. When the
 parent rests, volee wakes it on its own socket, or resumes its session if
 Claude Code stopped it (its documentation says that it can, after an hour or more of rest):
-at most once a minute per parent, with every report that waits. A permission is
+at most once a minute per parent, with every report that waits. One you ended in
+volee, or quit with `/exit` in its terminal, is left ended: its reports go to the
+lead above it, or wait until you open it again. A permission is
 told but never wakes anyone: it is yours. The parent's panel has a `report`
 line (*report waits*, *report delivered (socket)*, *report NOT delivered
 (why)*), its row shows `✉` while one waits (red when one could not be
