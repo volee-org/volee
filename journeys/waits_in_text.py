@@ -13,7 +13,7 @@ agent's terminal takes the answer, and the answer given there takes it away.
 What the agent writes is read in its transcript before anything is asked of volee: a model
 that writes something else fails there, by name, and proves nothing about volee. No sound
 comes out of the machine (a fake player, as in `sound.py`). The system notification is not
-tried here: it would show on the person's screen.
+tried here, but in `quiet_hours.py`.
 
     python3 journeys/waits_in_text.py
 """
