@@ -302,7 +302,8 @@ fn no_key_reaches_the_agent_while_the_window_is_open() {
                     let view = app.live.as_ref().expect("a conversation");
                     let opened = view.typing() && view.session != "lead-shop";
                     assert!(!opened || (code == KeyCode::Char('i') && held.is_empty()));
-                    let left = code == KeyCode::Char('q') && held == KeyModifiers::CONTROL;
+                    let left =
+                        matches!(code, KeyCode::Char('q' | 'Q')) && held == KeyModifiers::CONTROL;
                     let next = press(&mut app, KeyCode::Char('x'));
                     let wanted = (opened || left).then(|| typed('x'));
                     assert_eq!(next, wanted, "{before:?} {code:?} {held:?}");
