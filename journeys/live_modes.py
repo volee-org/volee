@@ -5,7 +5,8 @@ NORMAL: a text typed in one go, a paste, a ctrl+c and letters one by one reach n
 a burst with no pause: all of it is the agent's, once. The same when `i` opens the conversation
 from the list and the text does not wait for its screen. Then the history, up by keys and by the
 wheel, and `i` that goes back to the end; `f`, which volee remembers; the next agent with `]`;
-the whole screen by itself at 80x24; and the way back. What the agent received is read in its
+the whole screen by itself at 80x24; and the way back. In the second one the terminal volee holds
+is asked its size, while the person changes the size of theirs. What the agent received is read in its
 transcript, turn by turn, whole: a stray letter in its prompt would be in the next turn.
 
 In `live-modes` the agent is in a tmux pane; in `live-modes-nomux` it is a background session,
@@ -52,6 +53,48 @@ def rests(j, agent):
 def body(ui):
     """What is in sight of the agent: the screen without the title and the bottom line."""
     return "\n".join(ui.screen().splitlines()[3:-1])
+
+
+def inside(cols, rows):
+    """The room of the agent in its window: 95 % of the screen over the bottom line, without
+    the frame."""
+    return cols * 95 // 100 - 2, (rows - 1) * 95 // 100 - 2
+
+
+def follows(j, ui, agent):
+    """The terminal volee holds has the size of the window, then of the whole screen, while the
+    person changes the size of theirs: in both modes, and what is typed after is whole."""
+    session = {"sessionId": agent.session_id}
+
+    def has(what, wanted):
+        now = j.wait(lambda: N.attached_size(j, session) == wanted, 10)
+        j.check("the agent's own terminal is {}x{}, {}".format(wanted[0], wanted[1], what), now,
+                (N.attached_size(j, session), N.attach_report(j, session)))
+
+    has("the inside of its window at 150x44", inside(150, 44))
+    for cols, rows in ((190, 50), (100, 30)):
+        size = "{}x{}".format(cols, rows)
+        K.tmux_window_size(j, ui, cols, rows)
+        has("the inside of its window at " + size, inside(cols, rows))
+        ui.keys("f")
+        has("the whole screen after f at " + size, (cols, rows - 2))
+        ui.show("the whole screen, " + size)
+        ui.keys("f")
+        has("the window again after f at " + size, inside(cols, rows))
+        ui.show("the window, " + size)
+    j.require("i writes at 100x30", N.write(ui, agent.name))
+    text = "Reply OK only, no tools. Typed around a new size"
+    ui.type(text[:24])
+    K.tmux_window_size(j, ui, 150, 44)
+    has("the window at 150x44 again, while writing", inside(150, 44))
+    ui.type(text[24:])
+    ui.keys("Enter")
+    j.check("a text typed around the change reaches the agent whole", K.submitted(j, agent, text),
+            agent.prompts()[-2:])
+    j.require("the agent answers", rests(j, agent))
+    ui.keys("ctrl+q")
+    j.require("NORMAL after it", N.opened(ui, agent.name, 5))
+    return text
 
 
 def run(j, nomux=False):
@@ -190,17 +233,24 @@ def run(j, nomux=False):
         ui.keys("[")
         j.check("[ goes back to the first", N.opened(ui, name, 20), ui.screen()[:300])
 
+    # ---- other sizes: a terminal of volee's own follows, a tmux pane is never resized ------------
+    asked = [first, second, COUNT] + ([follows(j, ui, agent)] if nomux else [])
+
     # ---- a small screen -------------------------------------------------------------------------
     K.tmux_window_size(j, ui, 80, 24)
     j.check("at 80x24 it has the whole screen by itself",
             j.wait(lambda: "╔═" not in ui.screen() and N.mode(ui, name) == "NORMAL", 10), ui.screen())
     ui.show("80x24")
+    if nomux:
+        j.check("the agent's own terminal is 80x22 then", j.wait(
+            lambda: N.attached_size(j, {"sessionId": agent.session_id}) == (80, 22), 10),
+            N.attached_size(j, {"sessionId": agent.session_id}))
     j.require("i writes there too", N.write(ui, name))
     small = "Reply OK only, no tools. On a small screen"
     ui.type(small)
     ui.keys("Enter")
     j.check("and it reaches the agent: nothing else ever did", K.submitted(j, agent, small)
-            and agent.prompts()[before:] == [first, second, COUNT, small], agent.prompts()[before:])
+            and agent.prompts()[before:] == asked + [small], agent.prompts()[before:])
     j.require("the agent answers", rests(j, agent))
 
     # ---- the way back ------------------------------------------------------------------------------

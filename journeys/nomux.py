@@ -272,6 +272,28 @@ def held_by_volee(j, session):
                              for pid, _ in attach_processes(session))
 
 
+def attached_size(j, session):
+    """(columns, rows) of the terminal volee holds for `claude attach`, or None. Asked of that
+    terminal by its name, never read on volee's screen."""
+    table, top = process_table(), volee_pid(j)
+    for pid, _ in attach_processes(session):
+        if not top or top not in ancestors(table, pid):
+            continue
+        name = subprocess.run(["ps", "-o", "tty=", "-p", str(pid)], capture_output=True,
+                              text=True, check=False).stdout.strip()
+        try:
+            terminal = os.open("/dev/" + name, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            return tuple(os.get_terminal_size(terminal))
+        except OSError:
+            continue
+        finally:
+            os.close(terminal)
+    return None
+
+
 def attach_report(j, session):
     """For a failure message: the interface's pid, and every process that mentions `attach`
     with its parent."""
