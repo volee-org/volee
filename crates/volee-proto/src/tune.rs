@@ -119,9 +119,9 @@ pub struct Tuning {
     /// another model reads again without its cache.
     #[serde(default)]
     pub context_tokens: Option<u64>,
-    /// What runs with it and ends with it, one short line each.
+    /// What runs with it and ends with it.
     #[serde(default)]
-    pub ends_with_it: Vec<String>,
+    pub ends_with_it: Vec<Ends>,
     /// The newest change asked for it.
     #[serde(default)]
     pub change: Option<Change>,
@@ -133,6 +133,15 @@ impl Tuning {
     pub fn setting(&self, field: Field) -> Option<&Setting> {
         self.settings.iter().find(|setting| setting.field == field)
     }
+}
+
+/// Something that runs with an agent, and ends when it is stopped.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ends {
+    /// Its id, which the yes carries back ([`AskParams::seen`]).
+    pub id: String,
+    /// What it is, in one short line.
+    pub what: String,
 }
 
 /// Whether the lead answers for one agent.
@@ -229,6 +238,12 @@ pub enum Progress {
         /// What it waits for.
         why: String,
     },
+    /// Something runs now that was not there at the yes, or the agent is in
+    /// another session: nothing was touched, and it needs a new yes.
+    AskAgain {
+        /// What changed.
+        why: String,
+    },
     /// The agent is stopped for it, and comes back in a few seconds.
     Stopped,
     /// The agent runs again with it, in `session_id`: another one than before
@@ -236,6 +251,9 @@ pub enum Progress {
     Back {
         /// The session it goes on in.
         session_id: String,
+        /// Its model is another one, and no turn proved yet that it exists.
+        #[serde(default)]
+        model_to_confirm: bool,
     },
     /// It was not done; `restored` says whether the agent runs as before.
     Failed {
@@ -256,7 +274,16 @@ impl Progress {
     /// Whether something is still to come.
     #[must_use]
     pub fn open(&self) -> bool {
-        matches!(self, Self::Waiting { .. } | Self::Stopped)
+        matches!(
+            self,
+            Self::Waiting { .. } | Self::AskAgain { .. } | Self::Stopped
+        )
+    }
+
+    /// Whether the change can still be let go: nothing was touched.
+    #[must_use]
+    pub fn can_be_cancelled(&self) -> bool {
+        matches!(self, Self::Waiting { .. } | Self::AskAgain { .. })
     }
 }
 
@@ -304,6 +331,10 @@ pub struct AskParams {
     pub session_id: String,
     /// What to change.
     pub wanted: Wanted,
+    /// The ids of what was shown to end with it ([`Tuning::ends_with_it`]).
+    /// Anything else that runs at the stop asks again.
+    #[serde(default)]
+    pub seen: Vec<String>,
     /// The session of the agent that asks, as it says; empty for the person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
@@ -355,10 +386,15 @@ mod tests {
     fn progress_reads_as_one_word_on_the_wire() {
         let back = Progress::Back {
             session_id: "s2".to_owned(),
+            model_to_confirm: true,
         };
         let text = serde_json::to_string(&back).unwrap();
-        assert_eq!(text, r#"{"state":"back","session_id":"s2"}"#);
+        assert_eq!(
+            text,
+            r#"{"state":"back","session_id":"s2","model_to_confirm":true}"#
+        );
         assert!(!back.open());
         assert!(Progress::Stopped.open());
+        assert!(!Progress::Stopped.can_be_cancelled());
     }
 }
