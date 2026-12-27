@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use volee_config::chosen::{Chosen, Kept, choose};
 use volee_config::settings::{
-    self as rules, Config as Says, Kind, Memory, NONE, ROWS, Row, Said, Settled, Shape, Spec, WAIT,
-    WAKE, Written, shown,
+    self as rules, Config as Says, Memory, NONE, ROWS, Row, Said, Settled, Shape, Spec, Written,
+    shown,
 };
 use volee_proto::act::Acted;
 use volee_proto::settings::{Group, Line, SetParams, Setting, Source};
@@ -31,6 +31,8 @@ use crate::support::blocking;
 
 /// The right of the person's: whether a lead answers for them.
 pub(crate) const ANSWERS: &str = "lead.answers";
+/// Whether the person is notified while an interface is open without the focus.
+pub(crate) const UNFOCUSED: &str = "sound.notify_unfocused";
 
 /// What the daemon keeps its memory as.
 const MEMORY: &str = "settings";
@@ -141,6 +143,7 @@ fn given(config: &volee_config::Config) -> Written {
             "reports.enabled" => config.reports.enabled,
             "reports.wake" => config.reports.wake,
             "notifications.enabled" => config.notifications.enabled,
+            UNFOCUSED => config.sound.notify_unfocused.unwrap_or(true),
             _ => return None,
         };
         (spec.default.value() != on).then(|| Value::from(on))
@@ -525,20 +528,13 @@ fn setting(
             part.spec.key
         )
     });
-    let (mut choices, up_to) = match (row.shape, row.parts[0].kind) {
-        (Shape::Reports, _) => (vec![WAKE.into(), WAIT.into(), NONE.into()], None),
-        (Shape::Sound, _) => {
-            let heard = sounds.iter().map(|name| Value::from(name.as_str()));
-            (heard.chain([NONE.into()]).collect(), None)
-        }
-        (Shape::One, Kind::Switch) => (vec![true.into(), false.into()], None),
-        (Shape::One, Kind::UpTo(most)) => (Vec::new(), Some(most)),
-        (Shape::One, Kind::OneOf(these)) => (these.iter().map(|one| one.value()).collect(), None),
-        // Only the interface knows them.
-        (Shape::One, Kind::Theme | Kind::Sound) => (Vec::new(), None),
-    };
-    // A file of the person's own, or a sound this machine does not have.
+    let (mut choices, up_to) = row.offered();
     if row.shape == Shape::Sound {
+        choices.extend(sounds.iter().map(|name| Value::from(name.as_str())));
+        choices.push(NONE.into());
+    }
+    // One of the person's own, or a sound this machine does not have.
+    if row.takes_others() {
         for own in [&default, &value] {
             if !choices.contains(own) {
                 choices.insert(0, own.clone());
@@ -669,6 +665,7 @@ pub(crate) async fn set(
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use volee_config::settings::{CLOSED, UNSEEN, WAIT, WAKE};
 
     use super::*;
     use crate::delegation::Doubt;
@@ -890,7 +887,7 @@ mod tests {
         bench.write("settings.json", "{ \"lead\": ");
         assert!(!live.on(ANSWERS));
         assert!(!live.reports().wake, "what was chosen is remembered");
-        assert!(row(&live, "notifications.enabled").problem.is_some());
+        assert!(row(&live, "notifications").problem.is_some());
         let refused = live.set("review.auto", Some(&json!(false)), By::Interface);
         assert!(
             !refused.ok && refused.message.contains("repair or"),
@@ -971,6 +968,36 @@ mod tests {
     }
 
     #[test]
+    fn the_notification_is_one_choice_and_the_hours_are_the_persons_own() {
+        let bench = Bench::new();
+        let live = bench.live();
+        assert_eq!(row(&live, "notifications").value, json!(UNSEEN));
+        assert!(live.on(UNFOCUSED));
+        let choose = |key: &str, value: &Value| live.set(key, Some(value), By::Interface);
+        assert!(choose("notifications", &json!(CLOSED)).ok);
+        assert!(live.on("notifications.enabled") && !live.on(UNFOCUSED));
+        let kept: Value = serde_json::from_str(&bench.text("settings.json")).unwrap();
+        assert_eq!(
+            kept["notifications"],
+            json!({ "enabled": true, "unfocused": false })
+        );
+        // Off, then on again as it was.
+        assert!(choose("notifications", &json!(NONE)).ok);
+        assert!(!live.on("notifications.enabled") && !live.on(UNFOCUSED));
+        // Hours the arrows do not have are listed once they are chosen.
+        assert!(choose("sound.quiet_hours", &json!("21:30-07:45")).ok);
+        let hours = row(&live, "sound.quiet_hours");
+        assert_eq!(hours.value, json!("21:30-07:45"));
+        assert!(hours.choices.contains(&hours.value) && hours.choices.contains(&json!(NONE)));
+        assert!(!choose("sound.quiet_hours", &json!("night")).ok);
+        // `none` in the file does not spoil the rest of it.
+        assert!(choose("sound.volume", &json!(40)).ok);
+        assert!(choose("sound.quiet_hours", &json!(NONE)).ok);
+        let loud = volee_sound::Settings::load(&live.config_file, &live.home);
+        assert_eq!(loud.volume, 40);
+    }
+
+    #[test]
     fn a_caller_nobody_knows_changes_how_volee_looks_and_sounds_and_nothing_else() {
         let bench = Bench::new();
         let live = bench.live();
@@ -987,6 +1014,8 @@ mod tests {
                 "sound.question",
                 "sound.permission",
                 "sound.finished",
+                "sound.remind_after",
+                "sound.quiet_hours",
                 "theme",
                 "animations",
                 "birds_after",

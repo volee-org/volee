@@ -476,7 +476,7 @@ async fn feed(
                 );
                 rings_at = next;
                 if let Some(notifier) = &notifier {
-                    let anywhere = chime.as_ref().is_none_or(Chime::notifies_unfocused);
+                    let anywhere = shared.live.on(crate::settings::UNFOCUSED);
                     let watching = open.any() && (open.looked_at() || !anywhere);
                     let silent = watching || !shared.live.on("notifications.enabled");
                     told.tell(notifier, &calls, silent);

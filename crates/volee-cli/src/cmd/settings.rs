@@ -35,11 +35,15 @@ fn lines(settings: &[Setting]) -> Vec<String> {
             (Source::Chosen, _) => "chosen in volee".to_owned(),
             (Source::Default, _) => "default".to_owned(),
         };
+        let row = rules::row_of(&setting.key);
         let choices = match setting.up_to {
             Some(most) => format!("0 to {most}"),
             // A machine has many sounds, which `volee sound ls` lists.
-            None if setting.key.starts_with("sound.") && setting.choices.len() > 5 => {
+            None if row.is_some_and(|row| row.shape == rules::Shape::Sound) => {
                 "a sound (`volee sound ls`), a file or none".to_owned()
+            }
+            None if row.is_some_and(rules::Row::takes_others) => {
+                row.map_or_else(String::new, rules::Row::accepted)
             }
             None if setting.choices.is_empty() => "`volee theme ls` lists them".to_owned(),
             None => {

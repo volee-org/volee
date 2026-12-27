@@ -216,6 +216,26 @@ fn the_theme_and_the_sounds_are_heard_and_seen_from_here() {
 }
 
 #[test]
+fn a_reminder_is_said_in_words_and_its_hours_make_no_sound() {
+    let mut app = with(invented());
+    on(&mut app, "sound.remind_after");
+    assert!(screen(&mut app, 120, 40).contains("30 min"));
+    for (value, shown) in [(60, "1 h"), (0, "never"), (10, "10 min")] {
+        assert_eq!(asked(key(&mut app, KeyCode::Right)).1, Some(json!(value)));
+        said(&mut app, true, "");
+        let line = format!("✓ remind me after: {shown}");
+        assert!(screen(&mut app, 120, 40).contains(&line), "{line}");
+    }
+    assert!(key(&mut app, KeyCode::Char('p')).is_some());
+    key(&mut app, KeyCode::Down);
+    assert_eq!(key(&mut app, KeyCode::Char('p')), None);
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Right)),
+        ("sound.quiet_hours".to_owned(), Some(json!("22:00-07:00")))
+    );
+}
+
+#[test]
 fn a_setting_of_a_newer_daemon_is_listed_by_its_name() {
     let mut rows = rows();
     let mut later = rows[1].clone();

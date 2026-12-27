@@ -53,11 +53,6 @@ impl Chime {
         }
     }
 
-    /// Whether a notification shows while no open interface has the focus.
-    pub(crate) fn notifies_unfocused(&self) -> bool {
-        (self.settings)().notify_unfocused
-    }
-
     /// The system's: the player of the settings, else the first one found.
     /// `home` finds sounds named `~/...` and the person's own.
     pub fn system(

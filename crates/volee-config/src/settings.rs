@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::QuietHours;
 use crate::chosen::Kept;
 
 /// One value a setting takes.
@@ -44,6 +45,11 @@ pub enum Kind {
     UpTo(u16),
     /// One of these.
     OneOf(&'static [Literal]),
+    /// A number of minutes up to a day, 0 for never; the interface offers these.
+    Minutes(&'static [Literal]),
+    /// Hours of the day, such as `22:00-08:00`, or `none`; the interface offers
+    /// these.
+    Hours(&'static [Literal]),
     /// A theme: only the interface knows those of this machine, so any name
     /// is kept, and one that is not there is shown as such.
     Theme,
@@ -114,8 +120,9 @@ pub enum Group {
 pub enum Shape {
     /// It has one key.
     One,
-    /// `wake`, `wait` or `none`, over `reports.enabled` and `reports.wake`.
-    Reports,
+    /// Two switches: the first word when both are on, the second when only the
+    /// first is, `none` when the first is off.
+    Two(&'static str, &'static str),
     /// The name of a sound, or `none`, over `enabled` and `name`.
     Sound,
 }
@@ -154,6 +161,23 @@ const BIRDS_AFTER: &[Literal] = &[
     Literal::Word("never"),
 ];
 
+/// Minutes before what still waits is heard once more.
+const REMIND_AFTER: &[Literal] = &[
+    Literal::Number(10),
+    Literal::Number(30),
+    Literal::Number(60),
+    Literal::Number(0),
+];
+const DAY: u64 = 24 * 60;
+
+/// Hours without that reminder: any others are typed in a command.
+const QUIET_HOURS: &[Literal] = &[
+    Literal::Word(NONE),
+    Literal::Word("22:00-07:00"),
+    Literal::Word("23:00-07:00"),
+    Literal::Word("00:00-08:00"),
+];
+
 /// How the birds are drawn, as the interface names it.
 const FEATHERS: &[Literal] = &[
     Literal::Word("swallow"),
@@ -167,13 +191,17 @@ pub const NONE: &str = "none";
 pub const WAKE: &str = "wake";
 /// The report waits for the next turn of the agent above.
 pub const WAIT: &str = "wait";
+/// The person is notified when no volee is in front of them, open or not.
+pub const UNSEEN: &str = "unseen";
+/// The person is notified only while no volee is open.
+pub const CLOSED: &str = "closed";
 
 /// Every setting, in the order it is shown.
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     row(Group::Decides, &[Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) }]),
     row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, ON) }]),
-    Row { key: "reports", group: Group::Decides, shape: Shape::Reports, parts: &[
+    Row { key: "reports", group: Group::Decides, shape: Shape::Two(WAKE, WAIT), parts: &[
         spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
         spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
     ] },
@@ -191,7 +219,13 @@ pub const ROWS: &[Row] = &[
         harmless(spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF)),
         harmless(spec("sound.finished.name", Kept::Sound, "finished.name", Kind::Sound, Literal::Word(""))),
     ] },
-    row(Group::Tells, &[spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON)]),
+    // One choice, so one file: `config.lua` has the second key among the sounds.
+    Row { key: "notifications", group: Group::Tells, shape: Shape::Two(UNSEEN, CLOSED), parts: &[
+        spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON),
+        spec("sound.notify_unfocused", Kept::Settings, "notifications.unfocused", Kind::Switch, ON),
+    ] },
+    row(Group::Tells, &[harmless(spec("sound.remind_after", Kept::Sound, "remind_after", Kind::Minutes(REMIND_AFTER), Literal::Number(30)))]),
+    row(Group::Tells, &[harmless(spec("sound.quiet_hours", Kept::Sound, "quiet_hours", Kind::Hours(QUIET_HOURS), Literal::Word(NONE)))]),
     row(Group::Looks, &[harmless(spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")))]),
     row(Group::Looks, &[harmless(spec("animations", Kept::Settings, "animations", Kind::Switch, ON))]),
     row(Group::Looks, &[harmless(spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5)))]),
@@ -242,7 +276,7 @@ impl Row {
         match self.shape {
             Shape::One => parts.first().cloned().unwrap_or_default(),
             _ if !on(0) => Value::from(NONE),
-            Shape::Reports => Value::from(if on(1) { WAKE } else { WAIT }),
+            Shape::Two(both, first) => Value::from(if on(1) { both } else { first }),
             Shape::Sound => parts.get(1).cloned().unwrap_or_default(),
         }
     }
@@ -257,10 +291,14 @@ impl Row {
                 let value = parts[0].checked(value.clone())?;
                 Ok(vec![(&parts[0], Some(value))])
             }
-            (Shape::Reports, Some(WAKE)) => Ok(vec![(&parts[0], on.clone()), (&parts[1], on)]),
-            (Shape::Reports, Some(WAIT)) => Ok(vec![(&parts[0], on), (&parts[1], off)]),
+            (Shape::Two(both, _), Some(word)) if word == both => {
+                Ok(vec![(&parts[0], on.clone()), (&parts[1], on)])
+            }
+            (Shape::Two(_, first), Some(word)) if word == first => {
+                Ok(vec![(&parts[0], on), (&parts[1], off)])
+            }
             // The sound chosen before stays, for when it is on again.
-            (Shape::Reports | Shape::Sound, Some(NONE)) => {
+            (Shape::Two(..) | Shape::Sound, Some(NONE)) => {
                 Ok(vec![(&parts[0], off), (&parts[1], None)])
             }
             (Shape::Sound, Some(name)) if !name.trim().is_empty() => {
@@ -279,9 +317,28 @@ impl Row {
     pub fn accepted(&self) -> String {
         match self.shape {
             Shape::One => self.parts[0].accepted(),
-            Shape::Reports => format!("{WAKE}, {WAIT}, {NONE}"),
+            Shape::Two(both, first) => format!("{both}, {first}, {NONE}"),
             Shape::Sound => format!("the name of a sound, a file, or {NONE}"),
         }
+    }
+
+    /// What the arrows go through, and the most of one that is a number. The
+    /// sounds and the themes are those of the machine: they are not known here.
+    pub fn offered(&self) -> (Vec<Value>, Option<u16>) {
+        let these = |these: &[Literal]| these.iter().map(|one| one.value()).collect();
+        match (self.shape, self.parts[0].kind) {
+            (Shape::Two(both, first), _) => (vec![both.into(), first.into(), NONE.into()], None),
+            (Shape::Sound, _) | (_, Kind::Theme | Kind::Sound) => (Vec::new(), None),
+            (_, Kind::Switch) => (vec![true.into(), false.into()], None),
+            (_, Kind::UpTo(most)) => (Vec::new(), Some(most)),
+            (_, Kind::OneOf(all) | Kind::Minutes(all) | Kind::Hours(all)) => (these(all), None),
+        }
+    }
+
+    /// Whether it takes other values than those the arrows go through.
+    pub fn takes_others(&self) -> bool {
+        self.shape == Shape::Sound
+            || matches!(self.parts[0].kind, Kind::Minutes(_) | Kind::Hours(_))
     }
 
     /// The value a person types.
@@ -301,6 +358,10 @@ impl Spec {
             Kind::Switch => value.is_boolean(),
             Kind::UpTo(most) => value.as_u64().is_some_and(|n| n <= u64::from(most)),
             Kind::OneOf(these) => these.iter().any(|one| one.value() == *value),
+            Kind::Minutes(_) => value.as_u64().is_some_and(|n| n <= DAY),
+            Kind::Hours(_) => value
+                .as_str()
+                .is_some_and(|hours| hours == NONE || hours.parse::<QuietHours>().is_ok()),
             Kind::Theme => value.as_str().is_some_and(|name| !name.trim().is_empty()),
             Kind::Sound => value.is_string(),
         }
@@ -316,6 +377,8 @@ impl Spec {
                 .map(|one| shown(&one.value()))
                 .collect::<Vec<_>>()
                 .join(", "),
+            Kind::Minutes(_) => format!("minutes, up to {DAY}, or never"),
+            Kind::Hours(_) => format!("hours such as 22:00-08:00, or {NONE}"),
             Kind::Theme => "the name of a theme".to_owned(),
             Kind::Sound => "the name of a sound or a file".to_owned(),
         }
@@ -326,6 +389,12 @@ impl Spec {
         let value = match (self.kind, typed) {
             (Kind::Switch, "on" | "yes" | "true") => Value::from(true),
             (Kind::Switch, "off" | "no" | "false") => Value::from(false),
+            (Kind::Minutes(_), "never") => Value::from(0),
+            (Kind::Hours(_), typed) => Value::from(
+                typed
+                    .parse::<QuietHours>()
+                    .map_or_else(|_| typed.to_owned(), |hours| hours.to_string()),
+            ),
             (Kind::Theme | Kind::Sound, name) => Value::from(name),
             (_, typed) => typed
                 .parse::<u16>()
@@ -691,6 +760,12 @@ mod tests {
                 .unwrap_err()
                 .contains("wake, wait, none")
         );
+        let notices = row_of("notifications").unwrap();
+        for (value, open) in [(UNSEEN, true), (CLOSED, false)] {
+            let parts = notices.split(&json!(value)).unwrap();
+            let unfocused = (the("sound.notify_unfocused"), Some(json!(open)));
+            assert_eq!(parts[1], unfocused);
+        }
         let sound = row_of("sound.permission").unwrap();
         let parts = sound.split(&json!("Ping")).unwrap();
         assert_eq!(
@@ -735,7 +810,14 @@ mod tests {
         assert_eq!(the("birds_after").read("never"), Ok(json!("never")));
         assert_eq!(the("birds_after").read("10"), Ok(json!(10)));
         assert_eq!(the("theme").read("404"), Ok(json!("404")));
+        assert_eq!(the("sound.remind_after").read("never"), Ok(json!(0)));
+        assert_eq!(the("sound.remind_after").read("45"), Ok(json!(45)));
+        let hours = the("sound.quiet_hours");
+        assert_eq!(hours.read("21:30-7:45"), Ok(json!("21:30-07:45")));
+        assert_eq!(hours.read("none"), Ok(json!(NONE)));
         for (key, typed, said) in [
+            ("sound.remind_after", "1441", "up to 1440, or never"),
+            ("sound.quiet_hours", "22-8", "22:00-08:00, or none"),
             ("review.auto", "1", "on or off"),
             ("sound.volume", "101", "0 to 100"),
             ("sound.volume", "-1", "0 to 100"),

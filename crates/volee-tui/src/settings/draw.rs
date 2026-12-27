@@ -7,7 +7,7 @@ use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::settings::{Group, Setting, Source, find};
 
-use super::window::{Window, said, under_sounds, words};
+use super::window::{Window, beneath_sounds, is_heard, said, under_sounds, words};
 use crate::app::App;
 use crate::draw::windows::{keep_the_colors, keys, open_at, wrap};
 use crate::draw::{put, windows};
@@ -300,7 +300,7 @@ fn rule(buffer: &mut Buffer, x: u16, y: u16, width: u16) {
 fn one(buffer: &mut Buffer, at: Rect, setting: &Setting, here: bool, sounds: bool, beside: bool) {
     let name = words(&setting.key).map_or(setting.key.as_str(), |words| words.name);
     let under = under_sounds(&setting.key);
-    let name = if under {
+    let name = if beneath_sounds(&setting.key) {
         format!("  {name}")
     } else {
         name.to_owned()
@@ -445,7 +445,7 @@ fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting) {
     if setting.source == Source::Chosen {
         line.push("r default");
     }
-    if setting.key.starts_with("sound.") {
+    if is_heard(&setting.key) {
         line.push("p hear it");
     }
     line.push("esc close");

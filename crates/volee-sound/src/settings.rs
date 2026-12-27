@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 use volee_config::chosen::{self, Kept};
-use volee_config::settings::{at, put};
+use volee_config::settings::{NONE, at, put};
 use volee_config::{QuietHours, Sound};
 
 use crate::catalog::default_name;
@@ -14,7 +14,7 @@ use crate::catalog::default_name;
 pub const FILE: &str = Kept::Sound.file();
 
 /// What volee reads in it. The other keys are a later volee's: they stay.
-const KEYS: [&str; 13] = [
+const KEYS: [&str; 12] = [
     "enabled",
     "volume",
     "name",
@@ -26,9 +26,9 @@ const KEYS: [&str; 13] = [
     "finished.enabled",
     "finished.name",
     "remind_after",
-    "quiet_hours",
-    "notify_unfocused",
+    QUIET_HOURS,
 ];
+const QUIET_HOURS: &str = "quiet_hours";
 
 /// The volume when nothing says.
 pub const DEFAULT_VOLUME: u8 = 70;
@@ -95,9 +95,6 @@ pub struct Settings {
     pub remind_after: u32,
     /// The hours with no such reminder.
     pub quiet_hours: Option<QuietHours>,
-    /// Whether a system notification shows while an interface is open without
-    /// the focus.
-    pub notify_unfocused: bool,
     question: Resolved,
     permission: Resolved,
     finished: Resolved,
@@ -147,10 +144,6 @@ impl Settings {
                 .or(chosen.remind_after)
                 .unwrap_or(DEFAULT_REMIND_AFTER),
             quiet_hours: config.quiet_hours.or(chosen.quiet_hours),
-            notify_unfocused: config
-                .notify_unfocused
-                .or(chosen.notify_unfocused)
-                .unwrap_or(true),
             question: kind(Kind::Question, &config.question, &chosen.question),
             permission: kind(Kind::Permission, &config.permission, &chosen.permission),
             finished: kind(Kind::Finished, &config.finished, &chosen.finished),
@@ -192,7 +185,9 @@ pub fn load_chosen(path: &Path) -> Sound {
     let read = chosen::read(path).and_then(|table| {
         let (table, mut known) = (Value::Object(table), Map::new());
         for key in KEYS {
-            put(&mut known, key, at(&table, key));
+            // No quiet hours at all is a choice, and no hours.
+            let said = at(&table, key).filter(|said| key != QUIET_HOURS || *said != NONE);
+            put(&mut known, key, said);
         }
         serde_json::from_value(Value::Object(known)).map_err(io::Error::from)
     });
@@ -348,9 +343,10 @@ mod tests {
         let settings = Settings::default();
         let mut listed = 0;
         for spec in volee_config::settings::all() {
-            let Some(key) = spec.key.strip_prefix("sound.") else {
+            if spec.kept != Kept::Sound {
                 continue;
-            };
+            }
+            let key = spec.key.strip_prefix("sound.").expect("a sound");
             listed += 1;
             assert!(KEYS.contains(&key) && spec.at == key, "{key}");
             if spec.kind == volee_config::settings::Kind::Sound {
@@ -362,10 +358,14 @@ mod tests {
                     .enabled
                     .into(),
                 None if key == "volume" => settings.volume.into(),
+                None if key == "remind_after" => settings.remind_after.into(),
+                None if key == QUIET_HOURS => settings
+                    .quiet_hours
+                    .map_or_else(|| Value::from(NONE), |hours| Value::from(hours.to_string())),
                 None => Value::from(settings.enabled),
             };
             assert_eq!(spec.default.value(), own, "{key}");
         }
-        assert_eq!(listed, 9);
+        assert_eq!(listed, 11);
     }
 }

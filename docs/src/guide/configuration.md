@@ -40,7 +40,9 @@ written in `config.lua`, under the same names:
 | `sound.enabled` | sounds | on |
 | `sound.volume` | volume | 70 |
 | `sound.question`, `sound.permission`, `sound.finished` | a question, a permission, finished work: a sound or `none` | a sound, `none`, `none` |
-| `notifications.enabled` | system notification | on |
+| `sound.remind_after` | remind me after: minutes, `0` for never | 30 minutes |
+| `sound.quiet_hours` | quiet hours, such as `22:00-08:00`. For none, leave it out of `config.lua` | none |
+| `notifications.enabled`, `sound.notify_unfocused` | system notification: `unseen` (no volee in front of you, open or not), `closed` (only while none is open) or `none` | `unseen` |
 | `theme` | theme | `auto` |
 | `animations` | animations | on |
 | `birds_after` | birds at rest | 5 minutes |

@@ -55,7 +55,9 @@ pub(super) fn words(key: &str) -> Option<Words> {
         "sound.question" => ("a question", "The sound of a question that waits for you."),
         "sound.permission" => ("a permission", "The sound of a tool that waits for your yes."),
         "sound.finished" => ("finished work", "The sound of work to read."),
-        "notifications.enabled" => ("system notification", "A notification of your system for what waits for you while no volee is open."),
+        "sound.remind_after" => ("remind me after", "What still waits for you is heard once more after this time, and only once. Other times: volee config set sound.remind_after 45"),
+        "sound.quiet_hours" => ("quiet hours", "No reminder in these hours: it comes at their end. The first sound still plays. Other hours: volee config set sound.quiet_hours 21:30-07:45"),
+        "notifications" => ("system notification", "A notification of your system for what waits for you. \"unseen\": when no volee is in front of you, open or not. \"closed\": only while none is open."),
         "theme" => ("theme", "It changes as you move, in every volee that is open."),
         "animations" => ("animations", "What moves in the Tree and around the birds."),
         "birds_after" => ("birds at rest", "The tree and its birds come by themselves once you no longer touch volee."),
@@ -70,6 +72,11 @@ pub(super) fn said(key: &str, value: &Value) -> String {
     match (key, value) {
         ("sound.volume", Value::Number(volume)) => format!("{volume}%"),
         ("birds_after", Value::Number(minutes)) => format!("after {minutes} min"),
+        ("sound.remind_after", Value::Number(minutes)) => match minutes.as_u64() {
+            Some(0) => "never".to_owned(),
+            Some(60) => "1 h".to_owned(),
+            _ => format!("{minutes} min"),
+        },
         _ => shown(value),
     }
 }
@@ -77,6 +84,16 @@ pub(super) fn said(key: &str, value: &Value) -> String {
 /// Whether `key` is one of those that `sounds` switches off together.
 pub(super) fn under_sounds(key: &str) -> bool {
     key.starts_with("sound.") && key != "sound.enabled"
+}
+
+/// Whether `key` is listed under `sounds`: the reminder comes further down.
+pub(super) fn beneath_sounds(key: &str) -> bool {
+    under_sounds(key) && !matches!(key, "sound.remind_after" | "sound.quiet_hours")
+}
+
+/// Whether `p` plays the sound of `key`.
+pub(super) fn is_heard(key: &str) -> bool {
+    key.starts_with("sound.") && key != "sound.quiet_hours"
 }
 
 impl App {
@@ -133,7 +150,7 @@ impl App {
             KeyCode::Char('r') if setting.source == Source::Chosen => {
                 return self.set(window, &setting, None);
             }
-            KeyCode::Char('p') if setting.key.starts_with("sound.") => {
+            KeyCode::Char('p') if is_heard(&setting.key) => {
                 self.overlay = Some(Overlay::Settings(window));
                 return Some(self.hear_setting(&setting.key));
             }

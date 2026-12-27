@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
-use volee_config::settings::{self as rules, Kind, NONE, ROWS, Row, Shape, WAIT, WAKE};
+use volee_config::settings::{self as rules, NONE, ROWS, Row, Shape};
 use volee_proto::act::Acted;
 use volee_proto::blocking;
 use volee_proto::settings::{Group, SetParams, Setting, SettingsSet, Source, find};
@@ -145,17 +145,10 @@ fn invent(row: &Row) -> Setting {
     if row.shape == Shape::Sound && value == "" {
         value = SOUND.into();
     }
-    let (choices, up_to) = match (row.shape, row.parts[0].kind) {
-        (Shape::Reports, _) => (vec![WAKE.into(), WAIT.into(), NONE.into()], None),
-        (Shape::Sound, _) => {
-            let names = [SOUND, "Hero", "Ping", NONE];
-            (names.map(Value::from).to_vec(), None)
-        }
-        (Shape::One, Kind::Switch) => (vec![true.into(), false.into()], None),
-        (Shape::One, Kind::UpTo(most)) => (Vec::new(), Some(most)),
-        (Shape::One, Kind::OneOf(these)) => (these.iter().map(|one| one.value()).collect(), None),
-        (Shape::One, Kind::Theme | Kind::Sound) => (Vec::new(), None),
-    };
+    let (mut choices, up_to) = row.offered();
+    if row.shape == Shape::Sound {
+        choices.extend([SOUND, "Hero", "Ping", NONE].map(Value::from));
+    }
     Setting {
         key: row.key.to_owned(),
         group: match row.group {
