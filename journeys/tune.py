@@ -29,6 +29,7 @@ agent says of itself.
     python3 journeys/tune.py --volee <binary>
     CASES=lead,killed REPEAT=1 python3 journeys/tune.py --volee <binary>
 """
+import glob
 import json
 import os
 import signal
@@ -74,9 +75,10 @@ class Tuned:
         found = j.wait(lambda: listed(j).get(name), 120, 1)
         j.require("volee lists " + name, found, sorted(map(str, listed(j))))
         self.first = found["session_id"]
-        self.cwd = found["cwd"]
         self.now()
         self.rests()
+        # Listed first where it was launched, before it enters its worktree.
+        self.cwd = self.row().get("cwd") or found["cwd"]
 
     def row(self):
         return listed(self.j).get(self.name) or {}
@@ -203,6 +205,15 @@ def both_changes(agent, what, copy):
     j.check(what + ": its mission, role, parent and branch are the same", not moved, moved)
 
 
+def origin(j, session):
+    """The sessions the transcript of `session` says it comes from, the oldest first."""
+    found = glob.glob(os.path.join(j.claude_config, "projects", "*", session + ".jsonl"))
+    for line in open(found[0]) if found else []:
+        if '"derived-from"' in line and json.loads(line).get("sessionId") == session:
+            return json.loads(line)["sessions"]
+    return None
+
+
 def proof(j, repo, n):
     """A measure. Only what the copy is known by is printed, never its environment."""
     label = "{}-proof{}".format(j.prefix, n)
@@ -231,14 +242,23 @@ def proof(j, repo, n):
         copy, pid = new[0]["sessionId"], str(new[0]["pid"])
         j.ids.append(copy)
         j._write_allowed()
+        # Before its first turn: that is when a daemon killed in between looks for it.
+        born = time.time()
+        parents = j.wait(lambda: origin(j, copy), 30, 0.5)
+        j.say("MEASURE proof {} {}: before any turn, after {:.1f} s, its transcript says it comes "
+              "from {}; the one copied is the last: {}".format(
+                  n, how, time.time() - born, [(p["id"][:8], p["via"]) for p in parents or []],
+                  bool(parents) and parents[-1]["id"] == source))
         words = j.run(["ps", "-ww", "-o", "command=", "-p", pid]).stdout.split()
+        j.say("MEASURE proof {} {}: its process is {}".format(
+            n, how, [w for w in words[:1] + words if w.startswith("-") or w in words[:3]]))
         # `eww` shows the environment too: only whether one variable is there is kept.
         carried = "VOLEE_LAUNCH=" + launched in j.run(
             ["ps", "eww", "-o", "command=", "-p", pid]).stdout.split()
         j.say("MEASURE proof {} {}: --resume <old id> {}, --settings of its launch {}, "
-              "VOLEE_LAUNCH {}, folder {}".format(n, how, source in words,
+              "VOLEE_LAUNCH {}, it works in {}, the agent in {}".format(n, how, source in words,
                                  any(w.endswith("-{}.json".format(launched)) for w in words), carried,
-                                 new[0].get("cwd") == agent.cwd))
+                                 new[0].get("cwd"), agent.cwd))
         one = J.Agent(j, label, copy, None)
         # On its own session: volee may still show the old one under this name.
         j.volee("tell", copy, "Reply with only the word go.", "--wait", "60")
@@ -250,6 +270,19 @@ def proof(j, repo, n):
                                  if e.get("permissionMode")]))
         source = copy
     j.run([j.claude_program, "stop", source[:8]])
+    # Started by hand, by nobody of volee: what does it carry of the launch?
+    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
+    j.run([j.claude_program, "--bg", "--name", label + "-mine", "--model", "haiku", READY], cwd=repo)
+    new = j.wait(lambda: [s for s in j.claude_sessions(unfiltered=True)
+                          if s.get("sessionId") not in before and s.get("pid")], 30, 1)
+    if new:
+        j.ids.append(new[0]["sessionId"])
+        j._write_allowed()
+        shown = j.run(["ps", "eww", "-o", "command=", "-p", str(new[0]["pid"])]).stdout.split()
+        launches = [r[0] for r in rows(j, "SELECT id FROM launch_records")]
+        j.say("MEASURE proof {}: a session of the person carries the launch of a worker: {}".format(
+            n, any("VOLEE_LAUNCH=" + one in shown for one in launches)))
+        j.run([j.claude_program, "stop", new[0]["sessionId"][:8]])
 
 
 def lead(j, repo, n):
