@@ -214,6 +214,28 @@ fn on_a_narrow_screen_the_badge_stays_and_the_words_go() {
 }
 
 #[test]
+fn who_just_asked_is_said_before_the_way_back_where_both_do_not_hold() {
+    let mut app = viewing(Vec::new());
+    for agent in &mut app.snapshot.agents {
+        if agent.session_id == "web-checkout" {
+            agent.name = Some("vj-b5b876-asker".to_owned());
+        }
+    }
+    hold(&mut app, vec![question("q1", "web-checkout")]);
+    let line = bottom(&mut app, 80);
+    for said in [
+        "INSERT",
+        "● 1 FOR YOU  ctrl+q n opens",
+        "vj-b5b876-asker: question",
+    ] {
+        assert!(line.contains(said), "{said}: {line}");
+    }
+    app.now += NEWS_MS;
+    let line = bottom(&mut app, 80);
+    assert!(line.contains("ctrl+q back to NORMAL"), "{line}");
+}
+
+#[test]
 fn the_window_at_three_sizes() {
     for (width, height) in SIZES {
         let mut app = viewing(vec![

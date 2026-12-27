@@ -539,15 +539,18 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     } else {
         format!("{back} back")
     };
-    // What is given up, in order, until the line holds: the end of who just
-    // asked, where the keys go, the words of the way back, who just asked.
+    // What is given up, in order, until the line holds: where the keys go, the
+    // words of the way back, the end of who just asked, the way back, who just
+    // asked. That is said for a few seconds, and then the way back is there again.
     let cut: String = news.chars().take(26).collect();
-    let tries: [(&str, &str, &str); 7] = [
+    let tries: [(&str, &str, &str); 9] = [
         (&selects, &news, &keys),
         (&says, &news, &keys),
         ("", &news, &keys),
         ("", &news, &short),
         ("", &cut, &short),
+        ("", &news, ""),
+        ("", &cut, ""),
         ("", "", &short),
         ("", "", ""),
     ];
