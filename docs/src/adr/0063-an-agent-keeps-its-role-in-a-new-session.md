@@ -112,6 +112,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 
 - A report on its way when the person clears is said by the old session or by the new one,
   never by both. One the old conversation had read is not said again.
+- A turn that ended right before the person went on is reported all the same, once: only the
+  session before knows of it. Once the new one works, its own turns are the ones to tell.
 - What the old conversation had been told and not written down is lost, as `/clear` means.
 - After the left arrow, and until something is said there, the link rests on the command
   line of a process. If Claude Code changes it, the reports wait until the first message.

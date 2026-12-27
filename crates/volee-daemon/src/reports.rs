@@ -42,6 +42,7 @@ use volee_proto::ui::{
 };
 use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Origin, Step as ActionStep};
+use volee_store::WentOn;
 
 use crate::delegation;
 use crate::digest::{Digest, Wrote};
@@ -356,6 +357,9 @@ pub(crate) struct StopFacts {
     /// It has the work of a session before it (ADR 0063). Only what looks at the
     /// actions of a mission says it.
     pub(crate) took_over: bool,
+    /// When the person cleared its conversation, which did nothing since. Only
+    /// the reports say it.
+    pub(crate) cleared: Option<i64>,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -506,7 +510,9 @@ pub(crate) fn settled(agent: &UiAgent, facts: Option<&StopFacts>, now: i64) -> b
     }
     let ended = facts.and_then(|stop| stop.at).or(agent.since);
     let over = facts.map_or(agent.stopped_last, |stop| {
-        stop.open.is_none() && (stop.turn.is_some() || agent.stopped_last)
+        // A minute at its prompt looks like an end, and is none of a cleared one.
+        let looks = agent.stopped_last && stop.cleared.is_none();
+        stop.open.is_none() && (stop.turn.is_some() || looks)
     });
     let tasks = facts.map_or(0, |stop| stop.background_tasks);
     at_rest(agent.state.as_ref())
@@ -1865,6 +1871,34 @@ pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
     }
 }
 
+/// What the hooks say of the last turn of the agent of `session`. It may have ended
+/// in the one before, a moment before the person went on in this one (ADR 0063):
+/// nobody else says it. `read` gives those of one session.
+fn last_turn(session: &str, went_on: &[WentOn], read: impl Fn(&str) -> StopFacts) -> StopFacts {
+    let own = read(session);
+    let before = went_on.iter().filter(|row| row.into == session);
+    let before = before.map(|row| {
+        let mut facts = read(&row.session_id);
+        // What was open there is over; the left arrow takes it along.
+        if facts.moved || matches!(row.via.as_str(), "clear" | "resume") {
+            facts.open = None;
+        }
+        (row, facts)
+    });
+    let Some((row, before)) = before.max_by_key(|(_, facts)| facts.sign()) else {
+        return own;
+    };
+    if own.sign().is_some() && own.sign() >= before.sign() {
+        return own;
+    }
+    StopFacts {
+        quit: own.quit,
+        moved: own.moved,
+        cleared: (row.via == "clear").then_some(row.at),
+        ..before
+    }
+}
+
 /// The workers volee launched straight under a lead whose session Claude Code
 /// no longer lists: nothing else shows them, and their lead must still hear
 /// how they ended.
@@ -2169,6 +2203,7 @@ fn round(
             .iter()
             .filter_map(|body| serde_json::from_str(body).ok())
             .collect();
+        let went_on = store.went_on().unwrap_or_default();
         let last = |session: &str| {
             let last = agents.digests().of(&store, session).last.clone()?;
             Some((last.event, last.at))
@@ -2183,10 +2218,8 @@ fn round(
             // Everyone who has a place: one with nobody above it is a parent too.
             .filter(|a| a.parent.is_some() || a.place != Place::Own)
             .map(|a| {
-                (
-                    a.session_id.clone(),
-                    stop_facts(&agents.digests().of(&store, &a.session_id)),
-                )
+                let read = |session: &str| stop_facts(&agents.digests().of(&store, session));
+                (a.session_id.clone(), last_turn(&a.session_id, &went_on, read))
             })
             .collect();
         let with_workers: HashSet<String> = launches
