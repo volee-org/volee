@@ -1695,7 +1695,14 @@ impl App {
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
                         self.close();
-                        session.and_then(|session| self.view_agent(session))
+                        session.and_then(|session| self.view_agent(session, crate::live::ViewMode::Normal))
+                    }
+                    KeyCode::Char('i') => {
+                        let session = self.request().map(|c| c.session_id.clone());
+                        if self.on_its_own() {
+                            self.close();
+                        }
+                        session.and_then(|session| self.write_to(session))
                     }
                     KeyCode::Char('p') => {
                         // The card stays open when there is only a reason to say.
@@ -1729,7 +1736,8 @@ impl App {
                     }
                     return Some(None);
                 }
-                KeyCode::Enter => return Some(self.view_agent(session)),
+                KeyCode::Enter => return Some(self.view_agent(session, crate::live::ViewMode::Normal)),
+                KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
                     if matches!(c, 'y' | 'a' | 'n' | 't') {
                         self.say("Nothing is decided here: esc goes back.".to_owned());

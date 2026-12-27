@@ -171,7 +171,14 @@ impl App {
             KeyCode::Enter => match self.can_press(crate::can::Do::View) {
                 Ok(()) => {
                     let id = self.selected_agent()?.session_id.clone();
-                    return self.view_agent(id);
+                    return self.view_agent(id, crate::live::ViewMode::Normal);
+                }
+                Err(why) => self.say(why),
+            },
+            KeyCode::Char('i') => match self.can_press(crate::can::Do::View) {
+                Ok(()) => {
+                    let id = self.selected_agent()?.session_id.clone();
+                    return self.write_to(id);
                 }
                 Err(why) => self.say(why),
             },

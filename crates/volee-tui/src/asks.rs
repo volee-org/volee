@@ -17,7 +17,7 @@ use volee_proto::ui::DecisionKind;
 use crate::act::{Act, GUARD_MS, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
 use crate::draw::{age, put, windows};
-use crate::live::is;
+use crate::live::{ViewMode, is};
 use crate::theme::{self, bold, fg};
 
 /// How long the name of who just asked stays beside the badge.
@@ -383,7 +383,7 @@ impl App {
                 } else {
                     let session = ask.session.clone();
                     self.close_asks();
-                    return self.view_agent(session);
+                    return self.view_agent(session, ViewMode::Normal);
                 }
             }
             _ => {}

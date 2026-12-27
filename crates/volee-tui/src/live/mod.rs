@@ -14,9 +14,10 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::Position;
 use volee_core::chord::{Chord, ChordKey};
-use volee_live::{Code, Frame, Input, Key, Update};
+use volee_live::{Code, Frame, History, Input, Key, Update};
 
-use crate::app::{App, Connection, Effect, Overlay, Report};
+use crate::app::{App, Connection, Effect, Overlay, Report, Section};
+use crate::can::Do;
 
 /// Where a view is in its life.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +32,16 @@ pub(crate) enum Phase {
     Gone(String),
     /// The multiplexer does not answer.
     Unreachable(String),
+}
+
+/// Whose keys are typed in a conversation, as in Vim.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ViewMode {
+    /// They are volee's: none goes to the agent.
+    #[default]
+    Normal,
+    /// All go to the agent, but the one that leaves the mode.
+    Insert,
 }
 
 /// How the last drawing placed the pane, for the wheel.
@@ -69,6 +80,12 @@ pub(crate) struct LiveView {
     /// `Rex` or `tmux`, once the pane is found.
     pub(crate) multiplexer: &'static str,
     pub(crate) phase: Phase,
+    pub(crate) mode: ViewMode,
+    /// The key that opened it was pressed on its own: a letter that follows at
+    /// once is meant for this view.
+    fresh: bool,
+    /// Something was typed for the agent before its screen was reached.
+    waiting: bool,
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
@@ -88,6 +105,9 @@ impl LiveView {
             name: name.to_owned(),
             multiplexer: "",
             phase: Phase::Opening,
+            mode: ViewMode::Normal,
+            fresh: false,
+            waiting: false,
             own: false,
             sized: None,
             frame: None,
@@ -113,9 +133,19 @@ impl LiveView {
         self.own || matches!(self.multiplexer, "Rex" | "tuios" | "herdr")
     }
 
+    /// Whether the pane is there, or on its way.
+    pub(crate) fn on(&self) -> bool {
+        matches!(self.phase, Phase::Opening | Phase::Live)
+    }
+
     /// Whether keys go to the pane.
     pub(crate) fn typing(&self) -> bool {
-        matches!(self.phase, Phase::Opening | Phase::Live)
+        self.on() && self.mode == ViewMode::Insert
+    }
+
+    /// Whether keys were typed for the agent and never reached it.
+    pub(crate) fn unsent(&self) -> bool {
+        self.waiting && !self.on()
     }
 }
 
@@ -273,14 +303,18 @@ pub(crate) fn wheel(placed: &Placed, mouse: MouseEvent) -> Option<Input> {
     })
 }
 
+/// Said when the agent was never reached.
+pub(crate) const NOT_SENT: &str = "What you typed was not sent.";
+
 impl App {
     /// The key that leaves the view.
     pub(crate) fn back_key(&self) -> Chord {
         self.act.settings.back.parse().unwrap_or_default()
     }
 
-    /// Opens the view of `session`.
-    pub(crate) fn view_agent(&mut self, session: String) -> Option<Effect> {
+    /// Opens the conversation of `session`, in `mode`: the one way to it, from
+    /// every screen.
+    pub(crate) fn view_agent(&mut self, session: String, mode: ViewMode) -> Option<Effect> {
         if matches!(self.connection, Connection::Offline(_)) {
             self.overlay = Some(Overlay::Told(Report {
                 title: "view".to_owned(),
@@ -295,7 +329,11 @@ impl App {
             .agent(&session)
             .map_or_else(|| session.clone(), Self::name);
         self.overlay = None;
-        self.live = Some(LiveView::opening(&session, &name));
+        self.live = Some(LiveView {
+            mode,
+            fresh: self.on_its_own(),
+            ..LiveView::opening(&session, &name)
+        });
         Some(Effect::View(session))
     }
 
@@ -305,48 +343,268 @@ impl App {
         (self.selected.as_ref() == Some(session)).then_some(*multiplexer)
     }
 
-    /// A key while the view is open: the back key leaves, anything else goes
-    /// to the agent.
+    /// A key while the conversation is open.
     pub(crate) fn live_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        if self.now >= self.note_until {
+            self.note = None;
+        }
         let back = self.back_key();
-        if is(back, key) {
-            self.live = None;
-            return None;
-        }
-        if self.opens_asks(key) {
-            self.open_asks();
-            return None;
-        }
         let view = self.live.as_mut()?;
-        if view.typing() {
-            return relayed(key).map(|key| Effect::Relay(Input::Key(key)));
+        let fresh = std::mem::take(&mut view.fresh);
+        if is(back, key) {
+            if view.typing() {
+                view.mode = ViewMode::Normal;
+            } else {
+                self.live = None;
+            }
+            return None;
         }
+        if view.typing() {
+            if self.opens_asks(key) {
+                self.open_asks();
+                return None;
+            }
+            let sent = relayed(key).map(|key| Effect::Relay(Input::Key(key)));
+            self.note_waiting(sent.is_some());
+            return sent;
+        }
+        if !view.on() {
+            return self.ended_key(key);
+        }
+        self.normal_key(key, fresh)
+    }
+
+    /// Notes that something was typed while the agent is not reached yet.
+    fn note_waiting(&mut self, sent: bool) {
+        if let Some(view) = &mut self.live {
+            view.waiting |= sent && view.phase == Phase::Opening;
+        }
+    }
+
+    /// A key once the agent left, or its pane.
+    fn ended_key(&mut self, key: KeyEvent) -> Option<Effect> {
+        let view = self.live.as_ref()?;
         match key.code {
-            KeyCode::Esc | KeyCode::Enter => self.live = None,
+            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
             KeyCode::Char('r') if matches!(view.phase, Phase::Unreachable(_)) => {
                 let session = view.session.clone();
-                return self.view_agent(session);
+                return self.view_agent(session, ViewMode::Normal);
             }
             _ => {}
         }
         None
     }
 
+    /// A key in NORMAL: a command of volee's, or nothing. One in the middle of
+    /// a burst is no command: that text was meant for something else, and no
+    /// part of it acts nor reaches the agent.
+    fn normal_key(&mut self, key: KeyEvent, fresh: bool) -> Option<Effect> {
+        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        if self.opens_asks(key) {
+            self.open_asks();
+            return None;
+        }
+        match key.code {
+            KeyCode::Esc => self.leave_view(key),
+            KeyCode::Up if plain => return self.look_back(true, 1),
+            KeyCode::Down if plain => return self.look_back(false, 1),
+            KeyCode::PageUp if plain => return self.look_back(true, self.half_a_view()),
+            KeyCode::PageDown if plain => return self.look_back(false, self.half_a_view()),
+            KeyCode::Char('u') if control => return self.look_back(true, self.half_a_view()),
+            KeyCode::Char('d') if control => return self.look_back(false, self.half_a_view()),
+            KeyCode::Char('c') if control => {
+                self.mention("ctrl+c interrupts the agent in INSERT: i, then ctrl+c".to_owned());
+            }
+            KeyCode::Char(_) | KeyCode::Enter if plain && !fresh && !self.starts_a_word() => {
+                self.drop_the_text(key);
+            }
+            KeyCode::Char('i' | 'a') if plain => {
+                if let Some(view) = &mut self.live {
+                    view.mode = ViewMode::Insert;
+                }
+                self.note = None;
+                // The end of what it says is where it is written to.
+                return Some(Effect::Relay(Input::Follow));
+            }
+            KeyCode::Char('k') if plain => return self.look_back(true, 1),
+            KeyCode::Char('j') if plain => return self.look_back(false, 1),
+            KeyCode::Char('q') if plain => self.leave_view(key),
+            KeyCode::Char('f') if plain => self.kept.full = !self.kept.full,
+            KeyCode::Char('n') if plain => {
+                if self.asks_waiting().is_empty() {
+                    self.mention("Nothing else waits for you.".to_owned());
+                } else {
+                    self.open_asks();
+                }
+            }
+            KeyCode::Char('d') if plain => return self.diff_of_the_view(),
+            KeyCode::Char(']') if plain => return self.view_beside(1),
+            KeyCode::Char('[') if plain => return self.view_beside(-1),
+            KeyCode::Char('?') if plain => {
+                self.help_scroll = 0;
+                self.overlay = Some(Overlay::Help);
+            }
+            KeyCode::Char(_) if plain => self.drop_the_text(key),
+            _ => {}
+        }
+        None
+    }
+
+    /// Closes the conversation; the end of a word whose `q` closed it is not
+    /// for what is under it.
+    fn leave_view(&mut self, key: KeyEvent) {
+        self.live = None;
+        if key.code == KeyCode::Char('q') {
+            self.hold_the_rest();
+        }
+    }
+
+    /// The lines of half the conversation, for `ctrl+u` and `ctrl+d`.
+    fn half_a_view(&self) -> u16 {
+        let shown = self.live.as_ref().map_or(0, |view| view.placed.rows.len());
+        u16::try_from(shown / 2).unwrap_or(u16::MAX).max(1)
+    }
+
+    /// Moves in what the agent wrote before, where its terminal allows it.
+    fn look_back(&mut self, up: bool, lines: u16) -> Option<Effect> {
+        let history = self.live.as_ref()?.frame.as_ref().map(|frame| &frame.history);
+        match history {
+            None => self.mention("Still opening: nothing to go back in yet.".to_owned()),
+            Some(History::None(why)) => {
+                let why = (*why).to_owned();
+                self.mention(why);
+            }
+            Some(History::Program | History::Kept { .. }) => {
+                return Some(Effect::Relay(Input::Scroll { up, lines }));
+            }
+        }
+        None
+    }
+
+    /// `d`: the work of this agent, over its conversation.
+    fn diff_of_the_view(&mut self) -> Option<Effect> {
+        let session = self.live.as_ref()?.session.clone();
+        if self.agent(&session).is_none() {
+            self.mention("The daemon does not know this session yet.".to_owned());
+            return None;
+        }
+        self.selected = Some(session);
+        // What is open under the conversation may be about another agent.
+        let kept = self.act.put_aside();
+        let effect = match self.can(Do::Diff) {
+            Ok(()) => self.work_key('d'),
+            Err(why) => {
+                self.mention(why);
+                None
+            }
+        };
+        self.act.take_back(kept);
+        effect
+    }
+
+    /// A key while help, a choice or an answer is open over the conversation:
+    /// none of them is for what is under it.
+    pub(crate) fn over_the_view(&mut self, key: KeyEvent) -> Option<Effect> {
+        let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        match (self.overlay.clone(), key.code) {
+            (Some(Overlay::Diff(choice)), code) if plain && code != KeyCode::Char('q') => {
+                return self.diff_key(*choice, code);
+            }
+            (Some(Overlay::Help), KeyCode::Down | KeyCode::Char('j')) => self.help_scroll += 1,
+            (Some(Overlay::Help), KeyCode::Up | KeyCode::Char('k')) => {
+                self.help_scroll = self.help_scroll.saturating_sub(1);
+            }
+            _ => self.overlay = None,
+        }
+        None
+    }
+
+    /// `i` on an agent: its conversation opens in INSERT, and all that follows
+    /// goes to it. In the middle of a word it is a letter of something else.
+    pub(crate) fn write_to(&mut self, session: String) -> Option<Effect> {
+        if self.on_its_own() {
+            return self.view_agent(session, ViewMode::Insert);
+        }
+        self.drop_the_word(KeyEvent::from(KeyCode::Char('i')));
+        None
+    }
+
+    /// The agents that have a screen, in the order of the rail.
+    fn with_a_screen(&self) -> Vec<String> {
+        let sections = Section::ALL.into_iter();
+        let agents = sections.flat_map(|section| self.section(section));
+        agents
+            .filter(|a| a.alive || a.background)
+            .filter(|a| a.preparation.is_none() && !crate::missions::facts::is_node(a))
+            .map(|a| a.session_id.clone())
+            .collect()
+    }
+
+    /// `]` and `[`: the conversation of the next agent that has one, or of the
+    /// one before. What waited for the agent left goes with its view.
+    fn view_beside(&mut self, by: isize) -> Option<Effect> {
+        if self.setup.is_some() {
+            self.mention("The setup is not over: esc goes back to it.".to_owned());
+            return None;
+        }
+        let here = self.live.as_ref()?.session.clone();
+        let all = self.with_a_screen();
+        let count = isize::try_from(all.len()).ok()?;
+        let at = all.iter().position(|id| *id == here);
+        let at = at.and_then(|at| isize::try_from(at).ok());
+        let next = match (at, by > 0) {
+            (Some(at), _) => at + by,
+            (None, true) => 0,
+            (None, false) => count - 1,
+        };
+        let next = usize::try_from(next.rem_euclid(count.max(1))).ok()?;
+        match all.get(next).filter(|id| **id != here) {
+            Some(id) => {
+                self.selected = Some(id.clone());
+                self.view_agent(id.clone(), ViewMode::Normal)
+            }
+            None => {
+                self.mention("No other agent has a screen to open.".to_owned());
+                None
+            }
+        }
+    }
+
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {
-        let typing = self.live.as_ref().is_some_and(LiveView::typing);
-        typing.then(|| Effect::Relay(pasted(text)))
+        let view = self.live.as_ref()?;
+        if view.typing() {
+            self.note_waiting(true);
+            return Some(Effect::Relay(pasted(text)));
+        }
+        if view.on() {
+            self.refused("paste");
+        }
+        None
     }
 
     pub(crate) fn live_mouse(&mut self, mouse: MouseEvent) -> Option<Effect> {
         let at = Position::new(mouse.column, mouse.row);
+        if self.overlay.is_some() {
+            return None;
+        }
         if mouse.kind == MouseEventKind::Down(MouseButton::Left)
             && self.watch.at.is_some_and(|badge| badge.contains(at))
         {
             self.open_asks();
             return None;
         }
-        let view = self.live.as_ref().filter(|v| v.typing())?;
-        wheel(&view.placed, mouse).map(Effect::Relay)
+        let view = self.live.as_ref().filter(|v| v.on())?;
+        let turned = wheel(&view.placed, mouse)?;
+        let kept = |frame: &Frame| matches!(frame.history, History::Kept { .. });
+        // volee moves in the lines the terminal kept: the program has no part
+        // in it.
+        Some(Effect::Relay(match turned {
+            Input::Wheel { up, .. } if view.frame.as_deref().is_some_and(kept) => {
+                Input::Scroll { up, lines: 3 }
+            }
+            turned => turned,
+        }))
     }
 
     /// Takes what a look for `session`'s pane found: its card says where it
@@ -410,6 +668,7 @@ impl App {
             Said::Update(Update::Frame(frame)) => {
                 view.frame = Some(frame);
                 view.phase = Phase::Live;
+                view.waiting = false;
             }
             Said::Update(Update::Left(why)) => view.phase = Phase::Left(why),
             Said::Update(Update::Gone(why)) => {
@@ -424,7 +683,11 @@ impl App {
                 view.phase = Phase::Unreachable(why);
                 self.hear(report);
             }
-            Said::Instead(report) => {
+            Said::Instead(mut report) => {
+                if view.waiting {
+                    report.lines.push(String::new());
+                    report.lines.push(NOT_SENT.to_owned());
+                }
                 self.live = None;
                 self.hear(report);
             }

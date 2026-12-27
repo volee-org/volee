@@ -40,8 +40,8 @@ enum Surface {
     Popup,
     /// The requests over a view: the one open, else the line of the list.
     Asks(Option<Window>, Option<String>),
-    /// An agent's view, and whether the keys go to the agent.
-    Live(String, bool),
+    /// An agent's conversation, and whose the keys are.
+    Live(String, Keys),
     /// A step of the setup, and the line the arrows are on.
     Setup(Step, Option<String>),
     /// The filter being typed, and the session it selects.
@@ -54,6 +54,17 @@ enum Surface {
     Window(Window),
     /// The views: the session selected, and the row under the cursor.
     Views(Option<String>, Option<String>),
+}
+
+/// Whose the keys are in a conversation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keys {
+    /// The agent's: INSERT.
+    Agent,
+    /// volee's: NORMAL.
+    Volee,
+    /// Nobody's: the agent is no longer there.
+    Nobody,
 }
 
 /// A window of the actions, and what it is about.
@@ -80,6 +91,27 @@ enum Held {
     Text,
 }
 
+/// Why a key was dropped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Why {
+    /// What it was typed for had just changed.
+    Changed,
+    /// It was text, in a conversation in NORMAL.
+    Normal,
+    /// It was text where only commands are read.
+    Word,
+}
+
+/// The letters typed without a pause: more than one is a word, or a paste the
+/// terminal did not mark, and no command.
+#[derive(Clone, Copy, Debug, Default)]
+struct Run {
+    /// All of them.
+    letters: u32,
+    /// The same without the moves (`j`, `k`) before the first other one.
+    words: u32,
+}
+
 /// The keys held since something changed by itself.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Guard {
@@ -96,8 +128,12 @@ pub(crate) struct Guard {
     carried: bool,
     /// The last key typed, and when.
     last: Option<(KeyEvent, i64)>,
-    /// What was dropped last, and when.
-    dropped: Option<(&'static str, i64)>,
+    run: Run,
+    /// Until when a letter is the end of the word whose first one closed a
+    /// conversation.
+    rest: i64,
+    /// What was dropped last, when, and why.
+    dropped: Option<(&'static str, i64, Why)>,
 }
 
 /// Whether both are the same list or text, on another row. The end of a filter
@@ -167,8 +203,14 @@ impl App {
             let line = asks.line().filter(|_| open.is_none());
             return Surface::Asks(open, line.cloned());
         }
-        if let Some(view) = &self.live {
-            return Surface::Live(view.session.clone(), view.typing());
+        // A window over the conversation has the keys.
+        if let Some(view) = self.live.as_ref().filter(|_| self.overlay.is_none()) {
+            let keys = match (view.on(), view.typing()) {
+                (_, true) => Keys::Agent,
+                (true, false) => Keys::Volee,
+                (false, false) => Keys::Nobody,
+            };
+            return Surface::Live(view.session.clone(), keys);
         }
         // A window that only tells something gives way to the next key, which
         // acts on what is under it.
@@ -200,7 +242,7 @@ impl App {
     pub(crate) fn writes(&self) -> bool {
         match self.surface() {
             Surface::Popup | Surface::Filter(_) => true,
-            Surface::Live(_, typing) => typing,
+            Surface::Live(_, keys) => keys == Keys::Agent,
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
@@ -259,7 +301,7 @@ impl App {
             .is_some_and(|(_, at)| self.now - at < TYPING_MS);
         let held = if same_place(&before.surface, &after) {
             Held::Row
-        } else if matches!(after, Surface::Live(_, true)) || (typing && before.text) {
+        } else if matches!(after, Surface::Live(_, Keys::Agent)) || (typing && before.text) {
             // Neither the end of a sentence for the agent that left, nor one
             // without its beginning for the agent that came.
             Held::Text
@@ -303,6 +345,7 @@ impl App {
         if key.modifiers.intersects(foreign) {
             return true;
         }
+        self.count(key);
         self.guard.last = Some((key, self.now));
         if self.leaves(key) {
             self.guard.carried =
@@ -311,6 +354,12 @@ impl App {
             return false;
         }
         let surface = self.surface();
+        // The first key after it tells: later ones have their own burst.
+        let rest = std::mem::take(&mut self.guard.rest);
+        if self.now < rest && !self.starts_a_word() && !self.passes(key, Held::Screen) {
+            self.hold_the_burst(key, BURST_MS);
+            return self.dropped("key");
+        }
         let in_burst = self.now < self.guard.burst;
         let same = self
             .guard
@@ -326,6 +375,63 @@ impl App {
         let sentence = same && self.guard.held == Held::Text;
         self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
         self.dropped("key")
+    }
+
+    /// Counts `key` in the letters typed without a pause.
+    fn count(&mut self, key: KeyEvent) {
+        let text = matches!(key.code, KeyCode::Char(_) | KeyCode::Enter)
+            && (key.modifiers - KeyModifiers::SHIFT).is_empty();
+        if !text {
+            self.guard.run = Run::default();
+            return;
+        }
+        let last = self.guard.last;
+        if last.is_none_or(|(_, at)| self.now - at >= BURST_MS) {
+            self.guard.run = Run::default();
+        }
+        // A key held down repeats: that is no word.
+        let held = last.is_some_and(|(before, _)| before == key) && self.guard.run.letters == 1;
+        let moves = matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l'));
+        let run = &mut self.guard.run;
+        run.letters += u32::from(!held);
+        run.words += u32::from(run.words > 0 || !moves);
+    }
+
+    /// Whether the last key is the first letter after a pause, or the same one
+    /// held down.
+    pub(crate) fn starts_a_word(&self) -> bool {
+        self.guard.run.letters <= 1
+    }
+
+    /// Whether the last key was pressed on its own, moves aside: then it opens
+    /// a conversation for what follows. In the middle of a word it does not.
+    pub(crate) fn on_its_own(&self) -> bool {
+        self.guard.run.words <= 1
+    }
+
+    /// Drops `key`, and what follows it without a pause: text typed in a
+    /// conversation in NORMAL, which goes to nobody.
+    pub(crate) fn drop_the_text(&mut self, key: KeyEvent) {
+        self.hold_the_burst(key, BURST_MS);
+        self.refused("key");
+    }
+
+    /// Drops an `i` in the middle of a word, with the rest of it: it opens no
+    /// conversation for that text to end in.
+    pub(crate) fn drop_the_word(&mut self, key: KeyEvent) {
+        self.hold_the_burst(key, BURST_MS);
+        self.guard.dropped = Some(("key", self.now, Why::Word));
+    }
+
+    /// Notes that a key or a paste goes to nobody: the mode is NORMAL.
+    pub(crate) fn refused(&mut self, what: &'static str) {
+        self.guard.dropped = Some((what, self.now, Why::Normal));
+    }
+
+    /// What follows this key without a pause goes with it: it closed or
+    /// changed what is in front.
+    pub(crate) fn hold_the_rest(&mut self) {
+        self.guard.rest = self.now + BURST_MS;
     }
 
     /// To call after a key: an `esc` in the middle of a sentence closes what
@@ -398,7 +504,7 @@ impl App {
     /// Whether `key` only leaves: it is never dropped. `esc` and `ctrl+c`
     /// interrupt an agent, so they are not where the keys go to an agent.
     fn leaves(&self, key: KeyEvent) -> bool {
-        let to_an_agent = matches!(self.surface(), Surface::Live(_, true));
+        let to_an_agent = matches!(self.surface(), Surface::Live(_, Keys::Agent));
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         is(self.back_key(), key)
             || (self.asks.is_some() && is(self.requests_key(), key))
@@ -408,7 +514,11 @@ impl App {
 
     /// Notes that a key or a paste was dropped, for the bottom line.
     pub(crate) fn dropped(&mut self, what: &'static str) -> bool {
-        self.guard.dropped = Some((what, self.now));
+        // The rest of a text already refused is refused for the same reason.
+        let now = self.now;
+        let same = |(_, at, _): &(_, i64, Why)| now - at < BURST_MS;
+        let why = self.guard.dropped.filter(same).map_or(Why::Changed, |d| d.2);
+        self.guard.dropped = Some((what, now, why));
         true
     }
 
@@ -431,10 +541,18 @@ impl App {
 
     /// What the bottom line says of the keys dropped.
     pub(crate) fn dropped_words(&self) -> Option<String> {
-        let (what, _) = self
+        let (what, _, why) = self
             .guard
             .dropped
-            .filter(|(_, at)| (0..SAID_MS).contains(&(self.now - at)))?;
+            .filter(|(_, at, _)| (0..SAID_MS).contains(&(self.now - at)))?;
+        if why == Why::Word {
+            return Some("typed in one go: i writes to an agent when pressed on its own".to_owned());
+        }
+        if why == Why::Normal {
+            return Some(format!(
+                "NORMAL: that {what} went to nobody. i writes to the agent"
+            ));
+        }
         Some(if self.guarded() {
             "keys wait: this just changed".to_owned()
         } else {
