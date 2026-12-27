@@ -638,6 +638,25 @@ fn ready_to_merge_is_never_a_guess() {
         assert_eq!(said(change), "Not published yet.", "{n}");
     }
     assert_eq!(said(&|m| merge(&mut m.agents[3])), "Merged into main.");
+
+    // Its coordinator alone is on its branch, with a file not committed or not.
+    let coordinated = |dirty: bool, merged: bool| {
+        said(&|m| {
+            let mut changes = m.agents.remove(3).changes;
+            changes.as_mut().unwrap().dirty = dirty;
+            let above = &mut m.agents[1];
+            above.branch = Some("mission/cart".to_owned());
+            above.changes = changes;
+            if merged {
+                merge(above);
+            }
+        })
+    };
+    assert_eq!(coordinated(false, false), "Ready to merge.");
+    assert_eq!(coordinated(true, false), "Not published yet.");
+    assert_eq!(coordinated(false, true), "Merged into main.");
+    let left = "Merged, but some of its work is not.";
+    assert_eq!(coordinated(true, true), left);
 }
 
 #[test]
@@ -682,6 +701,19 @@ fn merged_is_said_of_a_mission_only_when_every_repository_is() {
         line("shop-web → main").contains("Not published yet."),
         "{shown}"
     );
+    // One is merged, with a file not committed since.
+    let mut machine = said(true, true);
+    machine.agents[3].changes.as_mut().unwrap().dirty = true;
+    let app = on("cart", machine, (200, 56));
+    let card = app.card("cart").unwrap();
+    let states: Vec<_> = card
+        .trees
+        .iter()
+        .map(|t| app.published_in(card, t))
+        .collect();
+    let part = "Merged, but some of its work is not.";
+    assert_eq!(states[0].as_deref(), Some(part));
+    assert_eq!(states[1].as_deref(), Some("Merged into main."));
 }
 
 #[test]

@@ -31,6 +31,8 @@ pub(super) fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
     agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
 }
 
+const MERGED_IN_PART: &str = "Merged, but some of its work is not.";
+
 /// Whether it is part of the mission: one of its agents, or the one that
 /// coordinates them.
 fn is_of(agent: &UiAgent, card: &MissionCard) -> bool {
@@ -264,7 +266,8 @@ impl App {
     }
 
     /// Whether an agent of the mission has something that is not on its
-    /// branches: a change not committed, or a commit it did not deliver.
+    /// branches: a change not committed, or a commit it did not deliver. Whoever
+    /// coordinates it counts when it is on one of them.
     fn holds_work(&self, card: &MissionCard) -> bool {
         let on = |a: &UiAgent| {
             let mut trees = card.trees.iter();
@@ -272,8 +275,13 @@ impl App {
             card.trees.is_empty() || trees.any(its)
         };
         let left = |a: &UiAgent, c: Changes| c.dirty || c.ahead > 0 && !c.merged && !on(a);
+        let mut shown = card.trees.iter().filter(|tree| tree.shown);
         let mut team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
         team.any(|a| a.changes.is_some_and(|changes| left(a, changes)))
+            || shown.any(|tree| {
+                let changes = self.reads(card, tree).and_then(|a| a.changes);
+                changes.is_some_and(|changes| changes.dirty)
+            })
     }
 
     /// Whether nothing is missing for its merge, all of it known: every action is
@@ -345,7 +353,7 @@ impl App {
         } else if unknown > 0 {
             format!("Merged in {}.", listed(merged))
         } else if held {
-            "Merged, but some of its work is not.".to_owned()
+            MERGED_IN_PART.to_owned()
         } else if let Some(number) = number {
             format!("Merged, {number}.")
         } else {
@@ -360,11 +368,14 @@ impl App {
     }
 
     /// The same for one of its branches, beside its name.
-    pub(super) fn published_in(&self, card: &MissionCard, tree: &TreeCard) -> Option<String> {
+    pub(crate) fn published_in(&self, card: &MissionCard, tree: &TreeCard) -> Option<String> {
         if card.trees.iter().filter(|tree| tree.shown).count() < 2 {
             return self.published(card);
         }
-        Some(match self.reads(card, tree).and_then(Landed::of)? {
+        let on_it = self.reads(card, tree)?;
+        let dirty = on_it.changes.is_some_and(|changes| changes.dirty);
+        Some(match Landed::of(on_it)? {
+            Landed::In(_) if dirty => MERGED_IN_PART.to_owned(),
             Landed::In(Some(base)) => format!("Merged into {base}."),
             Landed::In(None) => "Merged.".to_owned(),
             Landed::Not if self.is_ready(card) => "Ready to merge.".to_owned(),
