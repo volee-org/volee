@@ -2847,9 +2847,16 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         ..LaunchRecord::default()
     };
     client.call::<RecordsPut>(made.clone()).await.unwrap();
+    // The daemon gives it its colours on its own, sooner or later.
     let kept = || {
         let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
-        store.open_launches().unwrap()
+        let bare = |body: &String| {
+            let mut record: LaunchRecord = serde_json::from_str(body).unwrap();
+            record.plumage = None;
+            serde_json::to_string(&record).unwrap()
+        };
+        let all: Vec<String> = store.open_launches().unwrap().iter().map(bare).collect();
+        all
     };
     let unsafe_option = vec!["--dangerously-skip-permissions".to_owned()];
     let evil = [
