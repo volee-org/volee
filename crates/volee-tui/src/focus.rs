@@ -79,7 +79,6 @@ impl Focus {
 #[cfg(test)]
 mod tests {
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
-    use volee_proto::ui::Snapshot;
 
     use super::*;
 
@@ -92,16 +91,17 @@ mod tests {
             told.try_iter().collect::<Vec<bool>>()
         };
         let key = || Message::Input(Event::Key(KeyEvent::from(KeyCode::Enter)));
-        let snapshot = || Message::Snapshot(Box::new(Snapshot::default()));
+        let snapshot = || Message::Snapshot(Box::default());
+        let silence = Vec::<bool>::new();
         // A terminal that says nothing is not spoken of.
-        assert!(said(key()).is_empty());
-        assert!(said(Message::Lost).is_empty());
-        assert!(said(snapshot()).is_empty());
+        assert_eq!(said(key()), silence);
+        assert_eq!(said(Message::Lost), silence);
+        assert_eq!(said(snapshot()), silence);
         assert_eq!(said(Message::Input(Event::FocusLost)), [false]);
-        assert!(said(snapshot()).is_empty());
-        assert!(said(Message::Lost).is_empty());
+        assert_eq!(said(snapshot()), silence);
+        assert_eq!(said(Message::Lost), silence);
         assert_eq!(said(snapshot()), [false]);
         assert_eq!(said(key()), [true]);
-        assert!(said(key()).is_empty());
+        assert_eq!(said(key()), silence);
     }
 }

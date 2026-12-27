@@ -43,7 +43,7 @@ impl Session {
         )
     }
 
-    fn agent(&self, state: AgentState) -> UiAgent {
+    fn agent(state: AgentState) -> UiAgent {
         UiAgent {
             session_id: "s".to_owned(),
             alive: true,
@@ -69,7 +69,7 @@ impl Session {
     }
 
     fn why(&self) -> Option<String> {
-        let (waits, _) = self.marked(self.agent(AgentState::Idle), &Kept::default());
+        let (waits, _) = self.marked(Session::agent(AgentState::Idle), &Kept::default());
         waits.map(|waits| waits.why)
     }
 }
@@ -146,7 +146,7 @@ fn a_question_at_the_end_is_for_who_is_above() {
     session
         .prompt("Your task: the export.")
         .says("Do you want me to start with the header?");
-    let mut worker = session.agent(AgentState::Idle);
+    let mut worker = Session::agent(AgentState::Idle);
     assert!(session.marked(worker.clone(), &Kept::default()).0.is_some());
     worker.parent = Some("lead".to_owned());
     assert_eq!(session.marked(worker.clone(), &Kept::default()).0, None);
@@ -177,10 +177,10 @@ fn it_does_not_wait_while_it_works_nor_once_it_is_over() {
     let mut session = Session::default();
     session.prompt(PERSON).says(WAITS);
     let kept = Kept::default();
-    let idle = session.agent(AgentState::Idle);
+    let idle = Session::agent(AgentState::Idle);
     assert!(session.marked(idle.clone(), &kept).0.is_some());
     assert_eq!(
-        session.marked(session.agent(AgentState::Working), &kept).0,
+        session.marked(Session::agent(AgentState::Working), &kept).0,
         None
     );
     let gone = UiAgent {
@@ -206,7 +206,7 @@ fn a_declared_wait_goes_before_words_and_ends_with_the_persons() {
     };
     kept.declared.insert("s".to_owned(), said);
     let waits =
-        |session: &Session, kept: &Kept| session.marked(session.agent(AgentState::Idle), kept).0;
+        |session: &Session, kept: &Kept| session.marked(Session::agent(AgentState::Idle), kept).0;
     let wait = waits(&session, &kept).unwrap();
     assert!(wait.declared && wait.why == "the release key" && wait.since == 3_500);
     // Its turn goes on, then volee speaks: it still waits.
@@ -226,7 +226,7 @@ fn setting_aside_is_for_one_wait() {
     let mut kept = Kept::default();
     let since = session.digest.waits.as_ref().unwrap().at;
     kept.aside.insert("s".to_owned(), since);
-    let waits = |session: &Session| session.marked(session.agent(AgentState::Idle), &kept).0;
+    let waits = |session: &Session| session.marked(Session::agent(AgentState::Idle), &kept).0;
     assert_eq!(waits(&session), None);
     session.prompt("and the docs?").says(WAITS);
     assert!(waits(&session).is_some());
@@ -239,7 +239,7 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
     let lapsed = |session: &Session, agent: UiAgent| session.marked(agent, &Kept::default()).1;
     let mut session = Session::default();
     session.prompt(PERSON).asks();
-    let open = lapsed(&session, session.agent(asking.clone()));
+    let open = lapsed(&session, Session::agent(asking.clone()));
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].card.id, "lapsed:s:2");
     assert_eq!(open[0].card.summary, "Publish?");
@@ -247,13 +247,13 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
     // Its session ended with it: the answer can start the next one.
     let gone = UiAgent {
         alive: false,
-        ..session.agent(asking)
+        ..Session::agent(asking)
     };
     assert!(lapsed(&session, gone.clone())[0].only_there.is_none());
     // The person closed the dialog.
-    assert!(lapsed(&session, session.agent(AgentState::Idle)).is_empty());
+    assert_eq!(lapsed(&session, Session::agent(AgentState::Idle)), []);
     session.hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
-    assert!(lapsed(&session, gone).is_empty());
+    assert_eq!(lapsed(&session, gone), []);
     assert_eq!(session.digest.person_at, Some(3000));
 }
 
@@ -291,7 +291,7 @@ fn who_started_a_turn() {
 fn an_answer_or_a_message_on_its_way_ends_the_wait() {
     let mut session = Session::default();
     session.prompt(PERSON).says(WAITS);
-    let mut agent = session.agent(AgentState::Idle);
+    let mut agent = Session::agent(AgentState::Idle);
     let letter = |from: Option<&str>, state| volee_proto::letters::Letter {
         from: from.map(str::to_owned),
         state,
@@ -315,7 +315,7 @@ fn a_lapsed_question_is_answered_in_words_that_say_what_was_asked() {
     session.prompt(PERSON).asks();
     let gone = UiAgent {
         alive: false,
-        ..session.agent(AgentState::Stopped)
+        ..Session::agent(AgentState::Stopped)
     };
     let lapsed = session.marked(gone.clone(), &Kept::default()).1;
     let answer = |text: &str| Decision::Answer {
@@ -331,5 +331,5 @@ fn a_lapsed_question_is_answered_in_words_that_say_what_was_asked() {
     // Once answered, it is not asked again.
     let mut kept = Kept::default();
     kept.aside.insert("s".to_owned(), lapsed[0].card.created_at);
-    assert!(session.marked(gone, &kept).1.is_empty());
+    assert_eq!(session.marked(gone, &kept).1, []);
 }

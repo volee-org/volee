@@ -181,7 +181,9 @@ impl Kept {
             kept.declared.entry(end).or_insert(said);
         }
         for (session, since) in aside {
-            kept.aside.entry(ways.end(&session).to_owned()).or_insert(since);
+            kept.aside
+                .entry(ways.end(&session).to_owned())
+                .or_insert(since);
         }
         kept.write(store, now_ms())?;
         Ok(true)
