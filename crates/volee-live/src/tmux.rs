@@ -497,16 +497,21 @@ fn region(about: &About, top: usize, bottom: usize) -> String {
     )
 }
 
+/// The terminal of the pane. tmux answers for a pane it no longer has too, with
+/// nothing in place of what was asked: the pane is asked who it is as well.
+fn tty(tmux: &mut dyn Ask, pane: &str) -> Result<Option<String>, Fault> {
+    let line = format!("display-message -p -t {pane} \"#{{pane_id}} #{{pane_tty}}\"");
+    let said = String::from_utf8_lossy(&tmux.ask(&line)?).into_owned();
+    let mut words = said.split_whitespace();
+    if words.next() != Some(pane) {
+        return Err(Fault::Gone(format!("tmux has no pane {pane}.")));
+    }
+    Ok(words.next().map(str::to_owned))
+}
+
 impl Backend for Tmux {
     fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
-        let line = format!(
-            "display-message -p -t {} \"#{{pane_tty}}\"",
-            self.screen.pane
-        );
-        let tty = String::from_utf8_lossy(&self.control.ask(&line)?)
-            .trim()
-            .to_owned();
-        Ok((!tty.is_empty()).then_some(tty))
+        tty(&mut self.control, &self.screen.pane)
     }
 
     fn read(&mut self) -> Result<Frame, Fault> {
@@ -620,6 +625,24 @@ mod tests {
             let at = |n: i64| usize::try_from(n + i64::try_from(above).unwrap()).unwrap();
             let lines = &self.lines[at(option("-S", 0))..=at(option("-E", 3))];
             Ok(format!("{}\n", lines.join("\n")).into_bytes())
+        }
+    }
+
+    #[test]
+    fn a_pane_tmux_no_longer_has_is_gone_though_it_answers() {
+        struct Says(&'static str);
+        impl Ask for Says {
+            fn ask(&mut self, _: &str) -> Result<Vec<u8>, Fault> {
+                Ok(self.0.as_bytes().to_vec())
+            }
+        }
+        let there = tty(&mut Says("%3 /dev/ttys004\n"), "%3");
+        assert!(matches!(there, Ok(Some(tty)) if tty == "/dev/ttys004"));
+        assert!(matches!(tty(&mut Says("%3 \n"), "%3"), Ok(None)));
+        // What tmux 3.8 prints, with success, for a pane that closed.
+        for nothing in [" \n", ""] {
+            let gone = tty(&mut Says(nothing), "%3");
+            assert!(matches!(gone, Err(Fault::Gone(why)) if why.contains("no pane %3")));
         }
     }
 

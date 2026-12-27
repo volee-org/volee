@@ -114,6 +114,7 @@ fn closed_late(
     while Instant::now() < until {
         match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
             Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return None,
+            Ok(Message::Lost(fault @ Fault::Gone(_))) => return Some(fault.into()),
             Ok(_) => {}
             Err(RecvTimeoutError::Timeout) => {
                 match backend.tty(processes) {
