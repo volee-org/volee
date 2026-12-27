@@ -93,8 +93,17 @@ fn launched(
     }
 }
 
-#[allow(clippy::too_many_lines)] // One machine, described agent by agent.
 pub(crate) fn snapshot() -> Snapshot {
+    dressed(plain())
+}
+
+fn dressed(mut machine: Snapshot) -> Snapshot {
+    volee_proto::plumage::dress(&mut machine);
+    machine
+}
+
+#[allow(clippy::too_many_lines)] // One machine, described agent by agent.
+fn plain() -> Snapshot {
     use AgentState::{Done, Idle, Stopped, Working};
     let permission = AgentState::NeedsInput {
         request: InputRequest::Permission {
@@ -361,7 +370,7 @@ pub(crate) fn big() -> Snapshot {
         let own = agent(name, Place::Own, None, "sandbox", "main", Idle, 52);
         machine.agents.push(own);
     }
-    machine
+    dressed(machine)
 }
 
 /// Four missions under a lead, one of them with no worker yet, and a worker
@@ -400,7 +409,7 @@ pub(crate) fn four_missions() -> Snapshot {
         DescribedBy::Model,
     );
     machine.agents.push(fix);
-    machine
+    dressed(machine)
 }
 
 /// An action asked by the lead `lead`, `ago` minutes ago.
@@ -602,7 +611,7 @@ pub(crate) fn missions() -> Snapshot {
     let index = hand("index", &several, "shop-api", Working, 20);
     let mut search = hand("box", &several, "shop-web", Idle, 3);
     search.wrote = false;
-    Snapshot {
+    dressed(Snapshot {
         agents: vec![
             agent("lead", Place::Lead, None, "shop", "main", Idle, 5),
             fixer,
@@ -615,5 +624,5 @@ pub(crate) fn missions() -> Snapshot {
         updated_at: Some(NOW),
         looks_again: true,
         ..Snapshot::default()
-    }
+    })
 }

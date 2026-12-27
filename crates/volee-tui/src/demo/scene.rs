@@ -290,7 +290,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         ..MissionCard::default()
     }];
     missions.extend(alone);
-    Snapshot {
+    let mut machine = Snapshot {
         lapsed: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
@@ -305,7 +305,9 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         agents,
         decisions: vec![permission(now), question(now)],
         missions,
-    }
+    };
+    volee_proto::plumage::dress(&mut machine);
+    machine
 }
 
 fn permission(now: i64) -> DecisionCard {

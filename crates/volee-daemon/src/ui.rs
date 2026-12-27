@@ -5,6 +5,7 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
+mod plumage;
 pub(crate) mod programs;
 mod records;
 mod registry;
@@ -401,6 +402,7 @@ async fn feed(
                 let same = |a: &Snapshot, b: &Snapshot| {
                     a.agents == b.agents
                         && a.decisions == b.decisions
+                        && a.lapsed == b.lapsed
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
@@ -633,7 +635,7 @@ async fn past_of(
 pub(crate) struct LaunchStore(Arc<Sources>);
 
 impl LaunchStore {
-    fn with<T>(
+    pub(crate) fn with<T>(
         &self,
         work: impl FnOnce(&Store) -> Result<T, volee_store::StoreError>,
     ) -> Result<T, String> {
@@ -1617,9 +1619,27 @@ impl Sources {
                 || agent.place_guessed
                 || agent.folder().is_dir()
         });
+        // Who stays and what each is are known: the colours are chosen for that.
+        self.dress(&mut agents);
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
+        let missions_closed = |name: &str| {
+            let mut named = missions.iter().filter(|mission| mission.name == name);
+            named.clone().next().is_some() && named.all(|mission| mission.closed_on.is_some())
+        };
+        let kept = self.store().map(|store| crate::waits::Kept::read(&store));
+        let lapsed = crate::waits::mark(
+            &mut agents,
+            &crate::waits::Scene {
+                decisions: &decisions,
+                settled: &settled,
+                kept: &kept.unwrap_or_default(),
+                closed: &missions_closed,
+                digest: &|session| self.digest(session),
+                now: crate::acts::now_ms(),
+            },
+        );
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
@@ -1635,7 +1655,7 @@ impl Sources {
         let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
-            lapsed: Vec::new(),
+            lapsed,
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),

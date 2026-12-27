@@ -1,0 +1,192 @@
+//! Sentences agents really end their turns with. As many must say nothing as
+//! must say something: a red line for nothing is a line nobody reads again.
+
+use super::*;
+
+fn found(text: &str, to: Speaks, name: Option<&str>) -> Option<String> {
+    waits_for_the_person(text, to, name).map(|found| found.sentence)
+}
+
+/// Its words are for the person: they wait.
+const WAITS: &[&str] = &[
+    // French.
+    "Tout est vert. J'attends ton accord pour publier.",
+    "J’attends ton feu vert avant de fusionner.",
+    "La 0.24.3 attend toujours ton accord, dans la page ouverte dans ton navigateur.",
+    "Je n'attends que ton oui.",
+    "**Il ne manque que ton accord** pour installer la version.",
+    "Il me faut ton accord pour supprimer la branche.",
+    "J'ai besoin de ta décision sur le format des exports.",
+    "En attente : ta réponse sur la consigne des workers.",
+    "Deux réponses de toi restent attendues : la phrase de fusion et ton avis ici.",
+    "J'attends la parole de la personne pour pousser.",
+    "Le oui de la personne reste en attente ; rien d'autre ne me retient.",
+    "La publication attend le oui de Jeff, donné directement à la session qui publie.",
+    "Dis-moi si je publie maintenant.",
+    "Les deux pistes tiennent. Dis-moi laquelle tu préfères.",
+    "Je suis prêt : dès que tu valides, je lance la migration.",
+    "La suite dépend de toi.",
+    "C'est à toi de trancher entre les deux.",
+    "Veux-tu que je pousse la branche ?",
+    "Tout est prêt. Je publie ?",
+    "Es-tu d'accord pour que la 0.25.0 reprenne la branche de base ?",
+    "Je vous propose la seconde option. Pouvez-vous confirmer ?",
+    "Question pour Jeff à son réveil : le lead pourra-t-il aussi le faire ?",
+    // English.
+    "Everything is green. I'm waiting for your go to publish.",
+    "Ready to merge, waiting on your approval.",
+    "Blocked: I need your decision on the schema before I go on.",
+    "Your approval is needed to delete the old table.",
+    "The release is pending your sign-off.",
+    "I am waiting for you to log in to the dashboard.",
+    "I'll wait for your answer before touching the database.",
+    "Waiting for the person's yes.",
+    "This waits for the user's confirmation.",
+    "I need a yes from you to push.",
+    "Let me know whether to publish now.",
+    "Two designs work. Tell me which one to build.",
+    "Once you confirm, I will run the migration.",
+    "It's up to you: the first is faster, the second is safer.",
+    "Do you want me to push the branch?",
+    "Should I go ahead and remove the worktree?",
+    "I found two ways to fix it. Which one do you prefer?",
+    "The plan is above. Shall I start?",
+];
+
+/// Nothing here waits for the person.
+const DOES_NOT: &[&str] = &[
+    // Another agent, a build, its lead.
+    "J'attends la relecture de `relecteur-daemon`, puis l'accord de `volee-0-24-0`.",
+    "Mes trois workers continuent ; j'attends leur premier compte rendu.",
+    "J'attends maintenant la CI de la PR 223.",
+    "J'attends la fusion de la 0.24.3 dans la branche.",
+    "`souris-0-24` a fini sa part et attend. Rien d'autre à faire pour l'instant.",
+    "J'attends la fin de la publication.",
+    "Je n'ai rien compilé. J'attends la réponse du lead.",
+    "I'm waiting for the build to finish.",
+    "Waiting for the reviewer to report back.",
+    "I asked my lead and wait for its answer.",
+    "The tests are running; I will be woken when they end.",
+    "Waiting on CI before I merge.",
+    // Said not to wait.
+    "Je n'attends rien de toi.",
+    "Rien ne t'attend, aucun agent n'est coupé en plein travail.",
+    "Rien de nouveau n'attend Jeff : toujours son oui pour publier.",
+    "Je n'ai pas besoin de ton accord pour ça, je continue.",
+    "J'ai fini sans attendre ta réponse, elle ne changeait rien.",
+    "Nothing waits for your approval.",
+    "No need to wait for your answer: the default was the right one.",
+    "I am not waiting for you.",
+    // About agents in general.
+    "Un agent qui attend ta validation passera toujours par une vraie question.",
+    "An agent that waits for your approval now shows in red.",
+    "Mes agents passent par une vraie question quand il faut ta parole.",
+    // Answered, over, or later.
+    "Le coordinateur a enregistré ton accord et attend maintenant ses quatre agents.",
+    "Une réparation automatique attendra ton oui avant d'être publiée.",
+    "J'ai reçu ton accord et j'ai publié.",
+    "Tu voulais savoir si la base suit ? Oui, elle suit. C'est livré.",
+    "You asked whether it scales? It does, up to a million rows.",
+    "J'attends le verdict de la relecture avant de te demander ton accord.",
+    "I wait for the review, then I will ask for your approval.",
+    "Thanks for your approval: version 0.24.0 is published.",
+    // Supposed.
+    "Si quelque chose a besoin de ton accord, je te le dirai ici.",
+    "If it needs your approval, I will ask with a question.",
+    "Quand tu as fini, dis-moi « c'est tout ».",
+    "Si ce n'est pas ce que tu as vu, dis-moi sur quelle scène tu étais.",
+    // Courtesies.
+    "C'est livré. Dis-moi si tu veux autre chose.",
+    "Done. Let me know if you need anything else.",
+    "All tests pass. Let me know if you have any questions.",
+    "C'est corrigé, n'hésite pas si besoin.",
+    "Done! Anything else?",
+    // Rhetorical, or about something else.
+    "Pourquoi maintenant ? Parce que la base change demain.",
+    "How does it know? It reads the header first.",
+    "Why did it fail?",
+    // Quoted: somebody else's words.
+    "Le worker avait écrit « j'attends ton accord » et volee le disait au repos.",
+    "The line now reads \"waiting for your approval\" in red.",
+    "```\nwaiting for your approval\n```\nThat is the new line.",
+    "Personne n'attend ce résultat.",
+    "Terminé : deux commits, les tests passent.",
+    "Done: two commits, cargo test passes.",
+];
+
+#[test]
+fn the_sentences_that_wait_for_the_person() {
+    let missed: Vec<_> = WAITS
+        .iter()
+        .filter(|text| found(text, Speaks::ToThePerson, Some("jeff")).is_none())
+        .collect();
+    assert!(missed.is_empty(), "missed: {missed:#?}");
+}
+
+#[test]
+fn the_sentences_that_do_not() {
+    let wrong: Vec<_> = DOES_NOT
+        .iter()
+        .filter_map(|text| found(text, Speaks::ToThePerson, Some("jeff")))
+        .collect();
+    assert!(wrong.is_empty(), "wrong: {wrong:#?}");
+    assert!(DOES_NOT.len() >= WAITS.len());
+}
+
+/// "You" is the agent that wrote: only words that name the person are theirs.
+#[test]
+fn an_answer_to_another_agent_speaks_to_that_agent() {
+    let to = Speaks::ToAnAgent;
+    for text in [
+        "J'attends ton signal pour compiler.",
+        "Waiting for your go.",
+        "Veux-tu que je livre maintenant ?",
+        "Dis-moi si je continue.",
+        "Tell me which one to build.",
+    ] {
+        assert_eq!(found(text, to, Some("jeff")), None, "{text}");
+    }
+    for text in [
+        "J'attends l'accord de la personne pour publier.",
+        "Everything is ready; it waits for the person's yes.",
+        "Je suis bloqué : j'attends Jeff.",
+    ] {
+        let said = found(text, to, Some("jeff"));
+        assert!(said.is_some(), "{text}");
+    }
+}
+
+#[test]
+fn it_is_found_anywhere_and_shown_on_one_line() {
+    let text = "# Report\n\n- **Fait :** les écrans.\n- **Bloqué :** j'attends ton accord pour \
+                publier la 0.25.0.\n\nLes tests passent.";
+    assert_eq!(
+        found(text, Speaks::ToThePerson, None).as_deref(),
+        Some("Bloqué : j'attends ton accord pour publier la 0.25.0.")
+    );
+    let long = format!("I need your approval to {}.", "publish ".repeat(80));
+    let shown = found(&long, Speaks::ToThePerson, None).unwrap();
+    assert!(shown.chars().count() <= SHOWN && shown.ends_with('…'));
+    assert_eq!(found("", Speaks::ToThePerson, None), None);
+}
+
+#[test]
+fn a_login_is_a_name_only_when_it_can_be_one() {
+    assert_eq!(name_of("jeff".to_owned()).as_deref(), Some("jeff"));
+    for login in ["root", "user", "ab", "ci-runner", "u1234"] {
+        assert_eq!(name_of(login.to_owned()), None, "{login}");
+    }
+}
+
+#[test]
+fn a_question_at_the_end_is_told_from_words_that_say_it() {
+    let asks = |text| {
+        waits_for_the_person(text, Speaks::ToThePerson, None)
+            .unwrap()
+            .asks
+    };
+    assert!(asks("Do you want me to push the branch?"));
+    assert!(!asks(
+        "I need your approval. Do you want me to push the branch?"
+    ));
+}
