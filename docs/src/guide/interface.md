@@ -79,7 +79,8 @@ Everywhere:
 | `esc` | Clear the filter, else go to the rail |
 | `/` | Filter; `↵` keeps it, `esc` clears it |
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
-| `↵` | [View the agent](#the-live-view) |
+| `↵` | [Open the agent's conversation](#the-live-view), to read it |
+| `i` | Open it to write |
 | `p`, `shift+enter` | [In your multiplexer](multiplexers.md#in-the-multiplexer-p-or-shiftenter): go to its pane, else open a tab on it |
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
@@ -443,7 +444,8 @@ when it says that `ctrl` was held; when it does not, volee says to use
 An agent's conversation opens in a window over volee: its screen as it is now, and
 two modes, as in Vim. `↵` opens it in **NORMAL**, where the keys are volee's and
 none reaches the agent. `i` opens it in **INSERT**, where every key is the
-agent's.
+agent's. Among the requests that wait, `a` allows a permission always, and only `i`
+opens in INSERT.
 
 | In NORMAL | What it does |
 | --- | --- |
@@ -476,6 +478,8 @@ Otherwise volee moves in the lines the terminal kept, at most 10,000, without
 touching the pane, and what the agent prints meanwhile does not move what you
 read. A program that draws the whole screen and reads no mouse keeps no history
 volee could show: it says so. `i` goes back to the end.
+
+The decision is [ADR 0064](../adr/0064-a-conversation-has-two-modes.md).
 
 The window takes most of the screen, and all of it on a small one (under 100
 columns or 30 rows). Where the screen comes from depends on where the agent runs:

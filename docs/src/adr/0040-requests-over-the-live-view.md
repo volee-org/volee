@@ -1,6 +1,7 @@
 # 0040. What waits for you shows over the live view
 
-- Status: Accepted
+- Status: Accepted. Amended by [0064](0064-a-conversation-has-two-modes.md): the key is
+  `n` in NORMAL, and no function key; `view.requests` may add one that works in INSERT.
 - Date: 2026-12-24
 - Amends: [0017](0017-live-view.md)
 

@@ -1,6 +1,6 @@
 # 0048. volee selects text itself, panel by panel
 
-- Status: Accepted
+- Status: Accepted. Amended on 2026-12-27 for the addresses a program breaks (below).
 - Date: 2026-12-24
 
 ## Context
@@ -45,6 +45,15 @@ or gives the text to tmux, whose default ignores OSC 52 from a pane.
 characters; anything unusual in the path is percent-encoded. It is one argument
 of a program, with no shell. The visible text is what opens: the target
 of an OSC 8 link is not followed, because it can differ from what is read.
+
+**An address that may be broken is not opened** (2026-12-27). A program that wraps its
+own text, as Claude Code does, breaks a long address inside its margin, and nothing
+on the screen says so: volee opened the first row alone, which leads elsewhere.
+An address is now taken for whole only when the program had room to go on after
+it. The rows of a broken one are joined on one proof: the program names the target
+of the link, and the rows read together as that target, a missing scheme apart. The target is a proof there,
+never a destination of its own: when a text reads anything else than where it leads,
+nothing opens and volee says where.
 
 ## Consequences
 

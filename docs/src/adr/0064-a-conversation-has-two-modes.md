@@ -1,0 +1,79 @@
+# 0064. A conversation opens in a window, with two modes
+
+- Status: Accepted. Amends [0017](0017-live-view.md) (every key went to the pane as
+  soon as the view opened), [0024](0024-terminal-inside-volee.md) (the way back
+  closed the view), [0026](0026-live-view-resizes-the-pane.md) (the size of the
+  view) and [0040](0040-requests-over-the-live-view.md) (`f2`). Keeps
+  [0041](0041-keys-follow-what-is-seen.md) and
+  [0059](0059-in-doubt-it-is-not-the-person.md), and applies them to the modes.
+- Date: 2026-12-27
+
+## Context
+
+The live view took the whole screen, and every key went to the agent as soon as it
+opened. The person who only wanted to read had to leave by the one key that was
+volee's, could not read what had scrolled away, and reached nothing of volee without
+that key: not the diff, not the next agent. A second key was taken for what waits,
+`f2`, which many keyboards keep for the screen and the sound.
+
+A letter typed in the wrong place costs more here than anywhere: it is said to an
+agent, or it is lost.
+
+## Decision
+
+1. **A conversation is a window** with the frame of the others
+   ([0060](0060-one-frame-for-every-window.md)), over the faded screen. Its title says
+   the state, the name, the project, the mission and the action. `f` gives it the
+   whole screen, and volee remembers it; under 100 columns or 30 rows it always has it.
+2. **It has two modes, as Vim.** In NORMAL the keys are volee's and none reaches the
+   agent. In INSERT all of them are the agent's, `esc` and `ctrl+c` included, but
+   one: `view.back` goes to NORMAL, and closes from there.
+3. **`↵` opens in NORMAL, `i` in INSERT**, from everywhere and for every agent, one
+   just started or one that asks a question in its terminal too. One rule is
+   learned once; one that depends on the agent would be guessed each time.
+4. **The mode is said three times**: a label, the colour of the frame, and the
+   cursor, drawn only in INSERT. A click never changes it.
+5. **What is typed goes to one place, whole.** After `i` everything waits for the
+   agent, in order, while its screen is being reached, and volee says so when it could
+   not be sent. A text that arrives in one go in NORMAL acts on nothing, reaches
+   nobody, and is said. When the mode changes without the person, the guard of
+   0059 holds what they were typing.
+6. **NORMAL moves in the history and types nothing for it.** A program that reads the
+   mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL
+   may send, and only while it still reads the mouse. For any other, the view
+   moves in the lines the terminal kept: Rex sends them with the screen, tmux gives
+   them by `capture-pane`, and a terminal of volee's own keeps up to 10,000 of them
+   and a million cells. What is printed meanwhile does not move what is being read.
+   A program that draws the whole screen and reads no mouse has no history that
+   volee can see: the reason is said.
+7. **No function key**, anywhere in volee. What waits opens with `n` in NORMAL and
+   among the birds, and by a click on the badge. `view.requests` may add one `ctrl` or
+   `alt` key that works in INSERT too. A function key in an old configuration is
+   still read; `f2` still works for one version. Neither is shown.
+
+## Consequences
+
+- One more key before typing: `↵` then `i`, or `i` alone from the tree.
+- Reading, the diff and the next agent need no way out of the conversation.
+- The pane of an agent is as big as the inside of the window: it changes size when
+  the person goes from the window to the whole screen.
+- A program moved in its own history stays there for whoever looks at its pane.
+  volee turns the wheel back when INSERT begins and when the view of a pane closes,
+  as far as it can tell: the program does not say where it is.
+- When a full history loses its oldest lines, what is being read is found again by what
+  it says. Once it is gone, the view stays at the same distance from the end.
+- `ctrl` and `alt` keys set for `view.requests` never reach the agent while something
+  waits.
+
+## Alternatives considered
+
+- **Open in INSERT, as before.** One key less to answer, but reading stays the
+  exception, and a letter meant for volee is said to an agent.
+- **INSERT for an agent that asks something.** The mode would depend on what the
+  person may not have seen.
+- **tmux's copy mode for the history.** It exists, but it changes the pane for
+  everybody who looks at it, and keys then go to tmux.
+- **`page up` and `page down` typed to the program.** They mean something else in
+  each program, and NORMAL would type.
+- **Another function key, or `ctrl` and a letter, for what waits.** Every free one is
+  awkward on some keyboard or used by some agent. `n` after `ctrl+q` is neither.

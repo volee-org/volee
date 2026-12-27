@@ -68,8 +68,9 @@ what was decided, `5` the worktrees.
 
 <img src="docs/src/images/tour/open.gif" alt="the card of an agent, then its screen" width="860">
 
-`o` opens everything volee knows of an agent. `↵` opens its screen inside
-volee, what you type goes to it, and `ctrl+q` goes back to volee.
+`o` opens everything volee knows of an agent. `↵` opens its conversation in a
+window: read, move in the history, go to the next agent. `i` writes to it, `ctrl+q`
+stops writing, `q` closes.
 
 ### 3. Decide without leaving the screen
 
@@ -110,7 +111,7 @@ and `gh`. The daemon never starts an agent and never holds a terminal. Rules
 | `?` | every key of the screen you are on |
 | `1` to `5` | Tree, All, Messages, Journal, Worktrees |
 | `↑↓←→` or `hjkl` | move |
-| `↵` | open the agent's screen inside volee (`ctrl+q` goes back to volee) |
+| `↵`, `i` | open the agent's conversation to read it, or to write (`ctrl+q` stops writing, then closes) |
 | `p` | show it in Rex, tmux, tuios or herdr, when volee runs in one: its pane, else a new tab |
 | `o` | open: the whole request, or the finished work |
 | `y` `a` `n` | allow once, always, deny |
