@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, Mou
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
-use super::{Early, NOT_SENT, Said, Sight, ViewMode};
+use super::{Early, LiveView, NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -1263,4 +1263,41 @@ fn what_is_typed_for_a_program_that_ends_without_a_screen_is_said_not_sent() {
     app.by_itself(|app| app.live_said(Said::Update(gone)));
     assert!(early.ready(app.live.as_ref()).is_empty());
     assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+}
+
+#[test]
+fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
+    let shown = |waits| {
+        let frame = Frame {
+            waits,
+            ..frame(95, 26)
+        };
+        Said::Update(Update::Frame(Box::new(frame)))
+    };
+    let typed = || {
+        let (mut app, mut early) = (app(), Early::default());
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        app.live_said(Said::Own);
+        app.live_said(shown(true));
+        let sent = press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+        let Some(Effect::Relay(input)) = sent else {
+            panic!("{sent:?}");
+        };
+        early.push(input);
+        let screen = screen(&mut app, 100, 30);
+        assert!(screen.contains("keys wait for api-orders"), "{screen}");
+        assert!(early.ready(app.live.as_ref()).is_empty());
+        (app, early)
+    };
+    // It was only the reason why it ended.
+    let (mut app, mut early) = typed();
+    let gone = Update::Gone("the program ended (exit status: 1)".to_owned());
+    app.by_itself(|app| app.live_said(Said::Update(gone)));
+    assert!(app.live.as_ref().is_some_and(LiveView::unsent));
+    assert!(early.ready(app.live.as_ref()).is_empty());
+    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+    // It reads now.
+    let (mut app, mut early) = typed();
+    app.live_said(shown(false));
+    assert_eq!(early.ready(app.live.as_ref()).len(), 1);
 }

@@ -807,9 +807,13 @@ impl App {
                 view.own = true;
             }
             Said::Update(Update::Frame(frame)) => {
+                // A program that does not read its terminal yet may be showing
+                // why it ends: what was typed still waits here.
+                if !frame.waits {
+                    view.phase = Phase::Live;
+                    view.waiting = false;
+                }
                 view.frame = Some(frame);
-                view.phase = Phase::Live;
-                view.waiting = false;
             }
             Said::Update(Update::Left(why)) => view.phase = Phase::Left(why),
             Said::Update(Update::Gone(why)) => {
