@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::settings::{Said, Spec, at, put};
+use crate::settings::{Kind, NONE, Said, Spec, at, put};
 
 /// A file of volee's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -82,7 +82,9 @@ pub fn choose(path: &Path, values: &[(&Spec, Option<&Value>)]) -> io::Result<()>
     let mut table = read(path)?;
     let before = table.clone();
     for (spec, value) in values {
-        put(&mut table, spec.at, *value);
+        // No hours are written as none: whoever reads the file expects hours.
+        let none = |value: &&Value| matches!(spec.kind, Kind::Hours(_)) && **value == NONE;
+        put(&mut table, spec.at, value.filter(|value| !none(value)));
     }
     if table == before {
         return Ok(());
@@ -194,6 +196,18 @@ mod tests {
             assert_eq!(chosen.said(spec), Said::Nothing);
             assert_eq!(chosen.elsewhere(spec), None);
         }
+    }
+
+    #[test]
+    fn no_quiet_hours_are_not_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.lua");
+        let file = Kept::Sound.beside(&config);
+        let hours = find("sound.quiet_hours").unwrap();
+        std::fs::write(&file, r#"{"volume": 30, "quiet_hours": "22:00-07:00"}"#).unwrap();
+        choose(&file, &[(hours, Some(&json!(NONE)))]).unwrap();
+        assert_eq!(Value::Object(read(&file).unwrap()), json!({ "volume": 30 }));
+        assert_eq!(Chosen::read(&config).said(hours), Said::Nothing);
     }
 
     #[test]

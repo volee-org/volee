@@ -252,7 +252,7 @@ impl Live {
         };
         let chosen = Chosen::read(&self.config_file);
         kept.read(&chosen);
-        let values: BTreeMap<&'static str, Settled> = rules::all()
+        let mut values: BTreeMap<&'static str, Settled> = rules::all()
             .map(|spec| {
                 let said = written.as_ref().and_then(|written| written.get(spec));
                 let config = match said.or_else(|| self.given.get(spec)) {
@@ -267,6 +267,17 @@ impl Live {
             .collect();
         let sounds = volee_sound::available(&self.home);
         let loud = volee_sound::Settings::load(&self.config_file, &self.home);
+        // The sounds read their file themselves: what they make of it is shown.
+        for (key, settled) in &mut values {
+            let Some(real) = heard(key, &loud).filter(|real| *real != settled.value) else {
+                continue;
+            };
+            settled.value = real;
+            settled.problem.get_or_insert_with(|| {
+                "sound.json says something volee cannot read: this is what holds meanwhile"
+                    .to_owned()
+            });
+        }
         let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
         let mut rows: Vec<Setting> = ROWS
             .iter()
@@ -493,6 +504,21 @@ impl Live {
             format!("{key} is {now} (it was {})", shown(&before.value)),
         )
     }
+}
+
+/// What the sounds go by for `key`; `None` for what is no switch nor number of
+/// theirs.
+fn heard(key: &str, loud: &volee_sound::Settings) -> Option<Value> {
+    let key = key.strip_prefix("sound.")?;
+    Some(match key {
+        "enabled" => loud.enabled.into(),
+        "volume" => loud.volume.into(),
+        "remind_after" => loud.remind_after.into(),
+        _ => {
+            let kind = volee_sound::Kind::parse(key.strip_suffix(".enabled")?)?;
+            loud.kind(kind).enabled.into()
+        }
+    })
 }
 
 /// `row` as the person sees it.
@@ -1018,6 +1044,17 @@ mod tests {
         assert!(choose("sound.quiet_hours", &json!(NONE)).ok);
         let loud = volee_sound::Settings::load(&live.config_file, &live.home);
         assert_eq!(loud.volume, 40);
+    }
+
+    #[test]
+    fn the_window_says_what_the_sounds_make_of_a_wrong_value() {
+        let bench = Bench::new();
+        bench.write("sound.json", r#"{"enabled": false, "volume": "loud"}"#);
+        let live = bench.live();
+        let loud = volee_sound::Settings::load(&live.config_file, &live.home);
+        assert_eq!(row(&live, "sound.volume").value, json!(loud.volume));
+        assert_eq!(row(&live, "sound.enabled").value, json!(loud.enabled));
+        assert!(row(&live, "sound.volume").problem.is_some());
     }
 
     #[test]
