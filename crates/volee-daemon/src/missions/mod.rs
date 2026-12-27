@@ -17,7 +17,7 @@ use std::path::Path;
 
 use volee_proto::records::{LaunchRecord, MissionTree};
 use volee_proto::ui::Place;
-use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, undone};
+use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, waiting};
 
 use crate::ui::LaunchStore;
 
@@ -75,14 +75,9 @@ pub(crate) fn closed_list(mission: &LaunchRecord) -> Option<&'static str> {
 /// Why nobody merges the branch of `mission` now.
 pub(crate) fn not_merged(mission: &LaunchRecord) -> Option<String> {
     let name = mission.mission.as_deref().unwrap_or_default();
-    if let Some(action) = undone(&mission.actions, false).first() {
-        let where_it_is = if action.state == Step::Doing {
-            "is not said done"
-        } else {
-            "is not done"
-        };
+    if let Some(action) = waiting(&mission.actions).first() {
         return Some(format!(
-            "{} of the mission {name} {where_it_is}. Once it is: volee done \"<what came of it>\" \
+            "{} of the mission {name} did not start. Once it is done: volee done \"<what came of it>\" \
              --action {name}/{}, or drop it",
             cited(action),
             action.id

@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 use std::sync::{Arc, PoisonError};
 
+use volee_core::state::AgentState;
 use volee_git::GitCli;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
@@ -213,7 +214,9 @@ fn only_one<'a>(mission: &'a LaunchRecord, launch: &LaunchRecord) -> Result<&'a 
     let had: Vec<&Action> = mission.actions.iter().filter(its).collect();
     // One that says it has it, before volee saw that.
     let open = |a: &&&Action| a.state != Step::Done;
-    let doing = had.iter().find(|a| a.state == Step::Doing);
+    let doing = had.iter().filter(|a| a.state == Step::Doing);
+    // One it said nothing of may still be there: the last it got is the one.
+    let doing = doing.max_by_key(|a| a.started_at);
     let doing = doing.or_else(|| had.iter().find(open));
     let doing = doing.ok_or_else(|| {
         "nothing of yours is in progress: what you had is done already. volee gives you the next \
@@ -530,7 +533,8 @@ fn start(
             .collect();
         if !left.is_empty() {
             return Err(format!(
-                "the release waits for what is asked: {}. Let it end, or drop it",
+                "the release waits for what is asked: {}. Let it end, say what came of it \
+                 (volee done), or drop it",
                 left.join("; ")
             ));
         }
@@ -571,14 +575,18 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
             Some(id),
             format!("action {id} is {what}: {} gets it now", launch.name),
         ),
-        Who::Busy(launch) => Did::done(
-            &name,
-            Some(id),
-            format!(
-                "action {id} is {what}: {} gets it when what it does is done",
-                launch.name
-            ),
-        ),
+        Who::Busy(launch) => {
+            // Within the minute volee waits before it says that what it did has no result.
+            let agent = next::agent_of(here.snapshot, launch);
+            let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
+                "does not run, and what it did has no result yet. Within two minutes volee gives \
+                 this to it, or asks for a new agent"
+            } else {
+                "gets it when what it does is done"
+            };
+            let message = format!("action {id} is {what}: {} {when}", launch.name);
+            Did::done(&name, Some(id), message)
+        }
         Who::New(why) => {
             let agent = new_agent(here, mission, action);
             let mut did = Did::done(

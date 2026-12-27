@@ -91,8 +91,9 @@ Nothing is forced, no branch is deleted, and a merge that git or GitHub cannot
 show afterwards is reported as failed.
 
 **Automatic merge** happens only when your [rules](../reference/rules.md) say
-so for a low risk change, in a repository you listed in `auto_merge_repos`. The
-Journal says it was a rule.
+so for a low risk change, in a repository you listed in `auto_merge_repos`, and never
+while something asked of its mission has no result (`volee done`). The Journal says it was
+a rule.
 
 ## Asking for a fix
 

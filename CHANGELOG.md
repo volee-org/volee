@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.25.0] - 2026-12-27
+
+All work is now a mission, and a mission is a list of actions. You say what you want, one agent does it on a branch of its own, says what came of it and proposes what comes next, and you choose. What was asked, by whom, and what came of it stay in one place until you close the mission. A coordinator is there only when you ask for one.
+
+Upgrading:
+
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **Agents launched before this version stay where they are**: those that had no mission are listed under **No mission**, and that section goes with the last of them.
+- **volee now chooses the model and the effort when you name none**, from the words of the task, and says why: `opus` for code or a review, `haiku` for tidying. `--model` and `--effort` always win, and `best` and `light` in `config.lua` change the two models.
+- **Scripts: a program with no terminal can no longer add a worker to a mission.** It may still open one with `volee launch worker`. A scheduled job or a launcher is concerned; a command you type, through `ssh` too, is not.
+- **Scripts: `volee launch worker --mission X` is refused when no open mission is called X**, and the refusal lists those that are open.
+- **The database keeps its version**: 0.24.3 can still open it, and shows your missions, their agents and branches.
+- **Avoid going back to 0.24.3 while missions are open**: a mission that it writes again may lose its actions (the Journal keeps them), and an agent it launches in a mission has no action there. It also ignores the whole `config.lua` when it has a key it does not know: take out `birds_after`, `claude.best`, `claude.light` and `repos.<name>.versions` first.
+
+### Added
+
+- **tui**: Open a mission from what you want, in your own words, with `space a w`: the name, the model and the effort follow your words until you change them. `space a m` opens the same window with a coordinator, for several agents or repositories
+- **tui**: See what a mission has done, does and has next: `2 done · 1 doing · 1 next` on its line, and each action with its result when you zoom on it (`+`). `n` asks for one more, `s` starts one
+- **tui**: Read what came of an action with `o`, and start what comes next with one digit. The same agent goes on, or a new one whose model and effort are said first. What an agent proposes never starts by itself
+- **cli**: Do the same from a shell: `volee mission show`, `ask`, `start`, `drop` and `move`. An agent says that its action is done, and proposes the next ones, with `volee done`
+- **cli**: Put what is wrong in a repository in the mission of its next version, whoever finds it, with `volee fix <repository> "<what is wrong>"`: two agents that find something no longer open two branches. `versions = false` turns the versions off for a repository
+- **tui**: Follow a version until its release: what it waits for, whether volee saw all its tests pass, and a release that only you or the lead above can start
+- **tui**: Close every mission that is over with one yes (`space a z`). Those that would lose something stay open, with the reason
+- **tui**: Watch the birds when nobody has touched volee for five minutes. What you do then only brings your screen back. `space u b`, or `birds_after` in `config.lua`, chooses after how long, or never
+
+### Changed
+
+- **tui**: Show a mission of one agent as one card, one line and one bird. Its branch is shown once something is written on it
+- **tui**: Take a mission that is over out of the Tree and the birds. It stays in the rail and in All, `to close`
+- **cli**: Name what was asked and has no result before a mission closes: `volee mission close` refuses until you pass `--undone` with the numbers
+- **daemon**: Close no mission while an agent of it runs that the close does not stop
+- **launch**: Tell agents to ask you with the question tool when only you can unblock them, never in a text nobody shows you
+- **daemon**: Take the mission of an agent along when you link that agent, its only one, to a lead
+
+### Fixed
+
+- **daemon**: Leave ended an agent you quit in its own terminal, with `/exit` or `ctrl+c`: a report could start it again
+- **daemon**: Say `delivered, can end` only of a worker whose commits are on the branch of its open mission. It was also said of one whose mission was closed, and whose new commit was nowhere else
+- **daemon**: Keep a worktree on no branch when only `origin` had its commit at the last fetch: that branch may be gone since
+- **daemon**: No longer list again, for a link you made by hand, the stopped sessions of a mission closed long ago
+
+### Known limits
+
+- `←` or `/clear` in the session of a coordinator can make volee start its former conversation again. This was already so in 0.24.3.
+- volee sees the tests of a version pass only when the whole suite is run as a plain command (`cargo test`, not `cargo test | tail`). Otherwise it says that they are not known, and you may still release.
+- An action that needs a new agent waits while no volee is open to launch it.
+- An agent you take up outside volee in the very moment its mission closes can still lose its worktree.
+
 ## [0.24.3] - 2026-12-26
 
 The birds and the Tree show the same agents again: whoever has open work keeps their place when their session is stopped.
@@ -1060,6 +1108,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.25.0]: https://github.com/volee-org/volee/compare/v0.24.3...v0.25.0
 [0.24.3]: https://github.com/volee-org/volee/compare/v0.24.2...v0.24.3
 [0.24.2]: https://github.com/volee-org/volee/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/volee-org/volee/compare/v0.24.0...v0.24.1
