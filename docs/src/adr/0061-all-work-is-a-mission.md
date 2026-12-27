@@ -163,6 +163,11 @@ An earlier volee opens the database, shows these missions and keeps their agents
 branches and worktrees. A record it writes again loses its actions, which are still in
 the Journal.
 
+- **A mission that is over makes room, and is never closed by itself.** Read, with nothing asked
+  left, its sessions ended and its work merged, it leaves the Tree and the birds: with every
+  task a mission, they would fill with what is done. It stays listed, to close, and one
+  yes closes all of them but those that would lose something.
+
 ## Consequences
 
 - There is one way to start work and one place to read what was asked. A task in one

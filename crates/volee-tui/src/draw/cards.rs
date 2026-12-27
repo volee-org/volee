@@ -29,6 +29,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         [] => "TREE".to_owned(),
         [root, ..] => match app.left_under(root) {
             Some(from) => format!("TREE · left by {}", from.title()),
+            None if app.to_close(root) => "TREE · to close".to_owned(),
             None if app.mission_shown(root).is_some() => "TREE · missions".to_owned(),
             None if root.before_missions => "TREE · no mission · launched before 0.25.0".to_owned(),
             None => "TREE · on their own".to_owned(),
@@ -840,7 +841,9 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     };
     let node_above = crate::missions::facts::is_node(agent);
     let state = match status {
-        _ if node_above => format!("{} {}", glyph(app, status), app.summary(agent)),
+        _ if node_above && !app.to_close(agent) => {
+            format!("{} {}", glyph(app, status), app.summary(agent))
+        }
         Status::Waits(1) => "◉ 1 worker waits".to_owned(),
         Status::Waits(n) => format!("◉ {n} workers wait"),
         _ => {
@@ -851,7 +854,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             let next = app.next_of(agent).filter(|_| status == Status::Result);
             if let Some(next) = next {
                 format!("{} {} · {next}", glyph(app, status), status.said())
-            } else if age.is_empty() {
+            } else if age.is_empty() || app.to_close(agent) {
                 format!("{} {}", glyph(app, status), app.words(agent, status))
             } else {
                 format!("{} {} · {age}", glyph(app, status), status.said())

@@ -205,6 +205,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
+| `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
 | `space g d`, `g r`, `g f`, `g m` | Changes, review, fix, merge of finished work |
 | `space o` | Open: everything volee knows of the agent |
@@ -689,6 +690,19 @@ too, under the name of that lead: `lead-developer (gone)`. The line then says
 `closed (N) · leads (N)`, and it goes back under its lead when that one is
 resumed. The same close can be asked of a lead,
 which runs `volee mission close` only when you ask it to.
+
+### The missions that are over
+
+A mission with no coordinator is over when nothing asked waits or is in progress, you read
+what came last of it, its sessions ended and all they committed is merged. What was proposed
+and never chosen does not hold it. It then leaves the Tree of its lead and
+[the birds](birds.md), and stays under **Missions** and in **All**, where it says `to close`. A
+mission nobody gave a result for stays where it is.
+
+`space a z` on one of them looks at **all** of them at once. A window says what closing each
+does, and `y` closes those that lose nothing. The others stay open, each with the reason: `space a c`
+closes one of them, and asks you about what it holds. Selected, they are drawn
+together in the Tree.
 
 ## Ending an agent
 

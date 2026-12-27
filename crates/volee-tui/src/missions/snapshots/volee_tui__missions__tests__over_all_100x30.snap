@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees                               rex
+ ✓ nothing waits for you     leads 1  ·  missions 4  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ─────────────────╮ ┏━ ALL · 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+│ ▾ LEADS ────────────── │ ┃      NAME             STATE      SINCE  REPO     CTX  CHANGES         ┃
+│   ◆ lead             ○ │ ┃                                                                       ┃
+│                        │ ┃  ▾ ◆ lead             idle       5 min  shop     38%                  ┃
+│ ▾ MISSIONS ─────────── │ ┃      ◆ checkout-slow  working    4 min  shop-api 38%  +36 −8 ↑1       ┃
+│   ◆ checkout-slow    ● │ ┃      ◆ volee 0.25.1   working    12 min volee    38%  +84 −12 ↑2      ┃
+│   ◆ volee 0.25.1     ● │ ┃▸   ▾ ◆ search-cart    to close          shop-api                      ┃
+│   ◆ login-times      ○ │ ┃        ◌ box          to close   3 min  shop-web 38%  no commit       ┃
+│▸  ◆ search-cart      ○ │ ┃        ◌ index        to close   20 min shop-api 38%  no commit       ┃
+│                        │ ┃      ◆ login-times    to close   6 min  shop-web 38%                  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · search-cart · to close ─────────────────────────────────────────────────────────────╮
+│ 2 ended                                                                                          │
+│ Mission: Search inside the cart                                                                  │
+│ 2 done                                                                                           │
+│                                                                                                  │
+│                                                                                                  │
+│ repo shop-api · 2 agents                                                                         │
+│ space a c Close mission    / Filter                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ALL   search-cart                                            / filter   ␣ menu   ? help   q quit

@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ nothing waits for you     leads 1  ·  missions 4  ·  launched 1
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃ ┏━ login-times ━━━━━━━━━━━━━━┓  ╭─ search-cart ────────────────╮                                                    ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead                   ○ │ ┃ ┃ ◌ to close                 ┃  │ ○ to close                   │                                                    ┃│                                    │
+│                              │ ┃ ┃ How long does a login las… ┃  │ Search inside the cart       │                                                    ┃│ ✓ TO READ · 0                      │
+│ ▾ MISSIONS ───────────────── │ ┃ ┃ 1 done · 3 proposed        ┃  │ 2 done                       │                                                    ┃│                                    │
+│   ◆ checkout-slow   2 next ● │ ┃ ┃ shop-web                   ┃  ╰──────────────────────────────╯                                                    ┃│                                    │
+│   ◆ volee 0.25.1    1 next ● │ ┃ ┃ Opus 5.5                   ┃                                                                                      ┃│                                    │
+│▸  ◆ login-times   to close ○ │ ┃ ┃ ctx ▰▰▰▱▱▱▱▱ 38%           ┃                                                                                      ┃│                                    │
+│   ◆ search-cart   to close ○ │ ┃ ┃                            ┃                                                                                      ┃│                                    │
+│                              │ ┃ ┃                            ┃                                                                                      ┃│                                    │
+│                              │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                                                      ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                                                                                                     ┃│                                    │
+╭─ mission · login-times ──────╮ ┃                                                                                                                     ┃│                                    │
+│ repo     shop-web            │ ┃                                                                                                                     ┃│                                    │
+│ model    Opus 5.5            │ ┃             ╔═ close 1 mission? ═══════════════════════════════════════════════════════════════════════════╗        ┃│                                    │
+│ ctx      38%                 │ ┃             ║                                                                                              ║        ┃│                                    │
+│ state    ◌ to close 6 min    │ ┃             ║  Each is marked closed, with today's date.                                                   ║        ┃│                                    │
+│ mission  login-times         │ ┃             ║                                                                                              ║        ┃│                                    │
+│ role     mission             │ ┃             ║  CLOSES · 1                                                                                  ║        ┃│                                    │
+│                              │ ┃             ║    login-times · 3 proposed, never chosen                                                    ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ║  STAYS OPEN · 1                                                                              ║        ┃│                                    │
+│                              │ ┃             ║    search-cart                                                                               ║        ┃│                                    │
+│                              │ ┃             ║      Kept the worktree of box: it has uncommitted changes.                                   ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ║  ␣ a c closes one of these, and asks about what it holds.                                    ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ║  y close 1   ↑↓ scroll   esc cancel                                                          ║        ┃│                                    │
+│                              │ ┃             ║                                                                                              ║        ┃│                                    │
+│                              │ ┃             ╚══════════════════════════════════════════════════════════════════════════════════════════════╝        ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+╭─ ▸ mission · login-times · to close ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 6 min ─╮
+│ Its process ended.                                                                                                                                                                         │
+│ Mission: How long does a login last?                                                                                                                                                       │
+│ 1 done · 3 proposed                                                                                                                                                                        │
+│                                                                                                                                                                                            │
+│ repo shop-web · one agent                                                                                                                                                                  │
+│ w Write    L Link    o Open its card    space a z Close what is over    space a c Close mission    / Filter                                                                                │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  CONFIRM   login-times                                                                                                                                                       y yes   esc no

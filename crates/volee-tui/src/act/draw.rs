@@ -582,6 +582,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Write { session, .. } => write_window(app, buffer, area, &session),
         Mode::Again { on, ask } => super::again::window(app, buffer, area, on.as_deref(), &ask),
         Mode::Clean(these) => super::builds::ask(app, buffer, area, &these),
+        Mode::CloseOver { looked, .. } => {
+            super::over::window(app, buffer, area, looked.as_deref());
+        }
         Mode::TidyAll { go, stay } => super::trees::ask(app, buffer, area, &go, &stay),
         Mode::Tidy {
             path,
@@ -913,8 +916,10 @@ fn close_mission(
         );
         return;
     }
-    // What an agent was doing, or files the person gave up.
-    let loss = plan.tidy.iter().any(|tidy| tidy.consented)
+    // What an agent was doing, files the person gave up, or what they asked for
+    // and nobody did.
+    let loss = !plan.undone.is_empty()
+        || plan.tidy.iter().any(|tidy| tidy.consented)
         || plan
             .stop
             .iter()
@@ -1599,6 +1604,7 @@ pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
         | Mode::Clean(_)
         | Mode::End { .. }
         | Mode::Release(_)
+        | Mode::CloseOver { .. }
         | Mode::Ignore { .. } => ("CONFIRM", theme::YELLOW.into(), "y yes   esc no"),
         Mode::CloseMission { .. } => ("CONFIRM", theme::YELLOW.into(), "↵ close   esc cancel"),
         Mode::Editors(_) => ("OPEN", theme::LAVENDER.into(), "esc cancel"),

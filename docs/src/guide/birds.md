@@ -31,7 +31,7 @@ empty place. The sessions outside a mission share the last branches. A bird
 keeps its color for as long as the screen is open, whoever comes or leaves.
 
 A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
-stops a session that rested for some hours, and the mission is still there. Any other session that
+stops a session that rested for some hours, and the mission is still there. Once a mission is [over](interface.md#the-missions-that-are-over) and you read what came of it, its birds leave, as it leaves the Tree. Any other session that
 ended has no bird: the tree is for who works, waits for you or rests. It is counted on the bottom line (`+2 in All`) and listed in All (`2`).
 
 A name is there when it can be read. A long one loses what its mission already says

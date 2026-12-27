@@ -6,7 +6,7 @@ use crate::app::{App, Effect, Section, Status, View};
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
-use volee_proto::work::{Answer, Change};
+use volee_proto::work::{Answer, Change, Origin, Step};
 
 const SIZES: [(u16, u16); 3] = [(190, 50), (100, 30), (80, 24)];
 
@@ -162,7 +162,7 @@ fn version_with(app: &mut App, tagged: bool, more: impl FnOnce(&mut MissionCard)
     change(app, |machine| {
         let card = &mut machine.missions[2];
         for action in card.actions.iter_mut().filter(|a| !a.release) {
-            action.state = volee_proto::work::Step::Done;
+            action.state = Step::Done;
             action.result = Some("Fixed, with a test.".to_owned());
             action.done_at = Some(NOW - 600_000);
         }
@@ -628,7 +628,7 @@ fn reading_an_old_result_leaves_the_new_one_to_read() {
     let mut app = zoomed("checkout-slow");
     change(&mut app, |m| {
         for (at, action) in m.missions[0].actions.iter_mut().enumerate().take(2) {
-            action.state = volee_proto::work::Step::Done;
+            action.state = Step::Done;
             action.result = Some(format!("result {}", at + 1));
             action.done_at = Some(NOW - 1000 + i64::try_from(at).unwrap());
         }
@@ -799,7 +799,7 @@ fn nothing_goes_while_a_request_is_on_its_way() {
     assert_eq!(key(&mut again, KeyCode::Char('s')), None, "it is started");
     change(&mut app, |m| {
         let action = &mut m.missions[1].actions[1];
-        action.state = volee_proto::work::Step::Doing;
+        action.state = Step::Doing;
         action.started_by = Some(volee_proto::work::Asker::person());
     });
     key(&mut app, KeyCode::Null);
@@ -880,4 +880,163 @@ fn the_panel_says_a_result_is_cut_only_when_it_is() {
             assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
         }
     }
+}
+
+/// The sessions of two missions ended: one said what came of it, the other
+/// both of its actions.
+fn ended(on: &str) -> App {
+    let mut app = app(on);
+    end_two(&mut app, |_| {});
+    app
+}
+
+/// The same, with something more to say of them.
+fn end_two(app: &mut App, more: impl FnOnce(&mut volee_proto::ui::Snapshot)) {
+    change(app, |machine| {
+        for card in &mut machine.missions {
+            if card.name != "search-cart" {
+                continue;
+            }
+            for (action, at) in card.actions.iter_mut().zip([NOW - 9_000, NOW - 8_000]) {
+                action.state = Step::Done;
+                action.done_at = Some(at);
+                action.result = Some("Done and merged.".to_owned());
+            }
+        }
+        let of = ["login-times", "search-cart"];
+        for agent in &mut machine.agents {
+            if agent.mission.as_deref().is_some_and(|m| of.contains(&m)) {
+                agent.alive = false;
+                agent.state = Some(volee_core::AgentState::Stopped);
+            }
+        }
+        more(machine);
+    });
+}
+
+fn read_all(app: &mut App) {
+    app.result_is_read("login-times", 1);
+    app.result_is_read("search-cart", 2);
+}
+
+fn birds(app: &App) -> Vec<String> {
+    let agents = app.snapshot.agents.iter();
+    let here = agents.filter(|a| app.perches(a));
+    here.map(App::name).collect()
+}
+
+#[test]
+fn a_mission_that_is_over_leaves_the_tree_and_the_birds_once_it_is_read() {
+    let mut app = ended("lead");
+    let node = node_id(&app);
+    let drawn = |app: &App| {
+        let rows = crate::tree::rows(app).into_iter();
+        rows.filter_map(|row| row.id).collect::<Vec<_>>()
+    };
+    // Something came of them that nobody read.
+    assert_eq!(app.over(), Vec::<String>::new());
+    assert!(drawn(&app).contains(&node));
+    assert!(birds(&app).contains(&"index".to_owned()));
+    read_all(&mut app);
+    assert_eq!(app.over(), ["login-times", "search-cart"]);
+    assert!(!drawn(&app).contains(&node));
+    assert!(!drawn(&app).contains(&"login-times".to_owned()));
+    for gone in ["login-times", "index", "box", "search-cart"] {
+        assert!(!birds(&app).contains(&gone.to_owned()), "{gone}");
+    }
+    assert!(birds(&app).contains(&"checkout-slow".to_owned()));
+    // They stay in MISSIONS and in All, and are drawn together when selected.
+    let listed: Vec<String> = app
+        .section(Section::Missions)
+        .into_iter()
+        .map(App::name)
+        .collect();
+    assert!(listed.contains(&"login-times".to_owned()));
+    app.selected = Some(node.clone());
+    assert!(drawn(&app).starts_with(&["login-times".to_owned(), node]));
+    look(&mut app, "over_tree");
+    key(&mut app, KeyCode::Char('2'));
+    look(&mut app, "over_all");
+}
+
+#[test]
+fn a_mission_that_still_has_something_is_not_over() {
+    let still = |change_it: fn(&mut MissionCard)| {
+        let mut app = ended("lead");
+        read_all(&mut app);
+        end_two(&mut app, |machine| {
+            let mut cards = machine.missions.iter_mut();
+            change_it(cards.find(|c| c.name == "login-times").unwrap());
+        });
+        !app.over().contains(&"login-times".to_owned())
+    };
+    assert!(!still(|_| {}));
+    assert!(still(|card| card.actions[0].result = None), "no result");
+    assert!(
+        still(|card| card.actions[1].origin = Origin::Asked),
+        "asked"
+    );
+    assert!(still(|card| card.actions[1].state = Step::Doing), "doing");
+    let chosen = |card: &mut MissionCard| {
+        card.actions[1].started_by = Some(volee_proto::work::Asker::person());
+    };
+    assert!(still(chosen), "chosen");
+    // Its session runs, or left commits nobody took.
+    for (alive, finished) in [(true, false), (false, true)] {
+        let mut app = ended("lead");
+        read_all(&mut app);
+        end_two(&mut app, |machine| {
+            for agent in &mut machine.agents {
+                if agent.session_id == "login-times" {
+                    (agent.alive, agent.finished) = (alive, finished);
+                }
+            }
+        });
+        assert_eq!(app.over(), ["search-cart"]);
+    }
+}
+
+#[test]
+fn one_yes_closes_every_mission_that_is_over_and_loses_nothing() {
+    let mut app = ended("login-times");
+    read_all(&mut app);
+    let names = vec!["login-times".to_owned(), "search-cart".to_owned()];
+    press(&mut app, " a");
+    assert!(screen(&mut app, 100, 30).contains("close finished"));
+    let asked = key(&mut app, KeyCode::Char('z'));
+    assert_eq!(asked, Some(Effect::PlanOver(names.clone())));
+    // Nothing goes before the machine was looked at.
+    app.now += 1_000;
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None);
+    let plan = |name: &str| crate::close::Plan {
+        mission: name.to_owned(),
+        ..crate::close::Plan::default()
+    };
+    let held = crate::close::Plan {
+        kept: vec![crate::close::Note {
+            name: "box".to_owned(),
+            why: "it has uncommitted changes".to_owned(),
+            ..crate::close::Note::default()
+        }],
+        ..plan(&names[1])
+    };
+    let found = vec![
+        (names[0].clone(), Ok(plan(&names[0]))),
+        (names[1].clone(), Ok(held)),
+    ];
+    app.by_itself(|app| app.can_close_over(found));
+    look(&mut app, "over_asked");
+    assert_eq!(key(&mut app, KeyCode::Char('y')), None, "too early");
+    app.now += 1_000;
+    screen(&mut app, 100, 30);
+    // One that went on while the window was read stops it all.
+    let mut other = app.clone();
+    end_two(&mut other, |machine| {
+        machine.missions[1].actions[1].origin = Origin::Asked;
+    });
+    other.now += 1_000;
+    screen(&mut other, 100, 30);
+    assert_eq!(key(&mut other, KeyCode::Char('y')), None);
+    let yes = key(&mut app, KeyCode::Char('y'));
+    assert_eq!(yes, Some(Effect::CloseOver(vec![plan("login-times")])));
 }

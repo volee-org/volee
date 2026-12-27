@@ -80,7 +80,7 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
 
 impl App {
     /// The demo closes a mission as the plan says, and writes nothing.
-    fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> Option<Effect> {
+    fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> String {
         let (closed, summary) = (plan.mission.clone(), summary.to_owned());
         let stopped: Vec<String> = plan.stop.iter().map(|s| s.session.clone()).collect();
         let gone: Vec<std::path::PathBuf> = plan.tidy.iter().map(|t| t.path.clone()).collect();
@@ -103,13 +103,37 @@ impl App {
             }
         }
         let report = plan.expected();
-        let message = crate::close::Report {
+        crate::close::Report {
             dry_run: false,
             ..report
         }
         .lines()
-        .join("\n");
-        self.done("close", message)
+        .join("\n")
+    }
+
+    /// What closing `mission` would do, on the invented machine.
+    fn would_close(&self, mission: &str) -> Option<Result<crate::close::Plan, Vec<String>>> {
+        let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
+        // Every invented session has a pane found for sure.
+        let find = |_: &UiAgent| {
+            Ok(Target::Pane {
+                multiplexer: "tmux",
+                pid: 0,
+            })
+        };
+        let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
+        let machine = crate::close::Machine {
+            rows: &rows,
+            find: &find,
+            inspect: &inspect,
+        };
+        Some(crate::close::plan(
+            &self.snapshot,
+            mission,
+            None,
+            &machine,
+            &[],
+        ))
     }
 
     /// In the demo, carries out what a key asked for and leaves only `q` to
@@ -139,24 +163,26 @@ impl App {
                 }
                 Effect::End(session, _) => self.ended(&session),
                 Effect::PlanClose(mission) => {
-                    let rows = self.demo.as_ref().map(|d| d.worktrees.clone())?;
-                    // Every invented session has a pane found for sure.
-                    let find = |_: &UiAgent| {
-                        Ok(Target::Pane {
-                            multiplexer: "tmux",
-                            pid: 0,
-                        })
-                    };
-                    let inspect = |_: &WorktreeRow| volee_git::sensitive::Sensitive::default();
-                    let machine = crate::close::Machine {
-                        rows: &rows,
-                        find: &find,
-                        inspect: &inspect,
-                    };
-                    let found = crate::close::plan(&self.snapshot, &mission, None, &machine, &[]);
+                    let found = self.would_close(&mission)?;
                     self.can_close(&mission, found)
                 }
-                Effect::Close(plan, summary) => self.closed(&plan, &summary),
+                Effect::PlanOver(missions) => {
+                    let look = |mission: String| {
+                        let found = self.would_close(&mission)?;
+                        Some((mission, found))
+                    };
+                    let found = missions.into_iter().filter_map(look).collect();
+                    self.can_close_over(found);
+                    None
+                }
+                Effect::CloseOver(plans) => {
+                    let said: Vec<String> = plans.iter().map(|p| self.closed(p, "")).collect();
+                    self.done("close", said.join("\n"))
+                }
+                Effect::Close(plan, summary) => {
+                    let said = self.closed(&plan, &summary);
+                    self.done("close", said)
+                }
                 Effect::Prepare(ask) => {
                     self.prepares(ask);
                     None

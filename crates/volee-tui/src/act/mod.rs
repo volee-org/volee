@@ -7,6 +7,7 @@ mod again;
 pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+pub(crate) mod over;
 pub(crate) mod trees;
 
 #[cfg(test)]
@@ -266,6 +267,12 @@ pub(crate) enum Mode {
         name: String,
         text: String,
         plan: Option<Box<crate::close::Plan>>,
+    },
+    /// `y` closes the missions that are over and lose nothing; `looked` is what
+    /// closing each would do, once the machine was looked at.
+    CloseOver {
+        names: Vec<String>,
+        looked: Option<Vec<over::Looked>>,
     },
     /// `y` ends the session. The window comes when the look answers, so a
     /// key already on its way must not answer it: see [`GUARD_MS`].
@@ -1018,6 +1025,9 @@ impl App {
 
     /// `␣ a z`: the work the selected agent left.
     pub(crate) fn ask_aside(&mut self) -> Option<Effect> {
+        if self.on_one_over() {
+            return Some(self.ask_close_over());
+        }
         let path = self.agent_here().ok()?.folder().to_path_buf();
         Some(self.look_aside(path))
     }
@@ -1456,6 +1466,7 @@ impl App {
                 | Mode::Ignore { .. }
                 | Mode::End { .. }
                 | Mode::Release(_)
+                | Mode::CloseOver { .. }
         );
         if offline && confirming && code == KeyCode::Char('y') {
             self.say(crate::can::UNREACHABLE.to_owned());
@@ -1489,6 +1500,9 @@ impl App {
                 return self.agent_key(c);
             }
             Mode::Again { on, ask } => return Some(self.again_key(code, on, ask)),
+            Mode::CloseOver { looked, .. } => {
+                return Some(self.over_key(code, looked.as_deref()));
+            }
             Mode::TidyAll { go, .. } => {
                 match code {
                     KeyCode::Char('y') if !offline => {

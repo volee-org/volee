@@ -23,6 +23,6 @@ expression: shown
 │                                                                              │
 │                                                                              │
 │ repo shop-web · branch feat/checkout · left by the mission checkout          │
-│ w Write    d Diff    L Link    o Open its card    space a c Close mission    │
+│ w Write    d Diff    L Link    o Open its card    space a z Set aside        │
 ╰──────────────────────────────────────────────────────────────────────────────╯
   CONFIRM   web-checkout                                        y yes   esc no

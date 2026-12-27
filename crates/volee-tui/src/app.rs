@@ -303,6 +303,9 @@ impl Report {
     }
 }
 
+/// What is said of a mission that is over and still open.
+pub(crate) const TO_CLOSE: &str = "to close";
+
 /// What happens outside the state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -335,6 +338,10 @@ pub enum Effect {
     PlanClose(String),
     /// Close the mission as planned and confirmed, keeping this line.
     Close(Box<crate::close::Plan>, String),
+    /// Look at what closing each of these missions would do.
+    PlanOver(Vec<String>),
+    /// Close these missions, each as planned.
+    CloseOver(Vec<crate::close::Plan>),
     /// Ask the daemon.
     Call(Call),
     /// Prepare a worktree, or read what prepares it.
@@ -673,6 +680,9 @@ impl App {
     /// The words for `status`, that of `agent`: where its worktree is, while it
     /// did not start yet.
     pub(crate) fn words(&self, agent: &UiAgent, status: Status) -> String {
+        if self.to_close(agent) {
+            return TO_CLOSE.to_owned();
+        }
         self.preparing_short(agent)
             .unwrap_or_else(|| status.words())
     }
@@ -786,10 +796,12 @@ impl App {
 
     /// Whether the agent keeps its place, running or not: a lead, or somebody of
     /// an open mission, for as long as it is listed. The Tree and the birds ask
-    /// the same question, so they never disagree on who is there.
+    /// the same question, so they never disagree on who is there. One whose
+    /// mission is over leaves both: the mission stays in MISSIONS, to close.
     pub(crate) fn has_a_place(&self, agent: &UiAgent) -> bool {
         self.listed(agent)
             && self.left_under(agent).is_none()
+            && !self.to_close(agent)
             && (matches!(agent.place, Place::Lead | Place::Mission) || agent.mission.is_some())
     }
 

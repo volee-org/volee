@@ -144,6 +144,7 @@ impl App {
             Mode::Tidy { path, .. } | Mode::Ignore { path, .. } => path.display().to_string(),
             Mode::Aside(aside) => format!("{} {}", aside.path.display(), aside.tip),
             Mode::CloseMission { name, .. } => name.clone(),
+            Mode::CloseOver { names, looked } => format!("{names:?} {}", looked.is_some()),
             Mode::Prepare(open) => open.about(),
             Mode::Clean(these) => format!("{these:?}"),
             Mode::Projects => {

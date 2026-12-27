@@ -2,9 +2,9 @@
 //! agent's own card and line; with several, a line of its own above them.
 
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
-use volee_proto::work::{Action, Step};
+use volee_proto::work::{Action, Origin, Step};
 
-use crate::app::{App, Status};
+use crate::app::{App, Status, TO_CLOSE};
 
 /// The start of the id of a mission shown above its agents: no session id
 /// looks like this.
@@ -111,11 +111,11 @@ impl Counts {
 
     /// `2 done · 1 doing · 1 next`, or `1 next` alone within less than that;
     /// nothing for a mission of one action, which its state already says.
-    pub(crate) fn words(self, room: usize) -> String {
+    pub(crate) fn words(self, next: &str, room: usize) -> String {
         let all = [
             (self.done, "done"),
             (self.doing, "doing"),
-            (self.next, "next"),
+            (self.next, next),
         ];
         if self.done + self.doing + self.next < 2 {
             return String::new();
@@ -126,15 +126,23 @@ impl Counts {
         if words.chars().count() <= room {
             return words;
         }
-        self.next_words()
+        self.next_words(next)
             .filter(|words| words.len() <= room)
             .unwrap_or_default()
     }
 
     /// `2 next`, when something is.
-    fn next_words(self) -> Option<String> {
-        (self.next > 0).then(|| format!("{} next", self.next))
+    fn next_words(self, next: &str) -> Option<String> {
+        (self.next > 0).then(|| format!("{} {next}", self.next))
     }
+}
+
+/// How many actions were proposed and never chosen.
+pub(crate) fn proposals(card: &MissionCard) -> usize {
+    let left = |a: &&Action| {
+        a.origin == Origin::Proposed && a.state == Step::Next && a.started_by.is_none()
+    };
+    card.actions.iter().filter(left).count()
 }
 
 impl App {
@@ -256,14 +264,68 @@ impl App {
 
     /// `2 done · 1 doing · 1 next` for the line of a mission.
     pub(crate) fn counts_of(&self, agent: &UiAgent, room: usize) -> String {
+        let next = if self.to_close(agent) {
+            "proposed"
+        } else {
+            "next"
+        };
         self.mission_shown(agent)
-            .map(|card| Counts::of(card).words(room))
+            .map(|card| Counts::of(card).words(next, room))
             .unwrap_or_default()
     }
 
-    /// `2 next`, for a line with no room for the rest.
+    /// `2 next`, or `to close`, for a line with no room for the rest.
     pub(crate) fn next_of(&self, agent: &UiAgent) -> Option<String> {
-        Counts::of(self.mission_shown(agent)?).next_words()
+        let card = self.mission_shown(agent)?;
+        if self.to_close(agent) {
+            return Some(TO_CLOSE.to_owned());
+        }
+        Counts::of(card).next_words("next")
+    }
+
+    /// Whether its mission is over: nothing is asked or on its way, somebody
+    /// said what came of it and that was read, and the sessions that did it
+    /// ended with nothing left to take. What was proposed and never chosen does
+    /// not hold it.
+    pub(crate) fn to_close(&self, agent: &UiAgent) -> bool {
+        self.mission_of(agent)
+            .is_some_and(|card| self.is_over(card))
+    }
+
+    fn is_over(&self, card: &MissionCard) -> bool {
+        let version = card.version.as_ref();
+        let waits = |a: &Action| {
+            let left = a.origin == Origin::Proposed && a.state == Step::Next;
+            !(a.state == Step::Done || a.release || left && a.started_by.is_none())
+        };
+        if newest_result(card).is_none()
+            || self.result_to_read(card).is_some()
+            || version.is_some_and(|version| !version.released())
+            || card.actions.iter().any(waits)
+        {
+            return false;
+        }
+        let mut team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        team.all(|agent| !agent.alive && self.own_status(agent) == Status::Gone)
+    }
+
+    /// The missions that are over, by name.
+    pub(crate) fn over(&self) -> Vec<String> {
+        let open = self.snapshot.missions.iter().filter(|c| stands_alone(c));
+        let mut over: Vec<String> = open
+            .filter(|card| self.is_over(card))
+            .map(|card| card.name.clone())
+            .collect();
+        over.sort();
+        over
+    }
+
+    /// Whether the selection is one of them.
+    pub(crate) fn on_one_over(&self) -> bool {
+        !self.reading_work()
+            && self
+                .selected_agent()
+                .is_some_and(|agent| self.shown(agent) && self.to_close(agent))
     }
 
     /// What is to read of a mission: the newest thing that came of it and that

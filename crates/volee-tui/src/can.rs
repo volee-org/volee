@@ -317,6 +317,9 @@ impl App {
             }
             Do::SetAside => {
                 let agent = self.agent_here()?;
+                if self.on_one_over() {
+                    return Ok(());
+                }
                 if self.left_under(agent).is_none()
                     && !self.left_unread(agent)
                     && !self.left_whole(agent)
@@ -565,7 +568,7 @@ impl App {
         Ok(())
     }
 
-    fn reading_work(&self) -> bool {
+    pub(crate) fn reading_work(&self) -> bool {
         self.open_work_of().is_some()
     }
 
@@ -884,7 +887,7 @@ mod tests {
                     continue;
                 };
                 assert_eq!(open.len(), parents.len());
-                let written = screen(&mut app).contains(entry.help);
+                let written = screen(&mut app).contains(entry.said(&app).1);
                 assert_eq!(written, entry.offered(&app).is_ok(), "{place}: {path}");
                 if let Err(why) = entry.offered(&app) {
                     assert_eq!(press(&mut app, last), None, "{place}: {path}");

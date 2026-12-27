@@ -75,7 +75,10 @@ impl App {
                 // One window, whatever row the cursor is on.
                 return Some(("again".to_owned(), keys));
             }
-            Mode::TidyAll { .. } | Mode::Clean(_) | Mode::Again { .. } => LIST,
+            Mode::CloseOver { looked: None, .. } => return None,
+            Mode::CloseOver { .. } | Mode::TidyAll { .. } | Mode::Clean(_) | Mode::Again { .. } => {
+                LIST
+            }
             _ => return None,
         };
         Some((format!("{:?}", self.window()), keys))

@@ -9,7 +9,7 @@ use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use super::{Frame, boxed, color, percent, place_named, place_of, put, role_in, since};
 use crate::act;
-use crate::app::{App, Status};
+use crate::app::{App, Status, TO_CLOSE};
 use crate::can::Do;
 use crate::theme::{self, fg};
 
@@ -389,6 +389,11 @@ fn keys(app: &App, status: Status, width: u16) -> String {
         } else {
             "o Open its card"
         };
+        let aside = if app.on_one_over() {
+            "space a z Close what is over"
+        } else {
+            "space a z Set aside"
+        };
         let keys = [
             ("↵ View", Do::View),
             there,
@@ -396,12 +401,20 @@ fn keys(app: &App, status: Status, width: u16) -> String {
             ("d Diff", Do::Diff),
             ("L Link", Do::Link),
             (open, Do::Open),
+            (aside, Do::SetAside),
             ("space a c Close mission", Do::CloseMission),
-            ("space a z Set aside", Do::SetAside),
             ("/ Filter", Do::Filter),
         ];
         app.key_line(&keys, "    ", width)
     }
+}
+
+/// Its state, whole.
+fn said(app: &App, agent: &UiAgent, status: Status) -> String {
+    if app.to_close(agent) {
+        return TO_CLOSE.to_owned();
+    }
+    app.preparing(agent).unwrap_or_else(|| status.said())
 }
 
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
@@ -418,7 +431,7 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         "▸ {} · {} · {}",
         role_in(app, agent),
         app.title(agent),
-        app.preparing(agent).unwrap_or_else(|| status.said())
+        said(app, agent, status)
     );
     let frame = if status.waits_for_you() {
         Frame::Waiting

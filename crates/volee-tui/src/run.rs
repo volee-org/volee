@@ -118,6 +118,8 @@ enum Message {
     CanEnd(String, Result<end::Target, String>),
     /// What closing a mission would do, or why it cannot be closed.
     CanClose(String, Box<Result<crate::close::Plan, Vec<String>>>),
+    /// The same for each mission that is over.
+    CanCloseOver(Vec<(String, Result<crate::close::Plan, Vec<String>>)>),
     /// What the setup asked for.
     Setup(Box<SetupReply>),
     /// The repositories after a change of the list.
@@ -510,6 +512,12 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Close(plan, text)) => {
                     close_mission(&app, *plan, text, &options.socket, &home, &sender);
                 }
+                Some(Effect::PlanOver(missions)) => {
+                    plan_over(&app, missions, &options.socket, &home, &sender);
+                }
+                Some(Effect::CloseOver(plans)) => {
+                    close_over(&app, plans, &options.socket, &home, &sender);
+                }
                 Some(Effect::Call(asked)) => call(&asked, &options.socket, &sender),
                 Some(Effect::KeepLook(chosen)) => {
                     if let Err(error) = theme::settings::save(&options.settings, &chosen) {
@@ -901,6 +909,10 @@ fn received(
             None
         }
         Message::CanClose(mission, found) => app.can_close(&mission, *found),
+        Message::CanCloseOver(found) => {
+            app.can_close_over(found);
+            None
+        }
         Message::Saw(report) => {
             app.hear(report);
             None
@@ -1503,6 +1515,63 @@ fn close_mission(
             title: "close",
             about: mission,
             acted,
+        })));
+    });
+}
+
+/// Looks at what closing each of these would do, off the loop.
+fn plan_over(
+    app: &App,
+    missions: Vec<String>,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (snapshot, reach) = (app.snapshot.clone(), reach(app, socket, home));
+    let sender = sender.clone();
+    thread::spawn(move || {
+        let look = |mission: String| {
+            let found = crate::close::plan_for(&snapshot, &mission, None, &[], &reach);
+            (mission, found)
+        };
+        let found = missions.into_iter().map(look).collect();
+        let _ = sender.send(Message::CanCloseOver(found));
+    });
+}
+
+/// Closes these one after the other, off the loop. One that fails does not hold
+/// the next.
+fn close_over(
+    app: &App,
+    plans: Vec<crate::close::Plan>,
+    socket: &Path,
+    home: &Path,
+    sender: &Sender<Message>,
+) {
+    let (reach, sender) = (reach(app, socket, home), sender.clone());
+    thread::spawn(move || {
+        let closing = crate::close::Closing {
+            summary: String::new(),
+            by: None,
+            // Nothing of that was in what the person agreed to.
+            frozen: false,
+            undone: Vec::new(),
+        };
+        let mut ok = true;
+        let mut said = Vec::new();
+        for plan in &plans {
+            match crate::close::run(plan, &closing, &reach, &|_| {}) {
+                Ok(report) => said.extend(report.lines()),
+                Err(why) => {
+                    ok = false;
+                    said.push(format!("{} is not closed: {why}", plan.mission));
+                }
+            }
+        }
+        let message = said.join("\n");
+        let _ = sender.send(Message::Reply(Box::new(Reply::Acted {
+            title: "close",
+            acted: Acted { ok, message },
         })));
     });
 }

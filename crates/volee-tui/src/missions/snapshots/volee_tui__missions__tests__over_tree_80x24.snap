@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ✓ nothing waits for you     leads 1  ·  missions 4  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ TREE · to close ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃                                                                              ┃
+┃   ◆ login-times  1 done · 3 proposed        mission     ◌ to close      38%  ┃
+┃ ▸ ◆ search-cart  2 done                     mission     ○ to close           ┃
+┃   ├─ ● box                                  agent       ◌ to close      38%  ┃
+┃   ╰─ ● index                                worker      ◌ to close      38%  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ mission · search-cart · to close ─────────────────────────────────────────╮
+│ 2 ended                                                                      │
+│ Mission: Search inside the cart                                              │
+│ 2 done                                                                       │
+│ repo shop-api · 2 agents                                                     │
+│ space a c Close mission    / Filter                                          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  TREE   search-cart                                  ␣ menu   ? help   q quit
