@@ -192,7 +192,8 @@ impl App {
             )
         });
         match what {
-            Do::NewAction => closed.map_or(Ok(()), Err),
+            // Of a number, the daemon says whether its repository has versions.
+            Do::NewAction | Do::Number => closed.map_or(Ok(()), Err),
             Do::StartAction => {
                 let action = self.action_here().ok_or("No action is selected.")?;
                 // One that its agent did not get is started again.
@@ -220,8 +221,6 @@ impl App {
                     (None, _) => Err(format!("{} has no result yet.", action.id)),
                 }
             }
-            // The daemon says whether its repository has versions.
-            Do::Number => closed.map_or(Ok(()), Err),
             Do::Release => {
                 let version = version.ok_or("This mission prepares no version.")?;
                 if version.released() {

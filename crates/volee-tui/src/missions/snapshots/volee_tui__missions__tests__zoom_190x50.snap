@@ -49,6 +49,6 @@ expression: shown
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-│                              │ ┃  ↵ view the agent   n new action   w write to it   esc back                                                         ┃│                                    │
+│                              │ ┃  ↵ view the agent   n new action   w write to it   v prepare a version   esc back                                   ┃│                                    │
 ╰──────────────────────────────╯ ┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
   TREE   checkout-slow                                                                                                                 ↵ view   o open   / filter   ␣ menu   ? help   q quit

@@ -436,7 +436,7 @@ pub(super) fn view(app: &App, buffer: &mut Buffer, area: Rect) {
         let mut head = format!(
             "{} {}",
             if folded { "▹" } else { "▾" },
-            honest(app.group_title(group))
+            honest(app.group_title(&group))
         );
         if folded {
             let _ = write!(head, " · {}", rows.len());

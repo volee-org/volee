@@ -16,7 +16,7 @@ use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
 use crate::select::map;
 use crate::theme::{self, bold, fg};
-use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource};
+use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource, UiAgent};
 
 thread_local! {
     // The window drawn last, which is on top; of the thread that draws.

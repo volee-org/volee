@@ -3215,7 +3215,7 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     let resumed = common::a_process();
     world.list("coord", &world.repo, AgentState::Idle, resumed);
     world.snapshot(is(true)).await;
-    // It launches with the only name it was told, and a worker delivers.
+    // It launches with the only name it was told.
     let given = {
         let _by = common::run_by(resumed);
         let worker = LaunchRecord {
@@ -3225,34 +3225,42 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
         world.seat(worker).await.unwrap()
     };
     assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let branch = given.seat.unwrap().branch;
+    // The new name does the same, and that worker delivers there.
+    let given = {
+        let _by = common::run_by(resumed);
+        let worker = LaunchRecord {
+            mission: Some("money-back".to_owned()),
+            ..world.worker("docs")
+        };
+        world.seat(worker).await.unwrap()
+    };
+    assert_eq!(given.mission.as_deref(), Some("refunds"));
     let seat = given.seat.unwrap();
+    assert!(seat.own && seat.branch == branch, "{seat:?}");
+    // What `claude -w docs` does.
+    let folder = seat.folder.to_str().unwrap();
+    git(
+        &world.repo,
+        &["worktree", "add", "-qb", "docs", folder, &branch],
+    );
     let agent = common::a_process();
-    world.list("api", &seat.folder, AgentState::Idle, agent);
+    world.list("docs", &seat.folder, AgentState::Idle, agent);
     world
         .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(agent)))
         .await;
-    std::fs::write(seat.folder.join("api.rs"), "1\n").unwrap();
+    std::fs::write(seat.folder.join("docs.md"), "1\n").unwrap();
     git(&seat.folder, &["add", "."]);
-    git(&seat.folder, &["commit", "-qm", "api"]);
-    if seat.own {
+    git(&seat.folder, &["commit", "-qm", "say it"]);
+    {
         let _by = common::run_by(agent);
         let by = DeliverParams { by: None };
         let said = world.client.call::<MissionDeliver>(by).await.unwrap();
         assert!(said.ok, "{said:?}");
-        assert!(said.message.contains("mission/refunds"), "{said:?}");
+        assert!(said.message.contains(&branch), "{said:?}");
     }
-    let log = git(&world.repo, &["log", "--format=%s", "mission/refunds"]);
-    assert!(log.contains("api"), "{log}");
-    // The new name does the same.
-    let more = LaunchRecord {
-        mission: Some("money-back".to_owned()),
-        ..world.worker("docs")
-    };
-    let given = {
-        let _by = common::run_by(resumed);
-        world.seat(more).await.unwrap()
-    };
-    assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let log = git(&world.repo, &["log", "--format=%s", &branch]);
+    assert!(log.contains("say it"), "{log}");
     let card = world.mission("refunds", |_| true).await;
     assert_eq!(card.shown.as_deref(), Some("money-back"));
 }

@@ -146,17 +146,17 @@ pub(super) async fn alone(
             if let Some(noted) = &mut did.noted
                 && let Some((name, rest)) = noted.split_once(": ")
             {
-                let called = volee_proto::mission::called(&snapshot.missions, name);
-                *noted = format!("{called}: {rest}");
+                let now = volee_proto::mission::called(&snapshot.missions, name);
+                *noted = format!("{now}: {rest}");
             }
             let of = did.answer.action.as_ref();
-            let called = of
+            let title = of
                 .map(|of| volee_proto::mission::called(&snapshot.missions, &of.mission).to_owned());
-            (did, by, called)
+            (did, by, title)
         })
     })
     .await?;
-    let (did, by, called) = match did {
+    let (did, by, title) = match did {
         Ok(did) => did,
         Err(why) => (Did::refused(why), Asker::default(), None),
     };
@@ -165,7 +165,7 @@ pub(super) async fn alone(
             actions.note(&NewJournalEntry {
                 at: crate::acts::now_ms(),
                 repo: "",
-                branch: called.as_deref().unwrap_or_default(),
+                branch: title.as_deref().unwrap_or_default(),
                 tip: "",
                 kind: "action",
                 ok: true,
