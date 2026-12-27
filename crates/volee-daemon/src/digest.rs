@@ -366,10 +366,21 @@ impl Digest {
         }
         self.runs_with.take(event, &payload);
         self.note_waits(&event.event, &payload, event.seq, at);
-        match event.event.as_str() {
+        self.note_failure(&event.event, &payload, at);
+        if matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
+        ) {
+            self.active = Some((event.seq, at));
+        }
+    }
+
+    /// Whether the last turn failed.
+    fn note_failure(&mut self, event: &str, payload: &Value, at: i64) {
+        match event {
             "StopFailure" => {
                 self.failed = Some(Failure {
-                    kind: text(&payload, "error").map(line),
+                    kind: text(payload, "error").map(line),
                     at,
                 });
             }
@@ -377,12 +388,6 @@ impl Digest {
                 self.failed = None;
             }
             _ => {}
-        }
-        if matches!(
-            event.event.as_str(),
-            "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
-        ) {
-            self.active = Some((event.seq, at));
         }
     }
 

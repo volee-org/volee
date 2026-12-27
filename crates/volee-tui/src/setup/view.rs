@@ -722,10 +722,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
     blank(&mut lines);
     if !found.configuration.exists {
         let file = tilde(Path::new(&found.configuration.file), context);
-        text(
-            &mut lines,
-            format!("{file}  new file, for you to fill"),
-        );
+        text(&mut lines, format!("{file}  new file, for you to fill"));
     }
     if let Some(review) = wizard.review_is_written() {
         let at = review.lines.first();
