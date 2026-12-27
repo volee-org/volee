@@ -21,6 +21,8 @@ pub(crate) mod for_you;
 pub(crate) mod header;
 mod items;
 #[cfg(test)]
+pub(crate) mod night_talk;
+#[cfg(test)]
 pub(crate) mod night;
 pub(crate) mod spans;
 pub(crate) mod steps;
@@ -417,13 +419,6 @@ impl App {
             KeyCode::Char('J') => self.inbox.scroll += 1,
             KeyCode::Char('K') => self.inbox.scroll = self.inbox.scroll.saturating_sub(1),
             KeyCode::Char('i') => return Some(self.reply_in_words()),
-            // A wait volee only guessed, and guessed wrong.
-            KeyCode::Char('x') => {
-                let item = self.inbox_item()?;
-                let guessed = |choice: &items::Choice| matches!(choice.go, Go::NotWaiting(_));
-                let at = item.choices.iter().position(guessed)?;
-                return Some(self.choose(&item, at));
-            }
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
                 return Some(self.choose(&item, usize::from(c as u8 - b'1')));
@@ -484,9 +479,6 @@ impl App {
                     n => key(1, &format!("1-{n} {verb}")),
                 }
                 key(3, "i write");
-                if item.kind == (Kind::InWords { declared: false }) {
-                    key(2, "x not waiting");
-                }
             }
             if self.selected.as_deref() == Some(SETTLED) {
                 let fold = if self.inbox.unfolded {
@@ -758,5 +750,7 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod story_tests;
 #[cfg(test)]
 mod tests;

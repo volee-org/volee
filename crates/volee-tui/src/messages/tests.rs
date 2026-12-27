@@ -14,7 +14,7 @@ use crate::draw::draw;
 use crate::fixture::NOW;
 
 /// The four sizes the screen was made for.
-const SIZES: [(u16, u16); 4] = [(190, 50), (120, 40), (80, 24), (48, 36)];
+pub(super) const SIZES: [(u16, u16); 4] = [(190, 50), (120, 40), (80, 24), (48, 36)];
 
 pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
@@ -44,7 +44,7 @@ fn later(app: &mut App, ms: i64) {
     screen(app, SIZES[1]);
 }
 
-fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
+pub(super) fn key(app: &mut App, code: KeyCode) -> Option<Effect> {
     let effect = app.key(KeyEvent::new(code, KeyModifiers::NONE));
     screen(app, SIZES[1]);
     effect
@@ -232,19 +232,22 @@ fn an_answer_in_words_is_typed_under_the_request() {
 }
 
 #[test]
-fn an_agent_that_does_not_wait_is_set_aside() {
+fn a_wait_volee_only_guessed_is_set_aside() {
     for declared in [true, false] {
         let mut app = inbox(in_words(declared));
         select(&mut app, "review-daemon");
         let since = crate::fixture::minutes(7);
-        assert_eq!(
-            digit(&mut app, '2'),
-            Some(Effect::Call(Call::NotWaiting(
-                "review-daemon".to_owned(),
-                since
-            )))
-        );
+        let aside = Some(Effect::Call(Call::NotWaiting(
+            "review-daemon".to_owned(),
+            since,
+        )));
         let shown = screen(&mut app, SIZES[0]);
+        if declared {
+            // It said so itself: there is nothing to correct.
+            assert_ne!(digit(&mut app, '2'), aside);
+        } else {
+            assert_eq!(digit(&mut app, '2'), aside);
+        }
         assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
     }
 }
