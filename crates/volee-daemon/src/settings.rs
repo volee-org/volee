@@ -425,6 +425,10 @@ impl Live {
             .iter()
             .filter_map(|row| {
                 let problem = row.problem.as_ref()?;
+                // The sounds say it in their words: the other settings said it.
+                if problem.starts_with("config.lua unreadable") {
+                    return None;
+                }
                 // Of a whole file: said once, not for each of its settings.
                 let whole = problem.ends_with("cannot be read") || problem.contains("not load");
                 Some(if whole {
@@ -927,7 +931,14 @@ mod tests {
         assert!(!live.on("review.auto") && !live.reports().enabled);
         let review = row(&live, "review.auto");
         assert!(review.problem.unwrap().contains("said before"));
-        assert_eq!(bench.journal(), ["config.lua does not load"]);
+        // It may ask for silence: the sounds stop, and that is said once.
+        assert_eq!(
+            bench.journal(),
+            [
+                "sound.enabled: on → off, config.lua unreadable, no sound",
+                "config.lua does not load",
+            ]
+        );
         // It loads again, without the line.
         bench.write("config.lua", "return {}");
         assert!(live.on("review.auto"));
