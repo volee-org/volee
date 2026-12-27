@@ -4,10 +4,29 @@
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Place, UiAgent};
 
-use crate::app::App;
+use crate::app::{App, View};
 use crate::draw::{cards, zoom};
 use crate::tree;
 use crate::zoom::Level;
+
+/// What stands around the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Chrome {
+    /// The list of the agents, on the left, where the screen is wide enough.
+    pub(crate) rail: bool,
+    /// What the selection does or waits for, under the view.
+    pub(crate) panel: bool,
+}
+
+/// What stands around `view`; `need` is whether the panel has something to
+/// say there. Messages takes the whole screen: it shows the requests itself.
+pub(crate) fn chrome(view: View, need: bool) -> Chrome {
+    let all = view != View::Messages;
+    Chrome {
+        rail: all,
+        panel: all && need,
+    }
+}
 
 pub(crate) type Point = (i32, i32);
 
