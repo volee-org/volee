@@ -18,7 +18,7 @@ import shutil
 import time
 
 import journey as J
-from common import claude_line, listed, session_id, state, unfold
+from common import claude_line, listed, say_done, session_id, state, unfold
 
 
 def rows(ui):
@@ -131,7 +131,7 @@ def run(j):
     ui.show("worktrees")
     screen = ui.screen()
     j.check("it names the repository and its main checkout",
-            "beta" in screen and "the main checkout" in screen)
+            j.sandbox.name in screen and "the main checkout" in screen)
     j.check("each worktree says why it stays: its agent is in it",
             all(n + " is in it" in screen for n in names))
     base = {n: (listed(j)[n].get("base"), listed(j)[n].get("base_source")) for n in names}
@@ -151,6 +151,7 @@ def run(j):
             and all("mission/" + n in j.sandbox.read_branches() for n in names))
 
     # ---- the agents end -------------------------------------------------------------
+    say_done(j, commits)
     for name in names:
         end(j, ui, name)
     ui.keys("5")

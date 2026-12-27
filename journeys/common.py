@@ -97,6 +97,16 @@ def steps(j, mission):
     """The state of each action of the mission but its release, in order."""
     return [a["state"] for a in card(j, mission).get("actions", []) if not a.get("release")]
 
+def say_done(j, mission):
+    """The person says that what its agents did not is done: work that somebody asked for and
+    that has no result is not finished work, to read or to merge."""
+    for action in card(j, mission).get("actions", []):
+        if action["state"] != "done" and not action.get("release"):
+            said = j.volee("done", "Read.", "--action", "{}/{}".format(mission, action["id"]))
+            j.require("the person says that action {} is done".format(action["id"]),
+                      said.returncode == 0, said.stdout + said.stderr)
+
+
 # These wait for the parent's next turn: they never wake it.
 SILENT = ("permission", "question-to-lead")
 

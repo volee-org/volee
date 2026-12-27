@@ -14,7 +14,7 @@ import os
 import time
 
 import journey as J
-from common import REST, launch, listed, new_lead, rest_for_good, state
+from common import REST, launch, listed, new_lead, rest_for_good, say_done, state
 
 
 def rail(ui):
@@ -44,7 +44,7 @@ def run(j):
         return agents if all(n in agents for n in (lead, mission, worker)) else None
     agents = j.wait(tree, 240, 2)
     j.require("volee lists the lead, the coordinator and the worker", agents,
-              sorted(listed(j)))
+              (sorted(listed(j)), [e for e in j.events() if "PostToolUseFailure" in str(e)]))
     boss, coordinator, working = agents[lead], agents[mission], agents[worker]
     j.check("the places are lead, mission and worker",
             (boss["place"], coordinator["place"], working["place"]) == ("lead", "mission", "worker"),
@@ -57,7 +57,8 @@ def run(j):
         j.ids.append(agents[name]["session_id"])
     j._write_allowed()
     j.check("the worker works on the branch of the mission",
-            working["branch"] == "mission/" + mission, working["branch"])
+            j.wait(lambda: (listed(j).get(worker) or {}).get("branch") == "mission/" + mission, 60),
+            listed(j).get(worker))
     ui.keys("1")
     j.check("the Tree shows the three as cards, with the header counting them",
             ui.sees("leads 1", "missions 1", "workers 1")
@@ -109,9 +110,8 @@ def run(j):
         git("log", "--oneline", "-3", branch).stdout)
     tip = git("rev-parse", branch).stdout.strip()
     # The last report wakes the coordinator: its work is read once that turn ended too.
-    resting = lambda: state(listed(j).get(mission)) in REST
-    j.require("the coordinator rests", j.wait(
-        lambda: resting() and j.still(resting, 8, 12), 180, 2), listed(j).get(mission))
+    rest_for_good(j, "the coordinator rests", [mission], [worker])
+    say_done(j, mission)
     ui.keys("Escape")
     ui.keys("3")
     ui.keys("/")
