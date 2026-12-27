@@ -143,6 +143,13 @@ pub(crate) async fn dispatch(
             parse::<act::UiSettings>(params)?;
             respond(acts::settings(shared).await)
         }
+        volee_proto::settings::SettingsList::NAME => {
+            respond(crate::settings::list(shared, peer).await)
+        }
+        volee_proto::settings::SettingsSet::NAME => {
+            let params = parse::<volee_proto::settings::SettingsSet>(params)?;
+            respond(crate::settings::set(shared, peer, params).await)
+        }
         act::JournalList::NAME => {
             respond(acts::journal(shared, parse::<act::JournalList>(params)?).await)
         }

@@ -394,8 +394,9 @@ async fn feed(
         match built {
             Ok(mut snapshot) => {
                 snapshot.lead_answers = shared.delegation.on();
+                snapshot.settings = shared.live.rows().to_vec();
                 snapshot.lead_first =
-                    crate::delegation::lead_first(&snapshot, shared.settings.reports);
+                    crate::delegation::lead_first(&snapshot, shared.live.reports());
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -407,6 +408,7 @@ async fn feed(
                         && a.again == b.again
                         && a.rested == b.rested
                         && a.lead_answers == b.lead_answers
+                        && a.settings == b.settings
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
                 };
@@ -420,12 +422,13 @@ async fn feed(
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
                     &published,
-                    shared.settings.reports,
+                    shared.live.reports(),
                     crate::acts::now_ms(),
                 );
                 rings_at = next;
                 if let Some(notifier) = &notifier {
-                    told.tell(notifier, &calls, watched);
+                    let silent = watched || !shared.live.on("notifications.enabled");
+                    told.tell(notifier, &calls, silent);
                 }
                 if let Some(chime) = &chime {
                     heard.hear(chime, &calls, &git, std::time::Instant::now());
@@ -1643,6 +1646,7 @@ impl Sources {
             missions,
             settled,
             lead_answers: false,
+            settings: Vec::new(),
             lead_first: BTreeMap::new(),
             looks_again: true,
             again: rows(again),

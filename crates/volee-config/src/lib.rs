@@ -759,12 +759,6 @@ impl Config {
             .flatten()
     }
 
-    /// `review.auto` as it is now.
-    pub fn auto_review_now(&self) -> bool {
-        self.written_since()
-            .map_or(self.review.auto, |written| written.review.auto)
-    }
-
     /// Runs configuration text. `path` only names the file in errors.
     pub fn parse(text: &str, path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let source = volee_rules::Source::new(path.display().to_string(), text);
@@ -1391,7 +1385,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(CONFIG_FILE);
         let config = Config::load(&file, Path::new("/home/ada")).unwrap();
-        assert!(config.auto_review_now(), "the default");
         assert!(config.current_repos().is_empty());
         let repos = [("api".to_owned(), PathBuf::from("/home/ada/api"))];
         std::fs::write(
@@ -1399,12 +1392,9 @@ mod tests {
             starting_config(&repos, Path::new("/home/ada"), false, "volee"),
         )
         .unwrap();
-        // The person said no review: the daemon must not start one.
-        assert!(!config.auto_review_now());
         assert_eq!(config.current_repos()["api"].path, repos[0].1);
         // A file that does not load changes nothing.
         std::fs::write(&file, "return {").unwrap();
-        assert!(config.auto_review_now());
         assert!(config.current_repos().is_empty());
     }
 

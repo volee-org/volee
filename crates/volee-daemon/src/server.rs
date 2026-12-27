@@ -79,6 +79,8 @@ pub(crate) struct Shared {
     /// What they weigh.
     pub(crate) weights: Arc<crate::disk::Weights>,
     pub(crate) settings: volee_config::Config,
+    /// The settings the person changes in volee, read live (ADR 0066).
+    pub(crate) live: Arc<crate::settings::Live>,
     /// Whether the lead may answer for the person, read live.
     pub(crate) delegation: Arc<crate::delegation::Setting>,
     /// Where fix requests are delivered and confirmed.
@@ -177,6 +179,11 @@ impl Daemon {
                 config.paths.state_dir.join("ignored-projects.json"),
             )),
         );
+        let live = Arc::new(crate::settings::Live::new(
+            config.paths.config_file(),
+            &config.evidence.settings,
+            Some(volee_store::Store::open(&config.paths.database())?),
+        ));
         let shared = Arc::new(Shared {
             started_at: config.clock.now(),
             clock: config.clock,
@@ -190,7 +197,8 @@ impl Daemon {
             worktrees: crate::worktrees::Board::default(),
             weights: Arc::default(),
             settings: config.evidence.settings.clone(),
-            delegation: Arc::new(crate::delegation::Setting::new(config.paths.config_file())),
+            delegation: Arc::new(crate::delegation::Setting::new(Arc::clone(&live))),
+            live,
             fix: config.evidence.fix.clone(),
             agents: agents.clone(),
             ui: std::sync::OnceLock::new(),
@@ -404,7 +412,7 @@ fn open_reviews(
         stop.clone(),
     ));
     match crate::review::Reviews::open(settings, Arc::clone(rules), database, reviewer) {
-        Ok(reviews) => Some(Arc::new(reviews.following(shared.settings.clone()))),
+        Ok(reviews) => Some(Arc::new(reviews.following(Arc::clone(&shared.live)))),
         Err(error) => {
             tracing::warn!(%error, "the AI pre-review is unavailable");
             None
@@ -551,7 +559,7 @@ fn spawn_reports(
         crate::reports::Watcher {
             path,
             database: database.to_path_buf(),
-            settings: shared.settings.reports,
+            live: Arc::clone(&shared.live),
             delegation: Arc::clone(&shared.delegation),
             actions: Arc::clone(actions),
             agents: Arc::clone(&found.agents),

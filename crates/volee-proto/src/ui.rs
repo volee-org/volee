@@ -111,9 +111,12 @@ pub struct Snapshot {
     #[serde(default)]
     pub settled: Vec<Settled>,
     /// Whether the person lets a lead answer their questions for them now
-    /// (`lead.answers` in `config.lua`, ADR 0031).
+    /// (`lead.answers`, ADR 0031).
     #[serde(default)]
     pub lead_answers: bool,
+    /// The settings of volee (ADR 0066): each interface follows them at once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<crate::settings::Setting>,
     /// The held questions their lead has first (ADR 0031), by id, and until
     /// when: before that they do not call the person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

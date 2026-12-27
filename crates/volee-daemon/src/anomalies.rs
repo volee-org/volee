@@ -56,7 +56,7 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
     let services = shared.services.get();
     let reports = services
         .and_then(|services| services.reports_file.clone())
-        .filter(|_| shared.settings.reports.enabled);
+        .filter(|_| shared.live.reports().enabled);
     let database = services.and_then(|services| services.database.clone());
     let digests = shared
         .agents

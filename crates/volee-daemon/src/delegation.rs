@@ -1,6 +1,6 @@
 //! Who may answer a question held for the person (ADR 0031): the person, and,
-//! when they turned it on (`lead = { answers = true }` in `config.lua`), the
-//! lead above the agent that asks.
+//! when they turned it on (`lead.answers`, in volee's settings or in
+//! `config.lua`), the lead above the agent that asks.
 //!
 //! Who calls is read from the machine, not from what the caller says: the
 //! process at the other end of the socket, and its ancestors, against the
@@ -11,9 +11,7 @@
 //! Everything that decides is pure.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
-use std::time::SystemTime;
+use std::sync::Arc;
 
 use volee_core::state::AgentState;
 use volee_mux::process::Line;
@@ -30,49 +28,29 @@ pub(crate) const LINE: &str = "lead = { answers = true }";
 /// shorter: what nobody answers must ring while volee can still answer it.
 const LEAD_FIRST_MS: i64 = 2 * 60_000;
 
-type Stamp = Option<(SystemTime, u64)>;
-
-/// The setting, read again each time the file changes. A file that does not
-/// load leaves it off.
+/// Whether a lead may answer for the person, as the settings say now.
 #[derive(Debug)]
 pub(crate) struct Setting {
-    file: PathBuf,
-    home: PathBuf,
-    seen: Mutex<Option<(Stamp, bool)>>,
+    live: Arc<crate::settings::Live>,
 }
 
 impl Setting {
-    pub(crate) fn new(file: PathBuf) -> Self {
-        Self {
-            file,
-            home: std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .unwrap_or_default(),
-            seen: Mutex::new(None),
-        }
+    pub(crate) fn new(live: Arc<crate::settings::Live>) -> Self {
+        Self { live }
     }
 
-    /// Whether the lead may answer for the person, now.
+    /// Whether the lead may answer for the person, now. Files that do not
+    /// load leave it off.
     pub(crate) fn on(&self) -> bool {
-        let stamp = std::fs::metadata(&self.file)
-            .ok()
-            .and_then(|meta| Some((meta.modified().ok()?, meta.len())));
-        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((known, on)) = *seen
-            && known == stamp
-        {
-            return on;
-        }
-        let on = match volee_config::Config::load(&self.file, &self.home) {
-            Ok(config) => config.lead.answers,
-            Err(error) => {
-                tracing::warn!(%error, "the lead answers nothing while config.lua does not load");
-                false
-            }
-        };
-        *seen = Some((stamp, on));
-        on
+        self.live.on(crate::settings::ANSWERS)
     }
+}
+
+/// Whether the lead answers for one agent: what the person said of that agent,
+/// else what they said for all.
+#[allow(dead_code)] // The settings of one agent call it.
+pub(crate) fn answers_for(general: bool, own: Option<bool>) -> bool {
+    own.unwrap_or(general)
 }
 
 /// Who is at the other end of the socket.
@@ -295,7 +273,7 @@ pub(crate) fn may_answer<'a>(
     if !on {
         return Err(format!(
             "refused: the question of {asks} is for the person, who has not let the lead answer \
-             for them ({LINE} in config.lua). It stays in their For you, and in the terminal of \
+             for them ({LINE} in config.lua, or in volee's settings). It stays in their For you, and in the terminal of \
              {asks}"
         ));
     }
@@ -1213,7 +1191,9 @@ mod tests {
     fn the_setting_is_read_live_and_off_when_the_file_is_broken() {
         let dir = tempfile::tempdir().expect("a directory");
         let file = dir.path().join("config.lua");
-        let setting = Setting::new(file.clone());
+        let config = volee_config::Config::load(&file, dir.path()).expect("no file is fine");
+        let live = crate::settings::Live::new(file.clone(), &config, None);
+        let setting = Setting::new(Arc::new(live));
         assert!(!setting.on(), "no file");
         std::fs::write(&file, format!("return {{ {LINE} }}")).expect("written");
         assert!(setting.on());

@@ -49,6 +49,7 @@ mod rules;
 mod server;
 mod services;
 mod set_aside;
+mod settings;
 mod support;
 mod test_run;
 mod transcript;

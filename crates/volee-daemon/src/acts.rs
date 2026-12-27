@@ -52,7 +52,7 @@ async fn agent(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonE
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))
 }
 
-fn acted(ok: bool, message: impl Into<String>) -> Acted {
+pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {
     Acted {
         ok,
         message: message.into(),
@@ -857,7 +857,7 @@ pub(crate) async fn settings(shared: &Arc<Shared>) -> Result<Settings, DaemonErr
             .unwrap_or_else(|| "delta".to_owned()),
         back: shared.settings.view.back.clone().unwrap_or_default(),
         requests: shared.settings.view.requests.clone().unwrap_or_default(),
-        animations: shared.settings.animations.unwrap_or(true),
+        animations: shared.live.on("animations"),
     })
     .await
 }

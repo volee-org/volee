@@ -300,7 +300,7 @@ mod tests {
             };
             listed += 1;
             assert!(KEYS.contains(&key) && spec.at == key, "{key}");
-            if key.ends_with(".name") {
+            if spec.kind == volee_config::settings::Kind::Sound {
                 continue;
             }
             let own = match key.split_once('.') {

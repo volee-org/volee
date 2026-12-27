@@ -541,9 +541,8 @@ pub(crate) enum Requested {
 /// The review service: queue, cache and runner.
 pub(crate) struct Reviews {
     settings: volee_config::Review,
-    /// The whole configuration, to see a `config.lua` written since the
-    /// daemon started.
-    config: Option<volee_config::Config>,
+    /// The settings of the moment.
+    live: Option<Arc<crate::settings::Live>>,
     rules: Arc<RulesService>,
     store: Arc<Mutex<Store>>,
     reviewer: Arc<dyn Reviewer>,
@@ -582,18 +581,18 @@ impl Reviews {
         Ok(Self {
             slots: Arc::new(Semaphore::new(settings.concurrency.max(1))),
             settings,
-            config: None,
+            live: None,
             rules,
             store: Arc::new(Mutex::new(store)),
             reviewer,
         })
     }
 
-    /// Follows a `config.lua` written after the daemon started: a "no" to
-    /// the automatic review given at the first run holds at once.
+    /// Follows the settings as they change: a "no" to the automatic review
+    /// holds at once.
     #[must_use]
-    pub(crate) fn following(mut self, config: volee_config::Config) -> Self {
-        self.config = Some(config);
+    pub(crate) fn following(mut self, live: Arc<crate::settings::Live>) -> Self {
+        self.live = Some(live);
         self
     }
 
@@ -601,9 +600,9 @@ impl Reviews {
     pub(crate) fn automatic(&self) -> bool {
         self.settings.enabled
             && self
-                .config
+                .live
                 .as_ref()
-                .map_or(self.settings.auto, volee_config::Config::auto_review_now)
+                .map_or(self.settings.auto, |live| live.on("review.auto"))
     }
 
     /// Whether reviews are on at all.

@@ -277,10 +277,6 @@ pub(crate) struct File {
     /// volee just updated must not wake every parent for last week's work.
     #[serde(default)]
     pub(crate) started_at: Option<i64>,
-    /// Whether the lead could answer for the person, last time: the Journal
-    /// says when that changes, whoever changed the file.
-    #[serde(default)]
-    pub(crate) lead_answers: bool,
     /// The missions being closed, by name.
     #[serde(default)]
     pub(crate) closing: BTreeMap<String, Closing>,
@@ -1793,7 +1789,7 @@ fn delisted(
 pub(crate) struct Watcher {
     pub(crate) path: PathBuf,
     pub(crate) database: PathBuf,
-    pub(crate) settings: volee_config::Reports,
+    pub(crate) live: Arc<crate::settings::Live>,
     pub(crate) delegation: Arc<delegation::Setting>,
     pub(crate) actions: Arc<crate::actions::Actions>,
     pub(crate) agents: Arc<crate::agents_view::Agents>,
@@ -1881,9 +1877,6 @@ pub(crate) async fn mission_closed(path: PathBuf, mission: String) -> Vec<Report
 /// Makes the reports and wakes the parents, each time the snapshot changes
 /// and every ten seconds (a stop settles, a minute passes).
 pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>) {
-    if !watcher.settings.enabled {
-        return;
-    }
     let store = match volee_store::Store::open(&watcher.database) {
         Ok(store) => Arc::new(Mutex::new(store)),
         Err(error) => {
@@ -1893,16 +1886,27 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     };
     let program = program();
     let memory = Arc::new(Mutex::new(Memory::default()));
+    let mut were_off = false;
     loop {
         let snapshot = watcher.snapshots.borrow_and_update().clone();
-        if let Some(snapshot) = snapshot {
+        let settings = watcher.live.reports();
+        if settings.enabled && std::mem::take(&mut were_off) {
+            // What happened while they were off is not told now.
+            let written = update(&watcher.path, |file| {
+                file.started_at = Some(now_ms());
+                ((), true)
+            });
+            were_off = written.is_err();
+        }
+        were_off |= !settings.enabled;
+        if let Some(snapshot) = snapshot.filter(|_| !were_off) {
             let (path, store, actions, agents, program, wake, delegation) = (
                 watcher.path.clone(),
                 Arc::clone(&store),
                 Arc::clone(&watcher.actions),
                 Arc::clone(&watcher.agents),
                 program.clone(),
-                watcher.settings.wake,
+                settings.wake,
                 Arc::clone(&watcher.delegation),
             );
             let handle = tokio::runtime::Handle::current();
@@ -1958,29 +1962,6 @@ fn round(
             Err(_) => return,
         }
         memory.unsaved.remove(0);
-    }
-    if read(path).lead_answers != lead_answers {
-        let written = update(path, |file| {
-            file.lead_answers = lead_answers;
-            ((), true)
-        });
-        if written.is_err() {
-            return;
-        }
-        actions.note(&volee_store::NewJournalEntry {
-            at: now,
-            repo: "",
-            branch: "config.lua",
-            tip: "",
-            kind: "setting",
-            ok: true,
-            automatic: false,
-            message: if lead_answers {
-                "The lead may answer the questions of its agents for you (lead.answers = true)"
-            } else {
-                "Only you answer the questions of the agents (lead.answers = false)"
-            },
-        });
     }
     let (whole, stops, with_workers, launches) = {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);

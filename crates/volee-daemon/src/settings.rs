@@ -1,0 +1,775 @@
+//! The settings as they hold now (ADR 0066): `config.lua`, then what was
+//! chosen in volee, then the defaults. They are read again when one of the
+//! files changes, so a change needs no restart, whoever made it.
+//!
+//! The daemon is the one that writes `settings.json`, since it is the one that
+//! can tell who asks. It remembers in its database what it accepted: a change
+//! of the file made by something else is said in the Journal, and one that
+//! gives a right of the person's does not count.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use volee_config::chosen::{Chosen, Kept, choose};
+use volee_config::settings::{
+    self as rules, Config as Says, Kind, Memory, NONE, ROWS, Row, Said, Settled, Shape, Spec, WAIT,
+    WAKE, Written, shown,
+};
+use volee_proto::act::Acted;
+use volee_proto::settings::{Group, Line, SetParams, Setting, Source};
+use volee_store::{NewJournalEntry, Store};
+
+use crate::acts::acted;
+use crate::error::DaemonError;
+use crate::server::Shared;
+use crate::support::blocking;
+
+/// The right of the person's: whether a lead answers for them.
+pub(crate) const ANSWERS: &str = "lead.answers";
+
+/// What the daemon keeps its memory as.
+const MEMORY: &str = "settings";
+
+type Stamp = Option<(SystemTime, u64, u64)>;
+
+/// When a file was written, how long it is, and which one it is.
+fn stamp(path: &Path) -> Stamp {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len(), meta.ino()))
+}
+
+/// What the daemon remembers from one reading to the next.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct Remembered {
+    /// The files read at least once.
+    files: BTreeSet<String>,
+    /// What was chosen, by key; of a guarded one, only what the person chose
+    /// through the daemon.
+    chosen: BTreeMap<String, Value>,
+    /// The values that held, by row.
+    held: BTreeMap<String, Value>,
+    /// What was already said to be wrong.
+    told: BTreeSet<String>,
+}
+
+impl Remembered {
+    fn of(&self, spec: &Spec) -> Memory<'_> {
+        match self.chosen.get(spec.key) {
+            Some(value) => Memory::This(value),
+            None if self.files.contains(spec.kept.file()) => Memory::Nothing,
+            None => Memory::None,
+        }
+    }
+
+    fn keep(&mut self, spec: &Spec, value: Option<&Value>) {
+        match value {
+            Some(value) => self.chosen.insert(spec.key.to_owned(), value.clone()),
+            None => self.chosen.remove(spec.key),
+        };
+    }
+
+    /// Takes in what the files say. A right is only remembered when the person
+    /// chose it, but it is forgotten as soon as its file no longer gives it.
+    fn read(&mut self, chosen: &Chosen) {
+        for spec in rules::all() {
+            match chosen.said(spec) {
+                Said::Unreadable => continue,
+                Said::Nothing => self.keep(spec, None),
+                Said::This(value) if spec.accepts(value) => {
+                    if !spec.guarded || *value == spec.default.value() {
+                        self.keep(spec, Some(value));
+                    }
+                }
+                Said::This(_) => {}
+            }
+            self.files.insert(spec.kept.file().to_owned());
+        }
+    }
+}
+
+/// The settings as they were last read.
+struct State {
+    stamps: Vec<Stamp>,
+    /// What `config.lua` says, or said when it last loaded.
+    written: Written,
+    memory: Remembered,
+    values: BTreeMap<&'static str, Settled>,
+    /// The rows, as the person sees them.
+    rows: Arc<Vec<Setting>>,
+}
+
+/// The settings, read again when a file changes.
+pub(crate) struct Live {
+    config_file: PathBuf,
+    home: PathBuf,
+    /// What a configuration that came from no file says.
+    given: Written,
+    store: Mutex<Option<Store>>,
+    state: Mutex<Option<State>>,
+}
+
+impl std::fmt::Debug for Live {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Live").finish_non_exhaustive()
+    }
+}
+
+/// What `config` says when it was given as it is, and not read from a file.
+fn given(config: &volee_config::Config) -> Written {
+    if config.repos_source.is_some() {
+        return Written::default();
+    }
+    Written::keep(|spec| {
+        let on = match spec.key {
+            ANSWERS => config.lead.answers,
+            "review.auto" => config.review.auto,
+            "reports.enabled" => config.reports.enabled,
+            "reports.wake" => config.reports.wake,
+            "notifications.enabled" => config.notifications.enabled,
+            _ => return None,
+        };
+        (spec.default.value() != on).then(|| Value::from(on))
+    })
+}
+
+fn now_ms() -> i64 {
+    crate::acts::now_ms()
+}
+
+impl Live {
+    /// Those beside `config_file`, `config` being what the daemon started
+    /// with. Without a `store` nothing is remembered.
+    pub(crate) fn new(
+        config_file: PathBuf,
+        config: &volee_config::Config,
+        store: Option<Store>,
+    ) -> Self {
+        Self {
+            config_file,
+            home: std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_default(),
+            given: given(config),
+            store: Mutex::new(store),
+            state: Mutex::new(None),
+        }
+    }
+
+    /// Whether the switch `key` is on, now.
+    pub(crate) fn on(&self, key: &str) -> bool {
+        let state = self.state();
+        state
+            .as_ref()
+            .and_then(|state| state.values.get(key))
+            .is_some_and(Settled::on)
+    }
+
+    /// The reports to the agent above, now.
+    pub(crate) fn reports(&self) -> volee_config::Reports {
+        volee_config::Reports {
+            enabled: self.on("reports.enabled"),
+            wake: self.on("reports.wake"),
+        }
+    }
+
+    /// Every setting, as the person sees them.
+    pub(crate) fn rows(&self) -> Arc<Vec<Setting>> {
+        self.state()
+            .as_ref()
+            .map(|state| Arc::clone(&state.rows))
+            .unwrap_or_default()
+    }
+
+    fn stamps(&self) -> Vec<Stamp> {
+        let files = Kept::ALL.map(|kept| kept.beside(&self.config_file));
+        std::iter::once(&self.config_file)
+            .chain(&files)
+            .map(|file| stamp(file))
+            .collect()
+    }
+
+    /// The settings, read again when a file changed.
+    fn state(&self) -> MutexGuard<'_, Option<State>> {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let stamps = self.stamps();
+        if state.as_ref().is_none_or(|state| state.stamps != stamps) {
+            *state = Some(self.read(state.take(), stamps, false));
+        }
+        state
+    }
+
+    fn remembered(&self) -> Remembered {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let kept = store.as_ref().and_then(|store| match store.kept(MEMORY) {
+            Ok(kept) => kept,
+            Err(error) => {
+                tracing::warn!(%error, "what was chosen before cannot be read");
+                None
+            }
+        });
+        kept.and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// Reads the files. `by_person`: what changed was just chosen in volee.
+    fn read(&self, before: Option<State>, stamps: Vec<Stamp>, by_person: bool) -> State {
+        let (last, memory) = match before {
+            Some(state) => (state.written, state.memory),
+            None => (Written::default(), self.remembered()),
+        };
+        let (written, unread) = match volee_config::Config::load(&self.config_file, &self.home) {
+            Ok(config) => (config.written, false),
+            Err(error) => {
+                tracing::warn!(%error, "config.lua does not load: the lead answers nothing");
+                (last, true)
+            }
+        };
+        let chosen = Chosen::read(&self.config_file);
+        let mut kept = memory.clone();
+        kept.read(&chosen);
+        let values: BTreeMap<&'static str, Settled> = rules::all()
+            .map(|spec| {
+                let config = match written.get(spec).or_else(|| self.given.get(spec)) {
+                    Some(value) if !unread => Says::Says(value),
+                    None if !unread => Says::Silent,
+                    value => Says::Unread(value),
+                };
+                let said = chosen.said(spec);
+                (spec.key, rules::settle(spec, config, said, kept.of(spec)))
+            })
+            .collect();
+        let sounds = volee_sound::available(&self.home);
+        let loud = volee_sound::Settings::load(&self.config_file, &self.home);
+        let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
+        let rows: Vec<Setting> = ROWS
+            .iter()
+            .map(|row| setting(row, &values, &text, &sounds, &loud))
+            .collect();
+        let moved = memory.chosen != kept.chosen;
+        self.tell(&rows, &mut kept, by_person, moved);
+        if kept != memory {
+            self.remember(&kept);
+        }
+        State {
+            stamps,
+            written,
+            memory: kept,
+            values,
+            rows: Arc::new(rows),
+        }
+    }
+
+    fn remember(&self, kept: &Remembered) {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(store) = store.as_ref() else { return };
+        let text = serde_json::to_string(kept).unwrap_or_default();
+        if let Err(error) = store.keep(MEMORY, &text) {
+            tracing::warn!(%error, "what was chosen cannot be remembered");
+        }
+    }
+
+    /// Says in the Journal what changed and what is wrong, once each.
+    fn tell(&self, rows: &[Setting], kept: &mut Remembered, by_person: bool, moved: bool) {
+        let store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let note = |file: &str, ok: bool, message: &str| {
+            let Some(store) = store.as_ref() else { return };
+            let entry = NewJournalEntry {
+                at: now_ms(),
+                repo: "",
+                branch: file,
+                tip: "",
+                kind: "setting",
+                ok,
+                automatic: false,
+                message,
+            };
+            if let Err(error) = store.journal_add(&entry) {
+                tracing::warn!(%error, "cannot write the journal");
+            }
+        };
+        for row in rows {
+            // What the interface keeps itself changes at each try of a sound
+            // or a theme.
+            let ours = rules::row_of(&row.key)
+                .is_some_and(|row| row.parts.iter().all(|spec| spec.kept == Kept::Settings));
+            if !ours && !by_person {
+                continue;
+            }
+            let held = kept.held.insert(row.key.clone(), row.value.clone());
+            // The first time, only a right that is on is news.
+            let held = held.or_else(|| (row.key == ANSWERS).then(|| row.default.clone()));
+            let Some(was) = held.filter(|was| *was != row.value) else {
+                continue;
+            };
+            let (file, how) = if by_person {
+                ("settings", "by you, in volee")
+            } else if row.source == Source::ConfigLua || !moved && row.problem.is_none() {
+                ("config.lua", "in config.lua")
+            } else {
+                ("settings.json", "in settings.json, not through volee")
+            };
+            let mut message = format!(
+                "{}: {} → {}, {how}",
+                row.key,
+                shown(&was),
+                shown(&row.value)
+            );
+            if row.key == ANSWERS {
+                message.push_str(if row.on() {
+                    ". The lead may answer the questions of its agents for you"
+                } else {
+                    ". Only you answer the questions of the agents"
+                });
+            }
+            note(file, true, &message);
+        }
+        let wrong: BTreeSet<String> = rows
+            .iter()
+            .filter_map(|row| {
+                let problem = row.problem.as_ref()?;
+                // Of a whole file: said once, not for each of its settings.
+                let whole = problem.ends_with("cannot be read") || problem.contains("not load");
+                Some(if whole {
+                    problem.split([':', ',']).next()?.to_owned()
+                } else {
+                    format!("{}: {problem}", row.key)
+                })
+            })
+            .collect();
+        for problem in wrong.difference(&kept.told) {
+            note("settings", false, problem);
+        }
+        kept.told = wrong;
+    }
+
+    /// Changes the setting `key` for the person, or puts its default back.
+    /// Whoever calls this checked that it is them.
+    pub(crate) fn set(&self, key: &str, value: Option<&Value>) -> Acted {
+        let mut state = self.state();
+        let Some(row) = rules::row_of(key) else {
+            return acted(false, format!("there is no setting named {key}"));
+        };
+        let find = |rows: &[Setting]| rows.iter().find(|row| row.key == key).cloned();
+        let Some(before) = state.as_ref().and_then(|state| find(&state.rows)) else {
+            return acted(false, "the settings cannot be read");
+        };
+        if let Some(why) = before.refused {
+            return acted(false, why);
+        }
+        let parts = match value.map(|value| row.split(value)).transpose() {
+            Ok(parts) => parts,
+            Err(why) => return acted(false, why),
+        };
+        let parts: Vec<(&Spec, Option<Value>)> = match parts {
+            // A key that is left as it is is not written.
+            Some(parts) => parts.into_iter().filter(|(_, v)| v.is_some()).collect(),
+            None => row.parts.iter().map(|spec| (spec, None)).collect(),
+        };
+        let kept = row.parts[0].kept;
+        let file = kept.beside(&self.config_file);
+        let written: Vec<(&Spec, Option<&Value>)> =
+            parts.iter().map(|(spec, v)| (*spec, v.as_ref())).collect();
+        if let Err(error) = choose(&file, &written) {
+            return acted(
+                false,
+                format!(
+                    "nothing changed: {} ({error}). volee leaves such a file as it is: repair or \
+                     remove it",
+                    file.display()
+                ),
+            );
+        }
+        if let Some(state) = state.as_mut() {
+            for (spec, value) in &written {
+                state.memory.keep(spec, *value);
+            }
+            self.remember(&state.memory);
+        }
+        *state = Some(self.read(state.take(), self.stamps(), true));
+        let now = state.as_ref().and_then(|state| find(&state.rows));
+        let now = now.map_or_else(String::new, |row| shown(&row.value));
+        acted(
+            true,
+            format!("{key} is {now} (it was {})", shown(&before.value)),
+        )
+    }
+}
+
+/// `row` as the person sees it.
+fn setting(
+    row: &'static Row,
+    values: &BTreeMap<&'static str, Settled>,
+    config: &str,
+    sounds: &[String],
+    loud: &volee_sound::Settings,
+) -> Setting {
+    let parts: Vec<&Settled> = row.parts.iter().filter_map(|s| values.get(s.key)).collect();
+    let joined = |of: &dyn Fn(&Settled) -> Value| {
+        let values: Vec<Value> = parts.iter().map(|part| of(part)).collect();
+        row.joined(&values)
+    };
+    // The name a sound has when its own key says none.
+    let kind = row
+        .key
+        .strip_prefix("sound.")
+        .and_then(volee_sound::Kind::parse);
+    let named = |value: Value, name: &str| {
+        if row.shape == Shape::Sound && value == Value::from("") {
+            Value::from(name)
+        } else {
+            value
+        }
+    };
+    let usual = kind.map_or("", volee_sound::default_name);
+    let value = named(
+        joined(&|part| part.value.clone()),
+        kind.map_or("", |kind| &loud.kind(kind).name),
+    );
+    let default = named(joined(&|part| part.spec.default.value()), usual);
+    let has = |source| parts.iter().any(|part| part.source == source);
+    let source = if has(rules::Source::ConfigLua) {
+        Source::ConfigLua
+    } else if has(rules::Source::Chosen) {
+        Source::Chosen
+    } else {
+        Source::Default
+    };
+    let held = |part: &&&Settled| part.source == rules::Source::ConfigLua;
+    let lines: Vec<Line> = parts
+        .iter()
+        .filter(held)
+        .filter_map(|part| volee_config::locate::line_of(config, part.spec.key))
+        .map(|(number, text)| Line { number, text })
+        .collect();
+    let refused = parts.iter().find(held).map(|part| {
+        let at = lines
+            .first()
+            .map_or_else(String::new, |line| format!(", line {}", line.number));
+        format!(
+            "config.lua says {}{at}, and it wins: change it there, or remove it to choose here",
+            part.spec.key
+        )
+    });
+    let (mut choices, up_to) = match (row.shape, row.parts[0].kind) {
+        (Shape::Reports, _) => (vec![WAKE.into(), WAIT.into(), NONE.into()], None),
+        (Shape::Sound, _) => {
+            let names = sounds.iter().map(|name| Value::from(name.as_str()));
+            (names.chain([NONE.into()]).collect(), None)
+        }
+        (Shape::One, Kind::Switch) => (vec![true.into(), false.into()], None),
+        (Shape::One, Kind::UpTo(most)) => (Vec::new(), Some(most)),
+        (Shape::One, Kind::OneOf(these)) => (these.iter().map(|one| one.value()).collect(), None),
+        // Only the interface knows them.
+        (Shape::One, Kind::Theme | Kind::Sound) => (Vec::new(), None),
+    };
+    // A file of the person's own, or a sound this machine does not have.
+    if row.shape == Shape::Sound {
+        for own in [&default, &value] {
+            if !choices.contains(own) {
+                choices.insert(0, own.clone());
+            }
+        }
+    }
+    Setting {
+        key: row.key.to_owned(),
+        group: match row.group {
+            rules::Group::Decides => Group::Decides,
+            rules::Group::Tells => Group::Tells,
+            rules::Group::Looks => Group::Looks,
+        },
+        value,
+        default,
+        source,
+        choices,
+        up_to,
+        refused,
+        problem: parts.iter().find_map(|part| part.problem.clone()),
+        lines,
+    }
+}
+
+/// Why who calls does not change `key`; `None` when they may.
+fn not_theirs(caller: &crate::delegation::Caller, key: &str) -> Option<String> {
+    let what = if key == ANSWERS {
+        "says whether a lead answers for them, in volee's settings"
+    } else {
+        "changes the settings of volee"
+    };
+    crate::delegation::person_only(caller, what).err()
+}
+
+/// `settings.list`.
+pub(crate) async fn list(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+) -> Result<Vec<Setting>, DaemonError> {
+    let caller = crate::acts::caller_of(shared, peer, None).await.0;
+    let live = Arc::clone(&shared.live);
+    let mut rows = blocking(move || live.rows().to_vec()).await?;
+    for row in &mut rows {
+        if let Some(why) = not_theirs(&caller, &row.key) {
+            row.refused = Some(why);
+        }
+    }
+    Ok(rows)
+}
+
+/// `settings.set`: the person's only, whatever the setting (ADR 0066).
+pub(crate) async fn set(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: SetParams,
+) -> Result<Acted, DaemonError> {
+    let caller = crate::acts::caller_of(shared, peer, None).await.0;
+    if let Some(why) = not_theirs(&caller, &params.key) {
+        return Ok(acted(false, why));
+    }
+    if params.command && params.key == ANSWERS {
+        return Ok(acted(
+            false,
+            "refused: lead.answers is changed in the settings of volee's interface, or in \
+             config.lua, never by a command",
+        ));
+    }
+    let live = Arc::clone(&shared.live);
+    let done = blocking(move || live.set(&params.key, params.value.as_ref())).await?;
+    if done.ok
+        && let Some(ui) = shared.ui.get()
+    {
+        ui.look_again();
+    }
+    Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::delegation::{Caller, Doubt};
+
+    /// A folder with volee's files, and the database that outlives a daemon.
+    struct Bench {
+        dir: tempfile::TempDir,
+    }
+
+    impl Bench {
+        fn new() -> Self {
+            Self {
+                dir: tempfile::tempdir().unwrap(),
+            }
+        }
+
+        fn write(&self, file: &str, text: &str) {
+            std::fs::write(self.dir.path().join(file), text).unwrap();
+        }
+
+        fn text(&self, file: &str) -> String {
+            std::fs::read_to_string(self.dir.path().join(file)).unwrap()
+        }
+
+        fn store(&self) -> Store {
+            Store::open(&self.dir.path().join("volee.db")).unwrap()
+        }
+
+        /// A daemon that starts.
+        fn live(&self) -> Live {
+            let file = self.dir.path().join("config.lua");
+            let config = volee_config::Config::load(&file, self.dir.path())
+                .unwrap_or_else(|e| volee_config::Config::instead_of(&file, self.dir.path(), &e));
+            Live::new(file, &config, Some(self.store()))
+        }
+
+        /// What the Journal says of the settings, the oldest first.
+        fn journal(&self) -> Vec<String> {
+            let mut said: Vec<String> = (self.store().journal(50).unwrap().into_iter())
+                .map(|entry| entry.message)
+                .collect();
+            said.reverse();
+            said
+        }
+    }
+
+    fn row(live: &Live, key: &str) -> Setting {
+        let rows = live.rows();
+        volee_proto::settings::find(&rows, key).unwrap().clone()
+    }
+
+    #[test]
+    fn a_choice_holds_at_once_and_after_a_restart_and_is_in_the_journal() {
+        let bench = Bench::new();
+        let live = bench.live();
+        assert!(live.on("review.auto") && !live.on(ANSWERS));
+        assert!(live.set("review.auto", Some(&json!(false))).ok);
+        assert!(!live.on("review.auto"));
+        assert_eq!(row(&live, "review.auto").source, Source::Chosen);
+        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        let again = bench.live();
+        assert!(again.on(ANSWERS) && !again.on("review.auto"));
+        assert!(again.set("review.auto", None).ok);
+        assert_eq!(row(&again, "review.auto").source, Source::Default);
+        assert_eq!(bench.text("settings.json").matches("review").count(), 0);
+        assert!(again.set(ANSWERS, None).ok);
+        assert_eq!(
+            bench.journal(),
+            [
+                "review.auto: on → off, by you, in volee",
+                "lead.answers: off → on, by you, in volee. The lead may answer the questions of \
+                 its agents for you",
+                "review.auto: off → on, by you, in volee",
+                "lead.answers: on → off, by you, in volee. Only you answer the questions of the \
+                 agents",
+            ]
+        );
+        assert!(!bench.dir.path().join("config.lua").exists());
+    }
+
+    #[test]
+    fn a_right_written_in_the_file_by_something_else_does_not_count_and_is_said_once() {
+        let bench = Bench::new();
+        let live = bench.live();
+        assert!(!live.on(ANSWERS));
+        bench.write("settings.json", r#"{"lead": {"answers": true}}"#);
+        assert!(!live.on(ANSWERS), "not chosen in volee");
+        assert!(
+            row(&live, ANSWERS)
+                .problem
+                .unwrap()
+                .contains("does not count")
+        );
+        assert!(!bench.live().on(ANSWERS), "nor after a restart");
+        let said = bench.journal();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("not chosen in volee"), "{said:?}");
+        // The person says it too: it counts.
+        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        assert!(live.on(ANSWERS) && row(&live, ANSWERS).problem.is_none());
+        // Taken away by hand, it does not come back by hand.
+        bench.write("settings.json", "{}");
+        assert!(!live.on(ANSWERS));
+        bench.write("settings.json", r#"{"lead": {"answers": true}}"#);
+        assert!(!live.on(ANSWERS));
+    }
+
+    #[test]
+    fn another_setting_changed_in_the_file_counts_and_is_said() {
+        let bench = Bench::new();
+        let live = bench.live();
+        assert!(live.reports().wake);
+        bench.write("settings.json", r#"{"reports": {"wake": false}}"#);
+        assert!(!live.reports().wake && live.reports().enabled);
+        assert_eq!(
+            bench.journal(),
+            ["reports: wake → wait, in settings.json, not through volee"]
+        );
+    }
+
+    #[test]
+    fn config_lua_wins_says_where_and_is_never_written() {
+        let bench = Bench::new();
+        let lua = "return {\n  reports = { wake = false },\n}\n";
+        bench.write("config.lua", lua);
+        let live = bench.live();
+        let reports = row(&live, "reports");
+        assert_eq!(reports.value, json!(WAIT));
+        assert_eq!(reports.source, Source::ConfigLua);
+        assert_eq!(reports.lines[0].number, 2);
+        assert_eq!(reports.lines[0].text, "reports = { wake = false },");
+        let refused = live.set("reports", Some(&json!(WAKE)));
+        assert!(
+            !refused.ok && refused.message.contains("line 2"),
+            "{refused:?}"
+        );
+        assert!(!live.set("reports", None).ok);
+        assert_eq!(bench.text("config.lua"), lua);
+        // Changed there, it holds at once.
+        bench.write("config.lua", "return { reports = { enabled = false } }");
+        assert!(!live.reports().enabled);
+        assert_eq!(bench.journal(), ["reports: wait → none, in config.lua"]);
+        // The line is gone: it is chosen here again.
+        bench.write("config.lua", "return {}");
+        assert!(live.set("reports", Some(&json!(WAIT))).ok);
+        assert!(!live.reports().wake);
+    }
+
+    #[test]
+    fn a_broken_file_gives_no_right_loses_nothing_and_is_said() {
+        let bench = Bench::new();
+        let live = bench.live();
+        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        assert!(live.set("reports", Some(&json!(WAIT))).ok);
+        let before = bench.journal().len();
+        bench.write("settings.json", "{ \"lead\": ");
+        assert!(!live.on(ANSWERS));
+        assert!(!live.reports().wake, "what was chosen is remembered");
+        assert!(row(&live, "notifications.enabled").problem.is_some());
+        let refused = live.set("review.auto", Some(&json!(false)));
+        assert!(
+            !refused.ok && refused.message.contains("repair or"),
+            "{refused:?}"
+        );
+        assert_eq!(bench.text("settings.json"), "{ \"lead\": ");
+        let said = bench.journal()[before..].to_vec();
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert!(said.contains(&"settings.json cannot be read".to_owned()));
+        // Read by a daemon that remembers nothing: no quota, but not silent.
+        let other = Bench::new();
+        other.write("settings.json", "{");
+        let live = other.live();
+        assert!(!live.on("review.auto") && !live.on(ANSWERS));
+        assert!(live.on("notifications.enabled") && live.reports().wake);
+        // A config.lua that does not load may say that the lead answers nothing.
+        let bench = Bench::new();
+        let live = bench.live();
+        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        bench.write("config.lua", "return {");
+        assert!(!live.on(ANSWERS));
+    }
+
+    #[test]
+    fn a_sound_is_one_choice_and_sound_json_keeps_the_rest() {
+        let bench = Bench::new();
+        bench.write("sound.json", r#"{"player": "none", "later": 1}"#);
+        let live = bench.live();
+        let usual = volee_sound::default_name(volee_sound::Kind::Permission);
+        assert_eq!(row(&live, "sound.permission").value, json!(NONE));
+        assert_eq!(
+            row(&live, "sound.question").default,
+            row(&live, "sound.question").value
+        );
+        assert!(live.set("sound.permission", Some(&json!(usual))).ok);
+        assert!(live.set("sound.volume", Some(&json!(40))).ok);
+        assert!(!live.set("sound.volume", Some(&json!(140))).ok);
+        assert_eq!(row(&live, "sound.permission").value, json!(usual));
+        let kept: Value = serde_json::from_str(&bench.text("sound.json")).unwrap();
+        assert_eq!(kept["later"], json!(1));
+        assert_eq!(kept["volume"], json!(40));
+        assert!(!bench.dir.path().join("settings.json").exists());
+        // The interface writes this file itself: no line for each try.
+        let before = bench.journal();
+        bench.write("sound.json", r#"{"volume": 10}"#);
+        assert_eq!(row(&live, "sound.volume").value, json!(10));
+        assert_eq!(bench.journal(), before);
+    }
+
+    #[test]
+    fn an_agent_changes_none_of_them() {
+        let bench = Bench::new();
+        for row in bench.live().rows().iter() {
+            assert_eq!(not_theirs(&Caller::Person, &row.key), None);
+            for caller in [
+                Caller::Agent("s-lead".to_owned()),
+                Caller::Unknown(Doubt::NoTerminal),
+            ] {
+                let why = not_theirs(&caller, &row.key).expect("refused");
+                assert!(why.contains("only the person"), "{why}");
+            }
+        }
+    }
+}
