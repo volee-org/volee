@@ -845,6 +845,17 @@ fn an_agent_that_may_go_on_elsewhere_says_which_commands_settle_it() {
     let mut app = inbox(snapshot);
     select(&mut app, "review-daemon");
     let item = app.item(app.selected.as_deref().unwrap()).unwrap();
-    assert_eq!((item.ask, item.why), (why, String::new()));
-    assert!(screen(&mut app, SIZES[1]).contains("9e2c2f32"));
+    assert_eq!(item.why, "");
+    // Copied with a line break in it, a command would open volee.
+    let commands = why.split('`').skip(1).step_by(2);
+    let mut whole = 0;
+    for command in commands {
+        assert!(item.ask.lines().any(|line| line == command), "{}", item.ask);
+        for size in &SIZES[..2] {
+            let shown = screen(&mut app, *size);
+            assert!(shown.contains(command), "{command}\n{shown}");
+            whole += 1;
+        }
+    }
+    assert_eq!(whole, 4);
 }

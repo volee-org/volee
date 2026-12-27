@@ -269,7 +269,9 @@ impl App {
                 let does = "You read what it did, and you answer there.";
                 item.choices = open("Open its conversation", does);
                 // One that may go on elsewhere says itself that nothing proves it.
-                if !declared && agent.doubt.is_none() {
+                if agent.doubt.is_some() {
+                    item.ask = commands_alone(&item.ask);
+                } else if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
                 }
@@ -444,6 +446,24 @@ fn permission(item: &mut Item, card: &DecisionCard) {
             Go::Always,
         ));
     }
+}
+
+/// `text` with each of its commands, in backquotes there, on a line of its own:
+/// copied from the middle of a paragraph, `volee` alone would run.
+fn commands_alone(text: &str) -> String {
+    let mut out = String::new();
+    for (at, part) in text.split('`').enumerate() {
+        if at % 2 == 1 {
+            out.push('\n');
+            out.push_str(part);
+            out.push('\n');
+        } else if at == 0 {
+            out.push_str(part.trim_end());
+        } else {
+            out.push_str(part.trim_start_matches([';', ',', '.', ' ']).trim_end());
+        }
+    }
+    out.trim_end().to_owned()
 }
 
 #[cfg(test)]
