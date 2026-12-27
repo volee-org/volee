@@ -335,6 +335,8 @@ fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
 fn a_letter_held_down_after_a_refused_enter_moves_and_the_others_still_wait() {
     let refused = || {
         let mut app = app();
+        // A list: in the Tree, nothing may be under the selection.
+        app.view = crate::app::View::All;
         app.lost();
         pause(&mut app);
         assert_eq!(press(&mut app, KeyCode::Enter, KeyModifiers::NONE), None);
