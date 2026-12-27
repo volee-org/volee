@@ -206,6 +206,10 @@ A copy that Claude Code named and lists outside the folder of the agent is not f
 listed there. The person reads that the agent is coming back, not that it is lost, and its messages
 wait. One that would never be listed there would stay so.
 
+Whether the agent was ended, or its mission closed, is asked right before each start, and not
+once `claude --bg` works: an end noted in those seconds comes too late. The agent comes back,
+is shown running, and can be ended again.
+
 An effort and a model said by a hook are given again: they are no rights, and the person can
 change them in the session. An agent could forge one, and so raise its own model or effort at
 its next restart. That costs quota, and widens no right.
