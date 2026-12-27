@@ -91,7 +91,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   process. volee does not read their transcripts: otherwise it keeps the old session, as
   before.
 - volee's own change of the settings of an agent, which makes a copy, uses the same
-  function.
+  function. It knows whose copy it started: the session that has the work by then gives
+  it, whichever of the earlier ones is named.
 - Steps are kept for good: one row each time.
 
 ## Alternatives considered

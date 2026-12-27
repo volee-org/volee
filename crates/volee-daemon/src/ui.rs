@@ -818,7 +818,8 @@ pub(crate) fn launches_changed(shared: &Shared) {
 
 /// The agent of the session `from` goes on in the session `into`, which the
 /// caller knows to be the same agent (ADR 0063): everything kept for it goes
-/// with it, before anything is handed to it. Whether something moved.
+/// with it, before anything is handed to it. Whether something moved: `false`
+/// with [`crate::follow::Via::Settings`] says that it is there already.
 #[allow(dead_code)] // Its caller comes with the settings of a running agent.
 pub(crate) async fn go_on(
     shared: &Arc<Shared>,

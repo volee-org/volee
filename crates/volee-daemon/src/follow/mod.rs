@@ -229,6 +229,11 @@ pub(crate) struct Moved {
 ///
 /// The caller knows that both are the same agent. It calls nothing here for a
 /// guess: in doubt, the reports wait where they are.
+///
+/// With [`Via::Settings`] volee started `into` itself, for the agent of `from`
+/// whatever its session is by now: the one that has the work gives it, to the
+/// one `into` went on in. `into` is `from` when the change is undone, and it has
+/// the work again. `None` then says that the work is there already.
 pub(crate) fn go_on(
     store: &Store,
     dir: &Path,
@@ -238,6 +243,11 @@ pub(crate) fn go_on(
     at: i64,
 ) -> Result<Option<Moved>, String> {
     let ways = Ways::read(store);
+    let (from, into) = match via {
+        Via::Settings if from == into => (ways.end(from), into),
+        Via::Settings => (ways.end(from), ways.end(into)),
+        _ => (from, into),
+    };
     if from == into || ways.left(from) {
         return Ok(None);
     }
