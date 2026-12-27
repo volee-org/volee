@@ -51,7 +51,8 @@ keeps (`tui.json`) with `config.lua` winning key by key.
   takes seconds. Work that ends in those seconds rings, since its end is later
   than the start of the daemon; work that ended while no daemon ran does not. A
   question of `ask_human` still open from before the start does not ring or
-  notify again.
+  notify again. Since 0.26.0, an agent that works again and rests with nothing more on its
+  branch (as many commits, files and lines) finished nothing new, and makes no sound.
 - **Which kinds.** A question rings by default. A permission request and finished
   work are settable the same way and off by default: a permission arrives often,
   and finished work is already visible on the card.

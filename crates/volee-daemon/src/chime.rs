@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use chrono::Timelike as _;
 use volee_config::QuietHours;
-use volee_proto::ui::Snapshot;
+use volee_proto::ui::{Changes, Snapshot};
 use volee_sound::{Kind, Settings};
 use volee_store::Store;
 
@@ -237,6 +237,8 @@ pub(crate) struct Heard {
     ended: i64,
     /// The agents that had finished; `None` before git was read.
     finished: Option<HashSet<String>>,
+    /// What each agent had done when it last finished.
+    done: HashMap<String, Changes>,
     /// The agents seen, and those among them git never answered for.
     seen: HashSet<String>,
     unread: HashSet<String>,
@@ -288,7 +290,16 @@ impl Heard {
             let first = self.unread.remove(id) || first;
             if agent.finished {
                 let recent = agent.since.is_some_and(|since| since >= self.started);
-                news |= !was && (!first || recent);
+                // One that worked again without another commit, to say what came
+                // of it or to answer, finishes nothing new.
+                let done = agent.changes;
+                let same = done.is_some_and(|done| {
+                    let of = |c: &Changes| (c.ahead, c.files, c.insertions, c.deletions);
+                    let now = of(&done);
+                    let last = self.done.insert(id.clone(), done);
+                    last.is_some_and(|last| of(&last) == now)
+                });
+                news |= !was && !same && (!first || recent);
                 finished.insert(id.clone());
             }
         }
@@ -629,6 +640,27 @@ mod tests {
         ended.since = Some(100);
         assert!(rings(&mut heard, vec![ended.clone()], &read()));
         assert!(!rings(&mut heard, vec![ended], &read()));
+    }
+
+    #[test]
+    fn the_same_work_finishes_once_though_its_agent_worked_again() {
+        let with = |finished: bool, ahead: u32| UiAgent {
+            changes: Some(Changes {
+                ahead,
+                files: 1,
+                ..Default::default()
+            }),
+            ..agent("a", finished)
+        };
+        let mut heard = Heard::new(100);
+        assert!(!rings(&mut heard, vec![with(false, 0)], &read()));
+        assert!(rings(&mut heard, vec![with(true, 1)], &read()));
+        // It is reminded to say what came of it, says it, and rests again.
+        assert!(!rings(&mut heard, vec![with(false, 1)], &read()));
+        assert!(!rings(&mut heard, vec![with(true, 1)], &read()));
+        // Another commit is other work.
+        assert!(!rings(&mut heard, vec![with(false, 1)], &read()));
+        assert!(rings(&mut heard, vec![with(true, 2)], &read()));
     }
 
     #[test]
