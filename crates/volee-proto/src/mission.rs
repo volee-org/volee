@@ -108,6 +108,29 @@ pub fn parts<'a>(snapshot: &'a Snapshot, mission: &str) -> Vec<&'a UiAgent> {
         .collect()
 }
 
+/// That nothing says where `agent` goes on, with the session to look at and
+/// what settles it; `None` when there is no doubt.
+#[must_use]
+pub fn doubt_of(agent: &UiAgent) -> Option<String> {
+    let doubt = agent.doubt.as_ref()?;
+    let name = display_name(agent);
+    if let Some(session) = &doubt.session {
+        let short: String = session.chars().take(8).collect();
+        return Some(format!(
+            "{name} may go on in the session {short}, and nothing proves it. Look at that one: \
+             end it if it is {name}, or say that it is another conversation with `volee link \
+             {short} alone`"
+        ));
+    }
+    let program = doubt
+        .pid
+        .map_or_else(String::new, |pid| format!(" (process {pid})"));
+    Some(format!(
+        "{name} left its conversation, and its program{program} still runs: it may go on in \
+         another session. Write something in that terminal, or end it"
+    ))
+}
+
 /// Why `mission` cannot be closed yet, one line per agent in the way; empty
 /// when it can be. Finished work is not in the way: closing stops what
 /// finished, and keeps its worktree unless the work landed.
@@ -124,6 +147,10 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                     "{name} did not start: its project is not prepared, and it waits for you. \
                      To give it up: volee prepare give-up {name}."
                 ));
+            }
+            // Taken for ended, it would run on in no mission.
+            if let Some(doubt) = doubt_of(agent) {
+                return Some(format!("{doubt}."));
             }
             let running = agent.alive && agent.runs_a_subagent();
             let why = match standing(snapshot, agent) {
@@ -213,6 +240,26 @@ mod tests {
     fn an_idle_mission_closes() {
         let snap = snapshot(vec![agent("s1", "a")]);
         assert!(refusal(&snap, "m", false).is_none());
+    }
+
+    #[test]
+    fn an_agent_that_may_go_on_elsewhere_holds_the_mission_open() {
+        let mut agent = agent("s1", "boss");
+        agent.alive = false;
+        agent.doubt = Some(crate::ui::Doubt {
+            session: Some("0664e71a-6ca4".to_owned()),
+            pid: None,
+        });
+        let line = |agent: &UiAgent| holds_open(&snapshot(vec![agent.clone()]), "m").remove(0);
+        assert!(line(&agent).contains("in the session 0664e71a, and"));
+        assert!(line(&agent).contains("volee link 0664e71a alone"));
+        // Even past a frozen coordinator.
+        assert!(refusal(&snapshot(vec![agent.clone()]), "m", true).is_some());
+        agent.doubt = Some(crate::ui::Doubt {
+            session: None,
+            pid: Some(10),
+        });
+        assert!(line(&agent).contains("its program (process 10) still runs"));
     }
 
     #[test]

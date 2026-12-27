@@ -724,6 +724,17 @@ impl App {
         })
     }
 
+    /// What was answered already to the part `step` of the question `id`, when
+    /// that answer did not arrive.
+    pub(crate) fn typed_before(&self, id: &str, step: usize) -> String {
+        let mut late = self.snapshot.lapsed.iter();
+        let typed = late.find(|late| late.card.id == id).and_then(|late| {
+            let questions = asked(&late.card);
+            late.typed.get(&questions.get(step)?.question).cloned()
+        });
+        typed.unwrap_or_default()
+    }
+
     fn tick(&mut self, item: &Item, at: usize) {
         let Some(card) = &item.card else {
             return;
@@ -763,7 +774,7 @@ impl App {
                     return None;
                 }
                 let mut form = self.form_of(id);
-                form.typing = Some(String::new());
+                form.typing = Some(self.typed_before(id, form.step));
                 form.extended_at = self.now;
                 let extends = item.ends.is_some();
                 self.act.form = Some(form);

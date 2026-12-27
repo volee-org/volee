@@ -145,6 +145,14 @@ fn erase(
             }
         }
     }
+    // Nobody can open again what Claude Code no longer has.
+    if let Some(living) = living {
+        for step in store.went_on()? {
+            if !living.contains(&step.session_id) {
+                store.forget_step(&step.session_id, before)?;
+            }
+        }
+    }
     store.give_space_back()?;
     Ok(erased)
 }
@@ -298,6 +306,29 @@ mod tests {
         .unwrap();
         assert!(!kept("gone") && kept("living") && kept("launched"));
         assert_eq!(digests.of(&store, "gone").events, 0);
+    }
+
+    #[test]
+    fn where_a_session_went_on_is_forgotten_once_nobody_can_open_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("volee.db");
+        let store = Store::open(&path).unwrap();
+        for (from, into, at) in [
+            ("gone", "x", DAY),
+            ("living", "y", DAY),
+            ("late", "z", 20 * DAY),
+        ] {
+            store.go_on(from, into, "clear", at).unwrap();
+        }
+        let living: HashSet<String> = ["living".to_owned()].into();
+        let sweep = |living: Option<&HashSet<String>>| {
+            let stop = watch::channel(false).1;
+            erase(&path, &Digests::default(), 15 * DAY, living, &stop).unwrap();
+            let rows = store.went_on().unwrap().into_iter();
+            rows.map(|row| row.session_id).collect::<Vec<_>>()
+        };
+        assert_eq!(sweep(None).len(), 3);
+        assert_eq!(sweep(Some(&living)), ["living", "late"]);
     }
 
     fn launch(session: &str) -> String {

@@ -1439,3 +1439,61 @@ fn the_report_to_the_lead_says_whose_words_it_carries() {
         "{text}"
     );
 }
+
+/// The coordinator is cleared between the look at the machine and the moment
+/// what it found is written: all it had went to the new session already.
+#[test]
+fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(FILE);
+    let store = Mutex::new(volee_store::Store::open(&dir.path().join("db")).unwrap());
+    let found = |whole: &Snapshot| {
+        events(
+            whole,
+            &no_stops(),
+            &HashSet::from(["refunds".to_owned()]),
+            "volee",
+            NOW,
+        )
+    };
+    let write = |whole: &mut Snapshot, events: Vec<Event>| {
+        keep(&path, &store, whole, HashMap::new(), events, true, NOW).unwrap()
+    };
+    let mut whole = mission_tree(rested("api", "coord", 60_000));
+    write(&mut whole, Vec::new());
+    update(&path, |file| {
+        file.started_at = Some(0);
+        ((), true)
+    })
+    .unwrap();
+    let (first, second) = (found(&whole), found(&whole));
+    assert!(first.iter().any(|event| event.parent == "coord"));
+    let go_on = |from: &str, into: &str| {
+        let held = store.lock().unwrap();
+        held.go_on(from, into, "clear", NOW).unwrap();
+        let ways = crate::follow::Ways::read(&held);
+        drop(held);
+        carry(&path, &ways).unwrap();
+    };
+
+    go_on("coord", "next");
+    let kept = write(&mut whole, first);
+    assert_eq!(kept.added.len(), 1);
+    let waits = |parent: &str| {
+        let reports = read(&path).reports;
+        let of = |r: &&Report| r.parent == parent && r.state == NoticeState::Waiting;
+        reports.iter().filter(of).count()
+    };
+    assert_eq!((waits("coord"), waits("next")), (0, 1));
+
+    // Said once, by whichever name, and not taken back for the old one.
+    go_on("next", "last");
+    let mut late = mission_tree(rested("api", "coord", 60_000));
+    let kept = write(&mut late, second);
+    assert!(
+        kept.added.is_empty() && kept.taken.is_empty(),
+        "{:?}",
+        kept.taken
+    );
+    assert_eq!(waits("last"), 1);
+}

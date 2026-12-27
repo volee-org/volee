@@ -12,6 +12,7 @@ keywords.workspace = true
 categories = ["command-line-utilities"]
 
 [dependencies]
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

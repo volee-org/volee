@@ -248,6 +248,7 @@ const MIGRATIONS: &[&str] = &[
         via        TEXT    NOT NULL,
         at         INTEGER NOT NULL
     ) WITHOUT ROWID;
+    CREATE INDEX letters_sender ON letters (sender);
     ",
 ];
 

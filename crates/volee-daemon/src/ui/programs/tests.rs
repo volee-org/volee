@@ -31,6 +31,7 @@ fn found(procs: &[Proc], launch: Option<&str>, kept: &[(u32, i64)]) -> Vec<Drone
         launch,
         session: "s-1",
         told: &[],
+        earlier: &[],
     };
     Machine::new(procs, [100]).launched_by(agent, kept, 1_000_000)
 }
@@ -107,6 +108,7 @@ fn a_command_the_hooks_told_of_is_not_listed_twice() {
             pid: Some(100),
             launch: None,
             session: "s-1",
+            earlier: &[],
             told,
         };
         Machine::new(&procs, [100]).launched_by(agent, &[], 0).len()
@@ -188,6 +190,7 @@ fn a_script_outlives_the_agent_that_detached_it() {
         launch: Some("rec-1"),
         session: "s-1",
         told: &[],
+        earlier: &[],
     };
     let found = Machine::new(&procs, []).launched_by(gone, &[], 0);
     assert_eq!(kinds(&found), ["gate.sh"]);
@@ -208,6 +211,7 @@ fn a_program_is_shown_under_the_nearest_agent_only() {
             launch,
             session: "s-1",
             told: &[],
+            earlier: &[],
         };
         machine.launched_by(agent, &[], 0)
     };
@@ -229,6 +233,7 @@ fn a_launch_record_another_session_carries_proves_nothing() {
         launch: Some("rec-1"),
         session: "s-1",
         told: &[],
+        earlier: &[],
     };
     let found = |procs: &[Proc]| Machine::new(procs, [100, 150]).launched_by(agent, &[], 0);
     assert_eq!(found(&procs), []);
@@ -251,6 +256,7 @@ fn a_shared_launch_record_still_proves_nothing_once_the_other_session_ended() {
         launch: Some("rec-1"),
         session: "s-1",
         told: &[],
+        earlier: &[],
     };
     let mut shared = HashSet::new();
     let mut found = |procs: &[Proc], agents: &[u32]| {
@@ -284,6 +290,7 @@ fn the_session_says_whose_a_detached_script_is_whatever_launch_it_carries() {
             launch: Some(launch),
             session,
             told: &[],
+            earlier: &[],
         };
         kinds(&machine.launched_by(agent, &[], 0)).join(" ")
     };
@@ -366,6 +373,7 @@ fn a_really_detached_program_is_found_by_its_tag() {
         launch: Some(&tag),
         session: "s-1",
         told: &[],
+        earlier: &[],
     };
     // Read twice: the second reading uses what the first one kept.
     let scans: Vec<Vec<Drone>> = (0..2)
@@ -380,4 +388,36 @@ fn a_really_detached_program_is_found_by_its_tag() {
     for found in &scans {
         assert_eq!(kinds(found), ["sleep"], "{found:?}");
     }
+}
+
+/// After the left arrow the agent has another program and another session: what
+/// it started before is its own all the same.
+#[test]
+fn what_an_earlier_session_started_is_still_the_agents() {
+    let procs = [
+        // The first terminal, on the list of the agents, and what runs there.
+        proc(10, 1, 9000, "claude", Some("rec-1")),
+        of_session("s-0", proc(11, 10, 9000, "node mcp-server.js", None)),
+        of_session("s-0", proc(12, 10, 800, "cargo test", None)),
+        proc(100, 1, 60, "claude", None),
+        of_session("s-0", proc(200, 1, 700, "node server.js", None)),
+        of_session("s-9", proc(300, 1, 30, "node other.js", None)),
+    ];
+    let of = |earlier: &[Earlier]| {
+        let agent = Launcher {
+            pid: Some(100),
+            launch: Some("rec-1"),
+            session: "s-1",
+            earlier,
+            told: &[],
+        };
+        let found = Machine::new(&procs, [100]).launched_by(agent, &[], 0);
+        found.into_iter().map(|d| d.id).collect::<Vec<_>>()
+    };
+    let earlier = |pid: Option<u32>| Earlier {
+        session: "s-0".to_owned(),
+        pid,
+    };
+    assert_eq!(of(&[earlier(Some(10))]), ["12", "200"]);
+    assert!(!of(&[]).contains(&"200".to_owned()));
 }

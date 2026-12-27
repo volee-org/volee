@@ -9,7 +9,7 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Asker};
 use volee_store::{NewHookEvent, NewLetter, Store};
 
-use super::proof::{Eyes, Listed, Memory, heard};
+use super::proof::{Eyes, Known, Listed, Memory};
 use super::*;
 use crate::digest::Digests;
 use crate::transcript::Origin;
@@ -40,12 +40,6 @@ impl Desk {
 
     /// A hook the daemon receives.
     fn hook(&self, session: &str, event: &str, payload: &serde_json::Value, at: i64) {
-        self.kept(session, event, payload, at);
-        heard(&self.store, &self.digests, self.path(), event, session, at).unwrap();
-    }
-
-    /// One that is stored and read by nobody.
-    fn kept(&self, session: &str, event: &str, payload: &serde_json::Value, at: i64) {
         let new = NewHookEvent {
             received_at: at,
             event: event.to_owned(),
@@ -76,9 +70,20 @@ impl Desk {
         );
     }
 
+    /// The two hooks of a `/clear`, then the listing they bring.
     fn clear(&self, from: &str, into: &str, pid: u32, at: i64) {
+        self.cleared(from, into, pid, at);
+        self.lists(&[(into, pid)], at + 200);
+    }
+
+    fn cleared(&self, from: &str, into: &str, pid: u32, at: i64) {
         self.end(from, "clear", at);
         self.start(into, "clear", pid, at + 100);
+    }
+
+    /// Claude Code lists these, and nothing else says anything.
+    fn lists(&self, listed: &[(&str, u32)], at: i64) {
+        self.look(&mut Memory::default(), listed, &Fake::default(), at);
     }
 
     fn launch(&self, id: &str, kind: Place, session: &str, parent: Option<&str>) {
@@ -152,14 +157,18 @@ impl Desk {
             })
             .collect();
         let launches = crate::launches::open(&self.store).unwrap();
-        let known: Vec<String> = launches.into_iter().filter_map(|r| r.session_id).collect();
+        let ours: Vec<String> = launches.into_iter().filter_map(|r| r.session_id).collect();
+        let known = Known {
+            launched: &ours,
+            linked: &[],
+        };
         memory
             .look(
                 &self.store,
                 &self.digests,
                 self.path(),
                 &listed,
-                &known,
+                known,
                 eyes,
                 at,
                 at,
@@ -284,6 +293,67 @@ fn several_clears_in_a_row_lead_to_the_last_one() {
     assert_eq!(desk.launched("w1").parent.as_deref(), Some("d"));
     let ways = Ways::read(&desk.store);
     assert_eq!((ways.end("a"), ways.end("b")), ("d", "d"));
+    // Faster than Claude Code is asked: only the last one is ever listed.
+    desk.cleared("d", "e", 10, T + 3000);
+    desk.cleared("e", "f", 10, T + 3300);
+    desk.cleared("f", "g", 10, T + 3600);
+    assert_eq!(desk.boss(), "d");
+    desk.lists(&[("g", 10)], T + 5000);
+    assert_eq!(desk.boss(), "g");
+    assert_eq!(Ways::read(&desk.store).end("a"), "g");
+}
+
+/// Any agent can call the daemon: what it says of another one is not enough.
+#[test]
+fn nobody_takes_the_role_of_another_with_hooks_it_made_up() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.start("s-w1", "startup", 20, T + 5);
+    desk.start("mine", "startup", 30, T + 6);
+    let all = [("a", 10), ("s-w1", 20), ("mine", 30)];
+    desk.end("a", "clear", T + 1000);
+    desk.start("s-w1", "clear", 10, T + 1001);
+    desk.lists(&all, T + 2000);
+    desk.end("a", "clear", T + 3000);
+    desk.start("mine", "clear", 10, T + 3001);
+    desk.lists(&all, T + 4000);
+    assert_eq!(desk.boss(), "a");
+    // Nor once the coordinator is gone: neither began by a `/clear` in the
+    // program Claude Code says it runs in.
+    desk.lists(&all[1..], T + 60_000);
+    assert_eq!(desk.boss(), "a");
+    // The hooks alone, of a session nobody lists, give nothing.
+    desk.cleared("a", "ghost", 10, T + 61_000);
+    desk.lists(&all[1..], T + 62_000);
+    assert_eq!(desk.boss(), "a");
+    assert_eq!(desk.store.went_on().unwrap(), []);
+}
+
+#[test]
+fn a_transcript_is_believed_only_as_far_as_the_hooks_agree() {
+    let eyes = Fake::default().from("x", cleared("a"));
+    // It runs in another program than the one that would have cleared it.
+    let desk = Desk::new();
+    desk.mission();
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("x", 30)], &eyes, T + 60_000);
+    assert_eq!(desk.boss(), "a");
+    assert!(memory.doubt("a").is_some());
+    // That program is the one, and the coordinator said another end.
+    let desk = Desk::new();
+    desk.mission();
+    desk.end("a", "other", T + 1000);
+    desk.look(&mut Memory::default(), &[("x", 10)], &eyes, T + 60_000);
+    assert_eq!(desk.boss(), "a");
+}
+
+/// Of a session volee keeps nothing for, a `/clear` leaves nothing.
+#[test]
+fn a_conversation_nobody_gave_a_role_leaves_no_trace() {
+    let desk = Desk::new();
+    desk.start("p", "startup", 10, T);
+    desk.clear("p", "q", 10, T + 1000);
+    assert_eq!(desk.store.went_on().unwrap(), []);
 }
 
 #[test]
@@ -291,11 +361,14 @@ fn the_two_halves_of_a_clear_may_come_in_any_order() {
     let desk = Desk::new();
     desk.mission();
     desk.start("b", "clear", 10, T + 1000);
+    desk.lists(&[("b", 10)], T + 1001);
     assert_eq!(desk.boss(), "a");
-    desk.end("a", "clear", T + 1001);
+    desk.end("a", "clear", T + 1002);
+    desk.lists(&[("b", 10)], T + 1100);
     assert_eq!(desk.boss(), "b");
     desk.start("c", "clear", 10, T + 2000);
     desk.end("b", "clear", T + 2001);
+    desk.lists(&[("c", 10)], T + 2100);
     assert_eq!(desk.boss(), "c");
 }
 
@@ -352,6 +425,7 @@ fn back_to_an_earlier_conversation_the_role_comes_back() {
     // `/resume` in the same terminal.
     desk.end("b", "resume", T + 3000);
     desk.start("a", "resume", 10, T + 3100);
+    desk.lists(&[("a", 10)], T + 3200);
     assert_eq!(desk.boss(), "a");
     assert_eq!(Ways::read(&desk.store).end("b"), "a");
     // And on again from there.
@@ -368,6 +442,7 @@ fn another_conversation_opened_in_its_terminal_takes_nothing() {
     desk.end("other", "prompt_input_exit", T + 200);
     desk.end("a", "resume", T + 1000);
     desk.start("other", "resume", 10, T + 1100);
+    desk.lists(&[("other", 10)], T + 1200);
     assert_eq!(desk.boss(), "a");
     // Nothing starts it again by itself: the person left it.
     let facts = crate::reports::stop_facts(&desk.digests.of(&desk.store, "a"));
@@ -392,6 +467,42 @@ fn an_earlier_conversation_opened_elsewhere_has_the_role_once_the_last_one_is_go
     assert_eq!(desk.boss(), "b");
     desk.end("b", "prompt_input_exit", T + 80_000);
     desk.look(&mut memory, &[("a", 40)], &eyes, T + 90_000);
+    assert_eq!(desk.boss(), "a");
+}
+
+/// The person opens the first conversation again to read it, then moves the one
+/// that has the work to the background.
+#[test]
+fn an_earlier_conversation_does_not_take_what_goes_on_in_a_copy() {
+    let there = |proven: bool| {
+        let desk = Desk::new();
+        desk.mission();
+        desk.clear("a", "b", 10, T + 1000);
+        desk.turn("b", T + 2000);
+        desk.start("a", "resume", 40, T + 30_000);
+        let eyes = Fake::default().runs(10, T - 500).runs(40, T + 29_000);
+        let eyes = if proven {
+            eyes.from("c", forked("b"))
+        } else {
+            eyes
+        };
+        let mut memory = Memory::default();
+        let listed = [("a", 40), ("c", 11)];
+        desk.look(&mut memory, &listed, &eyes, T + 60_000);
+        (desk, memory)
+    };
+    let (desk, _) = there(true);
+    assert_eq!(desk.boss(), "c");
+    let (desk, memory) = there(false);
+    assert_eq!(desk.boss(), "b", "its program runs: it goes on somewhere");
+    assert!(memory.doubt("b").is_some());
+    // Its terminal was closed since, without a word: the other one is left.
+    desk.look(
+        &mut Memory::default(),
+        &[("a", 40)],
+        &Fake::default().runs(40, T + 29_000),
+        T + 90_000,
+    );
     assert_eq!(desk.boss(), "a");
 }
 
@@ -437,15 +548,15 @@ fn what_nothing_proves_yet_waits_and_starts_nobody() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("new", 11)], &eyes, T + 60_000);
     assert_eq!(desk.boss(), "a");
-    assert!(memory.holds("a"));
+    assert!(memory.doubt("a").is_some());
     // Its program ended: it is one that was stopped, as ever.
     let mut memory = Memory::default();
     desk.look(&mut memory, &[], &Fake::default(), T + 60_000);
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
     // Its number is that of another program since.
     let eyes = Fake::default().runs(10, T + 30_000);
     desk.look(&mut Memory::default(), &[], &eyes, T + 60_000);
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
 }
 
 #[test]
@@ -502,7 +613,7 @@ fn a_copy_takes_nothing_from_the_one_it_copies() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("b", 11)], &eyes, T + 30_000);
     assert_eq!(desk.boss(), "a");
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
     // It was killed: nobody can tell, and only the person starts it again.
     let desk = Desk::new();
     desk.mission();
@@ -510,7 +621,7 @@ fn a_copy_takes_nothing_from_the_one_it_copies() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("b", 11)], &eyes, T + 20_000);
     assert_eq!(desk.boss(), "a");
-    assert!(memory.holds("a"));
+    assert!(memory.doubt("a").is_some());
 }
 
 #[test]
@@ -682,6 +793,7 @@ fn a_copy_that_was_cleared_before_volee_said_whose_it_is_keeps_nothing_for_itsel
     desk.start("b", "resume", 11, T + 1000);
     desk.clear("b", "c", 11, T + 1100);
     assert!(step("a", "b").is_some());
+    desk.lists(&[("c", 11)], T + 2100);
     assert_eq!(desk.boss(), "c");
     assert_eq!(step("a", "b"), None);
     assert_eq!(desk.boss(), "c");
@@ -689,4 +801,45 @@ fn a_copy_that_was_cleared_before_volee_said_whose_it_is_keeps_nothing_for_itsel
     let other = go_on(&desk.store, desk.path(), "a", "z", Via::Clear, T + 3000);
     assert_eq!(other.unwrap(), None);
     assert_eq!(desk.boss(), "c");
+}
+
+/// The summary of a session that ran before the update, whose first hooks were
+/// erased since: it does not say when its program started.
+fn kept_by_an_older_volee(desk: &Desk, session: &str) {
+    let digest = desk.digests.of(&desk.store, session);
+    let mut body = serde_json::to_value(&*digest).unwrap();
+    body.as_object_mut().unwrap().remove("pane_at").unwrap();
+    let kept = volee_store::StoredDigest {
+        session_id: session.to_owned(),
+        upto: digest.upto,
+        body: body.to_string(),
+    };
+    let all: Vec<i64> = (1..=digest.upto).collect();
+    desk.store.erase_hook_events(&all, &[kept]).unwrap();
+    desk.digests.forget(session);
+    assert_eq!(desk.digests.of(&desk.store, session).pane_at, None);
+}
+
+#[test]
+fn one_that_ran_before_the_update_is_followed_and_held_as_any_other() {
+    let eyes = || Fake::default().runs(10, T - 500);
+    // Its terminal shows something else, and nothing says what yet.
+    let desk = Desk::new();
+    desk.mission();
+    kept_by_an_older_volee(&desk, "a");
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("b", 11)], &eyes(), T + 60_000);
+    assert!(memory.doubt("a").is_some(), "a report would start it again");
+    // Then its transcript does.
+    let eyes = eyes().from("b", forked("a"));
+    desk.look(&mut Memory::default(), &[("b", 11)], &eyes, T + 70_000);
+    assert_eq!(desk.boss(), "b");
+    // Another program with its number, since: its own is gone.
+    let desk = Desk::new();
+    desk.mission();
+    kept_by_an_older_volee(&desk, "a");
+    let eyes = Fake::default().runs(10, T + 30_000);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[], &eyes, T + 60_000);
+    assert!(memory.doubt("a").is_none());
 }

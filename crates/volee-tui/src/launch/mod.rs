@@ -591,7 +591,8 @@ fn where_to_ask(above: Above, volee: &str, lead_answers: bool) -> String {
          session: a question they answer is their word. What you wait for from another agent, \
          tell it by message, then end your turn. With no question tool, run \
          `{volee} waits \"<what you wait for>\"` before you end your turn: it calls the \
-         person.\n\
+         person, and `{volee} waits --over` takes it back. When volee refuses it, say what you \
+         wait for in your last message.\n\
          {whose} A tool permission always waits for the person.\n"
     )
 }

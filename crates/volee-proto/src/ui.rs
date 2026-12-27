@@ -152,6 +152,10 @@ pub struct Snapshot {
     /// fewer than the person wants (`disk.warn_below`, ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_low: Option<u64>,
+    /// The settings of the sound that cannot be read, on one line: the file, the
+    /// key and what it cuts (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<String>,
 }
 
 /// A held request that no longer waits.
@@ -376,6 +380,14 @@ pub struct UiAgent {
     /// (ADR 0053).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preparation: Option<crate::prepare::Preparation>,
+    /// Nothing proves whether it goes on in another session (ADR 0063). It is
+    /// taken for ended meanwhile: only the person starts it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doubt: Option<Doubt>,
+    /// The sessions its conversation had before this one, as far as that is
+    /// proven: what it started then is its own too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier: Vec<Earlier>,
     /// It wrote code since it was launched: it is a worker, and only an agent
     /// before (ADR 0061).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -433,6 +445,28 @@ pub struct WaitsForPerson {
     /// an interface says that it only seems so.
     #[serde(default)]
     pub declared: bool,
+}
+
+/// Where an agent may go on, when nothing proves it (ADR 0063).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Doubt {
+    /// The session that may be it, when one is listed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// Its program, when it runs and shows something else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
+}
+
+/// A session an agent had before the one it has now (ADR 0063).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Earlier {
+    /// That session.
+    pub session: String,
+    /// The program it ran in, while that one runs: the agent's own after a
+    /// `/clear`; after the left arrow, the one left in its first terminal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
 }
 
 /// Why an agent is left as it is (ADR 0030).

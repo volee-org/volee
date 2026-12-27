@@ -17,9 +17,11 @@ pub struct WentOn {
     pub session_id: String,
     /// The session that has it since.
     pub into: String,
-    /// How, in a word: `clear`, `background`, `resume`.
+    /// How, in a word: `clear`, `background`, `resume`, `settings`. Of several
+    /// steps, `clear` as soon as one of them is: that session remembers nothing
+    /// of this one.
     pub via: String,
-    /// When, in milliseconds since the Unix epoch.
+    /// When the last step was, in milliseconds since the Unix epoch.
     pub at: i64,
 }
 
@@ -46,21 +48,45 @@ impl Store {
              via = excluded.via, at = excluded.at",
             params![from, into, via, at],
         )?;
-        carry(&transaction, from, into)?;
+        // Each session leads to the last one at once.
+        transaction.execute(
+            "UPDATE went_on SET into_id = ?2, at = ?3, \
+             via = CASE WHEN ?4 = 'clear' THEN ?4 ELSE via END WHERE into_id = ?1",
+            params![from, into, at, via],
+        )?;
+        carry(&transaction)?;
         transaction.commit()?;
         Ok(())
+    }
+
+    /// Whether this database keeps something for `session`: a message, its
+    /// colours, or the line that says what it is for.
+    pub fn keeps_for(&self, session: &str) -> Result<bool, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM plumages WHERE session_id = ?1) \
+             OR EXISTS (SELECT 1 FROM agent_descriptions WHERE session_id = ?1) \
+             OR EXISTS (SELECT 1 FROM letters WHERE session_id = ?1) \
+             OR EXISTS (SELECT 1 FROM letters WHERE sender = ?1)",
+        )?;
+        Ok(statement.query_row([session], |row| row.get(0))?)
+    }
+
+    /// Forgets that the work of `session` went on elsewhere, when that was
+    /// before `before`. Whether it was known.
+    pub fn forget_step(&self, session: &str, before: i64) -> Result<bool, StoreError> {
+        let changed = self.connection.execute(
+            "DELETE FROM went_on WHERE session_id = ?1 AND at < ?2",
+            params![session, before],
+        )?;
+        Ok(changed == 1)
     }
 
     /// Gives again to the session that has the work what is still kept for the
     /// ones before it: a message proven since, or what a daemon that died did
     /// not carry. Whether something moved.
     pub fn carry_on(&self) -> Result<bool, StoreError> {
-        let rows = self.went_on()?;
         let transaction = self.connection.unchecked_transaction()?;
-        let mut moved = false;
-        for row in &rows {
-            moved |= carry(&transaction, &row.session_id, end(&rows, &row.session_id))?;
-        }
+        let moved = carry(&transaction)?;
         transaction.commit()?;
         Ok(moved)
     }
@@ -106,28 +132,25 @@ fn end<'a>(rows: &'a [WentOn], session: &'a str) -> &'a str {
     at
 }
 
-fn carry(
-    transaction: &rusqlite::Transaction<'_>,
-    from: &str,
-    into: &str,
-) -> Result<bool, StoreError> {
-    if from == into {
-        return Ok(false);
+/// Gives to the session that has the work what the ones before it still have.
+/// One statement for each table, however many sessions went on.
+fn carry(transaction: &rusqlite::Transaction<'_>) -> Result<bool, StoreError> {
+    let to = |table: &str, column: &str, how: &str, only: &str| {
+        format!(
+            "UPDATE {how} {table} SET {column} = \
+             (SELECT into_id FROM went_on WHERE went_on.session_id = {table}.{column}) \
+             WHERE {column} IN (SELECT session_id FROM went_on) {only}"
+        )
+    };
+    let mut moved = 0;
+    for statement in [
+        to("letters", "session_id", "", "AND state <> 'sent'"),
+        to("letters", "sender", "", ""),
+        to("plumages", "session_id", "OR REPLACE", ""),
+        to("agent_descriptions", "session_id", "OR IGNORE", ""),
+    ] {
+        moved += transaction.execute(&statement, [])?;
     }
-    let both = params![from, into];
-    let mut moved = transaction.execute(
-        "UPDATE letters SET session_id = ?2 WHERE session_id = ?1 AND state <> 'sent'",
-        both,
-    )?;
-    moved += transaction.execute("UPDATE letters SET sender = ?2 WHERE sender = ?1", both)?;
-    moved += transaction.execute(
-        "UPDATE OR REPLACE plumages SET session_id = ?2 WHERE session_id = ?1",
-        both,
-    )?;
-    moved += transaction.execute(
-        "UPDATE OR IGNORE agent_descriptions SET session_id = ?2 WHERE session_id = ?1",
-        both,
-    )?;
     Ok(moved > 0)
 }
 
@@ -168,11 +191,49 @@ mod tests {
     }
 
     #[test]
+    fn a_step_can_be_forgotten_and_the_others_still_lead_to_the_last_one() {
+        let store = Store::open_in_memory().unwrap();
+        for (from, into, at) in [("a", "b", 1), ("b", "c", 2), ("c", "d", 9)] {
+            store.go_on(from, into, "clear", at).unwrap();
+        }
+        // Each row says the end by itself, since the last step.
+        let rows = store.went_on().unwrap();
+        assert!(rows.iter().all(|row| row.into == "d" && row.at == 9));
+        // And whether something was cleared on the way.
+        store.go_on("m", "n", "background", 1).unwrap();
+        let via = || {
+            let rows = store.went_on().unwrap();
+            rows.into_iter().find(|row| row.session_id == "m").unwrap()
+        };
+        store.go_on("n", "o", "settings", 2).unwrap();
+        assert_eq!(
+            (via().into.as_str(), via().via.as_str()),
+            ("o", "background")
+        );
+        store.go_on("o", "p", "clear", 3).unwrap();
+        store.go_on("p", "q", "background", 4).unwrap();
+        assert_eq!((via().into.as_str(), via().via.as_str()), ("q", "clear"));
+        assert!(!store.forget_step("b", 9).unwrap());
+        assert!(store.forget_step("b", 10).unwrap());
+        assert_eq!(store.goes_on_in("a").unwrap().as_deref(), Some("d"));
+        assert_eq!(store.goes_on_in("b").unwrap(), None);
+    }
+
+    #[test]
+    fn it_says_what_is_kept_for_a_session() {
+        let store = Store::open_in_memory().unwrap();
+        letter(&store, "a", Some("w"));
+        for (session, kept) in [("a", true), ("w", true), ("z", false)] {
+            assert_eq!(store.keeps_for(session).unwrap(), kept, "{session}");
+        }
+    }
+
+    #[test]
     fn what_waits_goes_with_it_and_what_was_handed_over_stays_where_its_proof_is() {
         let store = Store::open_in_memory().unwrap();
         let waits = letter(&store, "a", None);
         let sent = letter(&store, "a", None);
-        assert!(store.claim_letter(sent, 6).unwrap());
+        assert!(store.claim_letter(sent, "a", 6).unwrap());
         let wrote = letter(&store, "w", Some("a"));
         let colours = StoredPlumage {
             session_id: "a".to_owned(),
@@ -201,6 +262,7 @@ mod tests {
         assert!(store.carry_on().unwrap());
         assert_eq!(of(sent).session_id, "b");
     }
+
     #[test]
     fn colours_given_before_the_step_was_known_do_not_stay() {
         let store = Store::open_in_memory().unwrap();

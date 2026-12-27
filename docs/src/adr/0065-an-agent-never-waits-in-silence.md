@@ -27,18 +27,27 @@ even behind other windows.
    carries `waits_for_person`: since when, its words, and whether it said so itself. It is
    counted, listed, colored and called as a question is.
 2. **Two sources, told apart on screen.**
-   - *Said*: the agent runs `volee waits "<why>"`. Any AI can.
+   - *Said*: the agent runs `volee waits "<why>"`, from a session volee lists: Claude Code's
+     today. The process that calls says which one; the session it names is no proof.
    - *Guessed*: the daemon reads the last words of the turn, in English and French, by
      a pure function with a table of sentences that match and of sentences that must
      not. It prefers to miss one than to call for nothing: a courtesy, a build, another
      agent are not the person. The screen says "seems to". "You" is the person only when
      the person started the turn; in an answer to an agent, only words that name the
      person count. A question that ends the report of an agent under another is for
-     that one.
-3. **What ends a wait** is the word of the person, from volee or in the terminal. A guess
-   also ends when another agent speaks to it. A report or a reminder volee writes
-   ends neither. `x` sets a guess aside, until a later turn says it again, and only a
-   guess: what an agent says, a question and a permission are answered.
+     that one. Who started a turn is read from the envelope of the message before its words: an
+     agent may quote the person.
+3. **What ends a wait** is the word of the person, from volee or in the terminal. `x` sets a
+   guess aside, until a later turn says it again, and only a guess: what an agent
+   says, a question and a permission are answered. Besides:
+   - a guess comes from the last message only. Another agent that speaks ends it, and so does
+     a turn that ends with other words, a report of volee included. The same sentence
+     after a report is the same wait; another one is a new wait;
+   - what an agent said ends when it ends a later turn that the agent above it started, without
+     saying it again, and when it says so (`volee waits --over`). A turn that a report of
+     volee started ends nothing;
+   - after a left arrow, the next session shows what the one before waited for, until it has a
+     turn of its own. A `/clear` ends it.
 4. **A question is held for a day**, or for `hooks.permission_timeout` when that is
    longer. A permission keeps its hour: a night-old permission is about a state that
    may have changed.
@@ -46,7 +55,16 @@ even behind other windows.
    not answered, so it stays in For you. When its session ended, the answer goes as a
    message of the person ([0051](0051-writing-to-an-agent.md)) that quotes the question.
    While its dialog is still open, no message can answer it: volee says that only
-   the terminal can, and never types there.
+   the terminal can, and never types there. A session that starts again shows no dialog:
+   its question is answered by message.
+
+   Only the person's answer or a turn they started ends it. A message that does not arrive
+   brings it back, with the answer to send again.
+
+   A session that is killed says nothing, and the hook that held its question goes on without
+   it. `volee hook` looks for its parent every second and ends with it, and the
+   daemon lets go of a card whose session is no longer listed, or whose process is gone when the
+   person answers. An answer is recorded as given only once the hook has taken it.
 6. **The sound comes back once**, after `sound.remind_after` (30 minutes), for what still
    waits.
 
@@ -68,13 +86,18 @@ even behind other windows.
    ended: a daemon that starts later tells an end that none told, and never one twice. It
    waits for any such time by steps of a minute, because its timer should stop while the
    computer sleeps; that was not measured.
+   **A setting that cannot be read never cuts both the sound and the notification.** Each key of
+   `sound.json` is read apart. A wrong `enabled` or `quiet_hours`, or a broken file, makes
+   no sound: silence may be what was asked. The notification keeps its defaults, and volee says on
+   screen which file and which key, and what it cuts, until it is fixed.
 7. **An open volee nobody looks at does not count.** The interface tells the daemon when its
    terminal gains or loses the focus, and the notification is sent when no open one has
    it (`sound.notify_unfocused`).
 8. **Every instruction volee writes says the same**: what only the person can decide is
    asked with the question tool, by the agent that needs it; the person never types or
    copies a sentence from one session to another; a lead never forbids that tool to
-   its agents. An agent with no such tool runs `volee waits`.
+   its agents. An agent with no such tool runs `volee waits`, or `ask_human` when volee does
+   not list it.
 9. **`volee anomalies` lists** an agent that has waited in its words for 15 minutes
    (`not-asked`), and a question whose hold ended.
 
@@ -108,9 +131,20 @@ nothing lets volee answer a hook that has ended.
   dismiss it; a missed one is as before.
 - An agent the person talks to in its terminal, and that ends its turn with a question,
   rings too: volee cannot see that the person reads that terminal.
-- Codex, OpenCode and the others give volee no last message: only `volee waits` and
-  `ask_human` say that they wait. Their question is not held either.
+- volee does not list Codex, OpenCode and the others: they give it no last message, and it
+  refuses their `volee waits`, saying why. Only `ask_human` says that they wait. Their
+  question is not held either.
+- A question whose hold ended is shown on its agent. A session the person opened by hand and that
+  is killed leaves Claude Code's listing: volee lists it no more, nor its question. An agent
+  volee launched stays, with its question.
+- A turn the person cuts with `esc` has no `Stop`. Claude Code says that it waits at its prompt
+  a minute later. Before that, a message of another agent is taken for a part of the
+  turn that was cut, and its answer for one to the person: a call for nothing is possible,
+  never a missed one.
 - Without a terminal that reports its focus, an open volee counts as looked at, as before.
+- Known limit: when the interface panics, the terminal is given back but goes on reporting its
+  focus, and may print `^[[I` and `^[[O` until it is reset. Left to a later version: it
+  takes a panic hook of volee's own.
 - The answer sent as a message starts a new turn; the model reads it as words, not as the
   result of its tool.
 - A model can still ignore the instructions. That is what point 2 is for.

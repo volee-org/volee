@@ -3,9 +3,9 @@
 //! Three facts, each from the hook events:
 //!
 //! - an agent **said so**: `volee waits "<why>"`, kept until the person speaks to
-//!   it;
-//! - its last words **say so** ([`words`]): a deduction, kept until somebody
-//!   speaks to it, or the person sets it aside;
+//!   it, it ends a later turn of the agent above it, or it says that it is over;
+//! - its last words **say so** ([`words`]): a deduction, from its last message
+//!   only, kept until it says something else or the person sets it aside;
 //! - a question of its question tool has **no answer and no hold** any more.
 //!
 //! [`mark`] puts them on the agents of a snapshot. Nothing is typed, and what
@@ -13,17 +13,18 @@
 
 pub(crate) mod words;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, DecideParams, Decision};
-use volee_proto::letters::{LetterState, SendLetter};
+use volee_proto::letters::{Letter, LetterState, SendLetter};
+use volee_proto::methods::AgentsView;
 use volee_proto::ui::{DecisionCard, DecisionKind, Settled, UiAgent, WaitsForPerson};
-use volee_proto::waits::{DeclareWait, Lapsed, MAX_WHY, SetWaitAside};
-use volee_store::{NewJournalEntry, Store, StoreError};
+use volee_proto::waits::{DeclareWait, Lapsed, Lost, MAX_WHY, SetWaitAside};
+use volee_store::{NewJournalEntry, Store, StoreError, WentOn};
 
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{self, Caller};
@@ -58,21 +59,67 @@ pub(crate) enum Opener {
     Agent,
 }
 
+/// Claude Code's envelope around what comes from another session.
+const ENVELOPE: &str = "<cross-session-message";
+/// What it may write before it.
+const WRAPPED: &str = "Another Claude session";
+
+/// The attributes and the words of an [`ENVELOPE`], when `prompt` is one.
+fn envelope(prompt: &str) -> Option<(&str, &str)> {
+    let text = prompt.trim_start();
+    if !text.starts_with(ENVELOPE) && !text.starts_with(WRAPPED) {
+        return None;
+    }
+    let (_, inside) = text.split_once(ENVELOPE)?;
+    inside.split_once('>')
+}
+
+/// The name the envelope gives to the session that wrote.
+fn named(attributes: &str) -> Option<&str> {
+    let (_, after) = attributes.split_once("from-name=\"")?;
+    let (name, _) = after.split_once('"')?;
+    Some(name).filter(|name| !name.is_empty())
+}
+
+/// The name of the agent that wrote `prompt`, when an agent did and says it.
+pub(crate) fn writer(prompt: &str) -> Option<String> {
+    if let Some(name) = envelope(prompt).and_then(|(attributes, _)| named(attributes)) {
+        return Some(name.to_owned());
+    }
+    let words = envelope(prompt).map_or(prompt, |(_, words)| words);
+    let first = words.trim_start().lines().next()?;
+    let (from, _) = first.split_once(crate::actions::fix::FROM_AN_AGENT)?;
+    let name = from.split_once('"')?.1.strip_suffix('"')?;
+    Some(name.to_owned())
+}
+
 impl Opener {
-    /// Who wrote `prompt`.
+    /// Who wrote `prompt`. Who carries the words says it first: an agent may
+    /// quote what volee signs the person's with.
     pub(crate) fn of(prompt: &str, first: bool) -> Self {
-        let text = prompt.trim_start();
+        use crate::actions::fix::{FROM_AN_AGENT, FROM_THE_PERSON, MARK};
+        let inside = envelope(prompt);
+        // volee has no name to give there.
+        if inside.is_some_and(|(attributes, _)| named(attributes).is_some()) {
+            return Self::Agent;
+        }
+        let text = inside.map_or(prompt, |(_, words)| words).trim_start();
+        let said = text.lines().next().unwrap_or_default();
+        let body = text
+            .split_once("</cross-session-message>")
+            .map_or(text, |(words, _)| words);
+        let signed = body.trim_end().rsplit('\n').next().unwrap_or_default();
         let machine = ["<task-notification", "<system-reminder", "<local-"];
-        if prompt.contains(crate::actions::fix::FROM_THE_PERSON) {
+        if text.starts_with(FROM_THE_PERSON) {
             Self::Person
-        } else if prompt.contains(crate::actions::fix::FROM_AN_AGENT) {
+        } else if said.contains(FROM_AN_AGENT) {
             Self::Agent
-        } else if prompt.contains(crate::actions::fix::MARK)
-            || prompt.contains(crate::reports::LETTER)
+        } else if signed.starts_with(MARK)
+            || text.starts_with(crate::reports::LETTER)
             || machine.iter().any(|start| text.starts_with(start))
         {
             Self::Machine
-        } else if text.starts_with("<cross-session-message") {
+        } else if inside.is_some() {
             Self::Agent
         } else if first {
             Self::Task
@@ -83,6 +130,16 @@ impl Opener {
 
     pub(crate) fn is_the_person(self) -> bool {
         matches!(self, Self::Person | Self::Task)
+    }
+
+    /// Whether a turn `self` started speaks to `other` once they write in it.
+    pub(crate) fn yields_to(self, other: Self) -> bool {
+        let rank = |opener: Self| match opener {
+            Self::Machine => 0,
+            Self::Agent => 1,
+            Self::Task | Self::Person => 2,
+        };
+        rank(other) > rank(self)
     }
 }
 
@@ -138,6 +195,9 @@ pub(crate) struct Asked {
     pub(crate) seq: i64,
     pub(crate) at: i64,
     pub(crate) input: Value,
+    /// Its session started again since: no dialog shows it any more.
+    #[serde(default)]
+    pub(crate) cut: bool,
 }
 
 /// What an agent declared.
@@ -147,6 +207,21 @@ struct Declared {
     why: String,
 }
 
+/// An answer the person gave to a question whose hold had ended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Answered {
+    /// When the question was asked.
+    asked: i64,
+    /// The key of the message that carries the answer.
+    key: String,
+    /// The answers, by question, to be sent again if it is lost.
+    #[serde(default)]
+    answers: BTreeMap<String, String>,
+    /// How many were lost before it.
+    #[serde(default)]
+    lost: u32,
+}
+
 /// What no hook event says, by session.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -154,6 +229,8 @@ pub(crate) struct Kept {
     declared: BTreeMap<String, Declared>,
     /// The `since` of the wait the person set aside.
     aside: BTreeMap<String, i64>,
+    /// The last question answered by a message.
+    answered: BTreeMap<String, Answered>,
 }
 
 impl Kept {
@@ -172,7 +249,8 @@ impl Kept {
         let mut kept = Self::read(store);
         let declared = ways.take(&mut kept.declared);
         let aside = ways.take(&mut kept.aside);
-        if declared.is_empty() && aside.is_empty() {
+        let answered = ways.take(&mut kept.answered);
+        if declared.is_empty() && aside.is_empty() && answered.is_empty() {
             return Ok(false);
         }
         for (session, said) in declared {
@@ -184,6 +262,10 @@ impl Kept {
                 .entry(ways.end(&session).to_owned())
                 .or_insert(since);
         }
+        for (session, answer) in answered {
+            let end = ways.end(&session).to_owned();
+            kept.answered.entry(end).or_insert(answer);
+        }
         kept.write(store, now_ms())?;
         Ok(true)
     }
@@ -191,12 +273,26 @@ impl Kept {
     fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
         self.declared.retain(|_, said| now - said.at < KEPT_MS);
         self.aside.retain(|_, since| now - *since < KEPT_MS);
+        self.answered
+            .retain(|_, answer| now - answer.asked < KEPT_MS);
         store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())
     }
 
-    /// What `session` waits for, whatever it does now.
-    fn wait(&self, session: &str, has_parent: bool, digest: &Digest) -> Option<WaitsForPerson> {
-        let heard = |at: i64| digest.person_at.is_some_and(|person| person > at);
+    /// What `session` waits for, whatever it does now. `above` is the name of
+    /// the agent above it.
+    fn wait(
+        &self,
+        session: &str,
+        has_parent: bool,
+        above: Option<&str>,
+        digest: &Digest,
+    ) -> Option<WaitsForPerson> {
+        // The person spoke, or a turn the one above started since has ended
+        // and it did not say it again.
+        let heard = |at: i64| {
+            digest.person_at.is_some_and(|person| person > at)
+                || above.is_some_and(|name| digest.heeded(name).is_some_and(|began| began > at))
+        };
         let declared = self.declared.get(session).filter(|said| !heard(said.at));
         let declared = declared.map(|said| WaitsForPerson {
             since: said.at,
@@ -246,6 +342,8 @@ pub(crate) struct Scene<'a> {
     /// Whether a mission is closed.
     pub(crate) closed: &'a dyn Fn(&str) -> bool,
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
+    /// The message left with a key.
+    pub(crate) letter: &'a dyn Fn(&str) -> Option<Letter>,
     pub(crate) now: i64,
 }
 
@@ -253,6 +351,15 @@ pub(crate) struct Scene<'a> {
 /// ended, the oldest first.
 pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     let mut lapsed = Vec::new();
+    let names: HashMap<String, String> = if scene.kept.declared.is_empty() {
+        HashMap::new()
+    } else {
+        let name = volee_proto::mission::display_name;
+        agents
+            .iter()
+            .map(|agent| (agent.session_id.clone(), name(agent)))
+            .collect()
+    };
     for agent in agents {
         agent.waits_for_person = None;
         let session = agent.session_id.as_str();
@@ -263,13 +370,31 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
         }
         let digest = (scene.digest)(session);
         let question = lapsed_of(agent, scene.settled, &digest, scene.now);
-        if let Some(question) = question {
-            // Answered, or set aside, already.
-            if scene.kept.aside.get(session) != Some(&question.card.created_at) {
+        if let Some(mut question) = question {
+            let at = question.card.created_at;
+            let answer = scene.kept.answered.get(session);
+            let answer = answer.filter(|answer| answer.asked == at);
+            let hidden = match answer.map(|answer| (answer, (scene.letter)(&answer.key))) {
+                // It did not arrive: the question waits again, with the answer.
+                Some((answer, Some(letter))) if letter.state == LetterState::NotArrived => {
+                    question.typed.clone_from(&answer.answers);
+                    question.lost = Some(Lost {
+                        why: letter.why.unwrap_or_else(|| "nothing says why".to_owned()),
+                        at: letter.settled_at.unwrap_or(letter.created_at),
+                    });
+                    false
+                }
+                // Taken back.
+                Some((_, None)) | None => false,
+                Some(_) => true,
+            };
+            if !hidden && scene.kept.aside.get(session) != Some(&at) {
                 lapsed.push(question);
             }
         } else if rests(agent) && !answered(agent) {
-            agent.waits_for_person = scene.kept.wait(session, agent.parent.is_some(), &digest);
+            let above = agent.parent.as_ref();
+            let name = above.and_then(|id| names.get(id)).map(String::as_str);
+            agent.waits_for_person = scene.kept.wait(session, above.is_some(), name, &digest);
         }
     }
     lapsed.sort_by_key(|question| question.card.created_at);
@@ -280,17 +405,20 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
 fn lapsed_of(agent: &UiAgent, settled: &[Settled], digest: &Digest, now: i64) -> Option<Lapsed> {
     let asked = digest.asked.as_ref()?;
     let session = &agent.session_id;
-    // Answered in volee, or handed to its terminal: the event that says so is
-    // on its way.
+    // Answered in volee: the event that says so is on its way, unless its
+    // session ended before it took the answer.
     let last = settled
         .iter()
         .rev()
         .find(|s| s.session_id == *session && s.kind == DecisionKind::Question);
-    if last.is_some_and(|s| s.how.starts_with("answered by the ")) || now - asked.at < SETTLES_MS {
+    let there = agent.alive && !asked.cut;
+    let answered = last.is_some_and(|s| s.how.starts_with("answered by the "));
+    if there && answered || now - asked.at < SETTLES_MS {
         return None;
     }
     let only_there = match &agent.state {
-        _ if !agent.alive => None,
+        // Resumed, it does not ask again.
+        _ if !there => None,
         Some(AgentState::NeedsInput {
             request: InputRequest::Question | InputRequest::Dialog | InputRequest::Other { .. },
         }) => Some(
@@ -298,7 +426,7 @@ fn lapsed_of(agent: &UiAgent, settled: &[Settled], digest: &Digest, now: i64) ->
              there closes it"
                 .to_owned(),
         ),
-        // It went on, or the person closed the dialog.
+        // The person closed the dialog.
         _ => return None,
     };
     let tool = "AskUserQuestion";
@@ -318,7 +446,45 @@ fn lapsed_of(agent: &UiAgent, settled: &[Settled], digest: &Digest, now: i64) ->
         },
         at: agent.since.unwrap_or(asked.at).max(asked.at),
         only_there,
+        typed: BTreeMap::new(),
+        lost: None,
     })
+}
+
+/// The summary of `session` for [`Scene::digest`]: that of the session its
+/// conversation had before, while it has no turn of its own (ADR 0063). Each row
+/// leads straight to the last session. A `/clear` on the way ends what waited, and a
+/// conversation taken back with `/resume` is another one. The session the person
+/// linked in its place is not proven to be the same conversation, but nothing else
+/// would show what waited.
+pub(crate) fn digest_of(
+    session: &str,
+    went_on: &[WentOn],
+    read: &dyn Fn(&str) -> Arc<Digest>,
+) -> Arc<Digest> {
+    let own = read(session);
+    if !own.is_untouched() {
+        return own;
+    }
+    let copied = |row: &&WentOn| matches!(row.via.as_str(), "background" | "settings" | "linked");
+    let before = went_on
+        .iter()
+        .filter(|row| row.into == session)
+        .filter(copied);
+    let before = before
+        .map(|row| read(&row.session_id))
+        .filter(|digest| !digest.is_untouched())
+        .max_by_key(|digest| digest.last.as_ref().map(|last| last.at));
+    let Some(mut digest) = before else {
+        return own;
+    };
+    // Its dialog stayed behind.
+    if digest.asked.is_some()
+        && let Some(asked) = &mut Arc::make_mut(&mut digest).asked
+    {
+        asked.cut = true;
+    }
+    digest
 }
 
 fn no(why: impl Into<String>) -> Acted {
@@ -348,30 +514,52 @@ async fn change(
     Ok(())
 }
 
-/// `waits.declare`: an agent says that only the person's word unblocks it.
+/// Why volee cannot take the word of who calls about itself, in one line for
+/// the agent that reads it.
+fn who_waits(doubt: delegation::Doubt) -> String {
+    format!(
+        "refused: volee cannot tell which agent asks: {doubt}. Only an agent volee lists can say \
+         that it waits, and it lists the sessions of Claude Code: from another AI, ask with \
+         `ask_human` of volee's MCP server, or say it in your last message"
+    )
+}
+
+/// `waits.declare`: an agent says that only the person's word unblocks it, or
+/// that this is over.
 pub(crate) async fn declare(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     params: DeclareWait,
 ) -> Result<Acted, DaemonError> {
-    let (caller, snapshot) = caller_of(shared, peer, params.by).await;
+    // The process says who calls. The session it names is no proof.
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
     let session = match caller {
         Caller::Agent(session) => session,
-        Caller::Person => {
+        Caller::Person if params.by.is_none() => {
             return Ok(no(
                 "refused: an agent says it of itself, from its own session",
             ));
         }
-        Caller::Unknown(doubt) => {
-            return Ok(no(format!("refused: volee cannot tell who asks: {doubt}")));
-        }
+        Caller::Person => return Ok(no(who_waits(delegation::Doubt::Inherited))),
+        Caller::Unknown(doubt) => return Ok(no(who_waits(doubt))),
     };
+    let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    if params.over {
+        note(shared, agent, "no longer waits for the person");
+        change(shared, move |kept| {
+            kept.declared.remove(&session);
+        })
+        .await?;
+        return Ok(Acted {
+            ok: true,
+            message: "The person no longer sees that you wait for them.".to_owned(),
+        });
+    }
     let why = params.why.split_whitespace().collect::<Vec<_>>().join(" ");
     let why: String = why.chars().take(MAX_WHY).collect();
     if why.is_empty() {
         return Ok(no("refused: say what you wait for, in one line"));
     }
-    let agent = snapshot.agents.iter().find(|a| a.session_id == session);
     note(shared, agent, &format!("waits for the person: {why}"));
     let said = Declared { at: now_ms(), why };
     change(shared, move |kept| {
@@ -388,10 +576,10 @@ pub(crate) async fn declare(
 }
 
 /// The person's words that answer the questions of `card`.
-fn reply(card: &DecisionCard, decision: Decision) -> Result<String, String> {
+fn reply(card: &DecisionCard, decision: &Decision) -> Result<String, String> {
     match decision {
         Decision::Answer { answers } => {
-            crate::decisions::whole(&card.questions, &answers)?;
+            crate::decisions::whole(&card.questions, answers)?;
             let lines = crate::decisions::question_texts(&card.questions)
                 .into_iter()
                 .map(|question| {
@@ -401,8 +589,8 @@ fn reply(card: &DecisionCard, decision: Decision) -> Result<String, String> {
             Ok(lines.collect::<Vec<_>>().join("\n\n"))
         }
         Decision::Deny { message } => {
-            let why = message.filter(|m| !m.trim().is_empty());
-            let why = why.unwrap_or_else(|| "Go on without an answer.".to_owned());
+            let why = message.as_deref().filter(|m| !m.trim().is_empty());
+            let why = why.unwrap_or("Go on without an answer.");
             Ok(format!(
                 "You asked: {}\nI do not answer it. {why}",
                 card.summary
@@ -433,30 +621,120 @@ pub(crate) async fn answer(
     if let Some(why) = &lapsed.only_there {
         return Ok(no(why.clone()));
     }
-    let text = match reply(&lapsed.card, params.decision) {
+    send(shared, peer, &lapsed.card, params.decision).await
+}
+
+/// The key of the message that answers the question `card`, and how many were
+/// lost before it. Answered twice, it is still one message; once it is known
+/// not to have arrived, the next answer is another one.
+fn attempt(store: &Store, kept: &Kept, card: &DecisionCard) -> Result<(String, u32), StoreError> {
+    let answer = kept.answered.get(&card.session_id);
+    let Some(answer) = answer.filter(|answer| answer.asked == card.created_at) else {
+        return Ok((card.id.clone(), 0));
+    };
+    let letter = store.letter_of(&answer.key)?;
+    if letter.is_some_and(|letter| letter.state == volee_store::LetterState::NotArrived) {
+        let lost = answer.lost + 1;
+        return Ok((format!("{}:{lost}", card.id), lost));
+    }
+    Ok((answer.key.clone(), answer.lost))
+}
+
+/// Sends the answer to the question `card` as a message of the person.
+async fn send(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    card: &DecisionCard,
+    decision: Decision,
+) -> Result<Acted, DaemonError> {
+    let text = match reply(card, &decision) {
         Ok(text) => text,
         Err(why) => return Ok(no(why)),
     };
-    let (session, asked) = (lapsed.card.session_id.clone(), lapsed.card.created_at);
+    let store = crate::ui::launch_store(shared)?;
+    let of = card.clone();
+    let next = move || store.with(|store| attempt(store, &Kept::read(store), &of));
+    let (key, lost) = blocking(next).await?.map_err(DaemonError::Unavailable)?;
     let letter = SendLetter {
-        to: session.clone(),
+        to: card.session_id.clone(),
         text,
-        // Answered twice, it is still one message.
-        key: params.id,
+        key: key.clone(),
         by: None,
     };
     let sent = crate::letters::send(shared, peer, letter).await?;
     if let Some(why) = sent.refused {
         return Ok(no(why));
     }
+    let (session, asked) = (card.session_id.clone(), card.created_at);
+    let answers = match decision {
+        Decision::Answer { answers } => answers,
+        _ => BTreeMap::new(),
+    };
     change(shared, move |kept| {
-        kept.aside.insert(session, asked);
+        let answer = Answered {
+            asked,
+            key,
+            answers,
+            lost,
+        };
+        kept.answered.insert(session, answer);
     })
     .await?;
     Ok(Acted {
         ok: true,
         message: String::new(),
     })
+}
+
+/// Whether `view` says that the session of `card` ended, though a hook still
+/// holds it. One that just asked may not be listed yet.
+pub(crate) fn left_behind(card: &DecisionCard, view: &AgentsView) -> bool {
+    let read = view.updated_at.filter(|_| view.error.is_none());
+    let read = read.is_some_and(|at| at.as_millis() - card.created_at >= SETTLES_MS);
+    let listed = view.agents.iter().find(|a| a.session_id == card.session_id);
+    read && listed.is_some_and(|agent| !agent.alive)
+}
+
+/// Whether the session of `card` is gone by now, looked at right before an
+/// answer is given to it: the listing is seconds old. `false` when nothing says
+/// it.
+pub(crate) async fn is_gone(shared: &Arc<Shared>, card: &DecisionCard) -> bool {
+    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
+    let agent = snapshot.as_ref().and_then(|now| {
+        now.agents
+            .iter()
+            .find(|agent| agent.session_id == card.session_id)
+    });
+    match agent {
+        Some(agent) if agent.alive => match agent.pid {
+            Some(pid) => blocking(move || crate::actions::fix::process_gone(pid))
+                .await
+                .unwrap_or(false),
+            None => false,
+        },
+        Some(_) => now_ms() - card.created_at >= SETTLES_MS,
+        None => false,
+    }
+}
+
+/// The person answered `card`, still held, and its session is gone: the hook that
+/// held it would take the answer and give it to nobody. It goes as a message.
+pub(crate) async fn answer_the_gone(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    mut card: DecisionCard,
+    decision: Decision,
+) -> Result<Acted, DaemonError> {
+    if card.kind == DecisionKind::Permission {
+        return Ok(no("its session ended: there is nothing left to allow"));
+    }
+    let store = crate::ui::launch_store(shared)?;
+    let session = card.session_id.clone();
+    if let Some(asked) = blocking(move || store.asked(&session)).await? {
+        card.id = format!("{CARD_PREFIX}{}:{}", card.session_id, asked.seq);
+        card.created_at = asked.at;
+    }
+    send(shared, peer, &card, decision).await
 }
 
 /// `waits.set_aside`: the person says that this agent does not wait for them.

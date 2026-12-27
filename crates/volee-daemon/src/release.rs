@@ -171,6 +171,13 @@ pub(crate) async fn release(
         .or_else(|| called(&launches, &params.session_id))
         .cloned()
     else {
+        if crate::trees::opened_by_hand(&launches, &snapshot, &params.session_id).is_some() {
+            return refused(
+                "refused: volee did not launch this session, the person opened it: only the \
+                 person ends it. What it delivered is in the mission"
+                    .to_owned(),
+            );
+        }
         return refused(
             "refused: only a worker of a mission with a branch of its own is released. The \
              others leave when the mission is closed"
@@ -309,6 +316,10 @@ async fn holds(
         return Ok(Some(why));
     }
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    // Taken for ended, it would run on with its worktree gone.
+    if let Some(why) = agent.and_then(volee_proto::mission::doubt_of) {
+        return Ok(Some(why));
+    }
     let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
     if let Some(agent) = running {
         if let Some(why) = busy(snapshot, agent) {

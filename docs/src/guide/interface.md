@@ -151,11 +151,17 @@ you as for a question:
 
 `w` answers it without opening it, `↵` opens its conversation. `x` says that it does not
 wait for you: the line goes, until the agent says it again in a later turn. `x` works only
-on a guess. A wait ends when you speak to the agent, from volee or in its terminal; a
-guess ends also when another agent speaks to it.
+on a guess. A wait ends when you speak to the agent, from volee or in its terminal. A guess
+comes from its last message only: it ends also when another agent speaks to it, or when a
+later turn ends with other words. What the agent said itself ends also with a later turn of
+the agent above it, or when it says that it is over.
 
-volee reads these words from Claude Code's hooks. From another AI, only `volee waits` and
-[`ask_human`](../reference/mcp.md) say that it waits.
+An answer you give to a question whose hold ended goes as a message. When that message does not
+arrive, the question comes back, with the reason; `i` opens your answer again, to
+send it once more.
+
+volee reads these words from Claude Code's hooks, and lists its sessions only. From another AI,
+only [`ask_human`](../reference/mcp.md) says that it waits.
 
 ## Windows
 

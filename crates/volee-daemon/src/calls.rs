@@ -6,6 +6,8 @@ use std::collections::HashSet;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
 use volee_sound::Kind;
 
+/// How many calls are remembered. Past it, one that still waits may call again.
+const REMEMBERED: usize = 10_000;
 /// How the id of a wait starts (ADR 0065).
 const WAIT: &str = "waits:";
 
@@ -67,50 +69,36 @@ pub(crate) fn of(snapshot: &Snapshot) -> Vec<Call<'_>> {
 pub(crate) struct Seen {
     /// When the daemon started, in milliseconds since the Unix epoch.
     started: i64,
-    /// `None` before the first snapshot.
-    ids: Option<HashSet<String>>,
+    ids: HashSet<String>,
 }
 
 impl Seen {
     pub(crate) fn new(started: i64) -> Self {
-        Self { started, ids: None }
+        Self {
+            started,
+            ids: HashSet::new(),
+        }
     }
 
-    /// The ids of `calls`, all of `snapshot`, that are new. Before the first
-    /// snapshot, what was asked before the daemon started already called: a
-    /// question of `ask_human` outlives it.
-    pub(crate) fn fresh(&mut self, snapshot: &Snapshot, calls: &[Call<'_>]) -> HashSet<String> {
-        let fresh = calls.iter().filter(|call| {
-            !call.known
-                && match &self.ids {
-                    Some(ids) => !ids.contains(&call.id),
-                    None => call.at >= self.started,
-                }
-        });
+    /// The ids of `calls` that are new. What waited before the daemon started
+    /// already called, whenever it is seen: the first listing may fail, and a
+    /// question of `ask_human` outlives the daemon.
+    pub(crate) fn fresh(&mut self, calls: &[Call<'_>]) -> HashSet<String> {
+        let fresh = calls
+            .iter()
+            .filter(|call| !call.known && call.at >= self.started && !self.ids.contains(&call.id));
         let fresh = fresh.map(|call| call.id.clone()).collect();
-        let mut ids: HashSet<String> = calls.iter().map(|call| call.id.clone()).collect();
-        // One that works for a moment, on a report, then waits for the same
-        // thing again calls once.
-        let there = |id: &String| {
-            let session = id
-                .strip_prefix(WAIT)
-                .and_then(|rest| rest.rsplit_once(':'))
-                .map(|(session, _)| session);
-            session.is_some_and(|session| snapshot.agents.iter().any(|a| a.session_id == session))
-        };
-        ids.extend(
-            self.ids
-                .take()
-                .unwrap_or_default()
-                .into_iter()
-                .filter(there),
-        );
-        self.ids = Some(ids);
+        // One that works for a moment on a report, or that a listing missed, then
+        // waits for the same thing again calls once.
+        if self.ids.len() >= REMEMBERED {
+            self.ids.clear();
+        }
+        self.ids.extend(calls.iter().map(|call| call.id.clone()));
         fresh
     }
 
     pub(crate) fn has(&self, id: &str) -> bool {
-        self.ids.as_ref().is_some_and(|ids| ids.contains(id))
+        self.ids.contains(id)
     }
 }
 
@@ -137,7 +125,7 @@ mod tests {
     }
 
     fn news(seen: &mut Seen, snapshot: &Snapshot) -> usize {
-        seen.fresh(snapshot, &of(snapshot)).len()
+        seen.fresh(&of(snapshot)).len()
     }
 
     #[test]
@@ -148,8 +136,17 @@ mod tests {
         assert_eq!(news(&mut seen, &waiting(None)), 0);
         assert_eq!(news(&mut seen, &waiting(Some(200))), 0);
         assert_eq!(news(&mut seen, &waiting(Some(300))), 1);
-        // Forgotten with its agent.
-        news(&mut seen, &Snapshot::default());
-        assert_eq!(seen.ids, Some(HashSet::new()));
+        // Missed by one listing, it is not new when it comes back.
+        assert_eq!(news(&mut seen, &Snapshot::default()), 0);
+        assert_eq!(news(&mut seen, &waiting(Some(300))), 0);
+    }
+
+    /// The first listing failed, and gave nobody.
+    #[test]
+    fn what_waited_before_the_daemon_started_calls_nobody_whenever_it_is_seen() {
+        let mut seen = Seen::new(100);
+        assert_eq!(news(&mut seen, &Snapshot::default()), 0);
+        assert_eq!(news(&mut seen, &waiting(Some(50))), 0);
+        assert_eq!(news(&mut seen, &waiting(Some(150))), 1);
     }
 }

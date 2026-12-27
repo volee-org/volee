@@ -2444,6 +2444,7 @@ dependencies = [
 name = "volee-sound"
 version = "0.24.3"
 dependencies = [
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror",

@@ -10,6 +10,10 @@
 //!   `derived-from`, with `clear` or `fork`. After the left arrow the file is
 //!   there only once something was said.
 //!
+//! A hook is the word of whoever calls: nothing goes anywhere until Claude Code
+//! lists the new session, in the program the hooks named, and the old one no
+//! more.
+//!
 //! What a session inherits from its terminal proves nothing: a spare session
 //! Claude Code prepares has all of it.
 
@@ -18,14 +22,18 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+use volee_proto::ui::Doubt;
 use volee_store::Store;
 
 use super::{Moved, Via, Ways, go_on};
-use crate::digest::Digests;
+use crate::digest::{Digest, Digests};
 use crate::transcript::Origin;
 
 /// An end and a start this close to each other are the two halves of one step.
 const TOGETHER_MS: i64 = 60_000;
+/// How long after a session began its hooks are read for the one before it:
+/// its transcript says it by then.
+const RECENT_MS: i64 = 10 * 60_000;
 /// A listing made this long after a step shows what came of it.
 const LISTED_MS: i64 = 10_000;
 /// How long after its start a session that is not listed says something by it.
@@ -49,75 +57,84 @@ fn program_in(payload: &Value) -> Option<u32> {
     text(payload.get("volee_pane")?, "PPID")?.parse().ok()
 }
 
-/// Whether the hook `event` of `session`, just stored at `at`, is half of a
-/// `/clear` or of a `/resume`; the other half may have come first. The agent
-/// then goes on in the new session.
-pub(crate) fn heard(
+/// The sessions of volee's launches, and those the person linked.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Known<'a> {
+    pub(crate) launched: &'a [String],
+    pub(crate) linked: &'a [String],
+}
+
+impl Known<'_> {
+    fn has(self, session: &str) -> bool {
+        let is = |one: &String| one == session;
+        self.launched.iter().any(is) || self.linked.iter().any(is)
+    }
+}
+
+/// Whether the hooks of `session` say that it began by a `/clear`, in the
+/// program `pid`: when it did.
+fn begun_by_clear(store: &Store, session: &str, pid: u32) -> Option<i64> {
+    let mut first = None;
+    let read = store.each_event_from_the_first(session, |event| {
+        first = Some(event);
+        false
+    });
+    let first = read.map_or(None, |()| first)?;
+    let payload: Value = serde_json::from_str(&first.payload).ok()?;
+    let is = first.event == "SessionStart"
+        && text(&payload, "source") == Some("clear")
+        && program_in(&payload) == Some(pid);
+    is.then_some(first.received_at)
+}
+
+/// The session whose `/clear`, in the program `pid`, gave `session`, as the
+/// hooks say it: its end and the start of the other come together, in any
+/// order. The transcript says the same a little later.
+///
+/// Anybody who can call the daemon can say these two: they count only for the
+/// session Claude Code itself lists in that program.
+fn cleared_into(
     store: &Store,
     digests: &Digests,
-    dir: &Path,
-    event: &str,
     session: &str,
-    at: i64,
-) -> Result<Option<Moved>, String> {
-    if !matches!(event, "SessionStart" | "SessionEnd") {
-        return Ok(None);
+    pid: u32,
+    now: i64,
+) -> Option<String> {
+    let first_at = digests.of(store, session).first_at?;
+    if now - first_at > RECENT_MS {
+        return None;
     }
-    let failed = |error: volee_store::StoreError| error.to_string();
-    // The newest start of each program, and the ends, the newest last.
-    let mut starts: Vec<(String, String, u32)> = Vec::new();
-    let mut ends: Vec<(String, String)> = Vec::new();
-    let mut last = None;
-    store
-        .each_event_since(at - TOGETHER_MS, |event| {
-            let starts_one = event.event == "SessionStart";
-            if !starts_one && event.event != "SessionEnd" {
-                return;
-            }
-            let payload: Value = serde_json::from_str(&event.payload).unwrap_or(Value::Null);
-            let Some(id) = event.session_id else { return };
-            let how = text(&payload, if starts_one { "source" } else { "reason" });
-            let how = how.unwrap_or_default().to_owned();
-            if id == session {
-                last = Some(how.clone());
-            }
-            if !starts_one {
-                ends.push((id, how));
-            } else if let Some(pid) = program_in(&payload) {
-                starts.retain(|(_, _, other)| *other != pid);
-                starts.push((id, how, pid));
-            }
-        })
-        .map_err(failed)?;
-    let Some(how) = last.filter(|how| how == "clear" || how == "resume") else {
-        return Ok(None);
-    };
-    let digest = |id: &str| digests.of(store, id);
-    let Some(pid) = digest(session).program() else {
-        return Ok(None);
-    };
-    let (from, into) = if event == "SessionStart" {
-        let ended = ends.iter().rev().find(|(id, reason)| {
-            id != session && *reason == how && digest(id).program() == Some(pid)
-        });
-        (ended.map(|(id, _)| id.clone()), Some(session.to_owned()))
-    } else {
-        let started = starts.iter().find(|(_, _, other)| *other == pid);
-        let started = started.filter(|(id, source, _)| id != session && *source == how);
-        (Some(session.to_owned()), started.map(|(id, ..)| id.clone()))
-    };
-    let (Some(from), Some(into)) = (from, into) else {
-        return Ok(None);
-    };
-    if how == "clear" {
-        return go_on(store, dir, &from, &into, Via::Clear, at);
+    let began = begun_by_clear(store, session, pid)?;
+    let mut ends = Vec::new();
+    let read = store.each_event_since(began - TOGETHER_MS, |event| {
+        if event.event != "SessionEnd" || event.received_at > began + TOGETHER_MS {
+            return;
+        }
+        let payload: Value = serde_json::from_str(&event.payload).unwrap_or(Value::Null);
+        let id = event.session_id.filter(|id| id != session);
+        if let Some(id) = id.filter(|_| text(&payload, "reason") == Some("clear")) {
+            ends.push(((event.received_at - began).abs(), id));
+        }
+    });
+    read.ok()?;
+    // Of several in a row, the nearest: the others are those of other steps.
+    ends.sort();
+    let mut ends = ends.into_iter().map(|(_, id)| id);
+    ends.find(|id| digests.of(store, id).program() == Some(pid))
+}
+
+/// Whether nothing volee knows of `from` is against a `/clear` of it in the
+/// program `pid`. When the daemon was down, it did not hear the end.
+fn may_be_cleared(from: &Digest, pid: Option<u32>) -> bool {
+    let cleared = from
+        .left
+        .as_ref()
+        .map(|l| l.reason.as_deref() == Some("clear"));
+    match (from.events, from.program()) {
+        (0, _) => true,
+        (_, None) => cleared == Some(true),
+        (_, ran) => ran == pid && cleared != Some(false),
     }
-    // Any conversation can be opened with `/resume`: only an earlier one of the
-    // same agent is that agent.
-    if Ways::read(store).end(&into) != from {
-        return Ok(None);
-    }
-    go_on(store, dir, &from, &into, Via::Resume, at)
 }
 
 /// A session Claude Code lists, with its program.
@@ -136,6 +153,14 @@ pub(crate) trait Eyes {
     fn command(&self, pid: u32) -> Option<String>;
     /// Each program and when it started; `None` when they cannot be read.
     fn programs(&self) -> Option<HashMap<u32, i64>>;
+}
+
+/// One step from a session to the one after it.
+struct Step {
+    from: String,
+    into: String,
+    /// The left arrow's, or a copy; else a `/clear`.
+    fork: bool,
 }
 
 /// The machine.
@@ -177,13 +202,32 @@ pub(crate) struct Memory {
     over: HashSet<(String, u32)>,
     /// The sessions that may go on in another one. Nobody starts them again
     /// but the person.
-    held: HashSet<String>,
+    held: HashMap<String, Doubt>,
+}
+
+/// The doubt about a session that may be `session`.
+fn may_be(session: &str) -> Doubt {
+    Doubt {
+        session: Some(session.to_owned()),
+        pid: None,
+    }
 }
 
 impl Memory {
-    /// Whether `session` may go on elsewhere, and nothing proves where.
-    pub(crate) fn holds(&self, session: &str) -> bool {
-        self.held.contains(session)
+    /// That `session` may go on elsewhere, and nothing proves where.
+    pub(crate) fn doubt(&self, session: &str) -> Option<Doubt> {
+        self.held.get(session).cloned()
+    }
+
+    /// The program `session` started in, while it runs.
+    pub(crate) fn program_of(
+        &mut self,
+        eyes: &dyn Eyes,
+        session: &str,
+        digest: &Digest,
+    ) -> Option<u32> {
+        let runs = self.runs(eyes, session, digest) == Some(true);
+        digest.program().filter(|_| runs)
     }
 
     fn origin(&mut self, eyes: &dyn Eyes, session: &str, cwd: &Path) -> Origin {
@@ -204,15 +248,18 @@ impl Memory {
         origin
     }
 
+    /// When the program of a session surely ran: at its last start, or, in a
+    /// summary volee 0.25 kept, which does not say it, at its last hook.
+    fn ran_at(digest: &Digest) -> Option<i64> {
+        digest
+            .pane_at
+            .or_else(|| digest.last.as_ref().map(|last| last.at))
+    }
+
     /// Whether the program `session` started in still runs: `None` when nobody
     /// can tell.
-    fn runs(
-        &mut self,
-        eyes: &dyn Eyes,
-        session: &str,
-        digest: &crate::digest::Digest,
-    ) -> Option<bool> {
-        let (pid, at) = (digest.program()?, digest.pane_at?);
+    fn runs(&mut self, eyes: &dyn Eyes, session: &str, digest: &Digest) -> Option<bool> {
+        let (pid, at) = (digest.program()?, Self::ran_at(digest)?);
         let key = (session.to_owned(), pid);
         if self.over.contains(&key) {
             return Some(false);
@@ -233,7 +280,7 @@ impl Memory {
 
     /// Reads a listing made at `at`: finds the agents that go on in another
     /// session and gives them their work, and says which sessions may have gone
-    /// on. `known` are the sessions volee keeps something for.
+    /// on.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn look(
         &mut self,
@@ -241,62 +288,103 @@ impl Memory {
         digests: &Digests,
         dir: &Path,
         listed: &[Listed],
-        known: &[String],
+        known: Known<'_>,
         eyes: &dyn Eyes,
         at: i64,
         now: i64,
     ) -> Result<Vec<Moved>, String> {
         let mut moved = Vec::new();
-        let mut held = HashSet::new();
+        let mut held = HashMap::new();
         let is_listed = |id: &str| listed.iter().any(|one| one.session == id);
+        let mut ways = Ways::read(store);
         for one in listed {
-            let ways = Ways::read(store);
-            if ways.left(&one.session) {
-                // An earlier conversation, opened again by the person: a
-                // listing older than the step still shows it.
-                let (end, since) = ways.walk(&one.session);
-                if !is_listed(end) && at >= since + LISTED_MS {
-                    let end = end.to_owned();
-                    moved.extend(go_on(store, dir, &end, &one.session, Via::Resume, now)?);
+            // One volee launched is an agent of its own.
+            if ways.left(&one.session)
+                || ways.follows(&one.session)
+                || known.launched.contains(&one.session)
+            {
+                continue;
+            }
+            let steps = self.steps(
+                store, digests, eyes, one, &is_listed, &ways, &mut held, known, now,
+            );
+            // What nothing is kept for goes nowhere.
+            let kept = |step: &Step| {
+                let from = &step.from;
+                known.has(from) || ways.follows(from) || store.keeps_for(from).unwrap_or(false)
+            };
+            let steps: Vec<Step> = steps.into_iter().skip_while(|step| !kept(step)).collect();
+            // The person said what this one is: no doubt is left about it.
+            let settled = known.linked.contains(&one.session);
+            let mut doubt = |from: &str| {
+                if !settled {
+                    held.insert(from.to_owned(), may_be(&one.session));
                 }
-                continue;
-            }
-            if ways.follows(&one.session) {
-                continue;
-            }
-            for (from, into, fork) in self.steps(eyes, one, &is_listed, &ways) {
-                if fork {
-                    let digest = digests.of(store, &from);
+            };
+            for step in &steps {
+                let digest = digests.of(store, &step.from);
+                if step.fork {
                     // It said that it ended: the person made a copy of it.
                     if digest.left.is_some() {
                         break;
                     }
-                    if self.runs(eyes, &from, &digest) != Some(true) {
-                        held.insert(from);
+                    if self.runs(eyes, &step.from, &digest) != Some(true) {
+                        doubt(&step.from);
                         break;
                     }
+                } else if digest.events == 0 && known.has(&step.from) {
+                    // Nobody heard of it, not even which program it ran in.
+                    doubt(&step.from);
+                    break;
                 }
-                let via = if fork { Via::Background } else { Via::Clear };
-                let Some(step) = go_on(store, dir, &from, &into, via, now)? else {
+                let via = if step.fork {
+                    Via::Background
+                } else {
+                    Via::Clear
+                };
+                let Some(done) = go_on(store, dir, &step.from, &step.into, via, now)? else {
                     break;
                 };
-                moved.push(step);
+                moved.push(done);
+                ways = Ways::read(store);
+            }
+        }
+        // Then the earlier conversations the person opened again: the one after
+        // may go on in a copy, which comes first.
+        for one in listed {
+            let (end, since) = ways.walk(&one.session);
+            if end == one.session || is_listed(end) || held.contains_key(end) {
+                continue;
+            }
+            let digest = digests.of(store, end);
+            // A listing older than the step still shows the one before.
+            let after = match &digest.left {
+                Some(left) => left.reason.as_deref() != Some("clear") && at >= left.at,
+                None => at >= since + LISTED_MS && self.runs(eyes, end, &digest) == Some(false),
+            };
+            if after {
+                let end = end.to_owned();
+                moved.extend(go_on(store, dir, &end, &one.session, Via::Resume, now)?);
+                ways = Ways::read(store);
             }
         }
         // Not listed, without a word of its end, and its program is there: the
         // person moved to something else in it, and nothing says yet to what.
-        let ways = Ways::read(store);
-        for session in known {
-            if is_listed(session) || ways.left(session) || held.contains(session) {
+        for session in known.launched.iter().chain(known.linked) {
+            if is_listed(session) || ways.left(session) || held.contains_key(session) {
                 continue;
             }
             let digest = digests.of(store, session);
-            let waits = digest.pane_at.is_none_or(|start| now - start < STARTS_MS);
+            let waits = Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
             if digest.left.is_some() || digest.prompted.is_none() || waits {
                 continue;
             }
             if self.runs(eyes, session, &digest) == Some(true) {
-                held.insert(session.clone());
+                let doubt = Doubt {
+                    session: None,
+                    pid: digest.program(),
+                };
+                held.insert(session.clone(), doubt);
             }
         }
         self.held = held;
@@ -304,19 +392,34 @@ impl Memory {
     }
 
     /// The steps from a session volee may know to the listed one, the oldest
-    /// first, each with whether it is the left arrow's. A session that is
-    /// listed itself, or whose work went elsewhere, gives nothing.
+    /// first. A session that is listed itself, or whose work went elsewhere,
+    /// gives nothing; nor one that did not end by a `/clear`, in the program the
+    /// next one runs in.
+    #[allow(clippy::too_many_arguments)]
     fn steps(
         &mut self,
+        store: &Store,
+        digests: &Digests,
         eyes: &dyn Eyes,
         one: &Listed,
         is_listed: &dyn Fn(&str) -> bool,
         ways: &Ways,
-    ) -> Vec<(String, String, bool)> {
-        let mut steps: Vec<(String, String, bool)> = Vec::new();
+        held: &mut HashMap<String, Doubt>,
+        known: Known<'_>,
+        now: i64,
+    ) -> Vec<Step> {
+        let settled = known.linked.contains(&one.session);
+        let mut steps: Vec<Step> = Vec::new();
         let mut into = one.session.clone();
+        // The program of `into`.
+        let mut pid = Some(one.pid);
         while steps.len() < STEPS {
-            let (from, fork) = match self.origin(eyes, &into, &one.cwd) {
+            let by_hooks = pid.and_then(|pid| cleared_into(store, digests, &into, pid, now));
+            let origin = match by_hooks {
+                Some(from) => Origin::Cleared(from),
+                None => self.origin(eyes, &into, &one.cwd),
+            };
+            let (from, fork) = match origin {
                 Origin::Cleared(from) => (from, false),
                 Origin::Forked(from) => (from, true),
                 // Nothing was said in it yet: the program tells.
@@ -332,14 +435,29 @@ impl Memory {
                 }
                 Origin::Unread | Origin::None => break,
             };
-            let seen = from == one.session || steps.iter().any(|(_, id, _)| *id == from);
+            let seen = from == one.session || steps.iter().any(|step| step.from == from);
             if seen || is_listed(&from) || ways.left(&from) {
                 break;
             }
-            let known = ways.follows(&from);
-            steps.push((from.clone(), into, fork));
+            let digest = digests.of(store, &from);
+            if fork {
+                pid = digest.program();
+            } else if !may_be_cleared(&digest, pid) {
+                // One says that it comes from the other, and the rest does not
+                // agree: only the person starts it again.
+                if !settled {
+                    held.insert(from, may_be(&one.session));
+                }
+                break;
+            }
+            let followed = ways.follows(&from);
+            steps.push(Step {
+                from: from.clone(),
+                into,
+                fork,
+            });
             into = from;
-            if known {
+            if followed {
                 break;
             }
         }

@@ -420,6 +420,10 @@ async fn feed(
             whole,
             failed: failed.map(|card| card.session_id.clone()).collect(),
         };
+        // A question it held is one whose hold ended by now.
+        if let Some(decisions) = &decisions {
+            decisions.let_go(|card| crate::waits::left_behind(card, &view));
+        }
         let mut cards = decisions
             .as_ref()
             .map(|decisions| decisions.cards())
@@ -433,10 +437,12 @@ async fn feed(
         let watched = open.any();
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
+        let sound = chime.clone();
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.unreadable = sound.and_then(|sound| sound.trouble());
             built
         })
         .await;
@@ -459,6 +465,7 @@ async fn feed(
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
+                        && a.unreadable == b.unreadable
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -759,6 +766,11 @@ impl LaunchStore {
     /// When the open launch `id` was first written.
     pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
         self.with(|store| store.launch_opened_at(id))
+    }
+
+    /// The question of `session` that nothing answered.
+    pub(crate) fn asked(&self, session: &str) -> Option<crate::waits::Asked> {
+        self.0.digest(session).asked.clone()
     }
 
     /// Whether a message written to `session` did not reach it yet.
@@ -1304,6 +1316,12 @@ async fn may_drop(
             preparations: &preparations,
         };
         crate::missions::may_close(&all, &mission, &told.undone)?;
+        // One taken for ended, that may go on in a session nobody knows of.
+        let mut parts = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+        if let Some(why) = parts.find_map(volee_proto::mission::doubt_of) {
+            let not_closed = volee_proto::mission::NOT_CLOSED;
+            return Err(format!("{not_closed}\n{why}."));
+        }
         let Some(knows) = told.knows else {
             return Ok(());
         };
@@ -1619,8 +1637,10 @@ impl Sources {
             reports.mark_ended(agents, facts, crate::acts::now_ms());
         }
         // The person went on elsewhere, and only they know where.
-        for agent in agents.iter_mut().filter(|a| !a.alive && a.ended.is_none()) {
-            if self.followed().holds(&agent.session_id) {
+        let followed = self.followed();
+        for agent in agents.iter_mut() {
+            agent.doubt = followed.doubt(&agent.session_id).filter(|_| !agent.alive);
+            if agent.doubt.is_some() && agent.ended.is_none() {
                 agent.ended = Some(volee_proto::ui::Ended::ByThePerson);
             }
         }
@@ -1661,11 +1681,13 @@ impl Sources {
                 })
             })
             .collect();
-        let known: Vec<String> = launches
-            .into_iter()
-            .filter_map(|record| record.session_id)
-            .chain(roles.roles.into_iter().map(|record| record.session_id))
-            .collect();
+        let ours = launches.into_iter().filter_map(|record| record.session_id);
+        let linked = roles.roles.into_iter().map(|record| record.session_id);
+        let (ours, linked): (Vec<_>, Vec<_>) = (ours.collect(), linked.collect());
+        let known = crate::follow::proof::Known {
+            launched: &ours,
+            linked: &linked,
+        };
         let eyes = crate::follow::proof::Machine {
             projects: self.files.projects.as_deref(),
         };
@@ -1675,13 +1697,45 @@ impl Sources {
                 &self.digests,
                 dir,
                 &listed,
-                &known,
+                known,
                 &eyes,
                 at.as_millis(),
                 crate::acts::now_ms(),
             )
             .map_err(warn)
             .ok();
+    }
+
+    /// Says which sessions each agent had before (ADR 0063). One the person
+    /// opened again beside it is an agent of its own meanwhile.
+    fn say_earlier(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        let ways = crate::follow::Ways::read(&store);
+        drop(store);
+        if ways.is_empty() {
+            return;
+        }
+        let eyes = crate::follow::proof::Machine {
+            projects: self.files.projects.as_deref(),
+        };
+        let living = agents.iter().filter(|a| a.alive);
+        let living: HashSet<String> = living.map(|a| a.session_id.clone()).collect();
+        for agent in agents {
+            let before = ways.before(&agent.session_id);
+            let before = before.filter(|session| !living.contains(*session));
+            let mut earlier: Vec<_> = before
+                .map(|session| volee_proto::ui::Earlier {
+                    session: session.to_owned(),
+                    pid: self
+                        .followed()
+                        .program_of(&eyes, session, &self.digest(session)),
+                })
+                .collect();
+            earlier.sort_by(|a, b| a.session.cmp(&b.session));
+            agent.earlier = earlier;
+        }
     }
 
     /// What the hook events of `session` say.
@@ -1757,6 +1811,7 @@ impl Sources {
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
+        self.say_earlier(&mut agents);
         self.add_programs(&mut agents, watched);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
@@ -1808,15 +1863,26 @@ impl Sources {
             let mut named = missions.iter().filter(|mission| mission.name == name);
             named.clone().next().is_some() && named.all(|mission| mission.closed_on.is_some())
         };
-        let kept = self.store().map(|store| crate::waits::Kept::read(&store));
+        let (kept, went_on) = self.store().map_or_else(Default::default, |store| {
+            let went_on = store.went_on().unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read which sessions went on in another one");
+                Vec::new()
+            });
+            (crate::waits::Kept::read(&store), went_on)
+        });
+        let read = |session: &str| self.digest(session);
         let lapsed = crate::waits::mark(
             &mut agents,
             &crate::waits::Scene {
                 decisions: &decisions,
                 settled: &settled,
-                kept: &kept.unwrap_or_default(),
+                kept: &kept,
                 closed: &missions_closed,
-                digest: &|session| self.digest(session),
+                digest: &|session| crate::waits::digest_of(session, &went_on, &read),
+                letter: &|key| {
+                    let letter = self.store()?.letter_of(key).ok()??;
+                    Some(crate::letters::view(letter))
+                },
                 now: crate::acts::now_ms(),
             },
         );
@@ -1849,6 +1915,7 @@ impl Sources {
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            unreadable: None,
         }
     }
 
@@ -1889,8 +1956,10 @@ impl Sources {
                         })
                     })
             },
-            ended: &|session, sign| {
-                reports.ended_by_person(session, sign) || self.followed().holds(session)
+            ended: &|session, sign| reports.ended_by_person(session, sign),
+            doubt: &|session| {
+                let agent = agents.iter().find(|a| a.session_id == session)?;
+                volee_proto::mission::doubt_of(agent)
             },
             conversation: &|session, cwd| {
                 let projects = self.files.projects.as_deref()?;
@@ -1970,6 +2039,7 @@ impl Sources {
                     pid: pid(agent),
                     launch: agent.launch.as_deref(),
                     session: &agent.session_id,
+                    earlier: &agent.earlier,
                 };
                 let from = machine.proven(from, shared);
                 programs::follow(before, machine.launched_by(from, &kept, now), now);

@@ -256,6 +256,17 @@ already finished when the daemon started plays nothing either.
 a key that `config.lua` sets wins, key by key. The daemon reads both at each
 sound, so a change applies without a restart.
 
+A value of `sound.json` that cannot be read costs no other key:
+
+- a wrong `enabled` or `quiet_hours`, or a whole file that cannot be read (`config.lua` too): no
+  sound, since you may have asked for silence. A wrong `enabled` of one kind silences that kind;
+- any other key: its default;
+- the system notification keeps its defaults: `notify_unfocused` on, no quiet hours.
+
+volee says so beside the counts at the top of the screen until it is fixed, for example
+`sound.json: "enabled" unreadable, no sound`, and so does `volee doctor`. `"quiet_hours": "none"`
+means none.
+
 ### The end of the quiet hours
 
 One sound and one notification, each by its own settings, however many things wait, and

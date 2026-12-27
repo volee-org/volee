@@ -25,6 +25,9 @@ use volee_proto::paths::Paths;
 /// loopback interface: a daemon that is there answers at once.
 const CONNECT: Duration = Duration::from_millis(300);
 
+/// How often a hook that waits for an answer looks whether its agent is there.
+const PARENT: Duration = Duration::from_secs(1);
+
 /// The largest payload relayed; the daemon refuses more.
 const MAX_PAYLOAD: u64 = 8 * 1024 * 1024;
 
@@ -73,6 +76,8 @@ fn target(args: &[String]) -> Option<Target> {
 }
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
+    // Read first: the agent may be killed at any time after.
+    let parent = std::os::unix::process::parent_id();
     let mut payload = Vec::new();
     // A payload that cannot be read is not worth a failure.
     let _ = std::io::stdin()
@@ -80,7 +85,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .take(MAX_PAYLOAD)
         .read_to_end(&mut payload);
     if let Some(target) = target(args)
-        && let Some(answer) = relay(&target, &payload)
+        && let Some(answer) = relay(&target, &payload, parent)
         && target.prints
         && !answer.is_empty()
     {
@@ -93,7 +98,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
 
 /// The daemon's answer to the event, or `None` when there is no daemon or it
 /// said anything but 200.
-fn relay(target: &Target, payload: &[u8]) -> Option<Vec<u8>> {
+fn relay(target: &Target, payload: &[u8], parent: u32) -> Option<Vec<u8>> {
     let paths = Paths::from_env().ok()?;
     let port: u16 = std::fs::read_to_string(paths.state_dir.join(LISTENING_FILE))
         .ok()?
@@ -101,17 +106,19 @@ fn relay(target: &Target, payload: &[u8]) -> Option<Vec<u8>> {
         .parse()
         .ok()?;
     let token = std::fs::read_to_string(paths.hook_token_file()).ok()?;
-    post(port, token.trim(), target, payload)
+    post(port, token.trim(), target, payload, parent)
 }
 
-fn post(port: u16, token: &str, target: &Target, payload: &[u8]) -> Option<Vec<u8>> {
+fn post(port: u16, token: &str, target: &Target, payload: &[u8], parent: u32) -> Option<Vec<u8>> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut stream = TcpStream::connect_timeout(&addr, CONNECT).ok()?;
     stream
         .set_write_timeout(Some(Duration::from_secs(5)))
         .ok()?;
-    // No read timeout: a permission is held until the person decides, and
-    // the agent ends this command when its own timeout is over.
+    // No limit: a permission is held until the person decides, and the agent
+    // ends this command when its own timeout is over. But an agent that was
+    // killed ends nothing: each time, it is looked for.
+    stream.set_read_timeout(Some(PARENT)).ok()?;
     let mut head = format!(
         "POST {} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
          Content-Type: application/json\r\nAuthorization: Bearer {token}\r\n\
@@ -122,7 +129,7 @@ fn post(port: u16, token: &str, target: &Target, payload: &[u8]) -> Option<Vec<u
     if target.path == "/hooks/SessionStart" {
         for variable in volee_proto::ui::PANE_VARIABLES {
             let value = if *variable == "PPID" {
-                Some(std::os::unix::process::parent_id().to_string())
+                Some(parent.to_string())
             } else {
                 std::env::var(variable).ok()
             };
@@ -138,9 +145,30 @@ fn post(port: u16, token: &str, target: &Target, payload: &[u8]) -> Option<Vec<u
     head.push_str("\r\n");
     stream.write_all(head.as_bytes()).ok()?;
     stream.write_all(payload).ok()?;
-    let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).ok()?;
+    let raw = read_while(&mut stream, || {
+        std::os::unix::process::parent_id() == parent
+    })?;
     body_of_ok(&raw)
+}
+
+/// Everything `stream` says, as long as somebody is `there` to hear it. The
+/// connection closes with `None`: the daemon then knows that nobody took the
+/// answer.
+fn read_while(stream: &mut impl Read, there: impl Fn() -> bool) -> Option<Vec<u8>> {
+    use std::io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
+    let mut raw = Vec::new();
+    let mut part = [0; 8 * 1024];
+    loop {
+        match stream.read(&mut part) {
+            Ok(0) => return Some(raw),
+            Ok(read) => raw.extend_from_slice(&part[..read]),
+            Err(error) => match error.kind() {
+                Interrupted => {}
+                TimedOut | WouldBlock if there() => {}
+                _ => return None,
+            },
+        }
+    }
 }
 
 /// A header value that cannot split the request.
@@ -239,6 +267,34 @@ mod tests {
         assert_eq!(body_of_ok(chunked), Some(b"{}".to_vec()));
         assert_eq!(body_of_ok(b"HTTP/1.1 401 Unauthorized\r\n\r\n"), None);
         assert_eq!(body_of_ok(b"nonsense"), None);
+    }
+
+    /// Says nothing yet, `quiet` times, then `then`.
+    struct Slow {
+        quiet: usize,
+        then: &'static [u8],
+    }
+
+    impl Read for Slow {
+        fn read(&mut self, part: &mut [u8]) -> std::io::Result<usize> {
+            if self.quiet > 0 {
+                self.quiet -= 1;
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            self.then.read(part)
+        }
+    }
+
+    #[test]
+    fn a_hook_waits_as_long_as_its_agent_is_there() {
+        let slow = |quiet| Slow {
+            quiet,
+            then: b"yes",
+        };
+        assert_eq!(read_while(&mut slow(3), || true), Some(b"yes".to_vec()));
+        assert_eq!(read_while(&mut slow(3), || false), None);
+        // What is said at once is heard, whoever is there.
+        assert_eq!(read_while(&mut slow(0), || false), Some(b"yes".to_vec()));
     }
 
     #[test]
