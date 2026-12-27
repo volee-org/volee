@@ -127,7 +127,8 @@ class Rest:
     def look(self):
         """(whether nothing is under way now, what was seen)."""
         agents = listed(self.j)
-        ids = {name: (agents.get(name) or {}).get("session_id") for name in self.names}
+        ids = {name: (agents.get(name) or {}).get("session_id")
+               for name in set(self.names) | set(self.workers)}
         try:
             with open(os.path.join(self.j.state_dir, "child-reports.json"), encoding="utf-8") as file:
                 reports = json.load(file).get("reports", [])
@@ -136,7 +137,7 @@ class Rest:
         states = {name: state(agents.get(name)) for name in self.names}
         told = {r["child"] for r in reports if r["what"] == "ended" and r["state"] == "delivered"}
         coming = [r["summary"] for r in reports if r["state"] == "waiting"
-                  and r["parent"] in ids.values() and r["what"] not in SILENT]
+                  and r["parent"] in [ids[name] for name in self.names] and r["what"] not in SILENT]
         untold = [name for name in self.workers if not ids[name] or ids[name] not in told]
         seen = {"states": states, "reports on their way": coming, "workers not told about": untold,
                 "reports": len(reports)}

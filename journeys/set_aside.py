@@ -1,7 +1,8 @@
 """Work nobody took is put away by the person, and its branch stays.
 
 A lead (haiku, linked by the person) launches a mission that one agent does; it commits a
-file. Both end. The mission stays in the list, and nobody is above it. The person finds it, reads what setting it aside does (`space a z`), first with a
+file. The person ends both, the lead by `/exit`: volee does not start it again to read the
+report on its worker, which waits for it. The mission stays in the list. The person finds it, reads what setting it aside does (`space a z`), first with a
 file nobody else has, which keeps it, then for real: its worktree goes, its branch stays at
 the same commit, its mission closes, its line leaves, and the command of the Journal brings it back. An agent
 that asks for the same is refused by the daemon. Proved by the screen, git and the disk.
@@ -80,12 +81,19 @@ def run(j):
     j.check("while its lead runs, it stays under it",
             listed(j)[name].get("parent") == boss.session_id and "FORMER LEADS" not in ui.screen())
 
-    # ---- its lead is gone ------------------------------------------------------------------
+    # ---- the person quits its lead ------------------------------------------------------------------
     boss.pane.keys("Escape")
     boss.pane.type("/exit")
     boss.pane.keys("Enter")
-    j.require("the lead is gone", j.wait(lambda: boss.name not in listed(j), 90, 1),
-              listed(j).get(boss.name))
+    ended = lambda: not listed(j).get(boss.name, {}).get("alive", False)
+    j.require("the lead ended", j.wait(ended, 90, 1), listed(j).get(boss.name))
+    # It may have read the report on its worker right before; else the report waits for it.
+    j.check("a report on its worker was read before that, or waits for it", j.wait(
+        lambda: listed(j).get(boss.name, {}).get("report"), 30), listed(j).get(boss.name))
+    # Its session would be resumed some 10 s after the end of the worker's turn.
+    j.check("and it is not started again to read it", j.still(ended, 40, 60) and ended()
+            and "resumed" not in (listed(j)[boss.name]["report"]["via"] or ""),
+            listed(j).get(boss.name))
     ui.keys("Escape", "2")
     j.require("the mission it was all of stays, and its work can be set aside", select()
               and ui.sees("MISSIONS", "space a z", timeout=60), ui.screen())

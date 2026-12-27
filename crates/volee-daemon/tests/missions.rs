@@ -208,20 +208,21 @@ impl World {
         said.map(|_| ()).map_err(|error| error.to_string())
     }
 
-    /// Writes the launch `late`, in the place of `given`, asked for longer ago
-    /// than an agent takes to come.
-    fn late(&self, given: &LaunchRecord) {
+    /// Writes the launch `id`, in the place of `given`, asked for longer ago
+    /// than an agent takes to come. It is looked for among the programs of this
+    /// machine, where another test may run one: each test has its own `id`.
+    fn late(&self, given: &LaunchRecord, id: &str) {
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
         let at = i64::try_from(since.unwrap().as_millis()).unwrap() - 3 * 60_000;
         let late = LaunchRecord {
-            id: "late".to_owned(),
-            name: "late".to_owned(),
-            session_id: Some("late".to_owned()),
+            id: id.to_owned(),
+            name: id.to_owned(),
+            session_id: Some(id.to_owned()),
             action: None,
             ..given.clone()
         };
         let body = serde_json::to_string(&late).unwrap();
-        self.store.put_launch("late", &body, at).unwrap();
+        self.store.put_launch(id, &body, at).unwrap();
     }
 
     async fn act(&self, mission: &str, what: Change) -> Answer {
@@ -2793,14 +2794,14 @@ async fn an_agent_not_seen_yet_is_not_released() {
         .snapshot(|s| s.agents.iter().any(|a| a.session_id == "cart" && a.alive))
         .await;
     // Another asks something in its terminal, and Claude Code does not list it.
-    world.late(&given);
+    world.late(&given, "unlisted");
     let mut unseen = std::process::Command::new("sh")
-        .args(["-c", "sleep 60; true", "claude", "--session-id", "late"])
+        .args(["-c", "sleep 60; true", "claude", "--session-id", "unlisted"])
         .spawn()
         .unwrap();
-    let (ok, why) = world.release("late", ReleaseStep::Done).await;
+    let (ok, why) = world.release("unlisted", ReleaseStep::Done).await;
     let closed = world.close("cart").await;
-    let again = world.starts("late").await;
+    let again = world.starts("unlisted").await;
     unseen.kill().unwrap();
     unseen.wait().unwrap();
     assert!(!ok && why.contains("does not list it yet"), "{why}");
@@ -2809,9 +2810,9 @@ async fn an_agent_not_seen_yet_is_not_released() {
     let why = again.unwrap_err();
     assert!(why.contains("runs already"), "{why}");
     // It never came: it is released, and nothing starts it after that.
-    let (ok, why) = world.release("late", ReleaseStep::Done).await;
+    let (ok, why) = world.release("unlisted", ReleaseStep::Done).await;
     assert!(ok, "{why}");
-    let why = world.starts("late").await.unwrap_err();
+    let why = world.starts("unlisted").await.unwrap_err();
     assert!(why.contains("was released"), "{why}");
 }
 
@@ -2820,7 +2821,7 @@ async fn an_agent_not_seen_yet_is_not_released() {
 async fn an_agent_is_started_only_while_its_launch_is_wanted() {
     let world = start().await;
     let given = world.launched("cart", None, common::a_process()).await;
-    world.late(&given);
+    world.late(&given, "late");
     world.starts("late").await.unwrap();
     // It is started now, however long ago it was asked for.
     let why = world.close("cart").await.unwrap_err();

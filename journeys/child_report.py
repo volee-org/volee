@@ -163,9 +163,10 @@ def run(j):
     asker = j.agent("asker", "Use the AskUserQuestion tool to ask exactly one question, "
                              "'Which color?', with the two options red and blue. When it is "
                              "answered, reply with the answer in one word and stop.")
-    linked = j.volee("link", asker.session_id, "worker", "--mission", mission)
-    j.require("the person links the session as a worker of the mission", linked.returncode == 0,
-              linked.stderr[:300])
+    # Claude Code lists it a moment before volee does.
+    link = lambda: j.volee("link", asker.session_id, "worker", "--mission", mission)
+    j.require("the person links the session as a worker of the mission",
+              j.wait(lambda: link().returncode == 0, 30, 2), listed(j).get(asker.name))
     # The model writes the choice as it likes: blue, or Blue.
     j.check("the question reaches the coordinator with its choices", j.wait(
         lambda: turns_with(coordinator, "Which color?") and (
