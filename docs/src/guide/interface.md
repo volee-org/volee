@@ -389,7 +389,19 @@ reaches the agent.
 An address opens only when it is `http` or `https`, whole on the screen, and with
 a plain host name: no user name before an `@`, no letter that looks like
 another. It is handed to the browser as it is written, with no shell, and volee
-says which one it opened. The hidden target of a link is never followed.
+says which one it opened. When nothing opens, the bottom line says why:
+
+- **The agent's program broke the address over two rows**, as Claude Code does
+  with a long one. Nothing on the screen says whether the next row goes on with
+  it, so volee opens none of it, on either row. It opens whole only when the
+  program names its target (a terminal link, OSC 8) and the rows read together
+  as exactly that target.
+- **The text is a link that leads elsewhere than what it reads**: volee says
+  where it leads and opens nothing. What opens is always what you see.
+- **It has no `http://` or `https://`**, as in `localhost:3000`.
+
+A pointer that moves by one cell during the click still asks for the address, and
+two presses of a button that bounces count for one.
 
 The copy goes to the system's clipboard (`pbcopy`, `wl-copy`, `xclip`, `xsel`). When
 volee runs on another machine over SSH, or finds none of them, it asks your
@@ -422,47 +434,84 @@ This comes from each terminal's documentation or source, in December 2026, for i
 default settings; volee was not tried in each. Some keep `ctrl`+click for
 themselves (iTerm2 and xterm open a menu): use `alt`+click there, except in iTerm2,
 where `option` is the key above and a setting of its pointer gives `ctrl`+click
-to the program.
+to the program. A terminal that calls `ctrl`+click a right click is understood
+when it says that `ctrl` was held; when it does not, volee says to use
+`alt`+click.
 
 ## The live view
 
-`↵` (also `i` or `a`) opens the agent's screen inside volee,
-as it is now, and what you type goes to it. `ctrl+q` goes back to volee
-([`view.back`](configuration.md#view) changes the key). Where the screen comes
-from depends on where the agent runs:
+An agent's conversation opens in a window over volee: its screen as it is now, and
+two modes, as in Vim. `↵` opens it in **NORMAL**, where the keys are volee's and
+none reaches the agent. `i` opens it in **INSERT**, where every key is the
+agent's.
+
+| In NORMAL | What it does |
+| --- | --- |
+| `i` | Write: go to INSERT (`a` does the same) |
+| `j` `k`, or the arrows | One line down or up in the history |
+| `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
+| `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
+| `d` | The [diff](#the-diff) |
+| `]` `[` | The next and the previous agent |
+| `f` | The whole screen, or the window again; volee remembers which |
+| `q`, `esc` | Close |
+| `?` | These keys |
+
+In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
+volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
+NORMAL, and pressed again it closes the conversation.
+
+The mode shows three times: its name, ` NORMAL ` or ` INSERT `, the colour of the
+frame, and the cursor, drawn only in INSERT. A click never changes it.
+
+**What you type goes to one place, whole.** After `i`, everything goes to the
+agent in the order you typed it, even while its screen is still being reached; if
+it cannot be reached in the end, volee says that what you typed was not sent. A
+text that arrives in one go in NORMAL, a paste for example, acts on nothing and
+does not reach the agent, and volee says so.
+
+**The history** is the agent's own when its program reads the mouse, as Claude Code
+does on the whole screen: volee turns the wheel for you, and types nothing.
+Otherwise volee moves in the lines the terminal kept, at most 10,000, without
+touching the pane, and what the agent prints meanwhile does not move what you
+read. A program that draws the whole screen and reads no mouse keeps no history
+volee could show: it says so. `i` goes back to the end.
+
+The window takes most of the screen, and all of it on a small one (under 100
+columns or 30 rows). Where the screen comes from depends on where the agent runs:
 
 | The agent runs in | The view |
 | --- | --- |
-| A Rex pane | Its pane, read and typed into. While the view is open volee makes the pane as big as the view (even if a Rex tab shows it, which is deformed meanwhile) and gives it back its size on `ctrl+q` ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)). |
+| A Rex pane | Its pane, read and typed into. While the conversation is open volee makes the pane as big as the inside of the window (even if a Rex tab shows it, which is deformed meanwhile) and gives it back its size when it closes ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)). |
 | A tmux pane | Its pane, read and typed into. The pane stays as it is: volee neither moves nor resizes it, and frames a smaller one. |
-| A tuios or herdr pane | Its pane, through the multiplexer's own command to show one pane (`tuios pane-view`, `herdr terminal attach`), run on a terminal of volee's own. The pane takes the size of the view and gets its own back on `ctrl+q` ([ADR 0037](../adr/0037-an-agent-opens-inside-volee.md)). |
-| Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the view and following it when the window changes. The session lives in Claude Code: `ctrl+q` ends the client and the session keeps running. |
+| A tuios or herdr pane | Its pane, through the multiplexer's own command to show one pane (`tuios pane-view`, `herdr terminal attach`), run on a terminal of volee's own. The pane takes the size of the window and gets its own back when it closes ([ADR 0037](../adr/0037-an-agent-opens-inside-volee.md)). |
+| Claude Code's background (no pane), **with or without a multiplexer** | A terminal of volee's own running `claude attach <id>`, exactly the size of the window and following it. The session lives in Claude Code: closing ends the client and the session keeps running. |
 | A bare terminal tab | Nothing to open: the view says to press `←` on its empty prompt, in its terminal. Claude Code then moves it to the background, and `↵` opens it here. |
 
 What volee starts itself (the setup session, `space a w`, `a m` or `a l`: worker, mission or lead)
 opens the same way, in a multiplexer or not: it starts in Claude Code's
-background and opens at once in volee. Leaving volee, or `ctrl+q`, ends only the
-view: the session goes on.
+background and opens at once in volee, in NORMAL. Leaving volee, or closing the
+conversation, ends only the view: the session goes on.
 
-volee reads a screen and relays keys only while this view is open, and, for a
+volee reads a screen and relays keys only while the conversation is open, and, for a
 pane, only in one it found for sure. See [Multiplexers](multiplexers.md). `p`
 or `shift+enter` shows the agent in the multiplexer volee runs in instead: its
 pane, else a new tab.
 
-Its top line says whose screen it is: the state, the name, the role, the mission
+Its title says whose screen it is: the state, the name, the role, the mission
 with the action in progress, `repo`, `branch` and, for a pane, `in tmux`. The
 branch is there once the agent wrote code or left the base branch. On a narrow
 screen the end goes first, a whole piece at a time.
 
-The mouse stays volee's there: a drag selects and copies the agent's text, the
-wheel goes to the agent, a click does not.
+The mouse stays volee's there, in both modes: a drag selects and copies the
+agent's text, the wheel moves in the history, a click does nothing to the agent.
 
 ### What waits for you while you are in an agent
 
 While another agent waits for you, a red badge shows in the bottom line:
 
 ```text
- LIVE   keys go to boss    ● 2 FOR YOU  f2 opens  drones: question        ctrl+q back to volee
+ INSERT   keys go to boss    ● 2 FOR YOU  ctrl+q n opens  drones: question   ctrl+q back to NORMAL
 ```
 
 It counts the permissions and the questions that need you. It does not count
@@ -470,21 +519,22 @@ finished work, a question its lead has first, nor what the agent in front of you
 asks. The name of who just asked stays for a few seconds. With nothing waiting,
 there is no badge. On a narrow screen the badge stays and the other words go.
 
-`f2` ([`view.requests`](configuration.md#view) changes the key), or a click on
-the badge, opens them in a window over the conversation: a list, or the request
-itself when there is only one. The keys are those of any
+`n` in NORMAL, so `ctrl+q` then `n` from INSERT, or a click on the badge in either
+mode, opens them in a window over the conversation: a list, or the request
+itself when there is only one. [`view.requests`](configuration.md#view) sets one
+more key for it, which works in INSERT too. The keys are those of any
 request (see [Keys](#keys)). Once you answered, the window closes and
-you are where you were, typing to your agent.
+you are where you were, in the same mode.
 
 - While the window is open, nothing you type reaches the agent. It never opens
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
 - A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
-  not sent to the agent. After `f2`, which only closes, nothing is dropped.
+  not sent to the agent. After the key that only closes it, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal: `↵` opens
   that agent.
-- While the badge shows, `f2` is volee's. The rest of the time it goes to the
-  agent.
+- A key you set with `view.requests` is volee's while the badge shows. The rest
+  of the time it goes to the agent.
 
 The decision is [ADR 0040](../adr/0040-requests-over-the-live-view.md).
 
@@ -842,7 +892,7 @@ the agent starts once it is done. An agent of a project you never answered for
 starts at once, as before.
 
 When a commit changes the commands, a script, a lock file or a setting they depend
-on, the next agent waits for a new yes, like any request: it is in the count, `f2`
+on, the next agent waits for a new yes, like any request: it is in the count, `n`
 opens it, and it rings if questions do. `↵` says what changed, then shows it. The yes
 you gave on another branch still stands there, until you change the commands
 yourself or say never.

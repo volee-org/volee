@@ -283,12 +283,15 @@ used, then `nvim`. A repository's rules file cannot define editors.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view), a pane or a terminal of volee's own; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
-| `view.requests` | `"f2"` | The key that opens, over the live view, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent). It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms; not the same key as `view.back` (when that one is `f2`, the default here is `f3`). On a Mac whose function keys are media keys, `f2` is `fn+f2`. |
+| `view.back` | `"ctrl+q"` | In a [conversation](interface.md#the-live-view), the key that goes from INSERT back to NORMAL; pressed again, it closes it. In INSERT every other key goes to the agent. `"ctrl+<key>"` or `"alt+<key>"`. |
+| `view.requests` | unset | A key that opens, over a conversation, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent), in INSERT too. It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms, and not the same key as `view.back`. Unset, `n` does it in NORMAL, so `ctrl+q` then `n` from INSERT. |
 
 ```lua
-return { view = { back = "f12" } }
+return { view = { back = "alt+q", requests = "alt+n" } }
 ```
+
+A key that you type to an agent is a bad choice here: it would no longer reach
+it. An old configuration that names a function key still loads.
 
 ## mouse
 

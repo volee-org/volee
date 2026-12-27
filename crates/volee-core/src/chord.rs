@@ -1,10 +1,12 @@
-//! A key the person may bind, written as `ctrl+q` or `f12`.
+//! A key the person may bind, written as `ctrl+q`.
 
 use std::fmt;
 use std::str::FromStr;
 
-/// A key with its modifiers. It always has `ctrl` or `alt`, or is a function
-/// key: a plain key would be taken from what the person types.
+/// A key with its modifiers. It always has `ctrl` or `alt`: a plain key would
+/// be taken from what the person types. A function key is still read, for the
+/// configurations that have one, and offered nowhere: many keyboards keep them
+/// for the screen and the sound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chord {
     /// Control.
@@ -20,7 +22,7 @@ pub struct Chord {
 pub enum ChordKey {
     /// A character, lower case; a space is written `space`.
     Char(char),
-    /// F1 to F12.
+    /// F1 to F12, in an old configuration.
     F(u8),
 }
 
@@ -37,8 +39,7 @@ impl Default for Chord {
 /// Why a text is not a chord.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "{0:?} is not a key volee can bind: write ctrl+<key>, alt+<key> or f1 to f12, \
-     such as ctrl+q"
+    "{0:?} is not a key volee can bind: write ctrl+<key> or alt+<key>, such as ctrl+q"
 )]
 pub struct NotAChord(String);
 
