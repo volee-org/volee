@@ -688,11 +688,22 @@ impl Actions {
     /// in another one (ADR 0063). Asked once the session is held: it can go on
     /// elsewhere while another hand has it.
     fn went_on(&self, session: &str) -> Option<String> {
-        let ways = crate::follow::Ways::read(&self.lock());
-        ways.left(session).then(|| {
+        /// Claude Code lists the new session well before.
+        const FOLLOWED_MS: i64 = 30_000;
+        let store = self.lock();
+        let ways = crate::follow::Ways::read(&store);
+        if ways.left(session) {
             let end: String = ways.end(session).chars().take(8).collect();
-            format!("its conversation goes on in another session ({end})")
-        })
+            return Some(format!(
+                "its conversation goes on in another session ({end})"
+            ));
+        }
+        // The program that ran it runs another one already.
+        let digest = self.agents.digests().of(&store, session);
+        let left = digest.left.as_ref()?;
+        let cleared = left.reason.as_deref() == Some("clear");
+        (cleared && crate::acts::now_ms() - left.at < FOLLOWED_MS)
+            .then(|| "its conversation was cleared a moment ago: try again".to_owned())
     }
 
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right

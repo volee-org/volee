@@ -54,16 +54,21 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 2. **The old session is never started again by volee**: a report, a message, a fix
    request, an action and `volee resume` all go to the new one or are refused. It is not
    listed either, once it ended.
-3. **Only what is proven makes a step.**
+3. **Only what is proven makes a step, and Claude Code's listing confirms it.** Any
+   program of the person can send the daemon a hook. So nothing moves until
+   `claude agents` lists the new session, in the very process the hooks or the transcript
+   say, and the old one no more. An agent volee launched never takes the place of another.
    - `/clear`: the two hooks, of the same process, less than a minute apart, in any
-     order. When the daemon was down, the transcript of the listed session, as many steps
-     back as there are.
+     order, the first one of the new session being that start. When the daemon was down,
+     the transcript of the listed session, as many steps back as there are, as long as
+     what the hooks said of each does not contradict it.
    - The left arrow: the `fork` in the transcript or in the command of the process,
      **and** the first session is listed no more, never said that it ended, and its
      process still runs. That is what tells it from a copy the person makes on purpose,
      which is another agent.
    - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
-     back with it. The same when that one is opened elsewhere, once the last one is gone.
+     back with it. The same when that one is opened elsewhere, once the last one is gone:
+     it said so, or its process ended, and no copy of it is listed.
      While both run, the last one keeps the role. Any other conversation opened that way
      takes nothing.
 4. **In doubt, nobody is started.** When the program of a session still runs and the
@@ -71,8 +76,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    treats it as one the person ended: the reports wait, visible, and only the person
    starts it again. The variables of the terminal and the name of a session prove nothing.
 5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
-   brings the notice of its role, its mission and its lead. After the left arrow it still
-   knows.
+   once it is listed brings the notice of its role, its mission and its lead: its first
+   request, as a rule. After the left arrow it still knows.
 6. **An agent that was linked counts as what it was linked to**, for `volee deliver`,
    `volee release` and `volee done` too, whatever it was launched for. Its place is the
    worktree it works in, when that is one of a repository where the mission has a branch.
@@ -95,7 +100,12 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - volee's own change of the settings of an agent, which makes a copy, uses the same
   function. It knows whose copy it started: the session that has the work by then gives
   it, whichever of the earlier ones is named.
-- Steps are kept for good: one row each time.
+- For the second or two between `/clear` and the listing, a message for that agent waits.
+- A step is written only when volee keeps something for the session: a launch, a role, a
+  message, its colours, its description. Each row names the session that has the work now,
+  and goes with the history of the hooks once Claude Code no longer has that transcript.
+- The confirmation is not a wall against a hostile program of the same user, which can
+  write in volee's files anyway. It is one against an agent that says something wrong.
 
 ## Alternatives considered
 

@@ -1661,11 +1661,13 @@ impl Sources {
                 })
             })
             .collect();
-        let known: Vec<String> = launches
-            .into_iter()
-            .filter_map(|record| record.session_id)
-            .chain(roles.roles.into_iter().map(|record| record.session_id))
-            .collect();
+        let launched = launches.into_iter().filter_map(|record| record.session_id);
+        let linked = roles.roles.into_iter().map(|record| record.session_id);
+        let (launched, linked): (Vec<_>, Vec<_>) = (launched.collect(), linked.collect());
+        let known = crate::follow::proof::Known {
+            launched: &launched,
+            linked: &linked,
+        };
         let eyes = crate::follow::proof::Machine {
             projects: self.files.projects.as_deref(),
         };
@@ -1675,7 +1677,7 @@ impl Sources {
                 &self.digests,
                 dir,
                 &listed,
-                &known,
+                known,
                 &eyes,
                 at.as_millis(),
                 crate::acts::now_ms(),

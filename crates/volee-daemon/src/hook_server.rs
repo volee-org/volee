@@ -172,25 +172,9 @@ async fn hook(
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
     let session = event.session_id.clone();
-    let follower = follower(&shared);
     let stored = tokio::task::spawn_blocking(move || {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-        let stored = store.append_hook_event(&event)?;
-        // Before the answer: it carries what waits for the agent (ADR 0063).
-        if let (Some((digests, dir)), Some(session)) = (follower, &event.session_id) {
-            let heard = crate::follow::proof::heard(
-                &store,
-                &digests,
-                &dir,
-                &event.event,
-                session,
-                event.received_at,
-            );
-            if let Err(error) = heard {
-                tracing::warn!(%error, session, "cannot say that an agent goes on in this session");
-            }
-        }
-        Ok::<_, volee_store::StoreError>(stored)
+        store.append_hook_event(&event)
     })
     .await;
     match stored {
@@ -299,14 +283,6 @@ async fn hook(
             .unwrap_or_default(),
     };
     answer(decisions.hold(held).await)
-}
-
-/// What the hooks of a `/clear` are read with: the summaries of the sessions,
-/// and the state directory.
-fn follower(shared: &Shared) -> Option<(Arc<crate::digest::Digests>, PathBuf)> {
-    let agents = shared.agents.as_ref()?;
-    let dir = shared.reports.as_deref()?.parent()?;
-    Some((Arc::clone(agents.digests()), dir.to_owned()))
 }
 
 /// Whether a hook is of a tool whose call waits for the person.
