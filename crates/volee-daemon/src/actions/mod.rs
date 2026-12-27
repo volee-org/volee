@@ -658,6 +658,11 @@ impl Actions {
                 "the session is not running: volee does not wake it, the notice waits for its next turn",
             );
         };
+        let _held = self.handing.take(&agent.session_id);
+        // The notice went with its work.
+        if let Some(why) = self.went_on(&agent.session_id) {
+            return refuse(&format!("{why}; the notice waits for its next turn"));
+        }
         let nonce = self.nonce();
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let line = format!("{text}\n\n(volee message {nonce})");
@@ -680,7 +685,8 @@ impl Actions {
     }
 
     /// Why `session` is not started again, nor told anything: its work goes on
-    /// in another one (ADR 0063).
+    /// in another one (ADR 0063). Asked once the session is held: it can go on
+    /// elsewhere while another hand has it.
     fn went_on(&self, session: &str) -> Option<String> {
         let ways = crate::follow::Ways::read(&self.lock());
         ways.left(session).then(|| {
@@ -698,10 +704,10 @@ impl Actions {
         (text, again): (&str, bool),
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
+        let _held = self.handing.unless_claimed(&subject.session_id)?;
         if self.went_on(&subject.session_id).is_some() {
             return None;
         }
-        let _held = self.handing.unless_claimed(&subject.session_id)?;
         claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
     }
 
@@ -819,15 +825,15 @@ impl Actions {
                 message: "there is nothing to send".to_owned(),
             };
         }
+        let nonce = self.nonce();
+        let subject = subject_of(agent);
+        let _held = self.handing.take(&agent.session_id);
         if let Some(why) = self.went_on(&agent.session_id) {
             return Done {
                 ok: false,
                 message: format!("Fix request NOT delivered: {why}"),
             };
         }
-        let nonce = self.nonce();
-        let subject = subject_of(agent);
-        let _held = self.handing.take(&agent.session_id);
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,
@@ -892,3 +898,6 @@ pub(crate) async fn watch_auto_merge(
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;
