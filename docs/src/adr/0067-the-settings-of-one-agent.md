@@ -180,6 +180,13 @@ After a minute the person reads, once, how to look at it and the command that br
 back. Its messages wait until it is seen, or until that command was run: the first session
 running again ends the change.
 
+No clock ends that doubt, so the person has a way out: once told, they can say that the agent
+is gone. The sessions are listed once more, and any that runs in its folder, or that `claude`
+said it started, is shown first; the word of the person holds for those and no other. The change
+ends as failed, the Journal says that the person decided it, the messages that waited are not
+delivered, and the agent counts as ended by them: nothing but a new message of theirs starts it
+again. No agent can say it.
+
 A copy that Claude Code named and lists outside the folder of the agent is not followed until it is
 listed there. The person reads that the agent is coming back, not that it is lost, and its messages
 wait. One that would never be listed there would stay so.

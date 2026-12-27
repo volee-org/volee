@@ -125,6 +125,13 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
         }
         return Step::GiveUp("volee no longer sees its session".to_owned());
     };
+    // What waited while it was looked for: another message opens it again.
+    let gone = |change: &volee_proto::tune::Change| {
+        change.gone && !change.progress.open() && letter.created_at <= change.since
+    };
+    if agent.change.as_ref().is_some_and(gone) {
+        return Step::GiveUp("you said that the agent is gone".to_owned());
+    }
     if mission_closed(snapshot, agent.mission.as_deref()) {
         return Step::GiveUp("its mission is closed".to_owned());
     }

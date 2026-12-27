@@ -68,5 +68,6 @@ pub(super) fn change(agent: &mut UiAgent, wanted: Wanted, now: i64) {
             model_to_confirm: false,
         },
         doubt: None,
+        gone: false,
     });
 }

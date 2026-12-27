@@ -133,6 +133,7 @@ mod tests {
                 since: 7,
                 progress,
                 doubt: None,
+                gone: false,
             }),
             ..UiAgent::default()
         }

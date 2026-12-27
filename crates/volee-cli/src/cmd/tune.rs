@@ -92,6 +92,12 @@ fn told(tuning: &Tuning) -> String {
             }
         );
         said.push_str(&printable(&line));
+        if change.is_lost() {
+            said.push_str(&printable(&format!(
+                "\nif it is gone, say so: volee tune {} --cancel",
+                tuning.name
+            )));
+        }
     }
     said
 }
@@ -253,6 +259,7 @@ mod tests {
                     why: "it works".to_owned(),
                 },
                 doubt: None,
+                gone: false,
             }),
             ..Tuning::default()
         };

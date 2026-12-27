@@ -327,6 +327,9 @@ that you agree. What is typed in the prompt of the agent and not sent is lost.
 A model is `opus`, `sonnet`, `haiku`, `fable`, or one that already worked
 here. Typed by an agent, it is refused, but for the lead above that agent, for the model
 and the effort. `--cancel` lets go of a change that still waits.
+When the agent was stopped for the change and was not seen for a minute, `--cancel` says that
+it is gone: only you can, and
+[the change ends as failed](interface.md#the-settings-of-an-agent).
 
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.

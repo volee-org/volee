@@ -47,6 +47,9 @@ pub(crate) struct Entry {
     /// The change was made and its model does not exist: this puts it back.
     #[serde(default)]
     pub(crate) undo: Option<Undo>,
+    /// The sessions the person was shown when they said that the agent is gone.
+    #[serde(default)]
+    pub(crate) shown: Option<Vec<String>>,
 }
 
 /// Putting an agent back after a change that only its first turn could prove
@@ -133,6 +136,7 @@ impl Kept {
                 since: now,
                 progress: Progress::Waiting { why },
                 doubt: None,
+                gone: false,
             },
             by,
             seen,
@@ -142,6 +146,7 @@ impl Kept {
             was: None,
             gets: None,
             undo: None,
+            shown: None,
         };
         self.changes.insert(session.to_owned(), entry);
         self.let_go();
@@ -161,6 +166,9 @@ impl Kept {
             .get_mut(session)
             .filter(|entry| entry.change.progress.open())
             .ok_or("no change waits for it")?;
+        if entry.change.is_lost() {
+            return Err("refused: only the person says that it is gone".to_owned());
+        }
         if !entry.change.progress.can_be_cancelled() {
             return Err("too late: it is stopped for the change, and comes back".to_owned());
         }
@@ -175,6 +183,21 @@ impl Kept {
         };
         entry.change.since = now;
         Ok(entry.change.wanted.clone())
+    }
+
+    /// The person says that the agent of `session`, not seen since it was stopped, is
+    /// gone. `there` are the sessions that may be it all the same: they are shown first,
+    /// and the answer holds for those only. Whether it is let go.
+    pub(crate) fn gone(&mut self, session: &str, there: &[String]) -> Result<bool, String> {
+        let entry = self
+            .changes
+            .get_mut(session)
+            .filter(|entry| entry.change.is_lost())
+            .ok_or("it is not lost: look at it again")?;
+        let shown = entry.shown.as_deref().unwrap_or_default();
+        entry.change.gone = there.iter().all(|id| shown.contains(id));
+        entry.shown = Some(there.to_vec());
+        Ok(entry.change.gone)
     }
 
     /// Notes how far the change of `session` got. Whether that is new.
@@ -356,6 +379,27 @@ mod tests {
         assert!(!kept.progress("w", Progress::Stopped, 3));
         assert!(asked(&mut kept, &model("haiku"), None).is_err());
         assert!(kept.cancel("w", None, 3).is_err());
+    }
+
+    #[test]
+    fn only_the_person_lets_go_of_a_lost_agent_and_only_after_what_may_be_it() {
+        let mut kept = Kept::default();
+        asked(&mut kept, &model("opus"), Some(lead())).unwrap();
+        kept.progress("w", Progress::Stopped, 2);
+        assert!(
+            kept.gone("w", &[]).is_err(),
+            "it comes back in a few seconds"
+        );
+        kept.changes.get_mut("w").unwrap().change.doubt = Some("no answer".to_owned());
+        let said = kept.cancel("w", Some("lead"), 3).unwrap_err();
+        assert!(said.contains("only the person"), "{said}");
+        // One runs in its folder: shown first. Another one since is shown too.
+        let (one, two) = (["s1".to_owned()], ["s1".to_owned(), "s2".to_owned()]);
+        assert_eq!(kept.gone("w", &one), Ok(false));
+        assert_eq!(kept.gone("w", &two), Ok(false));
+        assert!(!kept.changes["w"].change.gone);
+        assert_eq!(kept.gone("w", &one), Ok(true));
+        assert!(kept.changes["w"].change.gone);
     }
 
     #[test]

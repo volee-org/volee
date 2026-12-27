@@ -855,6 +855,11 @@ minute what became of the agent, the window and the Journal say so once, with wh
 and the command that brings it back. volee goes on looking, and keeps its messages until the
 agent is seen again: in its new session, or in the old one that you brought back.
 
+If it is gone for good, say so with `x` in the window, or `volee tune <agent> --cancel`.
+volee lists the sessions once more and shows any that runs in the folder of the agent: look at
+it, then say it again if it is not the agent. The change then ends as failed, what waited for
+the agent is in Messages as not delivered, and its mission can be closed. Only you can say it.
+
 ## Ending an agent
 
 Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves
