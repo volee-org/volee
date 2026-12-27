@@ -21,13 +21,13 @@ expression: screen(&mut app)
 │  ║  No branch is deleted. The journal records the result.                                     ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║  y merge   esc cancel                                                                      ║  ┃
-╰─ ║                                                                                            ║━━┛
-╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃  d diff  r review  f fix  m merge  R risk  ↵ view  esc close          ┃
+╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · docs-api · finished ──────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-docs · branch docs/orders · worker of checkout                                         │
 │ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

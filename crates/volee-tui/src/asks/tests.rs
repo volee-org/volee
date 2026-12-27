@@ -475,3 +475,214 @@ fn an_agent_just_answered_is_not_counted_while_claude_code_still_says_it_asks() 
     app.now += ANSWERED_MS;
     assert!(bottom(&mut app, 100).contains("● 1 FOR YOU"));
 }
+
+/// ADR 0065: an agent that waits in its text is never idle.
+#[test]
+fn an_agent_that_waits_in_its_text_is_counted_listed_and_called() {
+    let mut app = viewing(Vec::new());
+    let session = {
+        let agents = &app.snapshot.agents;
+        let other = |a: &&volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+        agents.iter().find(other).unwrap().session_id.clone()
+    };
+    let before = app.counts().0;
+    let mut next = app.snapshot.clone();
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.state = Some(AgentState::Idle);
+    agent.finished = true;
+    agent.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+        since: NOW - 60_000,
+        why: "your go to publish".to_owned(),
+        declared: false,
+    });
+    app.take(next.clone());
+    let status = app.own_status(app.agent(&session).unwrap());
+    assert_eq!(status, Status::InWords { declared: false });
+    assert_eq!(status.words(), "seems to wait");
+    assert_eq!(app.counts().0, before + 1);
+    let waiting = app.asks_waiting();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].summary, "your go to publish");
+    // Claude Code stops a session that rested for hours: it still waits.
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    agent.unwrap().alive = false;
+    app.take(next);
+    assert_eq!(app.counts().0, before + 1);
+    assert_eq!(app.asks_waiting().len(), 1);
+}
+
+/// A question whose hold ended is answered with the same keys, wherever volee
+/// can still carry the answer.
+#[test]
+fn a_question_whose_hold_ended_is_answered_like_another() {
+    let mut app = viewing(Vec::new());
+    let session = {
+        let agents = &app.snapshot.agents;
+        let other = |a: &&volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+        agents.iter().find(other).unwrap().session_id.clone()
+    };
+    let before = app.counts().0;
+    let lapsed = |only_there: Option<&str>| volee_proto::waits::Lapsed {
+        card: DecisionCard {
+            expires_at: 0,
+            ..question("lapsed:x:1", &session)
+        },
+        at: NOW - 1_000,
+        only_there: only_there.map(str::to_owned),
+        typed: BTreeMap::new(),
+        lost: None,
+    };
+    let mut next = app.snapshot.clone();
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    agent.unwrap().alive = false;
+    next.lapsed = vec![lapsed(None)];
+    app.take(next.clone());
+    assert_eq!(app.counts().0, before + 1);
+    let waiting = app.asks_waiting();
+    assert!(waiting.len() == 1 && waiting[0].held);
+    app.open_asks();
+    assert!(matches!(&app.act.mode, Mode::Request(id) if id == "lapsed:x:1"));
+    app.close_asks();
+    // Its dialog is still open in its terminal: only that one closes it.
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.alive = true;
+    agent.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    next.lapsed = vec![lapsed(Some("its dialog is open"))];
+    app.take(next);
+    app.now += ANSWERED_MS;
+    let waiting = app.asks_waiting();
+    assert!(waiting.len() == 1 && !waiting[0].held);
+    assert!(waiting[0].summary.starts_with("Which color? (asked in"));
+}
+
+/// The viewed lead, and one agent under it that rests and waits in its words since
+/// a minute.
+fn waiting_in_words(declared: bool) -> (App, String) {
+    let mut app = viewing(Vec::new());
+    let mut next = app.snapshot.clone();
+    let other = |a: &&mut volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+    let agent = next.agents.iter_mut().find(other).unwrap();
+    agent.state = Some(AgentState::Idle);
+    agent.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+        since: NOW - 60_000,
+        why: "your go to publish".to_owned(),
+        declared,
+    });
+    let session = agent.session_id.clone();
+    app.take(next);
+    (app, session)
+}
+
+/// ADR 0065: `x` sets aside what volee guessed, from the window over a
+/// conversation too, and never goes to the agent under it.
+#[test]
+fn x_sets_a_guess_aside_and_nothing_else_and_never_reaches_the_agent() {
+    let aside = |session: &str| {
+        let call = Call::NotWaiting(session.to_owned(), NOW - 60_000);
+        Some(Effect::Call(call))
+    };
+    let (mut app, session) = waiting_in_words(false);
+    press(&mut app, F2);
+    assert!(screen(&mut app, 100, 30).contains("x it does not wait for me"));
+    // The line may just have come under the cursor.
+    app.asks.as_mut().unwrap().changed = Some(app.now);
+    assert_eq!(press(&mut app, KeyCode::Char('x')), None);
+    app.now += GUARD_MS;
+    assert_eq!(press(&mut app, KeyCode::Char('x')), aside(&session));
+    assert!(app.live.is_some());
+
+    // What it says itself stands, and so does a question.
+    let (mut declared, _) = waiting_in_words(true);
+    press(&mut declared, F2);
+    assert!(!screen(&mut declared, 100, 30).contains("x it does not wait"));
+    declared.now += GUARD_MS;
+    assert_eq!(press(&mut declared, KeyCode::Char('x')), None);
+    assert!(declared.asks.is_some());
+
+    // Once its session ended, nobody may be there to answer any more.
+    declared.close_asks();
+    let mut next = declared.snapshot.clone();
+    for agent in &mut next.agents {
+        agent.alive &= agent.session_id != session;
+    }
+    declared.take(next);
+    declared.now += 5_000;
+    press(&mut declared, F2);
+    assert!(screen(&mut declared, 100, 30).contains("x it does not wait"));
+    declared.now += GUARD_MS;
+    assert_eq!(press(&mut declared, KeyCode::Char('x')), aside(&session));
+
+    // The same in the views, on the selected agent.
+    for (guess, expected) in [(false, aside(&session)), (true, None)] {
+        let (mut app, session) = waiting_in_words(guess);
+        app.live = None;
+        app.selected = Some(session);
+        let shown = screen(&mut app, 190, 50);
+        assert_eq!(shown.contains("x It does not wait for me"), !guess);
+        app.now += 5_000;
+        assert_eq!(press(&mut app, KeyCode::Char('x')), expected);
+    }
+}
+
+/// ADR 0065: a question is answered, unless its session ended: it may never be
+/// there again to take an answer.
+#[test]
+fn x_sets_aside_a_question_only_once_its_session_ended() {
+    for (alive, held) in [(true, false), (false, false), (false, true)] {
+        let (mut app, session) = waiting_in_words(false);
+        let mut next = app.snapshot.clone();
+        let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+        let agent = agent.unwrap();
+        agent.alive = alive;
+        agent.waits_for_person = None;
+        let card: DecisionCard = serde_json::from_value(serde_json::json!({
+            "id": "late", "kind": "question", "session_id": session,
+            "tool_name": "AskUserQuestion", "summary": "Which tree?", "tool_input": {},
+            "suggestions": [], "created_at": 7, "expires_at": 0,
+            "questions": [{"question": "Which tree?", "options": [{"label": "Oak"}]}]
+        }))
+        .unwrap();
+        if held {
+            next.decisions = vec![card];
+        } else {
+            next.lapsed = vec![volee_proto::waits::Lapsed {
+                card,
+                at: 8,
+                only_there: None,
+                typed: BTreeMap::new(),
+                lost: None,
+            }];
+        }
+        app.take(next);
+        press(&mut app, F2);
+        // The only one: it is open already.
+        let shown = screen(&mut app, 100, 30);
+        assert!(shown.contains("Which tree?"), "{shown}");
+        assert_eq!(
+            shown.contains("x it does not wait"),
+            !alive && !held,
+            "{shown}"
+        );
+        app.now += 5_000;
+        let expected =
+            (!alive && !held).then(|| Effect::Call(Call::NotWaiting(session.clone(), 7)));
+        assert_eq!(
+            press(&mut app, KeyCode::Char('x')),
+            expected,
+            "{alive} {held}"
+        );
+        app.close_asks();
+        app.live = None;
+        app.selected = Some(session);
+        app.now += 5_000;
+        assert_eq!(
+            press(&mut app, KeyCode::Char('x')),
+            expected,
+            "{alive} {held}"
+        );
+    }
+}

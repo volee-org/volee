@@ -64,6 +64,21 @@ pub(crate) fn put(path: &Path, aside: Aside) {
     }
 }
 
+/// Gives what waits to the sessions that have the work now (ADR 0063). Whether
+/// something moved.
+pub(crate) fn carry(path: &Path, ways: &crate::follow::Ways) -> std::io::Result<bool> {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut asides = read(path);
+    let mut moved = false;
+    for aside in &mut asides {
+        moved |= ways.lead(&mut aside.session);
+    }
+    if moved {
+        write(path, &asides)?;
+    }
+    Ok(moved)
+}
+
 /// Takes back what `session` did not read yet about `about`.
 pub(crate) fn withdraw(path: &Path, session: &str, about: &str) {
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);

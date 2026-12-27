@@ -9,11 +9,15 @@ use crate::settings::{Kind, Settings};
 /// The lines of `volee doctor` about the sound, each starting with the status
 /// word the other checks use (`ok`, `optional`, `MISSING`).
 pub fn report(settings: &Settings, home: &Path) -> Vec<String> {
+    let wrong = settings.unreadable.iter();
+    let mut lines: Vec<String> = wrong.map(|line| format!("  MISSING  {line}")).collect();
     if !settings.enabled {
-        return vec!["  optional sound: off (sound.enabled = false)".to_owned()];
+        if lines.is_empty() {
+            lines.push("  optional sound: off (sound.enabled = false)".to_owned());
+        }
+        return lines;
     }
     let player = Player::choose(settings.player.as_deref());
-    let mut lines = Vec::new();
     match &player {
         None if settings.player.is_some() => {
             lines.push("  optional sound player: none, no sound is played".to_owned());

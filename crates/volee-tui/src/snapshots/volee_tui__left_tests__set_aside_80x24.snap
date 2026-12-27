@@ -17,12 +17,12 @@ expression: shown
 ┃  ║  To take it up again (the Journal keeps it): git worktree add          ║  ┃
 ┃  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout  ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ║  y set aside   esc cancel                                              ║ ━┛
-╭─ ║                                                                        ║ ─╮
-│ I╚════════════════════════════════════════════════════════════════════════╝  │
-│                                                                              │
-│                                                                              │
-│ repo shop-web · branch feat/checkout · left by the mission checkout          │
-│ w Write    d Diff    L Link    o Open its card    space a z Set aside        │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃  ║  y set aside   esc cancel                                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · o detail · - overview ━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   CONFIRM   web-checkout                                        y yes   esc no

@@ -17,12 +17,12 @@ expression: shown
 ┃  ║  new agent · haiku low · prepares or tidies                            ║  ┃
 ┃  ║  It starts when what is in progress is done.                           ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ║  ↵ ask   tab model and effort   ← → change   esc cancel                ║━━┛
-╭─ ║                                                                        ║ ─╮
-│ E╚════════════════════════════════════════════════════════════════════════╝  │
-│ Mission: Why is the checkout slow?                                           │
-│ 1 done · 1 doing · 2 next                                                    │
-│ repo shop-api · branch mission/checkout-slow · one worker                    │
-│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃  ║  ↵ ask   tab model and effort   ← → change   esc cancel                ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃  ↵ view the agent   w write to it   esc back                                 ┃
+┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   INSERT   checkout-slow                                     ↵ send   esc back

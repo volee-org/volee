@@ -21,13 +21,13 @@ expression: screen(&mut app)
 │  ║                                                                                            ║  ┃
 │  ║  y resume 2   esc back                                                                     ║  ┃
 │  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━ 2 hidden · . show ━┛
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────── <1 m ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
 │ y allow once  n deny  r reason  t terminal  o whole                                              │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

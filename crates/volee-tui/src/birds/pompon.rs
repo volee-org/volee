@@ -113,6 +113,10 @@ pub(crate) fn draw(o: &Look, fine: Fineness) -> Grid {
         let y = cy - 5.2 * u + fy * 0.7;
         g.ell(2.7 * u + fx, y, 1.3 * u, 2.6 * u, Tone::Flat(r[3]), brow);
     }
+    if o.cap {
+        // Its face is as pale: a line of its coat parts them.
+        g.cap((0., cy), (rx, ry), cy - 2.2 * u + fy, r[1]);
+    }
     if let Some(c) = o.scarf {
         let k = ramp(c);
         let sag = move |x: f64| -0.045 / u * (x - 1.5 * u).powi(2);

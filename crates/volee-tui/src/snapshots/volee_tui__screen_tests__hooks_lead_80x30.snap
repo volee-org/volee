@@ -21,7 +21,7 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
+┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 1 hidden · . show ━┛
 ╭─ ▸ worker · web-checkout · permission ─────────────────────────────── 3 min ─╮
 │ Waits for permission, in its terminal.                                       │
 │ Edit: src/cart/CartPage.tsx                                                  │

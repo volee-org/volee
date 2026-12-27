@@ -115,7 +115,7 @@ impl Lifetime {
 }
 
 /// When the machine started, in milliseconds since the Unix epoch.
-fn boot() -> Option<i64> {
+pub(crate) fn boot() -> Option<i64> {
     let seconds = if cfg!(target_os = "macos") {
         // `{ sec = 1795809798, usec = 198813 } Fri Nov 27 21:03:18 2026`
         let mut command = Command::new("/usr/sbin/sysctl");
@@ -322,6 +322,8 @@ pub(crate) struct Scene<'a> {
     /// Whether the person ended the session through volee, given the last sign
     /// of it.
     pub(crate) ended: &'a dyn Fn(&str, Option<i64>) -> bool,
+    /// Why nobody knows whether a session goes on in another one.
+    pub(crate) doubt: &'a dyn Fn(&str) -> Option<String>,
     /// Whether the conversation of a session is on disk; `None` when nobody
     /// can look.
     pub(crate) conversation: &'a dyn Fn(&str, &Path) -> Option<bool>,
@@ -451,7 +453,16 @@ impl Scene<'_> {
             rested: rested.filter(|at| *at >= working),
             together,
         };
+        let doubt = (self.doubt)(&known.session);
+        // Only the person can tell (ADR 0063).
         let end = end_of(&facts, &self.life);
+        // A `/clear` ends the session, not the agent.
+        let cleared = left.is_some_and(|left| left.reason.as_deref() == Some("clear"));
+        let chosen = end == End::OnPurpose && (facts.ended_in_volee || !cleared);
+        let end = match &doubt {
+            Some(why) if !chosen => End::Unclear(why.clone()),
+            _ => end,
+        };
         let how = match &end {
             End::OnPurpose => return None,
             End::Cut(how) | End::Unclear(how) => how.clone(),
@@ -488,7 +499,11 @@ impl Scene<'_> {
             name,
             place: known.place,
             mission: known.mission.clone(),
-            hold: held(&ground, &end),
+            hold: held(&ground, &end).map(|hold| match (hold, doubt) {
+                // That other session may be it.
+                (Hold::Cannot(_), Some(why)) if ground.taken => Hold::Cannot(why),
+                (hold, _) => hold,
+            }),
             cwd,
             ended_at,
             how,

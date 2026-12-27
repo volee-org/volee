@@ -5,9 +5,10 @@ expression: shown
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ✓ ╔═ close mission checkout? ══════════════════════════════════════════════╗
 ───║                                                                        ║───
-┏━ ║  0-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …   ║━━┓
-┃  ║  proof that its work landed.                                           ║  ┃
-┃ ▸║  ▸ stays, under checkout                                               ║  ┃
+┏━ ║  0-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作   ║━━┓
+┃  ║  業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 : no proof      ║  ┃
+┃ ▸║  that its work landed.                                                 ║  ┃
+┃  ║  ▸ stays, under checkout                                               ║  ┃
 ┃  ║    1-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║  ┃
 ┃  ║    2-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
 ┃  ║    3-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …: stays, under checkout  ║  ┃
@@ -15,14 +16,13 @@ expression: shown
 ┃  ║    5-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
 ┃  ║    6-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 業 …: stays, under checkout  ║  ┃
 ┃  ║    7-作 業 作 業 作 業 作 業 作 業 作 業 作 業 作 …: set aside: remove its worktree   ║  ┃
-┃  ║    8-作 業 作 業 …: remove its worktree: taken over (deduced) by 後 続 後 …   ║  ┃
-┃  ║    ↓ 1 more                                                            ║  ┃
-┗━ ║                                                                        ║ ━┛
-╭─ ║  The mission is marked closed, with today's date and this line:        ║ ─╮
-│ W║  │ Sell more than one thing▏                                           ║  │
-│  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
-│  ║  mission.                                                              ║  │
-│ r║                                                                        ║  │
-│ ↵║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  │
-╰──╚════════════════════════════════════════════════════════════════════════╝──╯
+┃  ║    ↓ 2 more                                                            ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
+┃  ║  │ Sell more than one thing▏                                           ║  ┃
+┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
+┃  ║  mission.                                                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

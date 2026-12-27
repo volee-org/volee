@@ -44,7 +44,7 @@ def run(j):
     client.show(ui)
     j.require("the tmux client shows volee's window", j.wait(lambda: client.window() == ui.window, 10))
     j.require("it is selected", select(ui, there))
-    j.check("the panel offers `p view in tmux`", ui.sees("p view in tmux"))
+    j.check("the bottom line offers `p view in tmux`", ui.sees("p view in tmux"))
     ui.keys("p")
     j.check("p says it is on screen", ui.sees("is on screen", "tmux · session j"))
     j.check("and the tmux client now shows the agent's window, not volee's",

@@ -1920,6 +1920,56 @@ async fn what_a_stopped_worker_left_is_read_where_it_works() {
     assert_eq!((moved.folder(), moved.place_guessed), (&*other, true));
 }
 
+/// Two workers whose process was cut after their turn, with nothing left in their
+/// worktree: the one the person did not answer is proposed, not taken for done.
+#[tokio::test]
+async fn a_cut_worker_that_waits_for_an_answer_is_proposed_again() {
+    let crew = Crew::new().await;
+    let repo = &crew.daemon.repo;
+    let cases = [
+        ("s-done", "Done."),
+        ("s-waits", "All green. I wait for your approval to publish."),
+    ];
+    for (id, words) in cases {
+        let (folder, branch) = (crew.daemon.root.join(id), format!("worktree-{id}"));
+        let text = folder.to_str().unwrap();
+        git(
+            repo,
+            &["worktree", "add", "-q", "-b", &branch, text, "main"],
+        );
+        let record = of_mission(&crew.daemon, Place::Worker, id, id);
+        crew.client.call::<RecordsPut>(record).await.unwrap();
+        for event in ["SessionStart", "UserPromptSubmit", "Stop"] {
+            let body = json!({"hook_event_name": event, "session_id": id, "cwd": folder,
+                "source": "startup", "prompt": "Do the export, then publish.",
+                "last_assistant_message": words});
+            let path = format!("/hooks/{event}");
+            request(crew.daemon.addr, "POST", &path, Some(&body)).await;
+        }
+    }
+    let ended = |(id, _): (&str, &str)| ListedSession {
+        alive: false,
+        pid: None,
+        ..listed(id, repo, pid())
+    };
+    crew.daemon.harness.set(cases.map(ended).into());
+    let has =
+        |rows: &[volee_proto::again::Again], id: &str| rows.iter().any(|r| r.session_id == id);
+    let mut seen = snapshot(&crew.daemon.socket).await;
+    for _ in 0..TRIES {
+        if has(&seen.rested, "s-done") && has(&seen.again, "s-waits") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        seen = snapshot(&crew.daemon.socket).await;
+    }
+    let waits = seen.agents.iter().find(|a| a.session_id == "s-waits");
+    assert!(waits.unwrap().waits_for_person.is_some(), "{seen:?}");
+    assert!(has(&seen.rested, "s-done"), "{seen:?}");
+    assert!(has(&seen.again, "s-waits"), "{seen:?}");
+    assert!(!has(&seen.rested, "s-waits"), "{seen:?}");
+}
+
 /// What the list keeps from an earlier reading is shown, and proves nothing.
 #[tokio::test]
 async fn a_kept_list_is_no_evidence_for_a_removal() {
@@ -2819,9 +2869,16 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         ..LaunchRecord::default()
     };
     client.call::<RecordsPut>(made.clone()).await.unwrap();
+    // The daemon gives it its colours on its own, sooner or later.
     let kept = || {
         let store = Store::open(&Paths::rooted(daemon.root.join("volee")).database()).unwrap();
-        store.open_launches().unwrap()
+        let bare = |body: &String| {
+            let mut record: LaunchRecord = serde_json::from_str(body).unwrap();
+            record.plumage = None;
+            serde_json::to_string(&record).unwrap()
+        };
+        let all: Vec<String> = store.open_launches().unwrap().iter().map(bare).collect();
+        all
     };
     let unsafe_option = vec!["--dangerously-skip-permissions".to_owned()];
     let evil = [

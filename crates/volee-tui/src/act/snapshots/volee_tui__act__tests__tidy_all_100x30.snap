@@ -21,13 +21,13 @@ expression: screen(&mut app)
 │  ║                                                                                            ║  ┃
 │  ║  STAYS · 2                                                                                 ║  ┃
 │  ║    shop writing                                                                            ║  ┃
-╰─ ║      no proof that its work landed                                                         ║━━┛
-╭─ ║    shop lost                                                                               ║ ─╮
-│ B║      uncommitted changes                                                                   ║  │
+│  ║      no proof that its work landed                                                         ║  ┃
+│  ║    shop lost                                                                               ║  ┃
+╰─ ║      uncommitted changes                                                                   ║━━┛
+╭─ ║                                                                                            ║ ─╮
+│ B║  y remove 3   ↑↓ scroll   esc cancel                                                       ║  │
 │  ║                                                                                            ║  │
-│ 1║  y remove 3   ↑↓ scroll   esc cancel                                                       ║  │
-│  ║                                                                                            ║  │
-│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
+│ 1╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

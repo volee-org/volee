@@ -926,8 +926,12 @@ fn a_merged_work_says_where_it_went_and_with_which_commit() {
     app.selected = Some(id);
     app.snapshot.decisions.clear();
     let wide = screen(&mut app, 190, 50);
-    // Its small card, and the detail under the rail.
-    assert!(wide.matches("merged → main e632641").count() >= 2, "{wide}");
+    // Its small card, and the one `o` opens.
+    assert!(wide.contains("merged → main e632641"), "{wide}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let card = screen(&mut app, 100, 30);
+    assert!(card.contains("merged → main e632641"), "{card}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('2')]);
     let narrow = screen(&mut app, 80, 24);
     assert!(narrow.contains("merged → main"), "{narrow}");
@@ -1050,7 +1054,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(wide.contains("pay-worker"), "{wide}");
     press(&mut app, &[KeyCode::Char('3')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("TO READ · 2"), "{messages}");
+    assert!(messages.contains("2 to read"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
     insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
 
@@ -1091,7 +1095,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
     press(&mut app, &[KeyCode::Char('3')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("TO READ · 1"), "{messages}");
+    assert!(messages.contains("1 to read"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
     assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
 }
@@ -1277,7 +1281,7 @@ fn space_opens_the_menu_with_its_help_and_a_group_goes_down_and_backspace_up() {
 fn the_keys_that_moved_under_space_do_nothing_alone_and_a_letter_never_has_two_meanings() {
     let mut app = app();
     screen(&mut app, 100, 30);
-    for key in ['x', 'X', 'S', 'T'] {
+    for key in ['X', 'S', 'T'] {
         assert_eq!(press(&mut app, &[KeyCode::Char(key)]), None, "{key}");
         assert!(app.overlay.is_none(), "{key} opened {:?}", app.overlay);
     }
@@ -1309,7 +1313,7 @@ fn waiting() -> volee_proto::notice::NoticeView {
 }
 
 #[test]
-fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be_told_now() {
+fn a_role_that_waits_is_said_on_the_row_the_card_and_the_link_window_and_can_be_told_now() {
     let mut app = app();
     screen(&mut app, 100, 30);
     let alone = app
@@ -1327,7 +1331,12 @@ fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be
     app.selected = Some(alone.clone());
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains('✉'), "{shown}");
+    // It waits for nothing from the person: no panel, its card says it.
+    assert!(!shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('L')]);
     insta::assert_snapshot!("link_waiting_notice_100x30", screen(&mut app, 100, 30));
     assert_eq!(

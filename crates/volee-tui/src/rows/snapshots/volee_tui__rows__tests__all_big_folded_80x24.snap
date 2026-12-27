@@ -17,12 +17,12 @@ expression: "screen(&mut app, width, height)"
 ┃▸   ▸ ◆ mission-search +3   idle         9 min  shop     38%                  ┃
 ┃  ▾ ON THEIR OWN                                                              ┃
 ┃      ○ nightly-deps        idle         52 min sandbox  38%                  ┃
+┃      ○ try-ratatui         idle         52 min sandbox  38%                  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · mission-search · idle ────────────────────────────────── 9 min ─╮
-│ Waits for its next instruction.                                              │
-│                                                                              │
-│                                                                              │
-│ repo shop · branch main · mission                                            │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   mission-search              ↵ view   o open   ␣ menu   ? help   q quit

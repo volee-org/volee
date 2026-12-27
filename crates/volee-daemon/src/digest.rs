@@ -23,6 +23,8 @@ use volee_proto::methods::HookFacts;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
 use volee_store::{HookEvent, Store, StoreError};
 
+use crate::waits::{Asked, Opener, Said};
+
 /// How many of the newest messages sent are kept.
 const SENDS: usize = 5;
 /// How many subagents, background tasks, notifications of tasks not started
@@ -154,6 +156,8 @@ pub(crate) struct Digest {
     pub(crate) activity: Activity,
     /// The pane variables of the last start that sent some.
     pub(crate) pane: BTreeMap<String, String>,
+    /// When that start was: its program, `PPID` there, ran by then.
+    pub(crate) pane_at: Option<i64>,
     pub(crate) model: Option<String>,
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
@@ -190,6 +194,22 @@ pub(crate) struct Digest {
     pub(crate) brief: Option<String>,
     /// It asked to edit a file, itself or a subagent of it.
     pub(crate) edits: bool,
+    /// When the person last spoke to it: a prompt of theirs, or an answer to a
+    /// question of its question tool.
+    pub(crate) person_at: Option<i64>,
+    /// Its last words say that it waits for the person (ADR 0065).
+    pub(crate) waits: Option<Said>,
+    /// The question of its question tool that nothing answered.
+    pub(crate) asked: Option<Asked>,
+    /// Who started the turn that runs, or the last one.
+    opened_by: Opener,
+    /// Whether that turn runs.
+    in_turn: bool,
+    /// When it was heard, and the name of the agent when one started it.
+    turn_at: i64,
+    turn_of: Option<String>,
+    /// When the last turn each agent started began, once it ended.
+    heeded: BTreeMap<String, i64>,
     prompts: u32,
     calls: Vec<Call>,
     subagents: Vec<Subagent>,
@@ -199,6 +219,25 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// The program its last start ran in, when its hook said it.
+    pub(crate) fn program(&self) -> Option<u32> {
+        self.pane.get("PPID")?.parse().ok()
+    }
+
+    /// When the last turn that the agent `name` started, and that ended, began.
+    pub(crate) fn heeded(&self, name: &str) -> Option<i64> {
+        self.heeded.get(name).copied()
+    }
+
+    /// Whether the session only started: no turn is its own yet.
+    pub(crate) fn is_untouched(&self) -> bool {
+        self.prompts == 0
+            && self.ended.is_none()
+            && self.active.is_none()
+            && self.asked.is_none()
+            && self.person_at.is_none()
+    }
+
     fn note_place(&mut self, cwd: Option<&str>) {
         let known = self.worked_at.take().zip(cwd);
         self.worked_at = known.and_then(|(mut places, cwd)| {
@@ -265,7 +304,7 @@ impl Digest {
                 if !(goes_on || inside && source == Some("resume")) {
                     self.started_in.clone_from(&event.cwd);
                 }
-                self.start(&payload);
+                self.start(&payload, at);
             }
             "SessionEnd" => {
                 let reason = text(&payload, "reason").map(str::to_owned);
@@ -297,6 +336,7 @@ impl Digest {
         if !main {
             return;
         }
+        self.note_waits(&event.event, &payload, event.seq, at);
         match event.event.as_str() {
             "StopFailure" => {
                 self.failed = Some(Failure {
@@ -317,12 +357,118 @@ impl Digest {
         }
     }
 
-    fn start(&mut self, payload: &Value) {
+    /// Whether the main thread waits for the person, in words or with a question.
+    fn note_waits(&mut self, event: &str, payload: &Value, seq: i64, at: i64) {
+        let question = text(payload, "tool_name") == Some("AskUserQuestion");
+        match event {
+            "UserPromptSubmit" => {
+                let prompt = payload.get("prompt").and_then(Value::as_str);
+                self.note_prompt(prompt.unwrap_or_default(), at);
+            }
+            "PermissionRequest" if question => {
+                self.asked = payload.get("tool_input").map(|input| Asked {
+                    seq,
+                    at,
+                    input: input.clone(),
+                    cut: false,
+                });
+            }
+            "PostToolUse" if question => {
+                self.asked = None;
+                self.person_at = Some(at);
+                self.waits = None;
+            }
+            "PreToolUse" | "PostToolUseFailure" | "PermissionDenied" => self.close_dialog(),
+            "Stop" => {
+                self.close_dialog();
+                self.in_turn = false;
+                if let Some(name) = &self.turn_of {
+                    if self.heeded.len() >= KEPT {
+                        self.heeded.pop_first();
+                    }
+                    self.heeded.insert(name.clone(), self.turn_at);
+                }
+                let words = payload
+                    .get("last_assistant_message")
+                    .and_then(Value::as_str);
+                let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
+                let found = words.and_then(|words| Said::read(words, self.opened_by, runs, at));
+                // Only its last message counts. The same sentence, after a word
+                // that was not the person's, is the same wait.
+                let old = self.waits.take();
+                self.waits = found.map(|new| match old {
+                    Some(old) if old.why == new.why => new.since(old.at),
+                    _ => new,
+                });
+            }
+            "StopFailure" => {
+                self.close_dialog();
+                self.in_turn = false;
+            }
+            // It has been at its prompt for a minute: a turn the person cut with
+            // `esc` has no `Stop`.
+            // It is not sent while a dialog is open (none came in 59 minutes, on 2.1.358).
+            "Notification" if text(payload, "notification_type") == Some("idle_prompt") => {
+                self.close_dialog();
+                self.in_turn = false;
+            }
+            "SessionEnd" => self.in_turn = false,
+            "SessionStart" => match text(payload, "source") {
+                // The person wiped the conversation.
+                Some("clear") => {
+                    self.waits = None;
+                    self.asked = None;
+                    self.in_turn = false;
+                    self.person_at = Some(at);
+                }
+                // In the middle of a turn.
+                Some("compact") => {}
+                _ => {
+                    self.in_turn = false;
+                    if let Some(asked) = &mut self.asked {
+                        asked.cut = true;
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+
+    /// The dialog of a question is behind it. One that its session's end cut has
+    /// none: only an answer, or the person's word, ends it.
+    fn close_dialog(&mut self) {
+        if self.asked.as_ref().is_some_and(|asked| !asked.cut) {
+            self.asked = None;
+        }
+    }
+
+    fn note_prompt(&mut self, prompt: &str, at: i64) {
+        let by = Opener::of(prompt, self.prompts <= 1);
+        if by.is_the_person() {
+            self.person_at = Some(at);
+            self.asked = None;
+        }
+        // What volee or Claude Code says answers nothing.
+        if by != Opener::Machine {
+            self.waits = None;
+        }
+        // Written to in the middle of a turn, it answers the person first.
+        if !self.in_turn || self.opened_by.yields_to(by) {
+            self.opened_by = by;
+            self.turn_at = at;
+            let by_an_agent = by == Opener::Agent;
+            self.turn_of = by_an_agent.then(|| crate::waits::writer(prompt)).flatten();
+        }
+        self.in_turn = true;
+    }
+
+    fn start(&mut self, payload: &Value, at: i64) {
         if let Some(model) = text(payload, "model") {
             self.model = Some(model.to_owned());
         }
         if let Some(pane) = payload.get("volee_pane") {
             self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
+            self.pane_at = Some(at);
         }
     }
 
@@ -596,9 +742,14 @@ fn make_room<T>(kept: &mut Vec<T>) {
 /// of a tool can be long and most say nothing the summary keeps.
 fn worth_reading(event: &HookEvent) -> bool {
     event.event != "PostToolUse"
-        || ["\"backgroundTaskId\"", "\"taskId\"", "\"agent_id\""]
-            .iter()
-            .any(|key| event.payload.contains(key))
+        || [
+            "\"backgroundTaskId\"",
+            "\"taskId\"",
+            "\"agent_id\"",
+            "\"AskUserQuestion\"",
+        ]
+        .iter()
+        .any(|key| event.payload.contains(key))
 }
 
 /// What a `<task-notification>` prompt says: the task, whether it ended, how

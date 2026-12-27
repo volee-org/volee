@@ -19,6 +19,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
+use volee_proto::plumage::Hue;
 
 pub use settings::Background;
 
@@ -113,6 +114,26 @@ impl From<Role> for Color {
             Role::Yellow => p.yellow,
             Role::Base => p.base,
         }
+    }
+}
+
+/// The color of an agent, in the active theme: the one place that turns a
+/// [`Hue`] into a color, for its name, its card and its portrait. A theme has
+/// no teal, pink or sky of its own: they are those of the birds, darker on a
+/// light ground so that a name stays readable.
+pub(crate) fn hue(hue: Hue) -> Color {
+    let light = ACTIVE.get().appearance == Appearance::Light;
+    let own = |dark: u32, on_light: u32| Color::from_u32(if light { on_light } else { dark });
+    match hue {
+        Hue::Blue => BLUE.into(),
+        Hue::Green => GREEN.into(),
+        Hue::Yellow => YELLOW.into(),
+        Hue::Mauve => MAUVE.into(),
+        Hue::Peach => PEACH.into(),
+        Hue::Lavender => LAVENDER.into(),
+        Hue::Teal => own(0x0094_e2d5, 0x0017_9299),
+        Hue::Pink => own(0x00f5_c2e7, 0x00ea_76cb),
+        Hue::Sky => own(0x0089_dceb, 0x0004_a5e5),
     }
 }
 

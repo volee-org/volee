@@ -81,10 +81,10 @@ fn seen(app: &mut App, proposal: Proposal) {
 fn the_card_says_what_runs_and_since_when() {
     let mut app = app(Phase::Running);
     let shown = screen(&mut app, 190, 50);
-    assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
+    assert!(shown.contains("preparing 12 s"), "{shown}");
+    assert!(shown.contains("bun install"), "{shown}");
     for (width, height) in [(80, 24), (100, 30)] {
         let shown = screen(&mut app, width, height);
-        assert!(shown.contains("preparing · bun install · 12 s"), "{shown}");
         assert!(shown.contains("prep 12 s"), "{shown}");
     }
 }

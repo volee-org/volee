@@ -10,11 +10,11 @@ use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionC
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
-fn minutes(n: i64) -> i64 {
+pub(crate) fn minutes(n: i64) -> i64 {
     NOW - n * 60_000
 }
 
-fn agent(
+pub(crate) fn agent(
     id: &str,
     place: Place,
     parent: Option<&str>,
@@ -42,7 +42,7 @@ fn agent(
     }
 }
 
-fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
+pub(crate) fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     Changes {
         ahead,
         files,
@@ -54,7 +54,7 @@ fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     }
 }
 
-fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
+pub(crate) fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
     agent.description = Some(Description {
         text: text.to_owned(),
         by,
@@ -93,8 +93,17 @@ fn launched(
     }
 }
 
-#[allow(clippy::too_many_lines)] // One machine, described agent by agent.
 pub(crate) fn snapshot() -> Snapshot {
+    dressed(plain())
+}
+
+fn dressed(mut machine: Snapshot) -> Snapshot {
+    volee_proto::plumage::dress(&mut machine);
+    machine
+}
+
+#[allow(clippy::too_many_lines)] // One machine, described agent by agent.
+fn plain() -> Snapshot {
     use AgentState::{Done, Idle, Stopped, Working};
     let permission = AgentState::NeedsInput {
         request: InputRequest::Permission {
@@ -238,6 +247,7 @@ pub(crate) fn snapshot() -> Snapshot {
     let mut ended = agent("old-fix", Place::Own, None, "shop", "fix/old", Stopped, 600);
     ended.alive = false;
     Snapshot {
+        lapsed: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),
@@ -245,6 +255,7 @@ pub(crate) fn snapshot() -> Snapshot {
         lead_answers: false,
         lead_first: std::collections::BTreeMap::new(),
         disk_low: None,
+        unreadable: None,
         revision: 1,
         updated_at: Some(NOW),
         error: None,
@@ -360,7 +371,7 @@ pub(crate) fn big() -> Snapshot {
         let own = agent(name, Place::Own, None, "sandbox", "main", Idle, 52);
         machine.agents.push(own);
     }
-    machine
+    dressed(machine)
 }
 
 /// Four missions under a lead, one of them with no worker yet, and a worker
@@ -399,7 +410,7 @@ pub(crate) fn four_missions() -> Snapshot {
         DescribedBy::Model,
     );
     machine.agents.push(fix);
-    machine
+    dressed(machine)
 }
 
 /// An action asked by the lead `lead`, `ago` minutes ago.
@@ -601,7 +612,7 @@ pub(crate) fn missions() -> Snapshot {
     let index = hand("index", &several, "shop-api", Working, 20);
     let mut search = hand("box", &several, "shop-web", Idle, 3);
     search.wrote = false;
-    Snapshot {
+    dressed(Snapshot {
         agents: vec![
             agent("lead", Place::Lead, None, "shop", "main", Idle, 5),
             fixer,
@@ -614,5 +625,5 @@ pub(crate) fn missions() -> Snapshot {
         updated_at: Some(NOW),
         looks_again: true,
         ..Snapshot::default()
-    }
+    })
 }

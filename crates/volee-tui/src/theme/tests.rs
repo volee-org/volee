@@ -9,10 +9,14 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 
 use super::settings::{Background, Settings};
-use super::{Appearance, Look, Palette, Theme, all, from_colorfgbg, palettes, rex, settings};
+use super::{
+    Appearance, Look, Palette, RED, Theme, activate, all, from_colorfgbg, hue, palettes, rex,
+    settings,
+};
 use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
+use volee_proto::plumage::Hue;
 
 fn app() -> App {
     let mut app = App::new("volee");
@@ -100,6 +104,17 @@ fn the_main_screen_in_each_theme() {
     }
 }
 
+/// Whether `color` is `from` on its way to `base`.
+fn toward(from: Color, base: Color, color: Color) -> bool {
+    let near = |one: Color, other: Color| match (one, other) {
+        (Color::Rgb(red, green, blue), Color::Rgb(r, g, b)) => {
+            red.abs_diff(r).max(green.abs_diff(g)).max(blue.abs_diff(b)) <= 1
+        }
+        _ => one == other,
+    };
+    (0..=100u8).any(|step| near(super::mix(from, base, f32::from(step) / 100.0), color))
+}
+
 #[test]
 fn no_cell_has_a_color_of_its_own() {
     // The tree, every other view, the windows.
@@ -129,10 +144,17 @@ fn no_cell_has_a_color_of_its_own() {
             let buffer = cells(&mut app, 190, 50);
             for cell in buffer.content() {
                 for color in [cell.fg, cell.bg] {
-                    // Behind a window, each fades toward the ground.
-                    let known = colors(&palette)
-                        .into_iter()
-                        .any(|c| c == color || super::mix(c, palette.base, super::FADED) == color);
+                    // Behind a window, each fades toward the ground. Messages
+                    // has more tones, all between the ground and a color.
+                    let known = if key == KeyCode::Char('3') {
+                        let worn = Hue::ALL.map(hue);
+                        let mut all = colors(&palette).into_iter().chain(worn);
+                        all.any(|c| toward(c, palette.base, color))
+                    } else {
+                        colors(&palette).into_iter().any(|c| {
+                            c == color || super::mix(c, palette.base, super::FADED) == color
+                        })
+                    };
                     assert!(
                         known,
                         "{} after {key:?}: {color:?} under {:?}",
@@ -474,4 +496,19 @@ fn without_rex_its_three_entries_are_one_line_that_cannot_be_chosen() {
     assert!(!said[0].available);
     assert!(rows.iter().all(|r| !r.text.starts_with("Rex:")));
     assert_eq!(rows.len(), all.len() - 2);
+}
+
+#[test]
+fn every_colour_of_an_agent_is_told_from_the_others_and_from_the_red() {
+    for theme in all(&[]) {
+        let palette = theme.palette(Appearance::Dark);
+        activate(palette);
+        let mut seen: Vec<Color> = vec![RED.into()];
+        for worn in Hue::ALL {
+            let color = hue(worn);
+            assert!(!seen.contains(&color), "{}: {worn:?} twice", theme.id);
+            seen.push(color);
+        }
+    }
+    activate(Palette::default());
 }

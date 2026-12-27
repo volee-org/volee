@@ -11,6 +11,9 @@ pub const DEFAULT_LIMIT: u32 = 200;
 /// The most messages that come back.
 pub const MAX_LIMIT: u32 = 1_000;
 
+/// The longest summary of a message, in characters.
+pub const MAX_SUMMARY: usize = 200;
+
 /// The longest text of a message, in characters.
 pub const MAX_TEXT: usize = 20_000;
 
@@ -67,6 +70,10 @@ pub struct AgentMessage {
     /// The mission it belongs to, by the name shown. None outside missions.
     #[serde(default)]
     pub mission: Option<String>,
+    /// The few words its writer gave it, on one line. None for a report of
+    /// volee, a message without any, and a daemon that does not know this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     /// What it says, at most [`MAX_TEXT`] characters.
     pub text: String,
     /// Whether the end of the text is missing.
@@ -117,6 +124,7 @@ mod tests {
         assert!(page.more && page.messages[0].by_volee && !page.messages[0].cut);
         assert_eq!(page.messages[0].state, Delivery::Delivered);
         assert_eq!(page.messages[0].mission, None);
+        assert_eq!(page.messages[0].summary, None);
         assert_eq!(page.messages[1].state, Delivery::Sent);
         let said = serde_json::to_value(&page).unwrap();
         assert_eq!(said["messages"][0]["state"], "delivered");

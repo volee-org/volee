@@ -26,27 +26,29 @@ def run(j):
     ui.keys("3")
 
     def rows():
-        """The lines of the Messages list, as (cursor?, name, what): the view only."""
-        found = []
+        """The requests and the work of the list, as (cursor?, name, what). A line of the list
+        has its title, then under it the name of the agent. The list is on the left, up to the
+        frame of the whole request."""
+        found, title = [], ""
         for line in ui.screen().splitlines():
-            part = line.split("┃")[1:2]
-            match = re.match(r"\s*(▸)?\s*(vj-[0-9a-f]{6}-\w)\s+\S+ \S+\s+\S+\s+(.*?)\s*$",
-                             part[0]) if part else None
-            if match:
-                found.append((bool(match.group(1)), match.group(2), match.group(3)))
+            part = re.split("[╭│╰]", line)[0]
+            name = re.match(r"\s*(▌)?\s+(vj-[0-9a-f]{6}-\w) · ", part)
+            if name:
+                found.append((bool(name.group(1)), name.group(2), title))
+            title = re.sub(r"^\s*▌?\s*\S\s+", "", part).strip()
         return found
 
     def cursor_on(agent):
         return j.wait(lambda: [r for r in rows() if r[0]] == [r for r in rows() if r[1] == agent.name
                                                                and r[0]] != [], 10)
 
-    j.require("the question shows in Messages, under WAITING FOR YOU · 1",
-              ui.sees("WAITING FOR YOU · 1", w.name, "Which letter?", timeout=90))
+    j.require("the question shows in Messages, one request waits",
+              ui.sees("1 request waits for you", w.name, "Which letter?", timeout=90))
     j.check("one line, the cursor on it", [(c, n) for c, n, _ in rows()] == [(True, w.name)],
             rows())
     x = j.agent("x", X_TASK.format(name=xname))
-    j.require("a second line comes: WAITING FOR YOU · 2",
-              ui.sees("WAITING FOR YOU · 2", x.name, "touch trials/" + xname, timeout=90))
+    j.require("a second line comes: two requests wait",
+              ui.sees("2 requests wait for you", x.name, "touch trials/" + xname, timeout=90))
     j.check("both lines are listed and the cursor stayed on the first agent's question",
             {n for _, n, _ in rows()} == {w.name, x.name} and cursor_on(w), rows())
 
@@ -71,8 +73,8 @@ def run(j):
     time.sleep(1.2)
     ui.keys("n")
     j.check("x's line leaves", j.wait(lambda: x.name not in {n for _, n, _ in rows()}, 20))
-    j.check("WAITING FOR YOU · 1 and the cursor is on w's permission",
-            ui.sees("WAITING FOR YOU · 1") and cursor_on(w), rows())
+    j.check("one request waits and the cursor is on w's permission",
+            ui.sees("1 request waits for you") and cursor_on(w), rows())
     refused = j.wait(lambda: next((c for c in x.tool_calls("Bash") if c["result"]), None), 30)
     j.check("the transcript says x's command was refused and it never ran",
             refused and refused["error"] and "Denied by the user in volee" in refused["result"]
@@ -86,14 +88,15 @@ def run(j):
     ui.keys("y")
     j.require("w finishes", j.wait(lambda: w.resting(), 120, 1))
     j.check("Messages: nothing waits, w's finished work is to read",
-            ui.sees("WAITING FOR YOU · 0", "TO READ · 1", "↑1", timeout=30), rows())
+            ui.sees("nothing waits for you", "1 to read, when you want", timeout=30), rows())
     branch = "worktree-" + j.prefix + "-w"
     j.check("git agrees: w committed the trial file on its branch",
             j.sandbox.git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + wname])
 
-    # The Journal lists what was decided, newest first.
-    ui.keys("4")
+    # The Journal lists what was decided, newest first. From the Tree: a digit is an
+    # answer in Messages.
+    ui.keys("q", "4")
     j.require("the Journal lists the three decisions",
               ui.sees("Allowed: mkdir -p trials", "Denied: touch trials/" + xname,
                       'Answered "Which letter?": Alpha'))
@@ -105,8 +108,8 @@ def run(j):
     newest = next(line for line in text.splitlines() if "Allowed: mkdir" in line and "┃" in line)
     j.check("the cursor is on the newest line", "▸" in newest, newest.strip()[:80])
     ui.keys("3")
-    j.check("back in Messages the same state shows", ui.sees("TO READ · 1"))
-    ui.keys("q")
+    j.check("back in Messages the same state shows", ui.sees("1 to read"))
+    ui.keys("q", "q")  # The Tree, then out.
     j.check("q quits", ui.sees("volee-ended 0"))
 
 

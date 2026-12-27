@@ -9,7 +9,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use volee_proto::between::{
-    AgentMessage, AgentMessages, BetweenParams, DEFAULT_LIMIT, Delivery, MAX_LIMIT, MAX_TEXT, Party,
+    AgentMessage, AgentMessages, BetweenParams, DEFAULT_LIMIT, Delivery, MAX_LIMIT, MAX_SUMMARY,
+    MAX_TEXT, Party,
 };
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
@@ -255,7 +256,12 @@ fn gather(
                 text,
                 used: false,
             }),
-            Some(Found::Sent { call, to, text }) => {
+            Some(Found::Sent {
+                call,
+                to,
+                text,
+                summary,
+            }) => {
                 let from = event.session_id.as_deref().unwrap_or_default();
                 let to = people.addressed(&to);
                 let mission = people
@@ -275,6 +281,7 @@ fn gather(
                         from: people.party(from),
                         to,
                         mission,
+                        summary,
                         text,
                         cut,
                         by_volee: false,
@@ -342,6 +349,7 @@ fn of_volee(report: &Report, people: &People<'_>) -> Option<AgentMessage> {
         mission: people
             .mission(Some(&report.child))
             .or_else(|| people.mission(Some(&report.parent))),
+        summary: None,
         text,
         cut,
         by_volee: true,
@@ -356,12 +364,20 @@ fn clip(text: &str) -> (String, bool) {
     }
 }
 
+/// The words a sender gave its message, on one line.
+fn one_line(said: &str) -> Option<String> {
+    let words: Vec<&str> = said.split_whitespace().collect();
+    let line: String = words.join(" ").chars().take(MAX_SUMMARY).collect();
+    (!line.is_empty()).then_some(line)
+}
+
 /// What a stored event says of a message.
 enum Found {
     Sent {
         call: Option<String>,
         to: String,
         text: String,
+        summary: Option<String>,
     },
     /// This call did not send it.
     Failed(String),
@@ -390,6 +406,7 @@ fn read(event: &HookEvent) -> Option<Found> {
                 call,
                 to: text(input, "to").filter(|to| !to.trim().is_empty())?,
                 text: words,
+                summary: text(input, "summary").and_then(|said| one_line(&said)),
             })
         }
         "PostToolUseFailure" => call.map(Found::Failed),
@@ -509,6 +526,25 @@ mod tests {
         let (newest, more) = all(&store, &[], 0, 2);
         assert_eq!((newest.len(), newest[1].at, more), (2, 5, true));
         assert_eq!(all(&store, &[], 4, 10).0.len(), 2);
+    }
+
+    #[test]
+    fn a_message_keeps_the_words_its_sender_gave_it() {
+        let store = Store::open_in_memory().unwrap();
+        for (at, summary) in [
+            (1, json!("Tests pass,\n  two commits")),
+            (2, json!(" ")),
+            (3, json!(null)),
+            (4, json!("x".repeat(MAX_SUMMARY + 9))),
+        ] {
+            let payload = json!({"tool_name": "SendMessage",
+                "tool_input": {"to": "coord", "message": "Done.", "summary": summary}});
+            put(&store, "s-api", at, "PreToolUse", &payload);
+        }
+        let (found, _) = all(&store, &[], 0, 10);
+        assert_eq!(found[0].summary.as_deref(), Some("Tests pass, two commits"));
+        assert_eq!((&found[1].summary, &found[2].summary), (&None, &None));
+        assert_eq!(found[3].summary.as_ref().unwrap().len(), MAX_SUMMARY);
     }
 
     #[test]

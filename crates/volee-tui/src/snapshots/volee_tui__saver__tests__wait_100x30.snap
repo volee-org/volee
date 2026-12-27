@@ -21,13 +21,13 @@ expression: shown
 │                     ║  come. Anything you do brings back what was there,   ║                     ┃
 │                     ║  and does nothing else.                              ║                     ┃
 │                     ║                                                      ║                     ┃
-╰─ ? keys ────────────║  ↑↓ choose   b show them now                         ║━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orde║  ↵ keep   esc back                                   ║──────────── 12 min ─╮
-│ Bash  pytest tests/o║                                                      ║                     │
-│       Run the order ╚══════════════════════════════════════════════════════╝                     │
+│                     ║  ↑↓ choose   b show them now                         ║                     ┃
+│                     ║  ↵ keep   esc back                                   ║                     ┃
+╰─ ? keys ────────────║                                                      ║━ 4 hidden · . show ━┛
+╭─ ▸ worker · api-orde╚══════════════════════════════════════════════════════╝──────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                     │
+│       Run the order tests                                                                        │
 │ y allow once  n deny  r reason  t terminal  o whole                                              │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

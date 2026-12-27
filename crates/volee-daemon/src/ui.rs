@@ -5,20 +5,21 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
+mod plumage;
 pub(crate) mod programs;
 mod records;
 mod registry;
-mod roles;
+pub(crate) mod roles;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
+use volee_proto::act::Acted;
 use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
@@ -28,10 +29,11 @@ use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
     PaneParams, Place, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
+use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
 use crate::agents_view::Agents;
-use crate::chime::{Chime, GitRead, Heard};
+use crate::chime::{Chime, GitRead, Heard, Moment, Rung};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -80,28 +82,66 @@ pub struct UiFiles {
     pub hook_port: Option<u16>,
 }
 
-/// How many interfaces are open. Counted by hand: parts of the daemon read
+/// The interfaces that are open. Counted by hand: parts of the daemon read
 /// the snapshots too, and nobody looks at those.
 #[derive(Clone, Default)]
-struct Open(Arc<AtomicUsize>);
+struct Open(Arc<Mutex<Windows>>);
+
+/// The open interfaces, by a number of their own.
+#[derive(Debug, Default)]
+struct Windows {
+    last: u64,
+    open: HashMap<u64, Option<u32>>,
+    /// The processes whose terminal said that it lost the focus.
+    unfocused: HashSet<u32>,
+}
 
 impl Open {
-    /// One more, until what this returns is dropped.
-    fn enter(&self) -> OpenGuard {
-        self.0.fetch_add(1, Ordering::SeqCst);
-        OpenGuard(self.clone())
+    fn windows(&self) -> std::sync::MutexGuard<'_, Windows> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// One more, of the process `pid`, until what this returns is dropped.
+    fn enter(&self, pid: Option<u32>) -> OpenGuard {
+        let mut windows = self.windows();
+        windows.last += 1;
+        let id = windows.last;
+        windows.open.insert(id, pid);
+        OpenGuard(self.clone(), id)
     }
 
     fn any(&self) -> bool {
-        self.0.load(Ordering::SeqCst) > 0
+        !self.windows().open.is_empty()
+    }
+
+    /// What the terminal of `pid` says of its focus.
+    fn focus(&self, pid: u32, focused: bool) {
+        let mut windows = self.windows();
+        if focused {
+            windows.unfocused.remove(&pid);
+        } else if windows.open.values().any(|open| *open == Some(pid)) {
+            windows.unfocused.insert(pid);
+        }
+    }
+
+    /// Whether one may be looked at: one that never spoke of its focus is.
+    fn looked_at(&self) -> bool {
+        let windows = self.windows();
+        let mut open = windows.open.values();
+        open.any(|pid| pid.is_none_or(|pid| !windows.unfocused.contains(&pid)))
     }
 }
 
-struct OpenGuard(Open);
+struct OpenGuard(Open, u64);
 
 impl Drop for OpenGuard {
     fn drop(&mut self) {
-        self.0.0.fetch_sub(1, Ordering::SeqCst);
+        let mut windows = self.0.windows();
+        if let Some(Some(pid)) = windows.open.remove(&self.1)
+            && !windows.open.values().any(|open| *open == Some(pid))
+        {
+            windows.unfocused.remove(&pid);
+        }
     }
 }
 
@@ -141,6 +181,8 @@ struct Sources {
     programs: Mutex<HashMap<String, Vec<Drone>>>,
     /// When this machine and the daemon started and stopped (ADR 0052).
     life: crate::again::Lifetime,
+    /// Who goes on in another session (ADR 0063).
+    followed: Mutex<crate::follow::proof::Memory>,
 }
 
 #[derive(Clone)]
@@ -171,6 +213,7 @@ impl Ui {
                 processes: Mutex::default(),
                 programs: Mutex::default(),
                 life: crate::again::Lifetime::default(),
+                followed: Mutex::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -194,6 +237,9 @@ impl Ui {
         let mut snapshot = self.newest()?;
         if self.sources.files.roles_file.is_some() {
             let now = Arc::make_mut(&mut snapshot);
+            if let Some(store) = self.sources.store() {
+                crate::follow::Ways::read(&store).on(now);
+            }
             roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
             self.sources.mark_ended(&mut now.agents);
         }
@@ -255,6 +301,7 @@ pub(crate) fn start(
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
+        followed: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
@@ -346,8 +393,10 @@ async fn feed(
     let mut published = Snapshot::default();
     let started = shared.started_at.as_millis();
     let mut told = Told::new(started);
-    let mut heard = Heard::new(started);
-    // When a question left to its lead starts to call the person.
+    let quiet_ended = sources.store().map(|store| crate::chime::read_end(&store));
+    let mut heard = Heard::new(started).since(quiet_ended.unwrap_or_default());
+    // When a question left to its lead starts to call the person, or one that
+    // nobody answered calls again, or the quiet hours end.
     let mut rings_at = None::<i64>;
     loop {
         // Seen now: what changes while building wakes the loop again.
@@ -371,6 +420,10 @@ async fn feed(
             whole,
             failed: failed.map(|card| card.session_id.clone()).collect(),
         };
+        // A question it held is one whose hold ended by now.
+        if let Some(decisions) = &decisions {
+            decisions.let_go(|card| crate::waits::left_behind(card, &view));
+        }
         let mut cards = decisions
             .as_ref()
             .map(|decisions| decisions.cards())
@@ -384,10 +437,12 @@ async fn feed(
         let watched = open.any();
         let all = preparations.clone();
         let settings = Arc::clone(&shared);
+        let sound = chime.clone();
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
+            built.unreadable = sound.and_then(|sound| sound.trouble());
             built
         })
         .await;
@@ -401,6 +456,7 @@ async fn feed(
                 let same = |a: &Snapshot, b: &Snapshot| {
                     a.agents == b.agents
                         && a.decisions == b.decisions
+                        && a.lapsed == b.lapsed
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
@@ -409,6 +465,7 @@ async fn feed(
                         && a.lead_answers == b.lead_answers
                         && a.lead_first == b.lead_first
                         && a.disk_low == b.disk_low
+                        && a.unreadable == b.unreadable
                 };
                 if revision == 0 || !same(&snapshot, &published) {
                     revision += 1;
@@ -423,12 +480,21 @@ async fn feed(
                     shared.settings.reports,
                     crate::acts::now_ms(),
                 );
-                rings_at = next;
-                if let Some(notifier) = &notifier {
-                    told.tell(notifier, &calls, watched);
-                }
+                let mut rung = Rung::default();
                 if let Some(chime) = &chime {
-                    heard.hear(chime, &calls, &git, std::time::Instant::now());
+                    let before = heard.ended();
+                    rung = heard.hear(chime, &calls, &git, Moment::now());
+                    if heard.ended() != before
+                        && let Some(store) = sources.store()
+                    {
+                        crate::chime::keep_end(&store, heard.ended());
+                    }
+                }
+                rings_at = next.into_iter().chain(rung.next).min();
+                if let Some(notifier) = &notifier {
+                    let anywhere = chime.as_ref().is_none_or(Chime::notifies_unfocused);
+                    let watching = open.any() && (open.looked_at() || !anywhere);
+                    told.tell(notifier, &calls, watching, rung.quiet);
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -457,14 +523,21 @@ async fn until(at: Option<i64>) {
     let Some(at) = at else {
         return std::future::pending().await;
     };
-    let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
-    tokio::time::sleep(Duration::from_millis(left)).await;
+    // By the minute: the timer stops while the computer sleeps, the time does not.
+    loop {
+        let left = u64::try_from(at - crate::acts::now_ms()).unwrap_or(0);
+        if left == 0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(left).min(Duration::from_secs(60))).await;
+    }
 }
 
 /// `ui.subscribe`: the current snapshot, then each new one.
 pub(crate) async fn subscribe(
     ui: Option<Arc<Ui>>,
     request: volee_proto::rpc::Request,
+    peer: Option<u32>,
     outgoing: mpsc::UnboundedSender<String>,
 ) {
     let answer = |snapshot: &Snapshot| {
@@ -484,7 +557,7 @@ pub(crate) async fn subscribe(
         return;
     };
     let mut latest = ui.latest.clone();
-    let _open = ui.open.enter();
+    let _open = ui.open.enter(peer);
     ui.opened.notify_one();
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
@@ -508,6 +581,18 @@ pub(crate) async fn subscribe(
     }
 }
 
+/// `ui.focus`: whether the terminal of an interface has the focus. The process
+/// that is connected goes before what it says of itself.
+pub(crate) fn focus(shared: &Shared, peer: Option<u32>, said: Focus) -> Acted {
+    if let Some(ui) = shared.ui.get() {
+        ui.open.focus(peer.unwrap_or(said.pid), said.focused);
+    }
+    Acted {
+        ok: true,
+        message: String::new(),
+    }
+}
+
 /// `agents.panes`: where one agent's terminal is.
 pub(crate) async fn panes(
     shared: &Arc<Shared>,
@@ -526,6 +611,7 @@ pub(crate) async fn panes(
         .find(|agent| agent.session_id == params.session_id)
         .ok_or_else(|| DaemonError::NotFound("this agent is gone".to_owned()))?;
     let (pid, cwd, background) = (agent.pid, agent.cwd.clone(), agent.background);
+    let handle = agent.handle.clone();
     let sources = Arc::clone(&ui.sources);
     let mut env = tokio::task::spawn_blocking(move || sources.pane_variables(&params.session_id))
         .await
@@ -537,6 +623,7 @@ pub(crate) async fn panes(
         cwd,
         env,
         background,
+        handle,
     })
 }
 
@@ -633,7 +720,7 @@ async fn past_of(
 pub(crate) struct LaunchStore(Arc<Sources>);
 
 impl LaunchStore {
-    fn with<T>(
+    pub(crate) fn with<T>(
         &self,
         work: impl FnOnce(&Store) -> Result<T, volee_store::StoreError>,
     ) -> Result<T, String> {
@@ -679,6 +766,11 @@ impl LaunchStore {
     /// When the open launch `id` was first written.
     pub(crate) fn opened_at(&self, id: &str) -> Result<Option<i64>, String> {
         self.with(|store| store.launch_opened_at(id))
+    }
+
+    /// The question of `session` that nothing answered.
+    pub(crate) fn asked(&self, session: &str) -> Option<crate::waits::Asked> {
+        self.0.digest(session).asked.clone()
     }
 
     /// Whether a message written to `session` did not reach it yet.
@@ -747,6 +839,33 @@ pub(crate) fn launches_changed(shared: &Shared) {
     if let Some(ui) = shared.ui.get() {
         ui.launched.send_modify(|count| *count += 1);
     }
+}
+
+/// The agent of the session `from` goes on in the session `into`, which the
+/// caller knows to be the same agent (ADR 0063): everything kept for it goes
+/// with it, before anything is handed to it. Whether something moved: `false`
+/// with [`crate::follow::Via::Settings`] says that it is there already.
+#[allow(dead_code)] // Its caller comes with the settings of a running agent.
+pub(crate) async fn go_on(
+    shared: &Arc<Shared>,
+    from: String,
+    into: String,
+    via: crate::follow::Via,
+) -> Result<bool, DaemonError> {
+    let none = || DaemonError::Unavailable(NO_RECORDS.to_owned());
+    let sources = shared.ui.get().map(|ui| Arc::clone(&ui.sources));
+    let sources = sources.ok_or_else(none)?;
+    let roles_file = sources.files.roles_file.clone().ok_or_else(none)?;
+    let moved = tokio::task::spawn_blocking(move || {
+        let dir = roles_file.parent().ok_or(NO_RECORDS)?;
+        let store = sources.store().ok_or(NO_RECORDS)?;
+        crate::follow::go_on(&store, dir, &from, &into, via, crate::acts::now_ms())
+    })
+    .await
+    .map_err(|error| DaemonError::Unavailable(error.to_string()))?
+    .map_err(DaemonError::Unavailable)?;
+    launches_changed(shared);
+    Ok(moved.is_some())
 }
 
 /// `roles.link`: records the role of a session in `roles.json` and tells the
@@ -825,9 +944,10 @@ pub(crate) async fn link_role(
     };
     let write = path.clone();
     tokio::task::spawn_blocking(move || {
-        let mut file = roles::read(&write);
-        file.set(record);
-        roles::write(&write, &file)
+        roles::change(&write, |file| {
+            file.set(record);
+            true
+        })
     })
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
@@ -1145,8 +1265,9 @@ pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<S
     let snapshot = ui.with_roles()?;
     snapshot.updated_at?;
     tokio::task::spawn_blocking(move || {
+        let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
         ui.sources
-            .again(&snapshot.agents, &snapshot.missions, &snapshot.decisions)
+            .again(&snapshot.agents, &snapshot.missions, &asked)
             .into_iter()
             .map(|(start, _)| start)
             .find(|start| start.agent.session_id == session)
@@ -1196,6 +1317,12 @@ async fn may_drop(
             preparations: &preparations,
         };
         crate::missions::may_close(&all, &mission, &told.undone)?;
+        // One taken for ended, that may go on in a session nobody knows of.
+        let mut parts = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+        if let Some(why) = parts.find_map(volee_proto::mission::doubt_of) {
+            let not_closed = volee_proto::mission::NOT_CLOSED;
+            return Err(format!("{not_closed}\n{why}."));
+        }
         let Some(knows) = told.knows else {
             return Ok(());
         };
@@ -1510,6 +1637,103 @@ impl Sources {
             let facts = |session: &str| crate::reports::stop_facts(&self.digest(session));
             reports.mark_ended(agents, facts, crate::acts::now_ms());
         }
+        // The person went on elsewhere, and only they know where.
+        let followed = self.followed();
+        for agent in agents.iter_mut() {
+            agent.doubt = followed.doubt(&agent.session_id).filter(|_| !agent.alive);
+            if agent.doubt.is_some() && agent.ended.is_none() {
+                agent.ended = Some(volee_proto::ui::Ended::ByThePerson);
+            }
+        }
+    }
+
+    fn followed(&self) -> std::sync::MutexGuard<'_, crate::follow::proof::Memory> {
+        self.followed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Gives their work to the agents that go on in another session, as far as
+    /// the listing `view` proves it, and to those a write came too late for.
+    fn follow(&self, view: &AgentsView) {
+        let Some(roles_file) = self.files.roles_file.as_deref() else {
+            return;
+        };
+        let (Some(dir), Some(store)) = (roles_file.parent(), self.store()) else {
+            return;
+        };
+        let warn = |error: String| tracing::warn!(error, "cannot follow an agent");
+        let launches = crate::launches::open(&store).unwrap_or_default();
+        let roles = roles::read(roles_file);
+        if crate::follow::Ways::read(&store).names_the_past(&launches, &roles) {
+            crate::follow::carry(&store, dir).map_err(warn).ok();
+        }
+        // What was listed before may be over.
+        let (Some(at), None) = (view.updated_at, &view.error) else {
+            return;
+        };
+        let listed: Vec<_> = view
+            .agents
+            .iter()
+            .filter(|card| card.alive)
+            .filter_map(|card| {
+                Some(crate::follow::proof::Listed {
+                    session: card.session_id.clone(),
+                    pid: card.pid?,
+                    cwd: card.cwd.clone(),
+                })
+            })
+            .collect();
+        let known = crate::follow::proof::Known {
+            launches: &launches,
+            roles: &roles,
+        };
+        let eyes = crate::follow::proof::Machine {
+            projects: self.files.projects.as_deref(),
+        };
+        self.followed()
+            .look(
+                &store,
+                &self.digests,
+                dir,
+                &listed,
+                known,
+                &eyes,
+                at.as_millis(),
+                crate::acts::now_ms(),
+            )
+            .map_err(warn)
+            .ok();
+    }
+
+    /// Says which sessions each agent had before (ADR 0063). One the person
+    /// opened again beside it is an agent of its own meanwhile.
+    fn say_earlier(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        let ways = crate::follow::Ways::read(&store);
+        drop(store);
+        if ways.is_empty() {
+            return;
+        }
+        let eyes = crate::follow::proof::Machine {
+            projects: self.files.projects.as_deref(),
+        };
+        let living = agents.iter().filter(|a| a.alive);
+        let living: HashSet<String> = living.map(|a| a.session_id.clone()).collect();
+        for agent in agents {
+            let before = ways.before(&agent.session_id);
+            let before = before.filter(|session| !living.contains(*session));
+            let mut earlier: Vec<_> = before
+                .map(|session| volee_proto::ui::Earlier {
+                    session: session.to_owned(),
+                    pid: self
+                        .followed()
+                        .program_of(&eyes, session, &self.digest(session)),
+                })
+                .collect();
+            earlier.sort_by(|a, b| a.session.cmp(&b.session));
+            agent.earlier = earlier;
+        }
     }
 
     /// What the hook events of `session` say.
@@ -1528,7 +1752,17 @@ impl Sources {
         watched: bool,
         preparations: Option<&Preparations>,
     ) -> Snapshot {
-        let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
+        self.follow(view);
+        let store = self.store();
+        let ways = store.as_deref().map(crate::follow::Ways::read);
+        drop(store);
+        // Claude Code may list the session before for a while: it is one agent.
+        let past = |card: &&AgentCard| {
+            let left = |ways: &crate::follow::Ways| ways.left(&card.session_id);
+            !card.alive && ways.as_ref().is_some_and(left)
+        };
+        let cards = view.agents.iter().filter(|card| !past(card));
+        let mut agents: Vec<UiAgent> = cards.map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
             && let Ok(value) = serde_json::from_str::<Value>(&text)
@@ -1575,6 +1809,7 @@ impl Sources {
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
+        self.say_earlier(&mut agents);
         self.add_programs(&mut agents, watched);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
@@ -1617,9 +1852,43 @@ impl Sources {
                 || agent.place_guessed
                 || agent.folder().is_dir()
         });
+        // Who stays and what each is are known: the colours are chosen for that.
+        self.dress(&mut agents);
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
+        let missions_closed = |name: &str| {
+            let mut named = missions.iter().filter(|mission| mission.name == name);
+            named.clone().next().is_some() && named.all(|mission| mission.closed_on.is_some())
+        };
+        let (kept, went_on) = self.store().map_or_else(Default::default, |store| {
+            let went_on = store.went_on().unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read which sessions went on in another one");
+                Vec::new()
+            });
+            (crate::waits::Kept::read(&store), went_on)
+        });
+        let read = |session: &str| self.digest(session);
+        let lapsed = crate::waits::mark(
+            &mut agents,
+            &crate::waits::Scene {
+                decisions: &decisions,
+                settled: &settled,
+                kept: &kept,
+                closed: &missions_closed,
+                digest: &|session| crate::waits::digest_of(session, &went_on, &read),
+                started: &|session| {
+                    let mut cards = view.agents.iter();
+                    let card = cards.find(|card| card.session_id == session)?;
+                    Some(card.started_at.filter(|_| card.alive)?.as_millis())
+                },
+                letter: &|key| {
+                    let letter = self.store()?.letter_of(key).ok()??;
+                    Some(crate::letters::view(letter))
+                },
+                now: crate::acts::now_ms(),
+            },
+        );
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
@@ -1628,13 +1897,18 @@ impl Sources {
         }
         // Before the first listing, nobody knows who runs.
         let ended = if view.updated_at.is_some() && view.error.is_none() {
-            self.again(&agents, &missions, &decisions)
+            self.again(
+                &agents,
+                &missions,
+                &crate::waits::asked_by(&decisions, &lapsed),
+            )
         } else {
             Vec::new()
         };
         let (rested, again): (Vec<_>, Vec<_>) = ended.into_iter().partition(|(_, rested)| *rested);
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
+            lapsed,
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),
@@ -1648,6 +1922,7 @@ impl Sources {
             again: rows(again),
             rested: rows(rested),
             disk_low: None,
+            unreadable: None,
         }
     }
 
@@ -1656,7 +1931,7 @@ impl Sources {
         &self,
         agents: &[UiAgent],
         missions: &[MissionCard],
-        decisions: &[DecisionCard],
+        asked: &HashSet<String>,
     ) -> Vec<(Start, bool)> {
         let Some(roles_file) = self.files.roles_file.as_deref() else {
             return Vec::new();
@@ -1680,7 +1955,9 @@ impl Sources {
             agents,
             digest: &|session| self.digest(session),
             awaited: &|session| {
-                decisions.iter().any(|d| d.session_id == session)
+                let waits = |a: &UiAgent| a.session_id == session && a.waits_for_person.is_some();
+                asked.contains(session)
+                    || agents.iter().any(waits)
                     || letters.as_ref().is_none_or(|letters| {
                         letters.iter().any(|letter| {
                             letter.session_id == session
@@ -1689,6 +1966,10 @@ impl Sources {
                     })
             },
             ended: &|session, sign| reports.ended_by_person(session, sign),
+            doubt: &|session| {
+                let agent = agents.iter().find(|a| a.session_id == session)?;
+                volee_proto::mission::doubt_of(agent)
+            },
             conversation: &|session, cwd| {
                 let projects = self.files.projects.as_deref()?;
                 Some(transcript::locate(projects, cwd, session).is_some())
@@ -1767,6 +2048,7 @@ impl Sources {
                     pid: pid(agent),
                     launch: agent.launch.as_deref(),
                     session: &agent.session_id,
+                    earlier: &agent.earlier,
                 };
                 let from = machine.proven(from, shared);
                 programs::follow(before, machine.launched_by(from, &kept, now), now);
@@ -2095,6 +2377,29 @@ mod tests {
     use super::*;
 
     /// The launches were read, then a launch came and its preparation began.
+    #[test]
+    fn a_window_without_the_focus_is_not_looked_at() {
+        let open = Open::default();
+        assert!(!open.any() && !open.looked_at());
+        let first = open.enter(Some(1));
+        assert!(open.looked_at(), "it never spoke of its focus");
+        open.focus(1, false);
+        open.focus(9, false);
+        assert!(open.any() && !open.looked_at());
+        // A second one, whose terminal says nothing.
+        let second = open.enter(None);
+        assert!(open.looked_at());
+        drop(second);
+        assert!(!open.looked_at());
+        open.focus(1, true);
+        assert!(open.looked_at());
+        open.focus(1, false);
+        drop(first);
+        // The same process opens again: what it said is over.
+        let _again = open.enter(Some(1));
+        assert!(open.looked_at());
+    }
+
     #[test]
     fn a_preparation_that_begins_while_the_launches_are_read_stays() {
         let dir = tempfile::tempdir().unwrap();

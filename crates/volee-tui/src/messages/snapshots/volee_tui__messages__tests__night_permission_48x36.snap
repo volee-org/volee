@@ -1,0 +1,40 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Jour…
+▌ For you 3, 2 to read     Between agents
+
+▌ ! git push origin mission/volee-0-25-0  4 min
+  ? Do I keep "The great oak" for the…   21 min
+  ? Do I publish 0.25.0?                 12 min
+  ✓ A stopped lead leaves the tree at last  6 h
+  ✓ The design to take over is written…     9 d
+  ▸ Settled in the last day · 2
+────────────────────────────────────────────────
+     O>     actions-daemon
+     AD     its terminal asks in 5 min
+            ! permission · 4 min
+
+  It wants to run a command.
+
+  The tests on Linux only run there.
+
+   $ git push origin mission/volee-0-25-0
+  ▲ Risk: medium. It sends commits to "origin":
+    whoever can read it will see them.
+
+  Your answer
+   1   Allow, this time only
+       → The command runs at once, then it goes
+         on.
+   2   Deny
+       → Nothing runs. It is told no, and goes
+         on without it.
+   3   Allow, and do not ask again
+       → Always allow git push in this
+         repository
+   i   Deny, and say why in your own words
+
+
+  MESSAGES       1-3 answer   i write   ↵ view

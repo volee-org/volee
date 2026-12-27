@@ -134,8 +134,11 @@ def _run(j, gh):
     ui.keys("/")
     ui.type(worker)
     ui.keys("Enter")
-    j.require("the filter finds it, and says what left it",
+    j.require("the filter finds it", ui.sees("─ worker · " + worker), ui.screen())
+    ui.keys("o")
+    j.require("its card says what left it",
               ui.sees("left by the mission " + mission), ui.screen())
+    ui.keys("Escape")
     for cols, rows in ((80, 24), (100, 30), (190, 50)):
         j.tmux("resize-window", "-t", ui.window, "-x", str(cols), "-y", str(rows))
         time.sleep(0.8)

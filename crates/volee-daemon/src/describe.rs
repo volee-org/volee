@@ -1163,6 +1163,7 @@ mod tests {
             session_id: id.to_owned(),
             name: Some(name.to_owned()),
             background: false,
+            handle: None,
             alive: true,
             pid: None,
             cwd: "/work".into(),
@@ -1176,6 +1177,7 @@ mod tests {
                 events,
                 ..HookFacts::default()
             },
+            waits_for_person: None,
             finished_work: false,
         }
     }

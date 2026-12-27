@@ -112,6 +112,7 @@ fn it_is_found_again_by_the_line_the_keys_and_the_filter() {
     // Its own tree in the Tree, with nobody else.
     let roots = crate::tree::roots(&app);
     assert_eq!(roots.len(), 1);
+    press(&mut app, &[KeyCode::Char('o')]);
     assert!(screen(&mut app, 190, 50).contains("left by the mission checkout"));
 }
 
@@ -437,6 +438,8 @@ fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
         let mut app = with(|snapshot| change(worker(snapshot)));
         app.selected = Some(LEFT.to_owned());
         app.view = View::All;
+        screen(&mut app, 100, 30);
+        press(&mut app, &[KeyCode::Char('o')]);
         screen(&mut app, 100, 30)
     };
     let taken = |noted| volee_proto::ui::TakenOver {
@@ -462,7 +465,7 @@ fn who_went_on_with_the_work_is_said_with_how_it_is_known() {
         });
     });
     assert!(
-        long.contains("Its work is taken over (noted) by a-very"),
+        long.contains("Its work is taken over (noted) by") && long.contains("a-very-long-name-"),
         "{long}"
     );
     let hint = shown(&|agent| agent.lines_landed = Some(80));

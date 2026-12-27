@@ -21,14 +21,14 @@ expression: "screen(&mut app, 100, 30)"
 │  ║  The mission is marked closed, with today's date and this line:                            ║  ┃
 │  ║  │ Sell more than one thing per cart▏                                                      ║  ┃
 │  ║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
-╰─ ║                                                                                            ║ ━┛
-╭─ ║  ↵ close   ^u clear   esc cancel                                                           ║ ─╮
-│ w║                                                                                            ║  │
-│ M╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop · branch main · mission                                                                │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│  ║                                                                                            ║  ┃
+│  ║  ↵ close   ^u clear   esc cancel                                                           ║  ┃
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 1 hidden · . show ━┛
   CONFIRM   checkout                                                          ↵ close   esc cancel

@@ -10,15 +10,14 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
-use volee_proto::between::Delivery;
+use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
 use crate::app::{App, Status, View, Zone};
 use crate::can::Do;
-use crate::draw::windows::{self, Title, window, wrap};
-use crate::draw::{Frame, age, boxed, fit, place_named, place_of, put, role};
+use crate::draw::windows::{self, Title, split_columns, window, wrap};
+use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -93,7 +92,7 @@ fn countdown(millis: i64) -> String {
 }
 
 /// What a request asks to do, every field of it.
-fn request_text(card: &DecisionCard) -> String {
+pub(crate) fn request_text(card: &DecisionCard) -> String {
     if let Some(command) = card.tool_input.get("command").and_then(Value::as_str) {
         return command.to_owned();
     }
@@ -191,12 +190,12 @@ pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     let shown = format!("{text}▏");
     for line in shown.split('\n') {
         // The end of a long line is what is being typed: it wraps.
-        let chars: Vec<char> = honest(line).chars().collect();
-        for piece in chars.chunks(width.max(3) - 2) {
-            lines.push((
-                format!("│ {}", piece.iter().collect::<String>()),
-                fg(theme::TEXT),
-            ));
+        let line = honest(line);
+        let mut rest = line.as_str();
+        while !rest.is_empty() {
+            let (piece, after) = split_columns(rest, width.max(3) - 2);
+            lines.push((format!("│ {piece}"), fg(theme::TEXT)));
+            rest = after;
         }
     }
 }
@@ -332,7 +331,14 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
         (None, false, true) => "↵ send   1-9 go to a line   t answer in its terminal   esc later",
         (None, false, false) => "↵ send   1-9 go to a line   esc later",
     };
-    let footer = [keys];
+    let agent = app.agent(&card.session_id);
+    let aside = agent.is_some_and(|agent| app.may_set_aside(agent).is_some());
+    let keys = if aside && form.typing.is_none() {
+        keys.replace("esc later", "x it does not wait   esc later")
+    } else {
+        keys.to_owned()
+    };
+    let footer = [keys.as_str()];
     let title = if card.expires_at > 0 {
         format!(
             "{name} asks · the terminal asks in {}",
@@ -438,6 +444,10 @@ fn write_window(app: &App, buffer: &mut Buffer, area: Rect, session: &str) {
 /// The window over the screen, when this module has one open.
 pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let width = text_width(area);
+    if app.reply_typed().is_some() {
+        // Typed under the request, on the screen itself.
+        return;
+    }
     match app.act.mode.clone() {
         Mode::None | Mode::Work(_) | Mode::Next(_) => {}
         Mode::Ask(ask) => crate::missions::window::draw_ask(app, buffer, area, &ask),
@@ -455,6 +465,9 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     app.act.whole = Some(card.id);
                 }
             }
+        }
+        Mode::Message { message, .. } if app.conversing() => {
+            crate::messages::conversation::draw(app, buffer, area, &message);
         }
         Mode::Message { message, when } => {
             let mut lines = Vec::new();
@@ -975,12 +988,18 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let next = next.clone();
             crate::missions::window::draw_next(app, buffer, area, &next);
         }
+        _ if app.view == View::Messages => {
+            let area = crate::messages::for_you::top(app, buffer, area);
+            if app.talk.on {
+                crate::messages::story::draw(app, buffer, area);
+            } else {
+                crate::messages::for_you::draw(app, buffer, area);
+            }
+        }
         _ => match app.view {
-            View::Messages if app.talk.on => between(app, buffer, area),
-            View::Messages => messages(app, buffer, area),
             View::Journal => journal(app, buffer, area),
             View::Worktrees => super::trees::view(app, buffer, area),
-            View::Tree | View::All => {}
+            View::Tree | View::All | View::Messages => {}
         },
     }
 }
@@ -1209,300 +1228,6 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
             fg(theme::YELLOW),
         );
     }
-}
-
-fn messages(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    let inside = boxed(
-        buffer,
-        area,
-        "MESSAGES  [For you]  Between agents",
-        frame_of(app),
-    );
-    if inside.height < 3 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let ids = app.messages();
-    if ids.is_empty() {
-        put(
-            buffer,
-            inside.x + 2,
-            inside.y + 1,
-            width,
-            "Nothing waits for you, nothing to read.",
-            fg(theme::DIM),
-        );
-        return;
-    }
-    // Heading or message, then what a click on it selects.
-    let mut rows: Vec<(String, Color, Option<String>)> = Vec::new();
-    let mut reading = false;
-    let finished: Vec<String> = app
-        .column()
-        .1
-        .iter()
-        .map(|a| a.session_id.clone())
-        .collect();
-    let waiting = ids.len() - finished.len();
-    rows.push((
-        format!("◉ WAITING FOR YOU · {waiting}"),
-        theme::RED.into(),
-        None,
-    ));
-    for id in &ids {
-        if !reading && finished.contains(id) {
-            reading = true;
-            rows.push((String::new(), theme::DIM.into(), None));
-            rows.push((
-                format!("✓ TO READ · {}", finished.len()),
-                theme::GREEN.into(),
-                None,
-            ));
-        }
-        let card = app.decision(id);
-        let (name, what, place, since) = match app.agent(id) {
-            Some(agent) => {
-                let what = match card {
-                    Some(card) => card.summary.clone(),
-                    None if reading => app.left_to_read(agent),
-                    None => agent.waiting_for.clone().unwrap_or_default(),
-                };
-                (
-                    app.title(agent),
-                    what,
-                    place_of(agent),
-                    agent.since.map(|at| age(app.now - at)).unwrap_or_default(),
-                )
-            }
-            None => match card {
-                Some(card) => (
-                    card.asked_by.clone().unwrap_or_default(),
-                    card.summary.clone(),
-                    String::new(),
-                    age(app.now - card.created_at),
-                ),
-                None => continue,
-            },
-        };
-        let line = format!("{name:<18.18} {since:<7} {place:<14.14} {}", honest(&what));
-        rows.push((line, theme::TEXT.into(), Some(id.clone())));
-    }
-    let visible = usize::from(inside.height - 2);
-    let at = rows
-        .iter()
-        .position(|row| row.2.is_some() && row.2 == app.selected)
-        .unwrap_or(0);
-    let skip = (at + 1).saturating_sub(visible);
-    let mut hits = Vec::new();
-    for (row, (text, color, id)) in rows.iter().skip(skip).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(row).unwrap_or(0);
-        match id {
-            None => {
-                put(buffer, inside.x + 1, y, width, text, bold(*color));
-            }
-            Some(id) => {
-                let selected = Some(id) == app.selected.as_ref();
-                if selected {
-                    put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
-                }
-                let style = if selected {
-                    bold(theme::LAVENDER)
-                } else {
-                    fg(*color)
-                };
-                put(
-                    buffer,
-                    inside.x + 3,
-                    y,
-                    width.saturating_sub(2),
-                    text,
-                    style,
-                );
-                hits.push((Rect::new(inside.x, y, inside.width, 1), id.clone()));
-            }
-        }
-    }
-    let keys = app.key_line(
-        &[
-            ("o open: decide, or read the work", Do::Open),
-            ("↵ view the agent", Do::View),
-        ],
-        "   ",
-        width,
-    );
-    let keys = with_more(&keys, "→ between agents", width);
-    put(
-        buffer,
-        inside.x + 2,
-        inside.bottom() - 1,
-        width,
-        &keys,
-        fg(theme::LAVENDER),
-    );
-    app.hits.extend(hits);
-}
-
-/// `keys`, then one more when the line has room for it.
-fn with_more(keys: &str, more: &str, width: u16) -> String {
-    let whole = if keys.is_empty() {
-        more.to_owned()
-    } else {
-        format!("{keys}   {more}")
-    };
-    if whole.width() <= usize::from(width) {
-        whole
-    } else {
-        keys.to_owned()
-    }
-}
-
-/// The second tab of Messages: what the agents wrote to one another.
-fn between(app: &mut App, buffer: &mut Buffer, area: Rect) {
-    use crate::talk::{Row, first_line};
-    let inside = boxed(
-        buffer,
-        area,
-        "MESSAGES  For you  [Between agents]",
-        frame_of(app),
-    );
-    if inside.height < 3 {
-        return;
-    }
-    let width = inside.width.saturating_sub(4);
-    let foot = inside.bottom() - 1;
-    let keys = |buffer: &mut Buffer, text: &str| {
-        put(buffer, inside.x + 2, foot, width, text, fg(theme::LAVENDER));
-    };
-    let page = match &app.talk.page {
-        Some(page) if !page.said.messages.is_empty() => page,
-        page => {
-            let said = match (&app.talk.why, page) {
-                (Some(why), _) => why.clone(),
-                (None, None) => "Reading the messages…".to_owned(),
-                (None, Some(page)) if page.said.days > 0 => format!(
-                    "No agent wrote to another in the last {} days.",
-                    page.said.days
-                ),
-                (None, Some(_)) => "No agent wrote to another yet.".to_owned(),
-            };
-            let mut lines = Vec::new();
-            wrapped(&mut lines, &said, usize::from(width), fg(theme::DIM));
-            let under = Rect::new(inside.x, inside.y + 1, inside.width, inside.height - 2);
-            write_from(buffer, under, &lines, 0, under.height);
-            keys(buffer, "← for you");
-            return;
-        }
-    };
-    let messages = &page.said.messages;
-    let rows = page.rows(app.now);
-    let chosen = app.talk_at();
-    let at = rows
-        .iter()
-        .position(|row| matches!(row, Row::Message(place) if Some(*place) == chosen))
-        .unwrap_or(0);
-    let visible = usize::from(inside.height - 2);
-    let skip = (at + 1).saturating_sub(visible);
-    // The thread of the first line stays in sight when its own line is not.
-    let pinned = rows[..=skip]
-        .iter()
-        .rposition(|row| matches!(row, Row::Thread(_)))
-        .filter(|thread| *thread < skip && visible > 1);
-    let longest = messages
-        .iter()
-        .flat_map(|m| [m.from.name.width(), m.to.name.width()])
-        .max()
-        .unwrap_or(0);
-    let name = longest.min(usize::from(width) / 5).max(8);
-    let mut hits = Vec::new();
-    for (line, row) in (skip..rows.len()).take(visible).enumerate() {
-        let y = inside.y + u16::try_from(line).unwrap_or(0);
-        let row = match pinned {
-            Some(thread) if line == 0 => &rows[thread],
-            _ => &rows[row],
-        };
-        let place = match row {
-            Row::Thread(title) => {
-                put(
-                    buffer,
-                    inside.x + 1,
-                    y,
-                    width,
-                    &honest(title),
-                    bold(theme::MAUVE),
-                );
-                continue;
-            }
-            Row::Day(day) => {
-                put(buffer, inside.x + 3, y, width - 2, day, fg(theme::FAINT));
-                continue;
-            }
-            Row::Message(place) => *place,
-        };
-        let message = &messages[place];
-        let selected = Some(place) == chosen;
-        let style = |color| {
-            if selected {
-                bold(theme::LAVENDER)
-            } else {
-                fg(color)
-            }
-        };
-        if selected {
-            put(buffer, inside.x + 1, y, 1, "▸", bold(theme::LAVENDER));
-        }
-        let (mark, color) = match (message.state, message.by_volee) {
-            (Delivery::Failed, _) => ("not delivered · ", theme::YELLOW),
-            (_, true) => ("volee · ", theme::DIM),
-            _ => ("", theme::TEXT),
-        };
-        let party = |who: &str| fitted(&honest(who).replace('\n', " "), name);
-        let mut x = inside.x + 3;
-        let end = inside.right().saturating_sub(1);
-        for (text, style) in [
-            (format!("{}  ", page.time(place)), style(theme::DIM)),
-            (party(&message.from.name), style(theme::TEXT)),
-            (" → ".to_owned(), style(theme::DIM)),
-            (format!("{}  ", party(&message.to.name)), style(theme::TEXT)),
-            (
-                format!("{mark}{}", honest(first_line(message))),
-                style(color),
-            ),
-        ] {
-            put(buffer, x, y, end.saturating_sub(x), &text, style);
-            x += u16::try_from(text.width()).unwrap_or(0);
-            if x >= end {
-                break;
-            }
-        }
-        hits.push((Rect::new(inside.x, y, inside.width, 1), place));
-    }
-    let mut foot_line = "↵ read it   ← for you".to_owned();
-    if let Some(why) = &app.talk.why {
-        foot_line = with_more(&foot_line, &format!("not up to date: {why}"), width);
-    } else if page.said.more {
-        let last = format!("the last {} only", messages.len());
-        foot_line = with_more(&foot_line, &last, width);
-    }
-    keys(buffer, &foot_line);
-    app.talk_hits = hits;
-}
-
-/// `text` in exactly `width` columns, cut with `…`.
-fn fitted(text: &str, width: usize) -> String {
-    let mut out = String::new();
-    let whole = text.width() <= width;
-    for c in text.chars() {
-        let next = c.width().unwrap_or(0);
-        if out.width() + next > width - usize::from(!whole) {
-            break;
-        }
-        out.push(c);
-    }
-    if !whole {
-        out.push('…');
-    }
-    let pad = width.saturating_sub(out.width());
-    out + &" ".repeat(pad)
 }
 
 fn journal(app: &App, buffer: &mut Buffer, area: Rect) {

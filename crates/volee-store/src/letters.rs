@@ -194,12 +194,14 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Takes the message to hand it over: true for one caller only, once.
-    pub fn claim_letter(&self, id: i64, at: i64) -> Result<bool, StoreError> {
+    /// Takes the message to hand it over to `session`: true for one caller
+    /// only, once. False when it is for another session since: the agent went
+    /// on there.
+    pub fn claim_letter(&self, id: i64, session: &str, at: i64) -> Result<bool, StoreError> {
         let changed = self.connection.execute(
             "UPDATE letters SET state = 'sent', sent_at = ?2, why = NULL \
-             WHERE id = ?1 AND state = 'waiting'",
-            params![id, at],
+             WHERE id = ?1 AND session_id = ?3 AND state = 'waiting'",
+            params![id, at, session],
         )?;
         Ok(changed == 1)
     }
@@ -232,12 +234,19 @@ impl Store {
         Ok(changed == 1)
     }
 
-    /// The message did not arrive.
-    pub fn letter_lost(&self, id: i64, why: &str, at: i64) -> Result<bool, StoreError> {
+    /// The message did not arrive in `session`. Nothing is said of one that is
+    /// for another session since: the agent went on there, with it.
+    pub fn letter_lost(
+        &self,
+        id: i64,
+        session: &str,
+        why: &str,
+        at: i64,
+    ) -> Result<bool, StoreError> {
         let changed = self.connection.execute(
             "UPDATE letters SET state = 'not-arrived', why = ?2, settled_at = ?3 \
-             WHERE id = ?1 AND state IN ('waiting', 'sent')",
-            params![id, why, at],
+             WHERE id = ?1 AND session_id = ?4 AND state IN ('waiting', 'sent')",
+            params![id, why, at, session],
         )?;
         Ok(changed == 1)
     }
@@ -314,11 +323,11 @@ mod tests {
         let path = dir.path().join("volee.db");
         let store = Store::open(&path).unwrap();
         let id = store.put_letter(&new("a", "s1", 1)).unwrap().id;
-        assert!(store.claim_letter(id, 2).unwrap());
+        assert!(store.claim_letter(id, "s1", 2).unwrap());
         // The daemon died here.
         drop(store);
         let store = Store::open(&path).unwrap();
-        assert!(!store.claim_letter(id, 3).unwrap());
+        assert!(!store.claim_letter(id, "s1", 3).unwrap());
         let open = store.open_letters(0).unwrap();
         assert_eq!(open[0].state, LetterState::Sent);
         assert_eq!(open[0].sent_at, Some(2));
@@ -332,25 +341,27 @@ mod tests {
         assert!(!store.letter_arrived(id, "hook", 2).unwrap());
         assert!(store.explain_letter(id, None, Some("it asks")).unwrap());
         assert!(!store.explain_letter(id, None, Some("it asks")).unwrap());
-        store.claim_letter(id, 3).unwrap();
+        store.claim_letter(id, "s1", 3).unwrap();
         assert!(store.explain_letter(id, Some("its socket"), None).unwrap());
-        assert!(store.letter_lost(id, "it ended", 4).unwrap());
+        assert!(store.letter_lost(id, "s1", "it ended", 4).unwrap());
         assert_eq!(store.open_letters(3).unwrap().len(), 1);
         assert_eq!(store.open_letters(4).unwrap(), []);
         assert!(store.letter_arrived(id, "hook", 5).unwrap());
         let now = store.letter(id).unwrap().unwrap();
         assert_eq!((now.state, now.why), (LetterState::Arrived, None));
         // Settled for good.
-        assert!(!store.letter_lost(id, "no", 6).unwrap());
+        assert!(!store.letter_lost(id, "s1", "no", 6).unwrap());
     }
 
     #[test]
     fn a_message_never_handed_over_is_not_looked_for_again() {
         let store = Store::open_in_memory().unwrap();
         let id = store.put_letter(&new("a", "s1", 1)).unwrap().id;
-        store.letter_lost(id, "its mission is closed", 2).unwrap();
+        store
+            .letter_lost(id, "s1", "its mission is closed", 2)
+            .unwrap();
         assert_eq!(store.open_letters(0).unwrap(), []);
-        assert!(!store.claim_letter(id, 3).unwrap());
+        assert!(!store.claim_letter(id, "s1", 3).unwrap());
     }
 
     #[test]
@@ -368,7 +379,7 @@ mod tests {
         newest.sort_unstable();
         assert_eq!(newest, [2, 3]);
         assert_eq!(store.letters(Some("s1"), 1).unwrap()[0].created_at, 2);
-        store.letter_lost(1, "no", 5).unwrap();
+        store.letter_lost(1, "s1", "no", 5).unwrap();
         assert_eq!(store.forget_letters(3).unwrap(), 1);
         assert_eq!(store.letters(None, 10).unwrap().len(), 2);
         assert!(store.take_letter_back(2).unwrap());

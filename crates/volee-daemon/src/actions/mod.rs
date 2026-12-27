@@ -22,6 +22,7 @@ use volee_store::{JournalEntry, NewJournalEntry, Store};
 
 use crate::agents_view::Agents;
 use crate::assess::Assessments;
+use crate::follow::proof;
 use crate::review::Target;
 
 /// Where fix requests go and are confirmed, when it is not where Claude
@@ -129,7 +130,44 @@ pub(crate) struct Actions {
     /// The sessions a text is being handed to: two resumes of one session at
     /// the same time would start a copy of it.
     handing: Handing,
+    /// Since when the program of each of these sessions cannot be read.
+    unread: Mutex<HashMap<String, i64>>,
     counter: AtomicU64,
+}
+
+/// How long after an end that nobody asked for a session is not started again: that
+/// of the terminal it left looks the same until Claude Code lists where it went.
+const CUT_MS: i64 = 5_000;
+
+/// Why a session that said its end `ago` is not started again yet.
+fn just_ended(reason: Option<&str>, ago: i64) -> Option<&'static str> {
+    if reason == Some("clear") {
+        return (ago < FOLLOWED_MS)
+            .then_some("its conversation was cleared a moment ago: try again");
+    }
+    (!crate::again::on_purpose(reason) && ago < CUT_MS)
+        .then_some("its terminal ended a moment ago, and it may go on elsewhere: try again")
+}
+
+/// How long a session that may go on elsewhere is not started again, when nothing
+/// else says it: Claude Code lists the new one well before.
+const FOLLOWED_MS: i64 = 30_000;
+
+/// Whether `session` may go on elsewhere, from what was `seen` of its program. When
+/// the programs cannot be read it may, for a moment: a `ps` that is broken keeps no
+/// session from starting for good. `unread` holds since when, for each session.
+fn may_move(
+    unread: &mut HashMap<String, i64>,
+    session: &str,
+    seen: Option<bool>,
+    now: i64,
+) -> bool {
+    let Some(moving) = seen else {
+        let since = *unread.entry(session.to_owned()).or_insert(now);
+        return now - since < FOLLOWED_MS;
+    };
+    unread.remove(session);
+    moving
 }
 
 /// One hand at a time on each session.
@@ -330,6 +368,7 @@ impl Actions {
             projects: parts.projects,
             merging: Mutex::new(()),
             handing: Handing::default(),
+            unread: Mutex::default(),
             counter: AtomicU64::new(0),
         })
     }
@@ -669,6 +708,11 @@ impl Actions {
                 "the session is not running: volee does not wake it, the notice waits for its next turn",
             );
         };
+        let _held = self.handing.take(&agent.session_id);
+        // The notice went with its work.
+        if let Some(why) = self.went_on(&subject_of(agent)) {
+            return refuse(&format!("{why}; the notice waits for its next turn"));
+        }
         let nonce = self.nonce();
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let line = format!("{text}\n\n(volee message {nonce})");
@@ -690,6 +734,45 @@ impl Actions {
         )
     }
 
+    /// Why a session is not started again, nor told anything: its work goes on
+    /// in another one (ADR 0063), or may in a moment. Asked once the session is
+    /// held: it can go on elsewhere while another hand has it. Blocking.
+    fn went_on(&self, subject: &fix::Subject) -> Option<String> {
+        let session = subject.session_id.as_str();
+        let store = self.lock();
+        let ways = crate::follow::Ways::read(&store);
+        if ways.left(session) {
+            let end: String = ways.end(session).chars().take(8).collect();
+            return Some(format!(
+                "its conversation goes on in another session ({end})"
+            ));
+        }
+        // The program that ran it runs another one already.
+        let digest = self.agents.digests().of(&store, session);
+        // Claude Code takes a moment to answer.
+        drop(store);
+        if let Some(left) = &digest.left {
+            let ago = crate::acts::now_ms() - left.at;
+            let why = just_ended(left.reason.as_deref(), ago);
+            return why.map(str::to_owned);
+        }
+        // Moved to the background, it says nothing: started again, there would
+        // be two of it.
+        let follows = ways.follows(session);
+        let seen = proof::may_be_moving(&digest, follows, proof::programs);
+        let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        let moving = may_move(&mut unread, session, seen, crate::acts::now_ms());
+        drop(unread);
+        (moving && !self.runs(subject)).then(|| {
+            let what = if seen.is_none() {
+                "whether its program still runs cannot be read"
+            } else {
+                "its program runs, and Claude Code does not list it"
+            };
+            format!("{what}: it may go on in another session. Try again in a moment")
+        })
+    }
+
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
     /// before, when nobody else hands it anything: `false` hands nothing
     /// over. A stopped session is started again only `again`. Blocking.
@@ -700,6 +783,9 @@ impl Actions {
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
         let _held = self.handing.unless_claimed(&subject.session_id)?;
+        if self.went_on(subject).is_some() {
+            return None;
+        }
         claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
     }
 
@@ -771,6 +857,9 @@ impl Actions {
         let nonce = self.nonce();
         let words = text(&nonce);
         let _held = self.handing.take(&subject.session_id);
+        if let Some(why) = self.went_on(subject) {
+            return Err(why);
+        }
         let mut confirmed =
             self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
@@ -817,6 +906,12 @@ impl Actions {
         let nonce = self.nonce();
         let subject = subject_of(agent);
         let _held = self.handing.take(&agent.session_id);
+        if let Some(why) = self.went_on(&subject) {
+            return Done {
+                ok: false,
+                message: format!("Fix request NOT delivered: {why}"),
+            };
+        }
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,
@@ -881,3 +976,6 @@ pub(crate) async fn watch_auto_merge(
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

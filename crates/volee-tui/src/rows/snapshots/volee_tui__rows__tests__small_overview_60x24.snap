@@ -17,12 +17,12 @@ expression: "screen(&mut app, width, height)"
 ┃    ◆ mission-search  ○                                   ┃
 ┃      ├─ ● index ▷1                                       ┃
 ┃      ├─ ✓ results-page ▷2                                ┃
-┗━ + cards ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ lead · lead-shop · working ────────────────── 12 min ─╮
-│ working                                                  │
-│                                                          │
-│                                                          │
-│ repo shop · branch main · lead                           │
-│ ↵ View    w Write    L Link    o Open its card           │
-╰──────────────────────────────────────────────────────────╯
+┃      └─ ● typo-tolerance ▷3                              ┃
+┃                                                          ┃
+┃                                                          ┃
+┃                                                          ┃
+┃                                                          ┃
+┃                                                          ┃
+┃                                                          ┃
+┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   This is the whole tree: + shows more.

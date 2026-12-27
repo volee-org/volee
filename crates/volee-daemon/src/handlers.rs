@@ -19,6 +19,7 @@ use volee_proto::records::{
 };
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
+use volee_proto::waits;
 
 use crate::acts;
 use crate::error::DaemonError;
@@ -34,9 +35,9 @@ pub(crate) async fn dispatch(
 ) -> Result<Value, RpcError> {
     match method {
         Status::NAME => respond(status(shared, &parse::<Status>(params)?)),
+        // The connection asks for the stop itself, once the answer is on its way.
         Shutdown::NAME => {
             parse::<Shutdown>(params)?;
-            shared.request_shutdown();
             respond(Ok(Empty {}))
         }
         Ask::NAME => respond(shared.questions.ask(&parse::<Ask>(params)?, shared.now())),
@@ -211,6 +212,18 @@ pub(crate) async fn dispatch(
             crate::set_aside::set_aside(shared, peer, parse::<act::WorktreesSetAside>(params)?)
                 .await,
         ),
+        waits::UiFocus::NAME => {
+            let said = parse::<waits::UiFocus>(params)?;
+            respond(Ok(crate::ui::focus(shared, peer, said)))
+        }
+        waits::WaitsDeclare::NAME => {
+            let params = parse::<waits::WaitsDeclare>(params)?;
+            respond(crate::waits::declare(shared, peer, params).await)
+        }
+        waits::WaitsSetAside::NAME => {
+            let params = parse::<waits::WaitsSetAside>(params)?;
+            respond(crate::waits::set_aside(shared, peer, params).await)
+        }
         other => Err(RpcError::new(
             rpc::METHOD_NOT_FOUND,
             format!("unknown method `{other}`"),
@@ -273,5 +286,9 @@ async fn view_agents(shared: &Arc<Shared>, params: ViewParams) -> Result<AgentsV
         )));
     };
     let max_age = Duration::from_millis(params.max_age_ms.unwrap_or(2_000));
-    Ok(agents.get(max_age).await)
+    let mut view = agents.get(max_age).await;
+    if let Some(snapshot) = shared.ui.get().and_then(|ui| ui.newest()) {
+        crate::waits::say_on(&mut view.agents, &snapshot);
+    }
+    Ok(view)
 }

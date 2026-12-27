@@ -13,12 +13,12 @@ expression: "screen(&mut app, width, height)"
 ┃        ✓ taxes           finished    ┃
 ┃        ● invoices        working     ┃
 ┃        ● receipts        working     ┃
+┃    ▾ ◆ mission-mobile    idle        ┃
+┃        ✓ push-notices    finished    ┃
+┃        ● onboarding      working     ┃
+┃        ● offline-cart    working     ┃
+┃    ▾ ◆ mission-search    idle        ┃
+┃        ✓ results-page    finished    ┃
+┃        ● index           working     ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ lead · lead-shop · working ───────╮
-│ working                              │
-│                                      │
-│                                      │
-│ repo shop · branch main · lead       │
-│ ↵ View    w Write    L Link          │
-╰──────────────────────────────────────╯
   ALL   lead-shop  ↵ view   o open   ␣ …

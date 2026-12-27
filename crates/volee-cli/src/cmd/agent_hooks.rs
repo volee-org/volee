@@ -54,7 +54,7 @@ fn port_and_hold(paths: &Paths, asker: Asker) -> Result<(HookPort, u64)> {
         .map(|config| config.hooks)
         .unwrap_or_default();
     let port = volee_config::hook_port::resolve(&hooks, &paths.state_dir, asker)?;
-    Ok((port, hooks.permission_timeout))
+    Ok((port, hooks.question_timeout()))
 }
 
 /// What a hook entry of this home is made of.

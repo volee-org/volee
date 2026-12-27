@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use volee_mux::process::{self, Row};
 use volee_proto::records::LAUNCH_VARIABLE;
-use volee_proto::ui::{Drone, DroneSource};
+use volee_proto::ui::{Drone, DroneSource, Earlier};
 
 /// A program younger than this is not shown: the hooks and the wrappers of
 /// every tool call would flicker.
@@ -157,6 +157,8 @@ pub(crate) struct Launcher<'a> {
     pub(crate) launch: Option<&'a str>,
     /// Its session.
     pub(crate) session: &'a str,
+    /// Those it had before.
+    pub(crate) earlier: &'a [Earlier],
     /// The commands its hooks already told of, listed as drones of their own:
     /// their processes are not listed again.
     pub(crate) told: &'a [&'a str],
@@ -293,10 +295,11 @@ impl<'a> Machine<'a> {
     /// by what it runs. What is older than the agent is not its doing (a
     /// multiplexer the program runs in); once the agent is gone, only shells
     /// are climbed.
-    fn detached_root(&self, p: &'a Proc, agent_age: Option<u64>) -> u32 {
+    fn detached_root(&self, p: &'a Proc, agent_age: Option<u64>, earlier: &[Earlier]) -> u32 {
         self.above(p)
             .take_while(|parent| {
                 !is_reaper(parent)
+                    && !earlier.iter().any(|one| one.pid == Some(parent.pid))
                     && agent_age.map_or_else(
                         || is_shell(parent.command.split_whitespace().next().unwrap_or("")),
                         |age| parent.age_s <= age,
@@ -323,8 +326,18 @@ impl<'a> Machine<'a> {
             .map(|p| p.age_s);
         let started = |p: &Proc| now_ms - i64::try_from(p.age_s).unwrap_or(0) * 1000;
         let launch = agent.launch.filter(|_| self.trusted(agent));
+        // What an earlier session of it started was born under another program,
+        // after the left arrow.
+        let before = |p: &Proc| {
+            let session = p.session.as_deref()?;
+            agent.earlier.iter().find(|one| one.session == session)
+        };
+        let age_above = |p: &Proc| match before(p) {
+            Some(one) => Some(self.by_pid.get(&one.pid?)?.age_s),
+            None => agent_age,
+        };
         let carries = |p: &Proc| match p.session.as_deref() {
-            Some(session) => session == agent.session,
+            Some(session) => session == agent.session || before(p).is_some(),
             None => launch.is_some() && p.launch.as_deref() == launch,
         };
         let tagged: HashSet<u32> = self
@@ -332,7 +345,7 @@ impl<'a> Machine<'a> {
             .iter()
             .filter(|p| carries(p))
             .filter(|p| !self.agents.contains(&p.pid) && self.agent_above(p).is_none())
-            .map(|p| self.detached_root(p, agent_age))
+            .map(|p| self.detached_root(p, age_above(p), agent.earlier))
             .collect();
         // Ages are whole seconds, read at different moments.
         let was_kept = |p: &Proc| {
@@ -342,9 +355,10 @@ impl<'a> Machine<'a> {
         // What starts with the agent (its MCP servers, its helpers) is not a
         // drone; a script that left its parent was detached on purpose,
         // however quick the agent was to start it.
-        let born_later = |p: &Proc| agent_age.is_none_or(|age| p.age_s + BORN_WITH_S < age);
+        let born_later = |p: &Proc| age_above(p).is_none_or(|age| p.age_s + BORN_WITH_S < age);
         let ours = |p: &Proc| {
-            if self.agents.contains(&p.pid) {
+            let its_own = agent.earlier.iter().any(|one| one.pid == Some(p.pid));
+            if self.agents.contains(&p.pid) || its_own {
                 return false;
             }
             match self.agent_above(p) {

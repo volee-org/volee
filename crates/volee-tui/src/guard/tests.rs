@@ -356,15 +356,23 @@ fn the_keys_that_leave_are_never_dropped() {
 
 #[test]
 fn keys_are_not_dropped_for_ever() {
-    // A sentence is waited for, but not past three seconds.
-    let mut app = just_ended("web-checkout");
-    let since = app.now;
-    while app.guarded() {
-        assert!(app.now - since <= 3_000);
-        app.now += 100;
-        press(&mut app, KeyCode::Char('x'));
+    // A sentence is waited for as long as it goes on, slowly typed too, and
+    // said all along; a pause ends it.
+    for every in [100, 300, 450] {
+        let mut app = just_ended("web-checkout");
+        for key in "quit it\nr y 2 m d ".chars().cycle().take(100) {
+            app.now += every;
+            let code = match key {
+                '\n' => KeyCode::Enter,
+                key => KeyCode::Char(key),
+            };
+            assert_eq!(press(&mut app, code), None, "{key} every {every} ms");
+            assert!(app.guarded(), "every {every} ms");
+        }
+        assert!(app.dropped_words().is_some());
+        app.now += GUARD_MS;
+        assert!(!app.guarded());
     }
-    assert!(app.now - since >= 2_900);
     // A key that writes nothing is not a sentence.
     let mut app = just_ended("web-checkout");
     app.now += 400;
@@ -382,6 +390,196 @@ fn keys_are_not_dropped_for_ever() {
     press(&mut app, KeyCode::Char('j'));
     app.now += 100;
     assert!(!app.guarded());
+}
+
+/// `w`, `f`, `r`, a free answer: when no line opens for them, the text that
+/// follows is typed all the same.
+#[test]
+fn a_sentence_after_a_key_that_opened_no_text_does_nothing() {
+    let comes = |app: &mut App, card: DecisionCard| {
+        let mut next = app.snapshot.clone();
+        next.decisions.push(card);
+        app.take(next);
+        screen(app);
+    };
+    let request = || permission("p1", "web-checkout");
+    for every in [100, 200, 300] {
+        // Nothing to fix there: a `y` would allow what waits.
+        let mut fix = app("web-checkout", vec![request()]);
+        assert_eq!(press(&mut fix, KeyCode::Char('f')), None);
+        // The permission just came: no reason is taken yet.
+        let mut reason = app("web-checkout", Vec::new());
+        comes(&mut reason, request());
+        assert_eq!(press(&mut reason, KeyCode::Char('r')), None);
+        // The same over a view.
+        let mut over = viewing("lead-shop", vec![request()]);
+        press(&mut over, KeyCode::F(2));
+        screen(&mut over);
+        assert_eq!(press(&mut over, KeyCode::Char('r')), None);
+        assert!(over.asks.is_some() && !over.writes());
+        // The line of the free answer, before the question was read.
+        let mut answer = app("web-checkout", Vec::new());
+        comes(&mut answer, question("q1", "web-checkout"));
+        press(&mut answer, KeyCode::Char('o'));
+        press(&mut answer, KeyCode::Down);
+        press(&mut answer, KeyCode::Down);
+        assert_eq!(press(&mut answer, KeyCode::Enter), None);
+        assert!(matches!(answer.act.mode, Mode::Request(_)) && !answer.act.typing());
+        // The daemon left.
+        let mut write = app("web-checkout", vec![request()]);
+        write.lost();
+        assert_eq!(press(&mut write, KeyCode::Char('w')), None);
+
+        for (case, mut app) in [
+            ("fix", Box::new(fix)),
+            ("reason", Box::new(reason)),
+            ("over", Box::new(over)),
+            ("answer", Box::new(answer)),
+            ("write", Box::new(write)),
+        ] {
+            assert!(!app.writes(), "{case}");
+            let was = (app.view, app.act.mode.clone(), app.asks.is_some());
+            for c in "yes 1, no 2: merge a quiet one, ok".chars() {
+                app.now += every;
+                assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{case}: {c}");
+                screen(&mut app);
+            }
+            let is = (app.view, app.act.mode.clone(), app.asks.is_some());
+            assert_eq!(is, was, "{case}, every {every} ms");
+            assert!(app.overlay.is_none() && !app.filtering, "{case}");
+            // A pause gives the keys back.
+            app.now += GUARD_MS;
+            assert!(!app.guarded(), "{case}");
+            if matches!(case, "fix" | "reason" | "over") {
+                let allowed = press(&mut app, KeyCode::Char('y')).is_some();
+                let read_first = app.act.mode == Mode::Request("p1".to_owned());
+                assert!(allowed || read_first, "{case}");
+            }
+        }
+    }
+}
+
+/// A key held down repeats for as long as it is down, and no longer.
+#[test]
+fn a_letter_held_down_gives_the_keys_back_once_released() {
+    let refused = || {
+        let mut app = app("web-checkout", vec![permission("p1", "web-checkout")]);
+        assert_eq!(press(&mut app, KeyCode::Char('f')), None);
+        for _ in 0..150 {
+            app.now += 33;
+            assert_eq!(press(&mut app, KeyCode::Char('y')), None);
+            let shown = sized(&mut app, 48, 24);
+            let last = shown.lines().last().unwrap_or_default();
+            assert!(
+                last.contains("keys wait for a pause: nothing opened"),
+                "{shown}"
+            );
+        }
+        app
+    };
+    let mut app = refused();
+    app.now += GUARD_MS - 1;
+    assert!(app.guarded());
+    app.now += 1;
+    assert!(!app.guarded());
+    let shown = sized(&mut app, 48, 24);
+    assert!(
+        shown.contains("that key was dropped: nothing opened"),
+        "{shown}"
+    );
+    press(&mut app, KeyCode::Char('2'));
+    assert_eq!(app.view, View::All);
+    // Those that leave never wait.
+    let mut app = refused();
+    assert_eq!(
+        chord(&mut app, 'c', KeyModifiers::CONTROL),
+        Some(Effect::Quit)
+    );
+}
+
+/// `w`, `f` or `r` dropped because another agent had just come under the cursor:
+/// the text that follows it answers nothing there.
+#[test]
+fn a_sentence_after_a_key_that_was_dropped_does_nothing() {
+    let asked = || {
+        let agents = snapshot().agents;
+        let ids = agents.iter().map(|agent| agent.session_id.as_str());
+        let others = ids.filter(|id| *id != "web-checkout");
+        let cards = others
+            .map(|id| permission(&format!("p-{id}"), id))
+            .collect();
+        app("web-checkout", cards)
+    };
+    // From the views, and from the menu opened before the change.
+    for typed in ["w", "f", "r", " as", " gf"] {
+        for every in [300, 400] {
+            let mut app = asked();
+            let (before, last) = typed.split_at(typed.len() - 1);
+            for c in before.chars() {
+                press(&mut app, KeyCode::Char(c));
+            }
+            selected_leaves(&mut app);
+            app.now += 100;
+            screen(&mut app);
+            let last = last.chars().next().unwrap();
+            assert_eq!(press(&mut app, KeyCode::Char(last)), None);
+            let shown = screen(&mut app);
+            assert!(shown.contains("keys wait: this just changed"), "{shown}");
+            assert!(app.overlay.is_none() && app.act.mode == Mode::None);
+            let was = (app.view, app.selected.clone());
+            for c in "yes 1, no 2: merge a quiet one, ok".chars() {
+                app.now += every;
+                let done = press(&mut app, KeyCode::Char(c));
+                assert_eq!(done, None, "{typed:?} every {every} ms: {c}");
+                screen(&mut app);
+            }
+            assert_eq!((app.view, app.selected.clone()), was, "{typed:?}");
+            assert_eq!(app.act.mode, Mode::None, "{typed:?}");
+            app.now += GUARD_MS;
+            assert!(!app.guarded(), "{typed:?}");
+        }
+    }
+}
+
+/// The others wait no longer than before.
+#[test]
+fn a_key_that_asks_for_no_text_holds_nothing_more() {
+    let changed = || {
+        let mut app = app("web-checkout", Vec::new());
+        selected_leaves(&mut app);
+        app.now += 100;
+        app
+    };
+    // What moves or leaves does at once what it does after a pause.
+    let mut moved = 0;
+    for code in [
+        KeyCode::Char('j'),
+        KeyCode::Char('k'),
+        KeyCode::Down,
+        KeyCode::Up,
+        KeyCode::Left,
+        KeyCode::Right,
+        KeyCode::Char('2'),
+        KeyCode::Char('q'),
+    ] {
+        let (mut app, mut rested) = (changed(), changed());
+        rested.now += GUARD_MS;
+        let was = app.selected.clone();
+        assert_eq!(press(&mut app, code), press(&mut rested, code), "{code:?}");
+        assert_eq!((app.view, &app.selected), (rested.view, &rested.selected));
+        assert!(app.dropped_words().is_none(), "{code:?}");
+        moved += u8::from(app.selected != was);
+    }
+    assert!(moved > 0);
+    // One that is dropped takes the rest of its burst, and no more.
+    for (c, free) in [('d', true), ('m', true), ('w', false)] {
+        let mut app = changed();
+        app.now += GUARD_MS - 101;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None);
+        app.now += 250;
+        press(&mut app, KeyCode::Char('2'));
+        assert_eq!(app.view == View::All, free, "{c}");
+    }
 }
 
 #[test]
@@ -757,8 +955,8 @@ fn a_held_key_holds_the_rest_of_its_burst() {
         }
         assert_eq!(app.view, View::Tree);
         assert!(app.overlay.is_none() && !app.filtering);
-        // A pause ends it.
-        app.now += 260.max(500 - before);
+        // A pause ends it: that of a sentence, since `f` asks for one.
+        app.now += GUARD_MS;
         assert_eq!(press(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
     }
 }

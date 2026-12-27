@@ -789,6 +789,18 @@ fn the_briefs_say_whose_yes_counts() {
             );
         }
     }
+    // The person carries no words, and an agent with no question tool still
+    // calls them (ADR 0065).
+    for kind in [Kind::Worker, Kind::Mission, Kind::Lead] {
+        for lead_answers in [false, true] {
+            let told = told(kind, lead_answers);
+            assert!(told.contains("to type or to copy a sentence"), "{told}");
+            let waits = told.contains("waits \"<what you wait for>\"");
+            assert_eq!(waits, kind != Kind::Lead, "{told}");
+            let forbids = told.contains("never forbid it the question tool");
+            assert_eq!(forbids, kind == Kind::Lead, "{told}");
+        }
+    }
     let off = told(Kind::Lead, false);
     assert!(off.contains("never give it in their place"), "{off}");
     assert!(off.contains("Never answer in their place"), "{off}");

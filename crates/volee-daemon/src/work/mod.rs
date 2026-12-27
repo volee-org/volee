@@ -407,6 +407,7 @@ mod tests {
             session_id: session.to_owned(),
             name: Some("trial".to_owned()),
             background: false,
+            handle: None,
             alive: true,
             pid: None,
             cwd: cwd.to_path_buf(),
@@ -443,6 +444,7 @@ mod tests {
             }),
             git_error: None,
             hooks: HookFacts::default(),
+            waits_for_person: None,
             finished_work: true,
         }
     }

@@ -21,14 +21,14 @@ expression: shown
 │  ║  /home/you/work/shop-web/.claude/worktrees/web-checkout feat/checkout                      ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║  y set aside   esc cancel                                                                  ║  ┃
-╰─ ║                                                                                            ║ ━┛
-╭─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ─╮
-│ Its process ended.                                                                               │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop-web · branch feat/checkout · left by the mission checkout                              │
-│ w Write    d Diff    L Link    o Open its card    space a z Set aside    space a c Close mission │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · - overview ━━━━ 1 ended session hidden · . show ━┛
   CONFIRM   web-checkout                                                            y yes   esc no

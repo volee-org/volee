@@ -17,12 +17,12 @@ expression: shown
 ┃  ║                                                                        ║  ┃
 ┃  ║  ↵ change   ^u clear   esc cancel                                      ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ╚════════════════════════════════════════════════════════════════════════╝━━┛
-╭─ ▸ mission · volee 0.25.1 · working ──────────────────────────────── 12 min ─╮
-│ working                                                                      │
-│ Mission: Fixes after 0.25.0                                                  │
-│ 1 done · 1 doing · 1 next                                                    │
-│ repo volee · branch mission/volee-0.25.1 · one worker                        │
-│ ↵ View    w Write    d Diff    L Link    o Whole result    / Filter          │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃  not ready: 1 in progress, 1 asked and not started                           ┃
+┃  ↵ view the agent   w write to it   esc back                                 ┃
+┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   INSERT   volee 0.25.1                                      ↵ send   esc back
