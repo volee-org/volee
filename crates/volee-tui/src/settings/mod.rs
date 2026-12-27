@@ -71,6 +71,7 @@ impl App {
             value: value.unwrap_or_else(|| before.default.clone()),
             source,
             problem: None,
+            read_from: None,
             ..before.clone()
         });
         let asked = Asked { params, before };
@@ -164,5 +165,6 @@ fn invent(row: &Row) -> Setting {
         refused: None,
         problem: None,
         lines: Vec::new(),
+        read_from: None,
     }
 }

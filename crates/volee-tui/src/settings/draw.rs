@@ -325,7 +325,10 @@ fn one(buffer: &mut Buffer, at: Rect, setting: &Setting, here: bool, sounds: boo
             source: match (&setting.problem, setting.source) {
                 (Some(_), _) => ("! see here", fg(theme::YELLOW)),
                 (_, Source::ConfigLua) => ("config.lua", fg(theme::PEACH)),
-                (_, Source::Chosen) => ("chosen here", fg(theme::LAVENDER)),
+                (_, Source::Chosen) => (
+                    setting.read_from.as_deref().unwrap_or("chosen here"),
+                    fg(theme::LAVENDER),
+                ),
                 (_, Source::Default) => ("default", fg(theme::FAINT)),
             },
             here,
@@ -406,7 +409,10 @@ fn detail(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
     for limit in words.map_or(&[][..], |words| words.limits) {
         column.say(limit, most, fg(theme::DIM));
     }
-    if beside && setting.source == Source::Chosen {
+    if let Some(file) = &setting.read_from {
+        let text = format!("Read from {file}. What you choose here is kept in settings.json.");
+        column.say(&text, most, fg(theme::PEACH));
+    } else if beside && setting.source == Source::Chosen {
         let usual = said(&setting.key, &setting.default);
         let text = format!("Chosen here. The default is \"{usual}\": r to go back to it.");
         column.say(&text, most, fg(theme::DIM));

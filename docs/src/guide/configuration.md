@@ -53,7 +53,8 @@ default. volee never writes `config.lua`: to change in volee a setting that is
 written there, remove its line. A change holds at once, in the daemon and in every
 open interface, wherever it was made.
 
-What you choose goes to `settings.json`, `tui.json` or `sound.json`. volee keeps what
+What you choose goes to `settings.json`, `tui.json` or `sound.json`. A `notify_unfocused`
+written in `sound.json` for volee 0.26 counts until you choose one here. volee keeps what
 it does not know in them. When one of them cannot be read, volee leaves it as it
 is, refuses to change it and says so in the window and in the Journal. The lead then
 does not answer for you, and nothing is reviewed by itself unless volee remembers
@@ -70,10 +71,11 @@ volee config reset reports        # back to the default
 ```
 
 No agent changes a setting: the daemon looks at who calls. A script with no terminal
-may change the theme, the animations, the birds and the sounds. The rest needs a
-terminal of yours, and `lead.answers` the window or `config.lua`. If something else
-writes `lead.answers` in `settings.json`, it does not count, and the Journal says
-so. An agent that can run any command can still edit `config.lua` itself: see
+may change the theme, the animations, the birds and the sounds, but not the quiet
+hours. The rest needs a terminal of yours, and `lead.answers` the window or
+`config.lua`. If something else writes `lead.answers` in `settings.json`, it does not
+count, and the Journal says so. An agent that can run any command can still edit
+`config.lua` itself: see
 [ADR 0066](../adr/0066-settings-volee-writes.md).
 
 ## config.lua

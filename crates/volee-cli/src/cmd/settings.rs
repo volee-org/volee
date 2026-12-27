@@ -32,7 +32,10 @@ fn lines(settings: &[Setting]) -> Vec<String> {
         let from = match (setting.source, setting.lines.first()) {
             (Source::ConfigLua, Some(line)) => format!("config.lua, line {}", line.number),
             (Source::ConfigLua, None) => "config.lua".to_owned(),
-            (Source::Chosen, _) => "chosen in volee".to_owned(),
+            (Source::Chosen, _) => match &setting.read_from {
+                Some(file) => format!("chosen, in {file}"),
+                None => "chosen in volee".to_owned(),
+            },
             (Source::Default, _) => "default".to_owned(),
         };
         let row = rules::row_of(&setting.key);
@@ -120,6 +123,7 @@ mod tests {
                 number: 12,
                 text: "answers = true".to_owned(),
             }],
+            read_from: None,
         };
         let volume = Setting {
             key: "sound.volume".to_owned(),

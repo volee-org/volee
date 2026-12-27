@@ -66,6 +66,9 @@ pub struct Spec {
     pub kept: Kept,
     /// Its path in that file, with dots.
     pub at: &'static str,
+    /// The file and the path a volee before this one read it from: they count
+    /// as long as nothing is said in `kept`.
+    pub before: Option<(Kept, &'static str)>,
     /// What it accepts.
     pub kind: Kind,
     /// Its value when nobody says.
@@ -96,6 +99,7 @@ const fn spec(key: &'static str, kept: Kept, at: &'static str, kind: Kind, or: L
         key,
         kept,
         at,
+        before: None,
         kind,
         default: or,
         guarded: false,
@@ -170,7 +174,7 @@ const REMIND_AFTER: &[Literal] = &[
 ];
 const DAY: u64 = 24 * 60;
 
-/// Hours without that reminder: any others are typed in a command.
+/// Hours with neither a sound nor a notification: any others are typed in a command.
 const QUIET_HOURS: &[Literal] = &[
     Literal::Word(NONE),
     Literal::Word("22:00-07:00"),
@@ -222,10 +226,10 @@ pub const ROWS: &[Row] = &[
     // One choice, so one file: `config.lua` has the second key among the sounds.
     Row { key: "notifications", group: Group::Tells, shape: Shape::Two(UNSEEN, CLOSED), parts: &[
         spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON),
-        spec("sound.notify_unfocused", Kept::Settings, "notifications.unfocused", Kind::Switch, ON),
+        Spec { before: Some((Kept::Sound, "notify_unfocused")), ..spec("sound.notify_unfocused", Kept::Settings, "notifications.unfocused", Kind::Switch, ON) },
     ] },
     row(Group::Tells, &[harmless(spec("sound.remind_after", Kept::Sound, "remind_after", Kind::Minutes(REMIND_AFTER), Literal::Number(30)))]),
-    row(Group::Tells, &[harmless(spec("sound.quiet_hours", Kept::Sound, "quiet_hours", Kind::Hours(QUIET_HOURS), Literal::Word(NONE)))]),
+    row(Group::Tells, &[spec("sound.quiet_hours", Kept::Sound, "quiet_hours", Kind::Hours(QUIET_HOURS), Literal::Word(NONE))]),
     row(Group::Looks, &[harmless(spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")))]),
     row(Group::Looks, &[harmless(spec("animations", Kept::Settings, "animations", Kind::Switch, ON))]),
     row(Group::Looks, &[harmless(spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5)))]),

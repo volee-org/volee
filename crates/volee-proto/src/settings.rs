@@ -70,6 +70,10 @@ pub struct Setting {
     /// written plainly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<Line>,
+    /// The file it is read from, when a volee before this one kept it elsewhere
+    /// than where a choice is written now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_from: Option<String>,
 }
 
 impl Setting {

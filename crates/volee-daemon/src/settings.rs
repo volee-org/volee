@@ -268,10 +268,16 @@ impl Live {
         let sounds = volee_sound::available(&self.home);
         let loud = volee_sound::Settings::load(&self.config_file, &self.home);
         let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
-        let rows: Vec<Setting> = ROWS
+        let mut rows: Vec<Setting> = ROWS
             .iter()
             .map(|row| setting(row, &values, &text, &sounds, &loud))
             .collect();
+        for (row, shown) in ROWS.iter().zip(&mut rows) {
+            let elsewhere = row.parts.iter().find_map(|spec| chosen.elsewhere(spec));
+            shown.read_from = elsewhere
+                .filter(|_| shown.source == Source::Chosen)
+                .map(|kept| kept.file().to_owned());
+        }
         // Whether what a file of volee's says of `row` is not what it said.
         let moved = |row: &Row| {
             let of = |spec: &&Spec| part_of(row, spec.key);
@@ -338,6 +344,7 @@ impl Live {
             };
             let ours = rules::row_of(&row.key);
             let file = ours.map_or("settings", |row| row.parts[0].kept.file());
+            let file = row.read_from.as_deref().unwrap_or(file);
             let by = change.filter(|c| ours.is_some_and(|row| part_of(row, c.key)));
             let (file, how) = match (&row.problem, by) {
                 (_, Some(change)) => {
@@ -436,7 +443,22 @@ impl Live {
         let parts: Vec<(&Spec, Option<Value>)> = match parts {
             // A key that is left as it is is not written.
             Some(parts) => parts.into_iter().filter(|(_, v)| v.is_some()).collect(),
-            None => row.parts.iter().map(|spec| (spec, None)).collect(),
+            // Where a volee before this one kept it, it would count again.
+            None => {
+                let chosen = Chosen::read(&self.config_file);
+                let default = |spec: &Spec| {
+                    let (kept, at) = spec.before?;
+                    let moved = Spec {
+                        kept,
+                        at,
+                        before: None,
+                        ..*spec
+                    };
+                    let said = matches!(chosen.said(&moved), Said::This(_));
+                    said.then(|| spec.default.value())
+                };
+                row.parts.iter().map(|spec| (spec, default(spec))).collect()
+            }
         };
         let kept = row.parts[0].kept;
         let file = kept.beside(&self.config_file);
@@ -556,6 +578,7 @@ fn setting(
         refused,
         problem: parts.iter().find_map(|part| part.problem.clone()),
         lines,
+        read_from: None,
     }
 }
 
@@ -998,6 +1021,30 @@ mod tests {
     }
 
     #[test]
+    fn a_notification_chosen_in_sound_json_is_not_lost() {
+        let bench = Bench::new();
+        bench.write("sound.json", r#"{"notify_unfocused": false}"#);
+        let live = bench.live();
+        let shown = row(&live, "notifications");
+        assert_eq!(shown.value, json!(CLOSED));
+        assert_eq!(shown.source, Source::Chosen);
+        assert_eq!(shown.read_from.as_deref(), Some("sound.json"));
+        assert!(!live.on(UNFOCUSED));
+        // Back to the default: what sound.json says does not come back.
+        assert!(live.set("notifications", None, By::Interface).ok);
+        assert_eq!(row(&live, "notifications").value, json!(UNSEEN));
+        // The first choice is written in settings.json, and it holds.
+        assert!(
+            live.set("notifications", Some(&json!(CLOSED)), By::Interface)
+                .ok
+        );
+        let shown = row(&live, "notifications");
+        assert_eq!((shown.value, shown.read_from), (json!(CLOSED), None));
+        assert!(bench.text("settings.json").contains("unfocused"));
+        assert_eq!(bench.text("sound.json"), r#"{"notify_unfocused": false}"#);
+    }
+
+    #[test]
     fn a_caller_nobody_knows_changes_how_volee_looks_and_sounds_and_nothing_else() {
         let bench = Bench::new();
         let live = bench.live();
@@ -1015,7 +1062,6 @@ mod tests {
                 "sound.permission",
                 "sound.finished",
                 "sound.remind_after",
-                "sound.quiet_hours",
                 "theme",
                 "animations",
                 "birds_after",

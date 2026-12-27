@@ -116,6 +116,7 @@ mod tests {
             refused: None,
             problem: None,
             lines: Vec::new(),
+            read_from: None,
         }
     }
 

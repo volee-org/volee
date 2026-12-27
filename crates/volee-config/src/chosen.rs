@@ -108,12 +108,37 @@ impl Chosen {
         )
     }
 
-    /// What its file says of `spec`.
+    /// What its file says of `spec`, or the file a volee before this one read
+    /// when its own says nothing.
     pub fn said(&self, spec: &Spec) -> Said<'_> {
-        match self.0.iter().find(|(kept, _)| *kept == spec.kept) {
+        match self.of(spec.kept, spec.at) {
+            Said::Nothing => self.before(spec).map_or(Said::Nothing, Said::This),
+            said => said,
+        }
+    }
+
+    /// The file `spec` is still read from, when it is not the one it is written
+    /// to.
+    pub fn elsewhere(&self, spec: &Spec) -> Option<Kept> {
+        let silent = self.of(spec.kept, spec.at) == Said::Nothing;
+        let (kept, _) = spec.before.filter(|_| silent)?;
+        self.before(spec).map(|_| kept)
+    }
+
+    fn of(&self, kept: Kept, path: &str) -> Said<'_> {
+        match self.0.iter().find(|(file, _)| *file == kept) {
             Some((_, None)) => Said::Unreadable,
-            Some((_, Some(table))) => at(table, spec.at).map_or(Said::Nothing, Said::This),
+            Some((_, Some(table))) => at(table, path).map_or(Said::Nothing, Said::This),
             None => Said::Nothing,
+        }
+    }
+
+    /// What the file of before says, when it is something `spec` accepts.
+    fn before(&self, spec: &Spec) -> Option<&Value> {
+        let (kept, path) = spec.before?;
+        match self.of(kept, path) {
+            Said::This(value) if spec.accepts(value) => Some(value),
+            _ => None,
         }
     }
 }
@@ -144,6 +169,31 @@ mod tests {
         assert!(!config.exists(), "config.lua is never written");
         let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
         assert_eq!(left.len(), 1, "nothing is left behind: {left:?}");
+    }
+
+    #[test]
+    fn what_a_volee_before_kept_elsewhere_counts_until_one_is_chosen() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.lua");
+        let old = Kept::Sound.beside(&config);
+        let file = Kept::Settings.beside(&config);
+        let spec = find("sound.notify_unfocused").unwrap();
+        std::fs::write(&old, r#"{"notify_unfocused": false}"#).unwrap();
+        let chosen = Chosen::read(&config);
+        assert_eq!(chosen.said(spec), Said::This(&json!(false)));
+        assert_eq!(chosen.elsewhere(spec), Some(Kept::Sound));
+        choose(&file, &[(spec, Some(&json!(true)))]).unwrap();
+        let chosen = Chosen::read(&config);
+        assert_eq!(chosen.said(spec), Said::This(&json!(true)));
+        assert_eq!(chosen.elsewhere(spec), None);
+        // What is no value there, or cannot be read, says nothing.
+        std::fs::remove_file(&file).unwrap();
+        for wrong in [r#"{"notify_unfocused": 3}"#, "{"] {
+            std::fs::write(&old, wrong).unwrap();
+            let chosen = Chosen::read(&config);
+            assert_eq!(chosen.said(spec), Said::Nothing);
+            assert_eq!(chosen.elsewhere(spec), None);
+        }
     }
 
     #[test]

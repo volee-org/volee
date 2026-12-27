@@ -49,7 +49,7 @@ The guided start does the same for the review it asks about: a line it wrote in
 | | An agent volee knows | Nobody can tell | The person, with a command | The person, in the interface |
 | --- | --- | --- | --- | --- |
 | How volee looks and sounds: the theme, the animations, the birds, the sounds | no | yes | yes | yes |
-| What decides, spends or warns: the reviews, the reports, the notifications | no | no | yes | yes |
+| What decides, spends or warns: the reviews, the reports, the notifications, the quiet hours | no | no | yes | yes |
 | Whether the lead answers for the person | no | no | no | yes |
 | The program that plays the sounds | no | no | no | no: by hand only |
 
