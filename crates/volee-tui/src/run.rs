@@ -2067,7 +2067,7 @@ mod tests {
         let mut app = App::new("volee");
         app.now = NOW;
         app.take(snapshot());
-        app.view_agent("lead-shop".to_owned());
+        app.view_agent("lead-shop".to_owned(), live::ViewMode::Insert);
         app.live_said(live::Said::Own);
         app
     }

@@ -448,7 +448,7 @@ fn pane(columns: u16, rows: &[&str], mouse: bool, wrapped: Vec<u16>) -> Said {
 #[test]
 fn the_screen_of_an_agent_is_a_panel_and_its_wrapped_lines_are_one() {
     let mut app = app();
-    app.view_agent("lead-shop".to_owned());
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
     app.live_said(Said::Own);
     let full = "x".repeat(79) + " ";
     let mut rows = vec![""; 22];
@@ -482,7 +482,7 @@ fn the_screen_of_an_agent_is_a_panel_and_its_wrapped_lines_are_one() {
 #[test]
 fn what_volee_writes_over_a_cut_pane_is_not_the_agents() {
     let mut app = app();
-    app.view_agent("lead-shop".to_owned());
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
     app.live_said(Said::Found("tmux"));
     let long = "https://a.fr/".to_owned() + &"y".repeat(200);
     let mut rows = vec![""; 40];

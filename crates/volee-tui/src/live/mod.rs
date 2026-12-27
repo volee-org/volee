@@ -562,7 +562,12 @@ impl App {
         match all.get(next).filter(|id| **id != here) {
             Some(id) => {
                 self.selected = Some(id.clone());
-                self.view_agent(id.clone(), ViewMode::Normal)
+                let opened = self.view_agent(id.clone(), ViewMode::Normal);
+                // `[i` is a text more often than two commands.
+                if let Some(view) = &mut self.live {
+                    view.fresh = false;
+                }
+                opened
             }
             None => {
                 self.mention("No other agent has a screen to open.".to_owned());

@@ -485,7 +485,7 @@ fn messages_are_read_while_it_is_shown_only() {
     app.now += 5_000;
     app.talk_is_old();
     let id = worker(&app.snapshot).0;
-    app.view_agent(id);
+    app.view_agent(id, crate::live::ViewMode::Insert);
     assert_eq!(app.next_read(), None, "an agent is in front");
 }
 

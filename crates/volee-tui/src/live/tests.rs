@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, Mou
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, Input, Key, Update};
 
-use super::{Said, Sight};
+use super::{NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -55,10 +55,20 @@ fn frame(columns: u16, rows: u16) -> Frame {
     }
 }
 
+/// In INSERT, on a pane of that size.
 fn viewing(columns: u16, rows: u16) -> App {
+    opened_by(KeyCode::Char('i'), columns, rows)
+}
+
+/// In NORMAL, on a pane of that size.
+fn reading(columns: u16, rows: u16) -> App {
+    opened_by(KeyCode::Enter, columns, rows)
+}
+
+fn opened_by(code: KeyCode, columns: u16, rows: u16) -> App {
     let mut app = app();
     assert_eq!(
-        press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+        press(&mut app, code, KeyModifiers::NONE),
         Some(Effect::View("api-orders".to_owned()))
     );
     app.live_said(Said::Found("Rex"));
@@ -129,6 +139,8 @@ fn every_key_goes_to_the_agent_but_the_back_key() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         None
     );
+    assert_eq!(mode(&app), Some(ViewMode::Normal), "first back to NORMAL");
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(app.live.is_none());
 }
 
@@ -141,20 +153,24 @@ fn the_back_key_is_a_setting() {
         key(Code::Char('q'), false, true)
     );
     assert!(screen(&mut app, 100, 30).contains("f12 back to volee"));
-    press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
-    assert!(app.live.is_none());
+    for left in [false, true] {
+        press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
+        assert_eq!(app.live.is_none(), left);
+    }
     // Where the system leaves it, `ctrl+space` can still be chosen: some
     // terminals send it as a NUL.
     let mut app = viewing(80, 24);
     app.act.settings.back = "ctrl+space".to_owned();
-    press(&mut app, KeyCode::Null, KeyModifiers::NONE);
-    assert!(app.live.is_none());
+    for left in [false, true] {
+        press(&mut app, KeyCode::Null, KeyModifiers::NONE);
+        assert_eq!(app.live.is_none(), left);
+    }
 }
 
 #[test]
 fn keys_typed_while_the_pane_is_found_are_not_lost() {
     let mut app = app();
-    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
     assert_eq!(
         press(&mut app, KeyCode::Char('h'), KeyModifiers::NONE),
         key(Code::Char('h'), false, false)
@@ -407,6 +423,10 @@ fn a_terminal_of_volee_s_own_opens_over_everything_and_the_back_key_closes_it() 
     app.live_said(Said::Own);
     app.live_said(Said::Update(Update::Frame(Box::new(frame(100, 28)))));
     insta::assert_snapshot!("live_own_100x30", screen(&mut app, 100, 30));
+    assert_eq!(
+        key_effect(&mut app, 'i'),
+        Some(Effect::Relay(Input::Follow))
+    );
     // Keys go to the program, but the back key, which closes the view.
     assert_eq!(
         key_effect(&mut app, 'a'),
@@ -416,6 +436,8 @@ fn a_terminal_of_volee_s_own_opens_over_everything_and_the_back_key_closes_it() 
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         None
     );
+    assert_eq!(mode(&app), Some(ViewMode::Normal), "first back to NORMAL");
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(app.live.is_none());
 }
 
@@ -472,4 +494,285 @@ fn the_top_line_says_what_each_of_its_names_is() {
     ]
     .map(|(what, lines)| format!("{what}\n{lines}"));
     insta::assert_snapshot!("top_lines", all.join("\n"));
+}
+
+fn mode(app: &App) -> Option<ViewMode> {
+    app.live.as_ref().map(|view| view.mode)
+}
+
+/// Types `text` `every` ms, and returns what went to the agent.
+fn burst(app: &mut App, text: &str, every: i64) -> String {
+    let mut sent = String::new();
+    for c in text.chars() {
+        app.now += every;
+        let code = if c == '\n' {
+            KeyCode::Enter
+        } else {
+            KeyCode::Char(c)
+        };
+        match press(app, code, KeyModifiers::NONE) {
+            Some(Effect::Relay(Input::Key(Key { code, .. }))) => match code {
+                Code::Char(c) => sent.push(c),
+                Code::Enter => sent.push('\n'),
+                other => panic!("{other:?}"),
+            },
+            Some(Effect::Relay(Input::Follow)) | None => {}
+            // The first of them, on its own, may open the one beside.
+            Some(Effect::View(_)) if text.starts_with(c) => {}
+            other => panic!("{c:?} did {other:?}"),
+        }
+    }
+    sent
+}
+
+/// A pause long enough for the next key to be on its own.
+fn pause(app: &mut App) {
+    app.now += 1_000;
+}
+
+#[test]
+fn a_conversation_opens_in_normal_and_no_key_goes_to_the_agent() {
+    let mut app = reading(80, 24);
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
+    for code in [
+        KeyCode::Char('x'),
+        KeyCode::Char('1'),
+        KeyCode::Char(','),
+        KeyCode::Enter,
+        KeyCode::Tab,
+        KeyCode::Backspace,
+        KeyCode::Left,
+        KeyCode::F(5),
+    ] {
+        pause(&mut app);
+        assert_eq!(press(&mut app, code, KeyModifiers::NONE), None, "{code:?}");
+        assert_eq!(mode(&app), Some(ViewMode::Normal), "{code:?}");
+    }
+    for c in ['c', 'z', 'r', 'i'] {
+        pause(&mut app);
+        assert_eq!(
+            press(&mut app, KeyCode::Char(c), KeyModifiers::CONTROL),
+            None,
+            "ctrl+{c}"
+        );
+        assert_eq!(mode(&app), Some(ViewMode::Normal), "ctrl+{c}");
+    }
+    pause(&mut app);
+    screen(&mut app, 100, 30);
+    assert_eq!(app.live.as_ref().unwrap().cursor, None, "none in NORMAL");
+}
+
+#[test]
+fn esc_and_q_close_in_normal_and_the_back_key_too() {
+    for (code, held) in [
+        (KeyCode::Esc, KeyModifiers::NONE),
+        (KeyCode::Char('q'), KeyModifiers::NONE),
+        (KeyCode::Char('q'), KeyModifiers::CONTROL),
+    ] {
+        let mut app = reading(80, 24);
+        pause(&mut app);
+        assert_eq!(press(&mut app, code, held), None);
+        assert!(app.live.is_none(), "{code:?}");
+    }
+}
+
+#[test]
+fn all_that_follows_an_i_goes_to_the_agent_in_order() {
+    // From the tree, before the pane is even reached; from NORMAL; and right
+    // after the Enter that opened it.
+    let text = "in quiet, do not quit\nyes";
+    for every in [0, 1, 120, 400] {
+        let mut app = app();
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        assert_eq!(burst(&mut app, text, every), text, "every {every} ms");
+
+        let mut app = reading(80, 24);
+        pause(&mut app);
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        assert_eq!(burst(&mut app, text, every), text, "every {every} ms");
+
+        let mut app = self::app();
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(burst(&mut app, &format!("i{text}"), every), text);
+    }
+}
+
+#[test]
+fn no_part_of_a_burst_in_normal_acts_or_reaches_the_agent() {
+    for text in [
+        "please fix it, and do not quit",
+        "xi",
+        "xq",
+        "xd",
+        "xn",
+        "jim",
+        "kid",
+        "yes i do\nin main",
+        "[link]",
+    ] {
+        for every in [0, 1, 120] {
+            let mut app = reading(80, 24);
+            pause(&mut app);
+            assert_eq!(burst(&mut app, text, every), "", "{text:?}");
+            assert_eq!(mode(&app), Some(ViewMode::Normal), "{text:?}");
+            assert!(app.asks.is_none() && app.popup.is_none() && app.overlay.is_none());
+            let shown = screen(&mut app, 100, 30);
+            assert!(shown.contains("went to nobody"), "{text:?}\n{shown}");
+            // A pause later the keys are commands again.
+            pause(&mut app);
+            press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+            assert_eq!(burst(&mut app, "ok", every), "ok");
+        }
+    }
+}
+
+#[test]
+fn a_long_text_typed_in_normal_never_becomes_a_command() {
+    let mut app = reading(80, 24);
+    pause(&mut app);
+    let text = "x if in doubt quit and do nothing, i did not mean it ".repeat(4);
+    assert_eq!(burst(&mut app, &text, 100), "");
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
+}
+
+#[test]
+fn a_text_typed_in_the_tree_opens_no_conversation_for_its_end() {
+    let mut app = app();
+    for c in "xi please".chars() {
+        app.now += 20;
+        assert_eq!(press(&mut app, KeyCode::Char(c), KeyModifiers::NONE), None);
+    }
+    assert!(app.live.is_none());
+    // An Enter in the middle opens it in NORMAL, and the rest acts on nothing.
+    let mut app = self::app();
+    let mut opened = 0;
+    for code in "x\ninside".chars().map(|c| match c {
+        '\n' => KeyCode::Enter,
+        c => KeyCode::Char(c),
+    }) {
+        app.now += 20;
+        match press(&mut app, code, KeyModifiers::NONE) {
+            Some(Effect::View(_)) => opened += 1,
+            None => {}
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!((opened, mode(&app)), (1, Some(ViewMode::Normal)));
+}
+
+#[test]
+fn moves_just_before_enter_do_not_hold_the_i_after_it() {
+    let mut app = app();
+    for code in [
+        KeyCode::Char('j'),
+        KeyCode::Char('k'),
+        KeyCode::Enter,
+        KeyCode::Char('i'),
+    ] {
+        app.now += 60;
+        press(&mut app, code, KeyModifiers::NONE);
+    }
+    assert_eq!(mode(&app), Some(ViewMode::Insert));
+    assert_eq!(burst(&mut app, "hello", 60), "hello");
+}
+
+#[test]
+fn the_rest_of_a_word_whose_q_closed_the_conversation_is_not_for_the_tree() {
+    let mut app = reading(80, 24);
+    pause(&mut app);
+    assert_eq!(burst(&mut app, "quiet please, do it", 60), "");
+    assert!(app.live.is_none());
+    assert!(matches!(app.act.mode, crate::act::Mode::None));
+    // On its own, the next key is the tree's.
+    pause(&mut app);
+    press(&mut app, KeyCode::Char('/'), KeyModifiers::NONE);
+    assert!(app.filtering);
+}
+
+#[test]
+fn a_paste_goes_to_the_agent_in_insert_only_and_is_said_otherwise() {
+    let mut app = reading(80, 24);
+    pause(&mut app);
+    assert_eq!(app.paste("i quit"), None);
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
+    assert!(screen(&mut app, 100, 30).contains("that paste went to nobody"));
+    pause(&mut app);
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    assert_eq!(
+        app.paste("i quit"),
+        Some(Effect::Relay(Input::Paste("i quit".to_owned())))
+    );
+}
+
+#[test]
+fn what_was_typed_for_an_agent_never_reached_is_said_not_sent() {
+    let unreachable = || Said::Update(Update::Unreachable("down".to_owned()));
+    let mut app = app();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    burst(&mut app, "hello", 50);
+    app.by_itself(|app| app.live_said(unreachable()));
+    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+    // The same when there is nothing to view at all.
+    let mut app = self::app();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    burst(&mut app, "hello", 50);
+    let report = Report {
+        title: "view".to_owned(),
+        lines: vec!["Not here.".to_owned()],
+    };
+    app.by_itself(|app| app.live_said(Said::Instead(report)));
+    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+    // Nothing was typed, or it went: nothing to say.
+    let mut app = self::app();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    app.by_itself(|app| app.live_said(unreachable()));
+    assert!(!screen(&mut app, 100, 30).contains(NOT_SENT));
+    let mut app = viewing(80, 24);
+    burst(&mut app, "hello", 50);
+    app.by_itself(|app| app.live_said(unreachable()));
+    assert!(!screen(&mut app, 100, 30).contains(NOT_SENT));
+}
+
+#[test]
+fn an_agent_that_leaves_while_it_is_written_to_leaves_no_command_behind() {
+    for update in [
+        Update::Left("claude ended".to_owned()),
+        Update::Gone("closed".to_owned()),
+        Update::Unreachable("down".to_owned()),
+    ] {
+        let mut app = viewing(80, 24);
+        pause(&mut app);
+        assert_eq!(burst(&mut app, "please ", 100), "please ");
+        app.by_itself(|app| app.live_said(Said::Update(update)));
+        assert_eq!(burst(&mut app, "quit\nr and do it", 100), "");
+        assert!(app.live.is_some(), "still there to read");
+    }
+}
+
+#[test]
+fn the_next_and_the_previous_agent_open_in_normal_with_nothing_left_for_them() {
+    let mut app = viewing(80, 24);
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    let mut seen = Vec::new();
+    loop {
+        pause(&mut app);
+        let Some(Effect::View(next)) = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE)
+        else {
+            panic!("another agent opens");
+        };
+        assert_eq!(mode(&app), Some(ViewMode::Normal));
+        assert_eq!(app.live.as_ref().unwrap().session, next);
+        assert_eq!(app.selected.as_ref(), Some(&next));
+        // What is typed at once is a word: not for the new one.
+        assert_eq!(burst(&mut app, "in", 10), "");
+        if next == "api-orders" {
+            break;
+        }
+        seen.push(next);
+        assert!(seen.len() < 50, "it comes back around");
+    }
+    assert!(seen.len() > 1);
+    pause(&mut app);
+    let back = press(&mut app, KeyCode::Char('['), KeyModifiers::NONE);
+    assert_eq!(back, seen.pop().map(Effect::View));
 }

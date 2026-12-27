@@ -17,7 +17,7 @@ use volee_proto::ui::DecisionKind;
 use crate::act::{Act, GUARD_MS, Kept, Mode};
 use crate::app::{App, Effect, Overlay, Status};
 use crate::draw::{age, put, windows};
-use crate::live::{ViewMode, is};
+use crate::live::{LiveView, ViewMode, is};
 use crate::theme::{self, bold, fg};
 
 /// How long the name of who just asked stays beside the badge.
@@ -88,7 +88,23 @@ pub(crate) struct Watch {
 }
 
 impl App {
-    /// The key that opens the window.
+    /// What the screen says to press to open the window: the chord the person
+    /// set, else `n`, after the key that leaves INSERT where that is needed.
+    pub(crate) fn asks_opener(&self) -> String {
+        let chosen = self.act.settings.requests.parse::<Chord>().ok();
+        if let Some(chord) = chosen.filter(|chord| chord.ctrl || chord.alt) {
+            return chord.to_string();
+        }
+        if self.live.as_ref().is_some_and(LiveView::typing) {
+            format!("{} n", self.back_key())
+        } else {
+            "n".to_owned()
+        }
+    }
+
+    /// The key that opens the window in one press, in INSERT too: the chord
+    /// the person set. Without one it is the function key of before 0.27,
+    /// shown nowhere, for this version still.
     pub(crate) fn requests_key(&self) -> Chord {
         self.act.settings.requests.parse().unwrap_or_else(|_| {
             let f = |n| Chord {

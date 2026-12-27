@@ -120,6 +120,7 @@ mod tests {
             let kept = Kept {
                 detail,
                 read: BTreeMap::from([("mission-a".to_owned(), 12)]),
+                full: detail.is_none(),
                 folded: ["lead".to_owned(), "mission".to_owned()].into(),
             };
             save(&file, &kept).unwrap();

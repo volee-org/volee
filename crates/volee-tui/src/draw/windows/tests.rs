@@ -188,7 +188,7 @@ fn viewing(width: u16, height: u16) -> App {
     let mut app = crate::demo::app("volee", NOW);
     app.demo = None;
     drawn(&mut app, width, height);
-    app.view_agent("docs-fix".to_owned());
+    app.view_agent("docs-fix".to_owned(), crate::live::ViewMode::Insert);
     app.live_said(Said::Own);
     let screen = agents_screen(width, height - 2);
     app.live_said(Said::Update(volee_live::Update::Frame(Box::new(screen))));

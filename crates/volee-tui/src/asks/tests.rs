@@ -68,7 +68,7 @@ fn viewing(cards: Vec<DecisionCard>) -> App {
     app.take(start);
     app.selected = Some("lead-shop".to_owned());
     hold(&mut app, cards);
-    app.view_agent("lead-shop".to_owned());
+    app.view_agent("lead-shop".to_owned(), ViewMode::Insert);
     app.live_said(Said::Own);
     let cell = volee_live::Cell {
         text: "x".to_owned(),
@@ -204,7 +204,7 @@ fn on_a_narrow_screen_the_badge_stays_and_the_words_go() {
     }
     let line = bottom(&mut app, 80);
     assert!(
-        line.contains("f2 opens") && line.contains("ctrl+q back"),
+        line.contains("ctrl+q n opens") && line.contains("ctrl+q back"),
         "{line}"
     );
     for (width, height) in SIZES {
@@ -429,7 +429,9 @@ fn a_click_on_the_badge_opens_it_and_the_key_is_a_setting() {
     // Someone already leaves the view with `f2`.
     let mut app = viewing(vec![question("q1", "web-checkout")]);
     app.act.settings.back = "f2".to_owned();
-    assert!(bottom(&mut app, 100).contains("f3 opens"));
+    assert!(bottom(&mut app, 100).contains("f2 n opens"));
+    press(&mut app, F2);
+    assert!(app.live.as_ref().is_some_and(|view| !view.typing()));
     press(&mut app, F2);
     assert!(app.live.is_none());
 }

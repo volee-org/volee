@@ -401,7 +401,7 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         return;
     }
     let mark = format!(" ● {waiting} FOR YOU ");
-    let opens = format!(" {} opens", app.requests_key());
+    let opens = format!(" {} opens", app.asks_opener());
     let news = app
         .asks_news()
         .map_or_else(String::new, |news| format!("  {news}"));
@@ -465,6 +465,9 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
     let mut lines = crate::draw::windows::wrap(why, inner);
     lines.push(String::new());
     lines.push(format!("{} is not typed into any more.", view.name));
+    if view.unsent() {
+        lines.push(super::NOT_SENT.to_owned());
+    }
     lines.push(String::new());
     let rows = u16::try_from(lines.len() + 1).unwrap_or(u16::MAX);
     let inside = crate::draw::windows::window(buffer, body, width, rows, title);

@@ -81,7 +81,7 @@ fn app(selected: &str, cards: Vec<DecisionCard>) -> App {
 /// The same, in the live view of that agent.
 fn viewing(selected: &str, cards: Vec<DecisionCard>) -> App {
     let mut app = app(selected, cards);
-    app.view_agent(selected.to_owned());
+    app.view_agent(selected.to_owned(), crate::live::ViewMode::Insert);
     app.live_said(Said::Own);
     app.live_said(frame());
     app.now += 5_000;
@@ -263,7 +263,7 @@ fn f2_answers_a_permission_from_a_view_opened_over_between_agents() {
 #[test]
 fn a_view_that_cannot_open_does_not_leave_its_window_behind() {
     let mut app = app("lead-shop", vec![permission("p1", "web-checkout")]);
-    app.view_agent("lead-shop".to_owned());
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
     screen(&mut app);
     press(&mut app, KeyCode::F(2));
     screen(&mut app);
@@ -311,7 +311,7 @@ fn what_was_being_typed_to_an_agent_is_not_a_command_when_its_view_ends() {
 #[test]
 fn an_agent_that_opens_by_itself_gets_no_end_of_a_sentence_without_its_beginning() {
     let mut app = app("lead-shop", Vec::new());
-    app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
+    app.by_itself(|app| app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert));
     // Nobody was typing before it: only what comes at once is dropped.
     app.now += GUARD_MS;
     assert!(press(&mut app, KeyCode::Char('h')).is_some());
@@ -319,7 +319,7 @@ fn an_agent_that_opens_by_itself_gets_no_end_of_a_sentence_without_its_beginning
     let mut app = self::app("lead-shop", Vec::new());
     press(&mut app, KeyCode::Null);
     app.now += 100;
-    app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
+    app.by_itself(|app| app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert));
     typing_does_nothing(&mut app, "please fix it");
     assert!(screen(&mut app).contains("keys wait: this just changed"));
     // An esc would interrupt it.
@@ -870,7 +870,7 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
 #[test]
 fn a_ctrl_c_does_not_interrupt_an_agent_that_opens_by_itself() {
     let mut app = app("lead-shop", Vec::new());
-    app.by_itself(|app| app.view_agent("lead-shop".to_owned()));
+    app.by_itself(|app| app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert));
     app.now += 100;
     assert_eq!(chord(&mut app, 'c', KeyModifiers::CONTROL), None);
     assert!(app.live.is_some());
@@ -881,7 +881,7 @@ fn a_ctrl_c_does_not_interrupt_an_agent_that_opens_by_itself() {
     ));
     // One the person opened hears it at once.
     let mut app = self::app("lead-shop", Vec::new());
-    app.view_agent("lead-shop".to_owned());
+    app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert);
     assert!(matches!(
         chord(&mut app, 'c', KeyModifiers::CONTROL),
         Some(Effect::Relay(_))
