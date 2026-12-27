@@ -376,7 +376,7 @@ impl Live {
                 Some(setting(&row, &state.values, &text, &[], &state.loud))
             })
         };
-        let Some(before) = state.as_ref().and_then(&find) else {
+        let Some(before) = state.as_ref().and_then(find) else {
             return acted(false, "the settings cannot be read");
         };
         if let Some(why) = before.refused {
@@ -439,19 +439,19 @@ fn setting(
         .key
         .strip_prefix("sound.")
         .and_then(volee_sound::Kind::parse);
-    let named = |value: Value, name: &str| {
-        if row.shape == Shape::Sound && value == Value::from("") {
+    let called = |value: Value, name: &str| {
+        if row.shape == Shape::Sound && value == "" {
             Value::from(name)
         } else {
             value
         }
     };
     let usual = kind.map_or("", volee_sound::default_name);
-    let value = named(
+    let value = called(
         joined(&|part| part.value.clone()),
         kind.map_or("", |kind| &loud.kind(kind).name),
     );
-    let default = named(joined(&|part| part.spec.default.value()), usual);
+    let default = called(joined(&|part| part.spec.default.value()), usual);
     let has = |source| parts.iter().any(|part| part.source == source);
     let source = if has(rules::Source::ConfigLua) {
         Source::ConfigLua
@@ -479,8 +479,8 @@ fn setting(
     let (mut choices, up_to) = match (row.shape, row.parts[0].kind) {
         (Shape::Reports, _) => (vec![WAKE.into(), WAIT.into(), NONE.into()], None),
         (Shape::Sound, _) => {
-            let names = sounds.iter().map(|name| Value::from(name.as_str()));
-            (names.chain([NONE.into()]).collect(), None)
+            let heard = sounds.iter().map(|name| Value::from(name.as_str()));
+            (heard.chain([NONE.into()]).collect(), None)
         }
         (Shape::One, Kind::Switch) => (vec![true.into(), false.into()], None),
         (Shape::One, Kind::UpTo(most)) => (Vec::new(), Some(most)),
