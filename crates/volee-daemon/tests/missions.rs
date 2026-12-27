@@ -3180,7 +3180,9 @@ async fn an_agent_not_seen_yet_is_not_released() {
     // Another asks something in its terminal, and Claude Code does not list it.
     world.late(&given, "unlisted");
     let mut unseen = std::process::Command::new("sh")
-        .args(["-c", "sleep 60; true", "claude", "--session-id", "unlisted"])
+        // The shell waits by itself: a program it ran would outlive it.
+        .args(["-c", "read _; true", "claude", "--session-id", "unlisted"])
+        .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
     let (ok, why) = world.release("unlisted", ReleaseStep::Done).await;
