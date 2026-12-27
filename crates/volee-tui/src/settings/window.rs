@@ -77,6 +77,7 @@ pub(super) fn said(key: &str, value: &Value) -> String {
             Some(60) => "1 h".to_owned(),
             _ => format!("{minutes} min"),
         },
+        ("notifications", Value::String(when)) if when != NONE => format!("when {when}"),
         _ => shown(value),
     }
 }

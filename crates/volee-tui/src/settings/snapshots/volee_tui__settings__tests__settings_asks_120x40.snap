@@ -19,15 +19,15 @@ expression: "screen(app, width, height)"
 │     ║      a question                 Glass               default │                                            ║38%  ┃
 │     ║      a permission               none                default │ y yes, I let it   esc no                   ║22%  ┃
 │     ║      finished work              none                default │                                            ║     ┃
-│     ║    system notification          on                  default │                                            ║     ┃
+│     ║    system notification          when unseen         default │                                            ║     ┃
+│     ║    remind me after              30 min              default │                                            ║     ┃
+│     ║    quiet hours                  none                default │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
 │     ║    theme                        auto                default │                                            ║     ┃
 │     ║    animations                   on                  default │                                            ║     ┃
 │     ║    birds at rest                after 5 min         default │                                            ║     ┃
 │     ║    plumage                      swallow             default │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
-│     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃

@@ -15,8 +15,8 @@ expression: "screen(app, width, height)"
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               none                              default  ║┃
 ┃║      finished work              none                              default  ║┃
-┃║    system notification          on                                default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 5 more ──║┃
+┃║    system notification          when unseen                       default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 6 more ──║┃
 ┗║  Let the lead answer in your place, even to publish or to install?         ║┛
 ╭║  It can never accept the permission of a tool, change this setting, or     ║╮
 │║  answer for the agent of another lead.                                     ║│

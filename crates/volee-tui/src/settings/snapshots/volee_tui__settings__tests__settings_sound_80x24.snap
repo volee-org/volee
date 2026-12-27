@@ -12,11 +12,11 @@ expression: "screen(app, width, height)"
 ┃║      a question                 Glass                             default  ║┃
 ┃║  ▸   a permission             ‹ Ping ›                        chosen here  ║┃
 ┃║      finished work              none                              default  ║┃
-┃║    system notification          on                                default  ║┃
+┃║    system notification          when unseen                       default  ║┃
+┃║    remind me after              30 min                            default  ║┃
+┃║    quiet hours                  none                              default  ║┃
 ┃║  HOW IT LOOKS ───────────────────────────────────────────────────────────  ║┃
-┃║    theme                        auto                              default  ║┃
-┃║    animations                   on                                default  ║┃
-┃║────────────────────────────────────────────────────────────── ▴ ▾ 2 more ──║┃
+┃║────────────────────────────────────────────────────────────── ▴ ▾ 4 more ──║┃
 ┗║  The sound of a tool that waits for your yes.                              ║┛
 ╭║                                                                            ║╮
 │║                                                                            ║│

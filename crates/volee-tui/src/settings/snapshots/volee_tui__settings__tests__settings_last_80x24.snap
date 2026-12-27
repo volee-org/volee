@@ -5,12 +5,12 @@ expression: "screen(app, width, height)"
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
  ╔═ settings of volee ════════════════════════════════════════════════════════╗1
 ─║                                                                            ║─
-┏║    sounds                       on                                default  ║┓
-┃║      volume                     70%                               default  ║┃
-┃║      a question                 Glass                             default  ║┃
+┏║      a question                 Glass                             default  ║┓
 ┃║      a permission               Ping                          chosen here  ║┃
 ┃║      finished work              none                              default  ║┃
-┃║    system notification          on                                default  ║┃
+┃║    system notification          when unseen                       default  ║┃
+┃║    remind me after              30 min                            default  ║┃
+┃║    quiet hours                  none                              default  ║┃
 ┃║  HOW IT LOOKS ───────────────────────────────────────────────────────────  ║┃
 ┃║    theme                        auto                              default  ║┃
 ┃║    animations                   on                                default  ║┃

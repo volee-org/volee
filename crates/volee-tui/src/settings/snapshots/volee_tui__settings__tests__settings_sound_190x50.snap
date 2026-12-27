@@ -23,15 +23,15 @@ expression: "screen(app, width, height)"
 │ repo     shop-api         ║      a question                 Glass                     default │                                                                ║                           │
 │ branch   feat/orders      ║  ▸   a permission             ‹ Ping ›                chosen here │                                                                ║                           │
 │ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │
-│ ctx      38%              ║    system notification          on                        default │                                                                ║                           │
-│ state    ◉ permission 12 m║                                                                   │                                                                ║                           │
-│ mission  checkout         ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║                           │
-│ role     worker           ║    theme                        auto                      default │                                                                ║                           │
-│ changes  +212 −18 ↑3      ║    animations                   on                        default │                                                                ║                           │
-│ where    a terminal       ║    birds at rest                after 5 min               default │                                                                ║                           │
-│                           ║    plumage                      swallow                   default │                                                                ║                           │
-│ ◇ cart totals             ║                                                                   │                                                                ║                           │
-│ ▷ cargo test --workspace  ║                                                                   │                                                                ║                           │
+│ ctx      38%              ║    system notification          when unseen               default │                                                                ║                           │
+│ state    ◉ permission 12 m║    remind me after              30 min                    default │                                                                ║                           │
+│ mission  checkout         ║    quiet hours                  none                      default │                                                                ║                           │
+│ role     worker           ║                                                                   │                                                                ║                           │
+│ changes  +212 −18 ↑3      ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║                           │
+│ where    a terminal       ║    theme                        auto                      default │                                                                ║                           │
+│                           ║    animations                   on                        default │                                                                ║                           │
+│ ◇ cart totals             ║    birds at rest                after 5 min               default │                                                                ║                           │
+│ ▷ cargo test --workspace  ║    plumage                      swallow                   default │                                                                ║                           │
 │ ◎ watch the build         ║                                                                   │                                                                ║                           │
 │ ▫ gate.sh                 ║                                                                   │                                                                ║                           │
 │                           ║                                                                   │                                                                ║                           │

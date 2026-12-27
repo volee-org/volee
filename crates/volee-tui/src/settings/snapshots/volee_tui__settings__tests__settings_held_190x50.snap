@@ -23,15 +23,15 @@ expression: "screen(app, width, height)"
 │ repo     shop-api         ║      a question                 Glass                     default │                                                                ║                           │
 │ branch   feat/orders      ║      a permission               Ping                  chosen here │ 12  lead = { answers = true },                                 ║                           │
 │ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │
-│ ctx      38%              ║    system notification          on                        default │ It can never accept the permission of a tool, change this      ║                           │
-│ state    ◉ permission 12 m║                                                                   │ setting, or answer for the agent of another lead.              ║                           │
-│ mission  checkout         ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║                           │
-│ role     worker           ║    theme                        auto                      default │ Only you can turn it on in volee, never an agent. Written in   ║                           │
-│ changes  +212 −18 ↑3      ║    animations                   on                        default │ settings.json by a program, it does not count; in config.lua   ║                           │
-│ where    a terminal       ║    birds at rest                after 5 min               default │ it does, and the Journal says so.                              ║                           │
-│                           ║    plumage                      swallow                   default │                                                                ║                           │
-│ ◇ cart totals             ║                                                                   │                                                                ║                           │
-│ ▷ cargo test --workspace  ║                                                                   │                                                                ║                           │
+│ ctx      38%              ║    system notification          when unseen               default │ It can never accept the permission of a tool, change this      ║                           │
+│ state    ◉ permission 12 m║    remind me after              30 min                    default │ setting, or answer for the agent of another lead.              ║                           │
+│ mission  checkout         ║    quiet hours                  none                      default │                                                                ║                           │
+│ role     worker           ║                                                                   │ Only you can turn it on in volee, never an agent. Written in   ║                           │
+│ changes  +212 −18 ↑3      ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ settings.json by a program, it does not count; in config.lua   ║                           │
+│ where    a terminal       ║    theme                        auto                      default │ it does, and the Journal says so.                              ║                           │
+│                           ║    animations                   on                        default │                                                                ║                           │
+│ ◇ cart totals             ║    birds at rest                after 5 min               default │                                                                ║                           │
+│ ▷ cargo test --workspace  ║    plumage                      swallow                   default │                                                                ║                           │
 │ ◎ watch the build         ║                                                                   │                                                                ║                           │
 │ ▫ gate.sh                 ║                                                                   │                                                                ║                           │
 │                           ║                                                                   │                                                                ║                           │

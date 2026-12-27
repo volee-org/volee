@@ -267,7 +267,8 @@ fn lines(app: &App, buffer: &mut Buffer, list: Rect, at: usize, beside: bool) {
     if !beside {
         let y = list.bottom();
         rule(buffer, list.x - 2, y, list.width + 4);
-        let below = items.len().saturating_sub(top + room);
+        let hidden = items.iter().skip(top + room);
+        let below = hidden.filter(|item| matches!(item, Item::Line(..))).count();
         let more = match (top > 0, below) {
             (false, 0) => String::new(),
             (true, 0) => " ▴ ".to_owned(),

@@ -451,25 +451,24 @@ impl Live {
             Ok(parts) => parts,
             Err(why) => return acted(false, why),
         };
-        let parts: Vec<(&Spec, Option<Value>)> = match parts {
+        let parts: Vec<(&Spec, Option<Value>)> = if let Some(parts) = parts {
             // A key that is left as it is is not written.
-            Some(parts) => parts.into_iter().filter(|(_, v)| v.is_some()).collect(),
+            parts.into_iter().filter(|(_, v)| v.is_some()).collect()
+        } else {
             // Where a volee before this one kept it, it would count again.
-            None => {
-                let chosen = Chosen::read(&self.config_file);
-                let default = |spec: &Spec| {
-                    let (kept, at) = spec.before?;
-                    let moved = Spec {
-                        kept,
-                        at,
-                        before: None,
-                        ..*spec
-                    };
-                    let said = matches!(chosen.said(&moved), Said::This(_));
-                    said.then(|| spec.default.value())
+            let chosen = Chosen::read(&self.config_file);
+            let default = |spec: &Spec| {
+                let (kept, at) = spec.before?;
+                let moved = Spec {
+                    kept,
+                    at,
+                    before: None,
+                    ..*spec
                 };
-                row.parts.iter().map(|spec| (spec, default(spec))).collect()
-            }
+                let said = matches!(chosen.said(&moved), Said::This(_));
+                said.then(|| spec.default.value())
+            };
+            row.parts.iter().map(|spec| (spec, default(spec))).collect()
         };
         let kept = row.parts[0].kept;
         let file = kept.beside(&self.config_file);
