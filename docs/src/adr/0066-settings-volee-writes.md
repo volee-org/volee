@@ -72,11 +72,13 @@ never cuts the notifications nor the reports. The daemon also remembers what
 holds after a restart, and the window says why.
 
 **Only the sounds may fall silent, and never without a word.** Each key of
-`sound.json` is read apart, so a wrong one costs no other. Where a wrong one may have
-asked for silence, the sounds it is about are silent: someone who cut them is not
-woken by a typing mistake. The notification does not follow: a `notify_unfocused` or
-`quiet_hours` that cannot be read leaves it as it is by default. The screen names the
-file, the key and what it cuts, until it is corrected.
+`sound.json` is read apart, so a wrong one costs no other. Nothing plays while
+`enabled`, `quiet_hours` or a whole file, `config.lua` included, cannot be read, and
+a kind whose own switch cannot be read is silent alone: someone who cut the sounds
+is not woken by a typing mistake. Any other key is at its default,
+`notify_unfocused` included, so the notification is never cut by one. The screen
+names the file, the key and what it cuts, until it is corrected. A key `config.lua`
+already sets cuts nothing.
 
 **The automatic review follows at once, both ways.** Switched off, no review starts
 any more, one that waits for its turn included; one that runs ends. Switched on, it
