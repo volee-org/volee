@@ -87,7 +87,7 @@ pub(crate) fn high_ground() -> Color {
 
 /// What is between plain text and what is said aside.
 pub(crate) fn soft() -> Style {
-    fg(mix(theme::TEXT, theme::DIM, 0.45))
+    fg(mix(theme::TEXT, theme::BASE, 0.25))
 }
 
 /// `text` in lines of at most `width` columns.
