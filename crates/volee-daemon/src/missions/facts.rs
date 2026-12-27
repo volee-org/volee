@@ -285,6 +285,24 @@ fn same_commit(git: &GitCli, folder: &Path, tree: &MissionTree) -> Result<Option
     changed_at(git, folder, &tree.start)
 }
 
+/// Whether cargo, with no `--workspace`, tests all there is in `root`: no
+/// workspace, or one with no package at its root and no choice of its members.
+/// `false` when that is not sure.
+fn has_one_package(root: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(root.join("Cargo.toml")) else {
+        return false;
+    };
+    let starts = |words: &str| {
+        text.lines()
+            .any(|line| line.trim_start().starts_with(words))
+    };
+    !text.contains("workspace")
+        || starts("[workspace]")
+            && !starts("[package")
+            && !starts("package")
+            && !text.contains("default-members")
+}
+
 /// What the runs say of what is in the folder `tree`: all the tests passed at its
 /// root, or some failed anywhere there. Any other run, a part that passes or one
 /// whose result or place is not known, says nothing. One that `same` holds, with
@@ -301,7 +319,9 @@ fn runs_on(
     let on = |run: &transcript::Command| {
         let (at, folder) = (run.started_at?, real(run.folder.as_deref()?));
         let says = |root: &Path| match run.outcome {
-            Outcome::Ok => run.whole && folder == root,
+            Outcome::Ok => {
+                run.whole && folder == root && (!run.one_package || has_one_package(root))
+            }
             Outcome::Failed => folder.starts_with(root),
             Outcome::Unknown => false,
         };
@@ -396,7 +416,7 @@ fn note(record: &mut LaunchRecord, fact: &Fact, now: i64) {
                 *version = Version {
                     number,
                     began_at,
-                    tagged_at: seen.tagged_at.filter(|_| same),
+                    tagged_at: seen.tagged_at.filter(|_| same && began_at.is_some()),
                     instead: seen.instead.clone().filter(|_| same && began_at.is_none()),
                     ..seen.clone()
                 };
@@ -488,8 +508,47 @@ mod tests {
     }
 
     #[test]
+    fn cargo_alone_tests_all_there_is_only_where_that_is_sure() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!has_one_package(dir.path()), "no Cargo.toml");
+        for (text, all) in [
+            ("[package]\nname = \"a\"\n", true),
+            (
+                "[workspace]\nmembers = [\"a\"]\n[workspace.package]\n",
+                true,
+            ),
+            (
+                "[package]\nname = \"a\"\n[workspace]\nmembers = [\"b\"]\n",
+                false,
+            ),
+            ("package.name = \"a\"\n[workspace]\n", false),
+            ("package.name = \"a\"\nworkspace = {}\n", false),
+            ("[workspace]\ndefault-members = [\"a\"]\n", false),
+        ] {
+            std::fs::write(dir.path().join("Cargo.toml"), text).unwrap();
+            assert_eq!(has_one_package(dir.path()), all, "{text}");
+            let one = last_of(runs_on(
+                &ran(&[("cargo test", dir.path(), "ok")]),
+                dir.path(),
+                None,
+                None,
+            ));
+            assert_eq!(one.is_some(), all, "{text}");
+            let every = ran(&[("cargo test --workspace", dir.path(), "ok")]);
+            assert!(last_of(runs_on(&every, dir.path(), None, None)).is_some());
+        }
+    }
+
+    #[test]
     fn only_all_the_tests_on_what_the_mission_holds_passed() {
-        let (tree, own) = (Path::new("/w/shop-1.2.1"), Path::new("/w/api"));
+        let dir = tempfile::tempdir().unwrap();
+        let (tree, own) = (dir.path().join("shop-1.2.1"), dir.path().join("api"));
+        for folder in [&tree, &own] {
+            std::fs::create_dir(folder).unwrap();
+            std::fs::write(folder.join("Cargo.toml"), "[package]\nname = \"shop\"\n").unwrap();
+        }
+        std::fs::create_dir(tree.join("api")).unwrap();
+        let (tree, own) = (tree.as_path(), own.as_path());
         let last =
             |commands: &[(&str, &Path, &str)]| last_of(runs_on(&ran(commands), tree, None, None));
         let failed = "Exit code 101\nfailed";

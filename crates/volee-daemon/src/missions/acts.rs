@@ -410,7 +410,7 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
             }
             start(here, mission, action, (model, effort), now, untested)
         }
-        (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action),
+        (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action, out),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
         (Change::Version { number }, _) => super::version::renumber(here, mission, &number, out),
         _ => Err("this action is gone".to_owned()),
@@ -671,7 +671,12 @@ fn release_first(here: &Here, mission: &LaunchRecord) -> Option<String> {
         .and_then(|launch| launch.session_id.clone())
 }
 
-fn drop_one(here: &Here, mission: &LaunchRecord, action: &Action) -> Result<Did, String> {
+fn drop_one(
+    here: &Here,
+    mission: &LaunchRecord,
+    action: &Action,
+    out: Option<&str>,
+) -> Result<Did, String> {
     let id = action.id;
     if action.state == Step::Done {
         return Err(format!(
@@ -689,8 +694,12 @@ fn drop_one(here: &Here, mission: &LaunchRecord, action: &Action) -> Result<Did,
     if action.release && action.state == Step::Next && action.started_by.is_none() {
         return Err("the release did not start: it only waits".to_owned());
     }
+    let made = action.release && super::version::is_out(mission, out)?;
     rewritten(here, mission, |record| {
         if action.release {
+            if let Some(version) = record.version.as_mut().filter(|_| !made) {
+                version.began_at = None;
+            }
             if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
                 *action = Action {
                     id,

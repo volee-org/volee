@@ -105,6 +105,8 @@ pub(crate) struct Command {
     /// Whether they were all the tests there: a part that passes says nothing of
     /// the others.
     pub(crate) whole: bool,
+    /// [`crate::test_run::TestRun::one_package`].
+    pub(crate) one_package: bool,
     /// The command that runs them all.
     pub(crate) all: Option<String>,
     /// When it was started, in milliseconds since the Unix epoch.
@@ -961,6 +963,7 @@ fn command_of(
         is_test: tests.is_some(),
         outcome,
         whole: tests.as_ref().is_some_and(|tests| tests.whole),
+        one_package: tests.as_ref().is_some_and(|tests| tests.one_package),
         all: tests.and_then(|tests| tests.all),
         started_at,
         folder,

@@ -995,7 +995,7 @@ async fn a_version_is_ready_on_tests_newer_than_its_last_change() {
     let dir = world.projects.join("any");
     std::fs::create_dir_all(&dir).unwrap();
     // Tests that ran after the change, in the transcript of its agent.
-    let text = ran_in(&folder, "cargo test", "2099-01-01T00:00:00Z");
+    let text = ran_in(&folder, "cargo test --workspace", "2099-01-01T00:00:00Z");
     std::fs::write(dir.join("a.jsonl"), text).unwrap();
     world.hook("a", "UserPromptSubmit").await;
     world.hook("a", "Stop").await;
@@ -2169,7 +2169,7 @@ async fn tests_on_the_commit_of_the_mission_count_wherever_they_ran() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("b.jsonl"),
-        ran_in(&own, "cargo test", "2099-01-01T00:00:00Z"),
+        ran_in(&own, "cargo test --workspace", "2099-01-01T00:00:00Z"),
     )
     .unwrap();
     world.hook("b", "UserPromptSubmit").await;
@@ -2247,6 +2247,41 @@ async fn a_release_that_stopped_after_its_tag_starts_again() {
     assert!(world.act(name, Change::Drop { id: 2 }).await.ok);
     let again = world.act(name, untested(2)).await;
     assert!(again.ok, "{again:?}");
+}
+
+/// Its number is released by somebody else, after it was dropped.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_dropped_release_claims_no_later_tag() {
+    let world = start().await;
+    world.tag("v1.2.0");
+    let name = "shop-1.2.1";
+    let first = world.fix("The total is wrong").await.launch.unwrap();
+    world
+        .follow(*first, "a", common::a_process())
+        .await
+        .unwrap();
+    commit_in(&world, name).await;
+    assert!(world.done("Right", &[], Some((name, 1))).await.ok);
+    assert!(world.act(name, untested(2)).await.ok);
+    assert!(world.act(name, Change::Drop { id: 2 }).await.ok);
+    git(
+        &world.repo,
+        &["commit", "-q", "--allow-empty", "-m", "theirs"],
+    );
+    world.tag("v1.2.1");
+    // It is seen, as the tag of another.
+    let mut version = world.mission(name, |_| true).await.version.unwrap();
+    for _ in 0..250 {
+        if version.version.instead.is_some() || version.released() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        version = world.mission(name, |_| true).await.version.unwrap();
+    }
+    assert_eq!(version.version.instead.as_deref(), Some("1.2.2"));
+    assert!(!version.released() && !version.frozen, "{version:?}");
+    let more = world.act(name, ask("The tax")).await;
+    assert!(more.ok, "{more:?}");
 }
 
 /// It was asked to end and still runs: its folder is not given to another.

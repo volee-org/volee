@@ -79,7 +79,8 @@ unless `repos.<name>.versions = false`.
   tests did not fail. What was proposed holds nothing back.
 - **Ready** means that and more: volee saw all the tests pass on that very commit. Only a
   command that runs the whole suite, from a closed list, ended in the foreground at the
-  root of a worktree, says so. A part that fails is a failure; a part that passes, or any
+  root of a worktree, says so. `cargo test` without `--workspace` does only where volee
+  is sure that the root is not one package among others. A part that fails is a failure; a part that passes, or any
   other form, says nothing. A failure holds until the files change or the whole suite
   passes. When the tests are not known, the release starts once whoever starts it read
   that (`--untested`, or the confirmation of the window).
@@ -87,7 +88,8 @@ unless `repos.<name>.versions = false`.
   after**, on `origin` when there is one. Then its list is closed, and volee says that the
   mission can be closed. It closes nothing itself
   ([0028](0028-closing-a-mission-tidies.md)). volee does not say whose any other tag of
-  that number is: the list stays open, and the release waits for another number.
+  that number is: the list stays open, and the release waits for another number. A
+  release that is dropped before its tag is there did not start: a later tag is not its own.
 
 ### Who may do what
 

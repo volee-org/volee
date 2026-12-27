@@ -83,8 +83,9 @@ pub(super) fn after(
     Ok(None)
 }
 
-/// The tag a call needs free, when `origin` has it already: that of a new
-/// number, or of a release that starts. Asked before anything waits for it.
+/// The tag a call asks about, when `origin` has it already: that of a new
+/// number, or of a release that starts or is dropped. Asked before anything waits
+/// for it.
 pub(super) async fn out_on_origin(
     shared: &Arc<Shared>,
     params: &ActParams,
@@ -104,6 +105,7 @@ pub(super) async fn out_on_origin(
                 None => return Ok(None),
             },
             Change::Start { id, .. } if starts(id) => (version.number.clone(), true),
+            Change::Drop { id } if starts(id) => (version.number.clone(), false),
             _ => return Ok(None),
         };
         let tag = Version {
@@ -147,6 +149,17 @@ pub(super) fn not_free(
         mission.mission.as_deref().unwrap_or_default(),
         next.as_deref().unwrap_or("<x.y.z>")
     ))
+}
+
+/// Whether the release that is dropped made its tag: it goes on from there when it
+/// starts again. A tag that comes later is not of it.
+pub(super) fn is_out(mission: &LaunchRecord, out: Option<&str>) -> Result<bool, String> {
+    let Some(version) = &mission.version else {
+        return Ok(false);
+    };
+    let tag = version.tag();
+    let made = is_tagged(&GitCli::new(), &version.repo, &tag).map_err(|e| e.to_string())?;
+    Ok(made || out == Some(tag.as_str()))
 }
 
 /// Why the release cannot start on what is in the mission now. Tests whose result

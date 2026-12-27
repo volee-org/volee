@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 
 /// The tests a line runs.
+#[allow(clippy::struct_excessive_bools)] // Each says one thing of the line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TestRun {
     /// The line that ends well says that they passed.
@@ -20,6 +21,9 @@ pub(crate) struct TestRun {
     pub(crate) all: Option<String>,
     /// They are all of them.
     pub(crate) whole: bool,
+    /// Cargo was not told to test every package: where the root of a workspace is
+    /// a package, it tests that one alone.
+    pub(crate) one_package: bool,
     /// Where they ran, from where the line started; `None` when that is not
     /// known.
     pub(crate) folder: Option<PathBuf>,
@@ -231,7 +235,7 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
     let (commands, mut plain) = split(line);
     let mut folder = PathBuf::new();
     let (mut found, mut told, mut others, mut whole) = (false, false, false, true);
-    let mut all = None;
+    let (mut all, mut one_package) = (None, false);
     for words in &commands {
         let mut words = words.as_slice();
         while let Some((first, rest)) = words.split_first()
@@ -257,6 +261,7 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
                     Some(Run::Known(each, command)) => {
                         (found, told) = (true, true);
                         whole &= each;
+                        one_package |= command.starts_with("cargo ") && !every_package(words);
                         all = Some(command);
                     }
                     Some(Run::Named) => (found, others) = (true, true),
@@ -275,9 +280,16 @@ pub(crate) fn of(line: &str) -> Option<TestRun> {
         // `make` ends the same when it has no such target.
         tells_failure: plain && told && !others && all.as_deref() != Some("make test"),
         whole: plain && told && whole,
+        one_package,
         all,
         folder: plain.then_some(folder),
     })
+}
+
+/// Whether cargo is told to take every package of the workspace.
+fn every_package(words: &[String]) -> bool {
+    let mut options = words.iter().take_while(|word| *word != "--");
+    options.any(|word| matches!(word.as_str(), "--workspace" | "--all"))
 }
 
 fn assigns(word: &str) -> bool {
@@ -496,6 +508,20 @@ mod tests {
         ] {
             assert_eq!(told_of(line), Some((true, false)), "{line}");
             assert!(of(line).unwrap().whole, "{line}");
+        }
+    }
+
+    #[test]
+    fn cargo_tests_every_package_only_when_it_is_told_to() {
+        for (line, one) in [
+            ("cargo test", true),
+            ("cargo nextest run --locked", true),
+            ("cargo test -- --all", true),
+            ("cargo test --all", false),
+            ("cargo nextest run --workspace", false),
+            ("npm test", false),
+        ] {
+            assert_eq!(of(line).unwrap().one_package, one, "{line}");
         }
     }
 
