@@ -193,6 +193,11 @@ fn asked_for<'a>(
         }
     }
     .ok_or_else(|| {
+        if crate::trees::opened_by_hand(launches, snapshot, who).is_some() {
+            return "refused: volee did not launch this session, the person opened it: only the \
+                    person ends it. What it delivered is in the mission"
+                .to_owned();
+        }
         "refused: only a worker of a mission with a branch of its own is released. The others \
          leave when the mission is closed"
             .to_owned()
@@ -218,15 +223,6 @@ pub(crate) async fn release(
     };
     let record = match asked_for(&launches, &snapshot, &params.session_id) {
         Ok(record) => record.clone(),
-        Err(_)
-            if crate::trees::opened_by_hand(&launches, &snapshot, &params.session_id).is_some() =>
-        {
-            return refused(
-                "refused: volee did not launch this session, the person opened it: only the \
-                 person ends it. What it delivered is in the mission"
-                    .to_owned(),
-            );
-        }
         Err(why) => return refused(why),
     };
     let taken_by = match crate::set_aside::taker(params.taken_by.as_deref()) {
