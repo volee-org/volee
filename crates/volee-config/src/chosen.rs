@@ -107,11 +107,17 @@ fn put_down(half: &Path, text: &str, path: &Path) -> io::Result<()> {
 /// The turn to write in `dir`, until what this returns is dropped. It is held on
 /// the folder itself: a file of its own would stay in the person's configuration.
 fn turn(dir: &Path) -> io::Result<File> {
-    const STEP: Duration = Duration::from_millis(10);
     let held = File::open(dir)?;
+    wait_for(|| held.try_lock())?;
+    Ok(held)
+}
+
+/// Waits until `takes` has the turn, [`TURN`] at most: it never waits by itself.
+fn wait_for(mut takes: impl FnMut() -> Result<(), TryLockError>) -> io::Result<()> {
+    const STEP: Duration = Duration::from_millis(10);
     let mut waited = Duration::ZERO;
     loop {
-        match held.try_lock() {
+        match takes() {
             Err(TryLockError::WouldBlock) if waited < TURN => {
                 std::thread::sleep(STEP);
                 waited += STEP;
@@ -122,8 +128,9 @@ fn turn(dir: &Path) -> io::Result<File> {
                     "another volee is writing there: try again",
                 ));
             }
-            // Some file systems have no such turns: it is written all the same.
-            Ok(()) | Err(TryLockError::Error(_)) => return Ok(held),
+            // Some file systems have no such turns (NFS, some containers): it is
+            // written all the same.
+            Ok(()) | Err(TryLockError::Error(_)) => return Ok(()),
         }
     }
 }
@@ -293,6 +300,19 @@ mod tests {
         assert_eq!(read(&file).unwrap().len(), 100);
         let left: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
         assert_eq!(left.len(), 1, "nothing is left behind: {left:?}");
+    }
+
+    #[test]
+    fn a_file_system_without_turns_is_written_at_once() {
+        let kinds = [io::ErrorKind::Unsupported, io::ErrorKind::PermissionDenied];
+        for kind in kinds {
+            let mut tries = 0;
+            let done = wait_for(|| {
+                tries += 1;
+                Err(TryLockError::Error(kind.into()))
+            });
+            assert!(done.is_ok() && tries == 1, "{kind}: {tries}");
+        }
     }
 
     #[test]
