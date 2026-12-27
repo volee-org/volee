@@ -121,7 +121,8 @@ unless `repos.<name>.versions = false`.
   several, in the window or by a command: it reads the sessions of Claude Code and the
   running programs again before anything is stopped, right before it removes each
   worktree, and right before it writes that the mission is closed. An agent that came, or
-  that somebody started again, keeps its worktree and its mission: close it again. volee
+  that somebody started again, keeps its worktree and its mission: close it again. One
+  that was linked elsewhere since its launch keeps its worktree only. volee
   itself starts none again in a mission that closes. A session taken up outside volee in
   the fraction of a second that is left after the last look cannot be prevented.
 - An agent is started only in a mission that is open, and two open missions never have

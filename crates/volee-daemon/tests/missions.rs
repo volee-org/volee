@@ -1990,6 +1990,66 @@ async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
     said.unwrap();
 }
 
+/// It was launched there, and the person linked it elsewhere since: it is not
+/// of that mission any more, and only its folder is still its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_linked_elsewhere_keeps_its_worktree_and_no_mission_open() {
+    let nn = || "nn".to_owned();
+    for role in [
+        Role::Alone,
+        Role::Worker {
+            mission: Some(nn()),
+            lead: None,
+        },
+        Role::Coordinator {
+            mission: nn(),
+            objective: None,
+            lead: None,
+        },
+    ] {
+        let world = start().await;
+        world.launched("nn", None, common::a_process()).await;
+        let given = world.launched("cart", None, world.process.id()).await;
+        let folder = given.seat.unwrap().folder;
+        let close = || CloseMissionParams {
+            name: "cart".to_owned(),
+            undone: vec![1],
+            leaves: Some(Vec::new()),
+            ..CloseMissionParams::default()
+        };
+        let said = world.client.call::<RecordsCloseMission>(close()).await;
+        let said = said.unwrap_err().to_string();
+        assert!(said.contains("cart runs in it"), "{said}");
+        let link = LinkParams {
+            session: "cart".to_owned(),
+            role: role.clone(),
+            source: RoleSource::Linked,
+            by: None,
+        };
+        world.client.call::<RolesLink>(link).await.unwrap();
+        world
+            .snapshot(|s| {
+                let mut agents = s.agents.iter();
+                agents.any(|a| a.session_id == "cart" && a.mission.as_deref() != Some("cart"))
+            })
+            .await;
+        let tidy = TidyWorktree {
+            repo: world.repo.clone(),
+            path: folder.clone(),
+            closing: Some("cart".to_owned()),
+            ..TidyWorktree::default()
+        };
+        let kept = world.client.call::<WorktreesTidy>(tidy).await.unwrap();
+        assert!(
+            !kept.ok && kept.message.contains("cart is in it"),
+            "{role:?}: {kept:?}"
+        );
+        let said = world.client.call::<RecordsCloseMission>(close()).await;
+        assert!(said.is_ok(), "{role:?}: {said:?}");
+        assert!(folder.is_dir());
+    }
+}
+
 /// The person chose a step that an agent proposed; its agent is still to come.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn setting_aside_keeps_a_proposed_step_the_person_chose() {
