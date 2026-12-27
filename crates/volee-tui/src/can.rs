@@ -388,10 +388,11 @@ impl App {
             Do::Write => self.can_write(self.agent_here()?),
             Do::NotWaiting => {
                 let agent = self.agent_here()?;
-                if self.guessed_wait(agent).is_none() {
+                if self.may_set_aside(agent).is_none() {
                     let name = Self::name(agent);
                     return no(format!(
-                        "volee does not guess that {name} waits for you: nothing to set aside."
+                        "Nothing to set aside: only what volee guesses, or what {name} asked \
+                         before its session ended."
                     ));
                 }
                 Ok(())

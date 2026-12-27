@@ -1877,6 +1877,11 @@ impl Sources {
                 kept: &kept,
                 closed: &missions_closed,
                 digest: &|session| crate::waits::digest_of(session, &went_on, &read),
+                started: &|session| {
+                    let mut cards = view.agents.iter();
+                    let card = cards.find(|card| card.session_id == session)?;
+                    Some(card.started_at.filter(|_| card.alive)?.as_millis())
+                },
                 letter: &|key| {
                     let letter = self.store()?.letter_of(key).ok()??;
                     Some(crate::letters::view(letter))

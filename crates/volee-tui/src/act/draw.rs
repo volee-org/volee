@@ -331,7 +331,14 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
         (None, false, true) => "↵ send   1-9 go to a line   t answer in its terminal   esc later",
         (None, false, false) => "↵ send   1-9 go to a line   esc later",
     };
-    let footer = [keys];
+    let agent = app.agent(&card.session_id);
+    let aside = agent.is_some_and(|agent| app.may_set_aside(agent).is_some());
+    let keys = if aside && form.typing.is_none() {
+        keys.replace("esc later", "x it does not wait   esc later")
+    } else {
+        keys.to_owned()
+    };
+    let footer = [keys.as_str()];
     let title = if card.expires_at > 0 {
         format!(
             "{name} asks · the terminal asks in {}",

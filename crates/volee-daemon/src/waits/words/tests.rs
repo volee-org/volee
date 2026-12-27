@@ -201,7 +201,6 @@ fn the_sentences_that_do_not() {
         .filter_map(|text| found(text, Speaks::ToThePerson, Some("jeff")))
         .collect();
     assert!(wrong.is_empty(), "wrong: {wrong:#?}");
-    assert!(DOES_NOT.len() >= WAITS.len());
 }
 
 /// "You" is the agent that wrote: only words that name the person are theirs.

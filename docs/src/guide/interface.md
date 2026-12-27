@@ -90,7 +90,7 @@ Everywhere:
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
-| `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words) |
+| `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -151,14 +151,16 @@ you as for a question:
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
 `w` answers it without opening it, `↵` opens its conversation. `x` says that it does not
-wait for you: the line goes, until the agent says it again in a later turn. `x` works only
-on a guess. A wait ends when you speak to the agent, from volee or in its terminal. A guess
+wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
+guess, and on what an agent asked or said before its session ended: it may never be there
+again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
 
-Until you answer, or set a guess aside, the next action of its mission stays in the list, and
-the agent is neither reminded nor released.
+Until you answer, or set it aside, the next action it would get stays in the list, and the
+agent is neither reminded nor released. Another agent of the mission that is free goes on with
+its own.
 
 An answer you give to a question whose hold ended goes as a message. When that message does not
 arrive, the question comes back, with the reason; `i` opens your answer again, to

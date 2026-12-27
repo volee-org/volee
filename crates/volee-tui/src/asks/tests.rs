@@ -603,6 +603,19 @@ fn x_sets_a_guess_aside_and_nothing_else_and_never_reaches_the_agent() {
     assert_eq!(press(&mut declared, KeyCode::Char('x')), None);
     assert!(declared.asks.is_some());
 
+    // Once its session ended, nobody may be there to answer any more.
+    declared.close_asks();
+    let mut next = declared.snapshot.clone();
+    for agent in &mut next.agents {
+        agent.alive &= agent.session_id != session;
+    }
+    declared.take(next);
+    declared.now += 5_000;
+    press(&mut declared, F2);
+    assert!(screen(&mut declared, 100, 30).contains("x it does not wait"));
+    declared.now += GUARD_MS;
+    assert_eq!(press(&mut declared, KeyCode::Char('x')), aside(&session));
+
     // The same in the views, on the selected agent.
     for (guess, expected) in [(false, aside(&session)), (true, None)] {
         let (mut app, session) = waiting_in_words(guess);
@@ -612,5 +625,64 @@ fn x_sets_a_guess_aside_and_nothing_else_and_never_reaches_the_agent() {
         assert_eq!(shown.contains("x It does not wait for me"), !guess);
         app.now += 5_000;
         assert_eq!(press(&mut app, KeyCode::Char('x')), expected);
+    }
+}
+
+/// ADR 0065: a question is answered, unless its session ended: it may never be
+/// there again to take an answer.
+#[test]
+fn x_sets_aside_a_question_only_once_its_session_ended() {
+    for (alive, held) in [(true, false), (false, false), (false, true)] {
+        let (mut app, session) = waiting_in_words(false);
+        let mut next = app.snapshot.clone();
+        let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+        let agent = agent.unwrap();
+        agent.alive = alive;
+        agent.waits_for_person = None;
+        let card: DecisionCard = serde_json::from_value(serde_json::json!({
+            "id": "late", "kind": "question", "session_id": session,
+            "tool_name": "AskUserQuestion", "summary": "Which tree?", "tool_input": {},
+            "suggestions": [], "created_at": 7, "expires_at": 0,
+            "questions": [{"question": "Which tree?", "options": [{"label": "Oak"}]}]
+        }))
+        .unwrap();
+        if held {
+            next.decisions = vec![card];
+        } else {
+            next.lapsed = vec![volee_proto::waits::Lapsed {
+                card,
+                at: 8,
+                only_there: None,
+                typed: BTreeMap::new(),
+                lost: None,
+            }];
+        }
+        app.take(next);
+        press(&mut app, F2);
+        // The only one: it is open already.
+        let shown = screen(&mut app, 100, 30);
+        assert!(shown.contains("Which tree?"), "{shown}");
+        assert_eq!(
+            shown.contains("x it does not wait"),
+            !alive && !held,
+            "{shown}"
+        );
+        app.now += 5_000;
+        let expected =
+            (!alive && !held).then(|| Effect::Call(Call::NotWaiting(session.clone(), 7)));
+        assert_eq!(
+            press(&mut app, KeyCode::Char('x')),
+            expected,
+            "{alive} {held}"
+        );
+        app.close_asks();
+        app.live = None;
+        app.selected = Some(session);
+        app.now += 5_000;
+        assert_eq!(
+            press(&mut app, KeyCode::Char('x')),
+            expected,
+            "{alive} {held}"
+        );
     }
 }
