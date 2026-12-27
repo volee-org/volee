@@ -11,6 +11,7 @@ the mission shows its five workers. Nothing goes sideways. Proved by the screen,
 """
 import json
 import os
+import re
 import time
 
 import journey as J
@@ -105,9 +106,11 @@ def run(j):
     pick(one)
     ui.keys("+")
     j.require("+ on the worker shows it larger", ui.sees(one.name + " · zoom", timeout=10), ui.screen())
+    # The card quotes the worker, which may say « probe 3 » or « done »: look for what
+    # volee draws of a subagent, its mark, and the count it had before.
     j.check("what ended is not there, and is not counted as a result",
-            j.wait(lambda: launches(one) >= 5 and not any(p in view(ui) for p in probes), 90)
-            and " done" not in view(ui), (launches(one), ui.screen()))
+            j.wait(lambda: launches(one) >= 5 and "◇" not in view(ui), 90)
+            and not re.search(r"✓ \d+ done", view(ui)), (launches(one), ui.screen()))
     written = [b.get("id") for e in one.transcript() for b in ((e.get("message") or {}).get("content") or [])
                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Agent"]
     j.say("Agent calls written in the transcript: {}, distinct: {}".format(len(written), len(set(written))))
