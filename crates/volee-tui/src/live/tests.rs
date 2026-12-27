@@ -812,6 +812,38 @@ fn a_text_typed_in_the_tree_opens_no_conversation_for_its_end() {
     assert_eq!((opened, mode(&app)), (1, Some(ViewMode::Normal)));
 }
 
+/// An `i` that is dropped, as a letter of a word, was still for the agent: what
+/// is typed slowly after it is no command, there or in NORMAL.
+#[test]
+fn a_slow_text_after_an_i_dropped_in_a_word_does_nothing() {
+    let dropped = |app: &mut App| {
+        for c in ['x', 'i'] {
+            app.now += 100;
+            let effect = press(app, KeyCode::Char(c), KeyModifiers::NONE);
+            assert_eq!(effect, None, "{c}");
+        }
+        assert!(app.dropped_words().is_some());
+    };
+    let mut tree = app();
+    pause(&mut tree);
+    dropped(&mut tree);
+    nothing_acts(&mut tree, "quit any 2, i would", "in the tree");
+
+    let mut normal = reading(100, 30);
+    pause(&mut normal);
+    dropped(&mut normal);
+    for c in "quit f ] i would".chars() {
+        normal.now += 400;
+        let effect = press(&mut normal, KeyCode::Char(c), KeyModifiers::NONE);
+        assert_eq!(effect, None, "{c}");
+        assert_eq!(mode(&normal), Some(ViewMode::Normal), "{c}");
+    }
+    // After a pause, `i` writes again.
+    pause(&mut normal);
+    press(&mut normal, KeyCode::Char('i'), KeyModifiers::NONE);
+    assert_eq!(mode(&normal), Some(ViewMode::Insert));
+}
+
 #[test]
 fn moves_just_before_enter_do_not_hold_the_i_after_it() {
     let mut app = app();
