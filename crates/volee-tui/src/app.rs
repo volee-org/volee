@@ -272,7 +272,7 @@ pub enum Overlay {
     /// The theme picker.
     Themes(crate::picker::Picker),
     /// The sound window.
-    Sound(crate::chime::Window),
+    Sound(Box<crate::chime::Window>),
     /// The settings of volee.
     Settings(crate::settings::Window),
     /// After how long the birds come by themselves.

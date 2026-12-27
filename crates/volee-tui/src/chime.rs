@@ -100,14 +100,14 @@ fn locked(config: &Sound, row: Row, field: &str) -> bool {
 impl App {
     /// Opens the window on what is chosen.
     pub fn choose_sound(&mut self) {
-        self.overlay = Some(Overlay::Sound(Window {
+        self.overlay = Some(Overlay::Sound(Box::new(Window {
             at: 0,
             before: self.sound.chosen.clone(),
             working: self.sound.chosen.clone(),
-        }));
+        })));
     }
 
-    pub(crate) fn sound_key(&mut self, mut window: Window, code: KeyCode) -> Option<Effect> {
+    pub(crate) fn sound_key(&mut self, mut window: Box<Window>, code: KeyCode) -> Option<Effect> {
         let row = ROWS[window.at];
         match code {
             KeyCode::Esc => {

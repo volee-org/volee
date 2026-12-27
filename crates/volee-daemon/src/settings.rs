@@ -999,7 +999,7 @@ mod tests {
             assert!(why.contains("cannot tell who asks"), "{why}");
         }
         // The person's own command: not for who answers for them.
-        assert!(who_changes(&Caller::Person, "theme", true) == Ok(By::Command));
+        assert_eq!(who_changes(&Caller::Person, "theme", true), Ok(By::Command));
         assert!(who_changes(&Caller::Person, ANSWERS, true).is_err());
         assert!(live.set("animations", Some(&json!(false)), By::Unknown).ok);
         assert_eq!(

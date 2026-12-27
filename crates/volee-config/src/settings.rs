@@ -518,7 +518,6 @@ pub fn settle(
     };
     let default = || spec.default.value();
     match config {
-        Config::Silent => {}
         Config::Says(value) => return settled(value.clone(), Source::ConfigLua, None),
         // It may say no, and nobody can tell.
         Config::Unread(_) | Config::Unknown if spec.guarded => {
@@ -533,8 +532,8 @@ pub fn settle(
             let why = "config.lua does not load: this is what it said before".to_owned();
             return settled(value.clone(), Source::ConfigLua, Some(why));
         }
-        // It said nothing of it.
-        Config::Unread(None) | Config::Unknown => {}
+        // It says nothing of it, or said nothing.
+        Config::Silent | Config::Unread(None) | Config::Unknown => {}
     }
     let file = spec.kept.file();
     let problem = match said {
