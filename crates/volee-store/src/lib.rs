@@ -13,6 +13,7 @@ mod hooks;
 mod launches;
 mod letters;
 mod migrations;
+mod notes;
 mod plumages;
 mod preparations;
 mod questions;

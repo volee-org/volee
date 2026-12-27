@@ -3,6 +3,10 @@
 
 use super::*;
 
+fn found(text: &str, to: Speaks, name: Option<&str>) -> Option<String> {
+    waits_for_the_person(text, to, name).map(|found| found.sentence)
+}
+
 /// Its words are for the person: they wait.
 const WAITS: &[&str] = &[
     // French.
@@ -114,7 +118,7 @@ const DOES_NOT: &[&str] = &[
 fn the_sentences_that_wait_for_the_person() {
     let missed: Vec<_> = WAITS
         .iter()
-        .filter(|text| waits_for_the_person(text, Speaks::ToThePerson, Some("jeff")).is_none())
+        .filter(|text| found(text, Speaks::ToThePerson, Some("jeff")).is_none())
         .collect();
     assert!(missed.is_empty(), "missed: {missed:#?}");
 }
@@ -123,7 +127,7 @@ fn the_sentences_that_wait_for_the_person() {
 fn the_sentences_that_do_not() {
     let wrong: Vec<_> = DOES_NOT
         .iter()
-        .filter_map(|text| waits_for_the_person(text, Speaks::ToThePerson, Some("jeff")))
+        .filter_map(|text| found(text, Speaks::ToThePerson, Some("jeff")))
         .collect();
     assert!(wrong.is_empty(), "wrong: {wrong:#?}");
     assert!(DOES_NOT.len() >= WAITS.len());
@@ -140,15 +144,15 @@ fn an_answer_to_another_agent_speaks_to_that_agent() {
         "Dis-moi si je continue.",
         "Tell me which one to build.",
     ] {
-        assert_eq!(waits_for_the_person(text, to, Some("jeff")), None, "{text}");
+        assert_eq!(found(text, to, Some("jeff")), None, "{text}");
     }
     for text in [
         "J'attends l'accord de la personne pour publier.",
         "Everything is ready; it waits for the person's yes.",
         "Je suis bloqué : j'attends Jeff.",
     ] {
-        let found = waits_for_the_person(text, to, Some("jeff"));
-        assert!(found.is_some(), "{text}");
+        let said = found(text, to, Some("jeff"));
+        assert!(said.is_some(), "{text}");
     }
 }
 
@@ -157,13 +161,13 @@ fn it_is_found_anywhere_and_shown_on_one_line() {
     let text = "# Report\n\n- **Fait :** les écrans.\n- **Bloqué :** j'attends ton accord pour \
                 publier la 0.25.0.\n\nLes tests passent.";
     assert_eq!(
-        waits_for_the_person(text, Speaks::ToThePerson, None).as_deref(),
+        found(text, Speaks::ToThePerson, None).as_deref(),
         Some("Bloqué : j'attends ton accord pour publier la 0.25.0.")
     );
     let long = format!("I need your approval to {}.", "publish ".repeat(80));
-    let shown = waits_for_the_person(&long, Speaks::ToThePerson, None).unwrap();
+    let shown = found(&long, Speaks::ToThePerson, None).unwrap();
     assert!(shown.chars().count() <= SHOWN && shown.ends_with('…'));
-    assert_eq!(waits_for_the_person("", Speaks::ToThePerson, None), None);
+    assert_eq!(found("", Speaks::ToThePerson, None), None);
 }
 
 #[test]
@@ -172,4 +176,17 @@ fn a_login_is_a_name_only_when_it_can_be_one() {
     for login in ["root", "user", "ab", "ci-runner", "u1234"] {
         assert_eq!(name_of(login.to_owned()), None, "{login}");
     }
+}
+
+#[test]
+fn a_question_at_the_end_is_told_from_words_that_say_it() {
+    let asks = |text| {
+        waits_for_the_person(text, Speaks::ToThePerson, None)
+            .unwrap()
+            .asks
+    };
+    assert!(asks("Do you want me to push the branch?"));
+    assert!(!asks(
+        "I need your approval. Do you want me to push the branch?"
+    ));
 }

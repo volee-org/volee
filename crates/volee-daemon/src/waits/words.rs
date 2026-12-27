@@ -548,9 +548,19 @@ fn shown(sentence: &str) -> String {
     }
 }
 
+/// What the last words of an agent hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Found {
+    /// The sentence that says it, on one line.
+    pub(crate) sentence: String,
+    /// It is only the question the message ends with: weaker than words that
+    /// say it.
+    pub(crate) asks: bool,
+}
+
 /// The sentence that says that the agent waits for the person, when its last
 /// words `text` hold one. `name` is what the person is called on this machine.
-pub(crate) fn waits_for_the_person(text: &str, to: Speaks, name: Option<&str>) -> Option<String> {
+pub(crate) fn waits_for_the_person(text: &str, to: Speaks, name: Option<&str>) -> Option<Found> {
     let skip = text.chars().count().saturating_sub(READ);
     let tail: String = text.chars().skip(skip).collect();
     let sentences = sentences(&unquoted(&tail));
@@ -581,14 +591,20 @@ pub(crate) fn waits_for_the_person(text: &str, to: Speaks, name: Option<&str>) -
             || named && sentence.ends_with('?') && read.says(&["question pour", "question for"])
     });
     if let Some(sentence) = said {
-        return Some(shown(sentence));
+        return Some(Found {
+            sentence: shown(sentence),
+            asks: false,
+        });
     }
     let question = &sentences[last];
     let asks = to == Speaks::ToThePerson
         && question.ends_with('?')
         && !read(question).says(COURTESY)
         && read(question).asks_them();
-    asks.then(|| shown(question))
+    asks.then(|| Found {
+        sentence: shown(question),
+        asks: true,
+    })
 }
 
 /// What the person is called on this machine, when their login says a name.
