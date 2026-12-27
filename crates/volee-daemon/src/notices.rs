@@ -137,18 +137,20 @@ pub(crate) fn carry(path: &Path, ways: &crate::follow::Ways) -> std::io::Result<
     Ok(true)
 }
 
-/// What a conversation that was cleared is told of its role: it goes on.
+/// What a conversation that was cleared is told of its role, and of what it was
+/// `doing` in its mission: it goes on.
 #[must_use]
-pub(crate) fn cleared(role: &Role) -> String {
+pub(crate) fn cleared(role: &Role, doing: Option<&str>) -> String {
     let under = match role {
         Role::Lead | Role::Coordinator { .. } => {
             " The agents under it are still there, and their reports come here."
         }
         Role::Worker { .. } | Role::Alone => "",
     };
+    let doing = doing.map_or_else(String::new, |doing| format!("\n\n{doing}"));
     format!(
         "From volee (said once): the person cleared this conversation, and it goes on with the \
-         same work: volee still follows it as {}.{under} Nothing was started again.",
+         same work: volee still follows it as {}.{under} Nothing was started again.{doing}",
         what(role, None)
     )
 }

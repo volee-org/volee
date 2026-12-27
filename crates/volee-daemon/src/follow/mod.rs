@@ -119,7 +119,7 @@ impl Ways {
     }
 
     /// Whether `session` has the work of one before it.
-    fn follows(&self, session: &str) -> bool {
+    pub(crate) fn follows(&self, session: &str) -> bool {
         self.next.values().any(|(into, _)| into == session)
     }
 
@@ -264,7 +264,11 @@ pub(crate) fn go_on(
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
         // The conversation that was told is gone.
         if via == Via::Clear {
-            remind(dir, into, name.as_deref(), &role, at);
+            let launches = crate::launches::open(store).unwrap_or_default();
+            let program = crate::reports::program();
+            let doing = crate::missions::in_progress(&launches, into, &program);
+            let text = crate::notices::cleared(&role, doing.as_deref());
+            remind(dir, into, name.as_deref(), text, at);
         }
         let message = format!(
             "{}: it is still {}, and its reports and messages follow it",
@@ -383,11 +387,11 @@ fn role_of(store: &Store, dir: &Path, session: &str) -> (Option<Role>, Option<St
 
 /// Says to a cleared conversation what it still is, with its next hook: its
 /// `SessionStart`, most often.
-fn remind(dir: &Path, session: &str, name: Option<&str>, role: &Role, at: i64) {
+fn remind(dir: &Path, session: &str, name: Option<&str>, text: String, at: i64) {
     let notice = crate::notices::Notice {
         session_id: session.to_owned(),
         name: name.map(str::to_owned),
-        text: crate::notices::cleared(role),
+        text,
         created_at: at,
         state: NoticeState::Waiting,
         hook: None,

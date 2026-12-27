@@ -352,6 +352,9 @@ pub(crate) struct StopFacts {
     pub(crate) quit: bool,
     /// The person went on in another session from its terminal (ADR 0063).
     pub(crate) moved: bool,
+    /// It has the work of a session before it (ADR 0063). Only what looks at the
+    /// actions of a mission says it.
+    pub(crate) took_over: bool,
 }
 
 fn name_of(agent: &UiAgent) -> String {

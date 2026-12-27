@@ -843,3 +843,51 @@ fn one_that_ran_before_the_update_is_followed_and_held_as_any_other() {
     desk.look(&mut memory, &[], &eyes, T + 60_000);
     assert!(memory.doubt("a").is_none());
 }
+
+/// It remembers nothing: its role alone would leave its action to nobody.
+#[test]
+fn a_cleared_worker_is_told_what_it_was_doing() {
+    use volee_proto::work::{Action, Asker, Step};
+    let desk = Desk::new();
+    desk.mission();
+    desk.start("s-w1", "startup", 20, T);
+    desk.turn("s-w1", T + 10);
+    let action = |id: u32, state: Step, agent: &str, goal: &str| Action {
+        id,
+        state,
+        goal: goal.to_owned(),
+        by: Asker::person(),
+        agent: Some(agent.to_owned()),
+        started_at: Some(T + i64::from(id)),
+        ..Action::default()
+    };
+    crate::launches::rewrite(&desk.store, "boss", |record| {
+        record.actions = vec![
+            action(1, Step::Done, "w1", "Draw the cart"),
+            action(2, Step::Doing, "w1", "Count the tax"),
+            action(3, Step::Doing, "another", "Send the mail"),
+        ];
+    })
+    .unwrap();
+    let told = |session: &str| {
+        let file = desk.path().join(crate::notices::FILE);
+        let taken = crate::notices::take(&file, session, "UserPromptSubmit", T + 9000);
+        taken.unwrap().1.text
+    };
+    desk.clear("s-w1", "s-w2", 20, T + 1000);
+    let text = told("s-w2");
+    assert!(text.contains("the mission \"cart\""), "{text}");
+    assert!(
+        text.contains("action 2, asked by the person as \"Count the tax\""),
+        "{text}"
+    );
+    assert!(
+        text.contains("done \"<what came of it>\" --action cart/2"),
+        "{text}"
+    );
+    assert!(!text.contains("Draw the cart") && !text.contains("Send the mail"));
+    // Its coordinator does none itself.
+    desk.clear("a", "b", 10, T + 2000);
+    let text = told("b");
+    assert!(!text.contains("--action"), "{text}");
+}

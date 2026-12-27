@@ -84,7 +84,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    not finished while another session works in its folder.
 5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
    once it is listed brings the notice of its role, its mission and its lead: its first
-   request, as a rule. After the left arrow it still knows.
+   request, as a rule. After the left arrow it still knows. The notice names the action it
+   had in progress too, with the command that says its result. Until the new session ended a
+   turn of its own, its rest is no silence ([0061](0061-all-work-is-a-mission.md)): the action
+   stays in progress, and the next one does not start.
 6. **An agent that was linked counts as what it was linked to**, for `volee deliver`,
    `volee release` and `volee done` too, whatever it was launched for. Its place is the
    worktree it works in, when that is one of a repository where the mission has a branch.
@@ -113,6 +116,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   function. It knows whose copy it started: the session that has the work by then gives
   it, whichever of the earlier ones is named.
 - For the second or two between `/clear` and the listing, a message for that agent waits.
+- A conversation that the person says is another one (`alone`), in the program an agent of a
+  mission was started in, keeps that mission open while the program runs: its command still
+  names the agent, as that of one just started does. The refusal gives the two ways out: end
+  that program, or link the agent `alone` as well.
 - A step is written only when volee keeps something for the session: a launch, a role, a
   message, its colours, its description. Each row names the session that has the work now,
   and goes with the history of the hooks once Claude Code no longer has that transcript.

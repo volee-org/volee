@@ -17,6 +17,8 @@ use volee_store::{LetterState, NewLetter, StoredLetter};
 use super::next::{self, Who};
 use super::under_way::STARTS_MS;
 use super::{begin, letter_key, received, record_of};
+use crate::digest::Digest;
+use crate::follow::Ways;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::reports::{StopFacts, settled};
 use crate::support::blocking;
@@ -197,6 +199,11 @@ fn of_one_done(
         return None;
     }
     let facts = stops.get(&agent.session_id);
+    // The conversation before this one had the action: that this one did no turn
+    // yet is no silence, and the next action waits (ADR 0063).
+    if agent.alive && !over && facts.is_some_and(|facts| facts.took_over && facts.at.is_none()) {
+        return None;
+    }
     let ended = facts.and_then(|facts| facts.at).filter(|at| *at > since);
     let cut = facts.is_some_and(|facts| facts.cut(now).is_some());
     match ended {
@@ -220,6 +227,15 @@ fn of_one_done(
     }
 }
 
+/// What the hooks of `session` say of its last turn, and whether it took the
+/// work of another one.
+fn stop_of(ways: &Ways, session: &str, digest: &Digest) -> StopFacts {
+    StopFacts {
+        took_over: ways.follows(session),
+        ..crate::reports::stop_facts(digest)
+    }
+}
+
 /// What the watch reads and writes.
 pub(crate) struct Keeper {
     pub(crate) store: LaunchStore,
@@ -240,13 +256,14 @@ impl Keeper {
         of: &HashSet<&str>,
     ) -> Result<HashMap<String, StopFacts>, String> {
         let store = volee_store::Store::open(&self.database).map_err(|e| e.to_string())?;
+        let ways = Ways::read(&store);
         let facts = snapshot
             .agents
             .iter()
             .filter(|a| of.contains(a.session_id.as_str()))
             .map(|a| {
                 let digest = self.agents.digests().of(&store, &a.session_id);
-                (a.session_id.clone(), crate::reports::stop_facts(&digest))
+                (a.session_id.clone(), stop_of(&ways, &a.session_id, &digest))
             });
         Ok(facts.collect())
     }
@@ -618,6 +635,61 @@ mod tests {
             need(doing(Some(old - 1), Some(old)), Working, old, 0),
             [(1, Need::Silent(None))]
         );
+    }
+
+    /// `/clear` in the middle of an action: it is not given up without a word,
+    /// and the next one does not start.
+    #[test]
+    fn a_session_that_took_over_and_did_no_turn_yet_is_not_silent() {
+        use AgentState::{Failed, Idle, Stopped};
+        let ways = Ways::of(vec![volee_store::WentOn {
+            session_id: "before".to_owned(),
+            into: "api".to_owned(),
+            via: "clear".to_owned(),
+            at: NOW - 400_000,
+        }]);
+        assert!(stop_of(&ways, "api", &Digest::default()).took_over);
+        assert!(!stop_of(&ways, "before", &Digest::default()).took_over);
+
+        let next = Action {
+            id: 2,
+            by: Asker::person(),
+            ..Action::default()
+        };
+        let found = |state: AgentState, alive: bool, facts: StopFacts| {
+            let snapshot = Snapshot {
+                agents: vec![UiAgent {
+                    session_id: "api".to_owned(),
+                    alive,
+                    state: Some(state),
+                    since: Some(NOW - 400_000),
+                    ..UiAgent::default()
+                }],
+                ..Snapshot::default()
+            };
+            let of = mission(vec![doing(None, None), next.clone()], true);
+            let stops = HashMap::from([("api".to_owned(), facts)]);
+            needs(&snapshot, &stops, &of, &[launch()], &HashMap::new(), NOW)
+        };
+        let took = || StopFacts {
+            took_over: true,
+            ..StopFacts::default()
+        };
+        let silent = [(1, Need::Silent(Some(NOW - 400_000)))];
+        assert_eq!(found(Idle, true, took()), []);
+        // One that took nothing over had its turn cut.
+        assert_eq!(found(Idle, true, StopFacts::default()), silent);
+        // Its program ended, or it failed: it says nothing more.
+        assert_eq!(found(Stopped, false, took()), silent);
+        assert_eq!(found(Failed, true, took()), silent);
+        // It ended a turn of its own without a word: reminded, as any other.
+        let own = StopFacts {
+            turn: Some(1),
+            at: Some(NOW - 60_000),
+            ..took()
+        };
+        let remind = [(1, Need::Remind("api".to_owned()))];
+        assert_eq!(found(Idle, true, own), remind);
     }
 
     #[test]
