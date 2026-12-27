@@ -208,7 +208,11 @@ fn a_text_the_panel_folded_comes_back_in_one_line() {
         click(&mut select, (3, row), NOW);
         click(&mut select, (3, row), NOW + 100);
         let expected = text.lines().nth(line).unwrap();
-        assert_eq!(click(&mut select, (3, row), NOW + 200), copied(expected), "{row}");
+        assert_eq!(
+            click(&mut select, (3, row), NOW + 200),
+            copied(expected),
+            "{row}"
+        );
     }
     select.tap = None;
     click(&mut select, (3, 4), NOW);

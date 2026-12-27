@@ -69,13 +69,27 @@ impl Picture {
         self.plain(region, at).map_err(Cow::Borrowed)
     }
 
+    /// The column after the last one a line can reach.
+    fn edge(&self, region: Region) -> u16 {
+        let right = region.area.right();
+        self.map
+            .edge(region.panel)
+            .map_or(right, |edge| edge.min(right))
+    }
+
+    /// Whether a program drew this, and may have broken its lines itself: volee
+    /// says so of its own ([`super::map::Joint`]).
+    fn foreign(&self, region: Region) -> bool {
+        self.map.edge(region.panel).is_some()
+    }
+
     /// The address written under `at`, of which the program says nothing.
     fn plain(&self, region: Region, at: Position) -> Result<String, &'static str> {
         let line = self.line(region, at.y);
         let here = line.iter().position(|glyph| glyph.at == Some(at));
         let here = here.ok_or(NONE)?;
         let Some(found) = address(&line, here) else {
-            return Err(if self.is_a_tail(region, at) {
+            return Err(if self.foreign(region) && self.is_a_tail(region, at) {
                 SPLIT
             } else if bare(&word(&line, here)) {
                 BARE
@@ -87,12 +101,12 @@ impl Picture {
         let end = last.at.ok_or(CUT)?;
         let wide = u16::try_from(last.text.width()).unwrap_or(1);
         let next = Position::new(end.x + wide, end.y);
-        let edge = self.map.edge(region.panel).min(region.area.right());
+        let edge = self.edge(region);
         match line.get(found.reach + 1).map(|glyph| glyph.text) {
             Some("…") => Err(CUT),
             Some("{") => Err(ODD),
             None if next.x >= edge || self.map.marked(next) => Err(CUT),
-            _ if self.may_go_on(region, end, next.x) => Err(SPLIT),
+            _ if self.foreign(region) && self.may_go_on(region, end, next.x) => Err(SPLIT),
             _ => Ok(text_of(&line[found.start..=found.end])),
         }
     }
@@ -184,7 +198,7 @@ impl Picture {
     /// Where the text that ends before the column `after` of the row `y` could
     /// have gone on; `None` when something follows it on its own line.
     fn slot(&self, region: Region, y: u16, first: u16, after: u16) -> Option<Slot> {
-        let edge = self.map.edge(region.panel).min(region.area.right());
+        let edge = self.edge(region);
         let follows = (after..edge).find(|x| !self.blank(region, *x, y));
         let right = match follows {
             None => edge,

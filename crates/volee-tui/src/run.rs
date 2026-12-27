@@ -855,7 +855,7 @@ fn hand(
             });
         }
         Act::Say(why) => {
-            let _ = sender.send(Message::Handed(select::desk::Done::Said(why.to_owned())));
+            let _ = sender.send(Message::Handed(select::desk::Done::Said(why.into_owned())));
         }
         Act::Kept | Act::Pass(_) => {}
     }

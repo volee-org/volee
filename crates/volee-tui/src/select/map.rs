@@ -76,11 +76,11 @@ impl Map {
             .map(|(_, joint)| *joint)
     }
 
-    /// The column after the last one a line of `panel` can reach.
-    pub(super) fn edge(&self, panel: Panel) -> u16 {
+    /// The column after the last one of the program's screen, when `panel` shows
+    /// one.
+    pub(super) fn edge(&self, panel: Panel) -> Option<u16> {
         let of = |(screen, _): &&(Panel, u16)| *screen == panel;
-        let screen = self.screens.iter().rev().find(of);
-        screen.map_or(panel.inner.right(), |(_, edge)| *edge)
+        self.screens.iter().rev().find(of).map(|(_, edge)| *edge)
     }
 
     /// Where the program says the cell `at` of `panel` leads.

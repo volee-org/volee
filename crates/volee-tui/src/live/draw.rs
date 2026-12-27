@@ -188,7 +188,7 @@ fn lines(frame: &Frame, height: u16) -> Vec<Line> {
 
 /// Writes `lines` of the pane, from its column `from`, into `area`.
 fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u16) {
-    map::bare(area);
+    map::screen(area, frame.columns.saturating_sub(from));
     for (line, y) in lines.iter().zip(0..area.height) {
         let cells = match *line {
             Line::Row(row) => frame.row(row),
@@ -210,6 +210,9 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
         for x in 0..shown {
             let at = usize::from(from + x);
             let cell = &cells[at];
+            if let Some(link) = &cell.link {
+                map::link(area.x + x, area.y + y, link);
+            }
             let target = &mut buffer[(area.x + x, area.y + y)];
             // The second half of a wide character: nothing is written there,
             // unless its first half is out of sight.
