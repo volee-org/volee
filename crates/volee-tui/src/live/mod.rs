@@ -615,7 +615,14 @@ impl App {
         }
         let left = self.live.as_ref()?;
         let (here, lost) = (left.session.clone(), left.loses());
-        let all = self.with_a_screen();
+        // The filter of the list under it is not in sight: it hides nobody.
+        let all = if self.filter.is_empty() {
+            self.with_a_screen()
+        } else {
+            let mut whole = self.clone();
+            whole.filter.clear();
+            whole.with_a_screen()
+        };
         let count = isize::try_from(all.len()).ok()?;
         let at = all.iter().position(|id| *id == here);
         let at = at.and_then(|at| isize::try_from(at).ok());
@@ -630,6 +637,10 @@ impl App {
             return None;
         };
         self.selected = Some(id.clone());
+        // The list shows who was in front when the conversation closes.
+        if self.agent(id).is_some_and(|agent| !self.shown(agent)) {
+            self.filter.clear();
+        }
         let opened = self.view_agent(id.clone(), ViewMode::Normal);
         // `[i` is a text more often than two commands.
         if let Some(view) = &mut self.live {

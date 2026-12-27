@@ -1103,3 +1103,20 @@ fn what_is_typed_before_the_agent_is_reached_waits_for_it_or_is_said_lost() {
     app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
     assert_eq!(early.ready(app.live.as_ref()), [], "it does not come back");
 }
+
+#[test]
+fn the_filter_of_the_list_hides_nobody_from_the_conversations() {
+    let mut app = app();
+    app.filter = "api-orders".to_owned();
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    pause(&mut app);
+    let opened = press(&mut app, KeyCode::Char(']'), KeyModifiers::NONE);
+    let front = app.live.as_ref().unwrap().session.clone();
+    assert_ne!(front, "api-orders");
+    assert_eq!(opened, Some(Effect::View(front.clone())));
+    // Closed, the list is on the one that was in front.
+    pause(&mut app);
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(app.selected.as_ref(), Some(&front));
+    assert!(app.shown(app.agent(&front).unwrap()));
+}
