@@ -459,6 +459,71 @@ mod tests {
     }
 
     #[test]
+    fn a_move_goes_in_its_place_among_the_keys() {
+        let up = Input::Scroll { up: true, lines: 3 };
+        let inputs = [up, Input::Follow, key('a'), key('b')];
+        let messages = inputs.iter().cloned().map(Message::Input).collect();
+        let (pane, said) = drive(vec![true], messages);
+        assert_eq!(pane.sent, inputs);
+        assert!(said.iter().all(|u| matches!(u, Update::Frame(_))));
+    }
+
+    #[test]
+    fn a_move_is_shown_though_the_pane_says_nothing() {
+        let (sender, receiver) = mpsc::channel();
+        let mut pane = Pane {
+            reads: 0,
+            sent: Vec::new(),
+            resized: Vec::new(),
+        };
+        let mut frames = 0;
+        serve(
+            &mut pane,
+            &Agent(RefCell::new(vec![true])),
+            &receiver,
+            &mut |u| {
+                assert!(matches!(u, Update::Frame(_)));
+                frames += 1;
+                let next = if frames == 1 {
+                    Message::Input(Input::Follow)
+                } else {
+                    Message::Stop
+                };
+                sender.send(next).expect("open");
+            },
+        );
+        assert_eq!((frames, pane.reads), (2, 2));
+    }
+
+    #[test]
+    fn a_program_moved_in_its_own_history_is_brought_back_when_the_view_closes() {
+        struct Program(Vec<Input>);
+        impl Backend for Program {
+            fn tty(&mut self, _: &dyn Processes) -> Result<Option<String>, Fault> {
+                Ok(Some("ttys001".into()))
+            }
+            fn read(&mut self) -> Result<Frame, Fault> {
+                Ok(Frame {
+                    history: History::Program,
+                    ..Frame::default()
+                })
+            }
+            fn send(&mut self, input: &Input) -> Result<(), Fault> {
+                self.0.push(input.clone());
+                Ok(())
+            }
+        }
+        let (sender, receiver) = mpsc::channel();
+        let up = Input::Scroll { up: true, lines: 3 };
+        sender.send(Message::Input(up.clone())).expect("open");
+        sender.send(Message::Stop).expect("open");
+        let mut program = Program(Vec::new());
+        let there = Agent(RefCell::new(vec![true]));
+        serve(&mut program, &there, &receiver, &mut |_| {});
+        assert_eq!(program.0, [up, Input::Follow]);
+    }
+
+    #[test]
     fn a_lost_stream_ends_the_view() {
         let lost = Message::Lost(Fault::Gone("block closed".into()));
         let (_, said) = drive(vec![true], vec![lost, Message::Input(key('a'))]);
