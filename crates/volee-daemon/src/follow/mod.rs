@@ -6,8 +6,8 @@
 //! for the person: what volee keeps for it goes with it, and the session it
 //! left is never started again.
 //!
-//! [`go_on`] is the one way there, whoever found out: [`proof::heard`] in the
-//! hooks as they arrive, [`proof::Memory::look`] in what is listed.
+//! [`go_on`] is the one way there; [`proof::Memory::look`] finds out, in what is
+//! listed.
 
 pub(crate) mod proof;
 #[cfg(test)]
@@ -121,6 +121,12 @@ impl Ways {
     /// Whether `session` has the work of one before it.
     fn follows(&self, session: &str) -> bool {
         self.next.values().any(|(into, _)| into == session)
+    }
+
+    /// The sessions whose work `session` has now.
+    pub(crate) fn before<'a>(&'a self, session: &'a str) -> impl Iterator<Item = &'a str> {
+        let all = self.next.keys().map(String::as_str);
+        all.filter(move |one| self.end(one) == session)
     }
 
     /// Puts in `session` the one that has its work now. Whether it changed.

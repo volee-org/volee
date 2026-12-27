@@ -1694,6 +1694,38 @@ impl Sources {
             .ok();
     }
 
+    /// Says which sessions each agent had before (ADR 0063). One the person
+    /// opened again beside it is an agent of its own meanwhile.
+    fn say_earlier(&self, agents: &mut [UiAgent]) {
+        let Some(store) = self.store() else {
+            return;
+        };
+        let ways = crate::follow::Ways::read(&store);
+        drop(store);
+        if ways.is_empty() {
+            return;
+        }
+        let eyes = crate::follow::proof::Machine {
+            projects: self.files.projects.as_deref(),
+        };
+        let living = agents.iter().filter(|a| a.alive);
+        let living: HashSet<String> = living.map(|a| a.session_id.clone()).collect();
+        for agent in agents {
+            let before = ways.before(&agent.session_id);
+            let before = before.filter(|session| !living.contains(*session));
+            let mut earlier: Vec<_> = before
+                .map(|session| volee_proto::ui::Earlier {
+                    session: session.to_owned(),
+                    pid: self
+                        .followed()
+                        .program_of(&eyes, session, &self.digest(session)),
+                })
+                .collect();
+            earlier.sort_by(|a, b| a.session.cmp(&b.session));
+            agent.earlier = earlier;
+        }
+    }
+
     /// What the hook events of `session` say.
     fn digest(&self, session: &str) -> Arc<Digest> {
         self.store()
@@ -1767,6 +1799,7 @@ impl Sources {
                 .is_some_and(|top| top.join(".git").is_file())
         });
         self.describe(&mut agents);
+        self.say_earlier(&mut agents);
         self.add_programs(&mut agents, watched);
         let mut missions = records::open_missions(&launches);
         missions.extend(self.closed_missions());
@@ -1982,6 +2015,7 @@ impl Sources {
                     pid: pid(agent),
                     launch: agent.launch.as_deref(),
                     session: &agent.session_id,
+                    earlier: &agent.earlier,
                 };
                 let from = machine.proven(from, shared);
                 programs::follow(before, machine.launched_by(from, &kept, now), now);
