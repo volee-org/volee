@@ -26,9 +26,9 @@ expression: "screen(app, width, height)"
 │ ctx      38%              ║    system notification          on                        default │ It can never accept the permission of a tool, change this      ║                           │
 │ state    ◉ permission 12 m║                                                                   │ setting, or answer for the agent of another lead.              ║                           │
 │ mission  checkout         ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║                           │
-│ role     worker           ║    theme                        auto                      default │ No agent can turn it on through volee: only you. If a program  ║                           │
-│ changes  +212 −18 ↑3      ║    animations                   on                        default │ changed the file itself, it would not count, and the Journal   ║                           │
-│ where    a terminal       ║    birds at rest                after 5 min               default │ would say so.                                                  ║                           │
+│ role     worker           ║    theme                        auto                      default │ Only you can turn it on in volee, never an agent. Written in   ║                           │
+│ changes  +212 −18 ↑3      ║    animations                   on                        default │ settings.json by a program, it does not count; in config.lua   ║                           │
+│ where    a terminal       ║    birds at rest                after 5 min               default │ it does, and the Journal says so.                              ║                           │
 │                           ║    plumage                      swallow                   default │                                                                ║                           │
 │ ◇ cart totals             ║                                                                   │                                                                ║                           │
 │ ▷ cargo test --workspace  ║                                                                   │                                                                ║                           │

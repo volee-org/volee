@@ -21,7 +21,7 @@ expression: "screen(app, width, height)"
 ╭║  12  lead = { answers = true },                                            ║╮
 │║  It can never accept the permission of a tool, change this setting, or     ║│
 │║  answer for the agent of another lead.                                     ║│
-│║  No agent can turn it on through volee: only you. If a program changed…    ║│
+│║  Only you can turn it on in volee, never an agent. Written in…             ║│
 │║                                                                            ║│
 │║  ↑↓ line   e open config.lua   esc close                                   ║│
 ╰╚════════════════════════════════════════════════════════════════════════════╝╯

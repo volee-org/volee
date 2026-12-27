@@ -24,10 +24,10 @@ expression: "screen(app, width, height)"
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │ tool, change this setting, or answer for   ║     ┃
 │     ║    theme                        auto                default │ the agent of another lead.                 ║     ┃
 │     ║    animations                   on                  default │                                            ║     ┃
-│     ║    birds at rest                after 5 min         default │ No agent can turn it on through volee:     ║     ┃
-│     ║    plumage                      swallow             default │ only you. If a program changed the file    ║     ┃
-│     ║                                                             │ itself, it would not count, and the        ║     ┃
-│     ║                                                             │ Journal would say so.                      ║     ┃
+│     ║    birds at rest                after 5 min         default │ Only you can turn it on in volee, never an ║     ┃
+│     ║    plumage                      swallow             default │ agent. Written in settings.json by a       ║     ┃
+│     ║                                                             │ program, it does not count; in config.lua  ║     ┃
+│     ║                                                             │ it does, and the Journal says so.          ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃

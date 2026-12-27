@@ -44,8 +44,8 @@ pub(super) fn words(key: &str) -> Option<Words> {
             limits: &[
                 "It can never accept the permission of a tool, change this setting, or answer \
                  for the agent of another lead.",
-                "No agent can turn it on through volee: only you. If a program changed the file \
-                 itself, it would not count, and the Journal would say so.",
+                "Only you can turn it on in volee, never an agent. Written in settings.json by a \
+                 program, it does not count; in config.lua it does, and the Journal says so.",
             ],
         }),
         "review.auto" => ("automatic review", "Finished work is read by a small model as soon as it is there. It is an opinion: it stops nothing. When off, you ask for it with r."),
