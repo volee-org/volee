@@ -1247,6 +1247,24 @@ mod tests {
     }
 
     #[test]
+    fn what_an_agent_is_told_is_no_wait_when_it_repeats_it() {
+        use crate::waits::words::{Speaks, waits_for_the_person};
+
+        let why = "it works".to_owned();
+        let said = [
+            who_answers(true).to_owned(),
+            who_answers(false).to_owned(),
+            failed(&why, true),
+            failed(&why, false),
+        ];
+        for text in said {
+            for to in [Speaks::ToThePerson, Speaks::ToAnAgent] {
+                assert_eq!(waits_for_the_person(&text, to, None), None, "{text}");
+            }
+        }
+    }
+
+    #[test]
     fn an_agent_out_of_sight_is_not_said_to_run() {
         let plan = Plan {
             session: "s1".to_owned(),
