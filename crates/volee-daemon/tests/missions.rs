@@ -306,8 +306,13 @@ impl World {
     }
 
     async fn hook(&self, id: &str, event: &str) {
+        self.hook_with(id, event, "go").await;
+    }
+
+    /// The same with its words: the prompt of a turn, or what it ended with.
+    async fn hook_with(&self, id: &str, event: &str, words: &str) {
         use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-        let message = hook_of(self.addr, id, &self.repo, event, "go");
+        let message = hook_of(self.addr, id, &self.repo, event, words);
         let mut stream = TcpStream::connect(self.addr).await.unwrap();
         stream.write_all(message.as_bytes()).await.unwrap();
         let mut answer = String::new();
@@ -323,7 +328,7 @@ impl World {
 /// The request of a hook of the session `id`.
 fn hook_of(addr: std::net::SocketAddr, id: &str, cwd: &Path, event: &str, prompt: &str) -> String {
     let body = serde_json::json!({"hook_event_name": event, "session_id": id, "cwd": cwd,
-        "prompt": prompt})
+        "prompt": prompt, "last_assistant_message": prompt})
     .to_string();
     format!(
         "POST /hooks/{event} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {TOKEN}\r\n\
@@ -674,6 +679,44 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
         card.actions[2].started_by,
         Some(Asker::agent("boss", "boss"))
     );
+}
+
+/// It ends its turn with "it waits for your yes": what holds what else is asked is
+/// said, and the yes, which is to start what it proposed, reaches it at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_yes_to_a_proposed_step_reaches_an_agent_that_seems_to_wait_for_it() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    world.hook("cart", "UserPromptSubmit").await;
+    {
+        let _by = common::run_by(agent);
+        let done = world
+            .done("Counted", &["Write the docs", "Test it"], None)
+            .await;
+        assert!(done.ok, "{}", done.message);
+    }
+    let words = "Next step: write the docs. I haven't done it; it waits for your yes.";
+    world.hook_with("cart", "Stop", words).await;
+    world
+        .snapshot(|s| {
+            let mut agents = s.agents.iter();
+            let cart = agents.find(|a| a.session_id == "cart");
+            cart.is_some_and(|a| a.waits_for_person.as_ref().is_some_and(|w| !w.declared))
+        })
+        .await;
+    let asked = world.act("cart", ask("Count again")).await;
+    assert!(
+        asked.message.contains("held: cart seems to wait"),
+        "{asked:?}"
+    );
+    let started = world.act("cart", begin(2)).await;
+    assert!(started.message.contains("cart gets it now"), "{started:?}");
+    world.heard("action 2 of your mission").await;
+    let card = world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    assert_eq!(step(&card, 4), Some(Step::Next), "one at a time");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

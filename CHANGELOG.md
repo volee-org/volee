@@ -37,7 +37,7 @@ Upgrading:
 ### Changed
 
 - **daemon**: Hold a question for a day instead of an hour. Later, or once its session ended, you still answer it from volee when Claude Code can take the answer, and volee says when only the terminal can
-- **daemon**: Give no next action to an agent that waits for you, and neither remind it nor release it, until you answer or set it aside
+- **daemon**: Give no next action to an agent that waits for you, and neither remind it nor release it, until you answer or set it aside. To start a step it proposed is an answer to words that only seem to wait
 - **launch**: Tell every agent to ask you itself, with a question, and never to make you carry a sentence from one session to another
 - **tui**: Show the panel at the bottom only when it serves, at the size of what it says. It opens by itself, moves no selection, and a key typed as it opens answers nothing
 - **tui**: Say on the selected card the keys that work on it
