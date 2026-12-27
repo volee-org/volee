@@ -552,8 +552,6 @@ fn what_an_answer_does_is_never_cut() {
     let mut app = inbox(night());
     select(&mut app, "volee-0-25-0");
     let shown = screen(&mut app, size);
-    // What goes round the question is, and the key that shows it is there.
-    assert!(shown.contains("o whole request"), "{shown}");
     app.now += GUARD_MS;
     app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
     assert!(!app.can_undo(), "the last effect was not on screen");
@@ -566,6 +564,16 @@ fn what_an_answer_does_is_never_cut() {
     assert!(seen.contains("published meanwhile."), "{seen}");
     app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
     assert!(app.can_undo());
+    // What the agent says of its command is, and the key that shows it is there.
+    let mut snapshot = night();
+    snapshot.decisions[1].tool_input = serde_json::json!({
+        "command": "make migrate",
+        "description": "Apply the new tables to the local database, then read them again",
+    });
+    let mut app = inbox(snapshot);
+    select(&mut app, "actions-daemon");
+    let shown = screen(&mut app, size);
+    assert!(shown.contains("o whole request"), "{shown}");
 }
 
 #[test]
@@ -616,12 +624,90 @@ fn a_session_that_ended_has_no_conversation_to_open() {
         let shown = screen(&mut app, SIZES[1]);
         assert!(!shown.contains("Open its conversation"), "{shown}");
         assert!(!shown.contains("1 open"), "{shown}");
+        assert_eq!(digit(&mut app, '1'), None);
         if !declared {
+            assert!(shown.contains(" 2   It does not wait for me"), "{shown}");
+            assert!(shown.contains("2 answer"), "{shown}");
             assert!(matches!(
-                digit(&mut app, '1'),
+                digit(&mut app, '2'),
                 Some(Effect::Call(Call::NotWaiting(..)))
             ));
         }
+    }
+}
+
+#[test]
+fn a_session_that_ends_under_a_key_is_not_set_aside_by_it() {
+    let mut app = inbox(in_words(false));
+    select(&mut app, "review-daemon");
+    for c in ['1', '2', 'x'] {
+        let mut app = app.clone();
+        let mut ended = in_words(false);
+        ended.agents[3].alive = false;
+        ended.agents[3].background = false;
+        app.take(ended);
+        screen(&mut app, SIZES[1]);
+        assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        later(&mut app, GUARD_MS);
+        let aside = key(&mut app, KeyCode::Char(c));
+        let aside = matches!(aside, Some(Effect::Call(Call::NotWaiting(..))));
+        assert_eq!(aside, c != '1', "{c}");
+    }
+}
+
+#[test]
+fn enter_for_the_part_before_does_not_open_the_agent() {
+    // The first part is ticked, the second one has a single answer.
+    let mut snapshot = two_parts(true).snapshot;
+    snapshot.decisions[2].questions[1]["multiSelect"] = serde_json::json!(false);
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    digit(&mut app, '1');
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert!(screen(&mut app, SIZES[1]).contains("Which nest?"));
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    assert_eq!(app.act.mode, Mode::None);
+    later(&mut app, GUARD_MS);
+    let opens = key(&mut app, KeyCode::Enter);
+    assert!(opens.is_some(), "read, it opens the agent");
+    // Nor the line that takes the place of the one just answered.
+    let mut app = inbox(night());
+    select(&mut app, "actions-daemon");
+    assert!(key(&mut app, KeyCode::Char('2')).is_some());
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    // Where the person went themselves, it does not wait.
+    key(&mut app, KeyCode::Char('j'));
+    assert!(key(&mut app, KeyCode::Enter).is_some());
+}
+
+#[test]
+fn a_question_is_never_cut() {
+    let rest = "The first one is the old oak by the river, and the second one is the birch near \
+                the house, which lost a branch in the storm of last week.";
+    let why = "its session ended before it could read it, so nobody has your words there";
+    let mut snapshot = night();
+    let mut card = snapshot.decisions.remove(2);
+    card.questions[0]["question"] = serde_json::json!(format!("Which tree?\n{rest}"));
+    snapshot.lapsed = vec![Lapsed {
+        card,
+        at: NOW - 60_000,
+        only_there: None,
+        typed: BTreeMap::new(),
+        lost: Some(Lost {
+            why: why.to_owned(),
+            at: NOW - 1_000,
+        }),
+    }];
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    let size = (48, 24);
+    let mut seen = screen(&mut app, size);
+    for _ in 0..40 {
+        key(&mut app, KeyCode::Char('J'));
+        seen.push_str(&screen(&mut app, size));
+    }
+    for word in rest.split(' ').chain(why.split(' ')) {
+        assert!(seen.contains(word), "{word}: {seen}");
     }
 }
 

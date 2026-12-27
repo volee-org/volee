@@ -1488,6 +1488,15 @@ impl App {
                 self.open_write();
                 None
             }
+            // As its digit: the key may be meant for the line that was there.
+            Ok(())
+                if what == Do::NotWaiting
+                    && self.on_the_inbox()
+                    && !self.subject().is_some_and(|id| self.armed(&id)) =>
+            {
+                self.dropped("key");
+                None
+            }
             Ok(()) if what == Do::NotWaiting => {
                 let agent = self.agent_here().ok()?;
                 let since = self.guessed_wait(agent)?;

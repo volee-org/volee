@@ -87,6 +87,8 @@ pub(crate) struct Item {
     pub(crate) command: Option<String>,
     pub(crate) effect: Option<Effect>,
     pub(crate) choices: Vec<Choice>,
+    /// The digit of the first choice: the others keep theirs when one is gone.
+    pub(crate) first: usize,
     pub(crate) since: Option<i64>,
     /// When its terminal asks instead.
     pub(crate) ends: Option<i64>,
@@ -108,7 +110,8 @@ impl Item {
     pub(crate) fn subject(&self) -> String {
         self.card.clone().unwrap_or_else(|| {
             let since = self.since.unwrap_or_default();
-            format!("{} {:?} {since}", self.session, self.kind)
+            let does: Vec<Go> = self.choices.iter().map(|choice| choice.go).collect();
+            format!("{} {:?} {since} {does:?}", self.session, self.kind)
         })
     }
 }
@@ -193,6 +196,7 @@ impl App {
             command: None,
             effect: None,
             choices: Vec::new(),
+            first: 1,
             since: agent.and_then(|a| a.since),
             ends: None,
             delta: None,
@@ -264,6 +268,8 @@ impl App {
                 if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
+                    // It is `2`, with a conversation to open or not.
+                    item.first = 2 - item.choices.len();
                     item.choices.push(choice(
                         "It does not wait for me",
                         "This line goes, until its next turn ends.",
