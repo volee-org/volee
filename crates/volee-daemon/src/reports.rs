@@ -574,6 +574,17 @@ fn waits_on(snapshot: &Snapshot, child: &UiAgent) -> &'static str {
     }
 }
 
+/// The action that `child` does, with no result yet.
+fn in_hand<'a>(mission: &'a MissionCard, child: &UiAgent) -> Option<&'a Action> {
+    let its = |a: &&Action| {
+        a.state == ActionStep::Doing
+            && a.agent.is_some()
+            && a.agent == child.launch
+            && a.silent_at.is_none()
+    };
+    mission.actions.iter().find(its)
+}
+
 /// What the actions of the mission say of the turn `child` ended.
 fn actions_of(
     snapshot: &Snapshot,
@@ -933,6 +944,33 @@ pub(crate) fn events(
                 format!("{name} ended its turn"),
                 text,
             ));
+        }
+        // The person cleared it in the middle of an action, and said nothing to it
+        // since: volee neither reminds it nor gives the action up.
+        if let Some(cleared) = facts.and_then(|stop| stop.cleared)
+            && child.alive
+            && at_rest(child.state.as_ref())
+            && now - cleared >= DEAD_MS
+            && !is_reminded_first(snapshot, child, facts, now)
+            && let Some(mission) = mission_of(snapshot, child)
+            && let Some(action) = in_hand(mission, child)
+        {
+            let turn = facts.and_then(|stop| stop.turn).unwrap_or_default();
+            found.push(Event {
+                at: cleared,
+                ..event(
+                    format!("c:{}:{}:{turn}", child.session_id, action.id),
+                    What::Ended,
+                    format!("{name} was cleared in the middle of an action"),
+                    format!(
+                        "The person cleared the conversation of the {who}, which did nothing \
+                         since. It was on {}, which is still in progress, and volee does not \
+                         remind it: a message to it goes on with that action ({program} tell \
+                         {called} \"...\").",
+                        cited(action)
+                    ),
+                )
+            });
         }
         // A coordinator that rests after all its workers did.
         if child.place == Place::Mission && settled(child) {
@@ -1336,6 +1374,9 @@ impl File {
                     .as_ref()
                     .is_some_and(|card| !snapshot.decisions.iter().any(|d| &d.id == card))
                     || r.key.starts_with("qt:") && !asks(&r.child)
+                    // It goes on: somebody wrote to it.
+                    || r.key.starts_with("c:")
+                        && agent(&r.child).is_some_and(|a| busy(a.state.as_ref()))
                     || shut(&r.parent)
                     || shut(&r.child)
                     || agent(&r.parent)

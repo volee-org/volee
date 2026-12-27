@@ -1740,3 +1740,77 @@ fn a_coordinator_cleared_right_after_its_turn_is_heard_by_its_lead() {
     );
     assert!(!rests(none), "nothing says that it did a turn");
 }
+
+/// Nobody writes to it: the agent above would wait for ever.
+#[test]
+fn an_agent_cleared_in_the_middle_of_an_action_is_told_once_to_the_one_above() {
+    let tree = |state: AgentState, action: Action| {
+        let mut worker = agent("new", Place::Worker, Some("coord"), state);
+        worker.launch = Some("l".to_owned());
+        worker.stopped_last = true;
+        let mut tree = mission_tree(worker);
+        tree.missions.push(MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![Action {
+                id: 3,
+                goal: "Count the tax".to_owned(),
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                ..action
+            }],
+            ..MissionCard::default()
+        });
+        tree
+    };
+    let doing = || Action {
+        state: ActionStep::Doing,
+        ..Action::default()
+    };
+    let none = StopFacts::default();
+    let found = |tree: &Snapshot, facts: StopFacts, now: i64| {
+        let stops = HashMap::from([("new".to_owned(), facts)]);
+        events(tree, &stops, &HashSet::new(), "volee", now)
+    };
+    let idle = tree(AgentState::Idle, doing());
+    let minute = NOW + DEAD_MS;
+    // Whether the session before ended a turn or not.
+    for old in [StopFacts::default(), turn(5, 400_000)] {
+        let facts = after("clear", &old, &none);
+        let cleared = |now: i64| {
+            let mut all = found(&idle, facts.clone(), now);
+            all.retain(|e| e.key.starts_with("c:"));
+            all
+        };
+        assert_eq!(cleared(minute - 5001), []);
+        let said = cleared(minute - 5000);
+        assert_eq!(said.len(), 1);
+        assert!(said[0].what.wakes() && said[0].parent == "coord");
+        for words in ["Count the tax", "still in progress", "volee tell new"] {
+            assert!(said[0].text.contains(words), "{}", said[0].text);
+        }
+        let mut file = File::default();
+        assert_eq!(file.record(said.clone(), true, minute).len(), 1);
+        assert_eq!(file.record(cleared(minute + 900_000), true, minute), []);
+        // Somebody wrote to it before that was read.
+        let works = tree(AgentState::Working, doing());
+        assert_eq!(file.withdraw(&works, minute).len(), 1);
+    }
+    let cleared = || after("clear", &none, &none);
+    // It ended no turn since, whatever its state looks like.
+    let all = found(&idle, cleared(), minute);
+    assert_eq!(all.len(), 1, "{all:?}");
+    let quiet = |tree: &Snapshot, facts: StopFacts| {
+        let found = found(tree, facts, minute);
+        assert!(!found.iter().any(|e| e.key.starts_with("c:")), "{found:?}");
+    };
+    // After the left arrow it remembers: it is reminded, as any other.
+    quiet(&idle, after("background", &turn(5, 400_000), &none));
+    quiet(&idle, after("clear", &none, &turn(9, 1000)));
+    quiet(&tree(AgentState::Working, doing()), cleared());
+    let silent = Action {
+        silent_at: Some(NOW),
+        ..doing()
+    };
+    quiet(&tree(AgentState::Idle, silent), cleared());
+    quiet(&tree(AgentState::Idle, Action::default()), cleared());
+}

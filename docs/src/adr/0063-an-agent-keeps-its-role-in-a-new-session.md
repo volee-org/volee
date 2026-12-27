@@ -95,7 +95,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    request, as a rule. After the left arrow it still knows. The notice names the action it
    had in progress too, with the command that says its result. Until the new session ended a
    turn of its own, its rest is no silence ([0061](0061-all-work-is-a-mission.md)): the action
-   stays in progress, and the next one does not start.
+   stays in progress, and the next one does not start. When nobody writes to it for a minute,
+   the agent above is told once: the person cleared it, that action is still in progress, and
+   a message to it goes on with it. A first turn that the person cut is a silence, as any cut
+   turn.
 6. **An agent that was linked counts as what it was linked to**, for `volee deliver`,
    `volee release` and `volee done` too, whatever it was launched for. Its place is the
    worktree it works in, when that is one of a repository where the mission has a branch.
