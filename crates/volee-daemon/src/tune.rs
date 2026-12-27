@@ -5,6 +5,8 @@
 //! What is decided here is pure: who may ask ([`may_change`]), what can be
 //! asked ([`fixed`], [`valid`]) and what becomes of a request now ([`next`]).
 
+mod change;
+
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
