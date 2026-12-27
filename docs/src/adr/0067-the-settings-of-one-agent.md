@@ -165,8 +165,11 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
 
 Each change of a worker leaves one more stopped session in Claude Code's list. `ctrl+x` on an
 old one, with a commit that is on no remote: the first press warned of uncommitted changes, the
-next three removed nothing and said why, and the folder stayed (measured on 2.1.358). With everything pushed it was not measured: it is
-not known whether the folder of the agent stays.
+next three removed nothing and said why, and the folder stayed (measured on 2.1.358). With
+everything committed and pushed, two presses take the old session out, and what becomes of the
+folder depends on the copy (once each): **it stays while the copy runs, and goes once the copy
+is stopped**. What was pushed is safe, but the agent has no folder to come back to: volee says
+so and starts nothing. The guide says to leave the old session where it is.
 
 A file of settings the agent was launched with and that is gone is not given again, nor is
 the change refused for it.
@@ -199,7 +202,8 @@ is gone. The sessions are listed once more, and any that runs in its folder, or 
 said it started, is shown first; the word of the person holds for those and no other. The change
 ends as failed, the Journal says that the person decided it, the messages that waited are not
 delivered, and the agent counts as ended by them: nothing but a new message of theirs starts it
-again. No agent can say it. Until then the agent waits for the person: it is shown so, not as one
+again. A search that is under way then stops at its next look, without judging what it saw: the
+person does not wait for its end. No agent can say it. Until then the agent waits for the person: it is shown so, not as one
 that starts. It still counts as running, so that nothing closes, tidies or starts it meanwhile.
 
 A copy that Claude Code named and lists outside the folder of the agent is not followed until it is

@@ -640,6 +640,13 @@ pub(crate) async fn watch(
                     ui.is_some_and(|ui| ui.was_ended(session, since))
                 })
             },
+            gone: {
+                let path = path.clone();
+                Box::new(move |session| {
+                    let kept = kept::read(&path).unwrap_or_default();
+                    kept.changes.get(session).is_some_and(|e| e.change.gone)
+                })
+            },
         },
         path,
         actions,
@@ -1142,7 +1149,10 @@ impl Tuner {
         // What is seen can change: the person reads the last of it.
         let noted = kept::update(&self.path, |kept| {
             let entry = kept.changes.get_mut(session);
-            let entry = entry.filter(|entry| entry.change.doubt.as_deref() != Some(doubt));
+            let entry = entry.filter(|entry| {
+                // Given up, it is not looked for any more: the next round ends it.
+                entry.change.doubt.as_deref() != Some(doubt) && !entry.change.gone
+            });
             Ok(entry
                 .map(|entry| entry.change.doubt = Some(doubt.to_owned()))
                 .is_some())

@@ -25,6 +25,7 @@ pub(crate) const ANSWERS: &str = "tune-answers";
 /// The open launches.
 type Launches = Box<dyn Fn() -> Result<Vec<LaunchRecord>, String> + Send + Sync>;
 type Ended = Box<dyn Fn(&str, i64) -> bool + Send + Sync>;
+type Gone = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 pub(crate) struct Claude {
     pub(crate) program: String,
@@ -36,6 +37,8 @@ pub(crate) struct Claude {
     pub(crate) launches: Launches,
     /// Whether the person, or an agent that may, ended a session since then.
     pub(crate) ended: Ended,
+    /// Whether the person said that the agent of a session is gone.
+    pub(crate) gone: Gone,
 }
 
 /// Whether the process `pid` of `rows` is the one that `began` then. A list
@@ -309,6 +312,10 @@ impl Hands for Claude {
         Some(command.is_some_and(|command| command.contains("claude")))
     }
 
+    fn given_up(&self, plan: &Plan) -> bool {
+        (self.gone)(&plan.session)
+    }
+
     fn pause(&self, how_long: Duration) {
         std::thread::sleep(how_long);
     }
@@ -366,6 +373,7 @@ mod tests {
             projects: Some(dir.path().to_owned()),
             launches: Box::new(|| Ok(Vec::new())),
             ended: Box::new(|_, _| false),
+            gone: Box::new(|_| false),
         };
         let goes_on = |row: &str, session: &str| {
             let row = Row {
@@ -491,6 +499,7 @@ mod tests {
             git: Some(Arc::new(volee_git::GitCli::new())),
             launches: Box::new(|| Ok(Vec::new())),
             ended: Box::new(|_, _| false),
+            gone: Box::new(|_| false),
             answers: home.join("answers"),
             projects: None,
         };

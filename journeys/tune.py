@@ -223,6 +223,15 @@ def worker(j, repo, label, model="haiku"):
     return Tuned(j, name, repo)
 
 
+def has_said_done(agent):
+    """volee reminds a worker at rest to say that its action is done. Where edits alone are
+    accepted, that command waits for the person: it is said before the mode changes."""
+    j, said = agent.j, agent.name + ": action 1 is done%"
+    done = lambda: rows(j, "SELECT message FROM journal WHERE message LIKE ?", said)
+    j.require(agent.name + " says that its action is done", j.wait(done, 120, 1))
+    agent.rests()
+
+
 def both_changes(agent, what, copy):
     """The effort and the mode, then the model."""
     j, before = agent.j, agent.row()
@@ -347,6 +356,7 @@ def coordinator(j, repo, n):
 
 def worker_changes(j, repo, n):
     agent = worker(j, repo, "worker{}".format(n))
+    has_said_done(agent)
     path = os.path.join(agent.cwd, "new.txt")
     J.write_text(path, "not committed\n")
     both_changes(agent, "worker {}".format(n), True)
@@ -695,9 +705,19 @@ def gone(j, repo, n):
     j.volee("tell", agent.name, "Reply with the single word " + word)
     ended = agent.tune("--cancel")
     j.check(what + ": the person lets it go", ended.returncode == 0, ended.stdout + ended.stderr)
-    end = agent.becomes("failed", "back", timeout=30)
-    j.check(what + ": the change ends as failed", end.get("state") == "failed", end)
+    # In the Journal: nothing runs, so the agent leaves the lists and `volee tune` with them.
+    failed = agent.name + ": NOT changed, and it does not run: the person said that it is gone"
+    since = time.time()
+    j.check(what + ": the change ends as failed",
+            j.wait(lambda: any(failed in m for m in journal(j)), 30, 0.2), journal(j)[-4:])
+    j.say("MEASURE {}: it ended {:.1f} s after the person said that it is gone".format(
+        what, time.time() - since))
     time.sleep(20)
+    j.say("MEASURE {}: it is listed: {}".format(what, bool(agent.row())))
+    agent.tune()
+    closed = j.volee("mission", "close", agent.name, "--undone", "1", "--dry-run")
+    j.say("MEASURE {}: closing its mission -> {} {}".format(
+        what, closed.returncode, (closed.stdout + closed.stderr).strip()[:600]))
     j.check(what + ": nobody started it again", not agent.running(), agent.running())
     j.check(what + ": what was written to it was handed to nobody", rows(
         j, "SELECT COUNT(*) FROM hook_events WHERE event = 'UserPromptSubmit' AND payload LIKE ?",

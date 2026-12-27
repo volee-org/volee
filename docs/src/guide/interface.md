@@ -947,8 +947,10 @@ When volee cannot prove that a session is the agent it launched, it says so and 
 nothing: see [Roles and linking](#roles-and-linking).
 
 A worker goes on in a copy of its conversation, because Claude Code makes one; the old
-session stays in `claude agents`, stopped, and volee no longer counts it. A lead or a
-coordinator keeps its session.
+session stays in `claude agents`, stopped, and volee no longer counts it. Leave it there:
+both sessions share one folder. Once its work is committed and pushed and the agent stopped,
+`ctrl+x` on the old one removes that folder: nothing that was pushed is lost, but the agent
+cannot come back there. A lead or a coordinator keeps its session.
 
 If the agent does not start with the new settings, volee puts the old ones back, once, and
 says why. Claude Code finds out that a model does not exist only at the next turn: until
