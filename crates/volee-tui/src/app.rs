@@ -1110,7 +1110,7 @@ impl App {
             return Some(Section::Missions);
         }
         // Listed even under the lead that has them, as the missions are.
-        if agent.before_missions {
+        if agent.outside_missions() {
             return Some(Section::Before);
         }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())

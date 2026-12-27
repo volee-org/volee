@@ -92,6 +92,22 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// What the journal says of the deliveries that worked since `since`, the
+    /// oldest first: when, the repository, the branch and the sentence.
+    pub fn deliveries(
+        &self,
+        since: i64,
+    ) -> Result<Vec<(i64, String, String, String)>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT at, repo, branch, message FROM journal \
+             WHERE kind = 'deliver' AND ok AND at >= ?1 ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![since], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Whether the journal has an action of `kind` for the change at `tip`
     /// (any outcome): what keeps an automatic action from repeating.
     pub fn journal_has(&self, repo: &str, tip: &str, kind: &str) -> Result<bool, StoreError> {

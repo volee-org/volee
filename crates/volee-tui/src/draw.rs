@@ -1074,7 +1074,7 @@ pub(crate) fn role(agent: &UiAgent) -> &'static str {
         Place::Lead => "lead",
         Place::Mission => "mission",
         // Launched by volee and nothing written yet (ADR 0061).
-        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.before_missions => {
+        Place::Worker if agent.launch.is_some() && !agent.wrote && !agent.outside_missions() => {
             "agent"
         }
         Place::Worker => "worker",

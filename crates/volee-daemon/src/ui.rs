@@ -1869,6 +1869,11 @@ impl Sources {
             (crate::waits::Kept::read(&store), went_on)
         });
         let read = |session: &str| self.digest(session);
+        for agent in &mut agents {
+            let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
+            agent.last_said = digest.last_said();
+        }
+        self.count_deliveries(&launches, &mut agents);
         let lapsed = crate::waits::mark(
             &mut agents,
             &crate::waits::Scene {
@@ -2082,6 +2087,37 @@ impl Sources {
                 ..MissionCard::default()
             })
             .collect()
+    }
+
+    /// How many commits each worker with a branch of its own delivered to its
+    /// mission since it got its place there.
+    fn count_deliveries(&self, launches: &[LaunchRecord], agents: &mut [UiAgent]) {
+        let placed = |agent: &UiAgent| {
+            let of = |r: &&LaunchRecord| Some(&r.id) == agent.launch.as_ref();
+            let record = launches.iter().find(of)?;
+            let seat = record.seat.as_ref().filter(|seat| seat.own)?;
+            agent.on_mission.is_some().then_some((record, seat))
+        };
+        let since = agents.iter().filter_map(placed).map(|(_, s)| s.given_at);
+        let Some(since) = since.min() else {
+            return;
+        };
+        let Some(Ok(told)) = self.store().map(|store| store.deliveries(since)) else {
+            return;
+        };
+        for agent in agents {
+            let Some((record, seat)) = placed(agent) else {
+                continue;
+            };
+            let repo = record.cwd.to_string_lossy();
+            let its = told.iter().filter(|(at, of, branch, _)| {
+                *at >= seat.given_at && *of == repo && *branch == seat.branch
+            });
+            let commits = its.filter_map(|(_, _, _, said)| {
+                crate::trees::commits_said(said, &record.name, &seat.branch)
+            });
+            agent.delivered = Some(commits.sum());
+        }
     }
 
     /// Names the lead that is gone, for the workers it left. Its launch may be

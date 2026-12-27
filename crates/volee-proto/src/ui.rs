@@ -402,6 +402,15 @@ pub struct UiAgent {
     /// none: volee never puts it in one by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub before_missions: bool,
+    /// The first sentence or two of its newest message that teaches something,
+    /// in plain words: what an interface says of an agent whose tool call says
+    /// nothing. It may quote anything: never logged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_said: Option<String>,
+    /// With a branch of its own beside that of its mission: how many commits it
+    /// delivered there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<u32>,
     /// How it looks, the same everywhere and for as long as its mission is open
     /// (ADR 0062). `None` from an older daemon, or in colours this client does
     /// not know: the interface falls back to its own rule.
@@ -419,6 +428,13 @@ impl UiAgent {
     #[must_use]
     pub fn folder(&self) -> &Path {
         self.worked_in.as_deref().unwrap_or(&self.cwd)
+    }
+
+    /// Whether it is listed apart, as launched before the missions. An older
+    /// daemon says so of one linked to a mission since: the mission wins.
+    #[must_use]
+    pub fn outside_missions(&self) -> bool {
+        self.before_missions && self.place == Place::Worker && self.mission.is_none()
     }
 }
 

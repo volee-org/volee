@@ -103,7 +103,7 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
         .collect();
     // Missions with nobody above them, workers of before the missions, or
     // sessions on their own.
-    let kind = |a: &UiAgent| (app.mission_shown(a).is_some(), a.before_missions);
+    let kind = |a: &UiAgent| (app.mission_shown(a).is_some(), a.outside_missions());
     own.retain(|a| kind(a) == kind(root));
     own.sort_by_key(|a| (a.background, App::name(a), a.session_id.clone()));
     own

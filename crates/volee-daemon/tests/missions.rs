@@ -1667,6 +1667,31 @@ fn linking(session: &str, mission: Option<&str>, lead: Option<&str>) -> LinkPara
     }
 }
 
+/// Launched before every launch was part of a mission, and linked to one since.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_of_before_the_missions_is_in_the_one_it_is_linked_to() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    let old = world.worker("old");
+    let body = serde_json::to_string(&old).unwrap();
+    world.store.put_launch("old", &body, 1).unwrap();
+    world.list("old", &world.repo, AgentState::Idle, common::a_process());
+    let is = async |wanted: &dyn Fn(&UiAgent) -> bool| {
+        let old = |a: &UiAgent| a.session_id == "old" && wanted(a);
+        world.snapshot(|s| s.agents.iter().any(old)).await;
+    };
+    is(&|a| a.before_missions && a.mission.is_none()).await;
+    let link = linking("old", Some("cart"), None);
+    world.client.call::<RolesLink>(link).await.unwrap();
+    is(&|a| !a.before_missions && a.mission.as_deref() == Some("cart")).await;
+    let alone = LinkParams {
+        role: Role::Alone,
+        ..linking("old", None, None)
+    };
+    world.client.call::<RolesLink>(alone).await.unwrap();
+    is(&|a| !a.before_missions && a.place == Place::Own).await;
+}
+
 /// A lead that is not above a mission puts an agent of its own in it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lead_links_no_agent_into_the_mission_of_another() {
