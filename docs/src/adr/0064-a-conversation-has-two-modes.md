@@ -4,8 +4,7 @@
   soon as the view opened), [0024](0024-terminal-inside-volee.md) (the way back
   closed the view), [0026](0026-live-view-resizes-the-pane.md) (the size of the
   view) and [0040](0040-requests-over-the-live-view.md) (`f2`). Keeps
-  [0041](0041-keys-follow-what-is-seen.md) and
-  [0059](0059-in-doubt-it-is-not-the-person.md), and applies them to the modes.
+  [0041](0041-keys-follow-what-is-seen.md), and applies it to the modes.
 - Date: 2026-12-27
 
 ## Context
@@ -43,7 +42,7 @@ agent, or it is lost.
    left line mode and fails after that loses what it was sent: nothing tells. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
    nobody, and is said. Only the first letter of a typed text is a key like any
    other, since nothing tells it from one: an `i` there begins to write. When the mode changes without the person, the guard of
-   0059 holds what they were typing.
+   0041 holds what they were typing, for as long as they type on.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
    mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL
    may send, and only while it still reads the mouse. For any other, the view

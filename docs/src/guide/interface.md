@@ -109,7 +109,7 @@ why it did nothing. `?` always lists every key.
 When something changes by itself under your fingers (a request answered
 elsewhere, a view whose agent left, a confirmation that opens, the selected agent
 that leaves the list), a key that would act on it is dropped for half a second,
-with the letters that follow it, longer in the middle of a sentence. The bottom
+with the letters that follow it: in the middle of a sentence, until you pause. The bottom
 line says so: none acts on what you have not seen. In the views, moving, `/`,
 `?`, the menu and changing view always work. The back key, `ctrl+c`
 and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the
@@ -542,7 +542,8 @@ you are where you were, in the same mode.
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
 - A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
-  not sent to the agent. After the key that only closes it, nothing is dropped.
+  not sent to the agent. After the key that only closes it, or that opens a
+  conversation, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal: `↵` opens
   that agent.
 - A key you set with `view.requests` is volee's while the badge shows. The rest
