@@ -586,8 +586,9 @@ impl App {
             return None;
         }
         let opened = self.view_agent(session, ViewMode::Insert);
-        if opened.is_none() {
-            // What follows was for the agent, not for what is there instead.
+        if opened.is_none() || self.demo.is_some() {
+            // What follows was for the agent, not for what is there instead:
+            // the demo has no conversation either, only a window that tells.
             self.hold_the_rest();
         }
         opened
