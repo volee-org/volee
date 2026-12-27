@@ -268,7 +268,8 @@ enum Found {
     Unsure(String),
     /// The one `claude` said it started runs, listed in another folder until now.
     Coming(String),
-    /// The one `claude` said it started is in no list, not even stopped.
+    /// The one `claude` said it started is in no list, not even stopped. The person
+    /// is told where to look; the first session, started again by them, ends the wait.
     Unlisted(String),
     /// The first session of a copy runs again: not by volee.
     First,
@@ -367,8 +368,11 @@ fn unsure(session: &str) -> String {
 }
 
 fn unlisted(short: &str) -> String {
-    format!("claude said that it started it, in the session {short}, and does not list it")
+    format!("claude said that it started it, in the session {short}, {NOT_LISTED}")
 }
+
+/// The end of what is said of a session that was started and is in no list.
+pub(super) const NOT_LISTED: &str = "and does not list it";
 
 /// Why nothing is started again after a start that said nothing.
 pub(super) const SAID_NOTHING: &str = "claude was told to start it, and did not say whether it did";

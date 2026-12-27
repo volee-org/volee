@@ -313,7 +313,7 @@ shows the settings an agent runs with, or changes those you name
 ([what happens to it](interface.md#the-settings-of-an-agent)). The command returns once
 the change is written down: without options, it says where the change is. When something
 runs with the agent and would end, it is named and nothing is asked, unless `--yes` says
-that you agree. A model is `opus`, `sonnet`, `haiku`, `fable`, or one that already worked
+that you agree. What is typed in the prompt of the agent and not sent is lost. A model is `opus`, `sonnet`, `haiku`, `fable`, or one that already worked
 here. Typed by an agent, it is refused, but for the lead above that agent, for the model
 and the effort. `--cancel` lets go of a change that still waits.
 

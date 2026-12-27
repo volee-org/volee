@@ -95,6 +95,7 @@ fn nothing_is_asked_before_enter_and_only_what_changed_is() {
     let text = screen(&mut app, 120, 40);
     assert!(text.contains("about 270 000 tokens"), "{text}");
     assert!(text.contains("copy of its conversation"), "{text}");
+    assert!(text.contains("typed in its prompt and not sent"), "{text}");
     assert!(text.contains("npm run dev"), "{text}");
     let params = asked(key(&mut app, KeyCode::Enter));
     assert_eq!(params.session_id, session);

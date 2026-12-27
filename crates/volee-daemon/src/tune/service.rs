@@ -1017,6 +1017,14 @@ fn out_of_sight(plan: &Plan, why: &str) -> String {
             brings_back(plan)
         );
     }
+    if let (true, Some(short)) = (why.ends_with(change::NOT_LISTED), &plan.started) {
+        return format!(
+            "{why}. Look at it: claude attach {short}. If it opens, leave it: volee follows it \
+             once it is listed. If it does not, bring the agent back as it was, and its messages \
+             go on: {}",
+            brings_back(plan)
+        );
+    }
     format!(
         "it was told to stop, and may be stopped: {why}. volee goes on looking. To bring it back \
          yourself: {}",
@@ -1104,6 +1112,18 @@ mod tests {
         let said = out_of_sight(&plan, change::SAID_NOTHING);
         assert!(said.contains("write it a word"), "{said}");
         assert!(said.contains("If it does not, bring it back"), "{said}");
+        // It was, and nobody lists it: where to look comes first.
+        let started = Plan {
+            started: Some("28ea197e".to_owned()),
+            ..plan.clone()
+        };
+        let why = format!("claude said that it started it {}", change::NOT_LISTED);
+        let said = out_of_sight(&started, &why);
+        let look = said.find("claude attach 28ea197e").unwrap();
+        assert!(
+            look < said.find("claude --bg --resume s1").unwrap(),
+            "{said}"
+        );
         let said = coming(&plan, "28ea197e-1111");
         assert!(said.starts_with("it is coming back"), "{said}");
         assert!(!said.contains("claude --bg"), "{said}");

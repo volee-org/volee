@@ -790,6 +790,8 @@ starts it again on its conversation, a few seconds later. The window says before
 - when: at once if it rests, else at the end of its turn, once no question, no permission
   and no subagent waits. You can close volee meanwhile, and `x` lets the change go;
 - what is kept: its conversation, name, mission, branch and waiting messages;
+- what is lost: words typed in its prompt and not sent, in any terminal that shows it. Send
+  them or copy them first;
 - what it costs: another model reads the whole conversation once without its cache;
 - what ends with it: a server or a command it left running. What only carries its mark,
   with no program above it that is the agent, is said apart: `Not sure that it is its
@@ -821,8 +823,9 @@ who answers. The lead above an agent may change its model and its effort, with
 [`volee tune`](cli.md#writing-resuming-tidying); no agent changes its own. The Journal
 says who asked for what. The decision is
 [ADR 0067](../adr/0067-the-settings-of-one-agent.md). When Claude Code does not say for a
-minute what became of the agent, the window and the Journal say so, with the command that
-brings it back, and volee goes on looking.
+minute what became of the agent, the window and the Journal say so once, with where to look
+and the command that brings it back. volee goes on looking, and keeps its messages until the
+agent is seen again: in its new session, or in the old one that you brought back.
 
 ## Ending an agent
 

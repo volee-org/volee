@@ -391,6 +391,18 @@ fn one_that_claude_started_and_does_not_list_can_run() {
     }
     assert_eq!(fake.did(), "stop first000, start new");
     assert_eq!(fake.running(), ["copy1"]);
+    // It never came: the person brings the first one back, and nothing is held any more.
+    let lost = Fake::with("first000", true).left(Answer::Started("copy1".to_owned()));
+    let mut told = plan.clone();
+    told.answers = vec!["/answers/0".into()];
+    for stage in [Stage::Starting, Stage::Restoring] {
+        let end = make(&lost, &mut told.clone(), stage, &mut note);
+        let End::Failed(_, Some(session)) = end else {
+            panic!("{end:?}");
+        };
+        assert_eq!(session, "first000");
+    }
+    assert_eq!(lost.did(), "");
     fake.hides.set(false);
     let end = make(&fake, &mut plan, Stage::Starting, &mut note);
     assert_eq!(end, End::Back("copy1".to_owned()));

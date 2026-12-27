@@ -117,6 +117,9 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   and messages move to the copy before anything that was held is handed over. The old
   session is no agent any more: it is not shown, resumed, woken or written to, and does
   not hold a release or a close. It is the way back.
+- **A change that waits goes with its agent.** Its mission closed, or the agent released, ended or
+  stopped: the request is let go, its card leaves, and the Journal says why. It is asked again
+  right before each start, since Claude Code can go on listing a session whose launch is over.
 - **What was chosen for one agent follows it** wherever its conversation goes on: a copy, a
   `/clear`, the background ([0063](0063-an-agent-keeps-its-role-in-a-new-session.md)). Left behind, "the lead does
   not answer for it" would give way to the general choice, and a right would be widened without
@@ -147,7 +150,9 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
 ## Consequences
 
 Each change of a worker leaves one more stopped session in Claude Code's list. `ctrl+x` on an
-old one while its copy is stopped was not measured: it is not known whether the folder stays.
+old one, with a commit that is on no remote, was refused four times in a row, with the reason,
+and the folder stayed (measured on 2.1.358). With everything pushed it was not measured: it is
+not known whether the folder of the agent stays.
 
 A file of settings the agent was launched with and that is gone is not given again, nor is
 the change refused for it.
@@ -158,15 +163,22 @@ session that is not the one expected is not followed.
 
 A message handed over but not proven when the agent stops stays on the old session.
 
-**Words typed and not sent** in the prompt of the agent, in a terminal that shows it: it was
-not measured what becomes of them, and they are taken for lost. The person who asks for a
-change sees what they typed. A lead does not: its change waits while a `claude attach` shows
+**Words typed and not sent** in the prompt of the agent, in a terminal that shows it, are lost
+(measured, 3 times out of 3). The window and `volee tune` say so before the yes, whatever is
+open: volee does not see every terminal. The person who asks for a change sees what they
+typed. A lead does not: its change waits while a `claude attach` shows
 the agent, volee's live view included. A session opened from `claude agents` is not seen.
 
 A copy whose answer was lost is only recognised once it had a turn, and nobody gives it one: its
 messages are held. The person is told to look for it, to write it a word if it runs, and to
 bring the agent back with the command only if it does not: the command alone could start a second
 one.
+
+A session that `claude` said it started and that is in no list, not even as stopped, is not taken
+for one that did not start: put back then, there would be two of the agent. Nothing is started.
+After a minute the person reads, once, how to look at it and the command that brings the agent
+back. Its messages wait until it is seen, or until that command was run: the first session
+running again ends the change.
 
 A copy that Claude Code named and lists outside the folder of the agent is not followed until it is
 listed there. The person reads that the agent is coming back, not that it is lost, and its messages

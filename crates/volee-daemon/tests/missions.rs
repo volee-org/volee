@@ -40,6 +40,7 @@ use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, Ro
 use volee_proto::trees::{
     DeliverParams, MissionDeliver, MissionRelease, MissionSeat, ReleaseParams, ReleaseStep,
 };
+use volee_proto::tune::{AskParams, TuneAsk, Wanted};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
@@ -98,6 +99,7 @@ impl World {
             alive: s.state != AgentState::Stopped,
             name: Some(s.id.clone()),
             pid: Some(s.pid),
+            background: s.id.starts_with("bg-"),
             ..ListedSession::new(SessionKey::claude(&s.id), &s.dir, s.state.clone())
         });
         self.harness.set(listed.collect());
@@ -3372,4 +3374,84 @@ async fn a_session_nothing_proves_is_the_agent_once_the_person_links_it() {
         .map(|b| serde_json::from_str::<LaunchRecord>(b).unwrap());
     let written = open.find(|r| r.id == given.id).unwrap();
     assert_eq!(written.session_id.as_deref(), Some("cart"));
+}
+
+/// A change of settings that waits is let go with its agent (ADR 0067): made later,
+/// it would start again an agent whose mission is closed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_change_of_settings_goes_with_the_agent_it_waits_for() {
+    let world = start().await;
+    let state = Paths::rooted(world.repo.with_file_name("volee")).state_dir;
+    let file = state.join("tune.json");
+    let let_go = async |name: &str| {
+        let line = format!("settings of {name}: let go: ");
+        for _ in 0..TRIES {
+            let journal = world.store.journal(50).unwrap();
+            if let Some(line) = journal.iter().find(|j| j.message.contains(&line)) {
+                return line.message.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{name}: {:#?}", world.store.journal(50).unwrap());
+    };
+    let asks = |s: &Snapshot, name: &str| {
+        let mut cards = s.decisions.iter();
+        cards.any(|card| card.session_id == name && card.is_about_settings())
+    };
+    for name in ["bg-cart", "bg-till", "bg-docs"] {
+        let pid = common::a_process();
+        let folder = world.launched(name, None, pid).await.seat.unwrap().folder;
+        world.list(name, &folder, AgentState::Working, pid);
+        let works = |a: &UiAgent| a.session_id == name && a.state == Some(AgentState::Working);
+        world.snapshot(|s| s.agents.iter().any(works)).await;
+        let params = AskParams {
+            session_id: name.to_owned(),
+            wanted: Wanted {
+                effort: Some("high".to_owned()),
+                ..Wanted::default()
+            },
+            ..AskParams::default()
+        };
+        let said = world.client.call::<TuneAsk>(params).await.unwrap();
+        assert!(said.ok, "{said:?}");
+        // The stop waits for the person, and so does nothing else of the agent.
+        let mut waits: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        waits["changes"][name]["change"]["progress"] =
+            serde_json::json!({"state": "ask-again", "why": "it started something"});
+        std::fs::write(&file, waits.to_string()).unwrap();
+        world.list(name, &folder, AgentState::Idle, pid);
+        let rests = |a: &UiAgent| a.session_id == name && a.state == Some(AgentState::Idle);
+        world
+            .snapshot(|s| asks(s, name) && s.agents.iter().any(rests))
+            .await;
+    }
+    // Its mission is closed, and Claude Code still lists it.
+    world.close("bg-cart").await.unwrap();
+    let said = let_go("bg-cart").await;
+    assert!(said.contains("its mission is closed"), "{said}");
+    // It is released.
+    for step in [ReleaseStep::Ends, ReleaseStep::Done] {
+        let (ok, why) = world.release("bg-till", step).await;
+        assert!(ok, "{why}");
+    }
+    let_go("bg-till").await;
+    // It is stopped.
+    let sessions = world.sessions.lock().unwrap().clone();
+    let docs = sessions.iter().find(|s| s.id == "bg-docs").unwrap();
+    world.list("bg-docs", &docs.dir, AgentState::Stopped, docs.pid);
+    let said = let_go("bg-docs").await;
+    assert!(said.contains("stopped"), "{said}");
+    // Nothing is left to ask nor to make, and nothing was touched.
+    let open = |a: &UiAgent| a.change.as_ref().is_some_and(|c| c.progress.open());
+    let over = |s: &Snapshot| {
+        let cards = ["bg-cart", "bg-till", "bg-docs"];
+        !s.agents.iter().any(open) && !cards.iter().any(|name| asks(s, name))
+    };
+    world.snapshot(over).await;
+    let journal = world.store.journal(50).unwrap();
+    let stops = journal
+        .iter()
+        .filter(|j| j.message.contains("stopped for the change"));
+    assert_eq!(stops.count(), 0);
 }
