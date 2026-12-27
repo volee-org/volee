@@ -397,6 +397,176 @@ def midturn(t):
         json.dumps([e.get("message") or e.get("type") for e in b.transcript()[-5:]])[:1500]))
 
 
+def tree_digest(folder):
+    """Every file of a folder and its bytes, `.git` too, and what git says of it."""
+    found = {}
+    for root, _, files in os.walk(folder):
+        for name in files:
+            path = os.path.join(root, name)
+            found[os.path.relpath(path, folder)] = J.digest(path)
+    return found
+
+
+def intact(t):
+    """rm on a folder volee would have made, with everything one can lose in it."""
+    b = byhand(t, "intact")
+    turned(t, b, 0)
+    J.write_text(os.path.join(b.cwd, ".gitignore"), "secret.env\nbuilt/\n")
+    J.write_text(os.path.join(b.cwd, "work.txt"), "work\n")
+    git(b, "add", ".")
+    git(b, "commit", "-qm", "unpushed work")
+    J.write_text(os.path.join(b.cwd, "work.txt"), "work changed\n")
+    J.write_text(os.path.join(b.cwd, "staged.txt"), "staged\n")
+    git(b, "add", "staged.txt")
+    J.write_text(os.path.join(b.cwd, "untracked.txt"), "untracked\n")
+    J.write_text(os.path.join(b.cwd, "secret.env"), "ignored\n")
+    J.write_text(os.path.join(b.cwd, "built", "out.bin"), "ignored\n")
+    for locked in (False, True):
+        if locked:
+            git(b, "worktree", "lock", b.cwd)
+        seen = (tree_digest(b.cwd), git(b, "status", "--porcelain", "--ignored"), git(b, "rev-parse", "HEAD"),
+                git(b, "branch", "--list"), git(b, "worktree", "list"))
+        t.claude("stop", b.session_id[:8])
+        t.j.wait(lambda: not any(s.get("pid") for s in t.rows(b.session_id)), 20, 0.3)
+        t.claude("rm", b.session_id[:8])
+        after = (tree_digest(b.cwd), git(b, "status", "--porcelain", "--ignored"), git(b, "rev-parse", "HEAD"),
+                 git(b, "branch", "--list"), git(b, "worktree", "list"))
+        t.j.check("all is as it was after rm, byte for byte (locked: {})".format(locked), seen == after,
+                  "{} files · {}".format(len(seen[0]), seen[1].replace("\n", " | ")))
+        # The resume then fails: the conversation goes on with the old options.
+        done = t.claude("--bg", "--resume", b.session_id, "--name", b.name, "--settings", b.settings,
+                        "--permission-mode", "bypassPermissions", cwd=b.cwd)
+        t.j.check("the resume is refused", done.returncode != 0)
+        turns = sum(e == "Stop" for e, _ in t.hooks(b.session_id))
+        t.claude("--bg", "--resume", b.session_id, "--name", b.name, "--settings", b.settings, "--model",
+                 "haiku", "--effort", "low", "--", RECALL, cwd=b.cwd)
+        turned(t, b, turns)
+        t.facts(b, "put back after a refused resume")
+
+
+def cleanrm(t):
+    """rm on a worker launched as volee does today, with nothing to lose."""
+    a = t.launch("cleanrm")
+    t.rest(a)
+    t.claude("stop", a.session_id[:8])
+    time.sleep(3)
+    t.claude("rm", a.session_id[:8])
+    t.j.say("folder there: {} · worktrees: {}".format(os.path.isdir(a.cwd), t.j.run(
+        ["git", "-C", t.repo, "worktree", "list"]).stdout))
+    t.claude("--bg", "--resume", a.session_id, *NEW, "--", RECALL, cwd=t.repo)
+    time.sleep(6)
+    t.facts(a, "resumed from the repository after its folder went")
+
+
+def notrust(t):
+    """A worktree made by hand at the place Claude Code uses, only the repository trusted."""
+    J.write_text(os.path.join(t.repo, ".claude", "settings.local.json"),
+                 json.dumps({"env": {"VJ_MARK": "from-the-main-checkout"}}))
+    J.write_text(os.path.join(t.repo, "CLAUDE.local.md"), "The word of the day is plover.\n")
+    for label, more in (("plain", []), ("dashw", ["-w", "dashw"])):
+        tree = os.path.join(t.repo, ".claude", "worktrees", label)
+        if not more:
+            subprocess.run(["git", "-C", t.repo, "worktree", "add", "-q", "-b", label, tree], check=True)
+        name = t.j.prefix + "-" + label
+        t.claude("--bg", *more, "--name", name, "--model", "haiku", "--effort", "low", "--settings",
+                 t.j.hook_settings(), "--allowedTools", "Bash", "--",
+                 "Use the Bash tool to run exactly this, once: printenv VJ_MARK > mark.txt; git -C "
+                 + t.repo + " status --short > outside.txt 2>&1", cwd=t.repo if more else tree)
+        rows = t.j.wait(lambda: t.rows(name=name), 15, 1)
+        t.j.say("{}: {}".format(label, rows))
+        if rows:
+            b = J.Agent(t.j, name, rows[0]["sessionId"], None)
+            b.cwd = tree
+            turned(t, b, 0)
+            t.j.say("{} sees the settings of the main checkout: {!r} · calls {}".format(
+                label, J.read_text(os.path.join(tree, "mark.txt")), json.dumps(b.tool_calls())[:900]))
+            t.job(b)
+
+
+def copy2(t):
+    """The copy with its first words, and what is left of the first one."""
+    a = t.launch("copy2")
+    t.rest(a)
+    t.claude("stop", a.session_id[:8])
+    time.sleep(6)
+    known = {s["sessionId"] for s in t.rows()}
+    t.claude("--bg", "--resume", a.session_id, "--name", a.name, "--settings", t.settings(a),
+             "--append-system-prompt-file", brief(t, a), *NEW, "--", RECALL, cwd=a.cwd)
+    row = t.j.wait(lambda: [s for s in t.rows() if s["sessionId"] not in known], 20, 0.5)[0]
+    b = adopt(t, a, row["sessionId"])
+    turned(t, b, 0)
+    t.facts(b, "the copy, with first words")
+    t.facts(a, "the first one")
+    said = [e.get("message", {}).get("content") for e in b.transcript() if e.get("type") in ("user", "assistant")]
+    t.j.say("turns in the copy: " + json.dumps(said)[:700])
+    t.job(b)
+    listing = t.j.volee("ls", "--json").stdout
+    t.j.say("volee lists: {}".format([(x["name"], x["session_id"][:8], x["mission"], x["state"])
+                                       for x in json.loads(listing)]))
+
+
+def attached(t):
+    b = byhand(t, "attached")
+    turned(t, b, 0)
+    pane = t.j.window(["sh", "-c", "claude attach {}; echo ATTACH-ENDED $?; sleep 300".format(
+        b.session_id[:8])], cwd=b.cwd, name="attached")
+    time.sleep(5)
+    pane.show("attached before")
+    again(t, b, *NEW, prompt=None)
+    time.sleep(4)
+    pane.show("attached after")
+
+
+def second(t):
+    """A copy of a worker of today, then a second change on that copy: is it still a copy?"""
+    a = t.launch("second")
+    t.rest(a)
+    t.claude("stop", a.session_id[:8])
+    time.sleep(6)
+    known = {s["sessionId"] for s in t.rows()}
+    words = ["--name", a.name, "--settings", t.settings(a), "--append-system-prompt-file", brief(t, a),
+             "--allowedTools", "Bash"]
+    t.claude("--bg", "--resume", a.session_id, *words, *NEW, "--", "Use the Bash tool to run exactly: "
+             "git -C " + t.repo + " status --short", cwd=a.cwd)
+    row = t.j.wait(lambda: [s for s in t.rows() if s["sessionId"] not in known], 20, 0.5)[0]
+    b = adopt(t, a, row["sessionId"])
+    turned(t, b, 0)
+    t.j.say("git outside the worktree, in the copy: " + json.dumps(b.tool_calls("Bash"))[:600])
+    t.claude("stop", b.session_id[:8])
+    t.j.wait(lambda: not any(s.get("pid") for s in t.rows(b.session_id)), 20, 0.3)
+    t.claude("rm", b.session_id[:8])
+    t.j.say("folder there: {}".format(os.path.isdir(a.cwd)))
+    t.claude("--bg", "--resume", b.session_id, *words, "--model", "haiku", "--effort", "medium",
+             "--permission-mode", "manual", "--", RECALL, cwd=a.cwd)
+    turned(t, b, 1)
+    t.facts(b, "second change")
+
+
+def tab(t):
+    """A session in a terminal: ended by a signal, resumed in the background, then in a terminal."""
+    import signal
+    import ours
+    a = t.j.agent("tab", READY)
+    t.j.wait(a.resting, 60, 1)
+    pid = a.listed()["pid"]
+    ours.send(ours.known(pid, t.j.workdir), signal.SIGTERM)
+    t.j.wait(lambda: not any(s.get("pid") for s in t.rows(a.session_id)), 20, 0.3)
+    t.claude("--bg", "--resume", a.session_id, "--name", a.name, "--settings", t.j.hook_settings(), *NEW,
+             "--", RECALL, cwd=t.repo)
+    turned(t, a, 1)
+    t.facts(a, "a session of a terminal, resumed in the background with options")
+    a.pane.show("its terminal")
+
+
+def cleanrm8(t):
+    a = t.launch("cleanrm8")
+    t.rest(a)
+    t.claude("stop", a.session_id[:8])
+    time.sleep(12)
+    t.claude("rm", a.session_id[:8])
+    t.j.say("folder there: {}".format(os.path.isdir(a.cwd)))
+
+
 NEW = ["--model", "sonnet", "--effort", "high", "--permission-mode", "acceptEdits"]
 IN_FILE = {"model": "sonnet", "effortLevel": "high", "permissions": {"defaultMode": "acceptEdits"}}
 
@@ -475,6 +645,7 @@ def terminal(t):
 def run(j):
     repo = j.scratch_repository("alone")
     J.write_claude_json(j.claude_config, [j.workdir, repo])
+    j.sandbox_path = repo
     j.volee("repos", "add", repo)
     j.require("the journey's daemon starts", j.start_daemon())
     t = Trial(j, repo)
