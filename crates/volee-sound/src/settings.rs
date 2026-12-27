@@ -294,12 +294,15 @@ mod tests {
     fn the_list_of_settings_has_the_same_defaults() {
         let settings = Settings::default();
         let mut listed = 0;
-        for spec in volee_config::settings::ALL {
+        for spec in volee_config::settings::all() {
             let Some(key) = spec.key.strip_prefix("sound.") else {
                 continue;
             };
             listed += 1;
             assert!(KEYS.contains(&key) && spec.at == key, "{key}");
+            if key.ends_with(".name") {
+                continue;
+            }
             let own = match key.split_once('.') {
                 Some((word, _)) => settings
                     .kind(Kind::parse(word).expect("a kind"))
@@ -310,6 +313,6 @@ mod tests {
             };
             assert_eq!(spec.default.value(), own, "{key}");
         }
-        assert_eq!(listed, 5);
+        assert_eq!(listed, 8);
     }
 }

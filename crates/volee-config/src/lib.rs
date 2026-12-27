@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod chosen;
 pub mod hook_port;
+pub mod locate;
 mod repos;
 pub mod settings;
 

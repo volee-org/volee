@@ -3,7 +3,9 @@
 //!
 //! `config.lua` wins when the person wrote the key there; then what was chosen
 //! in volee; then the default. Everything here is pure: [`crate::chosen`]
-//! reads and writes the files. To add a setting, add one line to [`ALL`].
+//! reads and writes the files. To add a setting, add one line to [`ROWS`]: a
+//! row is what the person sees, and it holds one key, or a few that make one
+//! choice.
 
 use std::collections::BTreeMap;
 
@@ -45,6 +47,8 @@ pub enum Kind {
     /// A theme: only the interface knows those of this machine, so any name
     /// is kept, and one that is not there is shown as such.
     Theme,
+    /// A sound of the system by name, or a file. Empty: the usual one.
+    Sound,
 }
 
 /// A setting.
@@ -63,6 +67,9 @@ pub struct Spec {
     /// Whether it gives an agent a right of the person's: what its file says
     /// then only counts when the daemon wrote it for the person.
     pub guarded: bool,
+    /// Whether it spends the person's quota when on: it is then off when
+    /// nobody can tell what was chosen.
+    pub costly: bool,
 }
 
 const fn spec(key: &'static str, kept: Kept, at: &'static str, kind: Kind, or: Literal) -> Spec {
@@ -73,6 +80,51 @@ const fn spec(key: &'static str, kept: Kept, at: &'static str, kind: Kind, or: L
         kind,
         default: or,
         guarded: false,
+        costly: false,
+    }
+}
+
+/// What a row is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group {
+    /// Who decides.
+    Decides,
+    /// How the person is told.
+    Tells,
+    /// How it looks.
+    Looks,
+}
+
+/// How the keys of a row make its one value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// It has one key.
+    One,
+    /// `wake`, `wait` or `none`, over `reports.enabled` and `reports.wake`.
+    Reports,
+    /// The name of a sound, or `none`, over `enabled` and `name`.
+    Sound,
+}
+
+/// A line of the settings, as the person sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// Its name.
+    pub key: &'static str,
+    /// Where it is listed.
+    pub group: Group,
+    /// How its keys make its value.
+    pub shape: Shape,
+    /// Its keys.
+    pub parts: &'static [Spec],
+}
+
+const fn row(group: Group, parts: &'static [Spec]) -> Row {
+    Row {
+        key: parts[0].key,
+        group,
+        shape: Shape::One,
+        parts,
     }
 }
 
@@ -88,27 +140,115 @@ const BIRDS_AFTER: &[Literal] = &[
     Literal::Word("never"),
 ];
 
+/// Off for one that is not chosen, among the values of a row of a few keys.
+pub const NONE: &str = "none";
+/// The agent above is woken to read a report.
+pub const WAKE: &str = "wake";
+/// The report waits for the next turn of the agent above.
+pub const WAIT: &str = "wait";
+
 /// Every setting, in the order it is shown.
 #[rustfmt::skip]
-pub const ALL: &[Spec] = &[
-    Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) },
-    spec("sound.enabled", Kept::Sound, "enabled", Kind::Switch, ON),
-    spec("sound.volume", Kept::Sound, "volume", Kind::UpTo(100), Literal::Number(70)),
-    spec("sound.question.enabled", Kept::Sound, "question.enabled", Kind::Switch, ON),
-    spec("sound.permission.enabled", Kept::Sound, "permission.enabled", Kind::Switch, OFF),
-    spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF),
-    spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON),
-    spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")),
-    spec("animations", Kept::Settings, "animations", Kind::Switch, ON),
-    spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5)),
-    spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, ON),
-    spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
-    spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
+pub const ROWS: &[Row] = &[
+    row(Group::Decides, &[Spec { guarded: true, ..spec("lead.answers", Kept::Settings, "lead.answers", Kind::Switch, OFF) }]),
+    row(Group::Decides, &[Spec { costly: true, ..spec("review.auto", Kept::Settings, "review.auto", Kind::Switch, ON) }]),
+    Row { key: "reports", group: Group::Decides, shape: Shape::Reports, parts: &[
+        spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
+        spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
+    ] },
+    row(Group::Tells, &[spec("sound.enabled", Kept::Sound, "enabled", Kind::Switch, ON)]),
+    row(Group::Tells, &[spec("sound.volume", Kept::Sound, "volume", Kind::UpTo(100), Literal::Number(70))]),
+    Row { key: "sound.question", group: Group::Tells, shape: Shape::Sound, parts: &[
+        spec("sound.question.enabled", Kept::Sound, "question.enabled", Kind::Switch, ON),
+        spec("sound.question.name", Kept::Sound, "question.name", Kind::Sound, Literal::Word("")),
+    ] },
+    Row { key: "sound.permission", group: Group::Tells, shape: Shape::Sound, parts: &[
+        spec("sound.permission.enabled", Kept::Sound, "permission.enabled", Kind::Switch, OFF),
+        spec("sound.permission.name", Kept::Sound, "permission.name", Kind::Sound, Literal::Word("")),
+    ] },
+    Row { key: "sound.finished", group: Group::Tells, shape: Shape::Sound, parts: &[
+        spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF),
+        spec("sound.finished.name", Kept::Sound, "finished.name", Kind::Sound, Literal::Word("")),
+    ] },
+    row(Group::Tells, &[spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON)]),
+    row(Group::Looks, &[spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto"))]),
+    row(Group::Looks, &[spec("animations", Kept::Settings, "animations", Kind::Switch, ON)]),
+    row(Group::Looks, &[spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5))]),
 ];
 
-/// The setting named `key`.
+/// Every key of every row.
+pub fn all() -> impl Iterator<Item = &'static Spec> {
+    ROWS.iter().flat_map(|row| row.parts)
+}
+
+/// The key named `key`.
 pub fn find(key: &str) -> Option<&'static Spec> {
-    ALL.iter().find(|spec| spec.key == key)
+    all().find(|spec| spec.key == key)
+}
+
+/// The row named `key`.
+pub fn row_of(key: &str) -> Option<&'static Row> {
+    ROWS.iter().find(|row| row.key == key)
+}
+
+impl Row {
+    /// Its one value, from those of its keys, in their order. A sound left to
+    /// the usual one is an empty name.
+    pub fn joined(&self, parts: &[Value]) -> Value {
+        let on = |at: usize| parts.get(at) == Some(&Value::Bool(true));
+        match self.shape {
+            Shape::One => parts.first().cloned().unwrap_or_default(),
+            _ if !on(0) => Value::from(NONE),
+            Shape::Reports => Value::from(if on(1) { WAKE } else { WAIT }),
+            Shape::Sound => parts.get(1).cloned().unwrap_or_default(),
+        }
+    }
+
+    /// What each of its keys is when it is `value`, or why it cannot be.
+    /// `None` leaves a key as it is.
+    pub fn split(&self, value: &Value) -> Result<Vec<(&'static Spec, Option<Value>)>, String> {
+        let parts = self.parts;
+        let (on, off) = (Some(Value::from(true)), Some(Value::from(false)));
+        match (self.shape, value.as_str()) {
+            (Shape::One, _) => {
+                let value = parts[0].checked(value.clone())?;
+                Ok(vec![(&parts[0], Some(value))])
+            }
+            (Shape::Reports, Some(WAKE)) => Ok(vec![(&parts[0], on.clone()), (&parts[1], on)]),
+            (Shape::Reports, Some(WAIT)) => Ok(vec![(&parts[0], on), (&parts[1], off)]),
+            // The sound chosen before stays, for when it is on again.
+            (Shape::Reports | Shape::Sound, Some(NONE)) => {
+                Ok(vec![(&parts[0], off), (&parts[1], None)])
+            }
+            (Shape::Sound, Some(name)) if !name.trim().is_empty() => {
+                Ok(vec![(&parts[0], on), (&parts[1], Some(Value::from(name)))])
+            }
+            _ => Err(format!(
+                "{} is {}, not {}",
+                self.key,
+                self.accepted(),
+                shown(value)
+            )),
+        }
+    }
+
+    /// What it accepts, in words.
+    pub fn accepted(&self) -> String {
+        match self.shape {
+            Shape::One => self.parts[0].accepted(),
+            Shape::Reports => format!("{WAKE}, {WAIT}, {NONE}"),
+            Shape::Sound => format!("the name of a sound, a file, or {NONE}"),
+        }
+    }
+
+    /// The value a person types.
+    pub fn read(&self, typed: &str) -> Result<Value, String> {
+        if self.shape == Shape::One {
+            return self.parts[0].read(typed);
+        }
+        let value = Value::from(typed);
+        self.split(&value).map(|_| value)
+    }
 }
 
 impl Spec {
@@ -119,6 +259,7 @@ impl Spec {
             Kind::UpTo(most) => value.as_u64().is_some_and(|n| n <= u64::from(most)),
             Kind::OneOf(these) => these.iter().any(|one| one.value() == *value),
             Kind::Theme => value.as_str().is_some_and(|name| !name.trim().is_empty()),
+            Kind::Sound => value.is_string(),
         }
     }
 
@@ -133,6 +274,7 @@ impl Spec {
                 .collect::<Vec<_>>()
                 .join(", "),
             Kind::Theme => "the name of a theme".to_owned(),
+            Kind::Sound => "the name of a sound or a file".to_owned(),
         }
     }
 
@@ -141,7 +283,7 @@ impl Spec {
         let value = match (self.kind, typed) {
             (Kind::Switch, "on" | "yes" | "true") => Value::from(true),
             (Kind::Switch, "off" | "no" | "false") => Value::from(false),
-            (Kind::Theme, name) => Value::from(name),
+            (Kind::Theme | Kind::Sound, name) => Value::from(name),
             (_, typed) => typed
                 .parse::<u16>()
                 .map_or_else(|_| Value::from(typed), Value::from),
@@ -187,7 +329,7 @@ impl Written {
     /// Those `says` has a value for.
     pub fn keep(says: impl Fn(&Spec) -> Option<Value>) -> Self {
         Self(
-            ALL.iter()
+            all()
                 .filter_map(|spec| Some((spec.key, says(spec)?)))
                 .collect(),
         )
@@ -244,6 +386,17 @@ pub enum Source {
     Default,
 }
 
+/// What `config.lua` says of one setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Config<'a> {
+    /// Nothing: the person left it out.
+    Silent,
+    /// This.
+    Says(&'a Value),
+    /// It does not load; it said this when it last did, if it said anything.
+    Unread(Option<&'a Value>),
+}
+
 /// What a file of volee's says of one setting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Said<'a> {
@@ -289,12 +442,13 @@ impl Settled {
 /// The value of `spec`: `config.lua` when the person wrote it there, else what
 /// its file says, else its default.
 ///
-/// A file that cannot be read never turns anything on: what the daemon
-/// remembers holds, and a switch it does not remember is off. What a file says
-/// of a guarded setting only counts when the daemon remembers the same.
+/// A file that cannot be read never gives a right nor spends anything: what
+/// the daemon remembers holds, and what it does not remember is off when it
+/// costs, else its default. What a file says of a guarded setting only counts
+/// when the daemon remembers the same.
 pub fn settle(
     spec: &'static Spec,
-    config: Option<&Value>,
+    config: Config<'_>,
     said: Said<'_>,
     memory: Memory<'_>,
 ) -> Settled {
@@ -304,10 +458,25 @@ pub fn settle(
         source,
         problem,
     };
-    if let Some(value) = config {
-        return settled(value.clone(), Source::ConfigLua, None);
-    }
     let default = || spec.default.value();
+    match config {
+        Config::Silent => {}
+        Config::Unread(None) if !spec.guarded => {}
+        Config::Says(value) => return settled(value.clone(), Source::ConfigLua, None),
+        // It may say no, and nobody can tell.
+        Config::Unread(_) if spec.guarded => {
+            let why = "config.lua does not load, and may say otherwise".to_owned();
+            return settled(default(), Source::Default, Some(why));
+        }
+        Config::Unread(value) => {
+            let why = "config.lua does not load: this is what it said before".to_owned();
+            return settled(
+                value.cloned().unwrap_or_default(),
+                Source::ConfigLua,
+                Some(why),
+            );
+        }
+    }
     let file = spec.kept.file();
     let problem = match said {
         Said::Nothing => return settled(default(), Source::Default, None),
@@ -333,7 +502,7 @@ pub fn settle(
         // A right is not given on a memory alone.
         _ if spec.guarded => (default(), Source::Default),
         Memory::This(value) => (value.clone(), Source::Chosen),
-        Memory::None if spec.kind == Kind::Switch => (Value::Bool(false), Source::Default),
+        Memory::None if spec.costly => (Value::Bool(false), Source::Default),
         Memory::None | Memory::Nothing => (default(), Source::Default),
     };
     settled(value, source, Some(problem))
@@ -351,14 +520,14 @@ mod tests {
 
     #[test]
     fn each_setting_is_there_once_and_accepts_its_default() {
-        for spec in ALL {
+        for spec in all() {
             assert_eq!(find(spec.key), Some(spec), "{} is there twice", spec.key);
             assert!(spec.accepts(&spec.default.value()), "{}", spec.key);
             let place = |other: &&Spec| (other.kept, other.at) == (spec.kept, spec.at);
-            assert_eq!(ALL.iter().filter(place).count(), 1, "{}", spec.at);
+            assert_eq!(all().filter(place).count(), 1, "{}", spec.at);
         }
         // Only the right of the person's is guarded.
-        let guarded: Vec<&str> = ALL.iter().filter(|s| s.guarded).map(|s| s.key).collect();
+        let guarded: Vec<&str> = all().filter(|s| s.guarded).map(|s| s.key).collect();
         assert_eq!(guarded, ["lead.answers"]);
     }
 
@@ -372,47 +541,97 @@ mod tests {
             assert_eq!(settled.problem, None);
             (settled.on(), settled.source)
         };
-        assert_eq!(by(None, Said::Nothing), (true, Source::Default));
-        assert_eq!(by(None, Said::This(&off)), (false, Source::Chosen));
+        assert_eq!(by(Config::Silent, Said::Nothing), (true, Source::Default));
         assert_eq!(
-            by(Some(&on), Said::This(&off)),
+            by(Config::Silent, Said::This(&off)),
+            (false, Source::Chosen)
+        );
+        assert_eq!(
+            by(Config::Says(&on), Said::This(&off)),
             (true, Source::ConfigLua),
             "the person's own file wins, even with the value of the default"
         );
-        assert_eq!(by(Some(&on), Said::Unreadable), (true, Source::ConfigLua));
+        assert_eq!(
+            by(Config::Says(&on), Said::Unreadable),
+            (true, Source::ConfigLua)
+        );
     }
 
     #[test]
-    fn a_file_that_cannot_be_read_turns_nothing_on() {
-        for spec in ALL.iter().filter(|spec| spec.kind == Kind::Switch) {
-            let unknown = settle(spec, None, Said::Unreadable, Memory::None);
-            assert!(!unknown.on(), "{}", spec.key);
+    fn a_file_that_cannot_be_read_gives_no_right_spends_nothing_and_silences_nobody() {
+        for spec in all().filter(|spec| spec.kind == Kind::Switch) {
+            let unknown = settle(spec, Config::Silent, Said::Unreadable, Memory::None);
+            let kept = spec.default == ON && !spec.costly;
+            assert_eq!(unknown.on(), kept, "{}", spec.key);
             assert!(unknown.problem.is_some());
             let off = json!(false);
-            let off = settle(spec, None, Said::Unreadable, Memory::This(&off));
+            let off = settle(spec, Config::Silent, Said::Unreadable, Memory::This(&off));
             assert!(!off.on(), "{}", spec.key);
         }
+        assert!(the("review.auto").costly);
         // What nobody had chosen stays at its default.
-        let wake = settle(the("reports.wake"), None, Said::Unreadable, Memory::Nothing);
-        assert!(wake.on());
-        assert_eq!(wake.source, Source::Default);
+        let auto = the("review.auto");
+        let auto_of = |said, memory| settle(auto, Config::Silent, said, memory);
+        assert!(auto_of(Said::Unreadable, Memory::Nothing).on());
         // A value of the wrong kind is no value either.
         let word = json!("yes");
-        let auto = settle(
-            the("review.auto"),
-            None,
-            Said::This(&word),
-            Memory::This(&json!(false)),
+        let wrong = auto_of(Said::This(&word), Memory::This(&json!(false)));
+        assert!(!wrong.on());
+        assert!(wrong.problem.unwrap().contains("settings.json says yes"));
+    }
+
+    #[test]
+    fn a_config_lua_that_no_longer_loads_keeps_what_it_said_but_gives_no_right() {
+        let (on, off) = (json!(true), json!(false));
+        let by = |key, config| settle(the(key), config, Said::This(&on), Memory::This(&on));
+        let auto = by("review.auto", Config::Unread(Some(&off)));
+        assert!(!auto.on() && auto.problem.is_some());
+        assert_eq!(auto.source, Source::ConfigLua);
+        assert!(by("review.auto", Config::Unread(None)).on());
+        for said in [None, Some(&on)] {
+            let answers = by("lead.answers", Config::Unread(said));
+            assert!(!answers.on() && answers.problem.is_some());
+        }
+    }
+
+    #[test]
+    fn a_row_of_a_few_keys_is_one_choice() {
+        let reports = row_of("reports").unwrap();
+        for (value, enabled, wake) in [(WAKE, true, true), (WAIT, true, false)] {
+            let parts = reports.split(&json!(value)).unwrap();
+            let values: Vec<Value> = parts.iter().filter_map(|(_, v)| v.clone()).collect();
+            assert_eq!(values, [json!(enabled), json!(wake)]);
+            assert_eq!(reports.joined(&values), json!(value));
+        }
+        assert_eq!(reports.joined(&[json!(false), json!(true)]), json!(NONE));
+        assert!(
+            reports
+                .split(&json!(true))
+                .unwrap_err()
+                .contains("wake, wait, none")
         );
-        assert!(!auto.on());
-        assert!(auto.problem.unwrap().contains("settings.json says yes"));
+        let sound = row_of("sound.permission").unwrap();
+        let parts = sound.split(&json!("Ping")).unwrap();
+        assert_eq!(
+            parts[0],
+            (the("sound.permission.enabled"), Some(json!(true)))
+        );
+        assert_eq!(
+            parts[1],
+            (the("sound.permission.name"), Some(json!("Ping")))
+        );
+        let none = sound.split(&json!(NONE)).unwrap();
+        assert_eq!((&none[0].1, &none[1].1), (&Some(json!(false)), &None));
+        assert_eq!(sound.joined(&[json!(true), json!("Ping")]), json!("Ping"));
+        assert!(sound.split(&json!(" ")).is_err());
+        assert_eq!(row_of("theme").unwrap().read("nord"), Ok(json!("nord")));
     }
 
     #[test]
     fn a_right_counts_only_when_the_daemon_wrote_it_for_the_person() {
         let answers = the("lead.answers");
         let (on, off) = (json!(true), json!(false));
-        let by = |said, memory| settle(answers, None, said, memory);
+        let by = |said, memory| settle(answers, Config::Silent, said, memory);
         let chosen = by(Said::This(&on), Memory::This(&on));
         assert!(chosen.on() && chosen.problem.is_none());
         for memory in [Memory::None, Memory::Nothing, Memory::This(&off)] {
@@ -425,7 +644,7 @@ mod tests {
         assert!(!by(Said::Nothing, Memory::This(&on)).on());
         assert!(!by(Said::Unreadable, Memory::This(&on)).on());
         // The person's own file needs nobody.
-        assert!(settle(answers, Some(&on), Said::Nothing, Memory::None).on());
+        assert!(settle(answers, Config::Says(&on), Said::Nothing, Memory::None).on());
     }
 
     #[test]

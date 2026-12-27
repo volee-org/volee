@@ -76,12 +76,14 @@ pub fn write(path: &Path, table: &Map<String, Value>) -> io::Result<()> {
     written
 }
 
-/// Keeps `value` for `spec` in its file at `path`, or takes away what was
-/// chosen. A file that cannot be read is left as it is.
-pub fn choose(path: &Path, spec: &Spec, value: Option<&Value>) -> io::Result<()> {
+/// Keeps these values in the file at `path`, together; `None` takes away what
+/// was chosen. A file that cannot be read is left as it is.
+pub fn choose(path: &Path, values: &[(&Spec, Option<&Value>)]) -> io::Result<()> {
     let mut table = read(path)?;
     let before = table.clone();
-    put(&mut table, spec.at, value);
+    for (spec, value) in values {
+        put(&mut table, spec.at, *value);
+    }
     if table == before {
         return Ok(());
     }
@@ -131,13 +133,13 @@ mod tests {
         let auto = find("review.auto").unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
         std::fs::write(&file, r#"{"later": {"x": 1}, "review": {"new": 2}}"#).unwrap();
-        choose(&file, auto, Some(&json!(false))).unwrap();
+        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::This(&json!(false)));
         assert_eq!(
             Value::Object(read(&file).unwrap()),
             json!({ "later": { "x": 1 }, "review": { "new": 2, "auto": false } })
         );
-        choose(&file, auto, None).unwrap();
+        choose(&file, &[(auto, None)]).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
         assert!(!config.exists(), "config.lua is never written");
         let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
@@ -153,7 +155,7 @@ mod tests {
         for broken in ["{ \"review\": ", "[]", ""] {
             std::fs::write(&file, broken).unwrap();
             assert_eq!(Chosen::read(&config).said(auto), Said::Unreadable);
-            choose(&file, auto, Some(&json!(true))).expect_err("not written over");
+            choose(&file, &[(auto, Some(&json!(true)))]).expect_err("not written over");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
         }
     }
@@ -167,12 +169,12 @@ mod tests {
         let file = dir.path().join("settings.json");
         std::os::unix::fs::symlink(&real, &file).unwrap();
         let auto = find("review.auto").unwrap();
-        choose(&file, auto, Some(&json!(false))).unwrap();
+        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
         assert!(file.is_symlink());
         assert!(std::fs::read_to_string(&real).unwrap().contains("false"));
         // One that leads nowhere is not replaced by a file.
         std::fs::remove_file(&real).unwrap();
-        choose(&file, auto, Some(&json!(false))).expect_err("a link that leads nowhere");
+        choose(&file, &[(auto, Some(&json!(false)))]).expect_err("a link that leads nowhere");
         assert!(file.is_symlink());
     }
 }
