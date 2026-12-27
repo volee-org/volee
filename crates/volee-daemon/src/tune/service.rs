@@ -437,12 +437,13 @@ pub(crate) fn show(
         let shown = |c: &Change| if c.gone { GONE_MS } else { SHOWN_MS };
         let new = |c: &&Change| c.progress.open() || now - c.since < shown(c);
         agent.change = change.filter(new).cloned();
-        // Stopped by volee for a few seconds, it did not end: nobody is told so,
-        // and nobody starts it again meanwhile.
+        // Stopped by volee for a few seconds, it did not end nor went on elsewhere:
+        // nobody is told so, and nobody starts it again meanwhile.
         if matches!(&agent.change, Some(c) if c.progress == Progress::Stopped) {
             agent.state = Some(volee_core::state::AgentState::Launching);
             agent.alive = true;
             agent.ended = None;
+            agent.doubt = None;
         }
     }
 }
@@ -1210,6 +1211,39 @@ mod tests {
         assert!(not_undone(&undo, "no").ends_with("é…"));
         undo.words = None;
         assert_eq!(not_undone(&undo, "no"), "no such model; no");
+    }
+
+    #[test]
+    fn an_agent_stopped_for_a_change_did_not_go_on_elsewhere() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(kept::FILE);
+        let wanted = Wanted {
+            effort: Some("high".to_owned()),
+            ..Wanted::default()
+        };
+        let shown = |progress: Progress| {
+            kept::update(&path, |kept| {
+                kept.changes.clear();
+                kept.ask("w", &wanted, None, Vec::new(), String::new(), now_ms())?;
+                kept.progress("w", progress, now_ms());
+                Ok(())
+            })
+            .unwrap();
+            let mut agents = [UiAgent {
+                session_id: "w".to_owned(),
+                ended: Some(volee_proto::ui::Ended::ByThePerson),
+                doubt: Some(volee_proto::ui::Doubt::default()),
+                ..UiAgent::default()
+            }];
+            show(&path, &[], &|_| Arc::default(), &mut agents);
+            let [agent] = agents;
+            agent
+        };
+        let agent = shown(Progress::Stopped);
+        assert!(agent.alive && agent.ended.is_none() && agent.doubt.is_none());
+        // Not stopped by volee, the doubt is a true one.
+        let why = "it works".to_owned();
+        assert!(shown(Progress::Waiting { why }).doubt.is_some());
     }
 
     #[test]

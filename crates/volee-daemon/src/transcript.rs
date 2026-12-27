@@ -247,32 +247,6 @@ fn head(projects: &Path, cwd: &Path, session: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// The session `session` is a copy of, as its transcript says it once it had a
-/// turn (measured on 2.1.358). A copy of a copy names them all, the oldest first:
-/// the last one is the one that was copied. Said in any other way, it is `None`.
-pub(crate) fn copied_from(projects: &Path, cwd: &Path, session: &str) -> Option<String> {
-    copied_in(&head(projects, cwd, session)?, session)
-}
-
-fn copied_in(bytes: &[u8], session: &str) -> Option<String> {
-    let head = String::from_utf8_lossy(bytes);
-    let mut said = head
-        .lines()
-        .filter(|line| line.contains("\"derived-from\""))
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|entry| {
-            let is = |key: &str, value: &str| entry.get(key).and_then(Value::as_str) == Some(value);
-            // A copy may hold the lines of the one it copies.
-            is("type", "derived-from") && is("sessionId", session)
-        });
-    let entry = said.next()?;
-    let last = entry.get("sessions")?.as_array()?.last()?;
-    let from = last.get("id")?.as_str()?;
-    let is_copy = last.get("via")?.as_str()? == "fork" && file_of(from).is_some();
-    // Said twice, nobody knows which one holds.
-    (is_copy && said.next().is_none()).then(|| from.to_owned())
-}
-
 fn before_in(bytes: &[u8], session: &str) -> Before {
     let head = String::from_utf8_lossy(bytes);
     let mut spoken = false;
@@ -1277,39 +1251,6 @@ mod tests {
         names("p", &[]);
         assert_eq!(of("p"), Origin::None);
         assert_eq!(of("nowhere"), Origin::Unread);
-    }
-
-    #[test]
-    fn a_copy_says_which_session_it_copied_last() {
-        let line = |of: &str, sessions: &str| {
-            format!(r#"{{"type":"derived-from","v":1,"sessionId":"{of}","sessions":{sessions}}}"#)
-        };
-        let one = r#"{"type":"claude_code_session","id":"a1","via":"fork"}"#;
-        let two = r#"{"type":"claude_code_session","id":"b2","via":"fork"}"#;
-        let read = |text: &str| copied_in(text.as_bytes(), "c3");
-        let first = line("c3", &format!("[{one}]"));
-        assert_eq!(read(&first).as_deref(), Some("a1"));
-        let chain = line("c3", &format!("[{one},{two}]"));
-        assert_eq!(read(&chain).as_deref(), Some("b2"), "the oldest first");
-        // The copied lines say where the other one came from.
-        let copied = format!("{}\n{chain}", line("b2", &format!("[{one}]")));
-        assert_eq!(read(&copied).as_deref(), Some("b2"));
-
-        for unknown in [
-            String::new(),
-            r#"{"type":"user","sessionId":"c3"}"#.to_owned(),
-            line("b2", &format!("[{one}]")),
-            line("c3", "[]"),
-            line("c3", &format!("{{\"0\":{one}}}")),
-            line("c3", r#"["a1"]"#),
-            line("c3", r#"[{"id":"a1"}]"#),
-            line("c3", r#"[{"id":"a1","via":"clear"}]"#),
-            line("c3", r#"[{"id":"../a1","via":"fork"}]"#),
-            line("c3", &format!("[{one}")),
-            format!("{first}\n{chain}"),
-        ] {
-            assert_eq!(read(&unknown), None, "{unknown}");
-        }
     }
 
     #[test]

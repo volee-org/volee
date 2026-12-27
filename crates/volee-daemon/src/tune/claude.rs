@@ -17,6 +17,7 @@ use volee_proto::records::LaunchRecord;
 
 use super::change::{Answer, Hands, NotStarted, Plan, Row};
 use crate::actions::fix::PATIENCE;
+use crate::transcript::{Origin, origin};
 
 /// The folder of the answers of `claude`, in the state directory.
 pub(crate) const ANSWERS: &str = "tune-answers";
@@ -268,11 +269,9 @@ impl Hands for Claude {
 
     fn goes_on_from(&self, row: &Row, plan: &Plan) -> bool {
         let cwd = row.cwd.as_deref().unwrap_or(&plan.folder);
-        let copied = self
-            .projects
-            .as_deref()
-            .and_then(|projects| crate::transcript::copied_from(projects, cwd, &row.session));
-        copied.as_ref() == Some(&plan.session)
+        let from = |projects: &PathBuf| origin(projects, cwd, &row.session);
+        let from = self.projects.as_ref().map(from);
+        from == Some(Origin::Forked(plan.session.clone()))
     }
 
     fn lives(&self, pid: u32) -> Option<bool> {
@@ -299,6 +298,51 @@ mod tests {
         assert_eq!(rows[0].cwd.as_deref(), Some(Path::new("/w")));
         assert_eq!(rows[0].name.as_deref(), Some("cart"));
         assert!(super::rows("nothing").is_none());
+    }
+
+    #[test]
+    fn a_session_goes_on_from_the_agent_when_it_is_a_copy_of_its_last_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("-w");
+        std::fs::create_dir_all(&project).unwrap();
+        let names = |session: &str, before: &[(&str, &str)]| {
+            let of = |(id, via): &(&str, &str)| serde_json::json!({"id": id, "via": via});
+            let line = serde_json::json!({"type": "derived-from", "sessionId": session,
+                "sessions": before.iter().map(of).collect::<Vec<_>>()});
+            let file = project.join(format!("{session}.jsonl"));
+            std::fs::write(file, format!("{line}\n")).unwrap();
+        };
+        let claude = Claude {
+            program: "false".to_owned(),
+            git: None,
+            answers: dir.path().join("answers"),
+            projects: Some(dir.path().to_owned()),
+            launches: Box::new(|| Ok(Vec::new())),
+            ended: Box::new(|_, _| false),
+        };
+        let goes_on = |row: &str, session: &str| {
+            let row = Row {
+                session: row.to_owned(),
+                cwd: Some("/w".into()),
+                ..Row::default()
+            };
+            let plan = Plan {
+                session: session.to_owned(),
+                ..Plan::default()
+            };
+            claude.goes_on_from(&row, &plan)
+        };
+        // Two `/clear`, then a copy: of the last one, wherever it is named.
+        names("b", &[("a", "clear")]);
+        names("c", &[("b", "clear"), ("a", "clear")]);
+        names("d", &[("c", "fork"), ("b", "clear"), ("a", "clear")]);
+        assert!(goes_on("d", "c"));
+        assert!(!goes_on("d", "a") && !goes_on("d", "b"));
+        assert!(!goes_on("c", "b"), "cleared, not copied");
+        // A copy of a copy.
+        names("e", &[("c", "fork"), ("d", "fork")]);
+        assert!(goes_on("e", "d") && !goes_on("e", "c"));
+        assert!(!goes_on("nowhere", "c"));
     }
 
     #[test]
