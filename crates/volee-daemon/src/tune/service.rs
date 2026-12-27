@@ -25,7 +25,8 @@ use super::claude::{self, Claude};
 use super::kept::{self, Entry, Given, Undo};
 use super::plan::{self, Ground};
 use super::{
-    Agreed, Next, ends_with, fixed, is_open, may_change, next, person_says, valid, values, way,
+    Agreed, Next, ends_with, fixed, is_open, may_change, next, person_says, taken_back, valid,
+    values, way,
 };
 use crate::actions::Actions;
 use crate::acts::{caller_of, now_ms};
@@ -437,6 +438,13 @@ pub(crate) async fn watch(
                 let store = crate::ui::launch_store(&of).map_err(|error| error.to_string())?;
                 store.open()
             }),
+            ended: {
+                let shared = Arc::clone(&shared);
+                Box::new(move |session, since| {
+                    let ui = shared.ui.get();
+                    ui.is_some_and(|ui| ui.was_ended(session, since))
+                })
+            },
         },
         path,
         actions,
@@ -572,6 +580,12 @@ impl Tuner {
             missing_ms: self.missing(snapshot, session),
             claimed,
         };
+        if let Ok(store) = crate::ui::launch_store(&self.shared)
+            && let Ok(launches) = store.open()
+            && let Some(why) = taken_back(&launches, |record| record.is_of(session))
+        {
+            return Next::Drop(why);
+        }
         let next = next(snapshot, agreed);
         // An undo brings back what the person had: nobody is asked for it.
         if entry.by.is_some()
@@ -680,6 +694,7 @@ impl Tuner {
         };
         let mut plan = plan::plan(&known.agent, record, &ground, &now, &new)?;
         plan.undoes = entry.undo.is_some();
+        plan.asked_at = entry.change.since;
         if let Some(words) = entry.undo.as_ref().and_then(|undo| undo.words.clone()) {
             plan.with.extend(["--".to_owned(), words]);
         }
@@ -784,6 +799,7 @@ impl Tuner {
                 (None, None, Progress::Failed { why, restored })
             }
             End::StillRuns(_) => return,
+            End::LetGo(why) => (None, None, Progress::Dropped { why }),
             End::NotYet(why) => {
                 self.doubt(session, &name, &out_of_sight(&plan, &why));
                 return;
@@ -902,6 +918,7 @@ impl Tuner {
                 )
             }
             Progress::Failed { why, restored } => (false, failed(why, *restored)),
+            Progress::Dropped { why } => (true, format!("let go: {why}")),
             _ => (true, String::new()),
         };
         let noted = kept::update(&self.path, |kept| {
@@ -1000,6 +1017,14 @@ fn out_of_sight(plan: &Plan, why: &str) -> String {
             brings_back(plan)
         );
     }
+    if let (true, Some(short)) = (why.ends_with(change::NOT_LISTED), &plan.started) {
+        return format!(
+            "{why}. Look at it: claude attach {short}. If it opens, leave it: volee follows it \
+             once it is listed. If it does not, bring the agent back as it was, and its messages \
+             go on: {}",
+            brings_back(plan)
+        );
+    }
     format!(
         "it was told to stop, and may be stopped: {why}. volee goes on looking. To bring it back \
          yourself: {}",
@@ -1087,6 +1112,18 @@ mod tests {
         let said = out_of_sight(&plan, change::SAID_NOTHING);
         assert!(said.contains("write it a word"), "{said}");
         assert!(said.contains("If it does not, bring it back"), "{said}");
+        // It was, and nobody lists it: where to look comes first.
+        let started = Plan {
+            started: Some("28ea197e".to_owned()),
+            ..plan.clone()
+        };
+        let why = format!("claude said that it started it {}", change::NOT_LISTED);
+        let said = out_of_sight(&started, &why);
+        let look = said.find("claude attach 28ea197e").unwrap();
+        assert!(
+            look < said.find("claude --bg --resume s1").unwrap(),
+            "{said}"
+        );
         let said = coming(&plan, "28ea197e-1111");
         assert!(said.starts_with("it is coming back"), "{said}");
         assert!(!said.contains("claude --bg"), "{said}");

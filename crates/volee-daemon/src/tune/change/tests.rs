@@ -13,6 +13,8 @@ struct Fake {
     /// Starting without a problem of its own never runs.
     dead: Cell<bool>,
     missing: Option<String>,
+    /// It is not to run any more once this many things were done.
+    let_go_after: Option<usize>,
     /// The listing says this many times that it runs, whatever was done.
     slow: Cell<usize>,
     /// The listing answers nothing this many times, once something was done.
@@ -90,6 +92,12 @@ impl Fake {
 impl Hands for Fake {
     fn missing(&self, _: &Plan) -> Option<String> {
         self.missing.clone()
+    }
+
+    fn let_go(&self, _: &Plan) -> Result<Option<String>, String> {
+        let done = self.did.borrow().len();
+        let gone = self.let_go_after.is_some_and(|after| done >= after);
+        Ok(gone.then(|| "its mission is closed".to_owned()))
     }
 
     fn listed(&self) -> Result<Vec<Row>, String> {
@@ -265,6 +273,21 @@ fn nothing_is_stopped_when_it_cannot_be_written_down() {
 }
 
 #[test]
+fn an_agent_let_go_is_neither_stopped_nor_started_again() {
+    let end_of = |after: usize, refuses: bool| {
+        let mut fake = Fake::with("first000", true);
+        (fake.let_go_after, fake.refuses) = (Some(after), refuses);
+        let (end, _) = run(&fake, Way::Copy, Stage::Untouched);
+        assert_eq!(end, End::LetGo("its mission is closed".to_owned()));
+        fake.did()
+    };
+    assert_eq!(end_of(0, false), "");
+    // While it was stopped, then while it was to be put back.
+    assert_eq!(end_of(1, false), "stop first000");
+    assert_eq!(end_of(2, true), "stop first000, start new");
+}
+
+#[test]
 fn nothing_is_stopped_when_nobody_can_say_that_it_runs() {
     let stopped = Fake::with("first000", false);
     let (end, noted) = run(&stopped, Way::Same, Stage::Untouched);
@@ -368,6 +391,18 @@ fn one_that_claude_started_and_does_not_list_can_run() {
     }
     assert_eq!(fake.did(), "stop first000, start new");
     assert_eq!(fake.running(), ["copy1"]);
+    // It never came: the person brings the first one back, and nothing is held any more.
+    let lost = Fake::with("first000", true).left(Answer::Started("copy1".to_owned()));
+    let mut told = plan.clone();
+    told.answers = vec!["/answers/0".into()];
+    for stage in [Stage::Starting, Stage::Restoring] {
+        let end = make(&lost, &mut told.clone(), stage, &mut note);
+        let End::Failed(_, Some(session)) = end else {
+            panic!("{end:?}");
+        };
+        assert_eq!(session, "first000");
+    }
+    assert_eq!(lost.did(), "");
     fake.hides.set(false);
     let end = make(&fake, &mut plan, Stage::Starting, &mut note);
     assert_eq!(end, End::Back("copy1".to_owned()));

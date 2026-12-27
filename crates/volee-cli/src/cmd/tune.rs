@@ -101,6 +101,7 @@ fn warned(tuning: &Tuning, wanted: &Wanted) -> Vec<String> {
     let mut lines: Vec<String> = Ends::sorted(&tuning.ends_with_it)
         .map(|ends| printable(&ends.said()).into_owned())
         .collect();
+    lines.push("lost: what is typed in its prompt and not sent".to_owned());
     if tuning.way == Way::Copy {
         lines.push(
             "it goes on in a copy of its conversation; the old one stays, stopped".to_owned(),
@@ -260,7 +261,9 @@ mod tests {
         assert!(said.contains("stays: volee did not launch it"), "{said}");
         assert!(said.contains("model sonnet): waits: it works"), "{said}");
         let wanted = Wanted::default();
-        assert_eq!(warned(&tuning, &wanted).len(), 2);
+        let lines = warned(&tuning, &wanted);
+        assert_eq!(lines.len(), 3);
+        assert!(lines[1].contains("not sent"), "{lines:?}");
         let moved = Tuning {
             mode_moved: Some(volee_proto::tune::ModeMoved {
                 chosen: "auto".to_owned(),
@@ -269,6 +272,6 @@ mod tests {
             ..tuning
         };
         let lines = warned(&moved, &wanted);
-        assert!(lines[2].contains("is plan today"), "{lines:?}");
+        assert!(lines[3].contains("is plan today"), "{lines:?}");
     }
 }

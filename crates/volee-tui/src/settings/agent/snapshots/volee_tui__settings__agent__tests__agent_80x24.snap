@@ -17,10 +17,10 @@ expression: "screen(&mut app, 80, 24)"
 ┃║  WHAT ↵ DOES                                                               ║┃
 ┃║  › It stops, and starts again at once.                                     ║┃
 ┃║  ✓ Kept: its conversation, name, mission, branch and waiting messages.     ║┃
-┗║  $ Cost: another model reads its whole conversation, about 270 000         ║┛
-╭║    tokens, once without its cache.                                         ║╮
+┗║  ! Lost: what is typed in its prompt and not sent.                         ║┛
+╭║  $ Cost: another model reads its whole conversation, about 270 000         ║╮
+│║    tokens, once without its cache.                                         ║│
 │║  · It goes on in a copy of its conversation; the old one stays, stopped.   ║│
-│║                                                                            ║│
 │║                                                                            ║│
 │║                                                                            ║│
 │║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close        ║│

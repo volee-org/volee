@@ -55,6 +55,8 @@ pub(crate) struct Plan {
     pub(crate) renamed: Option<String>,
     /// Its process, before it was told to stop.
     pub(crate) pid: Option<u32>,
+    /// When the change was asked, or last waited.
+    pub(crate) asked_at: i64,
     /// The launch it comes from.
     pub(crate) launch: String,
     /// How its conversation goes on.
@@ -136,6 +138,9 @@ pub(crate) trait Hands {
     /// What is missing to start `plan`: the program, a folder, a file, the
     /// branch.
     fn missing(&self, plan: &Plan) -> Option<String>;
+    /// Why the agent of `plan` is not to run any more: its mission was closed, or it
+    /// was released or ended.
+    fn let_go(&self, plan: &Plan) -> Result<Option<String>, String>;
     /// The sessions, stopped ones included.
     fn listed(&self) -> Result<Vec<Row>, String>;
     /// `claude stop`.
@@ -189,6 +194,9 @@ pub(crate) enum End {
     /// The session `claude` said it started runs, and is not listed in the folder
     /// of the agent yet: it is followed once it is.
     Coming(String),
+    /// It is not to run any more: nothing is started. It is stopped, unless nothing
+    /// was touched.
+    LetGo(String),
     /// It failed after the stop. The session it runs in with the settings it
     /// had, or `None`: it was seen not running.
     Failed(String, Option<String>),
@@ -260,7 +268,8 @@ enum Found {
     Unsure(String),
     /// The one `claude` said it started runs, listed in another folder until now.
     Coming(String),
-    /// The one `claude` said it started is in no list, not even stopped.
+    /// The one `claude` said it started is in no list, not even stopped. The person
+    /// is told where to look; the first session, started again by them, ends the wait.
     Unlisted(String),
     /// The first session of a copy runs again: not by volee.
     First,
@@ -359,8 +368,11 @@ fn unsure(session: &str) -> String {
 }
 
 fn unlisted(short: &str) -> String {
-    format!("claude said that it started it, in the session {short}, and does not list it")
+    format!("claude said that it started it, in the session {short}, {NOT_LISTED}")
 }
+
+/// The end of what is said of a session that was started and is in no list.
+pub(super) const NOT_LISTED: &str = "and does not list it";
 
 /// Why nothing is started again after a start that said nothing.
 pub(super) const SAID_NOTHING: &str = "claude was told to start it, and did not say whether it did";
@@ -384,6 +396,11 @@ pub(crate) fn make(hands: &dyn Hands, plan: &mut Plan, stage: Stage, note: Note<
             // All that can be known is known before anything is touched.
             if let Some(what) = hands.missing(plan) {
                 return End::Untouched(what);
+            }
+            match hands.let_go(plan) {
+                Ok(None) => {}
+                Ok(Some(why)) => return End::LetGo(why),
+                Err(why) => return End::Later(why),
             }
             if let Err(why) = note(Stage::Stopping, plan) {
                 return End::Untouched(format!("volee could not write it down: {why}"));
@@ -465,7 +482,19 @@ fn next_try(hands: &dyn Hands, plan: &mut Plan, rows: Vec<Row>) {
 
 const STARTED_BY_ANOTHER: &str = "somebody started it meanwhile";
 
+/// Asked right before each start: a mission can be closed while its agent is
+/// stopped, and what was let go is never started again.
+fn let_go(hands: &dyn Hands, plan: &Plan) -> Option<End> {
+    match hands.let_go(plan) {
+        Ok(why) => why.map(End::LetGo),
+        Err(why) => Some(End::NotYet(why)),
+    }
+}
+
 fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
+    if let Some(end) = let_go(hands, plan) {
+        return end;
+    }
     match hands.listed() {
         // One session at a time in a folder.
         Ok(rows) if rows.iter().any(|r| r.session == plan.session && r.runs()) => {
@@ -556,6 +585,9 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
         Found::None => {}
     }
     hands.pause(SETTLE);
+    if let Some(end) = let_go(hands, plan) {
+        return end;
+    }
     let rows = match hands.listed() {
         Ok(rows) => rows,
         Err(silent) => return End::NotYet(format!("{why}; {silent}")),
