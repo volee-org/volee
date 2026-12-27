@@ -91,6 +91,7 @@ impl LiveView {
 
 /// The view that is open.
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools)] // Each is a fact of its own.
 pub(crate) struct LiveView {
     pub(crate) session: String,
     pub(crate) name: String,
