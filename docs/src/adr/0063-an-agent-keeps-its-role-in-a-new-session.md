@@ -75,6 +75,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    session is not listed, or a copy of it runs and nobody can tell which was meant, volee
    treats it as one the person ended: the reports wait, visible, and only the person
    starts it again. The variables of the terminal and the name of a session prove nothing.
+   Meanwhile its mission is not closed and it is not released: it would run on alone. The
+   refusal names the session to look at, or the terminal. `volee resume` says the same
+   reason, and lets the person decide. Linking that session, `alone` or to a role, settles
+   it: the person said what it is.
 5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
    once it is listed brings the notice of its role, its mission and its lead: its first
    request, as a rule. After the left arrow it still knows.
@@ -84,6 +88,12 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    Only a recorded link counts, never what the caller says. A session the person opened
    themselves and linked to a mission delivers and says what it did as well, naming the
    action, since volee gave it none. `volee release` refuses it: only the person ends it.
+
+7. **What it started before is its own.** A program carries the session of the moment it
+   was started in. Closing a mission and releasing a worker know the earlier sessions of
+   each agent, those of proven steps only, and ask for the same proofs before any signal.
+   The terminal left by the left arrow is not ended: the refusal names its process, and the
+   person quits it.
 
 ## Consequences
 

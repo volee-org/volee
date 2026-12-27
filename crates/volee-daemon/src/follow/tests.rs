@@ -157,9 +157,9 @@ impl Desk {
             })
             .collect();
         let launches = crate::launches::open(&self.store).unwrap();
-        let launched: Vec<String> = launches.into_iter().filter_map(|r| r.session_id).collect();
+        let ours: Vec<String> = launches.into_iter().filter_map(|r| r.session_id).collect();
         let known = Known {
-            launched: &launched,
+            launched: &ours,
             linked: &[],
         };
         memory
@@ -338,7 +338,7 @@ fn a_transcript_is_believed_only_as_far_as_the_hooks_agree() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("x", 30)], &eyes, T + 60_000);
     assert_eq!(desk.boss(), "a");
-    assert!(memory.holds("a"));
+    assert!(memory.doubt("a").is_some());
     // That program is the one, and the coordinator said another end.
     let desk = Desk::new();
     desk.mission();
@@ -495,7 +495,7 @@ fn an_earlier_conversation_does_not_take_what_goes_on_in_a_copy() {
     assert_eq!(desk.boss(), "c");
     let (desk, memory) = there(false);
     assert_eq!(desk.boss(), "b", "its program runs: it goes on somewhere");
-    assert!(memory.holds("b"));
+    assert!(memory.doubt("b").is_some());
     // Its terminal was closed since, without a word: the other one is left.
     desk.look(
         &mut Memory::default(),
@@ -548,15 +548,15 @@ fn what_nothing_proves_yet_waits_and_starts_nobody() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("new", 11)], &eyes, T + 60_000);
     assert_eq!(desk.boss(), "a");
-    assert!(memory.holds("a"));
+    assert!(memory.doubt("a").is_some());
     // Its program ended: it is one that was stopped, as ever.
     let mut memory = Memory::default();
     desk.look(&mut memory, &[], &Fake::default(), T + 60_000);
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
     // Its number is that of another program since.
     let eyes = Fake::default().runs(10, T + 30_000);
     desk.look(&mut Memory::default(), &[], &eyes, T + 60_000);
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
 }
 
 #[test]
@@ -613,7 +613,7 @@ fn a_copy_takes_nothing_from_the_one_it_copies() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("b", 11)], &eyes, T + 30_000);
     assert_eq!(desk.boss(), "a");
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
     // It was killed: nobody can tell, and only the person starts it again.
     let desk = Desk::new();
     desk.mission();
@@ -621,7 +621,7 @@ fn a_copy_takes_nothing_from_the_one_it_copies() {
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("b", 11)], &eyes, T + 20_000);
     assert_eq!(desk.boss(), "a");
-    assert!(memory.holds("a"));
+    assert!(memory.doubt("a").is_some());
 }
 
 #[test]
@@ -829,7 +829,7 @@ fn one_that_ran_before_the_update_is_followed_and_held_as_any_other() {
     kept_by_an_older_volee(&desk, "a");
     let mut memory = Memory::default();
     desk.look(&mut memory, &[("b", 11)], &eyes(), T + 60_000);
-    assert!(memory.holds("a"), "a report would start it again");
+    assert!(memory.doubt("a").is_some(), "a report would start it again");
     // Then its transcript does.
     let eyes = eyes().from("b", forked("a"));
     desk.look(&mut Memory::default(), &[("b", 11)], &eyes, T + 70_000);
@@ -841,5 +841,5 @@ fn one_that_ran_before_the_update_is_followed_and_held_as_any_other() {
     let eyes = Fake::default().runs(10, T + 30_000);
     let mut memory = Memory::default();
     desk.look(&mut memory, &[], &eyes, T + 60_000);
-    assert!(!memory.holds("a"));
+    assert!(memory.doubt("a").is_none());
 }

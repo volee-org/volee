@@ -385,6 +385,7 @@ async fn start() -> World {
         git: Some(Arc::new(volee_git::GitCli::new())),
         ui: UiFiles {
             roles_file: Some(paths.state_dir.join("roles.json")),
+            projects: Some(projects.clone()),
             ..UiFiles::default()
         },
         fix: FixSources {
@@ -1977,6 +1978,53 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
         .call::<RecordsCloseMission>(by(&["cart"]))
         .await
         .unwrap();
+}
+
+/// Its session is gone, a copy of it runs, and nothing tells whether the person
+/// moved it there: taken for ended, it would run on alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_mission_is_closed_on_an_agent_that_may_go_on_elsewhere() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = serde_json::json!({"type": "derived-from", "sessionId": "copy",
+        "sessions": [{"id": "cart", "via": "fork"}]});
+    std::fs::write(dir.join("copy.jsonl"), format!("{from}\n")).unwrap();
+    world.sessions.lock().unwrap().clear();
+    world.list("copy", &folder, AgentState::Idle, common::a_process());
+    let doubt = |a: &UiAgent| {
+        let doubt = a.doubt.as_ref().and_then(|d| d.session.as_deref());
+        a.session_id == "cart" && doubt == Some("copy")
+    };
+    world.snapshot(|s| s.agents.iter().any(doubt)).await;
+    let close = || CloseMissionParams {
+        name: "cart".to_owned(),
+        undone: vec![1],
+        leaves: Some(Vec::new()),
+        ..CloseMissionParams::default()
+    };
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("may go on in the session copy"), "{said}");
+    let (ok, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(
+        !ok && why.contains("may go on in the session copy"),
+        "{why}"
+    );
+    // The person says that the copy is another conversation.
+    let link = LinkParams {
+        session: "copy".to_owned(),
+        role: Role::Alone,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let settled = |a: &UiAgent| a.session_id == "cart" && a.doubt.is_none();
+    world.snapshot(|s| s.agents.iter().any(settled)).await;
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    assert!(said.is_ok(), "{said:?}");
 }
 
 /// The person takes its session up again while the mission closes, and Claude

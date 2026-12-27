@@ -316,6 +316,10 @@ async fn holds(
         return Ok(Some(why));
     }
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
+    // Taken for ended, it would run on with its worktree gone.
+    if let Some(why) = agent.and_then(volee_proto::mission::doubt_of) {
+        return Ok(Some(why));
+    }
     let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
     if let Some(agent) = running {
         if let Some(why) = busy(snapshot, agent) {

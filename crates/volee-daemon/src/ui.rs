@@ -1304,6 +1304,12 @@ async fn may_drop(
             preparations: &preparations,
         };
         crate::missions::may_close(&all, &mission, &told.undone)?;
+        // One taken for ended, that may go on in a session nobody knows of.
+        let mut parts = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+        if let Some(why) = parts.find_map(volee_proto::mission::doubt_of) {
+            let not_closed = volee_proto::mission::NOT_CLOSED;
+            return Err(format!("{not_closed}\n{why}."));
+        }
         let Some(knows) = told.knows else {
             return Ok(());
         };
@@ -1619,8 +1625,10 @@ impl Sources {
             reports.mark_ended(agents, facts, crate::acts::now_ms());
         }
         // The person went on elsewhere, and only they know where.
-        for agent in agents.iter_mut().filter(|a| !a.alive && a.ended.is_none()) {
-            if self.followed().holds(&agent.session_id) {
+        let followed = self.followed();
+        for agent in agents.iter_mut() {
+            agent.doubt = followed.doubt(&agent.session_id).filter(|_| !agent.alive);
+            if agent.doubt.is_some() && agent.ended.is_none() {
                 agent.ended = Some(volee_proto::ui::Ended::ByThePerson);
             }
         }
@@ -1661,11 +1669,11 @@ impl Sources {
                 })
             })
             .collect();
-        let launched = launches.into_iter().filter_map(|record| record.session_id);
+        let ours = launches.into_iter().filter_map(|record| record.session_id);
         let linked = roles.roles.into_iter().map(|record| record.session_id);
-        let (launched, linked): (Vec<_>, Vec<_>) = (launched.collect(), linked.collect());
+        let (ours, linked): (Vec<_>, Vec<_>) = (ours.collect(), linked.collect());
         let known = crate::follow::proof::Known {
-            launched: &launched,
+            launched: &ours,
             linked: &linked,
         };
         let eyes = crate::follow::proof::Machine {
@@ -1891,8 +1899,10 @@ impl Sources {
                         })
                     })
             },
-            ended: &|session, sign| {
-                reports.ended_by_person(session, sign) || self.followed().holds(session)
+            ended: &|session, sign| reports.ended_by_person(session, sign),
+            doubt: &|session| {
+                let agent = agents.iter().find(|a| a.session_id == session)?;
+                volee_proto::mission::doubt_of(agent)
             },
             conversation: &|session, cwd| {
                 let projects = self.files.projects.as_deref()?;

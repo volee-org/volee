@@ -1478,7 +1478,7 @@ fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
 
     go_on("coord", "next");
     let kept = write(&mut whole, first);
-    assert!(!kept.added.is_empty());
+    assert_eq!(kept.added.len(), 1);
     let waits = |parent: &str| {
         let reports = read(&path).reports;
         let of = |r: &&Report| r.parent == parent && r.state == NoticeState::Waiting;

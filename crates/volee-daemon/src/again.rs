@@ -322,6 +322,8 @@ pub(crate) struct Scene<'a> {
     /// Whether the person ended the session through volee, given the last sign
     /// of it.
     pub(crate) ended: &'a dyn Fn(&str, Option<i64>) -> bool,
+    /// Why nobody knows whether a session goes on in another one.
+    pub(crate) doubt: &'a dyn Fn(&str) -> Option<String>,
     /// Whether the conversation of a session is on disk; `None` when nobody
     /// can look.
     pub(crate) conversation: &'a dyn Fn(&str, &Path) -> Option<bool>,
@@ -451,7 +453,13 @@ impl Scene<'_> {
             rested: rested.filter(|at| *at >= working),
             together,
         };
-        let end = end_of(&facts, &self.life);
+        let doubt = (self.doubt)(&known.session);
+        // Only the person can tell (ADR 0063).
+        let end = match (end_of(&facts, &self.life), &doubt) {
+            (End::OnPurpose, _) => End::OnPurpose,
+            (_, Some(why)) => End::Unclear(why.clone()),
+            (end, None) => end,
+        };
         let how = match &end {
             End::OnPurpose => return None,
             End::Cut(how) | End::Unclear(how) => how.clone(),
@@ -488,7 +496,11 @@ impl Scene<'_> {
             name,
             place: known.place,
             mission: known.mission.clone(),
-            hold: held(&ground, &end),
+            hold: held(&ground, &end).map(|hold| match (hold, doubt) {
+                // That other session may be it.
+                (Hold::Cannot(_), Some(why)) if ground.taken => Hold::Cannot(why),
+                (hold, _) => hold,
+            }),
             cwd,
             ended_at,
             how,

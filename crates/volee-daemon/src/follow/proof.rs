@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+use volee_proto::ui::Doubt;
 use volee_store::Store;
 
 use super::{Moved, Via, Ways, go_on};
@@ -201,13 +202,32 @@ pub(crate) struct Memory {
     over: HashSet<(String, u32)>,
     /// The sessions that may go on in another one. Nobody starts them again
     /// but the person.
-    held: HashSet<String>,
+    held: HashMap<String, Doubt>,
+}
+
+/// The doubt about a session that may be `session`.
+fn may_be(session: &str) -> Doubt {
+    Doubt {
+        session: Some(session.to_owned()),
+        pid: None,
+    }
 }
 
 impl Memory {
-    /// Whether `session` may go on elsewhere, and nothing proves where.
-    pub(crate) fn holds(&self, session: &str) -> bool {
-        self.held.contains(session)
+    /// That `session` may go on elsewhere, and nothing proves where.
+    pub(crate) fn doubt(&self, session: &str) -> Option<Doubt> {
+        self.held.get(session).cloned()
+    }
+
+    /// The program `session` started in, while it runs.
+    pub(crate) fn program_of(
+        &mut self,
+        eyes: &dyn Eyes,
+        session: &str,
+        digest: &Digest,
+    ) -> Option<u32> {
+        let runs = self.runs(eyes, session, digest) == Some(true);
+        digest.program().filter(|_| runs)
     }
 
     fn origin(&mut self, eyes: &dyn Eyes, session: &str, cwd: &Path) -> Origin {
@@ -274,7 +294,7 @@ impl Memory {
         now: i64,
     ) -> Result<Vec<Moved>, String> {
         let mut moved = Vec::new();
-        let mut held = HashSet::new();
+        let mut held = HashMap::new();
         let is_listed = |id: &str| listed.iter().any(|one| one.session == id);
         let mut ways = Ways::read(store);
         for one in listed {
@@ -285,13 +305,22 @@ impl Memory {
             {
                 continue;
             }
-            let steps = self.steps(store, digests, eyes, one, &is_listed, &ways, &mut held, now);
+            let steps = self.steps(
+                store, digests, eyes, one, &is_listed, &ways, &mut held, known, now,
+            );
             // What nothing is kept for goes nowhere.
             let kept = |step: &Step| {
                 let from = &step.from;
                 known.has(from) || ways.follows(from) || store.keeps_for(from).unwrap_or(false)
             };
             let steps: Vec<Step> = steps.into_iter().skip_while(|step| !kept(step)).collect();
+            // The person said what this one is: no doubt is left about it.
+            let settled = known.linked.contains(&one.session);
+            let mut doubt = |from: &str| {
+                if !settled {
+                    held.insert(from.to_owned(), may_be(&one.session));
+                }
+            };
             for step in &steps {
                 let digest = digests.of(store, &step.from);
                 if step.fork {
@@ -300,12 +329,12 @@ impl Memory {
                         break;
                     }
                     if self.runs(eyes, &step.from, &digest) != Some(true) {
-                        held.insert(step.from.clone());
+                        doubt(&step.from);
                         break;
                     }
                 } else if digest.events == 0 && known.has(&step.from) {
                     // Nobody heard of it, not even which program it ran in.
-                    held.insert(step.from.clone());
+                    doubt(&step.from);
                     break;
                 }
                 let via = if step.fork {
@@ -324,7 +353,7 @@ impl Memory {
         // may go on in a copy, which comes first.
         for one in listed {
             let (end, since) = ways.walk(&one.session);
-            if end == one.session || is_listed(end) || held.contains(end) {
+            if end == one.session || is_listed(end) || held.contains_key(end) {
                 continue;
             }
             let digest = digests.of(store, end);
@@ -342,7 +371,7 @@ impl Memory {
         // Not listed, without a word of its end, and its program is there: the
         // person moved to something else in it, and nothing says yet to what.
         for session in known.launched.iter().chain(known.linked) {
-            if is_listed(session) || ways.left(session) || held.contains(session) {
+            if is_listed(session) || ways.left(session) || held.contains_key(session) {
                 continue;
             }
             let digest = digests.of(store, session);
@@ -351,7 +380,11 @@ impl Memory {
                 continue;
             }
             if self.runs(eyes, session, &digest) == Some(true) {
-                held.insert(session.clone());
+                let doubt = Doubt {
+                    session: None,
+                    pid: digest.program(),
+                };
+                held.insert(session.clone(), doubt);
             }
         }
         self.held = held;
@@ -371,9 +404,11 @@ impl Memory {
         one: &Listed,
         is_listed: &dyn Fn(&str) -> bool,
         ways: &Ways,
-        held: &mut HashSet<String>,
+        held: &mut HashMap<String, Doubt>,
+        known: Known<'_>,
         now: i64,
     ) -> Vec<Step> {
+        let settled = known.linked.contains(&one.session);
         let mut steps: Vec<Step> = Vec::new();
         let mut into = one.session.clone();
         // The program of `into`.
@@ -410,17 +445,19 @@ impl Memory {
             } else if !may_be_cleared(&digest, pid) {
                 // One says that it comes from the other, and the rest does not
                 // agree: only the person starts it again.
-                held.insert(from);
+                if !settled {
+                    held.insert(from, may_be(&one.session));
+                }
                 break;
             }
-            let known = ways.follows(&from);
+            let followed = ways.follows(&from);
             steps.push(Step {
                 from: from.clone(),
                 into,
                 fork,
             });
             into = from;
-            if known {
+            if followed {
                 break;
             }
         }

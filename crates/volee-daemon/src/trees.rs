@@ -831,12 +831,12 @@ pub(crate) fn opened_by_hand<'a>(
 ) -> Option<&'a UiAgent> {
     let mut agents = snapshot.agents.iter();
     let agent = agents.find(|agent| agent.session_id == session)?;
-    let launched = agent.launch.is_some()
+    let by_volee = agent.launch.is_some()
         || launches
             .iter()
             .any(|record| record.session_id.as_deref() == Some(session));
     let works = is_linked(agent) && agent.place == Place::Worker && agent.mission.is_some();
-    (works && !launched).then_some(agent)
+    (works && !by_volee).then_some(agent)
 }
 
 /// [`with_links`], and `session` too when the person opened it and linked it:
