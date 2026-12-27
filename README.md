@@ -66,11 +66,12 @@ what was decided, `5` the worktrees.
 
 ### 2. Open an agent, and come back
 
-<img src="docs/src/images/tour/open.gif" alt="the card of an agent, then its screen" width="860">
+<img src="docs/src/images/tour/open.gif" alt="the card of an agent, then its conversation" width="860">
 
 `o` opens everything volee knows of an agent. `↵` opens its conversation in a
 window: read, move in the history, go to the next agent. `i` writes to it, `ctrl+q`
-stops writing, `q` closes.
+stops writing, `q` closes. The recording is older than this window: an agent now
+reads what you type only after `i`.
 
 ### 3. Decide without leaving the screen
 

@@ -60,8 +60,8 @@ Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
 ## <span class="step">3</span> Open an agent
 
 <figure class="tour">
-  <img src="../images/tour/open.gif" alt="volee demo: the card of an agent, then its screen">
-  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its screen.</figcaption>
+  <img src="../images/tour/open.gif" alt="volee demo: the card of an agent, then its conversation">
+  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its conversation. Recorded before 0.27.0: the window is larger now, and what you type goes to the agent only after <kbd>i</kbd>.</figcaption>
 </figure>
 
 <kbd>o</kbd> opens the card of the selected agent: its task, branch, base,
@@ -166,7 +166,7 @@ rank:
 | | Plain terminal | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- | --- |
 | See every agent, decide, merge | yes | yes | yes | yes | yes |
-| Open an agent's screen (<kbd>↵</kbd>) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
+| Open an agent's conversation (<kbd>↵</kbd> to read, <kbd>i</kbd> to write) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
 | Show it in the multiplexer, its pane or a new tab (<kbd>p</kbd>) | no | yes | yes | yes | yes |
 | Launch what you start | opens at once inside volee | the same | the same | the same | the same |
 
