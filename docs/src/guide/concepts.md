@@ -98,6 +98,9 @@ instead.
   agents proposed does not.
 - The name you gave the mission is shown first, its number beside (`space a n`,
   [Another name](interface.md#another-name-for-a-mission)).
+- A mission opened for something else can become the one of a version: `v` in its
+  zoom, or `volee mission version <name> <x.y.z>`. What `volee fix` finds goes there
+  from then on.
 - The number may change until the release (`volee mission version`), to one that
   is not released yet. The name of the mission and its branch stay. When a tag has its
   number and its release did not start in volee before, volee does not say whose it is:

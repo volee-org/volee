@@ -288,8 +288,25 @@ pub(super) fn change(snapshot: &mut Snapshot, now: i64, asked: &ActParams) -> An
         }
         Change::Move { .. } => "The order stays as it is in the demo.".to_owned(),
         Change::Version { number } => {
-            if let Some(version) = &mut card.version {
-                version.version.number.clone_from(number);
+            match &mut card.version {
+                Some(version) => version.version.number.clone_from(number),
+                none => {
+                    let release = Action {
+                        id: card.actions.iter().map(|a| a.id).max().unwrap_or(0) + 1,
+                        origin: Origin::Proposed,
+                        by: Asker::person(),
+                        at: now,
+                        release: true,
+                        ..Action::default()
+                    };
+                    card.actions.push(release);
+                    let version = Version {
+                        repo: agent.cwd.clone(),
+                        number: number.clone(),
+                        ..Version::default()
+                    };
+                    *none = Some(VersionCard::of(version, &card.actions));
+                }
             }
             for action in card.actions.iter_mut().filter(|a| a.release) {
                 action.goal = format!("Release {number}");

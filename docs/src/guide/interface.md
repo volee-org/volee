@@ -653,7 +653,7 @@ pass. When it saw no run since the last change, the zoom says `tests not known` 
 offers the release, and the window says it again before `y`. Tests that failed hold the release,
 as an action in progress or asked does. An action, or a release, that its agent did not get says
 `not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
-the number. When its tag is out, `y` opens the window that closes the mission. Nothing
+the number. On a mission that prepares no version, `v` gives it one. When its tag is out, `y` opens the window that closes the mission. Nothing
 is released or closed by itself.
 
 ## Another name for a mission

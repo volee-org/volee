@@ -220,10 +220,8 @@ impl App {
                     (None, _) => Err(format!("{} has no result yet.", action.id)),
                 }
             }
-            Do::Number => match version {
-                None => Err("This mission prepares no version.".to_owned()),
-                Some(_) => closed.map_or(Ok(()), Err),
-            },
+            // The daemon says whether its repository has versions.
+            Do::Number => closed.map_or(Ok(()), Err),
             Do::Release => {
                 let version = version.ok_or("This mission prepares no version.")?;
                 if version.released() {
@@ -264,7 +262,7 @@ impl App {
         let what = match c {
             'n' => Do::NewAction,
             's' => Do::StartAction,
-            'v' if versioned => Do::Number,
+            'v' => Do::Number,
             '1' if versioned => Do::Release,
             'y' if out => Do::CloseReleased,
             _ => return None,
@@ -772,14 +770,24 @@ impl App {
 
     /// The keys of the actions, each only when it does something now.
     fn sheet_line(&self, width: u16) -> String {
-        let keys = [
+        let versioned = self.sheet().is_some_and(|card| card.version.is_some());
+        let number = if versioned {
+            "v change the number"
+        } else {
+            "v prepare a version"
+        };
+        let mut keys = [
             ("↵ view the agent", Do::View),
             ("o whole result", Do::ReadResult),
             ("n new action", Do::NewAction),
             ("s start", Do::StartAction),
-            ("v change the number", Do::Number),
+            (number, Do::Number),
             ("w write to it", Do::Write),
         ];
+        if !versioned {
+            // Rare: the first to go when there is no room.
+            keys.swap(4, 5);
+        }
         // Said just above, once the version can be released.
         let ready = |card: &MissionCard| {
             let version = card.version.as_ref();

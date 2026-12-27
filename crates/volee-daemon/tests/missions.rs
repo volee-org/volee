@@ -3256,3 +3256,65 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     let card = world.mission("refunds", |_| true).await;
     assert_eq!(card.shown.as_deref(), Some("money-back"));
 }
+
+/// A mission opened for something else becomes the one of a version.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_open_mission_is_given_a_version() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let agent = common::a_process();
+    {
+        let _by = common::run_by(boss);
+        world.launched("proto", Some("boss"), agent).await;
+    }
+    let number = |number: &str| Change::Version {
+        number: number.to_owned(),
+    };
+    // Its repository has no version yet.
+    let said = world.act("proto", number("1.3.0")).await;
+    assert!(
+        !said.ok && said.message.contains("has no version"),
+        "{said:?}"
+    );
+    world.tag("v1.2.0");
+    // Not by its agent, and not one that is out.
+    {
+        let _by = common::run_by(agent);
+        let said = world.act("proto", number("1.3.0")).await;
+        assert!(!said.ok && said.message.contains("refused"), "{said:?}");
+    }
+    let said = world.act("proto", number("1.2.0")).await;
+    assert!(
+        !said.ok && said.message.contains("released already"),
+        "{said:?}"
+    );
+    {
+        let _by = common::run_by(boss);
+        let said = world.act("proto", number("1.3.0")).await;
+        assert!(said.ok, "{said:?}");
+    }
+    let card = world.mission("proto", |m| m.version.is_some()).await;
+    let version = card.version.as_ref().unwrap();
+    assert_eq!(version.version.tag(), "v1.3.0");
+    assert!(!version.frozen);
+    let release = card.actions.last().unwrap();
+    assert!(
+        release.release && release.state == Step::Next,
+        "{release:?}"
+    );
+    assert_eq!(release.goal, "Release 1.3.0");
+    // What is wrong goes there, before the release, and opens nothing.
+    let said = world.fix("The total is wrong").await;
+    assert!(said.ok && !said.opened, "{said:?}");
+    let card = world.mission("proto", |m| m.actions.len() == 3).await;
+    assert_eq!(card.actions[1].goal, "The total is wrong");
+    assert!(card.actions[2].release);
+    // No other mission prepares the same.
+    world.launched("docs", None, common::a_process()).await;
+    let said = world.act("docs", number("1.3.0")).await;
+    assert!(
+        !said.ok && said.message.contains("proto prepares 1.3.0"),
+        "{said:?}"
+    );
+    assert!(world.act("docs", number("1.4.0")).await.ok);
+}

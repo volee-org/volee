@@ -375,14 +375,20 @@ pub(crate) async fn act(
         Ok(out) => out,
         Err(why) => return Ok(Did::refused(why).answer),
     };
+    let config = shared.settings.clone();
     alone(shared, peer, says, move |here| {
-        change(here, params, out.as_deref())
+        change(here, &config, params, out.as_deref())
     })
     .await
 }
 
 /// `out`: the tag this change needs, when `origin` has it already.
-fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, String> {
+fn change(
+    here: &Here,
+    config: &volee_config::Config,
+    params: ActParams,
+    out: Option<&str>,
+) -> Result<Did, String> {
     let mission = open(here, &params.mission)?;
     let id = match &params.what {
         Change::Start { id, .. } | Change::Drop { id } | Change::Move { id, .. } => Some(*id),
@@ -393,12 +399,22 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
         None => None,
     };
     let release = action.is_some_and(|action| action.release);
+    // It comes with a release, and with what others find wrong in the repository.
+    let versioned = matches!(params.what, Change::Version { .. }) && mission.version.is_none();
     let what = if release {
         "starts or drops a release"
+    } else if versioned {
+        "makes a mission the one of a version"
     } else {
         "changes what it has to do"
     };
-    may_lead(here.snapshot, here.caller, mission, release, what)?;
+    may_lead(
+        here.snapshot,
+        here.caller,
+        mission,
+        release || versioned,
+        what,
+    )?;
     match (params.what, action) {
         (
             Change::Ask {
@@ -426,7 +442,9 @@ fn change(here: &Here, params: ActParams, out: Option<&str>) -> Result<Did, Stri
         }
         (Change::Drop { .. }, Some(action)) => drop_one(here, mission, action, out),
         (Change::Move { before, .. }, Some(action)) => put_before(here, mission, action, before),
-        (Change::Version { number }, _) => super::version::renumber(here, mission, &number, out),
+        (Change::Version { number }, _) => {
+            super::version::renumber(here, config, mission, &number, out)
+        }
         _ => Err("this action is gone".to_owned()),
     }
 }

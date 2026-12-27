@@ -1344,3 +1344,20 @@ fn the_name_the_person_gave_is_shown_with_the_version_beside() {
         assert!(titles(&app).contains(&"my-checkout-slow".to_owned()));
     }
 }
+
+#[test]
+fn a_mission_without_a_version_is_given_one_from_its_zoom() {
+    let mut app = zoomed("checkout-slow");
+    press(&mut app, "v0.4.0");
+    look(&mut app, "first_number");
+    let Some(Effect::Call(Call::Act(asked))) = key(&mut app, KeyCode::Enter) else {
+        panic!("nothing asked")
+    };
+    assert_eq!(asked.mission, "checkout-slow");
+    assert_eq!(
+        asked.what,
+        Change::Version {
+            number: "0.4.0".to_owned()
+        }
+    );
+}

@@ -829,9 +829,19 @@ pub(crate) fn draw_ask(app: &App, buffer: &mut Buffer, area: Rect, ask: &Ask) {
     }
     if ask.typed == Typed::Number {
         typed_box(&mut lines, &ask.text, width);
+        let versioned = app.card(&ask.mission).is_some_and(|c| c.version.is_some());
         let said = "The name and the branch of the mission stay as they are.";
         wrapped(&mut lines, said, width, fg(theme::DIM));
-        let title = format!("the number of {title}");
+        if !versioned {
+            let said = "What volee fix finds wrong in the repository goes there from now on. Its \
+                        release comes last, and waits for your yes.";
+            wrapped(&mut lines, said, width, fg(theme::DIM));
+        }
+        let title = if versioned {
+            format!("the number of {title}")
+        } else {
+            format!("the version {title} prepares")
+        };
         small(
             buffer,
             area,

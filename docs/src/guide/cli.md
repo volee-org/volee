@@ -224,7 +224,10 @@ volee mission version <name> <x.y.z>
 ```
 
 ask for one more action, start one that waits, take one out, order them, and
-change the number of the version. `--now` does not wait for the agent at work: a
+change the number of the version, or give one to a mission that prepares none: it
+is then the mission of that version, as if `volee fix` had opened it, with a release that
+waits for a yes. That one is for you and the lead above the mission, and is refused
+when another open mission prepares that version or when it is out. `--now` does not wait for the agent at work: a
 new one starts beside it. They are for you, the lead above the mission and its
 coordinator; the release of a version starts and drops only for you and that lead.
 A release whose tests are not known to pass is refused with why, and starts with
