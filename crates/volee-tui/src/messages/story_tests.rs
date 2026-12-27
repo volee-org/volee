@@ -222,7 +222,7 @@ fn a_sentence_after_a_refused_click_to_write_does_nothing() {
         assert_eq!(app.mouse(mouse), None);
         let mode = app.act.mode.clone();
         assert_eq!(app.conversing(), !closed);
-        super::tests::slowly(&mut app, "yes, n, a quiet 1 or 2");
+        tests::slowly(&mut app, "yes, n, a quiet 1 or 2");
         assert_eq!(app.act.mode, mode);
         assert!(app.talking() && app.overlay.is_none());
     }
