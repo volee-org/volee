@@ -3,7 +3,9 @@
 //! and nothing on the screen says so: the first row alone would lead
 //! elsewhere. Two rows are one address only when the program says where they
 //! lead (OSC 8) and that is what they read together. When a text reads
-//! anything else than where it leads, nothing opens and volee says where.
+//! anything else than where it leads, nothing opens and volee says where. When
+//! the program says nothing, the only way the rows can read together is shown,
+//! and the person decides ([`Picture::joined`]).
 
 use std::borrow::Cow;
 
@@ -17,7 +19,7 @@ pub(super) type Why = Cow<'static, str>;
 
 const NONE: &str = "no web address here";
 const CUT: &str = "this address may be cut at the edge: not opened";
-const SPLIT: &str = "this address may go on on another row: not opened";
+pub(super) const SPLIT: &str = "this address may go on on another row: not opened";
 const BARE: &str = "no http:// or https:// before it: not opened";
 const ODD: &str = "this address has a character that ends it early: not opened";
 
@@ -33,6 +35,21 @@ struct Slot {
     y: u16,
     left: u16,
     right: u16,
+}
+
+/// An address read over several rows, on the word of nobody.
+pub(super) struct Join {
+    pub(super) address: String,
+    /// Where it is read.
+    pub(super) cells: Vec<Position>,
+}
+
+/// What may be the rest of a text, on the row under it.
+enum Rest {
+    Nothing,
+    One(Token),
+    /// Two texts could be it.
+    Several,
 }
 
 /// A piece of a row with no blank in it.
@@ -242,6 +259,15 @@ impl Picture {
     /// What may be the rest, on the row of `under`, of a text that starts at
     /// the column `start`: right under it, or the first of the row.
     fn first_under(&self, region: Region, under: Slot, start: u16) -> Option<Token> {
+        match self.rest(region, under, start) {
+            Rest::Nothing => None,
+            Rest::One(token) => Some(token),
+            Rest::Several => Some(self.token(region, start, under)),
+        }
+    }
+
+    /// The same, when there may be two.
+    fn rest(&self, region: Region, under: Slot, start: u16) -> Rest {
         let y = under.y;
         let starts = |x: u16| {
             !self.blank(region, x, y)
@@ -249,11 +275,120 @@ impl Picture {
                 && (x == under.left || self.blank(region, x - 1, y))
         };
         let first = (under.left..under.right).find(|x| !self.blank(region, *x, y));
-        [Some(start), first]
-            .into_iter()
-            .flatten()
-            .find(|x| (under.left..under.right).contains(x) && starts(*x))
-            .map(|x| self.token(region, x, under))
+        let can = |x: &u16| (under.left..under.right).contains(x) && starts(*x);
+        match (Some(start).filter(can), first.filter(can)) {
+            (Some(start), Some(first)) if start != first => Rest::Several,
+            (Some(x), _) | (None, Some(x)) => Rest::One(self.token(region, x, under)),
+            (None, None) => Rest::Nothing,
+        }
+    }
+
+    /// The address broken over rows that `at` is on, when there is one way to
+    /// read it and nobody says where it leads.
+    pub(super) fn joined(&self, region: Region, at: Position) -> Option<Join> {
+        let at = self.whole(region, at);
+        let area = region.area;
+        let rows = at.y.saturating_sub(ROWS).max(area.y)
+            ..at.y.saturating_add(ROWS).min(area.bottom());
+        let mut all: Vec<Join> = rows.flat_map(|y| self.joins(region, y)).collect();
+        let on = |join: &Join| join.cells.contains(&at);
+        let mine = all.swap_remove(all.iter().position(on)?);
+        // Another address could go on with the same text.
+        let shared = |other: &Join| other.cells.iter().any(|cell| mine.cells.contains(cell));
+        let told = |cell: &Position| self.map.link(region.panel, *cell).is_some();
+        (!all.iter().any(shared) && !mine.cells.iter().any(told)).then_some(mine)
+    }
+
+    /// The addresses that start on the row `y` and go on under it.
+    fn joins(&self, region: Region, y: u16) -> Vec<Join> {
+        let line = self.line(region, y);
+        let mut joins = Vec::new();
+        let mut from = 0;
+        while from < line.len() {
+            let Some(found) = address(&line[from..], 0) else {
+                from += 1;
+                continue;
+            };
+            let head = &line[from..=from + found.reach];
+            // A line volee knows to be one is read from its first row.
+            if head[0].at.is_some_and(|at| at.y == y) {
+                joins.extend(self.go_on(region, head));
+            }
+            from += found.reach + 1;
+        }
+        joins
+    }
+
+    /// The address that starts with `head` and ends on a row under it. `None`
+    /// when it does not go on, and when there is more than one way to read on.
+    fn go_on(&self, region: Region, head: &[Glyph<'_>]) -> Option<Join> {
+        let last = head.last()?;
+        let end = last.at?;
+        let wide = u16::try_from(last.text.width()).unwrap_or(1);
+        let mut y = end.y;
+        let mut after = end.x + wide;
+        let cut = |x: u16, y: u16| x >= self.edge(region) || self.map.marked(Position::new(x, y));
+        if cut(after, y) || !self.may_go_on(region, end, after) {
+            return None;
+        }
+        // Where the program breaks its lines, if it breaks them anywhere.
+        let full = after;
+        let slot = self.slot(region, y, end.x, after)?;
+        let mut first = self.token(region, end.x, slot).first;
+        let mut glyphs: Vec<Glyph<'_>> = head
+            .iter()
+            .map(|glyph| Glyph {
+                text: glyph.text,
+                at: glyph.at,
+            })
+            .collect();
+        for _ in 0..ROWS {
+            let slot = self.slot(region, y, first, after)?;
+            if y + 1 >= region.area.bottom() {
+                return None;
+            }
+            let rest = match self.rest(region, Slot { y: y + 1, ..slot }, first) {
+                Rest::Nothing => break,
+                Rest::One(token) => token,
+                Rest::Several => return None,
+            };
+            (y, first, after) = (rest.y, rest.first, rest.end);
+            let from = glyphs.len();
+            glyphs.extend(
+                (first..after)
+                    .map(|x| Position::new(x, y))
+                    .filter(|at| !self.half(region.area, *at))
+                    .map(|at| Glyph {
+                        text: self.own(region, at).unwrap_or(" "),
+                        at: Some(at),
+                    }),
+            );
+            // It is an address of its own.
+            if address(&glyphs[from..], 0).is_some() || cut(after, y) {
+                return None;
+            }
+            if after != full {
+                // It may end here or go on: two ways to read it.
+                if self.may_go_on(region, Position::new(after - 1, y), after) {
+                    return None;
+                }
+                break;
+            }
+        }
+        let found = address(&glyphs, 0)?;
+        // All of its rows are a part of it, the last one too.
+        let ends = glyphs[found.end].at.is_some_and(|at| at.y == y) && y > end.y;
+        let odd = matches!(
+            glyphs.get(found.reach + 1).map(|glyph| glyph.text),
+            Some("…" | "{")
+        );
+        (ends && !odd).then(|| Join {
+            address: text_of(&glyphs[..=found.end]),
+            cells: glyphs[..=found.end]
+                .iter()
+                .filter_map(|glyph| glyph.at)
+                .collect(),
+        })
     }
 
     /// Whether `at` is on what may be the rest of an address broken above.

@@ -124,12 +124,20 @@ def run(j):
     j.require("the agent shows its start", j.wait(lambda: M.find(ui, LONG[:40]), 10))
     ui.show("a long address, broken by the agent's program")
     J.write_text(j.opened, "")
-    M.click(ui, place(3, LONG[:40]), modifier=M.CTRL)
+    spot = place(3, LONG[:40])
+    M.click(ui, spot, modifier=M.CTRL)
     time.sleep(1)
     j.check("ctrl+click never opens a part of it: the whole address, or nothing",
             got(j.opened) in ("", LONG + "\n"), repr(got(j.opened)))
-    j.check("and says which, or why nothing opened",
-            ui.sees("not opened", timeout=2) or got(j.opened) == LONG + "\n", ui.screen()[-300:])
+    if not got(j.opened):
+        # The program names no target: volee shows what it would open, and asks for a second click.
+        j.require("it lights the rows and says what the same click opens",
+                  ui.sees("the same click again opens all that is lit", timeout=3) and lit(ui),
+                  ui.screen()[-300:])
+        ui.show("the address, lit")
+        M.click(ui, spot, modifier=M.CTRL)
+        j.check("the same click again opens it, whole",
+                j.wait(lambda: got(j.opened) == LONG + "\n", 5, 0.1), repr(got(j.opened)))
 
     # ---- the way back -----------------------------------------------------------------------
     for _ in range(3):

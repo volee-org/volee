@@ -392,14 +392,20 @@ a plain host name: no user name before an `@`, no letter that looks like
 another. It is handed to the browser as it is written, with no shell, and volee
 says which one it opened. When nothing opens, the bottom line says why:
 
-- **The agent's program broke the address over two rows**, as Claude Code does
-  with a long one. Nothing on the screen says whether the next row goes on with
-  it, so volee opens none of it, on either row. It opens whole only when the
-  program names its target (a terminal link, OSC 8) and the rows read together
-  as exactly that target.
+- **The agent's program broke the address over several rows** and says nothing of
+  it. volee then lights the rows that read together and says the address: the same
+  click again, between half a second and five seconds later, opens exactly that. A key,
+  a click elsewhere or a change of what is lit cancels it. When the rows could read
+  together in more than one way, volee offers nothing.
 - **The text is a link that leads elsewhere than what it reads**: volee says
   where it leads and opens nothing. What opens is always what you see.
 - **It has no `http://` or `https://`**, as in `localhost:3000`.
+
+Most programs do say it: Claude Code (2.1.326 and later) names the target of each
+address it breaks (a terminal link, OSC 8), and volee opens it at the first click when
+the rows read together as exactly that target. In tmux this needs tmux 3.4 or later.
+`FORCE_HYPERLINK=0` in your environment turns these links off, and volee leaves it as
+you set it.
 
 A pointer that moves by one cell during the click still asks for the address, and
 two presses of a button that bounces count for one.
@@ -454,7 +460,7 @@ opens in INSERT.
 | `ctrl+d` `ctrl+u`, or page down and up | Half a screen |
 | `n` | [What waits for you](#what-waits-for-you-while-you-are-in-an-agent) |
 | `d` | The [diff](#the-diff) |
-| `]` `[` | The next and the previous agent |
+| `]` `[` | The next and the previous agent that has a screen, those a filter hides too |
 | `f` | The whole screen, or the window again; volee remembers which |
 | `q`, `esc` | Close |
 | `?` | These keys |

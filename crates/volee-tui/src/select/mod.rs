@@ -31,6 +31,9 @@ use text::{Picture, Range, Region, before};
 const DOUBLE_MS: i64 = 400;
 /// Two presses this close are one: the contact of a button that bounces.
 const BOUNCE_MS: i64 = 30;
+/// How long after it was shown an address read over several rows can be asked
+/// for: once it could be read, and while the bottom line still says it.
+const AGREED_MS: std::ops::RangeInclusive<i64> = 500..=5_000;
 /// What a right click on an address says. Some terminals call ctrl+click one,
 /// and keep the ctrl to themselves.
 const RIGHT: &str = "this terminal sent a right click: alt+click opens an address";
@@ -72,6 +75,17 @@ struct Held {
     moved: bool,
     /// The press is the bounce of the one before, whose click was done.
     again: bool,
+    /// The address this click was told it would open.
+    agreed: Option<String>,
+}
+
+/// An address read over several rows that nothing proves: what is lit is it,
+/// and the same click again opens it. It holds as long as it stays lit.
+#[derive(Debug)]
+struct Offer {
+    address: String,
+    at: Position,
+    when: i64,
 }
 
 /// What was selected, still lit.
@@ -95,6 +109,7 @@ pub(crate) struct Select {
     drawn: Option<Picture>,
     held: Option<Held>,
     lit: Option<Lit>,
+    offer: Option<Offer>,
     tap: Option<Tap>,
     /// What the release of the right button comes to.
     right: Option<Act>,
@@ -175,42 +190,99 @@ impl Select {
                 }
                 Act::Kept
             }
-            MouseEventKind::Up(MouseButton::Left) => self.release(Some(place(mouse))),
+            MouseEventKind::Up(MouseButton::Left) => self.release(Some(place(mouse)), now),
             // On macOS a terminal may report ctrl+click as the right button.
-            MouseEventKind::Down(MouseButton::Right) if self.held.is_none() => self.right(mouse),
+            MouseEventKind::Down(MouseButton::Right) if self.held.is_none() => {
+                self.right(mouse, now)
+            }
             MouseEventKind::Drag(MouseButton::Right) if self.right.is_some() => Act::Kept,
             MouseEventKind::Up(MouseButton::Right) if self.right.is_some() => {
                 self.right.take().unwrap_or(Act::Kept)
             }
             // No button is down any more: its release was lost, outside the
             // window for one.
-            MouseEventKind::Moved if self.held.is_some() => self.release(None),
+            MouseEventKind::Moved if self.held.is_some() => self.release(None, now),
             MouseEventKind::Moved => Act::Kept,
             // What scrolls would no longer be what is being selected.
             _ if self.held.is_some() => Act::Kept,
             _ => {
-                self.lit = None;
+                self.unlit();
                 Act::Pass(mouse)
             }
         }
     }
 
+    /// Nothing is lit any more, and what was offered goes with it.
+    fn unlit(&mut self) {
+        self.lit = None;
+        self.offer = None;
+    }
+
+    /// What this click was told it would open, if it is the same click and
+    /// what it was told is still in sight. The offer ends either way.
+    fn agreed(&mut self, mouse: MouseEvent, now: i64) -> Option<String> {
+        let still = self.lit.take().is_some();
+        let offer = self.offer.take()?;
+        (still
+            && asks(mouse)
+            && near(offer.at, place(mouse))
+            && AGREED_MS.contains(&(now - offer.when)))
+        .then_some(offer.address)
+    }
+
+    /// Opens the address under `at`, or says why not. One that may be the rows
+    /// of a program read together is lit and said first: it opens when
+    /// `agreed` is that very address.
+    fn ask(
+        &mut self,
+        picture: Picture,
+        region: Region,
+        at: Position,
+        agreed: Option<&str>,
+        now: i64,
+    ) -> Act {
+        let found = picture.address_at(region, at);
+        let split = matches!(&found, Err(why) if *why == address::SPLIT);
+        let Some(join) = split.then(|| picture.joined(region, at)).flatten() else {
+            return opened(found);
+        };
+        let address = match text::checked(&join.address) {
+            Ok(address) => address,
+            Err(why) => return Act::Say(why.into()),
+        };
+        if agreed == Some(address.as_str()) {
+            return Act::Open(address);
+        }
+        let said = format!("the same click again opens all that is lit: {address}");
+        self.lit = Some(Lit {
+            picture,
+            region,
+            cells: join.cells,
+        });
+        self.offer = Some(Offer {
+            address,
+            at,
+            when: now,
+        });
+        Act::Say(said.into())
+    }
+
     /// The right button on an address: the click of a terminal that calls
     /// ctrl+click so. Anywhere else it is the interface's.
-    fn right(&mut self, mouse: MouseEvent) -> Act {
+    fn right(&mut self, mouse: MouseEvent, now: i64) -> Act {
         let at = place(mouse);
-        let Some(found) = self.drawn.as_ref().and_then(|picture| {
+        let Some((picture, region)) = self.drawn.as_ref().and_then(|picture| {
             let region = picture.region(at)?;
-            Some(picture.address_at(region, at))
+            Some((picture.clone(), region))
         }) else {
             return Act::Pass(mouse);
         };
-        if !asks(mouse) && found.is_err() {
+        if !asks(mouse) && picture.address_at(region, at).is_err() {
             return Act::Pass(mouse);
         }
-        self.lit = None;
+        let agreed = self.agreed(mouse, now);
         self.right = Some(if asks(mouse) {
-            opened(found)
+            self.ask(picture, region, at, agreed.as_deref(), now)
         } else {
             Act::Say(RIGHT.into())
         });
@@ -218,15 +290,20 @@ impl Select {
     }
 
     fn press(&mut self, mouse: MouseEvent, now: i64) -> Act {
-        self.lit = None;
         self.right = None;
         let at = place(mouse);
-        let Some(picture) = self.drawn.clone() else {
-            return Act::Pass(mouse);
-        };
         let bounce = self
             .tap
             .filter(|tap| near(tap.at, at) && (0..=BOUNCE_MS).contains(&(now - tap.when)));
+        // A bounce answers nothing, and what was just offered stays.
+        let agreed = if bounce.is_some() && self.offer.is_some() {
+            None
+        } else {
+            self.agreed(mouse, now)
+        };
+        let Some(picture) = self.drawn.clone() else {
+            return Act::Pass(mouse);
+        };
         let again = self
             .tap
             .filter(|tap| tap.at == at && (0..=DOUBLE_MS).contains(&(now - tap.when)));
@@ -262,11 +339,12 @@ impl Select {
             range,
             moved: false,
             again: bounce.is_some(),
+            agreed,
         });
         Act::Kept
     }
 
-    fn release(&mut self, at: Option<Position>) -> Act {
+    fn release(&mut self, at: Option<Position>, now: i64) -> Act {
         let Some(mut held) = self.held.take() else {
             return Act::Kept;
         };
@@ -278,6 +356,7 @@ impl Select {
         if held.moved {
             // A press after a drag starts over.
             self.tap = None;
+            self.unlit();
         }
         if held.again && !held.moved && held.unit == Unit::Character {
             return Act::Kept;
@@ -303,7 +382,10 @@ impl Select {
             return Act::Pass(held.down);
         }
         match held.region {
-            Some(region) => opened(held.picture.address_at(region, place(held.down))),
+            Some(region) => {
+                let at = place(held.down);
+                self.ask(held.picture, region, at, held.agreed.as_deref(), now)
+            }
             None => Act::Say("no web address here".into()),
         }
     }
@@ -312,7 +394,7 @@ impl Select {
     /// the panel is a still picture, which no key may act on: `true` drops
     /// the key.
     pub(crate) fn typed(&mut self) -> bool {
-        self.lit = None;
+        self.unlit();
         self.held.take().is_some()
     }
 
@@ -368,6 +450,9 @@ impl Select {
         });
         if moved {
             self.lit = None;
+        }
+        if self.lit.is_none() {
+            self.offer = None;
         }
         if let Some(lit) = &self.lit {
             light(buffer, &lit.cells, &drawn, lit.region);

@@ -50,6 +50,11 @@ const GAP: Duration = Duration::from_millis(33);
 /// has been silent for a while.
 const BUSY: Duration = Duration::from_millis(2);
 const QUIET: Duration = Duration::from_millis(12);
+/// How long a program may print nothing before its blank screen is said: what
+/// the person typed meanwhile waits for a first frame, and some programs wait
+/// for a key. Not sooner: one that starts slowly is not ready to read, and its
+/// terminal would change what it gets.
+const SILENT: Duration = Duration::from_secs(3);
 
 /// The command that actually runs: `env` first, to drop what the program must
 /// not inherit (what the terminal library sets for its own windows, and the
@@ -66,6 +71,26 @@ fn command(program: &Program) -> Vec<String> {
     }
     words.extend(program.argv.iter().cloned());
     words
+}
+
+/// What the program's environment gets on top of volee's own, of which `has`
+/// tells the names.
+fn environment(
+    program: &Program,
+    has: impl Fn(&str) -> bool,
+) -> std::collections::HashMap<String, String> {
+    let mut env: std::collections::HashMap<_, _> = program.env.iter().cloned().collect();
+    for (name, value) in [("TERM", "xterm-256color"), ("COLORTERM", "truecolor")] {
+        env.entry(name.to_owned())
+            .or_insert_with(|| value.to_owned());
+    }
+    // This terminal reads the target of a link: with it, volee can tell that
+    // an address broken over two rows is one. Whoever set it chose already.
+    if !has("FORCE_HYPERLINK") {
+        env.entry("FORCE_HYPERLINK".to_owned())
+            .or_insert_with(|| "1".to_owned());
+    }
+    env
 }
 
 #[cfg(unix)]
@@ -96,7 +121,6 @@ pub(crate) fn serve(
 
 #[cfg(unix)]
 mod unix {
-    use std::collections::HashMap;
     use std::io::{ErrorKind, Read, Write};
 
     use alacritty_terminal::Term;
@@ -110,7 +134,7 @@ mod unix {
 
     use super::Watch;
     use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
-    use super::{Sender, Update, command, mpsc};
+    use super::{SILENT, Sender, Update, command, environment, mpsc};
     use crate::Input;
     use crate::encode;
     use crate::place::{self, Wheel};
@@ -240,20 +264,11 @@ mod unix {
     fn spawn(program: &Program, size: Size) -> Result<Pty, String> {
         let mut words = command(program).into_iter();
         let first = words.next().unwrap_or_default();
-        let mut env: HashMap<String, String> = program.env.iter().cloned().collect();
-        env.entry("TERM".to_owned())
-            .or_insert_with(|| "xterm-256color".to_owned());
-        env.entry("COLORTERM".to_owned())
-            .or_insert_with(|| "truecolor".to_owned());
-        // This terminal reads the target of a link: with it, volee can tell
-        // that an address broken over two rows is one.
-        env.entry("FORCE_HYPERLINK".to_owned())
-            .or_insert_with(|| "1".to_owned());
         let options = Options {
             shell: Some(Shell::new(first, words.collect())),
             working_directory: Some(program.cwd.clone()),
             drain_on_exit: false,
-            env,
+            env: environment(program, |name| std::env::var_os(name).is_some()),
         };
         tty::new(&options, window(size), 0)
             .map_err(|error| format!("cannot start {}: {error}", program.argv[0]))
@@ -373,7 +388,8 @@ mod unix {
         let mut shown: Option<crate::Frame> = None;
         let mut dirty = false;
         let mut next_frame = Instant::now();
-        let mut last_output = Instant::now();
+        let started = Instant::now();
+        let mut last_output = started;
         let mut buffer = vec![0u8; 64 * 1024];
         let mut ended: Option<String> = None;
         loop {
@@ -382,6 +398,7 @@ mod unix {
                 dirty = true;
                 last_output = Instant::now();
             }
+            dirty |= shown.is_none() && started.elapsed() >= SILENT;
             ended = ended.or(over);
             // What the terminal is asked: the answers go back to the program.
             for event in asked.try_iter() {
@@ -920,6 +937,41 @@ mod tests {
         handle.send(scroll(true, 5));
         assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
         drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_waits_for_a_key_before_it_prints_has_a_blank_screen() {
+        let (handle, heard, _thread) = start("read -r x; echo GOT:$x; sleep 30", SMALL);
+        let first = heard.recv_timeout(Duration::from_secs(10)).unwrap();
+        let Update::Frame(frame) = first else {
+            panic!("{first:?}")
+        };
+        assert!(text(&frame).trim().is_empty(), "{frame:?}");
+        for code in [Code::Char('o'), Code::Char('k'), Code::Enter] {
+            handle.send(Input::Key(Key {
+                code,
+                shift: false,
+                ctrl: false,
+                alt: false,
+            }));
+        }
+        until(&heard, "GOT:ok").unwrap();
+        drop(handle);
+    }
+
+    #[test]
+    fn the_targets_of_links_are_asked_for_unless_somebody_chose() {
+        let mut program = Program::default();
+        let of = |program: &Program, has: bool| {
+            super::environment(program, |name| has && name == "FORCE_HYPERLINK")
+                .remove("FORCE_HYPERLINK")
+        };
+        assert_eq!(of(&program, false).as_deref(), Some("1"));
+        // The person has a value: the program inherits it.
+        assert_eq!(of(&program, true), None);
+        program.env = vec![("FORCE_HYPERLINK".into(), "0".into())];
+        assert_eq!(of(&program, false).as_deref(), Some("0"));
+        assert_eq!(of(&program, true).as_deref(), Some("0"));
     }
 
     #[test]

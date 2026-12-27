@@ -48,10 +48,19 @@ fn asked(select: &mut Select, at: (u16, u16)) -> Act {
 }
 
 fn asked_again(select: &mut Select, at: (u16, u16)) -> Act {
+    asked_at(select, at, NOW)
+}
+
+fn asked_at(select: &mut Select, at: (u16, u16), now: i64) -> Act {
     let mut down = event(MouseEventKind::Down(LEFT), at);
     down.modifiers = KeyModifiers::CONTROL;
-    select.mouse(down, NOW);
-    select.mouse(event(MouseEventKind::Up(LEFT), at), NOW)
+    select.mouse(down, now);
+    select.mouse(event(MouseEventKind::Up(LEFT), at), now)
+}
+
+/// What the first click on an address over several rows says.
+fn offered(address: &str) -> Act {
+    Act::Say(format!("the same click again opens all that is lit: {address}").into())
 }
 
 fn say(why: &'static str) -> Act {
@@ -368,30 +377,34 @@ const SPLIT: Act = Act::Say(Cow::Borrowed(
     "this address may go on on another row: not opened",
 ));
 
+/// What a program that indents by 2 and keeps a margin does to an address.
+const BROKEN: [&str; 3] = [
+    "● See https://example.com/a/long/pat",
+    "  h/that/goes/on/and/on/for/ever/and",
+    "  /ever?x=1 for more.",
+];
+const WHOLE: &str = "https://example.com/a/long/path/that/goes/on/and/on/for/ever/and/ever?x=1";
+
 #[test]
 fn an_address_the_program_broke_is_never_opened_in_part() {
-    // Claude Code indents its text by 2 and keeps a margin on the right.
-    let rows = [
-        "● See https://example.com/a/long/pat",
-        "  h/that/goes/on/and/on/for/ever/and",
-        "  /ever?x=1 for more.",
-    ];
     let mut select = Select::default();
-    shown(&mut select, |b| printed(b, &rows));
+    shown(&mut select, |b| printed(b, &BROKEN));
     for at in [(10, 0), (5, 1), (4, 2)] {
-        assert_eq!(asked(&mut select, at), SPLIT, "{at:?}");
+        assert_eq!(asked(&mut select, at), offered(WHOLE), "{at:?}");
     }
     assert_eq!(asked(&mut select, (13, 2)), say("no web address here"));
     // Cut after a full stop, which would end a sentence.
     let rows = ["  https://example.com/a/long/index.", "  html"];
     shown(&mut select, |b| printed(b, &rows));
-    assert_eq!(asked(&mut select, (6, 0)), SPLIT);
+    let whole = offered("https://example.com/a/long/index.html");
+    assert_eq!(asked(&mut select, (6, 0)), whole);
     // In a box.
     let rows = ["│ https://a.fr/01234 │ x │", "│ 567                │   │"];
     shown(&mut select, |b| printed(b, &rows));
-    assert_eq!(asked(&mut select, (6, 0)), SPLIT);
-    assert_eq!(asked(&mut select, (3, 1)), SPLIT);
-    // In a column of a table with no box, where a program breaks at a dash.
+    assert_eq!(asked(&mut select, (6, 0)), offered("https://a.fr/01234567"));
+    assert_eq!(asked(&mut select, (3, 1)), offered("https://a.fr/01234567"));
+    // In a column of a table with no box, where a program breaks at a dash:
+    // both words of the row under it could be the rest.
     let rows = ["one  https://a.fr/some-  three", "two  thing-long"];
     shown(&mut select, |b| printed(b, &rows));
     assert_eq!(asked(&mut select, (8, 0)), SPLIT);
@@ -400,6 +413,139 @@ fn an_address_the_program_broke_is_never_opened_in_part() {
     rows[11] = "  https://example.com/a/long/path/of/";
     shown(&mut select, |b| printed(b, &rows));
     assert_eq!(asked(&mut select, (6, 11)), SPLIT);
+}
+
+#[test]
+fn a_second_click_opens_the_rows_that_were_lit() {
+    let mut select = Select::default();
+    let open = Act::Open(WHOLE.into());
+    shown(&mut select, |b| printed(b, &BROKEN));
+    assert_eq!(asked_at(&mut select, (10, 0), NOW), offered(WHOLE));
+    // All of it is lit, and nothing else.
+    let screen = shown(&mut select, |b| printed(b, &BROKEN));
+    let rows = [&BROKEN[0]["● See ".len()..], &BROKEN[1][2..], "/ever?x=1"];
+    assert_eq!(lit(&screen), rows);
+    assert_eq!(asked_at(&mut select, (10, 0), NOW + 1_000), open);
+    // That was for once.
+    assert_eq!(
+        asked_at(&mut select, (10, 0), NOW + 2_000),
+        offered(WHOLE)
+    );
+    // From one of the rows under the first, with a hand that trembles.
+    assert_eq!(asked_at(&mut select, (4, 2), NOW + 10_000), offered(WHOLE));
+    assert_eq!(asked_at(&mut select, (5, 2), NOW + 11_000), open);
+}
+
+#[test]
+fn a_bounce_or_a_double_click_is_not_the_second_click() {
+    let mut select = Select::default();
+    shown(&mut select, |b| printed(b, &BROKEN));
+    let mut at = |after: i64| asked_at(&mut select, (10, 0), NOW + after);
+    assert_eq!(at(0), offered(WHOLE));
+    // The contact of the button: it neither opens nor takes back the offer.
+    assert_eq!(at(20), Act::Kept);
+    // Nobody read it yet.
+    assert_eq!(at(300), offered(WHOLE));
+    assert_eq!(at(1_000), Act::Open(WHOLE.into()));
+    // And after a while it is said again.
+    assert_eq!(at(10_000), offered(WHOLE));
+    assert_eq!(at(16_000), offered(WHOLE));
+    // A bounce of the first click, then the second one.
+    assert_eq!(at(16_010), Act::Kept);
+    assert_eq!(at(17_000), Act::Open(WHOLE.into()));
+}
+
+#[test]
+fn what_changes_between_the_two_clicks_cancels_the_first() {
+    let first = |select: &mut Select| {
+        shown(select, |b| printed(b, &BROKEN));
+        select.tap = None;
+        assert_eq!(asked_at(select, (10, 0), NOW), offered(WHOLE));
+    };
+    let mut select = Select::default();
+    // Another place, on the same address.
+    first(&mut select);
+    assert_eq!(asked_at(&mut select, (5, 1), NOW + 1_000), offered(WHOLE));
+    // Something else elsewhere changes nothing.
+    first(&mut select);
+    let rows = [BROKEN[0], BROKEN[1], BROKEN[2], "", "more"];
+    shown(&mut select, |b| printed(b, &rows));
+    let second = asked_at(&mut select, (10, 0), NOW + 1_000);
+    assert_eq!(second, Act::Open(WHOLE.into()));
+    // One letter of what was lit, even when it came back since.
+    let other = [BROKEN[0], BROKEN[1], "  /ever?x=2 for more."];
+    first(&mut select);
+    shown(&mut select, |b| printed(b, &other));
+    let second = asked_at(&mut select, (10, 0), NOW + 1_000);
+    assert_eq!(second, offered(&WHOLE.replace("x=1", "x=2")));
+    first(&mut select);
+    shown(&mut select, |b| printed(b, &other));
+    shown(&mut select, |b| printed(b, &BROKEN));
+    let second = asked_at(&mut select, (10, 0), NOW + 1_000);
+    assert_eq!(second, offered(WHOLE));
+    // A key, a plain click, the wheel, another size.
+    let turn = event(MouseEventKind::ScrollUp, (10, 0));
+    let cancels: [&dyn Fn(&mut Select); 4] = [
+        &|select| assert!(!select.typed()),
+        &|select| {
+            click(select, (30, 8), NOW + 500);
+        },
+        &|select| assert_eq!(select.mouse(turn, NOW + 500), Act::Pass(turn)),
+        &|select| {
+            select.resized();
+            shown(select, |b| printed(b, &BROKEN));
+        },
+    ];
+    for (which, cancel) in cancels.iter().enumerate() {
+        first(&mut select);
+        cancel(&mut select);
+        let second = asked_at(&mut select, (10, 0), NOW + 1_000);
+        assert_eq!(second, offered(WHOLE), "{which}");
+    }
+}
+
+#[test]
+fn rows_that_read_together_in_two_ways_are_not_offered() {
+    let mut select = Select::default();
+    let mut none = |rows: &[&str], at: (u16, u16)| {
+        shown(&mut select, |b| printed(b, rows));
+        assert_eq!(asked(&mut select, at), SPLIT, "{rows:?}");
+    };
+    // The second row stops near the margin: it may end the address or not.
+    let rows = [BROKEN[0], "  h/that/goes/on/and/on/for/ever/a", "  nd/more"];
+    none(&rows, (10, 0));
+    none(&rows, (5, 1));
+    // Two addresses that the same text could end.
+    let rows = ["https://a.fr/one/  https://a.fr/two/x", "rest"];
+    none(&rows, (3, 0));
+    none(&rows, (25, 0));
+    none(&rows, (1, 1));
+    // What is under it is an address of its own.
+    let rows = [
+        "https://example.com/a/long/path/to-b",
+        "https://example.com/other",
+    ];
+    none(&rows, (10, 0));
+}
+
+#[test]
+fn rows_read_together_are_checked_like_any_address() {
+    let mut select = Select::default();
+    // A name before the host, cut in the middle.
+    let rows = ["  https://example.com.a.long.host.na", "  me@b.fr/x"];
+    shown(&mut select, |b| printed(b, &rows));
+    let refused = say("this address hides a name before its host: not opened");
+    for now in [NOW, NOW + 1_000] {
+        assert_eq!(asked_at(&mut select, (10, 0), now), refused);
+    }
+    // The program says where a part of it leads: that is no offer of volee's.
+    shown(&mut select, |b| {
+        printed(b, &BROKEN);
+        for x in 2..11 {
+            map::link(x, 2, &"https://b.fr/".into());
+        }
+    });
+    assert_eq!(asked(&mut select, (10, 0)), SPLIT);
 }
 
 #[test]
@@ -598,6 +744,17 @@ fn a_ctrl_click_the_terminal_calls_a_right_click_opens_too() {
     assert_eq!(right((8, 0), KeyModifiers::NONE), (Act::Kept, say));
     let (first, _) = right((1, 0), KeyModifiers::NONE);
     assert!(matches!(first, Act::Pass(_)));
+    // An address over several rows takes two of them too.
+    shown(&mut select, |b| printed(b, &BROKEN));
+    let mut right = |now: i64| {
+        let mut down = event(MouseEventKind::Down(RIGHT), (10, 0));
+        down.modifiers = KeyModifiers::CONTROL;
+        assert_eq!(select.mouse(down, now), Act::Kept);
+        select.mouse(event(MouseEventKind::Up(RIGHT), (10, 0)), now)
+    };
+    assert_eq!(right(NOW), offered(WHOLE));
+    assert_eq!(right(NOW + 20), offered(WHOLE));
+    assert_eq!(right(NOW + 1_000), Act::Open(WHOLE.into()));
 }
 
 #[test]
