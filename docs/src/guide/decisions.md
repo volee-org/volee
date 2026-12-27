@@ -2,7 +2,7 @@
 
 ## A permission or a question
 
-A held request of the selected agent is shown in the panel at the bottom; `o`
+A held request of the selected agent opens a panel at the bottom that shows it; `o`
 opens the whole of it. **No key decides during the first half second** a
 request is under the cursor, so a key already on its way answers nothing.
 

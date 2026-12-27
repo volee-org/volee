@@ -289,7 +289,7 @@ impl App {
             }) => {
                 self.drafts.answered(session, key, true);
                 self.mention(format!(
-                    "volee has your message for {name}: its panel says when it arrives"
+                    "volee has your message for {name}: the bottom line says when it arrives"
                 ));
                 return;
             }

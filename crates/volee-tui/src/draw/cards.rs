@@ -213,22 +213,27 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
     if app.newcomer() || app.demo.is_some() {
         return 0;
     }
-    let (more, less) = match level {
-        Level::Overview => ("+ cards", ""),
+    let less = match level {
+        Level::Overview => "",
         // The first `esc` ends the filter.
-        Level::Zoom if app.filter.is_empty() => ("+ zoom", "esc back"),
-        Level::Zoom => ("+ zoom", "- back"),
-        Level::Cards | Level::Outline => ("+ zoom", "- overview"),
+        Level::Zoom if app.filter.is_empty() => "esc back",
+        Level::Zoom => "- back",
+        Level::Cards | Level::Outline => "- overview",
     };
-    let keys = [
-        (more, Do::ZoomIn),
-        (less, Do::ZoomOut),
-        ("0 auto", Do::ZoomAuto),
-    ];
-    let offered = app.offered(&keys);
-    let text = format!(" {} ", offered.join(" · "));
-    let width = u16::try_from(text.chars().count()).unwrap_or(0);
-    if offered.is_empty() || area.width < width + 4 {
+    // The selected card says its own; on lines there is no card to say them.
+    let mut keys = match level {
+        Level::Overview => gestures(app, "+ cards"),
+        Level::Outline => gestures(app, "+ zoom"),
+        Level::Zoom if app.on_a_line() => gestures(app, "+ zoom"),
+        Level::Cards | Level::Zoom => Vec::new(),
+    };
+    keys.extend([(less, Do::ZoomOut), ("0 auto", Do::ZoomAuto)]);
+    let text = format!(
+        " {} ",
+        app.key_line(&keys, " · ", area.width.saturating_sub(6))
+    );
+    let width = u16::try_from(text.width()).unwrap_or(0);
+    if text.trim().is_empty() || area.width < width + 4 {
         return 0;
     }
     put(
@@ -240,6 +245,37 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level) -> u16 {
         fg(theme::DIM),
     );
     width + 2
+}
+
+/// What the person can do with the selected agent, the most useful first;
+/// `closer` is what `+` does here. A mission that is over is closed first.
+fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
+    let agent = app.selected_agent();
+    let open = match agent.map(|agent| (agent, app.status(agent))) {
+        Some((agent, _)) if app.decision(&agent.session_id).is_some() => "o answer",
+        Some((_, Status::Finished)) => "o read the work",
+        Some((agent, _)) if app.has_result(agent) => "o result",
+        _ => "o detail",
+    };
+    let mut keys = Vec::new();
+    if app.on_one_over() {
+        keys.push(("space a z close", Do::SetAside));
+    }
+    keys.extend([(closer, Do::ZoomIn), (open, Do::Open), ("↵ open", Do::View)]);
+    keys
+}
+
+/// The same on the lower edge of its card, those that fit: nobody has to guess
+/// them, and a key that cannot act is not there.
+pub(super) fn offer(app: &App, own: &mut Buffer) {
+    let area = own.area;
+    let room = area.width.saturating_sub(4);
+    let keys = app.key_line(&gestures(app, "+ zoom"), " · ", room.saturating_sub(2));
+    if keys.is_empty() || area.height < 2 {
+        return;
+    }
+    let (x, y) = (area.x + 2, area.bottom() - 1);
+    put(own, x, y, room, &format!(" {keys} "), fg(theme::LAVENDER));
 }
 
 pub(crate) fn subagent_line(app: &App, drone: &Drone) -> (String, String, ratatui::style::Color) {
@@ -806,6 +842,15 @@ pub(super) fn gauge(percent: Option<u8>, cells: usize) -> String {
     format!("{}{}", "▰".repeat(filled), "▱".repeat(cells - filled))
 }
 
+/// What a lead has under it.
+pub(super) fn leads_what(app: &App, lead: &UiAgent) -> String {
+    let under = app.under(&lead.session_id);
+    let missions = under.iter().filter(|a| app.is_mission(a)).count();
+    let workers = under.iter().filter(|a| a.place == Place::Worker);
+    let workers = workers.filter(|a| app.mission_shown(a).is_none()).count();
+    format!("missions {missions}  workers {workers}")
+}
+
 #[allow(clippy::too_many_lines)] // One card, read from top to bottom.
 fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
@@ -874,13 +919,10 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         line(&mut own, goal.unwrap_or_default(), fg(theme::TEXT));
         line(&mut own, &counts, fg(theme::DIM));
     } else if big {
-        let under = app.under(&agent.session_id);
         let what = if agent.place == Place::Lead {
-            let missions = under.iter().filter(|a| app.is_mission(a)).count();
-            let workers = under.iter().filter(|a| a.place == Place::Worker);
-            let workers = workers.filter(|a| app.mission_shown(a).is_none()).count();
-            format!("missions {missions}  workers {workers}")
+            leads_what(app, agent)
         } else {
+            let under = app.under(&agent.session_id);
             let mut repos: Vec<&str> = under.iter().filter_map(|a| a.repo.as_deref()).collect();
             repos.sort_unstable();
             repos.dedup();
@@ -924,6 +966,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
         let doing = app
             .decision(&agent.session_id)
             .map(|d| d.summary.clone())
+            .or_else(|| agent.waits_for_person.as_ref().map(|w| w.why.clone()))
             .or_else(|| agent.doing.clone())
             .or_else(|| agent.waiting_for.clone())
             // Nothing in progress: what the agent is for.
@@ -941,6 +984,7 @@ fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
             &format!(" {title} "),
             bold(theme::LAVENDER),
         );
+        offer(app, &mut own);
     }
     window.blit(buffer, &own, node.x, node.y);
     if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {

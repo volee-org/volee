@@ -6,7 +6,6 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use volee_proto::ui::Place;
 
 use crate::app::{App, View};
 use crate::draw::CARDS;
@@ -22,7 +21,8 @@ pub(crate) enum Level {
     /// The indented tree with what each agent launched, in a narrow terminal.
     Outline,
     Cards,
-    /// One mission or one agent, with all it launched.
+    /// A lead with its missions, a mission with its workers, or one agent with
+    /// all it launched.
     Zoom,
 }
 
@@ -35,6 +35,9 @@ pub(crate) struct Zoom {
     pub(crate) top: i32,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
+    /// The lines the panel under it takes from it. It opens and goes by itself:
+    /// no level is chosen by it.
+    pub(crate) panel: u16,
     /// Until when `+` and `-` wait: the level just changed by itself, and they
     /// would change another one than the person saw.
     pub(crate) waits: i64,
@@ -42,6 +45,13 @@ pub(crate) struct Zoom {
     pub(crate) opening: i64,
     /// The actions of the mission zoomed on.
     pub(crate) sheet: crate::missions::sheet::Sheet,
+}
+
+impl Zoom {
+    /// The lines the Tree has when no panel is open.
+    pub(crate) fn lines(&self) -> u16 {
+        self.area.height + self.panel
+    }
 }
 
 /// How long volee opens after it has the first agents: the daemon gives the
@@ -70,6 +80,14 @@ impl App {
         let above = i32::from(self.zoom.sheet.rows);
         let taken = 2 + i32::from(self.why_overview().is_some()) + above;
         (i32::from(area.width) - 4, i32::from(area.height) - taken)
+    }
+
+    /// Whether the selected agent of the zoom is drawn on one line, with no
+    /// card to say its keys.
+    pub(crate) fn on_a_line(&self) -> bool {
+        let plan = layout::plan(self, Level::Zoom, self.room().0);
+        let node = self.selected.as_deref().and_then(|id| plan.find(id));
+        node.is_some_and(|node| node.look == layout::Look::Line)
     }
 
     /// The first line of a level that goes up and down: where it was left,
@@ -110,7 +128,9 @@ impl App {
         };
         let fits = match detailed {
             _ if area.width == 0 => true,
-            Level::Outline => tree::rows(self).len() <= usize::from(area.height.saturating_sub(2)),
+            Level::Outline => {
+                tree::rows(self).len() <= usize::from(self.zoom.lines().saturating_sub(2))
+            }
             _ => layout::cards_width(self) <= i32::from(area.width) - 4,
         };
         match self.kept.detail {
@@ -148,10 +168,7 @@ impl App {
                 let agent = self
                     .selected_agent()
                     .filter(|a| self.shown(a))
-                    .ok_or("Select a mission or an agent first.")?;
-                if agent.place == Place::Lead {
-                    return Err("A lead is not zoomed on: select a mission or a worker.".to_owned());
-                }
+                    .ok_or("Select an agent first.")?;
                 if self.zoom.on.last() == Some(&agent.session_id) {
                     return Err("This is all of it: - or esc goes back.".to_owned());
                 }
@@ -209,7 +226,7 @@ impl App {
         let Some(on) = self.zoom.on.last().and_then(|id| self.agent(id)) else {
             return Vec::new();
         };
-        tree::subtree(self, on)
+        tree::zoomed(self, on)
             .into_iter()
             .map(|a| a.session_id.clone())
             .collect()

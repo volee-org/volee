@@ -775,7 +775,14 @@ mod tests {
         ('w', &["w Write", "w write"], Do::Write),
         (
             'o',
-            &["o Open its card", "o whole", "o answer here"],
+            &[
+                "o Open its card",
+                "o whole",
+                " o answer",
+                " o detail",
+                " o result",
+                " o read the work",
+            ],
             Do::Open,
         ),
         ('A', &["A to resume"], Do::Again),

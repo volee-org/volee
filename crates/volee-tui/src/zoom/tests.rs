@@ -114,13 +114,83 @@ fn a_mission_then_a_worker_of_it_and_back() {
 }
 
 #[test]
-fn a_lead_is_not_zoomed_on_and_the_keys_say_where_they_act() {
+fn a_zoom_on_a_lead_shows_all_its_missions_with_who_works_there() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = on("lead-shop", big(), size);
+        press(&mut app, "+");
+        app.now += crate::act::GUARD_MS;
+        press(&mut app, "+");
+        assert_eq!(app.level(), Level::Zoom, "{size:?}");
+        let listed = app.zoomed();
+        assert_eq!(listed[0], "lead-shop");
+        let missions = tree::children(&app, app.agent("lead-shop").unwrap()).len();
+        assert_eq!(listed.len(), missions + 1, "{size:?}");
+        let mut seen = String::new();
+        for id in &listed {
+            app.selected = Some(id.clone());
+            let shown = screen(&mut app, size);
+            assert!(shown.contains(id.as_str()), "{size:?} {id}\n{shown}");
+            assert!(!shown.contains('◂'), "{size:?} {id}\n{shown}");
+            seen.push_str(&shown);
+        }
+        // Who works in a mission is named on its card.
+        assert!(seen.contains("typo-tolerance"), "{size:?}\n{seen}");
+        // Then into one of them, and back.
+        app.selected = Some("mission-search".to_owned());
+        press(&mut app, "+");
+        assert_eq!(app.zoomed().len(), 4, "{size:?}");
+        key(&mut app, KeyCode::Esc);
+        assert_eq!(app.zoomed(), listed, "{size:?}");
+    }
+}
+
+#[test]
+fn the_level_keys_say_where_they_act() {
     let mut app = on("lead-shop", snapshot(), WIDE);
-    press(&mut app, "+");
-    assert!(app.note.as_deref().unwrap().contains("select a mission"));
     press(&mut app, "2+");
     assert!(app.note.as_deref().unwrap().contains("1 goes there"));
     assert_eq!(app.zoom.on, [""; 0]);
+}
+
+#[test]
+fn the_selected_agent_says_its_gestures_at_every_level_and_size() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = on("mission-search", big(), size);
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("+ cards · o "), "{size:?}\n{shown}");
+        press(&mut app, "+");
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("+ zoom · o "), "{size:?}\n{shown}");
+        press(&mut app, "+");
+        // Zoomed on already: `+` does nothing more, and is not there.
+        let shown = screen(&mut app, size);
+        assert!(!shown.contains("+ zoom"), "{size:?}\n{shown}");
+        app.selected = Some("typo-tolerance".to_owned());
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("+ zoom · o "), "{size:?}\n{shown}");
+    }
+}
+
+#[test]
+fn a_panel_that_opens_does_not_change_the_level() {
+    for size in [WIDE, (100, 30), (80, 24)] {
+        let mut app = on("docs-api", snapshot(), size);
+        assert!(!crate::draw::panel::serves(&app));
+        let level = app.level();
+        let whole = app.zoom.lines();
+        app.by_itself(|app| {
+            let agents = app.snapshot.agents.iter_mut();
+            for agent in agents.filter(|a| a.session_id == "docs-api") {
+                agent.finished = true;
+                agent.state = None;
+            }
+        });
+        screen(&mut app, size);
+        assert!(crate::draw::panel::serves(&app), "{size:?}");
+        assert!(app.zoom.panel > 0, "{size:?}");
+        assert_eq!((app.level(), app.zoom.lines()), (level, whole), "{size:?}");
+        assert_eq!(app.selected.as_deref(), Some("docs-api"));
+    }
 }
 
 #[test]

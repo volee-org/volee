@@ -1,5 +1,6 @@
-//! The action panel under the view, and the side panel under the rail: what
-//! the selection does or waits for.
+//! The action panel under the view, there only while the selection waits for
+//! the person or left something to read, and the side panel under the rail:
+//! what is known of the selection.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -53,6 +54,55 @@ pub(crate) fn expired_question(app: &App, agent: &UiAgent) -> Option<String> {
             .to_owned()
         },
     )
+}
+
+/// Whether the selection has something for the person: a request, a word it
+/// waits for, an error, work or a result to read, or the closed missions. The
+/// panel opens for that, by itself, and tells: the keys do the same with and
+/// without it, and none answers a request before the person could see it
+/// ([`App::armed`]).
+pub(crate) fn serves(app: &App) -> bool {
+    if app.selected.as_deref() == Some(crate::app::CLOSED) {
+        return true;
+    }
+    app.selected_agent().is_some_and(|agent| {
+        let status = app.status(agent);
+        app.decision(&agent.session_id).is_some() || status.waits_for_you() || status.is_to_read()
+    })
+}
+
+/// The frame, whose it is, and the keys.
+const AROUND: usize = 4;
+
+/// The lines the panel takes across `width` columns to say all it has.
+pub(super) fn lines(app: &App, width: u16) -> u16 {
+    let long = |count: usize| u16::try_from(count).unwrap_or(u16::MAX);
+    if app.selected.as_deref() == Some(crate::app::CLOSED) {
+        // A frame and the key.
+        return long(app.closed_missions().len() + 3);
+    }
+    app.selected_agent().map_or(0, |agent| {
+        let said = told(app, agent, width.saturating_sub(4), usize::MAX);
+        long(said.len().max(1) + AROUND)
+    })
+}
+
+/// What the panel says of `agent` in lines of `width`, before it is cut to its
+/// `room`.
+fn told(
+    app: &App,
+    agent: &UiAgent,
+    width: u16,
+    room: usize,
+) -> Vec<(String, ratatui::style::Color)> {
+    let mut lines = about(app, agent);
+    for (line, _) in &mut lines {
+        *line = act::draw::honest(line);
+    }
+    if app.status(agent) == Status::Result {
+        lines = result_in(app, agent, lines, usize::from(width), room);
+    }
+    wrap_advice(lines, width)
 }
 
 /// What the selection waits for or does, one entry per line, and how each
@@ -228,7 +278,7 @@ const MORE: &str = "… (o opens the whole of it)";
 
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
-fn role_line(app: &App, agent: &UiAgent) -> String {
+pub(super) fn role_line(app: &App, agent: &UiAgent) -> String {
     if agent.before_missions {
         return format!(
             "{} · no mission: launched before 0.25.0",
@@ -284,7 +334,6 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     parts.join(" · ")
 }
 
-/// The panel; returns the id of a permission whose whole text it shows.
 /// The closed missions, the newest first, when their line is selected.
 fn closed(app: &App, buffer: &mut Buffer, area: Rect) {
     let missions = app.closed_missions();
@@ -337,9 +386,10 @@ fn result_in(
     width: usize,
     room: usize,
 ) -> Vec<(String, ratatui::style::Color)> {
-    let below = mission_lines(app, agent).len();
+    let mut below = mission_lines(app, agent).len();
     if lines.len() > room {
         lines.truncate(lines.len().saturating_sub(below));
+        below = 0;
     }
     let cut = |(line, _): &(String, _)| line.width() > width;
     if lines.iter().any(cut) && !lines.iter().any(|(line, _)| line == MORE) {
@@ -425,6 +475,7 @@ fn said(app: &App, agent: &UiAgent, status: Status) -> String {
     app.preparing(agent).unwrap_or_else(|| status.said())
 }
 
+/// The panel; returns the id of a permission whose whole text it shows.
 pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<String> {
     if app.selected.as_deref() == Some(crate::app::CLOSED) {
         closed(app, buffer, area);
@@ -468,16 +519,9 @@ pub(super) fn action(app: &App, buffer: &mut Buffer, area: Rect) -> Option<Strin
         );
     }
     let width = inside.width.saturating_sub(2);
-    let mut lines = about(app, agent);
-    for (line, _) in &mut lines {
-        *line = act::draw::honest(line);
-    }
     // The last two lines say whose it is and what to press.
     let room = usize::from(inside.height.saturating_sub(2));
-    if status == Status::Result {
-        lines = result_in(app, agent, lines, usize::from(width), room);
-    }
-    let mut lines = wrap_advice(lines, width);
+    let mut lines = told(app, agent, width, room);
     // Cut lines count as not read.
     let whole = lines.len() <= room
         && lines

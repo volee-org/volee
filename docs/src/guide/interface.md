@@ -18,8 +18,11 @@ are on, and the bar at the bottom shows those that work right now.
 - **The view**, in the middle.
 - **For you**, on the right of the Tree from 150 columns: what waits for you,
   then what is finished.
-- **The panel**, at the bottom: what the selected agent asks or is doing, its
-  repository and branch, and the keys that act on it.
+- **The panel**, at the bottom, only while the selected agent needs you: what it
+  asks or waits for, the work or the result it left to read, and the keys that
+  act on it. It is as high as what it says; the rest of the time the view has
+  its room. It opens by itself, moves no selection, and a key typed as it opens
+  answers nothing.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
@@ -150,7 +153,7 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
 | --- | --- |
 | Overview | The whole tree on lines: the missions side by side under their lead, the workers of each under it. A mark says the state (the name is red too when the agent waits for you), `▷2` that two things it launched run. Missions that do not fit in the width go on another row, linked to the lead too. It never goes sideways |
 | Cards | A card per agent with the last things it launched. Under 100 columns, an indented list |
-| Zoom | The selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. A mission with no coordinator shows [its actions](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
+| Zoom | A lead with all its missions, or the selected mission with its workers under it, on larger cards: the state, what it is for on one line, the changes, **all** that runs, and how many are done. On a worker, its card larger still, under its mission. A mission with no coordinator shows [its actions](#the-actions-of-a-mission) first. `o` has the rest: the whole goal, the conversation |
 
 - `+` goes closer: from the overview to the cards, then into the selected mission or
   worker. In the zoom of a mission, `+` on one of its workers enlarges that worker.
@@ -166,7 +169,10 @@ The Tree has three levels, and is a tree at each of them. The keys that can act 
   or cut by the edge, are counted on the frame: `▴ 2 more` above, `▾ 5 more` below, `◂` and `▸`
   beside. It turns red when some of them wait for you: `▾ 31 more · 1 waits`.
 
-A lead is not zoomed on: the overview is its whole. For a list with every detail on one
+On a lead, the zoom shows all its missions, each on a card with what it is for, how far it
+is and who works there; `+` on one of them goes into it. The selected card says its own keys on
+its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
+one that would do nothing is not there. For a list with every detail on one
 line per agent, see [All](#all-as-a-tree).
 
 ## All, as a tree
@@ -226,7 +232,7 @@ Every session has a place: **lead**, **coordinator** of a mission, **worker**
 ON THEIR OWN; where a session runs (a terminal tab, a pane, the background) is a
 label in its panel, not a group.
 
-Where a role comes from is said in the panel: launched by volee, read from the
+Where a role comes from is said on the card that `o` opens: launched by volee, read from the
 rex-cockpit registry (`VOLEE_AGENT_REGISTRY` points elsewhere; volee only reads
 it), or linked by you. A band says how many sessions have none: *N without a
 role, L links them*.
@@ -242,7 +248,7 @@ From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 Linking does not type into the session. It makes a short notice, signed
 *from volee*, that goes **once, with the session's next turn**: the answer to
 its next prompt or tool call carries it (never the end of a turn, and never a
-wake-up). Until then the row shows `✉`, the panel says *role not told yet*,
+wake-up). Until then the row shows `✉`, the card that `o` opens says *role not told yet*,
 and the Journal has `role told: waiting`; then `role told: delivered (hook …)`.
 A notice that waited 24 hours is *not delivered*. A new link replaces it, and
 `on its own` cancels it. A project you ignore is told nothing.
@@ -292,7 +298,7 @@ window says what will happen to the message:
 after volee was closed. Nothing is typed in the agent's terminal, so what you
 were writing at its own prompt stays.
 
-The panel of the agent says where your message is, and a `✉` marks its line in
+The bottom line, or the panel of an agent that waits for you, says where your message is, and a `✉` marks its line in
 the rail until it arrived:
 
 - **waits**, with the reason: volee still holds it. `ctrl+r` in the window takes

@@ -3,7 +3,7 @@
 //! terminal and write nothing when they are equal.
 
 pub(crate) mod cards;
-mod panel;
+pub(crate) mod panel;
 mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;
@@ -153,12 +153,13 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     // What came of an action takes the place of the panel on a small screen.
     let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
-    let chrome = crate::layout::chrome(app.view, !reads);
+    let chrome = crate::layout::chrome(app.view, !reads && panel::serves(app));
     let panel_height = if chrome.panel {
-        panel_height(body.height)
+        panel::lines(app, body.width).min(panel_most(body.height))
     } else {
         0
     };
+    app.zoom.panel = panel_height;
     let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
     let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
     let mut view = upper;
@@ -198,13 +199,9 @@ fn size(columns: usize) -> u16 {
     u16::try_from(columns).unwrap_or(u16::MAX)
 }
 
-fn panel_height(body: u16) -> u16 {
-    match body {
-        0..=14 => 5,
-        15..=21 => 7,
-        22..=35 => 9,
-        _ => 8,
-    }
+/// The most lines the panel takes of `body`: what is longer opens with `o`.
+fn panel_most(body: u16) -> u16 {
+    (body * 2 / 5).max(5)
 }
 
 /// Writes `text` from `x`, cut with an ellipsis to `width` columns; returns
@@ -1180,6 +1177,13 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             .map(|agent| app.title(agent))
             .unwrap_or_default()
     };
+    let named = x;
+    // Without the panel, where the last message is is said here.
+    let news = app
+        .selected_agent()
+        .filter(|_| here.is_none() && acting.is_none() && !panel::serves(app))
+        .and_then(|agent| crate::write::news(agent, app.now));
+    let news = news.map(|letter| (format!("✉ {}", letter.words()), crate::write::color(letter)));
     x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
     let mut keys: Vec<String> = Vec::new();
     if let Some((_, _, hint)) = acting {
@@ -1278,6 +1282,20 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     }
     let width = u16::try_from(keys.width()).unwrap_or(0);
     let at = area.right().saturating_sub(width + 2).max(x);
+    if let Some((words, color)) = news {
+        // The view shows which agent is selected: its name leaves the room.
+        let long = size(words.width());
+        let from = if x + long + 2 > at {
+            for column in named..at {
+                buffer[(column, area.y)].reset();
+            }
+            named
+        } else {
+            x
+        };
+        let room = at.saturating_sub(from + 2);
+        put(buffer, from, area.y, room, &words, fg(color));
+    }
     put(
         buffer,
         at,

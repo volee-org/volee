@@ -1309,7 +1309,7 @@ fn waiting() -> volee_proto::notice::NoticeView {
 }
 
 #[test]
-fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be_told_now() {
+fn a_role_that_waits_is_said_on_the_row_the_card_and_the_link_window_and_can_be_told_now() {
     let mut app = app();
     screen(&mut app, 100, 30);
     let alone = app
@@ -1327,7 +1327,12 @@ fn a_role_that_waits_is_said_on_the_row_the_panel_and_the_link_window_and_can_be
     app.selected = Some(alone.clone());
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains('✉'), "{shown}");
+    // It waits for nothing from the person: no panel, its card says it.
+    assert!(!shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Char('o')]);
+    let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("role not told yet"), "{shown}");
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Char('L')]);
     insta::assert_snapshot!("link_waiting_notice_100x30", screen(&mut app, 100, 30));
     assert_eq!(
