@@ -637,6 +637,29 @@ fn a_session_that_ended_has_no_conversation_to_open() {
 }
 
 #[test]
+fn what_volee_asks_of_the_settings_of_an_agent_keeps_no_question_from_being_set_aside() {
+    let mut snapshot = night();
+    let card = snapshot.decisions.remove(2);
+    let mut settings = card.clone();
+    settings.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
+    snapshot.decisions.push(settings);
+    let since = card.created_at;
+    let mut agents = snapshot.agents.iter_mut();
+    let asks = agents.find(|a| a.session_id == "birds-nests").unwrap();
+    (asks.alive, asks.background) = (false, false);
+    let asks = asks.clone();
+    snapshot.lapsed = vec![Lapsed {
+        card,
+        at: NOW - 60_000,
+        only_there: None,
+        typed: BTreeMap::new(),
+        lost: None,
+    }];
+    let app = inbox(snapshot);
+    assert_eq!(app.may_set_aside(&asks), Some(since));
+}
+
+#[test]
 fn a_question_whose_session_ended_can_be_set_aside() {
     for (only_there, alive) in [(false, true), (false, false), (true, true), (true, false)] {
         let mut snapshot = night();

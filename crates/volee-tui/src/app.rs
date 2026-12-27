@@ -681,7 +681,7 @@ impl App {
             .snapshot
             .decisions
             .iter()
-            .any(|d| d.session_id == *session)
+            .any(|d| d.session_id == *session && !d.is_about_settings())
         {
             return None;
         }

@@ -237,7 +237,7 @@ impl App {
             .map_or_else(|| theme::DIM.into(), |agent| self.ground_of(agent))
     }
 
-    fn filter_shown(&self, filter: Option<&Filter>) -> (String, Color) {
+    pub(crate) fn filter_shown(&self, filter: Option<&Filter>) -> (String, Color) {
         match filter {
             None => ("All".to_owned(), theme::LAVENDER.into()),
             Some(Filter::Lost) => ("✗ not delivered".to_owned(), theme::RED.into()),
