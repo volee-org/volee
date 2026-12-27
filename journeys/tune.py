@@ -1,0 +1,392 @@
+"""The person changes the settings of an agent that runs, and nothing of it is lost (ADR 0067).
+
+Real leads, coordinators and workers, launched by volee in the background (haiku), changed with
+`volee tune`. Each case runs REPEAT times (3), on a new agent each time:
+- lead, coordinator, worker: at rest, its effort and mode change, then its model. The same session
+  for the first two, a copy for the worker; the word it was given before is still known; its
+  hooks say the new values; one process of it runs; the old session of a copy runs no more.
+- busy: asked in the middle of a turn, the turn ends first and its command was done.
+- letter: a message written while the agent is stopped arrives once.
+- killed: the daemon is killed between the stop and the start; the next one finishes it.
+- unknown: a model nobody saw is refused. One that a launch named is tried: either it is refused
+  too, or its first turn fails, the settings before come back and the message is handed over again.
+- rights: an agent is refused, the lead above it may change the effort and not the mode.
+- ctrlx: ctrl+x on the old session, the copy stopped but listed: is the folder still there? A
+  measure, never a failure.
+- cache: the effort alone, on opus, a short conversation: how much of it is read again. A measure.
+Proved by `claude agents`, the hooks, the transcripts, the Journal and the disk, never by what an
+agent says of itself.
+
+    python3 journeys/tune.py --volee <binary>
+    CASES=lead,killed REPEAT=1 python3 journeys/tune.py --volee <binary>
+"""
+import json
+import os
+import signal
+import sqlite3
+import time
+
+import journey as J
+from common import listed, state
+
+READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
+RECALL = "Reply with only the word I asked you to remember."
+CASES = "lead,coordinator,worker,busy,letter,killed,unknown,rights,ctrlx,cache"
+
+
+def rows(j, query, *values):
+    """Rows of volee's database, read only."""
+    path = "file:" + os.path.join(j.state_dir, "volee.db") + "?mode=ro"
+    store = sqlite3.connect(path, uri=True, timeout=5)
+    try:
+        return store.execute(query, values).fetchall()
+    finally:
+        store.close()
+
+
+def journal(j):
+    return [m for (m,) in rows(j, "SELECT message FROM journal WHERE kind = 'settings' ORDER BY id")]
+
+
+def stage(j, session):
+    """The step the daemon wrote down for the change of `session`."""
+    try:
+        kept = json.loads(J.read_text(os.path.join(j.state_dir, "tune.json")) or "{}")
+    except json.JSONDecodeError:
+        return None
+    return ((kept.get("changes") or {}).get(session) or {}).get("stage")
+
+
+class Tuned:
+    """One agent, followed by its name: its session may change."""
+
+    def __init__(self, j, name, repo):
+        self.j, self.name, self.repo = j, name, repo
+        found = j.wait(lambda: listed(j).get(name), 120, 1)
+        j.require("volee lists " + name, found, sorted(map(str, listed(j))))
+        self.first = found["session_id"]
+        self.cwd = found["cwd"]
+        self.now()
+        self.rests()
+
+    def row(self):
+        return listed(self.j).get(self.name) or {}
+
+    def now(self):
+        """The session volee shows for it, allowed to the journey."""
+        session = self.row().get("session_id") or self.first
+        if session not in self.j.ids:
+            self.j.ids.append(session)
+            self.j._write_allowed()
+        return J.Agent(self.j, self.name, session, None)
+
+    def rests(self, timeout=180):
+        ok = self.j.wait(lambda: state(self.row()) in ("idle", "done"), timeout, 1)
+        return self.j.check(self.name + " rests", ok, self.row())
+
+    def read(self):
+        try:
+            return json.loads(self.j.volee("tune", self.name, "--json").stdout)
+        except json.JSONDecodeError:
+            return {}
+
+    def progress(self):
+        return (self.read().get("change") or {}).get("progress") or {}
+
+    def tune(self, *options):
+        done = self.j.volee("tune", self.name, *options)
+        self.j.say("$ volee tune {} -> {} {}".format(
+            " ".join(options), done.returncode, (done.stdout + done.stderr).strip()[:300]))
+        return done
+
+    def becomes(self, *states, timeout=90):
+        """Waits until the change is in one of `states`; returns it."""
+        self.j.wait(lambda: self.progress().get("state") in states, timeout, 0.5)
+        return self.progress()
+
+    def running(self):
+        """The sessions of this name that run, as Claude Code lists them."""
+        return [s for s in self.j.claude_sessions(unfiltered=True)
+                if s.get("name") == self.name and s.get("pid")]
+
+    def heard(self, word):
+        """How many times a message with `word` reached it."""
+        return sum(word in prompt for prompt in self.now().prompts())
+
+    def recalls(self, what):
+        """The word given before the change is in what it answers after it."""
+        before = len(self.now().transcript())
+        self.j.volee("tell", self.name, RECALL, "--wait", "90")
+        self.rests()
+        new = [e for e in self.now().transcript()[before:] if e.get("type") == "assistant"]
+        self.j.check(what + ": it still knows its conversation", "heron" in json.dumps(new).lower(),
+                     json.dumps(new)[-300:])
+
+    def ran_with(self, what, **wanted):
+        """The hooks and the transcript of its last turn say these values."""
+        session = self.now().session_id
+        ends = [json.loads(p) for (p,) in rows(
+            self.j, "SELECT payload FROM hook_events WHERE session_id = ? AND event = 'Stop' "
+                    "ORDER BY seq", session)]
+        last = ends[-1] if ends else {}
+        models = [(e.get("message") or {}).get("model") or "" for e in self.now().transcript()
+                  if e.get("type") == "assistant"]
+        seen = {"model": models[-1] if models else "",
+                "effort": (last.get("effort") or {}).get("level"),
+                "mode": last.get("permission_mode")}
+        for key, value in wanted.items():
+            ok = value in seen["model"] if key == "model" else seen[key] == value
+            self.j.check("{}: its turn ran with {} {}".format(what, key, value), ok, seen)
+
+    def is_one(self, what, copy):
+        """One process of it, in the same session or in a copy, in the same folder."""
+        now, runs = self.now().session_id, self.running()
+        self.j.check(what + ": one session of it runs", len(runs) == 1, runs)
+        self.j.check("{}: in {}".format(what, "a copy" if copy else "the same session"),
+                     (now != self.first) == copy, (self.first, now))
+        self.j.check(what + ": in the same folder", self.row().get("cwd") == self.cwd,
+                     (self.cwd, self.row().get("cwd")))
+        alone = [a for a in json.loads(self.j.volee("ls", "--json").stdout or "[]")
+                 if a.get("name") == self.name]
+        self.j.check(what + ": volee lists it once", len(alone) == 1,
+                     [(a.get("session_id"), state(a)) for a in alone])
+
+
+def launch(j, *words, model="haiku"):
+    done = j.volee("launch", *words, "--model", model, "--effort", "low")
+    j.require("{} is launched".format(" ".join(words[:3])), done.returncode == 0,
+              (done.stdout[-300:], done.stderr[-300:]))
+
+
+def worker(j, repo, label, model="haiku"):
+    name = "{}-{}".format(j.prefix, label)
+    launch(j, "worker", repo, name, READY, model=model)
+    return Tuned(j, name, repo)
+
+
+def both_changes(agent, what, copy):
+    """The effort and the mode, then the model."""
+    j, before = agent.j, agent.row()
+    first = agent.tune("--effort", "high", "--permission-mode", "acceptEdits", "--yes")
+    j.require(what + ": the change is taken", first.returncode == 0)
+    end = agent.becomes("back", "failed", "dropped")
+    j.require(what + ": it is back", end.get("state") == "back", end)
+    agent.is_one(what, copy)
+    agent.recalls(what)
+    agent.ran_with(what, effort="high", mode="acceptEdits", model="haiku")
+    second = agent.now().session_id
+    taken = agent.tune("--model", "sonnet", "--yes").returncode == 0
+    j.require(what + ": the model is taken", taken)
+    end = agent.becomes("back", "failed", "dropped")
+    j.require(what + ": it is back with another model", end.get("state") == "back", end)
+    j.check(what + ": the model is not certain yet", end.get("model_to_confirm") is True, end)
+    agent.recalls(what + ", second change")
+    agent.ran_with(what, effort="high", mode="acceptEdits", model="sonnet")
+    j.check(what + ": the model is certain after its turn", j.wait(
+        lambda: agent.progress().get("model_to_confirm") is False, 20, 1), agent.progress())
+    if copy:
+        j.check(what + ": another copy, and neither of the two others runs",
+                agent.now().session_id not in (agent.first, second) and len(agent.running()) == 1,
+                agent.running())
+    after = agent.row()
+    moved = {k: (before.get(k), after.get(k)) for k in ("mission", "parent", "role", "branch", "cwd")
+             if before.get(k) != after.get(k)}
+    j.check(what + ": its mission, role, parent and branch are the same", not moved, moved)
+
+
+def lead(j, repo, n):
+    name = "{}-lead{}".format(j.prefix, n)
+    launch(j, "lead", name, READY, "--repo", repo)
+    both_changes(Tuned(j, name, repo), "lead {}".format(n), False)
+
+
+def coordinator(j, repo, n):
+    name = "{}-coord{}".format(j.prefix, n)
+    launch(j, "mission", name, READY, "--repo", repo)
+    both_changes(Tuned(j, name, repo), "coordinator {}".format(n), False)
+
+
+def worker_changes(j, repo, n):
+    agent = worker(j, repo, "worker{}".format(n))
+    path = os.path.join(agent.cwd, "new.txt")
+    J.write_text(path, "not committed\n")
+    both_changes(agent, "worker {}".format(n), True)
+    j.check("worker {}: what it had not committed is there".format(n), os.path.exists(path))
+
+
+def busy(j, repo, n):
+    what = "busy {}".format(n)
+    agent = worker(j, repo, "busy{}".format(n))
+    agent.tune("--permission-mode", "acceptEdits")
+    agent.becomes("back", "failed")
+    agent.rests()
+    over = os.path.join(agent.cwd, "over.txt")
+    j.volee("tell", agent.name, "Use the Bash tool to run exactly: sleep 20; touch over.txt",
+            "--wait", "30")
+    j.wait(lambda: state(agent.row()) == "working", 30, 0.5)
+    agent.tune("--effort", "high", "--yes")
+    waits = agent.progress()
+    j.check(what + ": the change waits", waits.get("state") == "waiting", waits)
+    end = agent.becomes("back", "failed", "dropped", timeout=240)
+    j.check(what + ": it is back", end.get("state") == "back", end)
+    j.check(what + ": its command had ended", os.path.exists(over))
+
+
+def letter(j, repo, n):
+    what, word = "letter {}".format(n), "message-{}-{}".format(n, j.id)
+    agent = worker(j, repo, "letter{}".format(n))
+    agent.tune("--effort", "high", "--yes")
+    j.wait(lambda: agent.progress().get("state") in ("stopped", "back"), 60, 0.1)
+    j.say("written while its change is " + str(agent.progress().get("state")))
+    j.volee("tell", agent.name, "Reply with only: " + word, "--wait", "20")
+    agent.becomes("back", "failed")
+    j.check(what + ": the message arrives", j.wait(lambda: agent.heard(word) == 1, 90, 1),
+            agent.now().prompts()[-3:])
+    time.sleep(15)
+    j.check(what + ": and not twice", agent.heard(word) == 1, agent.now().prompts()[-3:])
+    agent.is_one(what, True)
+
+
+def killed(j, repo, n):
+    """The daemon is the journey's own: `ours.send` refuses any other process."""
+    what = "killed {}".format(n)
+    agent = worker(j, repo, "killed{}".format(n))
+    j.daemon_status()
+    agent.tune("--effort", "high", "--yes")
+    between = ("stopping", "starting")
+    reached = j.wait(lambda: stage(j, agent.first) in between and stage(j, agent.first), 60, 0.05)
+    J.ours.send(j.daemon, signal.SIGKILL)
+    j.require(what + ": killed between the stop and the return", reached, reached)
+    j.say("{}: killed at the step {}".format(what, reached))
+    time.sleep(3)
+    j.require(what + ": another daemon starts", j.start_daemon())
+    end = agent.becomes("back", "failed", timeout=120)
+    back = end.get("state") == "back"
+    j.check(what + ": the agent runs again", back or end.get("restored") is True, end)
+    agent.is_one(what, back)
+    agent.recalls(what)
+
+
+def unknown(j, repo, n):
+    what, model = "unknown {}".format(n), "claude-heron-9-9"
+    agent = worker(j, repo, "unknown{}".format(n))
+    j.check(what + ": a model nobody saw is refused", agent.tune("--model", model).returncode != 0)
+    ghost = "{}-ghost{}".format(j.prefix, n)
+    launch(j, "worker", repo, ghost, READY, model=model)
+    j.wait(lambda: state(listed(j).get(ghost)) == "failed", 90, 1)
+    if agent.tune("--model", model, "--yes").returncode != 0:
+        j.check(what + ": one that only failed here is refused too", True)
+        j.say("NOT PROVEN {}: putting back the settings after a model that does not exist".format(what))
+        return
+    end = agent.becomes("back", "failed")
+    j.require(what + ": it is back", end.get("state") == "back", end)
+    word = "again-{}-{}".format(n, j.id)
+    j.volee("tell", agent.name, "Reply with only: " + word, "--wait", "60")
+    end = agent.becomes("failed", timeout=180)
+    j.check(what + ": the settings before are back", end.get("restored") is True, end)
+    agent.rests()
+    agent.ran_with(what, model="haiku")
+    j.check(what + ": the message was handed over again", agent.heard(word) >= 1,
+            agent.now().prompts()[-3:])
+
+
+def rights(j, repo, n):
+    what = "rights {}".format(n)
+    boss, under = "{}-boss{}".format(j.prefix, n), "{}-under{}".format(j.prefix, n)
+    launch(j, "lead", boss, READY, "--repo", repo)
+    above = Tuned(j, boss, repo)
+
+    def typed(command):
+        """The lead types it: who calls is read from the processes, not from what is said.
+        Returns what the command printed, or None when it was not run."""
+        j.volee("tell", boss, "Use the Bash tool to run exactly this, then stop: " + command,
+                "--wait", "60")
+        above.rests()
+        calls = [c for c in above.now().tool_calls("Bash")
+                 if command in (c["input"].get("command") or "")]
+        return (calls[-1]["result"] or "") if calls else None
+
+    ran = typed("{} launch worker {} {} 'Reply with the single word ready.' --model haiku "
+                "--effort low".format(j.binary, repo, under))
+    j.require(what + ": the lead launches a worker", ran is not None, ran)
+    agent = Tuned(j, under, repo)
+    for asked, of, which in (("--permission-mode plan", under, "the permission mode of its worker"),
+                             ("--lead-answers yes", under, "who answers for its worker"),
+                             ("--effort high", boss, "its own settings")):
+        said = typed("{} tune {} {}".format(j.binary, of, asked))
+        j.check("{}: the lead does not change {}".format(what, which), "refused" in (said or ""), said)
+    change = agent.read().get("change")
+    j.check(what + ": nothing was written down", not change, change)
+    typed("{} tune {} --effort high --yes".format(j.binary, under))
+    end = agent.becomes("back", "failed")
+    j.check(what + ": it changes the effort of its worker", end.get("state") == "back", end)
+    lines = journal(j)
+    j.check(what + ": the Journal names the lead",
+            any(under in line and "asked by " + boss in line for line in lines), lines[-6:])
+
+
+def ctrlx(j, repo, n):
+    """A measure for ADR 0067, on throwaway agents."""
+    agent = worker(j, repo, "ctrlx{}".format(n))
+    path = os.path.join(agent.cwd, "new.txt")
+    J.write_text(path, "not committed\n")
+    agent.tune("--effort", "high", "--yes")
+    agent.becomes("back", "failed")
+    copy = agent.now().session_id
+    j.require("ctrlx {}: it went on in a copy".format(n), copy != agent.first, copy)
+    j.run([j.claude_program, "stop", copy[:8]])
+    time.sleep(7)
+    pane = j.window([j.claude_program, "agents"], cwd=repo, name="agents{}".format(n))
+    time.sleep(6)
+    # Both have the name: what is left afterwards says which one it was.
+    for _ in range(8):
+        if any(line.lstrip().startswith("❯") and agent.name in line
+               for line in pane.screen().splitlines()):
+            break
+        pane.keys("Down")
+    pane.keys("C-x", pause=1)
+    pane.show("ctrl+x once")
+    pane.keys("C-x", pause=4)
+    pane.show("ctrl+x twice")
+    left = [s.get("sessionId") for s in j.claude_sessions(unfiltered=True)
+            if s.get("name") == agent.name]
+    j.say("MEASURE ctrlx {}: old one listed {}, copy listed {}, folder there {}, file there {}".format(
+        n, agent.first in left, copy in left, os.path.isdir(agent.cwd), os.path.exists(path)))
+
+
+def cache(j, repo, n):
+    what = "cache {}".format(n)
+    agent = worker(j, repo, "cache{}".format(n), model="opus")
+    agent.tune("--effort", "medium", "--yes")
+    agent.becomes("back", "failed")
+    agent.recalls(what)
+    usage = [(e.get("message") or {}).get("usage") or {} for e in agent.now().transcript()
+             if e.get("type") == "assistant"]
+    last = usage[-1] if usage else {}
+    j.say("MEASURE {}: read from the cache {}, written to it {}".format(
+        what, last.get("cache_read_input_tokens"), last.get("cache_creation_input_tokens")))
+
+
+def run(j):
+    repo = j.scratch_repository("alone")
+    J.write_claude_json(j.claude_config, [j.workdir, repo])
+    j.sandbox_path = repo
+    j.config("agents = { poll_interval = 2 },\n")
+    j.volee("repos", "add", repo)
+    j.require("the journey's daemon starts", j.start_daemon())
+    cases = {"lead": lead, "coordinator": coordinator, "worker": worker_changes, "busy": busy,
+             "letter": letter, "killed": killed, "unknown": unknown, "rights": rights,
+             "ctrlx": ctrlx, "cache": cache}
+    for name in os.environ.get("CASES", CASES).split(","):
+        for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
+            j.say("######## {} {}".format(name, n))
+            try:
+                cases[name](j, repo, n)
+            except J.Stop:
+                j.say("{} {} stopped there; the next one starts".format(name, n))
+    for line in journal(j):
+        j.say("journal: " + line)
+
+
+if __name__ == "__main__":
+    J.main("tune", run, description=__doc__)
