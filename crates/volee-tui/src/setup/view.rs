@@ -724,7 +724,7 @@ fn choices(wizard: &Wizard, found: &Detection, context: &Context<'_>) -> (Lines,
         let file = tilde(Path::new(&found.configuration.file), context);
         text(
             &mut lines,
-            format!("{file}  new file, for you to fill: it wins over what you choose in volee"),
+            format!("{file}  new file, for you to fill"),
         );
     }
     if let Some(review) = wizard.review_is_written() {

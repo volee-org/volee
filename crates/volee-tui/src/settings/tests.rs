@@ -154,7 +154,7 @@ fn letting_the_lead_answer_is_asked_and_taking_it_back_is_not() {
         shown.contains("Let the lead answer in your place"),
         "{shown}"
     );
-    assert!(shown.contains("It can never accept the permission of a tool"));
+    assert!(shown.contains("It can never accept the permission of a"));
     // Anything but `y` is no, `↵` included.
     for no in [KeyCode::Enter, KeyCode::Esc, KeyCode::Char(' ')] {
         assert_eq!(key(&mut app, no), None);

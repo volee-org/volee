@@ -1086,7 +1086,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     answer(&mut app, &host, effect);
     assert_eq!(
-        done(&host)[3..],
+        done(&host)[4..],
         [
             format!("ignore {} (a front)", web.display()),
             format!("ignore {} (a trial)", trial.display()),

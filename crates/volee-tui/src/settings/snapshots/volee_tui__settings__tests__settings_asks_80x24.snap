@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ╔═ settings of volee ════════════════════════════════════════════════════════╗1
+─║                                                                            ║─
+┏║  WHO DECIDES ────────────────────────────────────────────────────────────  ║┓
+┃║  ▸ the lead answers for me    ‹ off ›                             default  ║┃
+┃║    automatic review             on                                default  ║┃
+┃║    reports                      wake                              default  ║┃
+┃║  TELLING YOU ────────────────────────────────────────────────────────────  ║┃
+┃║    sounds                       on                                default  ║┃
+┃║      volume                     70%                               default  ║┃
+┃║      a question                 Glass                             default  ║┃
+┃║      a permission               none                              default  ║┃
+┃║      finished work              none                              default  ║┃
+┃║    system notification          on                                default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 5 more ──║┃
+┗║  Let the lead answer in your place, even to publish or to install?         ║┛
+╭║  It can never accept the permission of a tool, change this setting, or     ║╮
+│║  answer for the agent of another lead.                                     ║│
+│║  y yes, I let it   esc no                                                  ║│
+│║                                                                            ║│
+│║                                                                            ║│
+│║                                                                            ║│
+╰╚════════════════════════════════════════════════════════════════════════════╝╯
+  SETTINGS   api-orders                                              esc close

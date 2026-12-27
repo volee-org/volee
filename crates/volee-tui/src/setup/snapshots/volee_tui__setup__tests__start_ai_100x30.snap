@@ -8,6 +8,7 @@ expression: "screen(&mut app, 100, 30)"
   ┏━ choose your AI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃  ✓ config.lua written                                                                        ┃
   ┃  ✓ volee is connected                                                                        ┃
+  ┃  ✓ automatic review: off                                                                     ┃
   ┃                                                                                              ┃
   ┃  An AI can look at your disk with you and list your projects in volee.                       ┃
   ┃  It asks when it is not sure, and proposes: nothing is written until you press Enter.        ┃
@@ -19,7 +20,6 @@ expression: "screen(&mut app, 100, 30)"
   ┃  ↵ opens a session here, in volee: it reads, it cannot edit files,                           ┃
   ┃  and volee follows it here. It uses your account's quota.                                    ┃
   ┃  m  no AI: tick the projects yourself                                                        ┃
-  ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃
   ┃                                                                                              ┃

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
+ ╔═ settings of volee ════════════════════════════════════════════════════════╗1
+─║                                                                            ║─
+┏║    sounds                       on                                default  ║┓
+┃║      volume                     70%                               default  ║┃
+┃║      a question                 Glass                             default  ║┃
+┃║      a permission               Ping                          chosen here  ║┃
+┃║      finished work              none                              default  ║┃
+┃║    system notification          on                                default  ║┃
+┃║  HOW IT LOOKS ───────────────────────────────────────────────────────────  ║┃
+┃║    theme                        auto                              default  ║┃
+┃║    animations                   on                                default  ║┃
+┃║    birds at rest                after 5 min                       default  ║┃
+┃║  ▸ plumage                    ‹ swallow ›                         default  ║┃
+┃║─────────────────────────────────────────────────────────────────────── ▴ ──║┃
+┗║  How the birds are drawn, the same everywhere.                             ║┛
+╭║                                                                            ║╮
+│║                                                                            ║│
+│║                                                                            ║│
+│║                                                                            ║│
+│║                                                                            ║│
+│║  ↑↓ line   ←→ change   esc close                                           ║│
+╰╚════════════════════════════════════════════════════════════════════════════╝╯
+  SETTINGS   api-orders                                              esc close
