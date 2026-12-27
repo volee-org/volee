@@ -102,6 +102,8 @@ struct State {
     values: BTreeMap<&'static str, Settled>,
     /// The rows, as the person sees them.
     rows: Arc<Vec<Setting>>,
+    /// The sounds, every name filled in.
+    loud: volee_sound::Settings,
 }
 
 /// The settings, read again when a file changes.
@@ -262,6 +264,7 @@ impl Live {
             memory: kept,
             values,
             rows: Arc::new(rows),
+            loud,
         }
     }
 
@@ -352,11 +355,28 @@ impl Live {
     /// Whoever calls this checked that it is them.
     pub(crate) fn set(&self, key: &str, value: Option<&Value>) -> Acted {
         let mut state = self.state();
-        let Some(row) = rules::row_of(key) else {
-            return acted(false, format!("there is no setting named {key}"));
+        // A line of the settings, or one of the keys it is made of.
+        let part = rules::find(key);
+        let line = part.map(|spec| Row {
+            key: spec.key,
+            group: rules::Group::Decides,
+            shape: Shape::One,
+            parts: std::slice::from_ref(spec),
+        });
+        let Some(row) = rules::row_of(key).copied().or(line) else {
+            return acted(
+                false,
+                format!("there is no setting named {key}: `volee config ls` lists them"),
+            );
         };
-        let find = |rows: &[Setting]| rows.iter().find(|row| row.key == key).cloned();
-        let Some(before) = state.as_ref().and_then(|state| find(&state.rows)) else {
+        let find = |state: &State| {
+            let known = state.rows.iter().find(|row| row.key == key).cloned();
+            known.or_else(|| {
+                let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
+                Some(setting(&row, &state.values, &text, &[], &state.loud))
+            })
+        };
+        let Some(before) = state.as_ref().and_then(&find) else {
             return acted(false, "the settings cannot be read");
         };
         if let Some(why) = before.refused {
@@ -392,7 +412,7 @@ impl Live {
             self.remember(&state.memory);
         }
         *state = Some(self.read(state.take(), self.stamps(), true));
-        let now = state.as_ref().and_then(|state| find(&state.rows));
+        let now = state.as_ref().and_then(find);
         let now = now.map_or_else(String::new, |row| shown(&row.value));
         acted(
             true,
@@ -403,7 +423,7 @@ impl Live {
 
 /// `row` as the person sees it.
 fn setting(
-    row: &'static Row,
+    row: &Row,
     values: &BTreeMap<&'static str, Settled>,
     config: &str,
     sounds: &[String],

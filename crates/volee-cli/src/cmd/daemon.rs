@@ -42,10 +42,8 @@ pub(crate) async fn run() -> Result<()> {
         programs: volee_mux::programs::read_machine,
         settings: settings(&paths),
         ui: ui_files(&paths),
-        notifier: settings(&paths)
-            .notifications
-            .enabled
-            .then(volee_daemon::Notifier::system),
+        // Whether it is used is read when there is something to say.
+        notifier: Some(volee_daemon::Notifier::system()),
         chime: Some(chime(&paths)),
         ..EvidenceSources::default()
     };

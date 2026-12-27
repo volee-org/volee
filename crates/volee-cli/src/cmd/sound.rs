@@ -85,6 +85,14 @@ pub(crate) fn set(key: &str, value: &str) -> Result<()> {
     let file = paths.config_dir.join(FILE);
     let mut chosen = volee_sound::load_chosen(&file);
     apply(&mut chosen, key, value)?;
+    // The general name is no line of the settings: it stays a matter of this
+    // command.
+    if key != "name" {
+        let full = format!("sound.{key}");
+        let spec = volee_config::settings::find(&full).context("no such setting")?;
+        let value = spec.read(value).map_err(anyhow::Error::msg)?;
+        return super::settings::choose(&full, Some(value));
+    }
     volee_sound::save_chosen(&file, &chosen)
         .with_context(|| format!("cannot write {}", file.display()))?;
     println!("sound.{key} = {value} kept in {}", file.display());

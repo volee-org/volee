@@ -560,6 +560,22 @@ enum ConfigCommand {
     },
     /// Check the file and summarize what it sets.
     Check,
+    /// List the settings you can change in volee, their value and where each
+    /// comes from.
+    Ls,
+    /// Choose a setting: `config.lua` wins over it. Only you can, in a
+    /// terminal of yours; an agent is refused.
+    Set {
+        /// Its name, as `ls` prints it.
+        key: String,
+        /// Its value, as `ls` prints it.
+        value: String,
+    },
+    /// Put a setting back to its default.
+    Reset {
+        /// Its name, as `ls` prints it.
+        key: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -796,6 +812,9 @@ fn main() -> ExitCode {
                 no_auto_review,
             } => cmd::config::init(&repos, !no_auto_review),
             ConfigCommand::Check => cmd::config::check(),
+            ConfigCommand::Ls => cmd::settings::list(),
+            ConfigCommand::Set { key, value } => cmd::settings::set(&key, &value),
+            ConfigCommand::Reset { key } => cmd::settings::reset(&key),
         }),
         Command::Demo => cmd::tui::demo(),
         Command::Setup {

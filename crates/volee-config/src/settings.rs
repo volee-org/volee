@@ -207,7 +207,7 @@ impl Row {
     /// What each of its keys is when it is `value`, or why it cannot be.
     /// `None` leaves a key as it is.
     pub fn split(&self, value: &Value) -> Result<Vec<(&'static Spec, Option<Value>)>, String> {
-        let parts = self.parts;
+        let parts: &'static [Spec] = self.parts;
         let (on, off) = (Some(Value::from(true)), Some(Value::from(false)));
         match (self.shape, value.as_str()) {
             (Shape::One, _) => {
@@ -337,7 +337,12 @@ impl Written {
 
     /// What it says of `spec`.
     pub fn get(&self, spec: &Spec) -> Option<&Value> {
-        self.0.get(spec.key)
+        self.get_key(spec.key)
+    }
+
+    /// What it says of `key`.
+    pub fn get_key(&self, key: &str) -> Option<&Value> {
+        self.0.get(key)
     }
 }
 
