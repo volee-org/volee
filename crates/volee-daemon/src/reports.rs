@@ -720,9 +720,9 @@ pub(crate) fn events(
                             What::Question,
                             summary.clone(),
                             format!(
-                                "{asked} The person lets you answer it for them, unless it asks \
-                                 for a yes to a push, a publication, an installation or to losing \
-                                 something, which stays theirs: {program} answer {called} --question \
+                                "{asked} The person lets you answer it for them, and your answer \
+                                 counts as theirs, unless it asks for a yes to losing something, \
+                                 which stays theirs: {program} answer {called} --question \
                                  {} \"<answer>\" (one answer per question, in order: the words, \
                                  or the number of the choice). They may answer first; volee \
                                  tells you then.",

@@ -427,13 +427,13 @@ fn settles(pending: &Pending, seen: &Observed<'_>) -> bool {
     }
 }
 
-/// An answer as the agent that asked reads it: one of its `lead` says so, since
-/// it is not the person's yes to a push (ADR 0031).
+/// An answer as the agent that asked reads it: one of its `lead` says so. What
+/// it is worth is in the instructions of that agent (ADR 0031).
 fn signed(answer: String, lead: Option<&str>) -> String {
     match lead {
         Some(name) => format!(
-            "{answer}\n(Answered by the lead \"{name}\", not by the person: it is no yes to a \
-             push, a publication or an installation.)"
+            "{answer}\n(Answered by the lead \"{name}\", not by the person, who lets it \
+             answer for them.)"
         ),
         None => answer,
     }

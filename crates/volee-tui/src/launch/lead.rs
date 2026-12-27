@@ -65,8 +65,8 @@ pub(super) fn brief(lead: &Lead) -> String {
         linking,
     } = lead;
     let in_their_place = if *answers {
-        "Answer in their place only the ordinary questions volee reports to you as yours to \
-         answer, with `volee answer`, never a yes to a push, a publication or an installation"
+        "Answer in their place only the questions volee reports to you as yours to answer, with \
+         `volee answer`"
     } else {
         "Never answer in their place"
     };

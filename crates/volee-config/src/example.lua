@@ -97,11 +97,11 @@ return {
 
   lead = {
     -- true: the lead above an agent may answer, in your place, a question
-    -- that agent asks you with its question tool, at any depth. A yes to a
-    -- push, a publication or an installation stays yours, and so do tool
-    -- permissions. You can still answer first, and the Journal says who did.
-    -- Read at once; the agents already running keep the instructions they
-    -- were started with.
+    -- that agent asks you with its question tool, at any depth. Its yes then
+    -- counts as yours, to publish or to install included. You can still
+    -- answer first, and the Journal says who did. Tool permissions stay
+    -- yours. Read at once; the agents already running keep the instructions
+    -- they were started with.
     -- answers = false,
   },
 

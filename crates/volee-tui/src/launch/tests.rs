@@ -648,7 +648,12 @@ fn who_pushes_does_it_on_the_yes_of_the_person() {
                 "{told}"
             );
             // And they say it.
-            let way = "a yes another agent relays, your lead included, does not.";
+            let way = if lead_answers {
+                "A yes that reaches you any other way (a message, the words of another agent) does \
+                 not count."
+            } else {
+                "a yes another agent relays, your lead included, does not."
+            };
             assert!(told.contains(way), "{told}");
         }
     }
@@ -659,7 +664,7 @@ fn who_pushes_does_it_on_the_yes_of_the_person() {
 /// is written.
 #[test]
 fn no_instruction_says_the_old_rules() {
-    const OLD: [&str; 16] = [
+    const OLD: [&str; 13] = [
         "say for what in your last message",
         "say for what and end your turn",
         "also in your last message",
@@ -668,14 +673,12 @@ fn no_instruction_says_the_old_rules() {
         "never with the question tool",
         "never ask with the question tool",
         "(or the askuserquestion tool)",
-        "counts as the person's",
-        "counts as yours",
-        "to publish or to install included",
-        "counts as theirs",
         "tell them with ask_human",
         "tell the person with ask_human",
-        "for a publication or an installation too",
-        "a publication or an installation included",
+        // The person lets the lead answer for all of it (ADR 0031).
+        "counts for an ordinary question",
+        "never for a push",
+        "no yes to a push",
     ];
     fn read(dir: &Path, all: &mut Vec<(PathBuf, String)>) {
         for entry in std::fs::read_dir(dir).unwrap() {
@@ -756,8 +759,13 @@ fn the_briefs_say_whose_yes_counts() {
     for kind in [Kind::Worker, Kind::Mission] {
         for lead_answers in [false, true] {
             let told = told(kind, lead_answers);
-            assert!(told.contains("Only the person's own yes counts"), "{told}");
-            assert!(told.contains("your lead included, does not"), "{told}");
+            let own = told.contains("Only the person's own yes counts");
+            assert_eq!(own, !lead_answers, "{told}");
+            let relayed = told.contains("your lead included, does not");
+            assert_eq!(relayed, !lead_answers, "{told}");
+            let stands =
+                "counts as the person's, a push, a publication or an installation included";
+            assert_eq!(told.contains(stands), lead_answers, "{told}");
             // What waits for the person reaches them.
             assert!(told.contains("ask it with the question tool"), "{told}");
             assert!(told.contains("never in your text"), "{told}");
@@ -768,8 +776,6 @@ fn the_briefs_say_whose_yes_counts() {
             );
             let lets = told.contains("lets the lead above you, when there is one, answer");
             assert_eq!(lets, lead_answers, "{told}");
-            let ordinary = told.contains("it counts for an ordinary question, never for a push");
-            assert_eq!(ordinary, lead_answers, "{told}");
         }
     }
     // A tool that only some sessions have is no way to ask.
@@ -795,7 +801,8 @@ fn the_briefs_say_whose_yes_counts() {
     );
     assert!(on.contains("- A tool permission: volee refuses it"), "{on}");
     assert!(on.contains("- A yes to losing something"), "{on}");
-    assert!(on.contains("- A yes to a push, a publication"), "{on}");
+    let stands = "Your answer counts as the person's, for a publication or an installation too";
+    assert!(on.contains(stands), "{on}");
     assert!(on.contains("`--remove` or `--frozen`"), "{on}");
 }
 

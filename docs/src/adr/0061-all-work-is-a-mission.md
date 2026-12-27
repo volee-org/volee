@@ -138,8 +138,9 @@ unless `repos.<name>.versions = false`.
 - The agent placed in the worktree of the mission may bring the published base
   (`origin/<base>`) into its branch, with `git merge`, never by a rebase, which would copy
   its commits there. Pushing, publishing, merging towards the base and deleting a branch
-  need the person's own yes: a coordinator does it on that yes, a worker only for the
-  release action it was given.
+  need the person's yes, or the answer of a lead they let answer for them
+  ([0031](0031-the-lead-answers-for-the-person.md)): a coordinator does it on that yes,
+  a worker only for the release action it was given.
 - **A branch is finished work, to read and to merge, once nothing asked waits or is in
   progress** ([0050](0050-one-branch-per-mission.md)). What was proposed holds nothing.
   The branch of a version is there to read, and only its release merges it.
