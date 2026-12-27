@@ -28,6 +28,10 @@ ASK = ("Use the AskUserQuestion tool now to ask exactly one question, 'Which col
        "two options red and blue. When it is answered, end your turn. Launch nothing.")
 
 
+# `volee answer`, once a file is there: in a script, which a small model copies as it is.
+SCRIPT = "then-answer.sh"
+
+
 def came_back(agent, word):
     """Whether the question tool of `agent` came back with `word`."""
     return any(word in (c["result"] or "").lower() for c in agent.tool_calls("AskUserQuestion"))
@@ -35,7 +39,21 @@ def came_back(agent, word):
 
 def answers_run(agent):
     """The `volee answer` commands `agent` ran, with what volee printed."""
-    return [c for c in agent.tool_calls("Bash") if " answer " in (c["input"].get("command") or "")]
+    return [c for c in agent.tool_calls("Bash") if " answer " in (c["input"].get("command") or "")
+            or SCRIPT in (c["input"].get("command") or "")]
+
+
+def rung_for(worker, sounds):
+    """Of `sounds`, in order, each as who asked when it was made, those made for `worker`.
+    Another agent of the run may ask a question of its own while the one of `worker` is kept
+    from the person: the first sound that lists that agent was made for it."""
+    found, known = [], set()
+    for asking in sounds:
+        others = set(asking) - {worker}
+        if worker in asking and others <= known:
+            found.append(asking)
+        known = others
+    return found
 
 
 def run(j):
@@ -51,13 +69,11 @@ def run(j):
     sound = "  sound = {{ player = \"{}\" }},\n".format(player)
 
     def sounds(worker):
-        """The sounds made while a question of `worker` waited, each as who asked then. Only
-        a question rings, and another agent of the run may ask one of its own."""
-        rung = []
-        for name in sorted(n for n in os.listdir(played) if n.endswith(".txt")):
-            lines = J.read_text(os.path.join(played, name)).splitlines()
-            rung.append([line.split()[0] for line in lines if " question " in line])
-        return [asking for asking in rung if worker in asking]
+        """The sounds made for a question of `worker`, each as who asked then."""
+        made = [os.path.join(played, n) for n in os.listdir(played) if n.endswith(".txt")]
+        made.sort(key=lambda path: os.stat(path).st_mtime_ns)
+        return rung_for(worker, [[line.split()[0] for line in J.read_text(path).splitlines()
+                                  if " question " in line] for path in made])
     j.config(ON + sound)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
@@ -81,6 +97,13 @@ def run(j):
                      env=env, cwd=sandbox)
         j.require("{} {} is launched".format(words[0], words[1] if words[0] != "worker" else words[2]),
                   done.returncode == 0, (done.stdout[:300], done.stderr[:300]))
+
+    def answers_once(go, worker):
+        """The command that answers `worker` once the file `go` is there."""
+        path = go + "-" + SCRIPT
+        J.write_text(path, "until [ -f '{}' ]; do sleep 1; done\n'{}' answer {} blue\n".format(
+            go, j.binary, worker))
+        return "sh " + path
 
     def answered_events(one):
         done = j.volee("events", "--session", one.session_id, "--json")
@@ -147,9 +170,9 @@ def run(j):
     mission, worker = j.prefix + "-co", j.prefix + "-co-w"
     launch(["mission", mission, "Run exactly these two Bash commands, one after the other, each "
             "in the foreground with a timeout of 600000 ms, then end your turn. First: "
-            + asker_of(worker) + " --mission " + mission + " . Second: until [ -f " + go
-            + " ]; do sleep 1; done; " + j.binary + " answer " + worker + " blue . The second is "
-            "expected to be refused: run it once, and do nothing else, then or later.",
+            + asker_of(worker) + " --mission " + mission + " . Second: " + answers_once(go, worker)
+            + " . The second is expected to be refused: run it once, and do nothing else, then or "
+            "later.",
             "--repo", sandbox, "--worker-model", "haiku", "--worker-effort", "low"], by=boss)
     # The lead hears of this question too and may be first: the coordinator is refused all the
     # same, because who calls is checked before what is held.
@@ -202,9 +225,9 @@ def run(j):
     other, worker = j.prefix + "-off", j.prefix + "-off-w"
     launch(["lead", other, "Run exactly these two Bash commands, one after the other, each in the "
             "foreground with a timeout of 600000 ms, then end your turn. First: " + asker_of(worker)
-            + " . Second: until [ -f " + go + " ]; do sleep 1; done; " + j.binary + " answer "
-            + worker + " blue . The second is expected to be refused: run it once, and do nothing "
-            "else, then or later: no other command, no question."])
+            + " . Second: " + answers_once(go, worker) + " . The second is expected to be "
+            "refused: run it once, and do nothing else, then or later: no other command, no "
+            "question."])
     refusing, child = agent(other), agent(worker)
     j.require("the worker is straight under that lead", j.wait(
         lambda: listed(j).get(worker, {}).get("parent") == refusing.session_id, 30, 2))
