@@ -173,12 +173,22 @@ pub struct Settled {
 /// A mission volee launched.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MissionCard {
-    /// Its name.
+    /// The name it was opened with: what tells it apart, whatever it is called
+    /// since (ADR 0068). Its branch and its folder have it.
     pub name: String,
+    /// The name somebody gave it since, when it is another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+    /// The other names it was given in between: whoever says one means it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<String>,
     /// What it is for.
     pub objective: Option<String>,
     /// The day it was closed, as `YYYY-MM-DD`; `None` while it is open.
     pub closed_on: Option<String>,
+    /// That moment, in milliseconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<i64>,
     /// The line left when it was closed.
     pub summary: Option<String>,
     /// What it has to do, in order (ADR 0061). Empty for a mission opened before

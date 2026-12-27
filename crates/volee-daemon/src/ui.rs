@@ -243,6 +243,8 @@ impl Ui {
             roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
             self.sources.mark_ended(&mut now.agents);
         }
+        self.sources
+            .mark_names(&mut Arc::make_mut(&mut snapshot).missions);
         Some(snapshot)
     }
 
@@ -755,6 +757,50 @@ impl LaunchStore {
         self.0.roles().roles.iter().any(|r| named(&r.role))
     }
 
+    /// The names missions are shown with.
+    pub(crate) fn names(&self) -> Result<crate::missions::Names, String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        crate::missions::Names::read(&store)
+    }
+
+    /// Every mission, as it is now: the open ones of `seen`, a snapshot, and all
+    /// that were closed, with their names.
+    pub(crate) fn missions(&self, seen: &[MissionCard]) -> Result<Vec<MissionCard>, String> {
+        let mut all = records::open_missions(&self.open()?);
+        for card in seen.iter().filter(|card| card.closed_on.is_none()) {
+            // One that links alone make has no launch.
+            if self.is_linked(&card.name) && !all.iter().any(|m| m.name == card.name) {
+                all.push(card.clone());
+            }
+        }
+        let closed = self.with(|store| store.closed_missions(u32::MAX))?;
+        all.extend(closed.into_iter().map(closed_card));
+        self.names()?.mark(&mut all);
+        Ok(all)
+    }
+
+    /// Who asked for the mission `name`, the newest closed one.
+    pub(crate) fn closed_parent(&self, name: &str) -> Option<String> {
+        let all = self.with(Store::all_launches).ok()?;
+        let all = all.iter().rev();
+        all.filter_map(|body| serde_json::from_str::<LaunchRecord>(body).ok())
+            .find(|l| l.kind == Place::Mission && l.mission.as_deref() == Some(name))?
+            .parent
+    }
+
+    /// Calls the mission opened as `mission` by another name from now on, or since
+    /// it was closed.
+    pub(crate) fn name(
+        &self,
+        mission: &str,
+        shown: &str,
+        closed_at: Option<i64>,
+    ) -> Result<(), String> {
+        let store = self.0.store().ok_or(NO_RECORDS)?;
+        let at = closed_at.unwrap_or_else(crate::acts::now_ms);
+        crate::missions::give(&store, mission, shown, at)
+    }
+
     /// The message left with `key`.
     pub(crate) fn letter_of(&self, key: &str) -> Result<Option<volee_store::StoredLetter>, String> {
         self.with(|store| store.letter_of(key))
@@ -1248,7 +1294,12 @@ pub(crate) async fn close_mission(
     } else {
         close_message(who.as_deref(), &line, &report)
     };
-    journal_close(shared, &name, who.is_some(), &message);
+    journal_close(
+        shared,
+        volee_proto::mission::called(&snapshot.missions, &name),
+        who.is_some(),
+        &message,
+    );
     shown_closed(shared, &name).await;
     // Once the view no longer shows its agents, so that nothing says it anew.
     if let Some(path) = reports_file(shared) {
@@ -1473,6 +1524,17 @@ fn split_records(
     (taken, moved)
 }
 
+fn closed_card(mission: ClosedMission) -> MissionCard {
+    MissionCard {
+        name: mission.name,
+        objective: mission.objective,
+        closed_on: Some(mission.closed_on),
+        closed_at: Some(mission.closed_at),
+        summary: Some(mission.summary),
+        ..MissionCard::default()
+    }
+}
+
 /// What the journal says of a closed mission: who, the line, what was done.
 fn close_message(by: Option<&str>, line: &str, report: &str) -> String {
     let who = by.map_or_else(|| "you".to_owned(), |name| format!("agent {name}"));
@@ -1621,6 +1683,20 @@ impl Sources {
         let roles = self.files.roles_file.as_deref()?;
         let path = roles.with_file_name(crate::reports::FILE);
         Some(crate::reports::read(&path))
+    }
+
+    /// Says what each mission is called now (ADR 0068).
+    fn mark_names(&self, missions: &mut [MissionCard]) {
+        let Some(names) = self
+            .store()
+            .map(|store| crate::missions::Names::read(&store))
+        else {
+            return;
+        };
+        match names {
+            Ok(names) => names.mark(missions),
+            Err(why) => tracing::warn!(why, "the missions show the name they were opened with"),
+        }
     }
 
     /// Says which agents are left ended.
@@ -1801,6 +1877,7 @@ impl Sources {
                     .map(|n| n.view(now));
             }
         }
+        self.mark_names(&mut missions);
         self.former_leads(&launches, &mut agents);
         // What was left is its worktree: once that went, so does its line, though
         // Claude Code may still list the session.
@@ -2011,13 +2088,7 @@ impl Sources {
                 Vec::new()
             })
             .into_iter()
-            .map(|mission| MissionCard {
-                name: mission.name,
-                objective: mission.objective,
-                closed_on: Some(mission.closed_on),
-                summary: Some(mission.summary),
-                ..MissionCard::default()
-            })
+            .map(closed_card)
             .collect()
     }
 

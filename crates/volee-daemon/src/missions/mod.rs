@@ -8,6 +8,7 @@ mod closes;
 mod facts;
 mod keep;
 mod launched;
+mod names;
 mod next;
 mod rights;
 mod under_way;
@@ -29,6 +30,7 @@ pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{
     Halves, asked_again, given_up, joined, linked, not_started, opened, started, told,
 };
+pub(crate) use names::{Names, give, rename, resolve, resolve_role, resolve_some};
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
 pub(crate) use rights::{asker, may_lead};
@@ -52,12 +54,28 @@ pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str
     record_of(launches, name).is_some() || store.is_linked(name)
 }
 
+/// The open mission that shows `name`, or did, without having been opened with it
+/// (ADR 0068). A new one of that name could not be told from it.
+pub(crate) fn shown_by(
+    store: &LaunchStore,
+    launches: &[LaunchRecord],
+    name: &str,
+) -> Option<String> {
+    let names = store.names().unwrap_or_else(|why| {
+        tracing::warn!(why, "a mission may be opened with a name another one shows");
+        Names::default()
+    });
+    names.holder(launches, name).map(str::to_owned)
+}
+
 /// Whether the name `mission` is somebody's: an open mission has it, or an open
 /// launch does, which was started for a mission that is no more. A new one would
 /// take them in.
 pub(crate) fn is_taken(store: &LaunchStore, launches: &[LaunchRecord], mission: &str) -> bool {
     let of = |record: &LaunchRecord| record.mission.as_deref() == Some(mission);
-    launches.iter().any(of) || store.is_linked(mission)
+    launches.iter().any(of)
+        || store.is_linked(mission)
+        || shown_by(store, launches, mission).is_some()
 }
 
 /// Why nothing more goes in the version `mission` prepares.

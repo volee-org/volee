@@ -411,16 +411,7 @@ impl Plan {
 
 /// A name usable for a session and for a worktree.
 pub fn check_name(name: &str) -> Result<(), String> {
-    let good = !name.is_empty()
-        && name.len() <= 40
-        && !name.starts_with(['-', '.'])
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
-    good.then_some(()).ok_or_else(|| {
-        "a name is up to 40 letters, digits, `-`, `_` or `.`, and starts with neither `-` nor `.`"
-            .to_owned()
-    })
+    volee_proto::work::check_name(name)
 }
 
 /// The variables a launched agent gets from the client: its `HOME` (so that

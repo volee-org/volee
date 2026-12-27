@@ -13,7 +13,7 @@
 
 use volee_core::state::{AgentState, InputRequest};
 
-use crate::ui::{DecisionKind, Place, Snapshot, UiAgent};
+use crate::ui::{DecisionKind, MissionCard, Place, Snapshot, UiAgent};
 
 /// The first line of every refusal, whoever is refused.
 pub const NOT_CLOSED: &str = "Not closed, nothing changed:";
@@ -64,6 +64,50 @@ fn standing(snapshot: &Snapshot, agent: &UiAgent) -> Standing {
 /// subagent, or an agent that is not a coordinator is not this.
 fn frozen_looking(agent: &UiAgent) -> bool {
     agent.place == Place::Mission && agent.stopped_last && !agent.runs_a_subagent()
+}
+
+impl MissionCard {
+    /// What people call it now.
+    #[must_use]
+    pub fn called(&self) -> &str {
+        self.shown.as_deref().unwrap_or(&self.name)
+    }
+}
+
+/// The mission whoever says `said` means (ADR 0068): an open one before a closed
+/// one, and in each, the name it was opened with, then the one it has now, then
+/// one it had in between. An agent goes on with the name it was told.
+#[must_use]
+pub fn meant<'a>(missions: &'a [MissionCard], said: &str) -> Option<&'a MissionCard> {
+    let ranks: [fn(&MissionCard, &str) -> bool; 3] = [
+        |card, said| card.name == said,
+        |card, said| card.shown.as_deref() == Some(said),
+        |card, said| card.before.iter().any(|name| name == said),
+    ];
+    [true, false].into_iter().find_map(|open| {
+        ranks.iter().find_map(|is| {
+            let mut cards = missions.iter();
+            cards.find(|card| card.closed_on.is_none() == open && is(card, said))
+        })
+    })
+}
+
+/// The name the mission meant by `said` was opened with, or `said` when no
+/// mission is called so.
+#[must_use]
+pub fn identity<'a>(missions: &'a [MissionCard], said: &'a str) -> &'a str {
+    meant(missions, said).map_or(said, |card| card.name.as_str())
+}
+
+/// What people call the mission opened as `name` now: the open one, when a closed
+/// one had that name before it.
+#[must_use]
+pub fn called<'a>(missions: &'a [MissionCard], name: &'a str) -> &'a str {
+    let named = || missions.iter().filter(|card| card.name == name);
+    let card = named()
+        .find(|card| card.closed_on.is_none())
+        .or_else(|| named().next());
+    card.map_or(name, MissionCard::called)
 }
 
 /// The name of an agent as people read it.
@@ -207,6 +251,37 @@ mod tests {
             agents,
             ..Snapshot::default()
         }
+    }
+
+    #[test]
+    fn a_mission_answers_to_every_name_it_had() {
+        let card = |name: &str, shown: Option<&str>, before: &[&str], closed: bool| MissionCard {
+            name: name.to_owned(),
+            shown: shown.map(str::to_owned),
+            before: before.iter().map(|&name| name.to_owned()).collect(),
+            closed_on: closed.then(|| "2026-12-27".to_owned()),
+            ..MissionCard::default()
+        };
+        let missions = [
+            card("cart", Some("basket"), &[], true),
+            card("proto", Some("volee-0.28"), &["draft"], false),
+            card("cart", None, &[], false),
+        ];
+        for (said, name) in [
+            ("proto", "proto"),
+            ("volee-0.28", "proto"),
+            ("draft", "proto"),
+            ("cart", "cart"),
+            ("nobody", "nobody"),
+        ] {
+            assert_eq!(identity(&missions, said), name, "{said}");
+        }
+        // Of two that were opened with one name, the open one is meant by it.
+        assert!(meant(&missions, "cart").unwrap().closed_on.is_none());
+        assert!(meant(&missions, "basket").unwrap().closed_on.is_some());
+        assert_eq!(called(&missions, "proto"), "volee-0.28");
+        assert_eq!(called(&missions, "cart"), "cart");
+        assert_eq!(called(&missions, "gone"), "gone");
     }
 
     #[test]
