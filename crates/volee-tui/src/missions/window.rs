@@ -201,7 +201,9 @@ impl App {
                 let shown = card.trees.iter().any(|tree| tree.shown);
                 return Some(self.close_named(&next.mission, !shown));
             }
-            KeyCode::Enter => return Some(self.view_agent(next.session, crate::live::ViewMode::Normal)),
+            KeyCode::Enter => {
+                return Some(self.view_agent(next.session, crate::live::ViewMode::Normal));
+            }
             KeyCode::Char('i') => return Some(self.write_to(next.session)),
             KeyCode::Char('d' | 'r' | 'm' | 'f' | 'w' | '?') => return None,
             _ => {}

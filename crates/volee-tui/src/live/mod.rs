@@ -474,7 +474,12 @@ impl App {
 
     /// Moves in what the agent wrote before, where its terminal allows it.
     fn look_back(&mut self, up: bool, lines: u16) -> Option<Effect> {
-        let history = self.live.as_ref()?.frame.as_ref().map(|frame| &frame.history);
+        let history = self
+            .live
+            .as_ref()?
+            .frame
+            .as_ref()
+            .map(|frame| &frame.history);
         match history {
             None => self.mention("Still opening: nothing to go back in yet.".to_owned()),
             Some(History::None(why)) => {

@@ -53,9 +53,11 @@ fn window_of(buffer: &Buffer) -> Option<Rect> {
         buffer
             .area
             .positions()
-            .find(|at| buffer[*at].symbol() == symbol)
+            .filter(|at| buffer[*at].symbol() == symbol)
+            .collect::<Vec<_>>()
     };
-    let (from, to) = (find("╔")?, find("╝")?);
+    // The one on top, which may be inside another.
+    let (from, to) = (*find("╔").last()?, *find("╝").first()?);
     Some(Rect::new(
         from.x,
         from.y,
@@ -190,7 +192,8 @@ fn viewing(width: u16, height: u16) -> App {
     drawn(&mut app, width, height);
     app.view_agent("docs-fix".to_owned(), crate::live::ViewMode::Insert);
     app.live_said(Said::Own);
-    let screen = agents_screen(width, height - 2);
+    let room = crate::live::draw::room(Rect::new(0, 0, width, height), false);
+    let screen = agents_screen(room.width, room.height);
     app.live_said(Said::Update(volee_live::Update::Frame(Box::new(screen))));
     app
 }
@@ -202,6 +205,11 @@ fn requests(app: &mut App) {
 
 /// Every cell behind the window is nearer to `ground` than it was.
 fn faded(before: &Buffer, after: &Buffer, at: Rect, ground: (u8, u8, u8)) {
+    faded_in(before.area, before, after, at, ground);
+}
+
+/// The same for what is in `shown`: the rest was faded already.
+fn faded_in(shown: Rect, before: &Buffer, after: &Buffer, at: Rect, ground: (u8, u8, u8)) {
     let far = |color: Color| match color {
         Color::Rgb(r, g, b) => {
             u32::from(r.abs_diff(ground.0))
@@ -211,7 +219,7 @@ fn faded(before: &Buffer, after: &Buffer, at: Rect, ground: (u8, u8, u8)) {
         other => panic!("not faded: {other:?}"),
     };
     let last = before.area.bottom() - 1;
-    for p in before.area.positions() {
+    for p in shown.positions() {
         if at.contains(p) || p.y == last {
             continue;
         }
@@ -233,7 +241,10 @@ fn the_screen_of_an_agent_fades_whatever_its_colors() {
         requests(&mut app);
         let after = drawn(&mut app, width, height);
         let at = window_of(&after).expect("the requests");
-        faded(&before, &after, at, (0x1e, 0x1e, 0x2e));
+        let conversation = app.live.as_ref().and_then(|view| view.window);
+        assert_eq!(conversation.is_some(), width > 80);
+        let shown = conversation.unwrap_or(before.area);
+        faded_in(shown, &before, &after, at, (0x1e, 0x1e, 0x2e));
     }
 }
 
@@ -246,8 +257,9 @@ fn under_a_light_theme_the_dark_screen_of_an_agent_fades_toward_the_dark() {
     let after = drawn(&mut app, 100, 30);
     let at = window_of(&after).expect("the requests");
     // Plain text of the pane, on a ground that stays the terminal's.
-    let cell = &after[(0, 1)];
-    assert!(!at.contains(Position::new(0, 1)));
+    let pane = app.live.as_ref().expect("the conversation").pane();
+    let cell = &after[(pane.x, pane.y)];
+    assert!(!at.contains(Position::new(pane.x, pane.y)));
     assert_eq!(cell.bg, Color::Reset);
     assert!(light(cell.fg) < 330, "{:?}", cell.fg);
     // The window has the theme's ground.

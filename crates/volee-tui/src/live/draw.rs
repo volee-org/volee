@@ -244,6 +244,14 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
     }
 }
 
+/// The label of the mode.
+fn mode_label(view: &LiveView) -> &'static str {
+    match view.mode {
+        ViewMode::Normal => " NORMAL ",
+        ViewMode::Insert => " INSERT ",
+    }
+}
+
 fn rule(buffer: &mut Buffer, y: u16, width: u16, style: Style) {
     for x in 0..width {
         buffer[(x, y)].set_symbol("━").set_style(style);
@@ -357,7 +365,13 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         None => {
             let width = buffer.area.width;
             rule(buffer, 0, width, fg(tint(view)));
-            (2, 0, width)
+            // No frame around it: the mode is said here too.
+            let x = if view.on() {
+                put(buffer, 1, 0, width, mode_label(view), badge(tint(view)))
+            } else {
+                2
+            };
+            (x, 0, width)
         }
     };
     let agent = app.agent(&view.session);
@@ -430,12 +444,7 @@ fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
         return (note.clone(), note.clone());
     }
     if view.on() && !view.typing() && app.asks.is_none() {
-        let more = format!("{says} · j k scroll · d diff · ] [ agents · f full screen");
-        let more = if app.kept.full {
-            more.replace("full screen", "window")
-        } else {
-            more
-        };
+        let more = format!("{says} · j k scroll · d diff · ] [ agents");
         return (says, more);
     }
     // The agent reads the mouse too: a drag is still a selection.
@@ -660,6 +669,8 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             if outer.bottom() < body.bottom() {
                 let note = if view.multiplexer == "Rex" {
                     format!("the pane is {columns}x{rows}: Rex has not given volee its size")
+                } else if view.takes_the_size() {
+                    format!("the terminal is {columns}x{rows}: its new size is on its way")
                 } else {
                     let whose = view.multiplexer;
                     format!("the pane is {columns}x{rows}: volee does not resize a {whose} pane")
@@ -739,8 +750,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
     }
     app.live = Some(view);
     bottom(app, buffer);
-    let over = Rect::new(0, 1, area.width, area.height - 2);
-    crate::asks::draw(app, buffer, over);
+    crate::asks::draw(app, buffer, body);
     if app.overlay.is_some() {
         crate::draw::windows::overlay(app, buffer, area);
     }

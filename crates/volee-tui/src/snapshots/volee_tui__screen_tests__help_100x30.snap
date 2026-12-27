@@ -6,29 +6,29 @@ expression: "screen(&mut app, 100, 30)"
  ◉ 1 waits for ╔═ keys ═════════════════════════════════════════════════════════════╗missions 2
 ───────────────║  EVERYWHERE                                                        ║───────────────
 ╭─ RAIL ───────║    ↑↓←→ hjkl   move (along the links)   g G  first, last           ║━━━━━━━━━━━━━━┓
-│ ▾ LEADS ─────║    ↵  p  ⇧↵     view the agent here; p ⇧↵: in your multiplexer     ║              ┃
-│   ◆ lead-shop║    ctrl+q       in the view: back to volee                         ║ts       38%  ┃
-│              ║    f2           in the view: what waits for you (with its badge)   ║ng       38%  ┃
-│ ▾ MISSIONS ──║    o  b         open: all volee knows of the agent; b: the birds   ║ts       38%  ┃
-│   ◆ auth-refa║    1-5          Tree, All, Messages, Journal, Worktrees            ║ssion    38%  ┃
-│   ◆ checkout ║    tab esc      next zone, rail   ← →  fold, tabs of Messages      ║    ● 2 min   ┃
-│              ║    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ║    ● 4 min   ┃
-│ ▾ ON THEIR OW║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 5 min   ┃
-│   ● nightly-d║    w  L  A      write to the agent; link it; resume the cut ones   ║    ● 30 min  ┃
-│   ○ try-ratat║    Z  P  z      ignore a project, list projects, take back         ║    ✓ 3 min   ┃
-│              ║    space        the menu: agents, git, interface, search           ║hed      38%  ┃
-│              ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║ng       22%  ┃
-│              ║    ␣ a c        close the mission of the agent selected            ║              ┃
+│ ▾ LEADS ─────║    ↵  p  ⇧↵     read the agent here; p ⇧↵: in your multiplexer     ║              ┃
+│   ◆ lead-shop║    i            write to it here (? there: its own keys)           ║ts       38%  ┃
+│              ║    o  b         open: all volee knows of the agent; b: the birds   ║ng       38%  ┃
+│ ▾ MISSIONS ──║    1-5          Tree, All, Messages, Journal, Worktrees            ║ts       38%  ┃
+│   ◆ auth-refa║    tab esc      next zone, rail   ← →  fold, tabs of Messages      ║ssion    38%  ┃
+│   ◆ checkout ║    + - 0  . /   Tree: closer, whole, auto; show ended, filter      ║    ● 2 min   ┃
+│              ║    mouse        drag: copy a text   ctrl+click: open an address    ║    ● 4 min   ┃
+│ ▾ ON THEIR OW║    w  L  A      write to the agent; link it; resume the cut ones   ║    ● 5 min   ┃
+│   ● nightly-d║    Z  P  z      ignore a project, list projects, take back         ║    ● 30 min  ┃
+│   ○ try-ratat║    space        the menu: agents, git, interface, search           ║    ✓ 3 min   ┃
+│              ║    ␣ a w        new mission (a m: with a coordinator, a l: lead)   ║hed      38%  ┃
+│              ║    ␣ a c        close the mission of the agent selected            ║ng       22%  ┃
 │              ║    ␣ a k        end the agent selected (asks first)                ║              ┃
 │              ║    ␣ u t        theme; u s: setup                                  ║              ┃
-╰─ ? keys ─────║    q  ctrl+c    quit (the daemon keeps running)                    ║den · . show ━┛
-╭─ ▸ worker · a║  A PERMISSION OR A QUESTION                                        ║───── 12 min ─╮
-│ Bash  pytest ║    o            read the whole of it, answer it                    ║              │
-│       Run the║    y a n        allow once, always, deny                           ║              │
-│ y allow once ║    r t          deny with a reason, leave it to the terminal       ║              │
-│              ║  FINISHED WORK                                                     ║              │
+│              ║    q  ctrl+c    quit (the daemon keeps running)                    ║              ┃
+╰─ ? keys ─────║  A PERMISSION OR A QUESTION                                        ║den · . show ━┛
+╭─ ▸ worker · a║    o            read the whole of it, answer it                    ║───── 12 min ─╮
+│ Bash  pytest ║    y a n        allow once, always, deny                           ║              │
+│       Run the║    r t          deny with a reason, leave it to the terminal       ║              │
+│ y allow once ║  FINISHED WORK                                                     ║              │
 │              ║    o d r        read it, open the diff, ask for a review           ║              │
-│ repo shop-api║    f m R        ask for a fix, merge, set the risk                 ║              │
+│              ║    f m R        ask for a fix, merge, set the risk                 ║              │
+│ repo shop-api║    e E          editor: the file, the worktree                     ║              │
 │ ↵ View    w W║  ↑↓ jk more keys   esc close                                       ║              │
 ╰──────────────╚════════════════════════════════════════════════════════════════════╝──────────────╯
   TREE   api-orders                                                                      esc close

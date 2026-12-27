@@ -1695,7 +1695,9 @@ impl App {
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
                         self.close();
-                        session.and_then(|session| self.view_agent(session, crate::live::ViewMode::Normal))
+                        session.and_then(|session| {
+                            self.view_agent(session, crate::live::ViewMode::Normal)
+                        })
                     }
                     KeyCode::Char('i') => {
                         let session = self.request().map(|c| c.session_id.clone());
@@ -1736,7 +1738,9 @@ impl App {
                     }
                     return Some(None);
                 }
-                KeyCode::Enter => return Some(self.view_agent(session, crate::live::ViewMode::Normal)),
+                KeyCode::Enter => {
+                    return Some(self.view_agent(session, crate::live::ViewMode::Normal));
+                }
                 KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
                     if matches!(c, 'y' | 'a' | 'n' | 't') {

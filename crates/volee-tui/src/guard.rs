@@ -517,7 +517,11 @@ impl App {
         // The rest of a text already refused is refused for the same reason.
         let now = self.now;
         let same = |(_, at, _): &(_, i64, Why)| now - at < BURST_MS;
-        let why = self.guard.dropped.filter(same).map_or(Why::Changed, |d| d.2);
+        let why = self
+            .guard
+            .dropped
+            .filter(same)
+            .map_or(Why::Changed, |d| d.2);
         self.guard.dropped = Some((what, now, why));
         true
     }
@@ -546,7 +550,9 @@ impl App {
             .dropped
             .filter(|(_, at, _)| (0..SAID_MS).contains(&(self.now - at)))?;
         if why == Why::Word {
-            return Some("typed in one go: i writes to an agent when pressed on its own".to_owned());
+            return Some(
+                "typed in one go: i writes to an agent when pressed on its own".to_owned(),
+            );
         }
         if why == Why::Normal {
             return Some(format!(

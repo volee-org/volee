@@ -3,7 +3,7 @@
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use volee_live::{Cell, Code, Frame, Input, Key, Update};
+use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
 use super::{NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
@@ -152,7 +152,7 @@ fn the_back_key_is_a_setting() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL),
         key(Code::Char('q'), false, true)
     );
-    assert!(screen(&mut app, 100, 30).contains("f12 back to volee"));
+    assert!(screen(&mut app, 100, 30).contains("f12 back to NORMAL"));
     for left in [false, true] {
         press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
         assert_eq!(app.live.is_none(), left);
@@ -182,10 +182,11 @@ fn a_pane_larger_than_the_view_is_cut_around_its_bottom() {
     let mut app = viewing(200, 50);
     insta::assert_snapshot!("live_cut_100x30", screen(&mut app, 100, 30));
     // The wheel is told where it is in the pane.
+    let pane = app.live.as_ref().unwrap().pane();
     let turned = app.mouse(MouseEvent {
         kind: MouseEventKind::ScrollUp,
-        column: 4,
-        row: 1,
+        column: pane.x + 4,
+        row: pane.y,
         modifiers: KeyModifiers::NONE,
     });
     assert_eq!(
@@ -193,7 +194,7 @@ fn a_pane_larger_than_the_view_is_cut_around_its_bottom() {
         Some(Effect::Relay(Input::Wheel {
             up: true,
             column: 4,
-            row: 22
+            row: 25
         }))
     );
 }
@@ -776,4 +777,174 @@ fn the_next_and_the_previous_agent_open_in_normal_with_nothing_left_for_them() {
     pause(&mut app);
     let back = press(&mut app, KeyCode::Char('['), KeyModifiers::NONE);
     assert_eq!(back, seen.pop().map(Effect::View));
+}
+
+#[test]
+fn the_terminal_of_the_agent_has_the_size_of_what_is_shown() {
+    for (width, height) in [(80, 24), (99, 40), (100, 30), (120, 29), (190, 50)] {
+        for full in [false, true] {
+            let mut app = viewing(80, 24);
+            app.kept.full = full;
+            let whole = Rect::new(0, 0, width, height);
+            let room = super::draw::room(whole, full);
+            let sized = frame(room.width, room.height);
+            app.live_said(Said::Update(Update::Frame(Box::new(sized))));
+            screen(&mut app, width, height);
+            let view = app.live.as_ref().unwrap();
+            assert_eq!(view.pane(), room, "all of it, nothing cut nor framed");
+            let small = width < 100 || height < 30;
+            assert_eq!(view.window.is_none(), full || small, "{width}x{height}");
+            assert!(room.height >= height - 2 || view.window.is_some());
+        }
+    }
+}
+
+#[test]
+fn f_gives_the_whole_screen_and_it_is_remembered() {
+    let mut app = reading(80, 24);
+    screen(&mut app, 190, 50);
+    assert!(app.live.as_ref().unwrap().window.is_some());
+    pause(&mut app);
+    press(&mut app, KeyCode::Char('f'), KeyModifiers::NONE);
+    screen(&mut app, 190, 50);
+    assert!(app.kept.full && app.live.as_ref().unwrap().window.is_none());
+    app.live = None;
+    pause(&mut app);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    screen(&mut app, 190, 50);
+    assert!(
+        app.live.as_ref().unwrap().window.is_none(),
+        "the next one too"
+    );
+}
+
+#[test]
+fn the_mode_is_told_by_a_label_a_color_and_the_cursor() {
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        for (mut app, label, color, writes) in [
+            (reading(60, 12), " NORMAL ", crate::theme::MAUVE, false),
+            (viewing(60, 12), " INSERT ", crate::theme::GREEN, true),
+        ] {
+            let shown = screen(&mut app, width, height);
+            let labels = shown.matches(label).count();
+            assert_eq!(labels, if width == 80 { 2 } else { 1 }, "{shown}");
+            let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
+            draw(&mut app, &mut buffer);
+            let view = app.live.as_ref().unwrap();
+            assert_eq!(view.cursor.is_some(), writes);
+            let at = view.window.map_or((width - 1, 0), |at| (at.x, at.y));
+            assert_eq!(buffer[at].fg, color.into(), "the frame");
+        }
+    }
+}
+
+#[test]
+fn a_wheel_turn_scrolls_in_both_modes_and_changes_neither() {
+    for mut app in [reading(80, 24), viewing(80, 24)] {
+        let before = mode(&app);
+        screen(&mut app, 100, 30);
+        let pane = app.live.as_ref().unwrap().pane();
+        let mut does = |kind| {
+            app.mouse(MouseEvent {
+                kind,
+                column: pane.x + 4,
+                row: pane.y + 3,
+                modifiers: KeyModifiers::NONE,
+            })
+        };
+        assert!(matches!(
+            does(MouseEventKind::ScrollUp),
+            Some(Effect::Relay(Input::Wheel { up: true, .. }))
+        ));
+        let left = ratatui::crossterm::event::MouseButton::Left;
+        assert_eq!(does(MouseEventKind::Down(left)), None);
+        assert_eq!(does(MouseEventKind::Up(left)), None);
+        assert_eq!(mode(&app), before);
+        // Where the terminal kept the lines, volee moves in them.
+        let mut kept = frame(80, 24);
+        kept.history = History::Kept {
+            above: 90,
+            below: 12,
+        };
+        app.live_said(Said::Update(Update::Frame(Box::new(kept))));
+        let turned = app.mouse(MouseEvent {
+            kind: MouseEventKind::ScrollUp,
+            column: pane.x + 4,
+            row: pane.y + 3,
+            modifiers: KeyModifiers::NONE,
+        });
+        let scroll = Input::Scroll { up: true, lines: 3 };
+        assert_eq!(turned, Some(Effect::Relay(scroll)));
+        assert!(screen(&mut app, 100, 30).contains("12 lines below"));
+    }
+}
+
+#[test]
+fn j_k_and_their_like_move_in_the_history_or_say_why_not() {
+    let with = |history| {
+        let mut app = reading(80, 24);
+        let mut frame = frame(80, 24);
+        frame.history = history;
+        app.live_said(Said::Update(Update::Frame(Box::new(frame))));
+        screen(&mut app, 80, 26);
+        pause(&mut app);
+        app
+    };
+    let kept = History::Kept { above: 9, below: 0 };
+    for history in [History::Program, kept] {
+        for (code, held, up, lines) in [
+            (KeyCode::Char('k'), KeyModifiers::NONE, true, 1),
+            (KeyCode::Char('j'), KeyModifiers::NONE, false, 1),
+            (KeyCode::Up, KeyModifiers::NONE, true, 1),
+            (KeyCode::Char('u'), KeyModifiers::CONTROL, true, 12),
+            (KeyCode::Char('d'), KeyModifiers::CONTROL, false, 12),
+        ] {
+            let mut app = with(history.clone());
+            let scroll = Input::Scroll { up, lines };
+            // Held down, it goes on.
+            for _ in 0..5 {
+                app.now += 30;
+                assert_eq!(
+                    press(&mut app, code, held),
+                    Some(Effect::Relay(scroll.clone()))
+                );
+            }
+        }
+    }
+    let mut app = with(History::None("This program keeps no history."));
+    assert_eq!(
+        press(&mut app, KeyCode::Char('k'), KeyModifiers::NONE),
+        None
+    );
+    assert!(screen(&mut app, 100, 30).contains("This program keeps no history."));
+}
+
+#[test]
+fn help_and_the_diff_open_over_the_conversation_and_give_it_back() {
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        let mut app = reading(width - 2, height - 4);
+        pause(&mut app);
+        press(&mut app, KeyCode::Char('?'), KeyModifiers::NONE);
+        insta::assert_snapshot!(
+            format!("help_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+        // No key reaches the agent, nor quits.
+        for code in [KeyCode::Char('j'), KeyCode::Char('q')] {
+            pause(&mut app);
+            assert_eq!(press(&mut app, code, KeyModifiers::NONE), None);
+        }
+        assert!(app.overlay.is_none());
+        assert_eq!(mode(&app), Some(ViewMode::Normal));
+    }
+    let mut app = reading(80, 24);
+    pause(&mut app);
+    // Another one is selected meanwhile: the diff is of the one in front.
+    app.selected = Some("lead-shop".to_owned());
+    let effect = press(&mut app, KeyCode::Char('d'), KeyModifiers::NONE);
+    assert!(
+        matches!(&effect, Some(Effect::Open(crate::act::Open::Diff { name, .. })) if name == "api-orders"),
+        "{effect:?}"
+    );
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
 }
