@@ -8,11 +8,15 @@ Real leads, coordinators and workers, launched by volee in the background (haiku
 - busy: asked in the middle of a turn, the turn ends first and its command was done.
 - letter: a message written while the agent is stopped arrives once.
 - killed: the daemon is killed between the stop and the start; the next one finishes it.
-- unknown: a model nobody saw is refused. One that a launch named is tried: either it is refused
-  too, or its first turn fails, the settings before come back and the message is handed over again.
+- unknown: a model nobody saw is refused. One that Claude Code does not know, written in the file of
+  the changes while the daemon is stopped, is tried: its first turn fails, the settings before come
+  back and the message is handed over again.
+- stranger: a session of the person with the same name and folder is neither taken nor stopped.
 - rights: an agent is refused, the lead above it may change the effort and not the mode.
 - ctrlx: ctrl+x on the old session, the copy stopped but listed: is the folder still there? A
   measure, never a failure.
+- typed: words typed in `claude attach` and not sent, when the change is made: are they still in the
+  prompt after it? A measure.
 - cache: the effort alone, on opus, a short conversation: how much of it is read again. A measure.
 Proved by `claude agents`, the hooks, the transcripts, the Journal and the disk, never by what an
 agent says of itself.
@@ -31,7 +35,7 @@ from common import listed, state
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
 RECALL = "Reply with only the word I asked you to remember."
-CASES = "lead,coordinator,worker,busy,letter,killed,unknown,rights,ctrlx,cache"
+CASES = "lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,ctrlx,typed,cache"
 
 
 def rows(j, query, *values):
@@ -271,13 +275,16 @@ def unknown(j, repo, n):
     what, model = "unknown {}".format(n), "claude-heron-9-9"
     agent = worker(j, repo, "unknown{}".format(n))
     j.check(what + ": a model nobody saw is refused", agent.tune("--model", model).returncode != 0)
-    ghost = "{}-ghost{}".format(j.prefix, n)
-    launch(j, "worker", repo, ghost, READY, model=model)
-    j.wait(lambda: state(listed(j).get(ghost)) == "failed", 90, 1)
-    if agent.tune("--model", model, "--yes").returncode != 0:
-        j.check(what + ": one that only failed here is refused too", True)
-        j.say("NOT PROVEN {}: putting back the settings after a model that does not exist".format(what))
-        return
+    # volee refuses the name, so nobody can ask it: written as if it had been taken.
+    j.require(what + ": the daemon stops", j.stop_daemon())
+    path = os.path.join(j.state_dir, "tune.json")
+    kept = json.loads(J.read_text(path) or "{}")
+    now = int(time.time() * 1000)
+    kept.setdefault("changes", {})[agent.now().session_id] = {"change": {
+        "wanted": {"model": model}, "asked_at": now, "since": now,
+        "progress": {"state": "waiting", "why": "the journey asks"}}}
+    J.write_text(path, json.dumps(kept))
+    j.require(what + ": the daemon starts again", j.start_daemon())
     end = agent.becomes("back", "failed")
     j.require(what + ": it is back", end.get("state") == "back", end)
     word = "again-{}-{}".format(n, j.id)
@@ -325,6 +332,26 @@ def rights(j, repo, n):
             any(under in line and "asked by " + boss in line for line in lines), lines[-6:])
 
 
+def stranger(j, repo, n):
+    what = "stranger {}".format(n)
+    agent = worker(j, repo, "stranger{}".format(n))
+    before = {s.get("sessionId") for s in j.claude_sessions(unfiltered=True)}
+    j.run([j.claude_program, "--bg", "--name", agent.name, "--model", "haiku", READY],
+          cwd=agent.cwd)
+    mine = j.wait(lambda: [s for s in agent.running() if s.get("sessionId") not in before], 30, 1)
+    j.require(what + ": a session of the person runs beside it", mine, agent.running())
+    mine = mine[0]["sessionId"]
+    j.ids.append(mine)
+    j.volee("tune", agent.first, "--effort", "high", "--yes")
+    said = "settings of {}: back".format(agent.name)
+    j.check(what + ": the agent is back", j.wait(
+        lambda: any(said in line for line in journal(j)), 120, 1), journal(j)[-4:])
+    left = [s.get("sessionId") for s in agent.running()]
+    j.check(what + ": the session of the person still runs", mine in left, left)
+    j.check(what + ": one session of the agent runs beside it", len(left) == 2, left)
+    j.run([j.claude_program, "stop", mine[:8]])
+
+
 def ctrlx(j, repo, n):
     """A measure for ADR 0067, on throwaway agents."""
     agent = worker(j, repo, "ctrlx{}".format(n))
@@ -354,6 +381,25 @@ def ctrlx(j, repo, n):
         n, agent.first in left, copy in left, os.path.isdir(agent.cwd), os.path.exists(path)))
 
 
+def typed(j, repo, n):
+    """A measure for ADR 0067: nobody knows it yet."""
+    agent, words = worker(j, repo, "typed{}".format(n)), "unsent{}".format(n)
+    pane = j.window([j.claude_program, "attach", agent.first[:8]], cwd=repo,
+                    name="typed{}".format(n))
+    time.sleep(6)
+    pane.type(words)
+    j.require("typed {}: the words are in the prompt".format(n), words in pane.screen())
+    agent.tune("--effort", "high", "--yes")
+    agent.becomes("back", "failed")
+    pane.show("the terminal that was attached")
+    after = j.window([j.claude_program, "attach", agent.now().session_id[:8]], cwd=repo,
+                     name="after{}".format(n))
+    time.sleep(6)
+    after.show("the agent after the change")
+    j.say("MEASURE typed {}: the words are still in the prompt: {}".format(
+        n, words in after.screen()))
+
+
 def cache(j, repo, n):
     what = "cache {}".format(n)
     agent = worker(j, repo, "cache{}".format(n), model="opus")
@@ -375,8 +421,8 @@ def run(j):
     j.volee("repos", "add", repo)
     j.require("the journey's daemon starts", j.start_daemon())
     cases = {"lead": lead, "coordinator": coordinator, "worker": worker_changes, "busy": busy,
-             "letter": letter, "killed": killed, "unknown": unknown, "rights": rights,
-             "ctrlx": ctrlx, "cache": cache}
+             "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
+             "rights": rights, "ctrlx": ctrlx, "typed": typed, "cache": cache}
     for name in os.environ.get("CASES", CASES).split(","):
         for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
             j.say("######## {} {}".format(name, n))
