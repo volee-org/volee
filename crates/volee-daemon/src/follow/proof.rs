@@ -204,6 +204,14 @@ impl Memory {
         origin
     }
 
+    /// When the program of a session surely ran: at its last start, or, in a
+    /// summary volee 0.25 kept, which does not say it, at its last hook.
+    fn ran_at(digest: &crate::digest::Digest) -> Option<i64> {
+        digest
+            .pane_at
+            .or_else(|| digest.last.as_ref().map(|last| last.at))
+    }
+
     /// Whether the program `session` started in still runs: `None` when nobody
     /// can tell.
     fn runs(
@@ -212,7 +220,7 @@ impl Memory {
         session: &str,
         digest: &crate::digest::Digest,
     ) -> Option<bool> {
-        let (pid, at) = (digest.program()?, digest.pane_at?);
+        let (pid, at) = (digest.program()?, Self::ran_at(digest)?);
         let key = (session.to_owned(), pid);
         if self.over.contains(&key) {
             return Some(false);
@@ -291,7 +299,7 @@ impl Memory {
                 continue;
             }
             let digest = digests.of(store, session);
-            let waits = digest.pane_at.is_none_or(|start| now - start < STARTS_MS);
+            let waits = Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
             if digest.left.is_some() || digest.prompted.is_none() || waits {
                 continue;
             }

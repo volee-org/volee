@@ -690,3 +690,44 @@ fn a_copy_that_was_cleared_before_volee_said_whose_it_is_keeps_nothing_for_itsel
     assert_eq!(other.unwrap(), None);
     assert_eq!(desk.boss(), "c");
 }
+
+/// The summary of a session that ran before the update, whose first hooks were
+/// erased since: it does not say when its program started.
+fn kept_by_an_older_volee(desk: &Desk, session: &str) {
+    let digest = desk.digests.of(&desk.store, session);
+    let mut body = serde_json::to_value(&*digest).unwrap();
+    body.as_object_mut().unwrap().remove("pane_at").unwrap();
+    let kept = volee_store::StoredDigest {
+        session_id: session.to_owned(),
+        upto: digest.upto,
+        body: body.to_string(),
+    };
+    let all: Vec<i64> = (1..=digest.upto).collect();
+    desk.store.erase_hook_events(&all, &[kept]).unwrap();
+    desk.digests.forget(session);
+    assert_eq!(desk.digests.of(&desk.store, session).pane_at, None);
+}
+
+#[test]
+fn one_that_ran_before_the_update_is_followed_and_held_as_any_other() {
+    let eyes = || Fake::default().runs(10, T - 500);
+    // Its terminal shows something else, and nothing says what yet.
+    let desk = Desk::new();
+    desk.mission();
+    kept_by_an_older_volee(&desk, "a");
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("b", 11)], &eyes(), T + 60_000);
+    assert!(memory.holds("a"), "a report would start it again");
+    // Then its transcript does.
+    let eyes = eyes().from("b", forked("a"));
+    desk.look(&mut Memory::default(), &[("b", 11)], &eyes, T + 70_000);
+    assert_eq!(desk.boss(), "b");
+    // Another program with its number, since: its own is gone.
+    let desk = Desk::new();
+    desk.mission();
+    kept_by_an_older_volee(&desk, "a");
+    let eyes = Fake::default().runs(10, T + 30_000);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[], &eyes, T + 60_000);
+    assert!(!memory.holds("a"));
+}
