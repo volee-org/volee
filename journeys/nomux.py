@@ -37,6 +37,7 @@ SETUP_BACK = ("your AI is working", "started in Claude Code's background",
 WILL_RUN_HERE = "opens here, in volee: a Claude background session"
 # A conversation: the line at the foot starts with its mode, and its title names the agent.
 MODES = ("NORMAL", "INSERT")
+FOOT = re.compile(r"(?:^|[│┃]) *(NORMAL|INSERT)(?::| {2,})")
 # The key that goes from INSERT to NORMAL, then gives the list back (`view.back`).
 BACK = "ctrl+q"
 
@@ -51,6 +52,10 @@ def mode(ui, name=""):
     window or on the whole screen; the words of the foot give way to the red badge, not the mode,
     and `NORMAL: that key went to nobody` is still the mode."""
     lines = [line for line in ui.screen().splitlines() if line.strip()]
+    if getattr(ui, "framed", False):
+        # A multiplexer draws its own lines around volee's: the foot is one of the last.
+        foot = next((found for found in map(FOOT.search, reversed(lines[-4:])) if found), None)
+        return foot[1] if foot and any(name in line for line in lines[:8]) else None
     first = (lines[-1].split() or [""])[0].rstrip(":") if lines else ""
     there = any(name in line for line in lines[:4])
     return first if first in MODES and there else None

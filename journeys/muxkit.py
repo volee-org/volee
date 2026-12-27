@@ -45,8 +45,10 @@ class Mux:
     def client(self, command, cols=200, rows=50):
         """The multiplexer's own client, in a window of the journey's tmux."""
         pairs = ["{}={}".format(k, v) for k, v in self.env.items() if k.startswith(("XDG_", "TUIOS_", "HERDR_"))]
-        return self.j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", *pairs, *command],
+        pane = self.j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", *pairs, *command],
                              cols=cols, rows=rows, name=self.name)
+        pane.framed = True  # See nomux.mode.
+        return pane
 
     def shift_enter(self, ui):
         """The key as the terminal around the multiplexer sends it."""
