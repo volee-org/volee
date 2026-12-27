@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use volee_config::Sound;
+use volee_config::{QuietHours, Sound};
 
 use crate::catalog::default_name;
 
@@ -12,6 +12,9 @@ pub const FILE: &str = "sound.json";
 
 /// The volume when nothing says.
 pub const DEFAULT_VOLUME: u8 = 70;
+
+/// How many minutes go by before the reminder when nothing says.
+pub const DEFAULT_REMIND_AFTER: u32 = 30;
 
 /// Why a sound is played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -67,6 +70,14 @@ pub struct Settings {
     pub volume: u8,
     /// The player the person named, when they did.
     pub player: Option<String>,
+    /// How many minutes after the first sound it plays once more for what still
+    /// waits; 0 never does.
+    pub remind_after: u32,
+    /// The hours with no such reminder.
+    pub quiet_hours: Option<QuietHours>,
+    /// Whether a system notification shows while an interface is open without
+    /// the focus.
+    pub notify_unfocused: bool,
     question: Resolved,
     permission: Resolved,
     finished: Resolved,
@@ -111,6 +122,15 @@ impl Settings {
                 .unwrap_or(DEFAULT_VOLUME)
                 .min(100),
             player: config.player.clone().or_else(|| chosen.player.clone()),
+            remind_after: config
+                .remind_after
+                .or(chosen.remind_after)
+                .unwrap_or(DEFAULT_REMIND_AFTER),
+            quiet_hours: config.quiet_hours.or(chosen.quiet_hours),
+            notify_unfocused: config
+                .notify_unfocused
+                .or(chosen.notify_unfocused)
+                .unwrap_or(true),
             question: kind(Kind::Question, &config.question, &chosen.question),
             permission: kind(Kind::Permission, &config.permission, &chosen.permission),
             finished: kind(Kind::Finished, &config.finished, &chosen.finished),

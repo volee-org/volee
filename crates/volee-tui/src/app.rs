@@ -158,6 +158,12 @@ pub enum Status {
     Question,
     /// Something else in its terminal waits for the person.
     Waiting,
+    /// It ended its turn waiting for the person's word, with no question asked
+    /// (ADR 0065).
+    InWords {
+        /// It said so itself; otherwise volee deduced it from its last message.
+        declared: bool,
+    },
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
@@ -181,7 +187,7 @@ impl Status {
     pub(crate) fn waits_for_you(self) -> bool {
         matches!(
             self,
-            Self::Permission | Self::Question | Self::Waiting | Self::Failed
+            Self::Permission | Self::Question | Self::Waiting | Self::InWords { .. } | Self::Failed
         )
     }
 
@@ -202,7 +208,8 @@ impl Status {
         match self {
             Self::Permission => "permission".to_owned(),
             Self::Question => "question".to_owned(),
-            Self::Waiting => "waits for you".to_owned(),
+            Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
+            Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::Finished => "finished".to_owned(),
             Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
@@ -217,7 +224,11 @@ impl Status {
 
     pub(crate) fn glyph(self) -> &'static str {
         match self {
-            Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
+            Self::Permission
+            | Self::Question
+            | Self::Waiting
+            | Self::InWords { .. }
+            | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
@@ -231,7 +242,7 @@ impl Status {
         match self {
             Self::Permission => 0,
             Self::Question => 1,
-            Self::Waiting => 2,
+            Self::Waiting | Self::InWords { .. } => 2,
             Self::Failed => 3,
             Self::Finished => 4,
             Self::Result => 5,
@@ -654,6 +665,14 @@ impl App {
                 DecisionKind::Question => Status::Question,
             };
         }
+        // Before what it left to read, and also once its session ended: Claude Code
+        // stops one that waited for hours.
+        let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
+            declared: w.declared,
+        });
+        if let Some(waits) = words.filter(|_| !agent.alive) {
+            return waits;
+        }
         if !agent.alive {
             // What it left is still to read, whether it runs or not.
             return if agent.finished {
@@ -673,6 +692,7 @@ impl App {
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            _ if words.is_some() => words.unwrap_or(Status::Idle),
             _ if agent.finished => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
@@ -738,9 +758,11 @@ impl App {
     /// unread: the numbers every view shows.
     pub(crate) fn counts(&self) -> (usize, usize) {
         let agents = &self.snapshot.agents;
+        let there =
+            |a: &UiAgent| a.alive || a.preparation.is_some() || a.waits_for_person.is_some();
         let waiting = agents
             .iter()
-            .filter(|a| (a.alive || a.preparation.is_some()) && self.status(a).waits_for_you());
+            .filter(|a| there(a) && self.status(a).waits_for_you());
         let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
         (waiting.count(), to_read.count())
     }

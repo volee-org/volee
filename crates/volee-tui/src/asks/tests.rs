@@ -475,3 +475,39 @@ fn an_agent_just_answered_is_not_counted_while_claude_code_still_says_it_asks() 
     app.now += ANSWERED_MS;
     assert!(bottom(&mut app, 100).contains("● 1 FOR YOU"));
 }
+
+/// ADR 0065: an agent that waits in its text is never idle.
+#[test]
+fn an_agent_that_waits_in_its_text_is_counted_listed_and_called() {
+    let mut app = viewing(Vec::new());
+    let session = {
+        let agents = &app.snapshot.agents;
+        let other = |a: &&volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+        agents.iter().find(other).unwrap().session_id.clone()
+    };
+    let before = app.counts().0;
+    let mut next = app.snapshot.clone();
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.state = Some(AgentState::Idle);
+    agent.finished = true;
+    agent.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+        since: NOW - 60_000,
+        why: "your go to publish".to_owned(),
+        declared: false,
+    });
+    app.take(next.clone());
+    let status = app.own_status(app.agent(&session).unwrap());
+    assert_eq!(status, Status::InWords { declared: false });
+    assert_eq!(status.words(), "seems to wait");
+    assert_eq!(app.counts().0, before + 1);
+    let waiting = app.asks_waiting();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].summary, "your go to publish");
+    // Claude Code stops a session that rested for hours: it still waits.
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    agent.unwrap().alive = false;
+    app.take(next);
+    assert_eq!(app.counts().0, before + 1);
+    assert_eq!(app.asks_waiting().len(), 1);
+}
