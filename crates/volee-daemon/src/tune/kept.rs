@@ -34,6 +34,30 @@ pub(crate) struct Entry {
     /// How it is made, once it is.
     #[serde(default)]
     pub(crate) plan: Option<Plan>,
+    /// The launch of the agent, once it is made.
+    #[serde(default)]
+    pub(crate) launch: Option<String>,
+    /// What the agent ran with before.
+    #[serde(default)]
+    pub(crate) was: Option<Given>,
+    /// What it runs with after.
+    #[serde(default)]
+    pub(crate) gets: Option<Given>,
+    /// The change was made and its model does not exist: this puts it back.
+    #[serde(default)]
+    pub(crate) undo: Option<Undo>,
+}
+
+/// Putting an agent back after a change that only its first turn could prove
+/// wrong.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Undo {
+    /// What it ran with before.
+    pub(crate) to: Given,
+    /// The message that failed, handed over once more.
+    pub(crate) words: Option<String>,
+    /// What was wrong.
+    pub(crate) why: String,
 }
 
 /// What the last change gave an agent, until a turn says it.
@@ -52,13 +76,11 @@ pub(crate) struct Given {
 pub(crate) struct Kept {
     /// The newest change of each agent.
     pub(crate) changes: BTreeMap<String, Entry>,
-    /// Whether its lead answers for it, when the person said it.
-    pub(crate) answers: BTreeMap<String, bool>,
+    /// Whether its lead answers for it, once the person said it of a running
+    /// agent; `None` when they said that it is as for all.
+    pub(crate) answers: BTreeMap<String, Option<bool>>,
     /// What its last change gave it.
     pub(crate) given: BTreeMap<String, Given>,
-    /// The sessions whose conversation went on in a copy, and that copy. The
-    /// first is no agent any more: it is only the way back.
-    pub(crate) went_on: BTreeMap<String, String>,
 }
 
 /// `new` over `old`: the settings it does not name stay asked.
@@ -111,6 +133,10 @@ impl Kept {
             seen,
             stage: Stage::Untouched,
             plan: None,
+            launch: None,
+            was: None,
+            gets: None,
+            undo: None,
         };
         self.changes.insert(session.to_owned(), entry);
         self.let_go();
@@ -132,6 +158,9 @@ impl Kept {
             .ok_or("no change waits for it")?;
         if !entry.change.progress.can_be_cancelled() {
             return Err("too late: it is stopped for the change, and comes back".to_owned());
+        }
+        if entry.undo.is_some() {
+            return Err("too late: volee is putting it back as it was".to_owned());
         }
         if by.is_some() && entry.by.is_none() {
             return Err("refused: only the person cancels what they asked".to_owned());
@@ -157,7 +186,7 @@ impl Kept {
     }
 
     /// Moves what is known of `old` to `new`, the session its conversation goes
-    /// on in.
+    /// on in. Everything else of the agent moves with the rest of volee.
     pub(crate) fn follow(&mut self, old: &str, new: &str) {
         if old == new {
             return;
@@ -171,7 +200,6 @@ impl Kept {
         if let Some(given) = self.given.remove(old) {
             self.given.insert(new.to_owned(), given);
         }
-        self.went_on.insert(old.to_owned(), new.to_owned());
     }
 
     /// Forgets the oldest changes that are over.
@@ -293,11 +321,12 @@ mod tests {
     fn what_is_known_follows_the_conversation() {
         let mut kept = Kept::default();
         asked(&mut kept, &model("opus"), lead()).unwrap();
-        kept.answers.insert("w".to_owned(), false);
+        kept.answers.insert("w".to_owned(), Some(false));
         kept.follow("w", "copy");
         assert!(kept.changes.contains_key("copy") && !kept.changes.contains_key("w"));
-        assert_eq!(kept.answers.get("copy"), Some(&false));
-        assert_eq!(kept.went_on.get("w").map(String::as_str), Some("copy"));
+        assert_eq!(kept.answers.get("copy"), Some(&Some(false)));
+        kept.follow("w", "copy");
+        assert!(kept.changes.contains_key("copy"), "said twice, it changes nothing");
     }
 
     #[test]

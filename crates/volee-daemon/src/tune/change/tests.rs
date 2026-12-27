@@ -22,7 +22,6 @@ impl Fake {
         fake.rows.borrow_mut().push(Row {
             session: session.to_owned(),
             name: Some("w".to_owned()),
-            cwd: Some(PathBuf::from("/w")),
             runs,
         });
         fake
@@ -87,7 +86,6 @@ impl Hands for Fake {
         rows.push(Row {
             session: session.clone(),
             name: Some(plan.name.clone()),
-            cwd: Some(plan.folder.clone()),
             runs: !self.dead.replace(false),
         });
         Ok(session)
@@ -226,7 +224,6 @@ fn a_daemon_cut_after_the_start_makes_no_second_copy() {
     fake.rows.borrow_mut().push(Row {
         session: "copy1111".to_owned(),
         name: Some("w".to_owned()),
-        cwd: Some(PathBuf::from("/w")),
         runs: true,
     });
     let (end, _) = run(&fake, Way::Copy, Stage::Starting);

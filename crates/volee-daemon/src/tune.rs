@@ -6,7 +6,12 @@
 //! asked ([`fixed`], [`valid`]) and what becomes of a request now ([`next`]).
 
 mod change;
+mod claude;
 mod kept;
+mod plan;
+mod service;
+
+use std::sync::Arc;
 
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
@@ -17,7 +22,22 @@ use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 use crate::delegation::{Caller, above, answers_for, lead_above, person_only};
 use crate::digest::RunsWith;
 use crate::transcript::model_label;
+use crate::server::Shared;
+pub(crate) use kept::FILE;
 use kept::Given;
+pub(crate) use service::{ask, cancel, hold, lead_answers, read, show, watch};
+
+/// Whether this daemon follows an agent into another session. The function comes
+/// with volee 0.26.0 (ADR 0063): until it is here, no agent is changed whose
+/// conversation would go on in a copy.
+const FOLLOWS: bool = false;
+
+/// Moves the agent of the session `from` to `into`, with all that volee keeps
+/// for it. Asked twice, it changes nothing more.
+#[allow(clippy::unused_async)] // `crate::ui::go_on` waits.
+async fn follow(_shared: &Arc<Shared>, from: &str, into: &str) -> Result<(), String> {
+    Err(format!("this volee does not follow {from} into {into}"))
+}
 
 /// The names Claude Code itself gives to models: each is the newest of its
 /// family.
@@ -89,31 +109,28 @@ pub(crate) fn values(
     given: Option<&Given>,
     (general, own): (bool, Option<bool>),
 ) -> Vec<Setting> {
-    let given = given.filter(|given| given.at > turn.at);
     let effort = record.and_then(crate::missions::effort_of);
     let of = |field| {
         let (now, asked, launch) = match field {
             Field::Model => (
                 &turn.model,
-                given.and_then(|g| g.model.clone()),
-                record.and_then(|r| r.model.clone()),
+                given.and_then(|g| g.model.as_ref()),
+                record.and_then(|r| r.model.as_deref()),
             ),
-            Field::Effort => (
-                &turn.effort,
-                given.and_then(|g| g.effort.clone()),
-                effort.map(str::to_owned),
-            ),
+            Field::Effort => (&turn.effort, given.and_then(|g| g.effort.as_ref()), effort),
             _ => (
                 &turn.mode,
-                given.and_then(|g| g.permission_mode.clone()),
-                record.and_then(|r| r.permission_mode.clone()),
+                given.and_then(|g| g.permission_mode.as_ref()),
+                record.and_then(|r| r.permission_mode.as_deref()),
             ),
         };
-        let now = now.clone().map(|value| (value, Source::Turn));
-        asked
-            .map(|value| (value, Source::Change))
-            .or(now)
-            .or(launch.map(|value| (value, Source::Launch)))
+        let since = |at: i64| given.is_none_or(|given| at > given.at);
+        match (now, asked) {
+            (Some(said), _) if since(said.at) => Some((said.value.clone(), Source::Turn)),
+            (_, Some(asked)) => Some((asked.clone(), Source::Change)),
+            (Some(said), None) => Some((said.value.clone(), Source::Turn)),
+            (None, None) => launch.map(|value| (value.to_owned(), Source::Launch)),
+        }
     };
     let answers = (
         if answers_for(general, own) {

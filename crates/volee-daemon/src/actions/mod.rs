@@ -164,7 +164,9 @@ impl Claimed {
 
     fn said(&self) -> String {
         if !self.ends {
-            return "it is being started right now".to_owned();
+            return "it is being started right now, or its settings are being changed: it comes \
+                    back in a moment"
+                .to_owned();
         }
         let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
         format!(
@@ -265,6 +267,14 @@ impl Handing {
         }
         drop(held);
         self.claim(session, true)
+    }
+
+    /// Counts the time of a claim again.
+    fn renew(&self, session: &str) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(claim) = held.claimed.get_mut(session) {
+            claim.since = Instant::now();
+        }
     }
 
     /// The client is done with `session`; whether it had it.
@@ -705,6 +715,11 @@ impl Actions {
     /// Keeps `session` for a client that releases it (ADR 0050).
     pub(crate) fn claim_to_end(&self, session: &str) -> Result<(), String> {
         self.handing.claim(session, true)
+    }
+
+    /// Keeps `session` longer for who has it already, for the same reason.
+    pub(crate) fn renew(&self, session: &str) {
+        self.handing.renew(session);
     }
 
     /// Whether an agent runs, read again now: the view can be late.

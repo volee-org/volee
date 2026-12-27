@@ -651,6 +651,35 @@ impl LaunchStore {
         self.with(crate::launches::open)
     }
 
+    /// The summary of the hooks of `session`.
+    pub(crate) fn digest(&self, session: &str) -> Arc<Digest> {
+        self.0.digest(session)
+    }
+
+    /// Changes the open launch `id`; `false` when it was closed.
+    pub(crate) fn rewrite(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut LaunchRecord),
+    ) -> Result<bool, String> {
+        self.with(|store| crate::launches::rewrite(store, id, change))
+    }
+
+    /// The first prompt `session` was given after `at`, whole.
+    pub(crate) fn prompt_after(&self, session: &str, at: i64) -> Result<Option<String>, String> {
+        let mut found = None;
+        self.with(|store| {
+            store.each_hook_event(session, 0, |event| {
+                if found.is_none() && event.received_at > at && event.event == "UserPromptSubmit" {
+                    let payload = serde_json::from_str::<Value>(&event.payload).ok();
+                    let prompt = payload.as_ref().and_then(|p| p.get("prompt")?.as_str());
+                    found = prompt.map(str::to_owned);
+                }
+            })
+        })?;
+        Ok(found)
+    }
+
     /// Whether a hook of `session` was ever received.
     pub(crate) fn was_heard(&self, session: &str) -> bool {
         self.0.digest(session).last.is_some()
@@ -1625,6 +1654,10 @@ impl Sources {
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
+        if let Some(path) = self.files.roles_file.as_deref() {
+            let path = path.with_file_name(crate::tune::FILE);
+            crate::tune::show(&path, &launches, &|id| self.digest(id), &mut agents);
+        }
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
             if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
@@ -1990,7 +2023,8 @@ impl Sources {
                 .as_ref()
                 .map(|meta| meta.model.clone())
                 .or_else(|| seen.model.as_deref().map(transcript::model_label)),
-            context_percent: meta.map(|meta| meta.context_percent),
+            context_percent: meta.as_ref().map(|meta| meta.context_percent),
+            context_tokens: meta.map(|meta| meta.context_tokens),
             drones,
             stopped_last: card.hooks.activity.stopped_last(),
             doing: seen.doing.clone().filter(|_| busy),

@@ -54,7 +54,6 @@ mod support;
 mod test_run;
 mod transcript;
 mod trees;
-#[allow(dead_code)] // Wired with the methods of `tune`.
 mod tune;
 mod ui;
 mod work;

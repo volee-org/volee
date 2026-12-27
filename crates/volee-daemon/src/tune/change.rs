@@ -62,7 +62,6 @@ pub(crate) struct Plan {
 pub(crate) struct Row {
     pub(crate) session: String,
     pub(crate) name: Option<String>,
-    pub(crate) cwd: Option<PathBuf>,
     pub(crate) runs: bool,
 }
 
@@ -134,7 +133,6 @@ fn started(hands: &dyn Hands, plan: &Plan) -> Result<Option<String>, String> {
     let its = |row: &Row| {
         row.runs
             && row.name.as_deref() == Some(&plan.name)
-            && row.cwd.as_ref().is_none_or(|cwd| *cwd == plan.folder)
             && (row.session == plan.session || !plan.known.contains(&row.session))
     };
     Ok(hands.listed()?.into_iter().find(its).map(|row| row.session))

@@ -304,6 +304,8 @@ pub(crate) struct Meta {
     pub(crate) model: String,
     /// The share of the context window the last reply used, 0 to 100.
     pub(crate) context_percent: u8,
+    /// The tokens it read: all of the conversation.
+    pub(crate) context_tokens: u64,
 }
 
 /// How much of the end of a transcript is read for [`meta`]: a reply is a
@@ -357,6 +359,7 @@ fn meta_of(tail: &[u8]) -> Option<Meta> {
         (tokens > 0).then(|| Meta {
             model: model_label(model),
             context_percent: context_percent(tokens, model),
+            context_tokens: tokens,
         })
     })
 }
@@ -1135,7 +1138,8 @@ mod tests {
             meta_of(tail.as_bytes()),
             Some(Meta {
                 model: "Haiku 4.5".into(),
-                context_percent: 25
+                context_percent: 25,
+                context_tokens: 50_000,
             })
         );
         assert_eq!(model_label("claude-opus-5-5"), "Opus 5.5");

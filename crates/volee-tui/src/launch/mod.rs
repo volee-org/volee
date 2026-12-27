@@ -797,7 +797,7 @@ fn as_told(repo: &Repo, setup: &Setup) -> String {
 
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
-    let lead_answers = setup.busy.lead_answers;
+    let lead_answers = request.lead_answers.unwrap_or(setup.busy.lead_answers);
     let follow = follow(request, &volee, lead_answers);
     let repos = request
         .repos

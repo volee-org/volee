@@ -307,6 +307,9 @@ pub struct UiAgent {
     pub model: Option<String>,
     /// How much of the context window the last reply used, estimated.
     pub context_percent: Option<u8>,
+    /// The tokens the last reply read: its whole conversation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_tokens: Option<u64>,
     /// What it launched and that runs or just ended, oldest first: its
     /// subagents, background commands, monitors and programs. The name on the
     /// socket is the older one: a window older than the daemon reads it too.
@@ -362,9 +365,19 @@ pub struct UiAgent {
     /// before (ADR 0061).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrote: bool,
-    /// The effort it was launched with, when its launch named one.
+    /// The effort of its last turn, or the one it was last given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Its permission mode, known the same way (ADR 0067).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it, when the person said it of this agent;
+    /// `None` follows [`Snapshot::lead_answers`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_answers: Option<bool>,
+    /// The newest change of its settings, while it is not old news.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<crate::tune::Change>,
     /// The number of the action of its mission it does now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,

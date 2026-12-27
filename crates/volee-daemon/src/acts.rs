@@ -152,7 +152,8 @@ pub(crate) async fn answer_agent(
         Ok(session) => session,
         Err(why) => return Ok(acted(false, why)),
     };
-    let lead = match delegation::may_answer(&snapshot, &caller, &child, shared.delegation.on()) {
+    let on = crate::tune::lead_answers(shared, &child);
+    let lead = match delegation::may_answer(&snapshot, &caller, &child, on) {
         Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
         Err(why) => return Ok(acted(false, why)),
     };

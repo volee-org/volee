@@ -1,6 +1,7 @@
 use volee_proto::ui::{DecisionCard, Drone, Ended, MissionCard};
 
 use super::*;
+use crate::digest::Said;
 
 /// A lead, a coordinator under it, and a worker under that one, at rest.
 fn scene() -> Snapshot {
@@ -275,11 +276,14 @@ fn a_value_says_where_it_is_known_from() {
             is("yes", Source::General),
         ]
     );
+    let said = |value: &str, at| {
+        let value = value.to_owned();
+        Some(Said { value, at })
+    };
     let turn = RunsWith {
-        model: Some("claude-haiku-5-5".to_owned()),
-        effort: Some("medium".to_owned()),
-        mode: Some("auto".to_owned()),
-        at: 10,
+        model: said("claude-haiku-5-5", 10),
+        effort: said("medium", 10),
+        mode: said("auto", 30),
     };
     let said = read(&turn, None, Some(false));
     assert_eq!(said[0], is("Haiku 5.5", Source::Turn));
@@ -289,19 +293,14 @@ fn a_value_says_where_it_is_known_from() {
 
     let given = |at| Given {
         model: Some("sonnet".to_owned()),
+        permission_mode: Some("plan".to_owned()),
         at,
         ..Given::default()
     };
-    assert_eq!(
-        read(&turn, Some(&given(20)), None)[0],
-        is("sonnet", Source::Change)
-    );
-    assert_eq!(
-        read(&turn, Some(&given(20)), None)[1],
-        is("medium", Source::Turn)
-    );
-    assert_eq!(
-        read(&turn, Some(&given(5)), None)[0],
-        is("Haiku 5.5", Source::Turn)
-    );
+    let after = read(&turn, Some(&given(20)), None);
+    assert_eq!(after[0], is("sonnet", Source::Change));
+    assert_eq!(after[1], is("medium", Source::Turn), "it was not changed");
+    assert_eq!(after[2], is("auto", Source::Turn), "said since");
+    let before = read(&turn, Some(&given(5)), None);
+    assert_eq!(before[0], is("Haiku 5.5", Source::Turn));
 }

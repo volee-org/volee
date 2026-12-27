@@ -18,6 +18,7 @@ use volee_proto::records::{
     LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::rpc::{self, RpcError};
+use volee_proto::tune;
 use volee_proto::ui::AgentPanes;
 
 use crate::acts;
@@ -135,6 +136,15 @@ pub(crate) async fn dispatch(
         }
         AgainDone::NAME => {
             respond(crate::again::done(shared, peer, parse::<AgainDone>(params)?).await)
+        }
+        tune::TuneRead::NAME => {
+            respond(crate::tune::read(shared, parse::<tune::TuneRead>(params)?).await)
+        }
+        tune::TuneAsk::NAME => {
+            respond(crate::tune::ask(shared, peer, parse::<tune::TuneAsk>(params)?).await)
+        }
+        tune::TuneCancel::NAME => {
+            respond(crate::tune::cancel(shared, peer, parse::<tune::TuneCancel>(params)?).await)
         }
         act::EditorCommand::NAME => {
             respond(acts::editor_command(shared, parse::<act::EditorCommand>(params)?).await)

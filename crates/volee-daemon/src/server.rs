@@ -521,6 +521,7 @@ async fn start_hook_server(
                     agents,
                     stop.clone(),
                 )));
+                spawn_tuner(shared, found, &actions, stop);
                 spawn_reports(shared, found, &actions, &hook_config.database, stop);
                 found.post = spawn_post(shared, found, &actions, &hook_config.database, stop);
                 found.actions = Some(actions);
@@ -541,6 +542,27 @@ async fn start_hook_server(
         })),
         merging,
     ))
+}
+
+/// Starts what changes the settings of agents (ADR 0067). First of all, it holds
+/// those a daemon that was cut left stopped.
+fn spawn_tuner(
+    shared: &Arc<Shared>,
+    found: &crate::services::Services,
+    actions: &Arc<crate::actions::Actions>,
+    stop: &watch::Receiver<bool>,
+) {
+    let Some(notices) = found.notices_file.as_ref() else {
+        return;
+    };
+    let path = notices.with_file_name(crate::tune::FILE);
+    crate::tune::hold(&path, actions);
+    tokio::spawn(crate::tune::watch(
+        Arc::clone(shared),
+        path,
+        Arc::clone(actions),
+        stop.clone(),
+    ));
 }
 
 /// Starts the reports to parents (ADR 0030), when the interface keeps a

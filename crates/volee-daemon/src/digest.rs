@@ -133,34 +133,40 @@ struct StillRunning {
     ids: Vec<String>,
 }
 
-/// The settings of a session, as its own hooks say them.
+/// A setting a hook said, and when.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Said {
+    pub(crate) value: String,
+    pub(crate) at: i64,
+}
+
+/// The settings of a session, as its own hooks say them. Not every hook says
+/// every one: a prompt says the permission mode only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct RunsWith {
     /// The full name of its model.
-    pub(crate) model: Option<String>,
-    pub(crate) effort: Option<String>,
+    pub(crate) model: Option<Said>,
+    pub(crate) effort: Option<Said>,
     /// The permission mode. Claude Code calls `manual` `default` there.
-    pub(crate) mode: Option<String>,
-    /// When it last said one of them.
-    pub(crate) at: i64,
+    pub(crate) mode: Option<Said>,
 }
 
 impl RunsWith {
     fn take(&mut self, payload: &Value, at: i64) {
-        let mode = text(payload, "permission_mode").map(|mode| match mode {
-            "default" => "manual".to_owned(),
-            mode => mode.to_owned(),
-        });
-        let model = text(payload, "model").map(str::to_owned);
+        let note = |said: &mut Option<Said>, value: Option<&str>| {
+            if let Some(value) = value {
+                let value = value.to_owned();
+                *said = Some(Said { value, at });
+            }
+        };
+        note(&mut self.model, text(payload, "model"));
         let effort = payload.pointer("/effort/level").and_then(Value::as_str);
-        if mode.is_none() && model.is_none() && effort.is_none() {
-            return;
-        }
-        self.mode = mode.or(self.mode.take());
-        self.model = model.or(self.model.take());
-        self.effort = effort.map(str::to_owned).or(self.effort.take());
-        self.at = at;
+        note(&mut self.effort, effort);
+        let mode = text(payload, "permission_mode");
+        let mode = mode.map(|mode| if mode == "default" { "manual" } else { mode });
+        note(&mut self.mode, mode);
     }
 }
 
