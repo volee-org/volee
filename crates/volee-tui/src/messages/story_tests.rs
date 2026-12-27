@@ -192,6 +192,42 @@ fn i_writes_to_the_agent_of_the_line_and_says_why_it_cannot() {
     );
 }
 
+/// The strip of a conversation that writes: refused, the sentence that follows
+/// does not close it, nor act on what is under it.
+#[test]
+fn a_sentence_after_a_refused_click_to_write_does_nothing() {
+    let size = SIZES[1];
+    for closed in [false, true] {
+        let mut app = story(talked());
+        app.open_node();
+        while !app.conversing() {
+            key(&mut app, KeyCode::Down);
+            app.open_node();
+        }
+        let at = place_of(&mut app, size, "Write to ");
+        let mouse = ratatui::crossterm::event::MouseEvent {
+            kind: ratatui::crossterm::event::MouseEventKind::Down(
+                ratatui::crossterm::event::MouseButton::Left,
+            ),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        };
+        app.pressed(mouse);
+        if closed {
+            app.close();
+        } else {
+            app.snapshot.agents.clear();
+        }
+        assert_eq!(app.mouse(mouse), None);
+        let mode = app.act.mode.clone();
+        assert_eq!(app.conversing(), !closed);
+        super::tests::slowly(&mut app, "yes, n, a quiet 1 or 2");
+        assert_eq!(app.act.mode, mode);
+        assert!(app.talking() && app.overlay.is_none());
+    }
+}
+
 #[test]
 fn a_filter_shows_one_mission_one_agent_or_what_was_lost() {
     let mut app = story(talked());

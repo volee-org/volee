@@ -619,7 +619,12 @@ impl App {
                 self.filter_story(filter);
                 None
             }
-            Click::Write => self.conversation_key(KeyCode::Char('i').into()).flatten(),
+            Click::Write => {
+                let effect = self.conversation_key(KeyCode::Char('i').into()).flatten();
+                // It may have closed since the button went down.
+                self.hold_unless_it_writes();
+                effect
+            }
             Click::Nothing => {
                 self.talk.picking = None;
                 None
@@ -635,8 +640,15 @@ impl App {
                 self.choose(&item, n)
             }
             Click::Reply(session) => {
-                self.inbox_item().filter(|item| item.session == session)?;
-                self.reply_in_words()
+                let there = |item: &Item| item.session == session;
+                let effect = if self.inbox_item().as_ref().is_some_and(there) {
+                    self.reply_in_words()
+                } else {
+                    self.say("That line is no longer there.".to_owned());
+                    None
+                };
+                self.hold_unless_it_writes();
+                effect
             }
         })
     }
