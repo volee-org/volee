@@ -338,6 +338,7 @@ impl Backend for Tmux {
                 );
                 self.type_bytes(report.as_bytes())
             }
+            Input::Scroll { .. } | Input::Follow => Ok(()),
         }
     }
 }

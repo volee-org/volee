@@ -462,6 +462,7 @@ impl Backend for Rex {
                     u32::from(*row) + 1
                 ))
             }
+            Input::Scroll { .. } | Input::Follow => Ok(()),
         }
     }
 

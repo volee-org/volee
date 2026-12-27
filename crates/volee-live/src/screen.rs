@@ -56,6 +56,29 @@ pub struct Cell {
     pub wide: bool,
 }
 
+/// How far back the conversation can be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum History {
+    /// The program reads the mouse and moves in its own history: a scroll
+    /// reaches it as turns of the wheel.
+    Program,
+    /// The terminal kept the lines that scrolled off its top.
+    Kept {
+        /// How many of them are above what is shown.
+        above: u32,
+        /// How many lines are below it: 0 when it follows the end.
+        below: u32,
+    },
+    /// There is nothing to move in; why, in words for the person.
+    None(&'static str),
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self::None("The agent's screen was not read yet.")
+    }
+}
+
 /// The visible screen of a pane.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Frame {
@@ -71,6 +94,8 @@ pub struct Frame {
     pub mouse: bool,
     /// The rows the terminal itself went on from: their line did not end.
     pub wrapped: Vec<u16>,
+    /// How far back it can be read, and where this frame is in it.
+    pub history: History,
 }
 
 impl Frame {
@@ -183,6 +208,7 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         cursor,
         mouse: term.mode().intersects(TermMode::MOUSE_MODE),
         wrapped,
+        history: History::default(),
     }
 }
 
