@@ -77,8 +77,16 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    starts it again. The variables of the terminal and the name of a session prove nothing.
    Meanwhile its mission is not closed and it is not released: it would run on alone. The
    refusal names the session to look at, or the terminal. `volee resume` says the same
-   reason, and lets the person decide. Linking that session, `alone` or to a role, settles
-   it: the person said what it is.
+   reason, and lets the person decide. A message of theirs waits, with that reason and its
+   text kept, and a fix request is refused: either would start the first session again.
+   **The person settles it with `volee link`.** To the very role and mission of the agent, it
+   is the same agent: the step is made as if it were proven, and its goal and its lead stay
+   when the link does not name others. `alone`, or another role or mission, says that it is
+   another one, and the first is an agent that stopped, as any other. The refusal gives both
+   commands. When nobody can tell which session it is, only a coordinator can be named that
+   way, since a mission has one.
+   The end by a `/clear` alone is a doubt too, after ten seconds, while the program runs: the
+   daemon was down when the new session began.
    Before there is a doubt, in the seconds a step takes, nothing is handed to a session
    that Claude Code stopped listing while its program runs, and the work of its mission is
    not finished while another session works in its folder.

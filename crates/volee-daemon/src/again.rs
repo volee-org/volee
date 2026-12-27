@@ -455,10 +455,13 @@ impl Scene<'_> {
         };
         let doubt = (self.doubt)(&known.session);
         // Only the person can tell (ADR 0063).
-        let end = match (end_of(&facts, &self.life), &doubt) {
-            (End::OnPurpose, _) => End::OnPurpose,
-            (_, Some(why)) => End::Unclear(why.clone()),
-            (end, None) => end,
+        let end = end_of(&facts, &self.life);
+        // A `/clear` ends the session, not the agent.
+        let cleared = left.is_some_and(|left| left.reason.as_deref() == Some("clear"));
+        let chosen = end == End::OnPurpose && (facts.ended_in_volee || !cleared);
+        let end = match &doubt {
+            Some(why) if !chosen => End::Unclear(why.clone()),
+            _ => end,
         };
         let how = match &end {
             End::OnPurpose => return None,

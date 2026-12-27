@@ -120,19 +120,51 @@ pub fn doubt_of(agent: &UiAgent) -> Option<String> {
     let name = display_name(agent);
     if let Some(session) = &doubt.session {
         let short: String = session.chars().take(8).collect();
+        let same = link_as(agent, &short)
+            .map(|command| format!("if it is the same agent, type `{command}`; "));
         return Some(format!(
             "{name} may go on in the session {short}, and nothing proves it. Look at that one: \
-             end it if it is {name}, or say that it is another conversation with `volee link \
-             {short} alone`"
+             {}if it is another conversation, `volee link {short} alone`",
+            same.unwrap_or_default()
         ));
     }
     let program = doubt
         .pid
         .map_or_else(String::new, |pid| format!(" (process {pid})"));
+    // A mission has one coordinator: whichever session it is, this says it.
+    let same = link_as(agent, "<session>")
+        .filter(|_| agent.place == Place::Mission)
+        .map(|command| format!(", or say which session it is now with `{command}`"));
     Some(format!(
         "{name} left its conversation, and its program{program} still runs: it may go on in \
-         another session. Write something in that terminal, or end it"
+         another session. Write something in that terminal, or end it{}",
+        same.unwrap_or_default()
     ))
+}
+
+/// The command that gives `session` the role `agent` has, which says that it is
+/// the same agent. `None` for one that has no role.
+fn link_as(agent: &UiAgent, session: &str) -> Option<String> {
+    let quoted = |name: &str| {
+        let plain = |c: char| c.is_alphanumeric() || "-_./".contains(c);
+        if !name.is_empty() && name.chars().all(plain) {
+            name.to_owned()
+        } else {
+            format!("'{}'", name.replace('\'', "'\\''"))
+        }
+    };
+    let mission = agent.mission.as_deref().map(quoted);
+    let role = match (agent.place, mission) {
+        (Place::Lead, _) => "lead".to_owned(),
+        (Place::Mission, Some(mission)) => format!("mission {mission}"),
+        (Place::Worker, Some(mission)) => format!("worker --mission {mission}"),
+        (Place::Worker, None) => {
+            let lead: String = agent.parent.as_ref()?.chars().take(8).collect();
+            format!("worker --lead {lead}")
+        }
+        (Place::Mission, None) | (Place::Own, _) => return None,
+    };
+    Some(format!("volee link {session} {role}"))
 }
 
 /// Why `mission` cannot be closed yet, one line per agent in the way; empty
@@ -265,6 +297,40 @@ mod tests {
             pid: Some(10),
         });
         assert!(line(&agent).contains("its program (process 10) still runs"));
+        assert!(!line(&agent).contains("volee link"));
+    }
+
+    #[test]
+    fn a_doubt_gives_the_command_that_says_it_is_the_same_agent() {
+        let mut agent = agent("s1", "boss");
+        agent.doubt = Some(crate::ui::Doubt {
+            session: Some("0664e71a-6ca4".to_owned()),
+            pid: None,
+        });
+        let has = |agent: &UiAgent, command: &str| {
+            let said = doubt_of(agent).unwrap();
+            assert!(said.contains(&format!("`volee link {command}`")), "{said}");
+        };
+        agent.place = Place::Mission;
+        has(&agent, "0664e71a mission m");
+        agent.mission = Some("the cart".to_owned());
+        has(&agent, "0664e71a mission 'the cart'");
+        agent.place = Place::Worker;
+        has(&agent, "0664e71a worker --mission 'the cart'");
+        agent.mission = None;
+        agent.parent = Some("3e3ac6d9-62c4".to_owned());
+        has(&agent, "0664e71a worker --lead 3e3ac6d9");
+        agent.place = Place::Lead;
+        has(&agent, "0664e71a lead");
+        // Nobody can tell which session: a mission has one coordinator.
+        agent.doubt = Some(crate::ui::Doubt {
+            session: None,
+            pid: Some(10),
+        });
+        assert!(!doubt_of(&agent).unwrap().contains("volee link"));
+        agent.place = Place::Mission;
+        agent.mission = Some("m".to_owned());
+        has(&agent, "<session> mission m");
     }
 
     #[test]

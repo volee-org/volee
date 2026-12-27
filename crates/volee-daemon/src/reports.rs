@@ -2366,6 +2366,22 @@ fn round(
     }
 }
 
+/// What a parent whose session does not run is. `seen` is the snapshot's word on
+/// it, `left` why it is left ended, `moved` that the person moved to something
+/// else in its program, and `up` that a lead hears in its place.
+fn once_stopped(seen: Option<&UiAgent>, left: Option<&LeftEnded>, moved: bool, up: bool) -> Parent {
+    // In doubt, whatever its hooks said: started again, there would be two of it.
+    let doubt = seen.is_some_and(|a| a.doubt.is_some());
+    let held = left.is_none() && seen.is_some_and(|a| a.ended.is_some());
+    if doubt || held || left.is_some() && moved {
+        Parent::Ended { up: false }
+    } else if left.is_some_and(|left| *left != LeftEnded::WithItsMission) {
+        Parent::Ended { up }
+    } else {
+        Parent::Stopped
+    }
+}
+
 /// Who `parent` is now, what it is, and whether it works: Claude Code's
 /// listing first, else the snapshot, which keeps a session volee launched
 /// after Claude Code stopped listing it. `said` is what its hooks said.
@@ -2380,17 +2396,9 @@ fn subject_of(
         let left = file.left_ended(parent, None, |_| said.clone(), now_ms());
         // The person went on elsewhere, and nothing proves where (ADR 0063): what
         // waits for it stays in sight, and starts nothing.
-        let mut agents = snapshot.agents.iter();
-        let held = left.is_none() && agents.any(|a| a.session_id == parent && a.ended.is_some());
-        if held || left.is_some() && said.moved {
-            Parent::Ended { up: false }
-        } else if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
-            Parent::Ended {
-                up: lead_of(snapshot, parent).is_some(),
-            }
-        } else {
-            Parent::Stopped
-        }
+        let seen = snapshot.agents.iter().find(|a| a.session_id == parent);
+        let up = lead_of(snapshot, parent).is_some();
+        once_stopped(seen, left.as_ref(), said.moved, up)
     };
     let view = agents.peek();
     if let Some(card) = view
@@ -2403,6 +2411,14 @@ fn subject_of(
             Parent::Gone
         } else if card.alive && card.pid.is_some() {
             Parent::Rests
+        } else if !card.alive
+            && snapshot
+                .agents
+                .iter()
+                .any(|a| a.session_id == parent && a.alive)
+        {
+            // It ended a moment ago, and what that means is not read yet.
+            Parent::Busy
         } else {
             stopped()
         };

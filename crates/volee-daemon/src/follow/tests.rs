@@ -147,6 +147,23 @@ impl Desk {
         self.store.put_letter(&new).unwrap().id
     }
 
+    /// What the person says of a session, `volee link`.
+    fn link(&self, session: &str, role: Role, at: i64) {
+        let record = RoleRecord {
+            session_id: session.to_owned(),
+            name: None,
+            role,
+            source: RoleSource::Linked,
+            at,
+        };
+        let file = self.path().join(volee_proto::roles::FILE);
+        roles::change(&file, |file| {
+            file.set(record);
+            true
+        })
+        .unwrap();
+    }
+
     fn look(&self, memory: &mut Memory, listed: &[(&str, u32)], eyes: &Fake, at: i64) {
         let listed: Vec<Listed> = listed
             .iter()
@@ -157,10 +174,10 @@ impl Desk {
             })
             .collect();
         let launches = crate::launches::open(&self.store).unwrap();
-        let ours: Vec<String> = launches.into_iter().filter_map(|r| r.session_id).collect();
+        let roles = roles::read(&self.path().join(volee_proto::roles::FILE));
         let known = Known {
-            launched: &ours,
-            linked: &[],
+            launches: &launches,
+            roles: &roles,
         };
         memory
             .look(
@@ -890,4 +907,171 @@ fn a_cleared_worker_is_told_what_it_was_doing() {
     desk.clear("a", "b", 10, T + 2000);
     let text = told("b");
     assert!(!text.contains("--action"), "{text}");
+}
+
+fn coordinator(mission: &str) -> Role {
+    Role::Coordinator {
+        mission: mission.to_owned(),
+        objective: None,
+        lead: None,
+    }
+}
+
+fn worker(mission: &str) -> Role {
+    Role::Worker {
+        mission: Some(mission.to_owned()),
+        lead: None,
+    }
+}
+
+/// The three ways to be in doubt about `a`, with the session it may go on in.
+fn doubts() -> Vec<(&'static str, Desk, Vec<(&'static str, u32)>, Fake)> {
+    let killed = Desk::new();
+    killed.mission();
+    // Its hooks say that it ended another way than its copy does.
+    let against = Desk::new();
+    against.mission();
+    against.end("a", "other", T + 500);
+    // The daemon heard the end by a `/clear`, and not the start that follows.
+    let half = Desk::new();
+    half.mission();
+    half.end("a", "clear", T + 500);
+    vec![
+        (
+            "a copy, and the first one was killed",
+            killed,
+            vec![("b", 11)],
+            Fake::default().from("b", forked("a")),
+        ),
+        (
+            "a transcript the hooks contradict",
+            against,
+            vec![("b", 10)],
+            Fake::default().from("b", cleared("a")),
+        ),
+        (
+            "half of a clear",
+            half,
+            vec![("b", 10)],
+            Fake::default().runs(10, T - 500),
+        ),
+    ]
+}
+
+/// Two coordinators would run: the one the person linked, and the old one that
+/// the next report starts again.
+#[test]
+fn linked_to_the_role_of_the_one_in_doubt_it_is_the_same_agent() {
+    for (what, desk, listed, eyes) in doubts() {
+        crate::launches::rewrite(&desk.store, "boss", |r| r.objective = Some("Pay".into()))
+            .unwrap();
+        desk.report("a");
+        let mut memory = Memory::default();
+        desk.look(&mut memory, &listed, &eyes, T + 60_000);
+        let doubt = memory.doubt("a").unwrap();
+        assert_eq!(doubt.session.as_deref(), Some("b"), "{what}");
+        assert_eq!(desk.boss(), "a", "{what}");
+
+        desk.link("b", coordinator("cart"), T + 61_000);
+        desk.look(&mut memory, &listed, &eyes, T + 62_000);
+        assert_eq!(desk.boss(), "b", "{what}");
+        assert!(memory.doubt("a").is_none(), "{what}");
+        assert_eq!(desk.launched("w1").parent.as_deref(), Some("b"), "{what}");
+        assert_eq!(desk.reports().reports[0].parent, "b", "{what}");
+        assert_eq!(Ways::read(&desk.store).end("a"), "b", "{what}");
+        // The goal and the lead, that the person did not say again.
+        let file = roles::read(&desk.path().join(volee_proto::roles::FILE));
+        let whole = Role::Coordinator {
+            mission: "cart".to_owned(),
+            objective: Some("Pay".to_owned()),
+            lead: Some("s-lead".to_owned()),
+        };
+        assert_eq!(file.roles.len(), 1, "{what}");
+        assert_eq!(file.roles[0].role, whole, "{what}");
+    }
+}
+
+#[test]
+fn linked_to_anything_else_it_is_another_agent() {
+    for role in [
+        Role::Alone,
+        Role::Lead,
+        coordinator("other"),
+        worker("cart"),
+    ] {
+        for (what, desk, listed, eyes) in doubts() {
+            let mut memory = Memory::default();
+            desk.look(&mut memory, &listed, &eyes, T + 60_000);
+            assert!(memory.doubt("a").is_some(), "{what}");
+            desk.link("b", role.clone(), T + 61_000);
+            desk.look(&mut memory, &listed, &eyes, T + 62_000);
+            assert_eq!(desk.boss(), "a", "{what}, {role:?}");
+            assert!(memory.doubt("a").is_none(), "{what}, {role:?}");
+            assert_eq!(desk.store.went_on().unwrap(), [], "{what}, {role:?}");
+        }
+    }
+}
+
+/// Nothing says where it went: a mission has one coordinator, and many workers.
+#[test]
+fn a_coordinator_nobody_can_find_is_the_one_the_person_names() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.start("s-w1", "startup", 20, T);
+    desk.turn("s-w1", T + 10);
+    let eyes = Fake::default().runs(10, T - 500).runs(20, T - 500);
+    let listed = [("x", 30), ("y", 31)];
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &listed, &eyes, T + 60_000);
+    assert!(memory.doubt("a").is_some() && memory.doubt("s-w1").is_some());
+    desk.link("x", worker("cart"), T + 61_000);
+    desk.look(&mut memory, &listed, &eyes, T + 62_000);
+    assert_eq!(desk.launched("w1").session_id.as_deref(), Some("s-w1"));
+    assert!(memory.doubt("s-w1").is_some());
+    desk.link("y", coordinator("cart"), T + 63_000);
+    desk.look(&mut memory, &listed, &eyes, T + 64_000);
+    assert_eq!(desk.boss(), "y");
+}
+
+/// It is not one that ended: another conversation of it runs.
+#[test]
+fn half_of_a_clear_is_a_doubt_once_the_other_half_is_late() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.end("a", "clear", T + 1000);
+    let eyes = Fake::default().runs(10, T - 500);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[], &eyes, T + 3000);
+    assert!(memory.doubt("a").is_none(), "the start may still come");
+    desk.look(&mut memory, &[], &eyes, T + 20_000);
+    let doubt = memory.doubt("a").unwrap();
+    assert_eq!((doubt.session, doubt.pid), (None, Some(10)));
+    // Its program ended: so did what ran there.
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[], &Fake::default(), T + 20_000);
+    assert!(memory.doubt("a").is_none());
+    // An agent volee launched has that program: it is not this one.
+    desk.launch("other", Place::Mission, "o", None);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[("o", 10)], &eyes, T + 21_000);
+    assert!(memory.doubt("a").is_none());
+}
+
+/// Another worker made from the conversation of one that ended is another one.
+#[test]
+fn a_copy_of_an_ended_coordinator_is_it_once_the_person_says_so() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.start("s-w1", "startup", 20, T);
+    desk.end("s-w1", "other", T + 500);
+    desk.end("a", "other", T + 500);
+    let eyes = Fake::default()
+        .from("b", forked("a"))
+        .from("w2", forked("s-w1"));
+    let listed = [("b", 11), ("w2", 21)];
+    desk.link("b", coordinator("cart"), T + 1000);
+    desk.link("w2", worker("cart"), T + 1000);
+    desk.look(&mut Memory::default(), &listed, &eyes, T + 60_000);
+    assert_eq!(desk.boss(), "b");
+    assert_eq!(desk.launched("w1").session_id.as_deref(), Some("s-w1"));
 }

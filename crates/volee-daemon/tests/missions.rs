@@ -25,7 +25,7 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Aside, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{AgainClaim, ClaimParams};
 use volee_proto::client::Client;
@@ -2061,6 +2061,59 @@ async fn no_mission_is_closed_on_an_agent_that_may_go_on_elsewhere() {
     world.snapshot(|s| s.agents.iter().any(settled)).await;
     let said = world.client.call::<RecordsCloseMission>(close()).await;
     assert!(said.is_ok(), "{said:?}");
+}
+
+/// The same doubt, and the person says that the copy is the agent: one agent is
+/// left, with its worktree.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_person_says_that_the_other_session_is_the_same_agent() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = serde_json::json!({"type": "derived-from", "sessionId": "copy",
+        "sessions": [{"id": "cart", "via": "fork"}]});
+    std::fs::write(dir.join("copy.jsonl"), format!("{from}\n")).unwrap();
+    world.sessions.lock().unwrap().clear();
+    world.list("copy", &folder, AgentState::Idle, common::a_process());
+    let doubt = |a: &UiAgent| a.session_id == "cart" && a.doubt.is_some();
+    world.snapshot(|s| s.agents.iter().any(doubt)).await;
+    // Started again for a fix request, there would be two of it.
+    let fix = volee_proto::act::FixParams {
+        session_id: "cart".to_owned(),
+        text: "Rename it.".to_owned(),
+    };
+    let said = world.client.call::<Fix>(fix).await.unwrap();
+    assert!(!said.ok);
+    let same = "NOT delivered: cart may go on in the session copy";
+    assert!(said.message.contains(same), "{}", said.message);
+    let command = "`volee link copy worker --mission cart`";
+    assert!(said.message.contains(command), "{}", said.message);
+    let link = LinkParams {
+        session: "copy".to_owned(),
+        role: Role::Worker {
+            mission: Some("cart".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let one = |s: &Snapshot| {
+        let its = |a: &&UiAgent| a.mission.as_deref() == Some("cart");
+        let its: Vec<&UiAgent> = s.agents.iter().filter(its).collect();
+        matches!(its.as_slice(), [a] if a.session_id == "copy" && a.alive && a.doubt.is_none())
+    };
+    world.snapshot(one).await;
+    let launches = world.store.open_launches().unwrap();
+    let launches: Vec<LaunchRecord> = launches
+        .iter()
+        .map(|body| serde_json::from_str(body).unwrap())
+        .collect();
+    let copy = |l: &&LaunchRecord| l.session_id.as_deref() == Some("copy");
+    let its = launches.iter().find(copy).unwrap();
+    assert_eq!(its.seat.as_ref().unwrap().folder, folder);
 }
 
 /// The person takes its session up again while the mission closes, and Claude

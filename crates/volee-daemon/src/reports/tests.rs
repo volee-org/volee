@@ -1243,6 +1243,27 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
     assert!(!file.ended_by_person("coord", None));
 }
 
+/// ADR 0063: two coordinators would run.
+#[test]
+fn no_report_starts_again_one_that_may_go_on_elsewhere() {
+    let mut boss = agent("coord", Place::Mission, Some("lead"), AgentState::Stopped);
+    boss.alive = false;
+    let is = |boss: &UiAgent, left: Option<LeftEnded>, moved: bool| {
+        once_stopped(Some(boss), left.as_ref(), moved, true)
+    };
+    assert_eq!(is(&boss, None, false), Parent::Stopped);
+    let by_person = || Some(LeftEnded::ByThePerson);
+    assert_eq!(is(&boss, by_person(), false), Parent::Ended { up: true });
+    assert_eq!(is(&boss, by_person(), true), Parent::Ended { up: false });
+    boss.doubt = Some(volee_proto::ui::Doubt {
+        session: None,
+        pid: Some(10),
+    });
+    for left in [None, by_person(), Some(LeftEnded::WithItsMission)] {
+        assert_eq!(is(&boss, left, false), Parent::Ended { up: false });
+    }
+}
+
 #[test]
 fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
     let dir = tempfile::tempdir().unwrap();

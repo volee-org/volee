@@ -133,6 +133,10 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
     if snapshot.error.is_some() || snapshot.updated_at.is_none() {
         return Step::Hold("Claude Code does not list its sessions now".to_owned());
     }
+    // Started again, there would be two of it (ADR 0063).
+    if let Some(why) = volee_proto::mission::doubt_of(agent) {
+        return Step::Hold(format!("{why}. Your message is kept until then"));
+    }
     match &agent.ended {
         Some(Ended::WithItsMission) => {
             return Step::Hold("its mission is being closed".to_owned());

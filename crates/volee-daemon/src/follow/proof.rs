@@ -12,7 +12,8 @@
 //!
 //! A hook is the word of whoever calls: nothing goes anywhere until Claude Code
 //! lists the new session, in the program the hooks named, and the old one no
-//! more.
+//! more. In doubt, only the person says that both are the same agent, by linking
+//! the new one to the role of the old one.
 //!
 //! What a session inherits from its terminal proves nothing: a spare session
 //! Claude Code prepares has all of it.
@@ -22,12 +23,15 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use volee_proto::ui::Doubt;
+use volee_proto::records::LaunchRecord;
+use volee_proto::roles::{Role, RoleRecord, RolesFile};
+use volee_proto::ui::{Doubt, Place};
 use volee_store::Store;
 
 use super::{Moved, Via, Ways, go_on};
 use crate::digest::{Digest, Digests};
 use crate::transcript::Origin;
+use crate::ui::roles;
 
 /// An end and a start this close to each other are the two halves of one step.
 const TOGETHER_MS: i64 = 60_000;
@@ -57,17 +61,75 @@ fn program_in(payload: &Value) -> Option<u32> {
     text(payload.get("volee_pane")?, "PPID")?.parse().ok()
 }
 
-/// The sessions of volee's launches, and those the person linked.
+/// The launches of volee, and what the person linked.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Known<'a> {
-    pub(crate) launched: &'a [String],
-    pub(crate) linked: &'a [String],
+    pub(crate) launches: &'a [LaunchRecord],
+    pub(crate) roles: &'a RolesFile,
 }
 
-impl Known<'_> {
+impl<'a> Known<'a> {
+    fn launched(self, session: &str) -> bool {
+        let of = |record: &LaunchRecord| record.session_id.as_deref() == Some(session);
+        self.launches.iter().any(of)
+    }
+
+    fn link(self, session: &str) -> Option<&'a RoleRecord> {
+        let mut links = self.roles.roles.iter();
+        links.find(|link| link.session_id == session)
+    }
+
     fn has(self, session: &str) -> bool {
-        let is = |one: &String| one == session;
-        self.launched.iter().any(is) || self.linked.iter().any(is)
+        self.launched(session) || self.link(session).is_some()
+    }
+
+    fn sessions(self) -> impl Iterator<Item = &'a String> {
+        let launched = self.launches.iter();
+        let launched = launched.filter_map(|record| record.session_id.as_ref());
+        launched.chain(self.roles.roles.iter().map(|link| &link.session_id))
+    }
+
+    /// The place, the mission and the agent above of `session`, as a launch.
+    fn place(self, session: &str) -> Option<LaunchRecord> {
+        if self
+            .link(session)
+            .is_some_and(|link| link.role == Role::Alone)
+        {
+            return None;
+        }
+        let of = |record: &LaunchRecord| record.session_id.as_deref() == Some(session);
+        let mut all = roles::over(self.roles, self.launches).into_iter().rev();
+        all.find(of)
+    }
+
+    /// Whether the person linked `session` to the very role and mission `from`
+    /// has: they say that it is the same agent.
+    fn same(self, session: &str, from: &str) -> bool {
+        if self.link(session).is_none() {
+            return false;
+        }
+        let (Some(was), Some(is)) = (self.place(from), self.place(session)) else {
+            return false;
+        };
+        // A lead may be named by the start of its id.
+        let above = match (&was.parent, &is.parent) {
+            (Some(was), Some(is)) => was.starts_with(is.as_str()) || is.starts_with(was.as_str()),
+            _ => true,
+        };
+        was.kind != Place::Own
+            && was.kind == is.kind
+            && was.mission == is.mission
+            && (was.kind != Place::Worker || was.mission.is_some() || above)
+    }
+
+    /// The same, of a coordinator: a mission has one. Said after `last`, when
+    /// `from` was last heard.
+    fn same_coordinator(self, session: &str, from: &str, last: i64) -> bool {
+        self.link(session).is_some_and(|link| link.at > last)
+            && self
+                .place(from)
+                .is_some_and(|was| was.kind == Place::Mission)
+            && self.same(session, from)
     }
 }
 
@@ -176,6 +238,9 @@ struct Step {
     into: String,
     /// The left arrow's, or a copy; else a `/clear`.
     fork: bool,
+    /// What the hooks said of `from` is against it: the word of the person
+    /// makes it.
+    unsure: bool,
 }
 
 /// The machine.
@@ -296,7 +361,7 @@ impl Memory {
     /// Reads a listing made at `at`: finds the agents that go on in another
     /// session and gives them their work, and says which sessions may have gone
     /// on.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // One doubt at a time.
     pub(crate) fn look(
         &mut self,
         store: &Store,
@@ -314,9 +379,7 @@ impl Memory {
         let mut ways = Ways::read(store);
         for one in listed {
             // One volee launched is an agent of its own.
-            if ways.left(&one.session)
-                || ways.follows(&one.session)
-                || known.launched.contains(&one.session)
+            if ways.left(&one.session) || ways.follows(&one.session) || known.launched(&one.session)
             {
                 continue;
             }
@@ -330,7 +393,7 @@ impl Memory {
             };
             let steps: Vec<Step> = steps.into_iter().skip_while(|step| !kept(step)).collect();
             // The person said what this one is: no doubt is left about it.
-            let settled = known.linked.contains(&one.session);
+            let settled = known.link(&one.session).is_some();
             let mut doubt = |from: &str| {
                 if !settled {
                     held.insert(from.to_owned(), may_be(&one.session));
@@ -338,24 +401,37 @@ impl Memory {
             };
             for step in &steps {
                 let digest = digests.of(store, &step.from);
-                if step.fork {
-                    // It said that it ended: the person made a copy of it.
-                    if digest.left.is_some() {
-                        break;
-                    }
-                    if self.runs(eyes, &step.from, &digest) != Some(true) {
-                        doubt(&step.from);
-                        break;
-                    }
-                } else if digest.events == 0 && known.has(&step.from) {
-                    // Nobody heard of it, not even which program it ran in.
-                    doubt(&step.from);
-                    break;
-                }
-                let via = if step.fork {
-                    Via::Background
+                // It said that it ended: the person made a copy of it.
+                let copied = step.fork && digest.left.is_some();
+                let proven = if step.fork {
+                    !copied && self.runs(eyes, &step.from, &digest) == Some(true)
                 } else {
-                    Via::Clear
+                    // Else nobody heard of it, not even which program it ran in.
+                    !step.unsure && (digest.events > 0 || !known.has(&step.from))
+                };
+                let last = digest.left.as_ref().map_or(i64::MAX, |left| left.at);
+                let same = if copied {
+                    // Two workers may be copies of one another.
+                    known.same_coordinator(&one.session, &step.from, last)
+                } else {
+                    !proven && known.same(&one.session, &step.from)
+                };
+                let via = match (proven, step.fork) {
+                    (true, true) => Via::Background,
+                    (true, false) => Via::Clear,
+                    (false, fork) if same => {
+                        if fork {
+                            Via::Linked
+                        } else {
+                            Via::Clear
+                        }
+                    }
+                    (false, _) => {
+                        if !copied {
+                            doubt(&step.from);
+                        }
+                        break;
+                    }
                 };
                 let Some(done) = go_on(store, dir, &step.from, &step.into, via, now)? else {
                     break;
@@ -383,24 +459,63 @@ impl Memory {
                 ways = Ways::read(store);
             }
         }
-        // Not listed, without a word of its end, and its program is there: the
-        // person moved to something else in it, and nothing says yet to what.
-        for session in known.launched.iter().chain(known.linked) {
+        // Not listed, without a word of its end or with that of a `/clear`, and
+        // its program is there: the person moved to something else in it, and
+        // nothing says yet to what.
+        for session in known.sessions() {
             if is_listed(session) || ways.left(session) || held.contains_key(session) {
                 continue;
             }
             let digest = digests.of(store, session);
-            let waits = Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
-            if digest.left.is_some() || digest.prompted.is_none() || waits {
+            let cleared = digest.left.as_ref().map(|left| {
+                let cleared = left.reason.as_deref() == Some("clear");
+                cleared && now - left.at >= LISTED_MS
+            });
+            let early = || Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
+            if !cleared.unwrap_or_else(|| digest.prompted.is_some() && !early())
+                || self.runs(eyes, session, &digest) != Some(true)
+            {
                 continue;
             }
-            if self.runs(eyes, session, &digest) == Some(true) {
-                let doubt = Doubt {
+            // The one that runs there now, unless it is known as another agent.
+            let there = listed
+                .iter()
+                .find(|one| Some(one.pid) == digest.program())
+                .map(|one| one.session.as_str());
+            let last = digest.last.as_ref().map_or(i64::MAX, |last| last.at);
+            let is_it = |one: &&Listed| {
+                let one = one.session.as_str();
+                !ways.follows(one)
+                    && !known.launched(one)
+                    && (there == Some(one) && known.same(one, session)
+                        || known.same_coordinator(one, session, last))
+            };
+            if let Some(one) = listed.iter().find(is_it) {
+                let via = if cleared.is_some() {
+                    Via::Clear
+                } else {
+                    Via::Linked
+                };
+                moved.extend(go_on(store, dir, session, &one.session, via, now)?);
+                ways = Ways::read(store);
+                continue;
+            }
+            let another = |one: &str| known.launched(one) || ways.follows(one);
+            // The person said that it is another one, or it is an agent volee
+            // knows, in the place of a conversation that was cleared.
+            if there
+                .is_some_and(|one| known.link(one).is_some() || cleared.is_some() && another(one))
+            {
+                continue;
+            }
+            let doubt = there.filter(|one| !another(one)).map_or_else(
+                || Doubt {
                     session: None,
                     pid: digest.program(),
-                };
-                held.insert(session.clone(), doubt);
-            }
+                },
+                may_be,
+            );
+            held.insert(session.clone(), doubt);
         }
         self.held = held;
         Ok(moved)
@@ -423,7 +538,7 @@ impl Memory {
         known: Known<'_>,
         now: i64,
     ) -> Vec<Step> {
-        let settled = known.linked.contains(&one.session);
+        let settled = known.link(&one.session).is_some();
         let mut steps: Vec<Step> = Vec::new();
         let mut into = one.session.clone();
         // The program of `into`.
@@ -455,9 +570,10 @@ impl Memory {
                 break;
             }
             let digest = digests.of(store, &from);
+            let unsure = !fork && !may_be_cleared(&digest, pid);
             if fork {
                 pid = digest.program();
-            } else if !may_be_cleared(&digest, pid) {
+            } else if unsure && !known.same(&one.session, &from) {
                 // One says that it comes from the other, and the rest does not
                 // agree: only the person starts it again.
                 if !settled {
@@ -470,9 +586,10 @@ impl Memory {
                 from: from.clone(),
                 into,
                 fork,
+                unsure,
             });
             into = from;
-            if followed {
+            if followed || unsure {
                 break;
             }
         }

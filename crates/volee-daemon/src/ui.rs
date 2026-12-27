@@ -1682,12 +1682,9 @@ impl Sources {
                 })
             })
             .collect();
-        let ours = launches.into_iter().filter_map(|record| record.session_id);
-        let linked = roles.roles.into_iter().map(|record| record.session_id);
-        let (ours, linked): (Vec<_>, Vec<_>) = (ours.collect(), linked.collect());
         let known = crate::follow::proof::Known {
-            launched: &ours,
-            linked: &linked,
+            launches: &launches,
+            roles: &roles,
         };
         let eyes = crate::follow::proof::Machine {
             projects: self.files.projects.as_deref(),

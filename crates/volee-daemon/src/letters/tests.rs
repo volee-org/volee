@@ -108,6 +108,30 @@ fn what_the_person_ended_is_opened_again_by_a_message_of_theirs_only() {
     assert!(matches!(waiting(&snapshot), Step::Hold(_)));
 }
 
+/// Started again for a message, even the person's, there would be two of it.
+#[test]
+fn one_that_may_go_on_elsewhere_gets_nothing_and_the_text_is_kept() {
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].ended = Some(Ended::ByThePerson);
+    snapshot.agents[2].doubt = Some(volee_proto::ui::Doubt {
+        session: Some("0664e71a-6ca4".to_owned()),
+        pid: None,
+    });
+    let mut letter = letter(LetterState::Waiting, 0);
+    for sender in [None, Some(("s-lead".to_owned(), "boss".to_owned()))] {
+        letter.sender = sender;
+        let Step::Hold(why) = step(&snapshot, &letter, NOW) else {
+            panic!("handed over, or lost");
+        };
+        assert!(why.contains("may go on in the session 0664e71a"), "{why}");
+        assert!(
+            why.contains("`volee link 0664e71a worker --mission refunds`"),
+            "{why}"
+        );
+        assert!(why.contains("Your message is kept"), "{why}");
+    }
+}
+
 #[test]
 fn nothing_goes_while_the_agent_asks_whatever_it_asks() {
     for request in [
