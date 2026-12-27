@@ -676,6 +676,53 @@ pub(super) fn slowly(app: &mut App, text: &str) {
     }
 }
 
+/// A conversation that does not open, asked for by a key or by a click: what is
+/// typed for its agent answers nothing.
+#[test]
+fn a_sentence_after_a_conversation_that_did_not_open_does_nothing() {
+    use volee_core::state::{AgentState, InputRequest};
+    let on = || {
+        let mut snapshot = in_words(false);
+        let agent = &mut snapshot.agents[3];
+        agent.waits_for_person = None;
+        agent.state = Some(AgentState::NeedsInput {
+            request: InputRequest::Question,
+        });
+        let mut app = inbox(snapshot);
+        select(&mut app, "review-daemon");
+        app
+    };
+    for case in 0..5 {
+        let mut app = on();
+        // The daemon left; the line just came; it left under the button.
+        if case < 3 {
+            app.lost();
+        } else {
+            app.act.armed = None;
+            app.arm();
+        }
+        let asked = match case {
+            0 | 3 => key(&mut app, KeyCode::Char('1')),
+            1 | 4 => key(&mut app, KeyCode::Enter),
+            _ => {
+                let effect = app.inbox_click(Click::Choice("review-daemon".to_owned(), 0));
+                app.carry_the_hold();
+                effect.expect("a click of this screen")
+            }
+        };
+        assert_eq!(asked, None, "{case}");
+        assert!(app.live.is_none(), "{case}");
+        let before = (app.view, app.selected.clone(), app.act.mode.clone());
+        slowly(&mut app, "yes, quit any 2, i would");
+        let after = (app.view, app.selected.clone(), app.act.mode.clone());
+        assert_eq!(after, before, "{case}");
+        // After a pause its keys work again.
+        later(&mut app, GUARD_MS);
+        key(&mut app, KeyCode::Char('q'));
+        assert_ne!(app.view, View::Messages, "{case}");
+    }
+}
+
 /// The same for a click on the line that `i` is written on.
 #[test]
 fn a_sentence_after_a_click_that_was_refused_does_nothing() {
@@ -841,6 +888,7 @@ fn enter_for_the_part_before_does_not_open_the_agent() {
     assert!(key(&mut app, KeyCode::Char('2')).is_some());
     assert_eq!(key(&mut app, KeyCode::Enter), None);
     // Where the person went themselves, it does not wait.
+    later(&mut app, GUARD_MS);
     key(&mut app, KeyCode::Char('j'));
     assert!(key(&mut app, KeyCode::Enter).is_some());
 }

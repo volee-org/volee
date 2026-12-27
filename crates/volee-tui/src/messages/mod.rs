@@ -490,6 +490,7 @@ impl App {
                     } else {
                         "It ended: it has no conversation to open.".to_owned()
                     });
+                    self.hold_the_sentence();
                     return Some(None);
                 };
                 return Some(self.choose(&item, at));
@@ -506,6 +507,7 @@ impl App {
                     let early = !walked && !self.armed(&item.subject());
                     return early.then(|| {
                         self.dropped("key");
+                        self.hold_the_sentence();
                         None
                     });
                 }
@@ -636,7 +638,11 @@ impl App {
             }
             Click::Choice(session, n) => {
                 // Drawn for a request that is no longer the one on screen.
-                let item = self.inbox_item().filter(|item| item.session == session)?;
+                let Some(item) = self.inbox_item().filter(|item| item.session == session) else {
+                    self.say("That line is no longer there.".to_owned());
+                    self.hold_the_sentence();
+                    return Some(None);
+                };
                 self.choose(&item, n)
             }
             Click::Reply(session) => {
@@ -714,6 +720,9 @@ impl App {
         // The digit may be meant for the line that was there.
         if !self.armed(&item.subject()) {
             self.dropped("key");
+            if choice.go == Go::Open {
+                self.hold_the_sentence();
+            }
             return None;
         }
         match choice.go {
@@ -764,10 +773,12 @@ impl App {
             .is_some_and(|a| a.preparation.is_some())
             && let Some(done) = self.open_selected()
         {
+            self.hold_the_sentence();
             return done;
         }
         if let Err(why) = self.can_press(Do::View) {
             self.say(why);
+            self.hold_the_sentence();
             return None;
         }
         let session = self.selected_agent()?.session_id.clone();

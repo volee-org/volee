@@ -892,6 +892,31 @@ fn a_sentence_after_an_i_that_opened_no_field_does_nothing() {
     assert!(app.act.typing());
 }
 
+/// The same after an `↵` whose conversation does not open: the sentence goes
+/// neither to a command nor to the agent under the window.
+#[test]
+fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
+    for lost in [true, false] {
+        let (mut app, _) = waiting_in_words(true);
+        press(&mut app, F2);
+        screen(&mut app, 100, 30);
+        app.now += GUARD_MS;
+        if lost {
+            app.lost();
+        } else {
+            app.asks.as_mut().unwrap().changed = Some(app.now);
+        }
+        assert_eq!(press(&mut app, KeyCode::Enter), None);
+        for c in "no, quit any 2, i would".chars() {
+            app.now += 400;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}, {lost}");
+            screen(&mut app, 100, 30);
+        }
+        assert_eq!(app.asks.is_some(), !lost);
+        assert!(app.live.as_ref().is_some_and(|v| v.session == "lead-shop"));
+    }
+}
+
 /// ADR 0065: a question is answered, unless its session ended: it may never be
 /// there again to take an answer.
 #[test]

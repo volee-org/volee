@@ -276,6 +276,107 @@ fn an_agent_without_a_view_is_told_about_as_before() {
     assert_eq!(app.overlay, Some(Overlay::Told(report)));
 }
 
+/// Types `text` slowly: no letter of it does anything.
+fn nothing_acts(app: &mut App, text: &str, said: &str) {
+    let before = (app.view, app.selected.clone(), app.act.mode.clone());
+    for c in text.chars() {
+        app.now += 400;
+        let effect = press(app, KeyCode::Char(c), KeyModifiers::NONE);
+        assert_eq!(effect, None, "{c}, {said}");
+        screen(app, 100, 30);
+    }
+    let after = (app.view, app.selected.clone(), app.act.mode.clone());
+    assert_eq!(after, before, "{said}");
+    assert!(app.live.is_none() && app.asks.is_none(), "{said}");
+}
+
+#[test]
+fn a_sentence_after_an_enter_that_opened_nothing_does_nothing() {
+    use crate::act::Mode;
+    use crate::app::View;
+    use volee_proto::prepare::{Phase, Preparation};
+    for origin in ["tree", "all", "birds", "its work", "ended", "prepares"] {
+        let mut app = app();
+        let mut agents = app.snapshot.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == "api-orders").unwrap();
+        match origin {
+            "ended" => (agent.alive, agent.background) = (false, false),
+            "prepares" => {
+                agent.preparation = Some(Preparation {
+                    launch: "l1".to_owned(),
+                    phase: Phase::Asks,
+                    ..Preparation::default()
+                });
+            }
+            "all" => app.view = View::All,
+            "birds" => {
+                app.open_birds();
+            }
+            "its work" => app.act.mode = Mode::Work("api-orders".to_owned()),
+            _ => {}
+        }
+        if !matches!(origin, "ended" | "prepares") {
+            app.lost();
+        }
+        screen(&mut app, 100, 30);
+        pause(&mut app);
+        let asked = press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(asked, None, "{origin}");
+        nothing_acts(&mut app, "yes, quit any 2, i would", origin);
+        assert_eq!(app.birds_shown(), origin == "birds");
+        // After a pause, the keys of what is there work again.
+        pause(&mut app);
+        press(&mut app, KeyCode::Char('?'), KeyModifiers::NONE);
+        assert!(!app.guarded(), "{origin}");
+    }
+}
+
+#[test]
+fn a_conversation_that_fails_to_open_later_holds_what_was_for_its_agent() {
+    let gone = || Said::Update(Update::Gone("claude ended".to_owned()));
+    for (end, closes) in [(instead(), true), (gone(), false)] {
+        let mut app = app();
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        app.now += 2_000;
+        app.by_itself(|app| app.live_said(end));
+        assert_eq!(app.live.is_none(), closes);
+        for c in "please, quit any 2".chars() {
+            app.now += 400;
+            let effect = press(&mut app, KeyCode::Char(c), KeyModifiers::NONE);
+            assert_eq!(effect, None, "{c}");
+        }
+        assert_eq!(app.live.is_none(), closes);
+        pause(&mut app);
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::NONE);
+        assert!(app.live.is_none());
+    }
+    // A tool being typed in over it keeps its text.
+    let mut app = app();
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    app.open_tool(crate::popup::Tool::for_tests());
+    pause(&mut app);
+    app.by_itself(|app| app.live_said(instead()));
+    assert!(!app.guarded());
+}
+
+#[test]
+fn a_conversation_that_opens_late_gets_the_whole_sentence() {
+    for every in [40, 400] {
+        let mut app = app();
+        let view = press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(matches!(view, Some(Effect::View(_))));
+        app.now += every;
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        let mut sent = burst(&mut app, "quit any", every);
+        app.by_itself(|app| {
+            app.live_said(Said::Found("Rex"));
+            app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
+        });
+        sent += &burst(&mut app, " 2, yes\n", every);
+        assert_eq!(sent, "quit any 2, yes\n", "every {every} ms");
+    }
+}
+
 #[test]
 fn view_in_the_multiplexer_is_offered_only_where_it_applies() {
     let mut app = app();

@@ -452,10 +452,13 @@ impl App {
             }
             KeyCode::Esc | KeyCode::Char('q') => self.close_asks(key),
             KeyCode::Enter | KeyCode::Char('o') => {
-                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
+                let recent = asks.changed.is_some_and(|at| now - at < GUARD_MS);
+                let Some(ask) = waiting.get(at).filter(|_| !recent) else {
+                    // What follows was for one that is not there, or just came.
+                    self.dropped("key");
+                    self.hold_the_sentence();
                     return None;
-                }
-                let ask = waiting.get(at)?;
+                };
                 if ask.held {
                     self.open_ask(&ask.id);
                 } else {

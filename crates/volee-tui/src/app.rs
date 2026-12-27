@@ -2088,7 +2088,10 @@ impl App {
                     let id = self.selected_agent()?.session_id.clone();
                     return self.view_agent(id, crate::live::ViewMode::Normal);
                 }
-                Err(why) => self.say(why),
+                Err(why) => {
+                    self.say(why);
+                    self.hold_the_sentence();
+                }
             },
             KeyCode::Char('i') => match self.can_press(Do::View) {
                 Ok(()) => {

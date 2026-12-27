@@ -66,6 +66,11 @@ Half a dozen places had a delay of their own, and others had none.
   a paste goes to the agent at once, from its first letter. After an answer that closed
   the window, and in NORMAL, the 0.3 s and the rest of the burst are held.
   A tool that dies while it is typed in follows the rule above.
+- **A conversation asked for and not opened holds the text too**: `Enter`, a digit or a
+  click, wherever it is asked from, and when volee learns only later that there is no
+  way in. What is typed next was for that agent, and does nothing until a pause. Then
+  the keys of what is there instead (a preparation, a request) work. One that opens,
+  even late, holds nothing more than NORMAL does.
 - The first screen of the setup takes `Enter` at once: it writes nothing.
 - A chord with the command key is dropped. Terminals that tell the keys apart
   send it, and it would otherwise act as its plain letter.

@@ -421,6 +421,18 @@ impl App {
     /// Opens the conversation of `session`, in `mode`: the one way to it, from
     /// every screen.
     pub(crate) fn view_agent(&mut self, session: String, mode: ViewMode) -> Option<Effect> {
+        let opened = self.opens(session, mode);
+        if opened.is_none() {
+            // What follows was for the agent, not for what is there instead,
+            // however slowly it is typed.
+            self.hold_the_sentence();
+        }
+        opened
+    }
+
+    /// The conversation with `session`, unless something is in its way: that is
+    /// said, or shown.
+    fn opens(&mut self, session: String, mode: ViewMode) -> Option<Effect> {
         if matches!(self.connection, Connection::Offline(_)) {
             self.overlay = Some(Overlay::Told(Report {
                 title: "view".to_owned(),
@@ -687,11 +699,7 @@ impl App {
             return None;
         }
         let opened = self.view_agent(session, ViewMode::Insert);
-        if opened.is_none() {
-            // What follows was for the agent, not for what is there instead,
-            // however slowly it is typed.
-            self.hold_the_sentence();
-        } else if self.demo.is_some() {
+        if opened.is_some() && self.demo.is_some() {
             // The demo has no conversation either, only a window that tells.
             self.hold_the_rest();
         }
@@ -942,6 +950,7 @@ impl App {
         let Some(view) = &mut self.live else {
             return;
         };
+        let opening = view.phase == Phase::Opening && view.mode == ViewMode::Normal;
         match said {
             Said::Found(multiplexer) => {
                 view.multiplexer = multiplexer;
@@ -993,6 +1002,13 @@ impl App {
                 self.live = None;
                 self.hear(report);
             }
+        }
+        // It did not open after all: what is typed now was for the agent. A text
+        // for something else goes on, and a window over it was not for it.
+        let open = self.live.as_ref().is_some_and(LiveView::on);
+        if opening && !open && self.asks.is_none() && !self.writes() {
+            self.hold_the_sentence();
+            self.carry_the_hold();
         }
     }
 }

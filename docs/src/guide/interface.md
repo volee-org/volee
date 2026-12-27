@@ -115,6 +115,8 @@ line says so: none acts on what you have not seen. In the views, moving, `/`,
 `?`, the menu and changing view always work. The back key, `ctrl+c`
 and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the
 others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
+What you type after `↵` when the conversation could not open does nothing either, until
+you pause: it was for the agent.
 The decision is [ADR 0041](../adr/0041-keys-follow-what-is-seen.md).
 
 A question that a key opened (remove this worktree, all of them, merge, resume
