@@ -115,6 +115,9 @@ impl Kept {
             if !open.change.progress.can_be_cancelled() {
                 return Err("a change is being made: wait for its end".to_owned());
             }
+            if open.undo.is_some() {
+                return Err("volee is putting it back as it was: wait for its end".to_owned());
+            }
             if by.is_some() && open.by.is_none() {
                 return Err("refused: the person asked for a change that still waits".to_owned());
             }
@@ -326,7 +329,10 @@ mod tests {
         assert!(kept.changes.contains_key("copy") && !kept.changes.contains_key("w"));
         assert_eq!(kept.answers.get("copy"), Some(&Some(false)));
         kept.follow("w", "copy");
-        assert!(kept.changes.contains_key("copy"), "said twice, it changes nothing");
+        assert!(
+            kept.changes.contains_key("copy"),
+            "said twice, it changes nothing"
+        );
     }
 
     #[test]

@@ -131,7 +131,10 @@ pub(crate) fn plan(
         add("-w", worktree.clone());
         add("--name", Some(name.clone()));
         let settings = ground.settings.as_ref();
-        add("--settings", settings.map(|file| file.display().to_string()));
+        add(
+            "--settings",
+            settings.map(|file| file.display().to_string()),
+        );
         add("--model", values.model.clone());
         add("--effort", values.effort.clone());
         // One volee does not set is kept by the conversation.
@@ -155,7 +158,9 @@ pub(crate) fn plan(
         from,
         folder,
         // One of its own is not named by the seat, which says where it delivers.
-        branch: seat.filter(|seat| !seat.own).map(|seat| seat.branch.clone()),
+        branch: seat
+            .filter(|seat| !seat.own)
+            .map(|seat| seat.branch.clone()),
         with: options(new),
         before: options(now),
         files,
@@ -331,7 +336,10 @@ mod tests {
         };
         write_down(&mut record, &given);
         assert_eq!(crate::missions::effort_of(&record), Some("high"));
-        assert_eq!(record.options.iter().filter(|o| *o == "--effort").count(), 1);
+        assert_eq!(
+            record.options.iter().filter(|o| *o == "--effort").count(),
+            1
+        );
         assert_eq!(record.model, some("opus"));
         assert_eq!(record.permission_mode, some("auto"));
     }

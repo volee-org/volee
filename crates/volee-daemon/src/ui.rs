@@ -656,15 +656,6 @@ impl LaunchStore {
         self.0.digest(session)
     }
 
-    /// Changes the open launch `id`; `false` when it was closed.
-    pub(crate) fn rewrite(
-        &self,
-        id: &str,
-        change: impl FnOnce(&mut LaunchRecord),
-    ) -> Result<bool, String> {
-        self.with(|store| crate::launches::rewrite(store, id, change))
-    }
-
     /// The first prompt `session` was given after `at`, whole.
     pub(crate) fn prompt_after(&self, session: &str, at: i64) -> Result<Option<String>, String> {
         let mut found = None;

@@ -114,8 +114,7 @@ impl Hands for Claude {
             &plan.from
         };
         let said = self.run(&args, from)?;
-        started(&said)
-            .ok_or_else(|| format!("claude did not say what it started: {}", said.trim()))
+        started(&said).ok_or_else(|| format!("claude did not say what it started: {}", said.trim()))
     }
 
     fn folder_is_there(&self, plan: &Plan) -> bool {

@@ -70,7 +70,9 @@ fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Know
         .cloned()
         .ok_or("volee does not see this agent")?;
     let launches = store.open()?;
-    let record = launches.iter().find(|r| Some(&r.id) == agent.launch.as_ref());
+    let record = launches
+        .iter()
+        .find(|r| Some(&r.id) == agent.launch.as_ref());
     let ran = |a: &UiAgent| store.digest(&a.session_id).runs_with.model.clone();
     Ok(Known {
         record: record.cloned(),
@@ -319,7 +321,9 @@ pub(crate) fn show(
     let kept = kept.unwrap_or_default();
     let now = now_ms();
     for agent in agents {
-        let record = launches.iter().find(|r| Some(&r.id) == agent.launch.as_ref());
+        let record = launches
+            .iter()
+            .find(|r| Some(&r.id) == agent.launch.as_ref());
         let given = kept.given.get(&agent.session_id);
         let runs = digest(&agent.session_id);
         let runs = plan::current(&record.cloned().unwrap_or_default(), &runs.runs_with, given);
@@ -350,11 +354,17 @@ pub(crate) fn hold(path: &Path, actions: &Actions) {
     let kept = match kept::read(path) {
         Ok(kept) => kept,
         Err(error) => {
-            tracing::error!(error, "the changes of settings that were asked are lost to volee");
+            tracing::error!(
+                error,
+                "the changes of settings that were asked are lost to volee"
+            );
             return;
         }
     };
-    let cut = kept.changes.iter().filter(|(_, e)| e.stage != Stage::Untouched);
+    let cut = kept
+        .changes
+        .iter()
+        .filter(|(_, e)| e.stage != Stage::Untouched);
     for (session, _) in cut {
         if let Err(why) = actions.claim(session) {
             tracing::warn!(why, session, "a stopped agent could not be held");
@@ -427,7 +437,10 @@ impl Tuner {
             }
         };
         for (session, entry) in &kept.changes {
-            let busy = self.under_way.lock().unwrap_or_else(PoisonError::into_inner);
+            let busy = self
+                .under_way
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             if busy.contains(session) {
                 continue;
             }
@@ -578,7 +591,9 @@ impl Tuner {
         let own = format!("{}-{}.json", record.name, record.id);
         let settings = self.path.with_file_name("briefs").join(own);
         let ground = Ground {
-            main_checkout: info.as_ref().and_then(|i| Some(&*i.as_ref()?.main_checkout)),
+            main_checkout: info
+                .as_ref()
+                .and_then(|i| Some(&*i.as_ref()?.main_checkout)),
             // None: it was launched without a file of its own.
             settings: settings.is_file().then_some(settings),
         };
@@ -597,7 +612,10 @@ impl Tuner {
 
     /// Makes `plan`, on a thread of its own. The session is held already.
     fn make(self: &Arc<Self>, session: &str, plan: Plan, entry: Entry) {
-        let mut busy = self.under_way.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut busy = self
+            .under_way
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if !busy.insert(session.to_owned()) {
             return;
         }
@@ -605,7 +623,10 @@ impl Tuner {
         let (tuner, session) = (Arc::clone(self), session.to_owned());
         self.runtime.spawn_blocking(move || {
             tuner.run(&session, plan, &entry);
-            let mut busy = tuner.under_way.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut busy = tuner
+                .under_way
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
             busy.remove(&session);
         });
     }
@@ -711,7 +732,10 @@ impl Tuner {
             }
             Progress::Back { session_id, .. } => {
                 let short: String = session_id.chars().take(8).collect();
-                (true, format!("back, in a copy of its conversation, {short}"))
+                (
+                    true,
+                    format!("back, in a copy of its conversation, {short}"),
+                )
             }
             Progress::Failed { why, restored } => (false, failed(why, *restored)),
             _ => (true, String::new()),
@@ -750,7 +774,10 @@ impl Tuner {
         let Some(turn) = digest.ended.as_ref().filter(|turn| turn.at > since) else {
             return;
         };
-        let unknown = turn.error.as_deref().is_some_and(|e| e.contains("model_not_found"));
+        let unknown = turn
+            .error
+            .as_deref()
+            .is_some_and(|e| e.contains("model_not_found"));
         // Another error says nothing of the model.
         if turn.error.is_some() && !unknown {
             return;

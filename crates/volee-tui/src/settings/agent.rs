@@ -411,7 +411,14 @@ fn header(text: &mut Text<'_>, app: &App, agent: &UiAgent) {
         .context_percent
         .map_or_else(|| "context ?".to_owned(), |used| format!("context {used}%"));
     let long = u16::try_from(context.len()).unwrap_or(width).min(width);
-    put(text.buffer, x + width - long, y, long, &context, fg(theme::DIM));
+    put(
+        text.buffer,
+        x + width - long,
+        y,
+        long,
+        &context,
+        fg(theme::DIM),
+    );
     text.down(2);
 }
 
@@ -447,15 +454,36 @@ fn lines(text: &mut Text<'_>, window: &Window, tuning: &Tuning, chooses: bool) {
             _ => value.to_owned(),
         };
         let color = if free { theme::DIM } else { theme::FAINT };
-        put(text.buffer, x + TODAY, y, THEN - TODAY - 3, &value, fg(color));
+        put(
+            text.buffer,
+            x + TODAY,
+            y,
+            THEN - TODAY - 3,
+            &value,
+            fg(color),
+        );
         let from = x + THEN;
         let room = width.saturating_sub(THEN);
         let asked = tuning.change.as_ref().map(|change| &change.wanted);
         if !free {
-            put(text.buffer, from, y, room, "not from here", fg(theme::FAINT));
+            put(
+                text.buffer,
+                from,
+                y,
+                room,
+                "not from here",
+                fg(theme::FAINT),
+            );
         } else if !chooses {
             let asked = asked.and_then(|wanted| asked_for(wanted, field));
-            put(text.buffer, from, y, room, asked.unwrap_or("·"), bold(theme::YELLOW));
+            put(
+                text.buffer,
+                from,
+                y,
+                room,
+                asked.unwrap_or("·"),
+                bold(theme::YELLOW),
+            );
         } else {
             let new = window.new(at);
             let word = new.or(today(setting)).map(|at| choices(field)[at]);
@@ -603,7 +631,12 @@ fn what_happens(
     if wanted.model.is_some() {
         let tokens = tuning.context_tokens.map_or_else(
             || "its whole conversation".to_owned(),
-            |tokens| format!("its whole conversation, about {} tokens,", thousands(tokens)),
+            |tokens| {
+                format!(
+                    "its whole conversation, about {} tokens,",
+                    thousands(tokens)
+                )
+            },
         );
         let cost = format!("Cost: another model reads {tokens} once without its cache.");
         text.say(("$", bold(theme::YELLOW)), &cost, fg(theme::TEXT));
