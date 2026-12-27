@@ -361,7 +361,8 @@ fn a_lost_agent_is_let_go_by_x() {
     let mut agents = lost.agents.iter_mut();
     let agent = agents.find(|a| a.session_id == session).unwrap();
     agent.change.as_mut().unwrap().doubt = Some("no answer".to_owned());
-    agent.state = Some(AgentState::Stopped);
+    // As the daemon shows it all along the change.
+    agent.state = Some(AgentState::Launching);
     lost.decisions.retain(|card| card.session_id != session);
     app.take(lost);
     let agent = app.agent(&session).unwrap();
