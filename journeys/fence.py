@@ -95,7 +95,9 @@ def rules(protected, tag, canary, allowed=()):
 
 def refusals(text, canary):
     """The refusals told in lines of the system log, without those that harm nobody:
-    the canary, and signal 0, which only asks whether a process is there."""
+    the canary, signal 0, which only asks whether a process is there, and a signal to a `ps`:
+    each runs outside the fence (see `rules`), so when `claude stop` ends the programs of a
+    session, its own `ps` looks like the person's. Refused all the same, it is not told."""
     found, proved = [], False
     for line in text.splitlines():
         match = REFUSED.search(line)
@@ -104,7 +106,7 @@ def refusals(text, canary):
         program, pid, act = match.groups()
         if real(canary) in act:
             proved = True
-        elif not act.endswith("signum:0"):
+        elif not act.endswith("signum:0") and not act.startswith("signal others [ps("):
             found.append("{} (pid {}): {}".format(program, pid, act))
     return found, proved
 
