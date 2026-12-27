@@ -188,7 +188,8 @@ def run(j):
     j.check("nothing was made beside it", not os.path.exists(
         os.path.join(sandbox, ".claude", "worktrees", three)))
     # The report of the last worker wakes the coordinator: they rest once that turn ended too.
-    rest_for_good(j, "they rest", list(met), [])
+    # Its coordinator may have released the worker: it is then in no list.
+    rest_for_good(j, "the coordinator rests", [mission], [])
     say_done(j, mission)
 
     # ---- the person reads, merges and closes ---------------------------------------------
