@@ -234,6 +234,9 @@ pub(crate) struct Kept {
     declared: BTreeMap<String, Declared>,
     /// The `since` of the wait the person set aside.
     aside: BTreeMap<String, i64>,
+    /// The same for a doubt (ADR 0063), which may have begun at the same moment: it
+    /// ends once the work goes on elsewhere, so nobody inherits it.
+    doubts: BTreeMap<String, i64>,
     /// The last question answered by a message.
     answered: BTreeMap<String, Answered>,
 }
@@ -275,9 +278,21 @@ impl Kept {
         Ok(true)
     }
 
+    /// The person does not want to be told of what waits since `since`, a doubt or
+    /// something else.
+    fn put_aside(&mut self, session: String, since: i64, doubt: bool) {
+        let kept = if doubt {
+            &mut self.doubts
+        } else {
+            &mut self.aside
+        };
+        kept.insert(session, since);
+    }
+
     fn write(mut self, store: &Store, now: i64) -> Result<(), StoreError> {
         self.declared.retain(|_, said| now - said.at < KEPT_MS);
         self.aside.retain(|_, since| now - *since < KEPT_MS);
+        self.doubts.retain(|_, since| now - *since < KEPT_MS);
         self.answered
             .retain(|_, answer| now - answer.asked < KEPT_MS);
         store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())
@@ -385,7 +400,7 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
             let turn = digest.ended.as_ref().map(|ended| ended.at);
             let last = turn.or(digest.prompted).or(digest.pane_at);
             let since = last.or(agent.since).unwrap_or_default();
-            if scene.kept.aside.get(session) != Some(&since) {
+            if scene.kept.doubts.get(session) != Some(&since) {
                 agent.waits_for_person = Some(WaitsForPerson {
                     since,
                     why: format!("{why}."),
@@ -829,12 +844,14 @@ pub(crate) async fn set_aside(
         .lapsed
         .iter()
         .any(|l| l.card.session_id == params.session_id && l.card.created_at == params.since);
-    if !lapsed && waits.is_none_or(|wait| wait.since != params.since) {
+    let waits = waits.is_some_and(|wait| wait.since == params.since);
+    if !lapsed && !waits {
         return Ok(no("it no longer waits for that"));
     }
+    let doubt = waits && agent.is_some_and(|agent| agent.doubt.is_some());
     note(shared, agent, "set aside: it does not wait for the person");
     change(shared, move |kept| {
-        kept.aside.insert(params.session_id, params.since);
+        kept.put_aside(params.session_id, params.since, doubt);
     })
     .await?;
     Ok(Acted {

@@ -86,7 +86,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
      The person may have copies of their own of that conversation. Of several that may be the
      one, none is: it is a doubt. A copy that began before the last words of the first
      session, or that was listed beside it for ten seconds, is not where it went; one that began
-     while no daemon ran, and says nothing, leaves the others without a proof. A single one is
+     while no daemon ran, says nothing and was not there before, leaves without a proof those
+     that only the time of an answer tells. A single one is
      believed five seconds after the first session is listed no more, when the others would be
      listed too, or at once when it began after that. The word of the person goes before all of
      it, when they said it since the agent went away: a second lead they named is another lead.
@@ -151,9 +152,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - After the left arrow, and until something is said there, the link rests on the command
   line of a process or on a field of a hook. If Claude Code changes them, the reports wait
   until the first message or the word of the person, and then go to the new session.
-- Known, and left for later: a doubt has the same key as a guess on the last message that
-  the person set aside, so `x` on one may hide the other; and a turn cut by Escape right
-  before a `/clear` may be reported twice.
+- Known, and left for later: a turn cut by Escape right before a `/clear` may be reported
+  twice.
+- An agent killed in the middle of a turn is held by a copy of something else in its folder in
+  which nothing was said, until that one speaks, ends or is linked. The card names it.
 - A daemon that was down during the left arrow, and starts once the first terminal is
   closed, cannot tell it from a copy: the reports wait for the person.
 - An agent of another AI is followed only when its hooks say the same pair with its

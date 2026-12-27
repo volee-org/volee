@@ -803,7 +803,7 @@ fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside(
         assert!(wait.why.contains(command), "{}", wait.why);
         assert!(!wait.declared);
         let mut kept = Kept::default();
-        kept.aside.insert("s".to_owned(), wait.since);
+        kept.put_aside("s".to_owned(), wait.since, true);
         assert_eq!(shown(away(place), &kept), None);
     }
     // Claude Code says a minute later that its terminal waits: that is no turn.
@@ -811,7 +811,7 @@ fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside(
     later.prompt(PERSON).says("The export is done.");
     let mut kept = Kept::default();
     let wait = later.marked(away(Place::Lead), &kept).0.unwrap();
-    kept.aside.insert("s".to_owned(), wait.since);
+    kept.put_aside("s".to_owned(), wait.since, true);
     let idle = json!({ "notification_type": "idle_prompt" });
     later.hook("Notification", &idle);
     assert_eq!(later.marked(away(Place::Lead), &kept).0, None);
@@ -838,4 +838,22 @@ fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside(
         ..away(Place::Lead)
     };
     assert_eq!(shown(sure, &kept), None);
+    // It asked something in that turn, and the person set that aside: the doubt
+    // is something else, and so is the question once the doubt is over.
+    let mut asked = Session::default();
+    asked.prompt(PERSON).says("Do you want the review now?");
+    let rests = || UiAgent {
+        place: Place::Lead,
+        ..Session::agent(AgentState::Idle)
+    };
+    let guess = asked.marked(rests(), &Kept::default()).0.unwrap();
+    let mut kept = Kept::default();
+    kept.put_aside("s".to_owned(), guess.since, false);
+    assert_eq!(asked.marked(rests(), &kept).0, None);
+    let wait = asked.marked(away(Place::Lead), &kept).0.unwrap();
+    assert!(wait.why.contains("volee link"), "{}", wait.why);
+    let mut kept = Kept::default();
+    kept.put_aside("s".to_owned(), wait.since, true);
+    assert_eq!(asked.marked(away(Place::Lead), &kept).0, None);
+    assert_eq!(asked.marked(rests(), &kept).0, Some(guess));
 }
