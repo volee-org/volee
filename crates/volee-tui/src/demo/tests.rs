@@ -321,6 +321,21 @@ fn the_settings_of_an_invented_agent_change_on_screen() {
     assert!(shown.contains("permissions"), "{shown}");
     press(&mut demo, KeyCode::Right);
     press(&mut demo, KeyCode::Enter);
+    // A permission of it waits: so does the change, until it is let go.
+    assert_eq!(demo.agent(&session).unwrap().model, before);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("it waits for an answer"), "{shown}");
+    keys(&mut demo, "x");
+    assert_eq!(demo.agent(&session).unwrap().change, None);
+    let mut rests = demo.snapshot.clone();
+    rests.decisions.retain(|card| card.session_id != session);
+    let agent = rests.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.state = Some(volee_core::state::AgentState::Idle);
+    agent.drones.clear();
+    demo.take(rests);
+    press(&mut demo, KeyCode::Right);
+    press(&mut demo, KeyCode::Enter);
     let agent = demo.agent(&session).unwrap();
     assert_ne!(agent.model, before);
     let shown = screen(&mut demo, 120, 40);

@@ -7,8 +7,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use volee_core::state::AgentState;
+
 use crate::act::{Acted, AgentRef};
 use crate::methods::Method;
+use crate::ui::{Snapshot, UiAgent};
 
 /// One setting of an agent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -433,6 +436,49 @@ pub struct CancelParams {
     /// The session of the agent that asks, as it says; empty for the person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
+}
+
+/// What an agent does or waits for that a change of its settings lets end first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Busy {
+    /// A question of its own, or a permission, waits for an answer.
+    Answer,
+    /// A subagent of it works.
+    Subagent,
+    /// It is in a turn.
+    Turn,
+}
+
+impl Busy {
+    /// What keeps `agent` from being at rest, as `snapshot` shows it. The daemon
+    /// decides by it, and what a window says before the yes is read from it too.
+    #[must_use]
+    pub fn of(snapshot: &Snapshot, agent: &UiAgent) -> Option<Self> {
+        let mut cards = snapshot.decisions.iter();
+        if cards.any(|card| card.session_id == agent.session_id && !card.is_about_settings()) {
+            return Some(Self::Answer);
+        }
+        if agent.runs_a_subagent() {
+            return Some(Self::Subagent);
+        }
+        match agent.state {
+            // A turn that failed is over: a model that does not exist is put back
+            // from there, and what is asked of the agent can be what mends it.
+            Some(AgentState::Idle | AgentState::Done | AgentState::Failed) => None,
+            Some(AgentState::NeedsInput { .. }) => Some(Self::Answer),
+            _ => Some(Self::Turn),
+        }
+    }
+
+    /// Why the change waits.
+    #[must_use]
+    pub fn why(self) -> &'static str {
+        match self {
+            Self::Answer => "it waits for an answer",
+            Self::Subagent => "a subagent of it works",
+            Self::Turn => "it works: the change waits for the end of its turn",
+        }
+    }
 }
 
 #[cfg(test)]

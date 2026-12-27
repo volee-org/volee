@@ -35,7 +35,7 @@ pub(crate) fn opened(dir: &Path, database: &Path, resumer: Arc<dyn fix::Resumer>
 }
 
 /// Nobody is started again, nor stopped.
-struct Nobody;
+pub(crate) struct Nobody;
 
 impl fix::Resumer for Nobody {
     fn resume(&self, session: &str, _: &Path, _: &str) -> Result<(), fix::ResumeFailure> {
@@ -47,7 +47,7 @@ impl fix::Resumer for Nobody {
     }
 }
 
-fn agent(cwd: &Path) -> AgentCard {
+pub(crate) fn agent(cwd: &Path) -> AgentCard {
     AgentCard {
         session_id: "a".to_owned(),
         name: None,

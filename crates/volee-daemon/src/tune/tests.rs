@@ -1,5 +1,7 @@
 use volee_proto::ui::{DecisionCard, Drone, Ended, MissionCard};
 
+use volee_core::state::AgentState;
+
 use super::*;
 use crate::digest::Said;
 
@@ -171,6 +173,12 @@ fn a_change_waits_until_nothing_is_pending() {
 
     worker(&mut snapshot).state = Some(AgentState::Working);
     assert!(matches!(next(&snapshot, agreed(&[])), Next::Wait(_)));
+
+    // A question in its terminal has no card here.
+    let request = volee_core::state::InputRequest::Permission { tool: None };
+    worker(&mut snapshot).state = Some(AgentState::NeedsInput { request });
+    let why = Busy::Answer.why().to_owned();
+    assert_eq!(next(&snapshot, agreed(&[])), Next::Wait(why));
 
     worker(&mut snapshot).state = Some(AgentState::Idle);
     worker(&mut snapshot).drones = vec![runs("sub", DroneSource::Subagent)];

@@ -809,8 +809,9 @@ volee says why. Selected, they are drawn together in the Tree.
 
 Select it, press `,` then `tab`: its model, its effort, its permission mode, and whether
 its lead answers its questions for you. The first column says what it runs with today, as
-Claude Code said it at its last turn: `(asked)` when no turn ran with it yet, `unknown`
-when nothing says it. `←` and `→` choose, and nothing changes before `↵`.
+Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
+then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
+`unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`.
 
 Claude Code takes these settings when a session starts, so volee stops the agent and
 starts it again on its conversation, a few seconds later. The window says beforehand:

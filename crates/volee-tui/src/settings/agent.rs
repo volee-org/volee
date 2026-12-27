@@ -13,14 +13,14 @@ use ratatui::style::Style;
 use volee_proto::act::Acted;
 use volee_proto::mission::display_name;
 use volee_proto::tune::{
-    Answers, AskParams, Change, EFFORTS, Ends, Field, MODES, Progress, Setting, Source, Tuning,
-    Wanted, Way,
+    Answers, AskParams, Busy, Change, EFFORTS, Ends, Field, MODES, Progress, Setting, Source,
+    Tuning, Wanted, Way,
 };
 use volee_proto::ui::UiAgent;
 
 use super::draw::{frame, paragraph};
 use crate::act::Call;
-use crate::app::{App, Effect, Overlay, Status};
+use crate::app::{App, Effect, Overlay};
 use crate::draw::{color, put, windows};
 use crate::theme::{self, bold, fg};
 
@@ -454,18 +454,22 @@ fn lines(text: &mut Text<'_>, window: &Window, tuning: &Tuning, chooses: bool) {
         put(text.buffer, x + 2, y, TODAY - 3, name(field), style);
         // Never guessed.
         let value = setting.value.as_deref().unwrap_or("unknown");
-        let value = match setting.source {
-            Source::General => format!("{value} (for all)"),
+        let from = match setting.source {
+            Source::General => " (for all)",
             // No turn said it yet.
-            Source::Launch | Source::Change => format!("{value} (asked)"),
-            _ => value.to_owned(),
+            Source::Launch => " (at launch)",
+            Source::Change => " (just set)",
+            _ => "",
         };
+        let room = usize::from(THEN - TODAY - 2);
+        let whole = value.len() + from.len() <= room;
+        let value = format!("{value}{}", if whole { from } else { "" });
         let color = if free { theme::DIM } else { theme::FAINT };
         put(
             text.buffer,
             x + TODAY,
             y,
-            THEN - TODAY - 3,
+            THEN - TODAY - 2,
             &value,
             fg(color),
         );
@@ -641,11 +645,16 @@ fn what_happens(
         return;
     }
     text.say(none, "WHAT ↵ DOES", bold(theme::MAUVE));
-    let rests = agent.is_none_or(|agent| app.status(agent) != Status::Working);
-    let when = if rests {
-        "It stops, and starts again at once."
-    } else {
-        "It ends its turn, then stops and starts again at once."
+    let busy = agent.and_then(|agent| Busy::of(&app.snapshot, agent));
+    let when = match busy {
+        None => "It stops, and starts again at once.",
+        Some(Busy::Turn) => "It ends its turn. Then it stops, and starts again at once.",
+        Some(Busy::Subagent) => {
+            "Its subagent ends, then its turn. Then it stops, and starts again at once."
+        }
+        Some(Busy::Answer) => {
+            "First it gets its answer and ends its turn. Then it stops, and starts again at once."
+        }
     };
     text.say(("›", bold(theme::LAVENDER)), when, fg(theme::TEXT));
     let kept = "Kept: its conversation, name, mission, branch and waiting messages.";

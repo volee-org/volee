@@ -3,37 +3,37 @@ source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 190, 50)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
- ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+ ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
-│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
-│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
-│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
-│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│ ✓ TO READ · 1                      │
-│   ◆ checkout               ◉ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│ docs-api      finished      26 min │
-│                              │ ┃                                                          ┊                                                          ┃│   +40 −0 ↑1                        │
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ○ │ ┃                                    │ ○ idle · 41 min                          │                                     ┃│                                    │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ docs-api      finished      26 min │
+│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│   +40 −0 ↑1                        │
+│   ◆ checkout               ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│                              │ ┃                                                          ┊                                                          ┃│                                    │
 │ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
 │   ● nightly-deps           ● │ ┃         ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗    ┃│                                    │
 │   ○ try-ratatui            ○ │ ┃  ╭─ auth║                                                                                                      ║    ┃│                                    │
-│                              │ ┃  │ ● wor║  ◉ permission  ·  mission checkout                                                      context 38%  ║    ┃│                                    │
+│                              │ ┃  │ ● wor║  ○ idle  ·  mission checkout                                                            context 38%  ║    ┃│                                    │
 │                              │ ┃  │ shop-║                                                                                                      ║    ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰║                          today                to apply                                               ║    ┃│                                    │
 ╭─ worker · api-orders ────────╮ ┃  ╰──────║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║    ┃│                                    │
 │ repo     shop-api            │ ┃         ║    effort                high                 high                                                   ║    ┃│                                    │
-│ branch   feat/orders         │ ┃         ║    permissions           auto (asked)         auto                                                   ║    ┃│                                    │
+│ branch   feat/orders         │ ┃         ║    permissions           auto (at launch)     auto                                                   ║    ┃│                                    │
 │ model    Opus 5.5            │ ┃         ║    the lead answers      yes (for all)        as for all                                             ║    ┃│                                    │
 │ ctx      38%                 │ ┃         ║                                                                                                      ║─╮  ┃│                                    │
-│ state    ◉ permission 12 min │ ┃         ║  model: everyday work, well described                                                                ║ │  ┃│                                    │
+│ state    ○ idle 12 min       │ ┃         ║  model: everyday work, well described                                                                ║ │  ┃│                                    │
 │ mission  checkout            │ ┃         ║                                                                                                      ║ │  ┃│                                    │
 │ role     worker              │ ┃         ║  WHAT ↵ DOES                                                                                         ║ │  ┃│                                    │
 │ changes  +212 −18 ↑3         │ ┃         ║  › It stops, and starts again at once.                                                               ║ │  ┃│                                    │
 │ where    a terminal          │ ┃         ║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║ │  ┃│                                    │
 │                              │ ┃         ║  ! Lost: what is typed in its prompt and not sent.                                                   ║ │  ┃│                                    │
-│ ◇ cart totals                │ ┃         ║  $ Cost: another model reads its whole conversation, about 270 000 tokens, once without its cache.   ║ │  ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃         ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║─╯  ┃│                                    │
-│ ◎ watch the build            │ ┃         ║                                                                                                      ║    ┃│                                    │
-│ ▫ gate.sh                    │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║  $ Cost: another model reads its whole conversation, about 270 000 tokens, once without its cache.   ║ │  ┃│                                    │
+│                              │ ┃         ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║─╯  ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
 │                              │ ┃         ║                                                                                                      ║    ┃│                                    │
 │                              │ ┃         ║                                                                                                      ║    ┃│                                    │
 │                              │ ┃         ║                                                                                                      ║    ┃│                                    │
@@ -43,12 +43,12 @@ expression: "screen(&mut app, 190, 50)"
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
-╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
-│ Bash  pytest tests/orders -q                                                                                                                                                               │
-│       Run the order tests                                                                                                                                                                  │
-│ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
-│ repo shop-api · branch feat/orders · worker of checkout                                                                                                                                    │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛╰────────────────────────────────────╯
   SETTINGS   api-orders                                                                                                                                                            esc close

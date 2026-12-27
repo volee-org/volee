@@ -3,13 +3,13 @@ source: crates/volee-tui/src/settings/agent/tests.rs
 expression: "screen(&mut app, 80, 24)"
 ---
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees           rex
- ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗1
-─║  ◉ permission  ·  mission checkout                            context 38%  ║─
+ ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════╗
+─║  ○ idle  ·  mission checkout                                  context 38%  ║─
 ┏║                                                                            ║┓
 ┃║                          today                to apply                     ║┃
 ┃║  ▸ model                 Opus 5.5           ‹ sonnet ›                     ║┃
 ┃║    effort                high                 high                         ║┃
-┃║    permissions           auto (asked)         auto                         ║┃
+┃║    permissions           auto (at launch)     auto                         ║┃
 ┃║    the lead answers      yes (for all)        as for all                   ║┃
 ┃║                                                                            ║┃
 ┃║  model: everyday work, well described                                      ║┃
@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃║  WHAT ↵ DOES                                                               ║┃
 ┃║  › It stops, and starts again at once.                                     ║┃
 ┃║  ✓ Kept: its conversation, name, mission, branch and waiting messages.     ║┃
-┗║  ! Lost: what is typed in its prompt and not sent.                         ║┛
-╭║  $ Cost: another model reads its whole conversation, about 270 000         ║╮
-│║    tokens, once without its cache.                                         ║│
-│║  · It goes on in a copy of its conversation; the old one stays, stopped.   ║│
-│║                                                                            ║│
-│║                                                                            ║│
-│║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close        ║│
-╰╚════════════════════════════════════════════════════════════════════════════╝╯
+┃║  ! Lost: what is typed in its prompt and not sent.                         ║┃
+┃║  $ Cost: another model reads its whole conversation, about 270 000         ║┃
+┃║    tokens, once without its cache.                                         ║┃
+┃║  · It goes on in a copy of its conversation; the old one stays, stopped.   ║┃
+┃║                                                                            ║┃
+┃║                                                                            ║┃
+┃║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close        ║┃
+┗╚════════════════════════════════════════════════════════════════════════════╝┛
   SETTINGS   api-orders                                              esc close

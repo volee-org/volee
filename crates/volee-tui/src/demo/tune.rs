@@ -1,12 +1,15 @@
 //! The settings of an invented agent: what is chosen shows, and nothing is
 //! stopped nor kept.
 
-use volee_proto::tune::{Answers, Change, Field, Progress, Setting, Source, Tuning, Wanted, Way};
+use volee_proto::tune::{
+    Answers, Busy, Change, Field, Progress, Setting, Source, Tuning, Wanted, Way,
+};
 use volee_proto::ui::UiAgent;
 
 /// What the daemon would say of `agent`.
 pub(super) fn read(agent: &UiAgent) -> Tuning {
-    let changed = agent.change.as_ref().map(|change| &change.wanted);
+    let made = agent.change.as_ref().filter(|c| !c.progress.open());
+    let changed = made.map(|change| &change.wanted);
     let settings = Field::ALL.into_iter().map(|field| {
         let (value, source) = match field {
             Field::Model => (agent.model.clone(), Source::Turn),
@@ -46,8 +49,22 @@ pub(super) fn read(agent: &UiAgent) -> Tuning {
     }
 }
 
-/// Gives `agent` the settings that were asked.
-pub(super) fn change(agent: &mut UiAgent, wanted: Wanted, now: i64) {
+/// Gives `agent` the settings that were asked, or has them wait while it is `busy`.
+pub(super) fn change(agent: &mut UiAgent, wanted: Wanted, busy: Option<Busy>, now: i64) {
+    if let Some(busy) = busy.filter(|_| wanted.restarts()) {
+        agent.change = Some(Change {
+            wanted,
+            by: None,
+            asked_at: now,
+            since: now,
+            progress: Progress::Waiting {
+                why: busy.why().to_owned(),
+            },
+            doubt: None,
+            gone: false,
+        });
+        return;
+    }
     let before = agent.change.take().map(|change| change.wanted);
     let before = before.unwrap_or_default();
     if wanted.model.is_some() {

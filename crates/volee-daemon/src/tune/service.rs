@@ -16,7 +16,7 @@ use volee_proto::methods::AgentCard;
 use volee_proto::mission::display_name;
 use volee_proto::records::{EndingParams, LaunchRecord};
 use volee_proto::tune::{
-    AskParams, CancelParams, Change, ModeMoved, Progress, Tuning, Wanted, Way,
+    AskParams, Busy, CancelParams, Change, ModeMoved, Progress, Tuning, Wanted, Way,
 };
 use volee_proto::ui::{Snapshot, UiAgent};
 use volee_store::NewJournalEntry;
@@ -712,9 +712,7 @@ impl Tuner {
             digest.active.is_some_and(|(_, at)| at > ended)
         });
         match next {
-            Next::Go if working => {
-                Next::Wait("it works: the change waits for the end of its turn".to_owned())
-            }
+            Next::Go if working => Next::Wait(Busy::Turn.why().to_owned()),
             // The person who asks sees what they typed. A lead does not.
             Next::Go if entry.by.is_some() => match process::commands() {
                 Some(commands) if !is_open(commands.values().map(String::as_str), session) => {
@@ -1244,6 +1242,57 @@ mod tests {
         // Not stopped by volee, the doubt is a true one.
         let why = "it works".to_owned();
         assert!(shown(Progress::Waiting { why }).doubt.is_some());
+    }
+
+    /// A daemon that was cut between the copy and the end of the change holds both again
+    /// before anything can reach them.
+    #[tokio::test]
+    async fn an_agent_whose_settings_change_is_held_in_its_copy_too() {
+        use crate::actions::subject_of;
+        use crate::actions::tests::{Nobody, agent, opened};
+
+        let handle = tokio::runtime::Handle::current();
+        let dir = tempfile::tempdir().unwrap();
+        let database = dir.path().join("db");
+        let actions = opened(dir.path(), &database, Arc::new(Nobody));
+        let path = dir.path().join(kept::FILE);
+        let wanted = Wanted {
+            model: Some("opus".to_owned()),
+            ..Default::default()
+        };
+        kept::update(&path, |kept| {
+            kept.ask("a", &wanted, None, Vec::new(), String::new(), 1)?;
+            let entry = kept.changes.get_mut("a").unwrap();
+            entry.stage = Stage::Starting;
+            Ok(())
+        })
+        .unwrap();
+        let store = volee_store::Store::open(&database).unwrap();
+        store.go_on("a", "b", "fork", 1).unwrap();
+        hold(&path, &actions);
+        actions.claim_copy("b").expect("held once is enough");
+
+        let held = |session: &str| {
+            let agent = AgentCard {
+                session_id: session.to_owned(),
+                ..agent(dir.path())
+            };
+            let subject = subject_of(&agent);
+            let role = actions.tell_role(&handle, &agent, "You are a lead.");
+            assert!(!role.ok, "{role:?}");
+            assert!(
+                role.message.contains("settings are being changed"),
+                "{role:?}"
+            );
+            assert_eq!(actions.hand(&subject, ("words", true), || true), None);
+        };
+        std::thread::scope(|scope| {
+            scope.spawn(|| held("a"));
+            scope.spawn(|| held("b"));
+        });
+        actions.change_is_over("a");
+        actions.change_is_over("b");
+        assert!(!actions.claimed("a") && !actions.claimed("b"));
     }
 
     #[test]

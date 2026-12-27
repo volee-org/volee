@@ -15,10 +15,11 @@ mod service;
 use std::path::Path;
 use std::sync::Arc;
 
-use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{EFFORTS, Ends, Field, MODES, ModeMoved, Setting, Source, Wanted, Way};
+use volee_proto::tune::{
+    Busy, EFFORTS, Ends, Field, MODES, ModeMoved, Setting, Source, Wanted, Way,
+};
 use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 
 use crate::delegation::{Caller, above, answers_for, lead_above, person_only};
@@ -406,22 +407,7 @@ pub(crate) fn next(snapshot: &Snapshot, agreed: Agreed<'_>) -> Next {
     if agreed.asks_again {
         return Next::AskAgain(format!("{name} changed since the yes"));
     }
-    if snapshot
-        .decisions
-        .iter()
-        .any(|card| card.session_id == agent.session_id && !card.is_about_settings())
-    {
-        return wait("it waits for an answer");
-    }
-    if agent.runs_a_subagent() {
-        return wait("a subagent of it works");
-    }
-    match agent.state {
-        // A turn that failed is over: a model that does not exist is put back
-        // from there, and what is asked of the agent can be what mends it.
-        Some(AgentState::Idle | AgentState::Done | AgentState::Failed) => Next::Go,
-        _ => wait("it works: the change waits for the end of its turn"),
-    }
+    Busy::of(snapshot, agent).map_or(Next::Go, |busy| wait(busy.why()))
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ use ratatui::layout::Rect;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::act::{Acted, Decision, JournalLine, WorkView, WorktreeList, WorktreeRow};
 use volee_proto::letters::{Letter, LetterSent, LetterState};
+use volee_proto::tune::Busy;
 use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
 
 use crate::act::{Call, Open, Reply};
@@ -322,11 +323,12 @@ impl App {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo, and a change of settings is made at once.
-            Call::Extend(_)
-            | Call::Projects
-            | Call::TakeBack(..)
-            | Call::LeaveEnded(_)
-            | Call::TuneCancel(_) => None,
+            Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            Call::TuneCancel(session) => self.changed(|snapshot, _| {
+                if let Some(agent) = find(snapshot, &session) {
+                    agent.change = None;
+                }
+            }),
             Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
                 if let Some(agent) = find(snapshot, &session) {
                     agent.waits_for_person = None;
@@ -500,13 +502,18 @@ impl App {
                     ..
                 } = *asked;
                 let moved = self.changed(|snapshot, now| {
+                    let busy = snapshot
+                        .agents
+                        .iter()
+                        .find(|agent| agent.session_id == session)
+                        .and_then(|agent| Busy::of(snapshot, agent));
                     if let Some(agent) = find(snapshot, &session) {
-                        tune::change(agent, wanted, now);
+                        tune::change(agent, wanted, busy, now);
                     }
                 });
                 let acted = Acted {
                     ok: true,
-                    message: "Changed (demo: nothing is stopped, nothing is kept).".to_owned(),
+                    message: "Demo: nothing is stopped, nothing is kept.".to_owned(),
                 };
                 self.reply(Reply::Tuned(session, acted)).or(moved)
             }

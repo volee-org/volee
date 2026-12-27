@@ -2,6 +2,7 @@
 //! the daemon, and what is said of a change that waits, failed or is over.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use volee_core::state::AgentState;
 use volee_proto::tune::{Change, Ends, ModeMoved};
 use volee_proto::ui::Snapshot;
 
@@ -77,6 +78,34 @@ fn with(session: &str, progress: Progress) -> Snapshot {
         gone: false,
     });
     next
+}
+
+/// A snapshot in which `session` is at rest.
+fn rests(session: &str) -> Snapshot {
+    let mut next = snapshot();
+    next.decisions.retain(|card| card.session_id != session);
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == session).unwrap();
+    agent.state = Some(AgentState::Idle);
+    agent.drones.clear();
+    next
+}
+
+/// What the daemon would do, as the daemon decides it.
+#[test]
+fn it_says_what_the_change_waits_for_before_the_yes() {
+    let (mut app, session) = open(|_| {});
+    key(&mut app, KeyCode::Right);
+    let first = |app: &mut App| screen(app, 190, 50);
+    assert!(first(&mut app).contains("First it gets its answer"));
+    let mut next = rests(&session);
+    app.take(next.clone());
+    assert!(first(&mut app).contains("› It stops, and"));
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == session).unwrap();
+    agent.state = Some(AgentState::Working);
+    app.take(next);
+    assert!(first(&mut app).contains("It ends its turn"));
 }
 
 #[test]
@@ -280,8 +309,11 @@ fn tokens_read_as_a_round_number() {
 
 #[test]
 fn how_it_looks() {
-    let (mut app, _) = open(|_| {});
+    let (mut app, session) = open(|_| {});
     key(&mut app, KeyCode::Right);
+    // A permission of it waits.
+    insta::assert_snapshot!("agent_busy_80x24", screen(&mut app, 80, 24));
+    app.take(rests(&session));
     insta::assert_snapshot!("agent_80x24", screen(&mut app, 80, 24));
     insta::assert_snapshot!("agent_120x40", screen(&mut app, 120, 40));
     insta::assert_snapshot!("agent_190x50", screen(&mut app, 190, 50));
