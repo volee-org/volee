@@ -61,7 +61,10 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    - `/clear`: the two hooks, of the same process, less than a minute apart, in any
      order, the first one of the new session being that start. When the daemon was down,
      the transcript of the listed session, as many steps back as there are, as long as
-     what the hooks said of each does not contradict it.
+     what the hooks said of each does not contradict it. A transcript may name several
+     conversations: after two `/clear` in a row the nearest is the first, in a copy of a copy
+     it is the last. So the order is not used: the nearest is the one that none of the others
+     comes from.
    - The left arrow: the `fork` in the transcript or in the command of the process,
      **and** the first session is listed no more, never said that it ended, and its
      process still runs. That is what tells it from a copy the person makes on purpose,
