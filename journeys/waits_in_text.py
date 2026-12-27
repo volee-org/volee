@@ -118,12 +118,14 @@ def run(j):
             agent.prompts()[-1:])
 
     # ---- 4. said, not guessed --------------------------------------------------------------------
-    said = j.agent("said", "Use the Bash tool to run exactly this command, once: "
-                   + shlex.quote(j.binary) + " waits \"your yes to the release\" . Then reply with "
-                   "the single word done.", extra=("--allowedTools", "Bash"))
+    said = j.agent("said", "Use the Bash tool to run exactly the command of the next line, once, "
+                   "then reply with the single word done.\n"
+                   + shlex.quote(j.binary) + " waits \"your yes to the release\"", extra=("--allowedTools", "Bash"))
     j.require("the second agent ran the command and rests",
               j.wait(lambda: any(c["result"] is not None for c in said.tool_calls("Bash"))
                      and said.resting(), 90, 1), said.tool_calls("Bash"))
+    j.require("and the command was taken", not any(c["error"] for c in said.tool_calls("Bash")),
+              said.tool_calls("Bash"))
     j.check("volee says what it declared, as said",
             j.wait(lambda: wait_of(j, said).get("declared"), 30, 1)
             and "your yes to the release" in wait_of(j, said).get("why", ""), wait_of(j, said))
