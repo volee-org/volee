@@ -2085,7 +2085,17 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     let mut were_off = false;
     loop {
         let snapshot = watcher.snapshots.borrow_and_update().clone();
-        let settings = watcher.live.now().await.reports();
+        let settings = match watcher.live.now().await {
+            Ok(now) => now.reports(),
+            // Not known is not off: what happens meanwhile is still told.
+            Err(error) => {
+                tracing::warn!(%error, "the settings of the reports cannot be read now");
+                tokio::select! {
+                    () = tokio::time::sleep(Duration::from_secs(1)) => continue,
+                    _ = stop.changed() => return,
+                }
+            }
+        };
         if settings.enabled && std::mem::take(&mut were_off) {
             // What happened while they were off is not told now.
             let written = update(&watcher.path, |file| {

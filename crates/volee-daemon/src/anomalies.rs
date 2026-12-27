@@ -56,7 +56,7 @@ pub(crate) async fn list(shared: &Arc<Shared>) -> Result<AnomalyList, DaemonErro
         .and_then(|ui| ui.with_roles())
         .unwrap_or_default();
     let services = shared.services.get();
-    let told = shared.live.now().await.reports().enabled;
+    let told = shared.live.now().await?.reports().enabled;
     let reports = services
         .and_then(|services| services.reports_file.clone())
         .filter(|_| told);

@@ -216,14 +216,15 @@ impl Live {
         now.unwrap_or_default()
     }
 
-    /// What holds now, read where it holds nobody up. Nothing is on when it could
-    /// not be read at all: the daemon stops.
-    pub(crate) async fn now(self: &Arc<Self>) -> Arc<Now> {
+    /// What holds now, read where it holds nobody up. An error when the reading was
+    /// cut: what holds is not known then, which is not the same as off.
+    pub(crate) async fn now(self: &Arc<Self>) -> Result<Arc<Now>, DaemonError> {
         let live = Arc::clone(self);
-        blocking(move || live.read_now()).await.unwrap_or_default()
+        blocking(move || live.read_now()).await
     }
 
-    /// Whether the switch `key` is on, for who may wait.
+    /// Whether the switch `key` is on, for who may wait: another change may be
+    /// written meanwhile. Never in async code.
     pub(crate) fn on(&self, key: &str) -> bool {
         self.read_now().on(key)
     }
@@ -795,7 +796,7 @@ pub(crate) async fn list(
     peer: Option<u32>,
 ) -> Result<Vec<Setting>, DaemonError> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
-    let mut rows = shared.live.now().await.rows().to_vec();
+    let mut rows = shared.live.now().await?.rows().to_vec();
     for row in &mut rows {
         if let Err(why) = who_changes(&caller, &row.key, true) {
             row.refused = Some(why);
@@ -1370,7 +1371,26 @@ mod tests {
             () = tokio::time::sleep(Duration::from_millis(50)) => {}
         }
         end.send(()).unwrap();
-        assert!(now.await.on("review.auto"));
+        assert!(now.await.unwrap().on("review.auto"));
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_reading_that_was_cut_is_an_error_and_not_a_no() {
+        let bench = Bench::new();
+        let live = Arc::new(bench.live());
+        assert!(live.on("review.auto"));
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let handle = runtime.handle().clone();
+        runtime.shutdown_background();
+        // A daemon that stops takes no more work: the reading never starts.
+        let _there = handle.enter();
+        let mut now = Box::pin(live.now());
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let read = Future::poll(now.as_mut(), &mut context);
+        assert!(
+            matches!(read, std::task::Poll::Ready(Err(_))),
+            "off is said only when it was read"
+        );
     }
 }
