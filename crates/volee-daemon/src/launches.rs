@@ -32,6 +32,35 @@ pub(crate) fn rewrite(
     store.rewrite_launch(id, &body(&record)?)
 }
 
+/// Changes each open launch `change` says it changed. One that somebody else
+/// writes at the same moment is read again. Whether one changed.
+pub(crate) fn change_all(
+    store: &Store,
+    change: impl Fn(&mut LaunchRecord) -> bool,
+) -> Result<bool, StoreError> {
+    /// How often a launch is read again before it is left as it is.
+    const TRIES: usize = 5;
+    let mut changed = false;
+    for _ in 0..TRIES {
+        let mut again = false;
+        for known in store.open_launches()? {
+            let Ok(mut record) = serde_json::from_str::<LaunchRecord>(&known) else {
+                continue;
+            };
+            if !change(&mut record) {
+                continue;
+            }
+            let written = store.swap_launch(&record.id, &known, &body(&record)?)?;
+            changed |= written;
+            again |= !written;
+        }
+        if !again {
+            break;
+        }
+    }
+    Ok(changed)
+}
+
 /// Opens the launch of a worker given a place by the launch `coordinator`.
 /// `false`, and nothing written, when that one was closed, or when the worker
 /// has a launch already: it is written once. `begin` notes on `coordinator` what
@@ -112,6 +141,9 @@ pub(crate) fn told(
     if is_closed(store, &record.id, from)? {
         return Ok(false);
     }
+    // The person may have cleared the session before its client said that it
+    // came (ADR 0063).
+    crate::follow::Ways::read(store).launch(&mut record);
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
         known.session_id = record.session_id.or(known.session_id);
         record = known;

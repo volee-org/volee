@@ -156,6 +156,8 @@ pub(crate) struct Digest {
     pub(crate) activity: Activity,
     /// The pane variables of the last start that sent some.
     pub(crate) pane: BTreeMap<String, String>,
+    /// When that start was: its program, `PPID` there, ran by then.
+    pub(crate) pane_at: Option<i64>,
     pub(crate) model: Option<String>,
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
@@ -212,6 +214,11 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// The program its last start ran in, when its hook said it.
+    pub(crate) fn program(&self) -> Option<u32> {
+        self.pane.get("PPID")?.parse().ok()
+    }
+
     fn note_place(&mut self, cwd: Option<&str>) {
         let known = self.worked_at.take().zip(cwd);
         self.worked_at = known.and_then(|(mut places, cwd)| {
@@ -278,7 +285,7 @@ impl Digest {
                 if !(goes_on || inside && source == Some("resume")) {
                     self.started_in.clone_from(&event.cwd);
                 }
-                self.start(&payload);
+                self.start(&payload, at);
             }
             "SessionEnd" => {
                 let reason = text(&payload, "reason").map(str::to_owned);
@@ -394,12 +401,13 @@ impl Digest {
         }
     }
 
-    fn start(&mut self, payload: &Value) {
+    fn start(&mut self, payload: &Value, at: i64) {
         if let Some(model) = text(payload, "model") {
             self.model = Some(model.to_owned());
         }
         if let Some(pane) = payload.get("volee_pane") {
             self.pane = serde_json::from_value(pane.clone()).unwrap_or_default();
+            self.pane_at = Some(at);
         }
     }
 

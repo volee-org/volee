@@ -747,7 +747,9 @@ pub(crate) async fn send(
         )));
     }
     let (caller, snapshot) = caller_of(shared, peer, params.by).await;
-    let agent = match addressee(&snapshot, &params.to) {
+    // An interface may still show the session it was in before (ADR 0063).
+    let ways = crate::follow::Ways::read(&post.store());
+    let agent = match addressee(&snapshot, ways.end(&params.to)) {
         Ok(agent) => agent,
         Err(why) => return Ok(refused(why)),
     };

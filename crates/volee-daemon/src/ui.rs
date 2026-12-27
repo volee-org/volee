@@ -9,7 +9,7 @@ mod plumage;
 pub(crate) mod programs;
 mod records;
 mod registry;
-mod roles;
+pub(crate) mod roles;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -142,6 +142,8 @@ struct Sources {
     programs: Mutex<HashMap<String, Vec<Drone>>>,
     /// When this machine and the daemon started and stopped (ADR 0052).
     life: crate::again::Lifetime,
+    /// Who goes on in another session (ADR 0063).
+    followed: Mutex<crate::follow::proof::Memory>,
 }
 
 #[derive(Clone)]
@@ -172,6 +174,7 @@ impl Ui {
                 processes: Mutex::default(),
                 programs: Mutex::default(),
                 life: crate::again::Lifetime::default(),
+                followed: Mutex::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -195,6 +198,9 @@ impl Ui {
         let mut snapshot = self.newest()?;
         if self.sources.files.roles_file.is_some() {
             let now = Arc::make_mut(&mut snapshot);
+            if let Some(store) = self.sources.store() {
+                crate::follow::Ways::read(&store).on(now);
+            }
             roles::apply(&self.sources.roles(), &mut now.agents, &mut now.missions);
             self.sources.mark_ended(&mut now.agents);
         }
@@ -256,6 +262,7 @@ pub(crate) fn start(
         listed: Mutex::default(),
         processes: Mutex::default(),
         programs: Mutex::default(),
+        followed: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
     let (launched, seen_launches) = watch::channel(0);
@@ -827,9 +834,10 @@ pub(crate) async fn link_role(
     };
     let write = path.clone();
     tokio::task::spawn_blocking(move || {
-        let mut file = roles::read(&write);
-        file.set(record);
-        roles::write(&write, &file)
+        roles::change(&write, |file| {
+            file.set(record);
+            true
+        })
     })
     .await
     .map_err(|error| DaemonError::Unavailable(error.to_string()))?
@@ -1512,6 +1520,70 @@ impl Sources {
             let facts = |session: &str| crate::reports::stop_facts(&self.digest(session));
             reports.mark_ended(agents, facts, crate::acts::now_ms());
         }
+        // The person went on elsewhere, and only they know where.
+        for agent in agents.iter_mut().filter(|a| !a.alive && a.ended.is_none()) {
+            if self.followed().holds(&agent.session_id) {
+                agent.ended = Some(volee_proto::ui::Ended::ByThePerson);
+            }
+        }
+    }
+
+    fn followed(&self) -> std::sync::MutexGuard<'_, crate::follow::proof::Memory> {
+        self.followed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Gives their work to the agents that go on in another session, as far as
+    /// the listing `view` proves it, and to those a write came too late for.
+    fn follow(&self, view: &AgentsView) {
+        let Some(roles_file) = self.files.roles_file.as_deref() else {
+            return;
+        };
+        let (Some(dir), Some(store)) = (roles_file.parent(), self.store()) else {
+            return;
+        };
+        let warn = |error: String| tracing::warn!(error, "cannot follow an agent");
+        let launches = crate::launches::open(&store).unwrap_or_default();
+        let roles = roles::read(roles_file);
+        if crate::follow::Ways::read(&store).names_the_past(&launches, &roles) {
+            crate::follow::carry(&store, dir).map_err(warn).ok();
+        }
+        // What was listed before may be over.
+        let (Some(at), None) = (view.updated_at, &view.error) else {
+            return;
+        };
+        let listed: Vec<_> = view
+            .agents
+            .iter()
+            .filter(|card| card.alive)
+            .filter_map(|card| {
+                Some(crate::follow::proof::Listed {
+                    session: card.session_id.clone(),
+                    pid: card.pid?,
+                    cwd: card.cwd.clone(),
+                })
+            })
+            .collect();
+        let known: Vec<String> = launches
+            .into_iter()
+            .filter_map(|record| record.session_id)
+            .chain(roles.roles.into_iter().map(|record| record.session_id))
+            .collect();
+        let eyes = crate::follow::proof::Machine {
+            projects: self.files.projects.as_deref(),
+        };
+        self.followed()
+            .look(
+                &store,
+                &self.digests,
+                dir,
+                &listed,
+                &known,
+                &eyes,
+                at.as_millis(),
+                crate::acts::now_ms(),
+            )
+            .map_err(warn)
+            .ok();
     }
 
     /// What the hook events of `session` say.
@@ -1530,6 +1602,7 @@ impl Sources {
         watched: bool,
         preparations: Option<&Preparations>,
     ) -> Snapshot {
+        self.follow(view);
         let mut agents: Vec<UiAgent> = view.agents.iter().map(|card| self.agent(card)).collect();
         if let Some(registry) = self.files.external_registry.as_deref()
             && let Ok(text) = std::fs::read_to_string(registry)
@@ -1709,7 +1782,9 @@ impl Sources {
                         })
                     })
             },
-            ended: &|session, sign| reports.ended_by_person(session, sign),
+            ended: &|session, sign| {
+                reports.ended_by_person(session, sign) || self.followed().holds(session)
+            },
             conversation: &|session, cwd| {
                 let projects = self.files.projects.as_deref()?;
                 Some(transcript::locate(projects, cwd, session).is_some())
