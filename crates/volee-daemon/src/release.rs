@@ -267,6 +267,28 @@ fn called<'a>(launches: &'a [LaunchRecord], who: &str) -> Option<&'a LaunchRecor
     }
 }
 
+/// Why the agent of `record` may still come (ADR 0061): released now, it would
+/// run in a place given to another.
+async fn under_way(
+    shared: &Arc<Shared>,
+    snapshot: &Snapshot,
+    record: &LaunchRecord,
+) -> Result<Option<String>, DaemonError> {
+    let store = crate::ui::launch_store(shared)?;
+    let preparations = crate::missions::preparations(shared);
+    let (snapshot, record) = (snapshot.clone(), record.clone());
+    let why = blocking(move || {
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        all.why(&record)
+    });
+    let why = why.await?.map_err(DaemonError::Unavailable)?;
+    Ok(why.map(|why| format!("it {why}")))
+}
+
 /// What holds the worker back. Once its session ended, only its work does.
 async fn holds(
     shared: &Arc<Shared>,
@@ -276,6 +298,9 @@ async fn holds(
     step: ReleaseStep,
     person: bool,
 ) -> Result<Option<String>, DaemonError> {
+    if let Some(why) = under_way(shared, snapshot, record).await? {
+        return Ok(Some(why));
+    }
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
     let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
     if let Some(agent) = running {
@@ -362,7 +387,15 @@ async fn done(
     let now = crate::acts::now_ms();
     let id = record.id.clone();
     let taker = taken_by.map(str::to_owned);
+    let judged = record.starts_at;
     let written = blocking(move || {
+        let _one = crate::trees::ONE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let launches = store.open()?;
+        if launches.iter().any(|l| l.id == id && l.starts_at != judged) {
+            return Err("it is not released: its agent was started meanwhile".to_owned());
+        }
         store.rewrite(&id, |record| {
             record.done_at = Some(now);
             record.taken_by = taker.or(record.taken_by.take());

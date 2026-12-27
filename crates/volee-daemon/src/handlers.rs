@@ -14,7 +14,9 @@ use volee_proto::methods::{
 };
 use volee_proto::prepare;
 use volee_proto::questions::{Answers, Ask};
-use volee_proto::records::{RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut};
+use volee_proto::records::{
+    LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+};
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::AgentPanes;
 
@@ -96,6 +98,9 @@ pub(crate) async fn dispatch(
         RecordsClose::NAME => respond(
             crate::missions::not_started(shared, peer, parse::<RecordsClose>(params)?).await,
         ),
+        LaunchStarts::NAME => {
+            respond(crate::missions::starts(shared, parse::<LaunchStarts>(params)?).await)
+        }
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
         }

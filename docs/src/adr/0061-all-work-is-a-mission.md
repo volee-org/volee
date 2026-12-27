@@ -153,6 +153,21 @@ unless `repos.<name>.versions = false`.
   chose it launches it; with no client there it waits, says so, and the report to the
   lead names it.
 
+- **A launch is under way from the moment it is asked for until its agent is seen**, or
+  until it is sure that none comes. The preparation of its project is part of it. A launch
+  is known by its id, never by its name: two may have one name. While it is under way:
+  - it is not released, its mission is not closed, and the refusal says why. Either would
+    say that something ended which is about to run;
+  - its folder is taken, for another launch of the same name too;
+  - the client asks the daemon again (`launch.starts`) right before it starts the agent,
+    and starts nothing when the launch was released or given up, when the mission is
+    closed or closes, or when that agent runs already.
+
+  The agent is taken for not coming two minutes after it was to start, unless a program
+  still runs with its id: one that asks something in its terminal may not be listed yet.
+  One whose preparation failed or was stopped waits for the person, who gives it up before
+  the mission is closed.
+
 ### Where it is kept
 
 The mission stays the launch record of kind mission, now with its actions in its

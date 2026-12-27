@@ -255,6 +255,8 @@ struct Around<'a> {
     base: &'a dyn Fn(&Path) -> Option<String>,
     /// Whether an agent lives in a folder.
     lived_in: &'a dyn Fn(&Path) -> bool,
+    /// Whether the agent of a launch may still come.
+    under_way: &'a dyn Fn(&LaunchRecord) -> bool,
     /// Writes a branch on the open launch of that coordinator, or takes it off
     /// with `false`. Refuses when the mission was closed.
     note: &'a dyn Fn(&str, &MissionTree, bool) -> Result<(), String>,
@@ -322,7 +324,7 @@ fn seat(
         }
         tree.clone()
     } else {
-        make(&repo, coordinator, known, around)?
+        make(&repo, coordinator, known, launches, around)?
     };
     let free = made.is_none() || is_free(&tree, &record, launches, around);
     let seat = |folder: PathBuf, own: bool| Seat {
@@ -339,6 +341,7 @@ fn seat(
     } else {
         let folder = repo.join(WORKTREES).join(&record.name);
         let branch = format!("worktree-{}", record.name);
+        nobody_makes(&folder, &record.id, launches, around)?;
         nothing_at(git, &repo, &folder, &branch)?;
         record.branch = Some(NewBranch {
             name: branch,
@@ -359,7 +362,7 @@ fn is_free(
     launches: &[LaunchRecord],
     around: &Around<'_>,
 ) -> bool {
-    let held = occupant(launches, &tree.folder).is_some_and(|by| by.name != record.name);
+    let held = occupant(launches, &tree.folder).is_some_and(|by| by.id != record.id);
     let at_rest = || {
         on_branch(around.git, &tree.folder, &tree.branch).is_ok_and(|on| on)
             && around
@@ -377,6 +380,32 @@ fn is_free(
 /// Whether `folder` is on `branch`: what is committed there goes on it.
 fn on_branch(git: &GitCli, folder: &Path, branch: &str) -> Result<bool, volee_git::GitError> {
     Ok(git.current_branch(folder)?.as_deref() == Some(branch))
+}
+
+/// Refuses a folder that the agent of another launch than `id` is about to make:
+/// both would work in it. Two launches may have one name.
+fn nobody_makes(
+    folder: &Path,
+    id: &str,
+    launches: &[LaunchRecord],
+    around: &Around<'_>,
+) -> Result<(), String> {
+    let mut others = launches.iter().filter(|other| {
+        other.id != id
+            && other
+                .seat
+                .as_ref()
+                .is_some_and(|seat| seat.folder == folder)
+            && (around.under_way)(other)
+    });
+    let Some(other) = others.next() else {
+        return Ok(());
+    };
+    Err(format!(
+        "an agent called {} is being launched in {}: choose another name",
+        other.name,
+        folder.display()
+    ))
 }
 
 /// Refuses a branch or a folder that is there: nobody knows whose work it is.
@@ -407,6 +436,7 @@ fn make(
     repo: &Path,
     coordinator: &LaunchRecord,
     before: Option<&MissionTree>,
+    launches: &[LaunchRecord],
     around: &Around<'_>,
 ) -> Result<MissionTree, String> {
     let (git, name) = (around.git, coordinator.name.as_str());
@@ -421,6 +451,7 @@ fn make(
     };
     let branch = format!("mission/{name}");
     let folder = repo.join(WORKTREES).join(name);
+    nobody_makes(&folder, "", launches, around)?;
     still_listed(git, repo, &folder)?;
     if let Some(tree) = before
         && take_up(git, tree).map_err(said)?
@@ -599,6 +630,7 @@ pub(crate) async fn give_seat(
     crate::launches::not_said(&mut record);
     let live = crate::acts::facts(shared).await?.live;
     let store = crate::ui::launch_store(shared)?;
+    let preparations = missions::preparations(shared);
     let (config, machine) = (shared.settings.clone(), shared.programs);
     let (given, made) = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -609,7 +641,12 @@ pub(crate) async fn give_seat(
             missions::not_closing(&store, mission)?;
         }
         let mut launches = store.open()?;
-        let opened = missions::opened(&store, &snapshot, &launches, &mut record, machine)?;
+        let all = missions::Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        let opened = missions::opened(&all, &launches, &mut record, machine)?;
         if opened.is_some() {
             launches = store.open()?;
         }
@@ -627,6 +664,8 @@ pub(crate) async fn give_seat(
                         volee_config::repo_at(&repos, repo)?.1.base.clone()
                     },
                     lived_in: &|folder| lives_in(&live, folder, machine),
+                    // One nobody can say anything of may come.
+                    under_way: &|launch| all.why(launch).map_or(true, |why| why.is_some()),
                     note: &|id, tree, there| {
                         let open = store.rewrite(id, |record| noted(record, tree, there))?;
                         open.then_some(()).ok_or_else(|| CLOSED.to_owned())
@@ -1033,6 +1072,7 @@ mod tests {
                     git: &GitCli::new(),
                     base: &|_| None,
                     lived_in: &|dir| self.lived.iter().any(|lived| lived == dir),
+                    under_way: &|_| true,
                     note: &|id, tree, there| {
                         let dead = || Err("the daemon died".to_owned());
                         match self.event {

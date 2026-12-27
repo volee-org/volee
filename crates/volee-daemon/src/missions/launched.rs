@@ -12,8 +12,8 @@ use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Origin, Step, frozen};
 
-use super::closes::STARTS_MS;
 use super::rights::open_one;
+use super::under_way::{Launches, STARTS_MS};
 use super::{add, asker, begin, is_only, is_open, is_taken, may_lead, new, next, opened_by};
 use super::{put_back, record_of};
 use crate::delegation::{Caller, Doubt};
@@ -77,15 +77,14 @@ fn is_the_same(store: &LaunchStore, known: &LaunchRecord, asked: &LaunchRecord) 
 
 /// Takes away the mission `mission` when it is only what is left of a launch
 /// that never came: its daemon, or its client, died halfway. Whoever asks again
-/// finds the name free. One whose agent may still come has the time a launch
-/// takes.
+/// finds the name free. Nothing goes while its agent may still come.
 fn cleared(
-    store: &LaunchStore,
-    snapshot: &Snapshot,
+    all: &Launches<'_>,
     launches: &[LaunchRecord],
     mission: &LaunchRecord,
     machine: ReadMachine,
 ) -> Result<bool, String> {
+    let store = all.store;
     let mut its = launches
         .iter()
         .filter(|l| l.id != mission.id && l.mission == mission.mission);
@@ -95,10 +94,9 @@ fn cleared(
     }
     if let Some(launch) = first {
         let heard = launch.session_id.as_deref();
-        let since = crate::acts::now_ms() - STARTS_MS;
-        if next::agent_of(snapshot, launch).is_some()
+        if next::agent_of(all.snapshot, launch).is_some()
             || heard.is_some_and(|session| store.was_heard(session))
-            || store.opened_at(&launch.id)?.is_none_or(|at| at > since)
+            || all.why(launch)?.is_some()
         {
             return Ok(false);
         }
@@ -137,12 +135,12 @@ impl Halves {
     /// mission with no agent, and an action given to one whose launch is closed.
     pub(super) fn clear(
         &mut self,
-        store: &LaunchStore,
-        snapshot: &Snapshot,
+        all: &Launches<'_>,
         launches: &[LaunchRecord],
         machine: ReadMachine,
         now: i64,
     ) -> Result<bool, String> {
+        let store = all.store;
         let mut changed = false;
         let mut seen = HashMap::new();
         for mission in launches.iter().filter(|l| l.kind == Place::Mission) {
@@ -163,7 +161,7 @@ impl Halves {
             let since = *self.0.get(&mission.id).unwrap_or(&now);
             if now - since < wait {
                 seen.insert(mission.id.clone(), since);
-            } else if start && cleared(store, snapshot, launches, mission, machine)? {
+            } else if start && cleared(all, launches, mission, machine)? {
                 changed = true;
             } else {
                 for launch in gone {
@@ -179,13 +177,12 @@ impl Halves {
 /// The name of the mission `worker` opens: its own, or with its repository when
 /// that one is somebody's in another repository.
 fn free_name(
-    store: &LaunchStore,
-    snapshot: &Snapshot,
+    all: &Launches<'_>,
     launches: &[LaunchRecord],
     worker: &LaunchRecord,
     machine: ReadMachine,
 ) -> Result<String, String> {
-    let name = &worker.name;
+    let (store, name) = (all.store, &worker.name);
     if !is_taken(store, launches, name) {
         return Ok(name.clone());
     }
@@ -203,7 +200,7 @@ fn free_name(
     // One that is only linked to that name may be anywhere.
     if its.peek().is_none() || its.any(here) {
         if let Some(mission) = record_of(launches, name)
-            && cleared(store, snapshot, launches, mission, machine)?
+            && cleared(all, launches, mission, machine)?
         {
             return Ok(name.clone());
         }
@@ -227,8 +224,7 @@ fn free_name(
 /// Opens the mission of a worker launched for none, named after it ([`free_name`]). `None`: it
 /// joins one that is there. Returns the id of the mission it opened.
 pub(crate) fn opened(
-    store: &LaunchStore,
-    snapshot: &Snapshot,
+    all: &Launches<'_>,
     launches: &[LaunchRecord],
     worker: &mut LaunchRecord,
     machine: ReadMachine,
@@ -242,10 +238,10 @@ pub(crate) fn opened(
         worker.mission.clone_from(&left.mission);
         return Ok(Some(id));
     }
-    let name = free_name(store, snapshot, launches, worker, machine)?;
+    let name = free_name(all, launches, worker, machine)?;
     let task = worker.task.as_deref().unwrap_or(&name);
     let mission = new(id.clone(), &name, task, &worker.cwd, worker.parent.clone());
-    if !store.join(&mission, None, |_| {}, None)? {
+    if !all.store.join(&mission, None, |_| {}, None)? {
         return Err("the mission could not be opened: try again".to_owned());
     }
     worker.mission = Some(name);

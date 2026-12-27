@@ -594,6 +594,7 @@ fn spawn_post(
                     program: crate::reports::program(),
                     machine: shared.programs,
                     halves: std::sync::Mutex::default(),
+                    preparations: shared.preparations.get().cloned(),
                 },
                 stop.clone(),
             ));

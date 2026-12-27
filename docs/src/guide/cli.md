@@ -111,7 +111,9 @@ really at work, or waiting for you, always blocks, with or without it.
 What was asked in the mission and has no result makes it refuse too, with the list:
 `--undone 2,3` closes past those actions, and one you did not name still blocks. What an
 agent only proposed does not. No mission is closed while an agent is being launched in
-it, or when one came since the command looked: run it again.
+it, the preparation of its project included, or when one came since the command looked:
+run it again. One whose preparation failed or was stopped is given up first (`volee
+prepare give-up`).
 The programs its agents started and that outlive them are asked to quit, never
 forced, when they are proven to be the mission's. Those that only work in one
 of its worktrees are listed (name, pid, since, directory) and left alone. A worktree where a program
@@ -319,8 +321,8 @@ volee release <worker> [--taken-by <who>] [--dry-run]
 
 says that a worker of a mission is done: its session ends, and its own worktree
 goes with the branch volee made for it. Its coordinator, the lead above it or you
-can ask for it. Nothing is ended, and the reason is said, when it works, asks
-something, has commits that are not in the mission's branch, something not
+can ask for it. Nothing is ended, and the reason is said, when it is being launched, when
+it works, asks something, has commits that are not in the mission's branch, something not
 committed or a message it did not get yet, when somebody looks at it in volee or
 with `claude attach`, or when a rule of [closing a
 mission](interface.md#closing-a-mission) would keep its worktree. volee cannot see that you are

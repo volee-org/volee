@@ -69,7 +69,7 @@ pub(super) fn keep(
     in_worktree: &dyn Fn(&UiAgent) -> bool,
 ) {
     let kept: BTreeSet<String> = lasting(records)
-        .filter_map(|record| Some((record, agent_of(record, agents)?)))
+        .filter_map(|record| Some((record, agent_of(record, records, agents)?)))
         .filter(|(record, agent)| {
             let landed = agent.changes.is_some_and(|c| c.merged && !c.dirty)
                 // Read elsewhere, they say nothing of its work.
@@ -127,12 +127,22 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
 }
 
 /// The listed agent of a record: by session id when volee knows it, else the
-/// one of that name in or under the launch directory.
-fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAgent> {
+/// one of that name in or under the launch directory that is of no other launch.
+fn agent_of<'a>(
+    record: &LaunchRecord,
+    records: &[LaunchRecord],
+    agents: &'a [UiAgent],
+) -> Option<&'a UiAgent> {
+    let of_another = |agent: &UiAgent| {
+        let mut sessions = records.iter().filter_map(|r| r.session_id.as_ref());
+        sessions.any(|session| *session == agent.session_id)
+    };
     match &record.session_id {
         Some(session) => agents.iter().find(|a| &a.session_id == session),
         None => agents.iter().rfind(|a| {
-            a.name.as_deref() == Some(record.name.as_str()) && a.cwd.starts_with(&record.cwd)
+            a.name.as_deref() == Some(record.name.as_str())
+                && a.cwd.starts_with(&record.cwd)
+                && !of_another(a)
         }),
     }
 }
@@ -165,7 +175,12 @@ fn doing(records: &[LaunchRecord], record: &LaunchRecord) -> Option<u32> {
 pub(super) fn link(records: &[LaunchRecord], agents: &mut [UiAgent]) -> Vec<String> {
     let found: Vec<(&LaunchRecord, String)> = records
         .iter()
-        .filter_map(|record| Some((record, agent_of(record, agents)?.session_id.clone())))
+        .filter_map(|record| {
+            Some((
+                record,
+                agent_of(record, records, agents)?.session_id.clone(),
+            ))
+        })
         .collect();
     for (record, session) in &found {
         if let Some(agent) = agents.iter_mut().find(|a| &a.session_id == session) {
@@ -232,7 +247,7 @@ pub(super) fn former_leads(
 ) {
     let of = |record: &LaunchRecord, agents: &[UiAgent]| {
         let lead = record.parent.as_deref()?;
-        let agent = agent_of(record, agents)?;
+        let agent = agent_of(record, records, agents)?;
         let gone = !agent.alive
             && agent.place == Place::Worker
             && (&agent.mission, &agent.left_by, &agent.parent) == (&None, &None, &None)

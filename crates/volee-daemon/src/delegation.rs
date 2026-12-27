@@ -435,18 +435,19 @@ pub(crate) fn may_put(
             None => Ok(()),
         };
     };
-    let said = |l: &LaunchRecord| LaunchRecord {
-        session_id: None,
-        left_by: None,
-        taken_by: None,
-        trees: None,
-        seat: None,
-        done_at: None,
-        no_session: false,
-        actions: Vec::new(),
-        version: None,
-        wrote_at: None,
-        ..l.clone()
+    // Without what the daemon noted on it since.
+    let said = |l: &LaunchRecord| {
+        let mut said = LaunchRecord {
+            session_id: None,
+            left_by: None,
+            taken_by: None,
+            trees: None,
+            seat: None,
+            done_at: None,
+            ..l.clone()
+        };
+        crate::launches::not_said(&mut said);
+        said
     };
     if said(known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
@@ -769,6 +770,14 @@ mod tests {
         };
         assert_eq!(put(&by("coord"), &started, &new, new_here), Ok(()));
         assert_eq!(put(&Caller::Person, &started, &new, new_here), Ok(()));
+        // The daemon noted something on it meanwhile.
+        let noted = LaunchRecord {
+            starts_at: Some(1),
+            wrote_at: Some(1),
+            launched_by: Some("coord".to_owned()),
+            ..new.clone()
+        };
+        assert_eq!(put(&by("coord"), &started, &noted, new_here), Ok(()));
         for caller in [by("boss"), by("api"), by("solo")] {
             assert!(put(&caller, &started, &new, new_here).is_err());
         }

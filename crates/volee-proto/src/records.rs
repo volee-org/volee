@@ -92,6 +92,10 @@ pub struct LaunchRecord {
     /// Without one, its task is a new action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<u32>,
+    /// On the launch of an agent: when a client last said that it starts it now,
+    /// in milliseconds since the Unix epoch. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
 }
 
 /// The branch of a mission in one repository, and its worktree.
@@ -163,7 +167,19 @@ impl Method for RecordsClose {
     type Output = Empty;
 }
 
-/// Parameters of [`RecordsClose`].
+/// Asked by a client right before it starts the agent of a launch, which may
+/// have waited for its project to be prepared. Refused, with the reason, when
+/// that agent is not wanted any more: the client then starts nothing.
+#[derive(Debug, Clone, Copy)]
+pub struct LaunchStarts;
+
+impl Method for LaunchStarts {
+    const NAME: &'static str = "launch.starts";
+    type Params = CloseParams;
+    type Output = Empty;
+}
+
+/// Parameters of [`RecordsClose`] and of [`LaunchStarts`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloseParams {
     /// The record's id.

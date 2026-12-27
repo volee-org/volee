@@ -116,6 +116,15 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
     parts(snapshot, mission)
         .into_iter()
         .filter_map(|agent| {
+            let name = display_name(agent);
+            if let Some(one) = &agent.preparation
+                && one.phase.needs_the_person()
+            {
+                return Some(format!(
+                    "{name} did not start: its project is not prepared, and it waits for you. \
+                     To give it up: volee prepare give-up {name}."
+                ));
+            }
             let running = agent.alive && agent.runs_a_subagent();
             let why = match standing(snapshot, agent) {
                 Standing::Permission => "waits for your permission",
@@ -127,7 +136,7 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                 _ if running => "has a subagent working",
                 Standing::Other => return None,
             };
-            Some(format!("{} {why}.", display_name(agent)))
+            Some(format!("{name} {why}."))
         })
         .collect()
 }
@@ -241,6 +250,22 @@ mod tests {
             asked_by: None,
         });
         assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+    }
+
+    #[test]
+    fn an_agent_whose_project_is_not_prepared_is_given_up_first() {
+        let mut card = agent("s1", "w");
+        card.state = Some(AgentState::NeedsInput {
+            request: InputRequest::Question,
+        });
+        card.preparation = Some(crate::prepare::Preparation {
+            phase: crate::prepare::Phase::Cancelled,
+            ..crate::prepare::Preparation::default()
+        });
+        let lines = holds_open(&snapshot(vec![card]), "m");
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with("w did not start:"), "{lines:?}");
+        assert!(lines[0].ends_with("volee prepare give-up w."), "{lines:?}");
     }
 
     #[test]

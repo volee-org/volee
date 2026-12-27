@@ -11,7 +11,8 @@ use std::time::Duration;
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
 use volee_proto::blocking::{self, BlockingError};
 use volee_proto::records::{
-    CloseParams, LAUNCH_VARIABLE, LaunchRecord, NewBranch, RecordsClose, RecordsPut, Seat,
+    CloseParams, LAUNCH_VARIABLE, LaunchRecord, LaunchStarts, NewBranch, RecordsClose, RecordsPut,
+    Seat,
 };
 use volee_proto::trees::MissionSeat;
 
@@ -219,12 +220,22 @@ fn renamed(asked: &LaunchRecord, given: &LaunchRecord) -> Option<String> {
     })
 }
 
-/// Starts the session of `plan`, in its tab or in the background.
+/// Starts the session of `plan`, in its tab or in the background. The daemon is
+/// asked right before: the launch may have waited, and its mission be closed or
+/// its agent released since.
 pub(super) fn place(
     plan: &Plan,
     setup: &Setup,
     adapters: &[Box<dyn Multiplexer>],
 ) -> Result<Placed, String> {
+    let params = CloseParams {
+        id: plan.record.id.clone(),
+    };
+    match blocking::call::<LaunchStarts>(&setup.socket, params, RECORD) {
+        // A daemon from before this cannot say.
+        Ok(_) | Err(BlockingError::OlderDaemon) => {}
+        Err(error) => return Err(format!("no agent was started: {error}")),
+    }
     match plan.place {
         Where::Tab(name) => in_tab(plan, adapters, name),
         Where::Background => in_background(plan, setup),
@@ -787,6 +798,48 @@ mod tests {
         assert_eq!(own[OsStr::new("TUIOS_PANE_TOKEN")], None);
         // A session that is no recorded launch carries none.
         assert_eq!(variables(&[])[OsStr::new("VOLEE_LAUNCH")], None);
+    }
+
+    /// Its mission was closed while its project was prepared.
+    #[test]
+    fn an_agent_nobody_waits_for_is_not_started() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+
+        let dir = tempfile::tempdir().unwrap();
+        let (socket, ran) = (dir.path().join("s"), dir.path().join("ran"));
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let daemon = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).unwrap();
+            let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+            let answer = serde_json::json!({"jsonrpc": "2.0", "id": request["id"],
+                "error": {"code": -32602, "message": "the mission cart was closed"}});
+            writeln!(&stream, "{answer}").unwrap();
+            request
+        });
+        let setup = Setup {
+            socket,
+            ..Setup::default()
+        };
+        let plan = Plan {
+            argv: vec!["touch".to_owned(), ran.display().to_string()],
+            env: Vec::new(),
+            cwd: dir.path().to_owned(),
+            place: Where::Background,
+            brief: None,
+            record: LaunchRecord {
+                id: "l1".to_owned(),
+                ..LaunchRecord::default()
+            },
+            fetch: None,
+        };
+        let why = place(&plan, &setup, &[]).unwrap_err();
+        assert!(why.contains("no agent was started: the mission cart was closed"));
+        let request = daemon.join().unwrap();
+        assert_eq!(request["method"], "launch.starts");
+        assert_eq!(request["params"]["id"], "l1");
+        assert!(!ran.exists());
     }
 
     /// A daemon that stops before it answers is asked again, for the same launch.

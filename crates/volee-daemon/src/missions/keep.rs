@@ -14,8 +14,8 @@ use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter};
 
-use super::closes::STARTS_MS;
 use super::next::{self, Who};
+use super::under_way::STARTS_MS;
 use super::{begin, letter_key, received, record_of};
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::reports::{StopFacts, settled};
@@ -222,6 +222,7 @@ pub(crate) struct Keeper {
     pub(crate) program: String,
     pub(crate) machine: volee_mux::programs::ReadMachine,
     pub(crate) halves: std::sync::Mutex<super::Halves>,
+    pub(crate) preparations: Option<Arc<crate::prepare::Preparations>>,
 }
 
 impl Keeper {
@@ -278,7 +279,13 @@ impl Keeper {
         let mut launches = self.store.open()?;
         let now = crate::acts::now_ms();
         let mut halves = self.halves.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut changed = halves.clear(&self.store, &snapshot, &launches, self.machine, now)?;
+        let preparations = self.preparations.as_ref().map(|all| all.views());
+        let all = super::Launches {
+            store: &self.store,
+            snapshot: &snapshot,
+            preparations: &preparations.unwrap_or_default(),
+        };
+        let mut changed = halves.clear(&all, &launches, self.machine, now)?;
         drop(halves);
         if changed {
             launches = self.store.open()?;

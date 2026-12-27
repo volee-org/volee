@@ -2937,6 +2937,13 @@ async fn a_place_a_client_made_up_delivers_nothing() {
 #[tokio::test]
 async fn work_on_no_branch_is_not_released_as_delivered() {
     let crew = Crew::new().await;
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-one") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     for on in [
         &["checkout", "-q", "--detach"][..],
         &["checkout", "-qb", "aside"],

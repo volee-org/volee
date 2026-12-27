@@ -9,6 +9,7 @@ mod keep;
 mod launched;
 mod next;
 mod rights;
+mod under_way;
 mod version;
 
 use std::path::Path;
@@ -29,6 +30,7 @@ pub(crate) use launched::{
 pub(crate) use next::effort_of;
 pub(crate) use next::{cited, inline, whose};
 pub(crate) use rights::{asker, may_lead};
+pub(crate) use under_way::{Launches, preparations, starts};
 pub(crate) use version::fix;
 
 /// The open launch that makes `mission`, whether an agent coordinates it or

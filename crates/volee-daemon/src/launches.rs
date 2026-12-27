@@ -93,7 +93,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.no_session = false;
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
-    record.launched_by = None;
+    (record.launched_by, record.starts_at) = (None, None);
 }
 
 /// Writes what a client says of a launch, once: a resume runs its options where

@@ -30,7 +30,8 @@ use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
 use volee_proto::prepare::{LaunchRef, PrepareAbandon, PrepareUnstarted, UnstartedParams};
 use volee_proto::records::{
-    CloseParams, EndingParams, LaunchRecord, RecordsClose, RecordsEnding, RecordsPut,
+    CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
+    RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
 use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
@@ -177,6 +178,50 @@ impl World {
         })
         .await;
         given
+    }
+
+    async fn release(&self, id: &str, step: ReleaseStep) -> (bool, String) {
+        let params = ReleaseParams {
+            session_id: id.to_owned(),
+            step,
+            ..ReleaseParams::default()
+        };
+        let said = self.client.call::<MissionRelease>(params).await.unwrap();
+        (said.ok, said.message)
+    }
+
+    /// Closes the mission `name` past its first action.
+    async fn close(&self, name: &str) -> Result<(), String> {
+        let params = CloseMissionParams {
+            name: name.to_owned(),
+            undone: vec![1],
+            ..CloseMissionParams::default()
+        };
+        let said = self.client.call::<RecordsCloseMission>(params).await;
+        said.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// What a client asks right before it starts the agent of `id`.
+    async fn starts(&self, id: &str) -> Result<(), String> {
+        let params = CloseParams { id: id.to_owned() };
+        let said = self.client.call::<LaunchStarts>(params).await;
+        said.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// Writes the launch `late`, in the place of `given`, asked for longer ago
+    /// than an agent takes to come.
+    fn late(&self, given: &LaunchRecord) {
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let at = i64::try_from(since.unwrap().as_millis()).unwrap() - 3 * 60_000;
+        let late = LaunchRecord {
+            id: "late".to_owned(),
+            name: "late".to_owned(),
+            session_id: Some("late".to_owned()),
+            action: None,
+            ..given.clone()
+        };
+        let body = serde_json::to_string(&late).unwrap();
+        self.store.put_launch("late", &body, at).unwrap();
     }
 
     async fn act(&self, mission: &str, what: Change) -> Answer {
@@ -1645,7 +1690,7 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
         let _by = common::run_by(stranger);
         world.fix("The total is wrong").await
     };
-    let close = volee_proto::records::CloseMissionParams {
+    let close = CloseMissionParams {
         name: "shop-1.2.1".to_owned(),
         by: None,
         summary: String::new(),
@@ -1657,7 +1702,7 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
     };
     world
         .client
-        .call::<volee_proto::records::RecordsCloseMission>(close)
+        .call::<RecordsCloseMission>(close)
         .await
         .unwrap();
     let again = world.fix("The tax is wrong").await;
@@ -1795,7 +1840,6 @@ async fn what_a_lead_ended_it_opens_again() {
 /// by its number, and nothing is ended before that.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn closing_a_mission_names_what_was_asked_and_not_done() {
-    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
     let world = start().await;
     let agent = common::a_process();
     world.launched("cart", None, agent).await;
@@ -1842,7 +1886,6 @@ async fn closing_a_mission_names_what_was_asked_and_not_done() {
 /// Its worktree, its branch and its agent would stay without a mission.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
-    use volee_proto::records::{CloseMissionParams, RecordsCloseMission};
     let world = start().await;
     let given = world.seat(world.worker("cart")).await.unwrap();
     world.mission("cart", |_| true).await;
@@ -1868,7 +1911,7 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
     };
     let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
     let said = said.unwrap_err().to_string();
-    assert!(said.contains("close it again"), "{said}");
+    assert!(said.contains("Try again in a moment"), "{said}");
     let there = |a: &UiAgent| a.session_id == "cart" && a.alive;
     world.snapshot(|s| s.agents.iter().any(there)).await;
     let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
@@ -2695,4 +2738,104 @@ async fn a_fix_from_who_volee_cannot_tell_is_refused() {
     world.launched("elsewhere", None, stranger).await;
     let _by = common::run_by(stranger);
     assert!(world.fix("The tax is wrong").await.ok);
+}
+
+/// Two agents in one worktree write over each other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_launches_of_one_name_never_share_a_folder() {
+    let world = start().await;
+    let pid = common::a_process();
+    world.launched("cart", None, pid).await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    world.sessions.lock().unwrap().clear();
+    world.harness.set(Vec::new());
+    world.snapshot(|s| !s.agents.iter().any(|a| a.alive)).await;
+    let (ok, why) = world.release("cart", ReleaseStep::Done).await;
+    assert!(ok, "{why}");
+    let tax = |id: &str| LaunchRecord {
+        id: id.to_owned(),
+        session_id: Some(id.to_owned()),
+        mission: Some("cart".to_owned()),
+        ..world.worker("tax")
+    };
+    let first = world.seat(tax("one")).await.unwrap().seat.unwrap();
+    assert!(!first.own);
+    let second = world.seat(tax("two")).await.unwrap().seat.unwrap();
+    assert_ne!(first.folder, second.folder);
+    // The folder of the second is not made yet: it is its own all the same.
+    let why = world.seat(tax("three")).await.unwrap_err();
+    assert!(
+        why.contains("an agent called tax is being launched in"),
+        "{why}"
+    );
+    // Nor does a mission of that name take it.
+    let why = world
+        .seat(LaunchRecord {
+            id: "four".to_owned(),
+            ..world.worker("tax")
+        })
+        .await;
+    assert!(why.unwrap_err().contains("is being launched in"));
+}
+
+/// Released, it would run in a place that is given to another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_not_seen_yet_is_not_released() {
+    let world = start().await;
+    let given = world.seat(world.worker("cart")).await.unwrap();
+    for step in [ReleaseStep::Check, ReleaseStep::Ends, ReleaseStep::Done] {
+        let (ok, why) = world.release("cart", step).await;
+        assert!(!ok && why.contains("its agent is not seen yet"), "{why}");
+    }
+    let folder = given.seat.clone().unwrap().folder;
+    world.list("cart", &folder, AgentState::Idle, common::a_process());
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.session_id == "cart" && a.alive))
+        .await;
+    // Another asks something in its terminal, and Claude Code does not list it.
+    world.late(&given);
+    let mut unseen = std::process::Command::new("sh")
+        .args(["-c", "sleep 60; true", "claude", "--session-id", "late"])
+        .spawn()
+        .unwrap();
+    let (ok, why) = world.release("late", ReleaseStep::Done).await;
+    let closed = world.close("cart").await;
+    let again = world.starts("late").await;
+    unseen.kill().unwrap();
+    unseen.wait().unwrap();
+    assert!(!ok && why.contains("does not list it yet"), "{why}");
+    let why = closed.unwrap_err();
+    assert!(why.contains("does not list it yet"), "{why}");
+    let why = again.unwrap_err();
+    assert!(why.contains("runs already"), "{why}");
+    // It never came: it is released, and nothing starts it after that.
+    let (ok, why) = world.release("late", ReleaseStep::Done).await;
+    assert!(ok, "{why}");
+    let why = world.starts("late").await.unwrap_err();
+    assert!(why.contains("was released"), "{why}");
+}
+
+/// What waits to start it asks again, and hears that nobody waits for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_is_started_only_while_its_launch_is_wanted() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    world.late(&given);
+    world.starts("late").await.unwrap();
+    // It is started now, however long ago it was asked for.
+    let why = world.close("cart").await.unwrap_err();
+    assert!(why.contains("late is being launched"), "{why}");
+    let unstarted = UnstartedParams {
+        launch: "late".to_owned(),
+        why: "claude is not there".to_owned(),
+    };
+    world
+        .client
+        .call::<PrepareUnstarted>(unstarted)
+        .await
+        .unwrap();
+    // It failed for sure: nothing holds the mission.
+    world.close("cart").await.unwrap();
+    let why = world.starts("late").await.unwrap_err();
+    assert!(why.contains("given up, or its mission was closed"), "{why}");
 }

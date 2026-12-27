@@ -651,6 +651,11 @@ impl LaunchStore {
         self.0.digest(session).last.is_some()
     }
 
+    /// Whether `session` said that it ended, and did not start again.
+    pub(crate) fn has_left(&self, session: &str) -> bool {
+        self.0.digest(session).left.is_some()
+    }
+
     /// Whether links alone make a mission of this name.
     pub(crate) fn is_linked(&self, mission: &str) -> bool {
         let named =
@@ -1162,8 +1167,14 @@ async fn may_drop(
         return Ok(());
     };
     let (snapshot, mission) = (Arc::clone(snapshot), mission.to_owned());
+    let preparations = crate::missions::preparations(shared);
     crate::support::blocking(move || {
-        crate::missions::may_close(&store, &snapshot, &mission, &told.0, told.1.as_deref())
+        let all = crate::missions::Launches {
+            store: &store,
+            snapshot: &snapshot,
+            preparations: &preparations,
+        };
+        crate::missions::may_close(&all, &mission, &told.0, told.1.as_deref())
     })
     .await?
     .map_err(DaemonError::InvalidParams)
