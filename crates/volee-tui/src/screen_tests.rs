@@ -1050,7 +1050,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
     assert!(wide.contains("pay-worker"), "{wide}");
     press(&mut app, &[KeyCode::Char('3')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("TO READ · 2"), "{messages}");
+    assert!(messages.contains("2 to read"), "{messages}");
     assert!(messages.contains("pay-worker"), "{messages}");
     insta::assert_snapshot!("ended_finished_messages_100x30", screen(&mut app, 100, 30));
 
@@ -1091,7 +1091,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
     press(&mut app, &[KeyCode::Char('3')]);
     let messages = screen(&mut app, 190, 50);
-    assert!(messages.contains("TO READ · 1"), "{messages}");
+    assert!(messages.contains("1 to read"), "{messages}");
     press(&mut app, &[KeyCode::Char('.')]);
     assert!(app.urgent().iter().any(|a| a.session_id == "pay-worker"));
 }

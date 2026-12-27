@@ -309,8 +309,11 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     assert!(shown.contains("it waits for your answer"), "{shown}");
     // It has no terminal to leave it to.
     assert_eq!(keys(&mut app, "t"), None);
+    // On Messages, an answer can be taken back for a moment.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.now += crate::messages::UNDO_MS;
     assert!(matches!(
-        key(&mut app, KeyCode::Enter),
+        app.answer_due(),
         Some(Effect::Call(Call::Decide(id, _))) if id == "msg:1"
     ));
 }

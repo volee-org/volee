@@ -465,6 +465,8 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
+    /// The first tab of Messages.
+    pub(crate) inbox: crate::messages::Inbox,
     /// Where a click chooses a message of it, by its place in the page.
     pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// What was under the button when it went down: the click is for that,
@@ -565,13 +567,20 @@ impl App {
         self.follow_selected(on);
         self.connection = Connection::Online;
         self.talk_is_old();
+        self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
         self.follow_lines();
         let asked = self
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
+        let on_a_line = self.on_the_inbox()
+            && self
+                .selected
+                .as_ref()
+                .is_some_and(|id| self.inbox_lines().contains(id));
         let on_closed = self.on_a_heading()
+            || on_a_line
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
@@ -1135,7 +1144,7 @@ impl App {
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                View::Messages => self.messages(),
+                View::Messages => self.inbox_lines(),
                 View::Tree if self.level() == Level::Zoom => self.zoomed(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
@@ -2077,6 +2086,10 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
+                if let Some(effect) = self.inbox_click(at) {
+                    self.arm();
+                    return self.played(effect);
+                }
                 let Pressed { message, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
                 if let Some(message) = message {
                     self.talk_choose(message);

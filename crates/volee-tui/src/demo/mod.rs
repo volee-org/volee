@@ -316,6 +316,11 @@ impl App {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
+                if let Some(agent) = find(snapshot, &session) {
+                    agent.waits_for_person = None;
+                }
+            }),
             Call::Work(session) => {
                 let work = self.work(&session)?.clone();
                 self.reply(Reply::Work(Box::new(work)))

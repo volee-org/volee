@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees                                                                                                                   daemon ok
+▌ For you  3 wait for you · 2 to read     Between agents
+
+  3 requests wait for you                                        ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                                                                 │                                                                                                              │
+   ! git push origin mission/volee-0-25-0                        │     O>     volee-0-25-0                                                                                      │
+     actions-daemon · 4 min                                      │     V0     mission · volee                                                                                   │
+                                                                 │            ? question · 12 min                                                                               │
+   ? Do I keep "The great oak" for the screen of the birds?      │                                                                                                              │
+     birds-nests · 21 min                                        │  Everything is green, but for 7 minor defects. Do I publish 0.25.0?                                          │
+                                                                 │                                                                                                              │
+ ▌ ? Do I publish 0.25.0?                                        │  You said yes "once all is green". The blocking one and the 3 important ones are fixed. Seven details of     │
+ ▌   volee-0-25-0 · 12 min                                       │  display are left: none loses any work.                                                                      │
+                                                                 │                                                                                                              │
+  2 to read, when you want                                       │  Your answer                                                                                                 │
+                                                                 │                                                                                                              │
+   ✓ A stopped lead leaves the tree at last                      │   1   Yes, publish. The 7 go into 0.26.0  advised                                                            │
+     absent-birds · 6 h                                          │       → It merges, publishes, then installs 0.25.0 on this Mac.                                              │
+                                                                 │                                                                                                              │
+   ✓ The design to take over is written down                     │   2   No, fix them first                                                                                     │
+     take-over · 9 d                                             │       → actions-screens fixes them, review-daemon reads, then it asks you again.                             │
+                                                                 │                                                                                                              │
+   ▸ Settled in the last day · 2                                 │   3   Show me the 7 first                                                                                    │
+                                                                 │       → It sends you the list here. Nothing is published meanwhile.                                          │
+                                                                 │                                                                                                              │
+                                                                 │   i   Answer in your own words                                                                               │
+                                                                 │                                                                                                              │
+                                                                 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+                                                                  Next
+                                                                 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+                                                                 │    ^>     absent-birds  finished · 6 h                                                                       │
+                                                                 │    AB     It has finished: A stopped lead leaves the tree at last                                            │
+                                                                 │                                                                                                              │
+                                                                 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MESSAGES                                                                                                       1-3 answer   i write   ↵ view   l between agents   ␣ menu   ? help   q tree

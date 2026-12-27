@@ -37,6 +37,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     app.width = area.width;
     app.hits.clear();
     app.talk_hits.clear();
+    app.inbox.hits.clear();
     app.still();
     app.act.whole = None;
     map::clear();
@@ -101,7 +102,7 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
         crate::aviary::draw(app, buffer);
         return;
     }
-    top(app, buffer, area);
+    app.inbox.low = top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
     let asked = !app.snapshot.decisions.is_empty();
@@ -322,7 +323,8 @@ pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) 
     Rect::new(area.x + 1, area.y + 1, area.width - 2, area.height - 2)
 }
 
-fn top(app: &App, buffer: &mut Buffer, area: Rect) {
+/// The three lines of the header; whether a banner took the second one.
+fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     let width = area.width;
     let mut x = put(buffer, area.x + 2, area.y, 7, "VOLEE", bold(theme::MAUVE)) + 3;
     for (index, view) in View::ALL.iter().enumerate() {
@@ -349,19 +351,36 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) {
     if at > x {
         put(buffer, at, area.y, width - at, &right, fg(theme::DIM));
     }
-    counters(app, buffer, Rect::new(area.x, area.y + 1, width, 1));
+    let line = Rect::new(area.x, area.y + 1, width, 1);
+    let bannered = banner(app, buffer, line);
+    if app.view == View::Messages && app.setup.is_none() {
+        // Its tabs and its counts go there.
+        if bannered {
+            return true;
+        }
+        let Some(free) = app.snapshot.disk_low else {
+            return false;
+        };
+        let words = format!("only {free} GB free");
+        put(
+            buffer,
+            line.x + 1,
+            line.y,
+            width,
+            &words,
+            bold(theme::YELLOW),
+        );
+        return true;
+    }
+    if !bannered {
+        counts(app, buffer, line);
+    }
     for x in area.x..area.right() {
         buffer[(x, area.y + 2)]
             .set_symbol("─")
             .set_style(fg(theme::FAINT));
     }
-}
-
-#[allow(clippy::too_many_lines)] // One line, read from left to right.
-fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
-    if !banner(app, buffer, area) {
-        counts(app, buffer, area);
-    }
+    bannered
 }
 
 /// What takes the place of the counts; `false` when nothing does.
@@ -1148,8 +1167,12 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         put(buffer, x, area.y, room, note, fg(theme::YELLOW));
         return;
     }
+    let here = app.message_keys(area.right().saturating_sub(x + 2));
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
+    } else if here.is_some() {
+        // The request on screen says whose it is.
+        String::new()
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {
@@ -1176,6 +1199,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("esc close".to_owned());
     } else if app.filtering {
         keys.push("↵ keep   esc clear".to_owned());
+    } else if let Some(here) = here {
+        keys.push(here);
     } else if let Some(held) = asked
         && (newcomer || app.demo.is_some())
     {

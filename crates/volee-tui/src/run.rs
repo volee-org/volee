@@ -688,15 +688,18 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
-        for next in [app.next_read(), app.next_work()] {
+        for next in [app.next_read(), app.next_work(), app.answer_due()] {
             if let Some(Effect::Call(asked)) = next {
                 call(&asked, &options.socket, &sender);
             }
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
-        if let Some(Effect::Call(asked)) = shown.idles() {
-            call(&asked, &options.socket, &sender);
+        let due = shown.answer_due();
+        for next in [shown.idles(), shown.played(due)] {
+            if let Some(Effect::Call(asked)) = next {
+                call(&asked, &options.socket, &sender);
+            }
         }
         shown.sample();
         let size = match terminal.size() {
@@ -777,6 +780,13 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
+    // What was answered in the last seconds leaves before the interface does.
+    while let Some(Effect::Call(Call::Decide(id, decision))) = app.answer_left() {
+        let answer = DecideParams { id, decision };
+        if let Err(error) = blocking::call::<Decide>(&options.socket, answer, LAST_ANSWER) {
+            tracing::warn!("an answer did not leave: {error}");
+        }
+    }
     live::io::tell_keys_apart(false, tmux);
     drop(view);
     drop(tool);
@@ -1010,6 +1020,9 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
     });
 }
 
+/// How long the last answers may take to leave when the interface quits.
+const LAST_ANSWER: Duration = Duration::from_secs(5);
+
 /// Asks the daemon, off the loop.
 #[allow(clippy::too_many_lines)]
 fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
@@ -1173,6 +1186,14 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 .map_err(|error| error.to_string());
                 Ok(Reply::Letter(session, key, sent))
             }
+            Call::NotWaiting(session_id, since) => acted(
+                "wait",
+                blocking::call::<volee_proto::waits::WaitsSetAside>(
+                    &socket,
+                    volee_proto::waits::SetWaitAside { session_id, since },
+                    quick,
+                ),
+            ),
             Call::TakeBack(session, id, text) => {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))

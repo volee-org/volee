@@ -10,11 +10,11 @@ use volee_proto::work::{Action, Asker, Origin, Step, TreeCard, Version, VersionC
 
 pub(crate) const NOW: i64 = 1_800_000_000_000;
 
-fn minutes(n: i64) -> i64 {
+pub(crate) fn minutes(n: i64) -> i64 {
     NOW - n * 60_000
 }
 
-fn agent(
+pub(crate) fn agent(
     id: &str,
     place: Place,
     parent: Option<&str>,
@@ -42,7 +42,7 @@ fn agent(
     }
 }
 
-fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
+pub(crate) fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     Changes {
         ahead,
         files,
@@ -54,7 +54,7 @@ fn changes(files: u32, insertions: u32, deletions: u32, ahead: u32) -> Changes {
     }
 }
 
-fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
+pub(crate) fn described(agent: &mut UiAgent, text: &str, by: DescribedBy) {
     agent.description = Some(Description {
         text: text.to_owned(),
         by,
