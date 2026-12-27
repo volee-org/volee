@@ -114,7 +114,16 @@ unless `repos.<name>.versions = false`.
 - Closing a mission names what was asked, or chosen, and has no result, and waits for
   one word about all of it (`--undone`, or Enter in the window). volee does not say what
   became of that work. The close is refused, before anything is stopped, when an action
-  or an agent is there that whoever closes did not see: close it again.
+  is there that whoever closes did not see: close it again.
+- **No mission is closed while an agent of it lives that the close does not stop.** Whoever
+  closes says which agents it stops, and which it leaves (volee could not end them, and
+  its report names them). The daemon holds the rule for every close, one mission or
+  several, in the window or by a command: it reads the sessions of Claude Code and the
+  running programs again before anything is stopped, right before it removes each
+  worktree, and right before it writes that the mission is closed. An agent that came, or
+  that somebody started again, keeps its worktree and its mission: close it again. volee
+  itself starts none again in a mission that closes. A session taken up outside volee in
+  the fraction of a second that is left after the last look cannot be prevented.
 - An agent is started only in a mission that is open, and two open missions never have
   the same name. The mission a worker opens takes the name of its repository too
   (`api-fix`) when another repository has something of that name.

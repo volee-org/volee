@@ -227,11 +227,11 @@ pub struct EndingParams {
     /// was told: the close drops them, and is refused when one is not named.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub undone: Vec<u32>,
-    /// Everyone of the mission that whoever closes it saw there, ended or not, by
-    /// session: the close is refused when somebody else is there, or is on their way.
-    /// `None`: an earlier volee, which does not say it.
+    /// The agents of the mission that live and are not to be stopped, by session:
+    /// the close is refused when one lives that is neither here nor in
+    /// `sessions`. `None`: an earlier volee, which does not say it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agents: Option<Vec<String>>,
+    pub leaves: Option<Vec<String>>,
     /// True before they are ended; false when `mission` is no longer being
     /// closed, or when `sessions` could not be ended.
     pub ends: bool,
@@ -248,7 +248,7 @@ impl EndingParams {
             sessions: vec![session.to_owned()],
             mission: None,
             undone: Vec::new(),
-            agents: None,
+            leaves: None,
             ends: true,
             by: None,
         }
@@ -291,9 +291,9 @@ pub struct CloseMissionParams {
     /// was told: the close drops them, and is refused when one is not named.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub undone: Vec<u32>,
-    /// Everyone of the mission that whoever closes it saw there, ended or not, by
-    /// session: the close is refused when somebody else is there, or is on their way.
-    /// `None`: an earlier volee, which does not say it.
+    /// The agents of the mission that live and were not stopped, by session: the
+    /// close is refused when another one lives. `None`: an earlier volee, which
+    /// does not say it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agents: Option<Vec<String>>,
+    pub leaves: Option<Vec<String>>,
 }

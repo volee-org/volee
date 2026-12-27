@@ -210,6 +210,11 @@ impl Agents {
         &self.sources.digests
     }
 
+    /// What reads the sessions, for whoever cannot wait for the next reading.
+    pub(crate) fn harness(&self) -> Arc<dyn Harness> {
+        Arc::clone(&self.harness)
+    }
+
     /// The projects ignored.
     pub(crate) fn ignored(&self) -> &Arc<crate::ignored::Ignored> {
         &self.sources.ignored

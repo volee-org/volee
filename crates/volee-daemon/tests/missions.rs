@@ -24,7 +24,10 @@ use volee_daemon::{
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
-use volee_proto::act::{Aside, Merge, MergeParams, SetAside, WorktreesSetAside};
+use volee_proto::act::{
+    Aside, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+};
+use volee_proto::again::{AgainClaim, ClaimParams};
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, ViewAgents, ViewParams};
 use volee_proto::paths::Paths;
@@ -1699,7 +1702,7 @@ async fn a_mission_opened_again_gives_nothing_to_who_had_the_first() {
         report: String::new(),
         frozen: false,
         undone: vec![1],
-        agents: None,
+        leaves: None,
     };
     world
         .client
@@ -1899,30 +1902,92 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
     let said = said.unwrap_err().to_string();
     assert!(said.contains("cart is being launched"), "{said}");
     let folder = given.seat.unwrap().folder;
-    world.list("cart", &folder, AgentState::Idle, common::a_process());
-    // Known to volee by a hook, and not to whoever closes: it would live on.
-    world.hook("cart", "UserPromptSubmit").await;
-    world.hook("cart", "Stop").await;
-    let by = |agents: &[&str]| {
-        let agents = agents.iter().map(|&a| a.to_owned()).collect();
-        CloseMissionParams {
-            agents: Some(agents),
-            ..close()
-        }
-    };
-    let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
-    let said = said.unwrap_err().to_string();
-    assert!(said.contains("Try again in a moment"), "{said}");
+    world.list("cart", &folder, AgentState::Idle, world.process.id());
     let there = |a: &UiAgent| a.session_id == "cart" && a.alive;
     world.snapshot(|s| s.agents.iter().any(there)).await;
+    let by = |leaves: &[&str]| CloseMissionParams {
+        leaves: Some(leaves.iter().map(|&a| a.to_owned()).collect()),
+        ..close()
+    };
+    // Whoever closes saw nobody in it: the agent would live on.
     let said = world.client.call::<RecordsCloseMission>(by(&[])).await;
     let said = said.unwrap_err().to_string();
-    assert!(said.contains("cart came in it meanwhile"), "{said}");
+    assert!(said.contains("cart runs in it"), "{said}");
+    // It was said to stay.
     world
         .client
         .call::<RecordsCloseMission>(by(&["cart"]))
         .await
         .unwrap();
+}
+
+/// The person takes its session up again while the mission closes, and Claude
+/// Code does not list it yet: neither its worktree nor its mission goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_started_again_meanwhile_keeps_its_worktree_and_its_mission() {
+    let world = start().await;
+    let mut first = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let given = world.launched("again", None, first.id()).await;
+    let folder = given.seat.unwrap().folder;
+    let ending = |sessions: &[&str]| EndingParams {
+        sessions: sessions.iter().map(|&s| s.to_owned()).collect(),
+        mission: Some("again".to_owned()),
+        undone: vec![1],
+        leaves: Some(Vec::new()),
+        ends: true,
+        by: None,
+    };
+    let close = || CloseMissionParams {
+        name: "again".to_owned(),
+        undone: vec![1],
+        leaves: Some(Vec::new()),
+        ..CloseMissionParams::default()
+    };
+    // It lives, and whoever closes does not say that it is to stop.
+    let said = world.client.call::<RecordsEnding>(ending(&[])).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("again runs in it"), "{said}");
+    let ends = ending(&["again"]);
+    world.client.call::<RecordsEnding>(ends).await.unwrap();
+    first.kill().unwrap();
+    first.wait().unwrap();
+    world.list("again", &folder, AgentState::Stopped, first.id());
+    world.snapshot(|s| s.agents.iter().all(|a| !a.alive)).await;
+    // volee starts none again while its mission closes.
+    let claim = ClaimParams {
+        session_id: "again".to_owned(),
+        ..ClaimParams::default()
+    };
+    let said = world.client.call::<AgainClaim>(claim).await.unwrap();
+    assert!(said.start.is_none(), "{said:?}");
+    let mut second = std::process::Command::new("perl")
+        .args(["-e", "sleep 60", "--", "--resume", "again"])
+        .spawn()
+        .unwrap();
+    let tidy = || TidyWorktree {
+        repo: world.repo.clone(),
+        path: folder.clone(),
+        closing: Some("again".to_owned()),
+        ..TidyWorktree::default()
+    };
+    let kept = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    second.kill().unwrap();
+    second.wait().unwrap();
+    assert!(
+        !kept.ok && kept.message.contains("again is in it"),
+        "{kept:?}"
+    );
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("again runs in it"), "{said}");
+    // It ended: both go.
+    let gone = world.client.call::<WorktreesTidy>(tidy()).await.unwrap();
+    assert!(gone.ok, "{gone:?}");
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    said.unwrap();
 }
 
 /// The person chose a step that an agent proposed; its agent is still to come.

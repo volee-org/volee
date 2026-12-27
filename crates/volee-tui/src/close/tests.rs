@@ -602,7 +602,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
         Some(at_rest(method))
     });
     let found = Plan {
-        agents: vec!["w1".to_owned()],
+        leaves: vec!["w2".to_owned()],
         mission: "m".to_owned(),
         stop: vec![Stop {
             name: "api".to_owned(),
@@ -620,7 +620,7 @@ fn the_daemon_knows_a_mission_closes_before_an_agent_stops_and_when_it_failed() 
     let (first, stopped) = asked.first().unwrap();
     assert_eq!(
         *first,
-        serde_json::json!({"sessions": ["w1"], "mission": "m", "agents": ["w1"], "ends": true})
+        serde_json::json!({"sessions": ["w1"], "mission": "m", "leaves": ["w2"], "ends": true})
     );
     assert!(!stopped, "said before anything is stopped");
     let (last, stopped) = asked.last().unwrap();

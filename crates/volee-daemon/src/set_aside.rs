@@ -241,7 +241,8 @@ async fn close(
     };
     let params = CloseMissionParams {
         undone: given_up,
-        agents: None,
+        // Nobody is stopped here: whoever lives in it keeps it open.
+        leaves: Some(Vec::new()),
         name: name.to_owned(),
         by: by.cloned(),
         summary: String::new(),

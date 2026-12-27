@@ -1734,7 +1734,7 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
             report: String::new(),
             frozen: false,
             undone: vec![1, 2],
-            agents: Some(["s-coord", "s-one", "s-two"].map(str::to_owned).to_vec()),
+            leaves: Some(Vec::new()),
         })
         .await
         .unwrap();
@@ -2545,7 +2545,7 @@ async fn a_mission_opened_by_0_23_1_ends_the_way_it_began() {
             report: String::new(),
             frozen: false,
             undone: vec![1],
-            agents: None,
+            leaves: None,
         })
         .await
         .unwrap();

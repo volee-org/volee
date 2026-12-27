@@ -1008,7 +1008,11 @@ pub(crate) async fn close_mission(
         shared,
         &snapshot,
         &params.name,
-        (params.undone.clone(), params.agents.clone()),
+        Known {
+            undone: params.undone.clone(),
+            knows: params.leaves.clone(),
+            stopped: true,
+        },
     )
     .await?;
     // Whoever asks, for the journal and for what stays.
@@ -1155,26 +1159,70 @@ pub(crate) fn reports_file(shared: &Arc<Shared>) -> Option<PathBuf> {
     shared.services.get()?.reports_file.clone()
 }
 
-/// Refuses to close `mission` when something asked is not done, or somebody is
-/// there, that whoever closes it was not `told` of.
+/// What whoever closes a mission says of it.
+struct Known {
+    /// The actions they know are not done.
+    undone: Vec<u32>,
+    /// The living agents they know of: those they stop, and those they leave.
+    /// `None`: an earlier volee, which does not say it.
+    knows: Option<Vec<String>>,
+    /// Whether those to stop were stopped.
+    stopped: bool,
+}
+
+/// How long an agent that was just stopped may take to be gone.
+const GONE: Duration = Duration::from_secs(5);
+
+/// Refuses to close `mission` when something asked is not done, or an agent
+/// lives there, that whoever closes it does not know of. The one rule of every
+/// close, asked before anything is stopped and again before it is written.
 async fn may_drop(
     shared: &Arc<Shared>,
     snapshot: &Arc<Snapshot>,
     mission: &str,
-    told: (Vec<u32>, Option<Vec<String>>),
+    told: Known,
 ) -> Result<(), DaemonError> {
     let Ok(store) = launch_store(shared) else {
         return Ok(());
     };
     let (snapshot, mission) = (Arc::clone(snapshot), mission.to_owned());
     let preparations = crate::missions::preparations(shared);
+    let harness = crate::missions::harness(shared);
+    let actions = shared.services.get().and_then(|s| s.actions.clone());
     crate::support::blocking(move || {
         let all = crate::missions::Launches {
             store: &store,
             snapshot: &snapshot,
             preparations: &preparations,
         };
-        crate::missions::may_close(&all, &mission, &told.0, told.1.as_deref())
+        crate::missions::may_close(&all, &mission, &told.undone)?;
+        let Some(knows) = told.knows else {
+            return Ok(());
+        };
+        let not_closed = volee_proto::mission::NOT_CLOSED;
+        // volee was asked to start it again, and it runs in a moment.
+        let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+        if let Some(actions) = actions
+            && let Some(agent) = there.find(|a| actions.starts_again(&a.session_id))
+        {
+            let name = volee_proto::mission::display_name(agent);
+            return Err(format!(
+                "{not_closed}\n{name} is being started again. Try again in a moment."
+            ));
+        }
+        let until = std::time::Instant::now() + GONE;
+        loop {
+            let found = crate::missions::Alive::read(harness.as_deref())
+                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive));
+            let why = match found {
+                Ok(None) => return Ok(()),
+                Ok(Some(why)) | Err(why) => why,
+            };
+            if !told.stopped || std::time::Instant::now() >= until {
+                return Err(format!("{not_closed}\n{why}"));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
     })
     .await?
     .map_err(DaemonError::InvalidParams)
@@ -1204,7 +1252,14 @@ pub(crate) async fn ending(
             shared,
             &snapshot,
             mission,
-            (params.undone.clone(), params.agents.clone()),
+            Known {
+                undone: params.undone.clone(),
+                knows: params
+                    .leaves
+                    .clone()
+                    .map(|leaves| [leaves, params.sessions.clone()].concat()),
+                stopped: false,
+            },
         )
         .await?;
     }

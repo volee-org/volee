@@ -1685,6 +1685,9 @@ pub(crate) async fn tidy(
     let by = lead
         .as_ref()
         .map_or_else(String::new, |name| format!("removed by agent {name}: "));
+    let harness = crate::missions::harness(shared);
+    let store = crate::ui::launch_store(shared).ok();
+    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     let key = lead.map_or_else(String::new, |_| format!(". {TIDY_KEY}"));
     let tidied = blocking(move || {
         let landed = row.delivered.as_ref().or(row.if_agreed.as_ref());
@@ -1698,6 +1701,24 @@ pub(crate) async fn tidy(
         };
         if let Some(why) = would_go {
             return acted(false, &format!("Kept: {why}{key}"));
+        }
+        // An agent started again since the list was read, for the same reason.
+        if let (Some(store), Some(snapshot)) = (&store, &snapshot)
+            && !params.dry_run
+        {
+            let all = crate::missions::Launches {
+                store,
+                snapshot,
+                preparations: &[],
+            };
+            let there = match crate::missions::Alive::read(harness.as_deref()) {
+                Ok(alive) => crate::missions::lives_in(&all, &row.path, &alive)
+                    .map(|name| format!("{name} is in it")),
+                Err(why) => Some(why),
+            };
+            if let Some(why) = there {
+                return acted(false, &format!("Kept: {why}{key}"));
+            }
         }
         // Whoever asks: the interface, a command or another client.
         if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {

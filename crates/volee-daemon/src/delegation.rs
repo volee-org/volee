@@ -688,7 +688,7 @@ mod tests {
             ends: true,
             by: None,
             undone: Vec::new(),
-            agents: None,
+            leaves: None,
         };
         for asked in [&one, &mission] {
             assert_eq!(may_end(&tree, &Caller::Person, asked), Ok(()));
@@ -867,7 +867,7 @@ mod tests {
             ends: true,
             by: None,
             undone: Vec::new(),
-            agents: None,
+            leaves: None,
         };
         ["boss", "other", "coord", "api", "solo"]
             .into_iter()

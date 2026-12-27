@@ -145,9 +145,9 @@ pub struct Plan {
     pub roots: Vec<u32>,
     /// The launches of the mission's agents that are stopped or ended.
     pub launches: Vec<String>,
-    /// Everyone there when this was decided: the daemon refuses the close when
-    /// somebody else came since.
-    pub agents: Vec<String>,
+    /// Those that live and are not stopped, by session. The report names them,
+    /// and the daemon refuses the close when another one lives.
+    pub leaves: Vec<String>,
     /// The sessions of those agents.
     pub sessions: Vec<String>,
     /// The worktrees of the mission's agents, those that stay too.
@@ -273,7 +273,6 @@ pub fn plan(
         .into_iter()
         .filter(|a| a.place != Place::Lead)
         .collect();
-    plan.agents = agents.iter().map(|a| a.session_id.clone()).collect();
     let mut unplaced: Vec<&str> = Vec::new();
     // Ended, though the snapshot and the worktrees still show them.
     let mut ended: Vec<&UiAgent> = Vec::new();
@@ -287,6 +286,7 @@ pub fn plan(
                 ..Note::default()
             });
             unplaced.push(&agent.session_id);
+            plan.leaves.push(agent.session_id.clone());
             continue;
         }
         match find(agent) {
@@ -306,6 +306,10 @@ pub fn plan(
                     ..Note::default()
                 });
                 unplaced.push(&agent.session_id);
+                // The card of one that is being launched is no agent yet.
+                if agent.preparation.is_none() {
+                    plan.leaves.push(agent.session_id.clone());
+                }
             }
         }
     }
@@ -1076,7 +1080,7 @@ impl<'a> Announced<'a> {
                 sessions,
                 mission: Some(plan.mission.clone()),
                 undone: closing.undone.clone(),
-                agents: Some(plan.agents.clone()),
+                leaves: Some(plan.leaves.clone()),
                 ends: true,
                 by: by.map(str::to_owned),
             },
@@ -1097,7 +1101,7 @@ impl Drop for Announced<'_> {
                 sessions: Vec::new(),
                 mission: Some(self.mission.to_owned()),
                 undone: Vec::new(),
-                agents: None,
+                leaves: None,
                 ends: false,
                 by: self.by.map(str::to_owned),
             },
@@ -1149,6 +1153,7 @@ pub fn run(
         ..Report::default()
     };
     let mut under_lead = plan.under_lead.clone();
+    let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
     let _closing = Announced::new(plan, closing, reach).map_err(|why| {
         if why.starts_with(volee_proto::mission::NOT_CLOSED) {
@@ -1185,6 +1190,7 @@ pub fn run(
             Ok(_) => report.stopped.push(stop.name.clone()),
             Err(why) => {
                 all_stopped = false;
+                leaves.push(stop.session.clone());
                 report.untouched.push(Note {
                     name: stop.name.clone(),
                     why,
@@ -1246,7 +1252,7 @@ pub fn run(
         report: report.line(),
         frozen: closing.frozen,
         undone: closing.undone.clone(),
-        agents: Some(plan.agents.clone()),
+        leaves: Some(leaves),
     };
     // Nothing was left by the first close: there is no record to change.
     if plan.resumed && plan.is_empty() {

@@ -3,6 +3,7 @@
 //! the records is in [`launched`].
 
 mod acts;
+mod alive;
 mod closes;
 mod facts;
 mod keep;
@@ -21,6 +22,7 @@ use volee_proto::work::{Action, Asker, Origin, Step, frozen, one_line, undone};
 use crate::ui::LaunchStore;
 
 pub(crate) use acts::{act, done};
+pub(crate) use alive::{Alive, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};

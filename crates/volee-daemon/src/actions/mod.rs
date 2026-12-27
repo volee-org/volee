@@ -249,6 +249,13 @@ impl Handing {
         held.claimed.get(session).is_some_and(Claimed::stands)
     }
 
+    /// Whether a client starts `session` again.
+    fn starts_again(&self, session: &str) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let claim = held.claimed.get(session);
+        claim.is_some_and(|claim| claim.stands() && !claim.ends)
+    }
+
     /// Keeps `session` for the client that has it already, or claims it.
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -708,6 +715,11 @@ impl Actions {
     /// Whether a client starts or ends `session`.
     pub(crate) fn claimed(&self, session: &str) -> bool {
         self.handing.claimed(session)
+    }
+
+    /// Whether a client starts `session` again.
+    pub(crate) fn starts_again(&self, session: &str) -> bool {
+        self.handing.starts_again(session)
     }
 
     /// Keeps `session` for the client that ended it (ADR 0050).

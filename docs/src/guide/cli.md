@@ -111,8 +111,8 @@ really at work, or waiting for you, always blocks, with or without it.
 What was asked in the mission and has no result makes it refuse too, with the list:
 `--undone 2,3` closes past those actions, and one you did not name still blocks. What an
 agent only proposed does not. No mission is closed while an agent is being launched in
-it, the preparation of its project included, or when one came since the command looked:
-run it again. One whose preparation failed or was stopped is given up first (`volee
+it, the preparation of its project included, or while one runs that the command was not
+to stop, because it came or was started again since it looked: run it again. One whose preparation failed or was stopped is given up first (`volee
 prepare give-up`).
 The programs its agents started and that outlive them are asked to quit, never
 forced, when they are proven to be the mission's. Those that only work in one

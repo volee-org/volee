@@ -180,9 +180,11 @@ fn on_mission(
     }
     let coordinated = !mission.no_session;
     let rests = matches!(agent.state, Some(AgentState::Idle | AgentState::Done));
-    let delivered = agent
-        .changes
-        .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
+    // One that wrote nothing yet has delivered nothing.
+    let delivered = record.wrote_at.is_some()
+        && agent
+            .changes
+            .is_some_and(|changes| !changes.dirty && (!seat.own || changes.ahead == 0));
     Some(match (coordinated && rests && delivered, seat.own) {
         (true, _) => OnMission::Delivered,
         (false, true) => OnMission::Beside,
@@ -503,6 +505,7 @@ mod tests {
                     own,
                     ..Seat::default()
                 }),
+                wrote_at: Some(1),
                 ..record(Place::Worker, "cart", Some("w"))
             },
         ];
@@ -521,6 +524,9 @@ mod tests {
             let said = rests(own, |records, _| records[0].no_session = true);
             assert_eq!(said.on_mission, Some(alone), "{own}");
         }
+        // It was just launched: nothing is ahead, and nothing was delivered.
+        let new = rests(true, |records, _| records[1].wrote_at = None);
+        assert_eq!(new.on_mission, Some(OnMission::Beside));
         let late = rests(true, |_, agent| {
             agent.changes = Some(volee_proto::ui::Changes {
                 ahead: 1,
