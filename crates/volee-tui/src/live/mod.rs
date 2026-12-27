@@ -48,6 +48,19 @@ pub(crate) enum ViewMode {
     Insert,
 }
 
+/// What became of a conversation whose agent goes on in another session.
+#[allow(dead_code)] // For the settings of an agent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Moved {
+    /// It is not in front: nothing changed.
+    NotInFront,
+    /// The person writes in it, or did when its agent went away: it stays on the
+    /// old session. `esc`, then `↵`, opens the new one.
+    Written,
+    /// It moved. The effect opens the new screen, which closes the old one.
+    Opens(Effect),
+}
+
 /// How the last drawing placed the pane, for the wheel.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Placed {
@@ -93,6 +106,8 @@ pub(crate) struct LiveView {
     /// What was typed for it in INSERT and is not sent: what waits, then what
     /// is typed once it is gone.
     pub(crate) text: Unsent,
+    /// The session its agent goes on in, when the person was writing here.
+    goes_on: Option<String>,
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
@@ -120,6 +135,7 @@ impl LiveView {
             fresh: false,
             waiting: false,
             text: Unsent::default(),
+            goes_on: None,
             own: false,
             sized: None,
             frame: None,
@@ -709,30 +725,35 @@ impl App {
 
     /// Moves the conversation in front from the session `from` to `to`, which
     /// goes on with the same agent (Claude Code started again, for instance).
-    /// Nothing happens when another one is in front, or none. It opens in
-    /// NORMAL and no key goes with it: what is being typed is for the old one,
-    /// so it is held (ADR 0041), and what the old one never got is said.
-    /// A window open over the conversation stays. The effect opens the new
-    /// screen, which closes the old one. A text whose agent went away stays: only
-    /// the person leaves it.
+    /// In NORMAL it opens in NORMAL and no key goes with it: what is being typed
+    /// is held (ADR 0041), and what the old one never got is said. In INSERT it
+    /// stays: what is written is for the old one, whose end leaves the text in
+    /// sight (ADR 0064). A window open over the conversation stays too.
     #[allow(dead_code)] // For the settings of an agent.
-    pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Option<Effect> {
-        let view = self.live.as_ref()?;
-        if view.session != from || view.bereft() {
-            return None;
-        }
+    pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Moved {
+        let Some(view) = self.live.as_mut().filter(|view| view.session == from) else {
+            return Moved::NotInFront;
+        };
+        let writing = view.mode == ViewMode::Insert;
         let lost = view.loses();
         let opened = LiveView::opening(to, &view.name);
+        if writing {
+            view.goes_on = Some(to.to_owned());
+        }
         let before = self.before();
-        self.live = Some(opened);
+        // It is what `↵` opens once the conversation closes.
         if self.selected.as_deref() == Some(from) {
             self.selected = Some(to.to_owned());
         }
+        if writing {
+            return Moved::Written;
+        }
+        self.live = Some(opened);
         self.arrived(&before);
         if lost {
             self.mention(NOT_SENT.to_owned());
         }
-        Some(Effect::View(to.to_owned()))
+        Moved::Opens(Effect::View(to.to_owned()))
     }
 
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {

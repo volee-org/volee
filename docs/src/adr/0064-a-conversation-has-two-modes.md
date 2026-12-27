@@ -52,7 +52,9 @@ agent, or it is lost.
    text is in no log and on no disk, has 20,000 characters at most and says when it is
    cut, and goes with the window. It does not claim to be all: what a program was given
    and never read is lost with it. The same is found under a window that was open over
-   the conversation, once it closes.
+   the conversation, once it closes. An agent that goes on in another session moves the
+   conversation there in NORMAL only: in INSERT it stays, and the new one is opened by
+   the person.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
    mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL
    may send, and only while it still reads the mouse. For any other, the view

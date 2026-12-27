@@ -7,7 +7,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
-use super::{Early, LiveView, NOT_SENT, Said, Sight, ViewMode};
+use super::{Early, LiveView, Moved, NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -1220,31 +1220,21 @@ fn a_word_that_starts_with_a_command_answers_nothing_in_what_it_opened() {
 #[test]
 fn a_conversation_moved_to_another_session_takes_no_key_with_it() {
     let moved = |app: &mut App| {
-        let effect = app.move_the_view("api-orders", "api-orders-2");
-        assert_eq!(effect, Some(Effect::View("api-orders-2".to_owned())));
+        let to = app.move_the_view("api-orders", "api-orders-2");
+        assert_eq!(to, Moved::Opens(Effect::View("api-orders-2".to_owned())));
         let view = app.live.as_ref().unwrap();
         assert_eq!(view.session, "api-orders-2");
         assert_eq!(view.name, "api-orders", "the same agent");
         assert_eq!(view.mode, ViewMode::Normal);
         assert_eq!(app.selected.as_deref(), Some("api-orders-2"));
     };
-    // In the middle of a sentence: the rest is neither sent nor a command.
-    let mut app = viewing(80, 24);
-    for c in "please ".chars() {
-        app.now += 100;
-        assert!(press(&mut app, KeyCode::Char(c), KeyModifiers::NONE).is_some());
-    }
+    // What is typed as it moves is neither sent nor a command.
+    let mut app = reading(80, 24);
+    pause(&mut app);
     moved(&mut app);
-    for c in "fix it and quit, no d ] [ i".chars() {
-        app.now += 100;
-        assert_eq!(
-            press(&mut app, KeyCode::Char(c), KeyModifiers::NONE),
-            None,
-            "{c}"
-        );
-        assert_eq!(mode(&app), Some(ViewMode::Normal), "{c}");
-        assert!(app.asks.is_none() && app.overlay.is_none(), "{c}");
-    }
+    assert_eq!(burst(&mut app, "quit, no d ] [ i", 100), "");
+    assert_eq!(mode(&app), Some(ViewMode::Normal));
+    assert_eq!(app.live.as_ref().unwrap().session, "api-orders-2");
     assert_eq!(app.paste("the end"), None);
     assert!(app.dropped_words().is_some(), "it is said");
     // After a pause, an `i` writes to the new one.
@@ -1256,16 +1246,66 @@ fn a_conversation_moved_to_another_session_takes_no_key_with_it() {
     let mut app = self::app();
     press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
     press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     moved(&mut app);
     assert_eq!(app.note.as_deref(), Some(NOT_SENT));
 
     // Not the one in front, or none: nothing moves.
     let mut app = viewing(80, 24);
-    assert_eq!(app.move_the_view("lead-shop", "other"), None);
+    assert_eq!(app.move_the_view("lead-shop", "other"), Moved::NotInFront);
     assert_eq!(app.live.as_ref().unwrap().session, "api-orders");
     app.live = None;
-    assert_eq!(app.move_the_view("api-orders", "other"), None);
+    assert_eq!(app.move_the_view("api-orders", "other"), Moved::NotInFront);
     assert!(app.live.is_none());
+}
+
+#[test]
+fn a_conversation_written_in_does_not_move_to_another_session() {
+    let opening = || {
+        let mut app = app();
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        app
+    };
+    for (app, waited) in [(opening(), "so "), (viewing(80, 24), "")] {
+        for ended in [false, true] {
+            let mut app = app.clone();
+            pause(&mut app);
+            assert_eq!(burst(&mut app, "so ", 100), "so ");
+            let gone = || Said::Update(Update::Gone("closed".to_owned()));
+            if ended {
+                app.by_itself(|app| app.live_said(gone()));
+            }
+            let mut next = app.snapshot.clone();
+            let mut again = app.agent("api-orders").unwrap().clone();
+            again.session_id = "api-orders-2".to_owned();
+            next.agents.retain(|agent| agent.session_id != "api-orders");
+            next.agents.push(again);
+            let to = app.move_the_view("api-orders", "api-orders-2");
+            assert_eq!(to, Moved::Written);
+            app.by_itself(|app| app.take(next));
+            // The old terminal ends, before or after.
+            if !ended {
+                app.by_itself(|app| app.live_said(gone()));
+            }
+            assert_eq!(burst(&mut app, SENTENCE, 4_000), "");
+            assert_eq!(mode(&app), Some(ViewMode::Insert));
+            assert_eq!(app.live.as_ref().unwrap().session, "api-orders");
+            assert!(app.asks.is_none() && app.overlay.is_none());
+            assert_eq!(kept(&app), format!("{waited}{SENTENCE}"));
+            // The way to the new one is said, and is the one.
+            let shown = screen(&mut app, 100, 30);
+            assert!(
+                shown.contains("esc closes, then ↵ opens it again"),
+                "{shown}"
+            );
+            press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+            pause(&mut app);
+            assert_eq!(
+                press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+                Some(Effect::View("api-orders-2".to_owned()))
+            );
+        }
+    }
 }
 
 #[test]
