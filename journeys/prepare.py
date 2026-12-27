@@ -147,7 +147,7 @@ def run(j):
               ui.sees("preparing", "bun install", timeout=30), ui.screen())
     ui.keys("Escape", "1")
     j.check("no agent runs meanwhile", listed_session(j, one) is None)
-    sizes("the card that is prepared", "preparing · bun install")
+    sizes("the card that is prepared", one, "⠿ prep")
     session = j.wait(lambda: listed_session(j, one), 90, 0.5)
     j.require("then its agent starts", session, ui.screen())
     j.ids.append(session.get("sessionId"))
