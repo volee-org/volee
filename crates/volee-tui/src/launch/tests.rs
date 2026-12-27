@@ -659,7 +659,7 @@ fn who_pushes_does_it_on_the_yes_of_the_person() {
 /// is written.
 #[test]
 fn no_instruction_says_the_old_rules() {
-    const OLD: [&str; 15] = [
+    const OLD: [&str; 16] = [
         "say for what in your last message",
         "say for what and end your turn",
         "also in your last message",
@@ -670,6 +670,7 @@ fn no_instruction_says_the_old_rules() {
         "(or the askuserquestion tool)",
         "counts as the person's",
         "counts as yours",
+        "to publish or to install included",
         "counts as theirs",
         "tell them with ask_human",
         "tell the person with ask_human",
@@ -681,7 +682,10 @@ fn no_instruction_says_the_old_rules() {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 read(&path, all);
-            } else if path.extension().is_some_and(|e| e == "rs" || e == "md") {
+            } else if path
+                .extension()
+                .is_some_and(|e| e == "rs" || e == "md" || e == "lua")
+            {
                 let text = std::fs::read_to_string(&path).unwrap();
                 all.push((path, text));
             }
@@ -693,7 +697,10 @@ fn no_instruction_says_the_old_rules() {
         read(&entry.unwrap().path().join("src"), &mut all);
     }
     read(&root.join("docs/src/guide"), &mut all);
-    assert!(all.iter().any(|(path, _)| path.ends_with("launch/seat.rs")));
+    read(&root.join("docs/src/reference"), &mut all);
+    for one in ["launch/seat.rs", "src/example.lua", "reference/mcp.md"] {
+        assert!(all.iter().any(|(path, _)| path.ends_with(one)), "{one}");
+    }
     assert!(
         all.iter()
             .any(|(path, _)| path.ends_with("missions/next.rs"))
@@ -704,7 +711,8 @@ fn no_instruction_says_the_old_rules() {
         }
         // A sentence goes over several lines of the source.
         let text = text.replace("\\\n", " ").to_lowercase();
-        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let words = text.split_whitespace().filter(|word| *word != "--");
+        let text = words.collect::<Vec<_>>().join(" ");
         for old in OLD {
             assert!(!text.contains(old), "{old:?} in {}", path.display());
         }
