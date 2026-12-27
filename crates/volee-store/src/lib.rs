@@ -20,6 +20,7 @@ mod questions;
 mod reviews;
 mod risk;
 mod store;
+mod went_on;
 
 pub use actions::{JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
@@ -33,3 +34,4 @@ pub use plumages::StoredPlumage;
 pub use questions::{Asker, Question};
 pub use reviews::{NewFinding, NewReview, StoredReview, status as review_status};
 pub use store::{Store, refuse_earlier};
+pub use went_on::WentOn;

@@ -240,6 +240,15 @@ const MIGRATIONS: &[&str] = &[
     ) WITHOUT ROWID;
     CREATE INDEX plumages_at ON plumages (at);
     ",
+    // 15: the sessions whose conversation went on in another one (ADR 0063).
+    "
+    CREATE TABLE went_on (
+        session_id TEXT    PRIMARY KEY,
+        into_id    TEXT    NOT NULL,
+        via        TEXT    NOT NULL,
+        at         INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build understands.
