@@ -6,14 +6,18 @@
 //! asked ([`fixed`], [`valid`]) and what becomes of a request now ([`next`]).
 
 mod change;
+mod kept;
 
 use volee_core::state::AgentState;
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{EFFORTS, Ends, Field, MODES, Wanted, Way};
+use volee_proto::tune::{EFFORTS, Ends, Field, MODES, Setting, Source, Wanted, Way};
 use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 
-use crate::delegation::{Caller, above, lead_above, person_only};
+use crate::delegation::{Caller, above, answers_for, lead_above, person_only};
+use crate::digest::RunsWith;
+use crate::transcript::model_label;
+use kept::Given;
 
 /// The names Claude Code itself gives to models: each is the newest of its
 /// family.
@@ -53,6 +57,94 @@ pub(crate) fn may_change<'a>(
             "refused: only the person, or the lead above an agent, changes its model and effort"
                 .to_owned()
         })
+}
+
+/// Refuses a launch that names a permission mode, or says that the lead answers,
+/// to anyone but the person. What the person already wrote on it stays.
+pub(crate) fn may_launch_with(
+    caller: &Caller,
+    record: &LaunchRecord,
+    known: Option<&LaunchRecord>,
+) -> Result<(), String> {
+    let theirs = |record: &LaunchRecord| (record.permission_mode.clone(), record.lead_answers);
+    if theirs(record) == known.map_or((None, None), theirs) {
+        return Ok(());
+    }
+    person_only(
+        caller,
+        "chooses the permission mode of an agent, and whether its lead answers for it",
+    )
+}
+
+/// The settings of an agent today. `turn` is what its hooks said, `given` what
+/// the last change gave it, `general` whether leads answer for the others.
+///
+/// What a turn ran with is the truth: a launch or a change only says what was
+/// asked, until the next one.
+pub(crate) fn values(
+    snapshot: &Snapshot,
+    agent: &UiAgent,
+    record: Option<&LaunchRecord>,
+    turn: &RunsWith,
+    given: Option<&Given>,
+    (general, own): (bool, Option<bool>),
+) -> Vec<Setting> {
+    let given = given.filter(|given| given.at > turn.at);
+    let effort = record.and_then(crate::missions::effort_of);
+    let of = |field| {
+        let (now, asked, launch) = match field {
+            Field::Model => (
+                &turn.model,
+                given.and_then(|g| g.model.clone()),
+                record.and_then(|r| r.model.clone()),
+            ),
+            Field::Effort => (
+                &turn.effort,
+                given.and_then(|g| g.effort.clone()),
+                effort.map(str::to_owned),
+            ),
+            _ => (
+                &turn.mode,
+                given.and_then(|g| g.permission_mode.clone()),
+                record.and_then(|r| r.permission_mode.clone()),
+            ),
+        };
+        let now = now.clone().map(|value| (value, Source::Turn));
+        asked
+            .map(|value| (value, Source::Change))
+            .or(now)
+            .or(launch.map(|value| (value, Source::Launch)))
+    };
+    let answers = (
+        if answers_for(general, own) {
+            "yes"
+        } else {
+            "no"
+        }
+        .to_owned(),
+        if own.is_some() {
+            Source::Agent
+        } else {
+            Source::General
+        },
+    );
+    Field::ALL
+        .into_iter()
+        .map(|field| {
+            let found = match field {
+                Field::LeadAnswers => Some(answers.clone()),
+                Field::Model => of(field).map(|(value, source)| (model_label(&value), source)),
+                _ => of(field),
+            };
+            let (value, source) = found.map_or((None, Source::Unknown), |(v, s)| (Some(v), s));
+            Setting {
+                field,
+                value,
+                source,
+                fixed: fixed(snapshot, agent, record, field),
+            }
+        })
+        .collect()
 }
 
 /// Whether what is asked is something to give Claude Code. `seen` are the

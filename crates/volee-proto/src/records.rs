@@ -77,6 +77,17 @@ pub struct LaunchRecord {
     /// its session (ADR 0067). `None`: nobody wrote it down.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_worktree: Option<bool>,
+    /// The model it is given, as `--model` takes it. The three options below are
+    /// written apart from `options`: a change of settings replaces them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The permission mode it is given. Only the person names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+    /// Whether its lead answers for it. `None`: as the person set for all. Only
+    /// the person says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_answers: Option<bool>,
     /// On the launch of a mission: nobody coordinates it in a session of its
     /// own, whoever asked for it does (ADR 0061). Its `session_id` is then its
     /// own id, which no session has.

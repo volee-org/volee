@@ -569,6 +569,8 @@ pub(crate) async fn may_put_record(
 ) -> Result<(), DaemonError> {
     let (caller, snapshot) = crate::acts::caller_of(shared, peer, None).await;
     let known = known_launch(shared, &record.id).await;
+    crate::tune::may_launch_with(&caller, record, known.as_ref())
+        .map_err(DaemonError::InvalidParams)?;
     let past = past_of(shared, record, known.as_ref()).await?;
     crate::delegation::may_put(&snapshot, &caller, record, known.as_ref(), past)
         .map_err(DaemonError::InvalidParams)

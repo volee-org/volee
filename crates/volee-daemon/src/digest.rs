@@ -133,6 +133,37 @@ struct StillRunning {
     ids: Vec<String>,
 }
 
+/// The settings of a session, as its own hooks say them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct RunsWith {
+    /// The full name of its model.
+    pub(crate) model: Option<String>,
+    pub(crate) effort: Option<String>,
+    /// The permission mode. Claude Code calls `manual` `default` there.
+    pub(crate) mode: Option<String>,
+    /// When it last said one of them.
+    pub(crate) at: i64,
+}
+
+impl RunsWith {
+    fn take(&mut self, payload: &Value, at: i64) {
+        let mode = text(payload, "permission_mode").map(|mode| match mode {
+            "default" => "manual".to_owned(),
+            mode => mode.to_owned(),
+        });
+        let model = text(payload, "model").map(str::to_owned);
+        let effort = payload.pointer("/effort/level").and_then(Value::as_str);
+        if mode.is_none() && model.is_none() && effort.is_none() {
+            return;
+        }
+        self.mode = mode.or(self.mode.take());
+        self.model = model.or(self.model.take());
+        self.effort = effort.map(str::to_owned).or(self.effort.take());
+        self.at = at;
+    }
+}
+
 /// The summary of one session. Its shape is stored: a field is only added,
 /// with a default.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,6 +209,8 @@ pub(crate) struct Digest {
     pub(crate) first_started_in: Option<String>,
     /// The effort of its last turn.
     pub(crate) effort: Option<String>,
+    /// What its last hook said it runs with.
+    pub(crate) runs_with: RunsWith,
     /// The newest prompt or tool call: its number and time.
     pub(crate) active: Option<(i64, i64)>,
     /// The newest prompt of the session itself, not of a subagent.
@@ -296,6 +329,13 @@ impl Digest {
         }
         if !main {
             return;
+        }
+        // A start says a model that no turn proved, and a failed turn proves none.
+        if matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "Stop"
+        ) {
+            self.runs_with.take(&payload, at);
         }
         match event.event.as_str() {
             "StopFailure" => {

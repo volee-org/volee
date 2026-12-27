@@ -222,3 +222,86 @@ fn a_change_is_dropped_with_its_agent_or_its_mission() {
     };
     assert!(matches!(next(&gone, long), Next::Drop(_)));
 }
+
+#[test]
+fn an_agent_launches_none_with_a_mode_nor_answers() {
+    let agent = Caller::Agent("lead".to_owned());
+    let plain = LaunchRecord::default();
+    let mode = LaunchRecord {
+        permission_mode: Some("auto".to_owned()),
+        ..plain.clone()
+    };
+    let answers = LaunchRecord {
+        lead_answers: Some(true),
+        ..plain.clone()
+    };
+    assert!(may_launch_with(&agent, &plain, None).is_ok());
+    for record in [&mode, &answers] {
+        assert!(may_launch_with(&agent, record, None).is_err());
+        assert!(may_launch_with(&agent, record, Some(&plain)).is_err());
+        assert!(may_launch_with(&Caller::Person, record, None).is_ok());
+        assert!(may_launch_with(&agent, record, Some(record)).is_ok());
+        assert!(
+            may_launch_with(&agent, &plain, Some(record)).is_err(),
+            "nor takes away what the person said"
+        );
+    }
+}
+
+#[test]
+fn a_value_says_where_it_is_known_from() {
+    let snapshot = scene();
+    let agent = &snapshot.agents[2];
+    let record = LaunchRecord {
+        model: Some("haiku".to_owned()),
+        options: vec!["--effort".to_owned(), "low".to_owned()],
+        ..LaunchRecord::default()
+    };
+    let read = |turn: &RunsWith, given: Option<&Given>, own| {
+        values(&snapshot, agent, Some(&record), turn, given, (true, own))
+            .into_iter()
+            .map(|s| (s.value.unwrap_or_default(), s.source))
+            .collect::<Vec<_>>()
+    };
+    let is = |value: &str, source| (value.to_owned(), source);
+
+    let none = RunsWith::default();
+    assert_eq!(
+        read(&none, None, None),
+        [
+            is("haiku", Source::Launch),
+            is("low", Source::Launch),
+            is("", Source::Unknown),
+            is("yes", Source::General),
+        ]
+    );
+    let turn = RunsWith {
+        model: Some("claude-haiku-5-5".to_owned()),
+        effort: Some("medium".to_owned()),
+        mode: Some("auto".to_owned()),
+        at: 10,
+    };
+    let said = read(&turn, None, Some(false));
+    assert_eq!(said[0], is("Haiku 5.5", Source::Turn));
+    assert_eq!(said[1], is("medium", Source::Turn), "not its launch");
+    assert_eq!(said[2], is("auto", Source::Turn));
+    assert_eq!(said[3], is("no", Source::Agent));
+
+    let given = |at| Given {
+        model: Some("sonnet".to_owned()),
+        at,
+        ..Given::default()
+    };
+    assert_eq!(
+        read(&turn, Some(&given(20)), None)[0],
+        is("sonnet", Source::Change)
+    );
+    assert_eq!(
+        read(&turn, Some(&given(20)), None)[1],
+        is("medium", Source::Turn)
+    );
+    assert_eq!(
+        read(&turn, Some(&given(5)), None)[0],
+        is("Haiku 5.5", Source::Turn)
+    );
+}

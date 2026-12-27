@@ -1,0 +1,311 @@
+//! What is kept of the settings of agents, in one file of the state directory:
+//! the changes asked, how far each got, and what the person said of one agent
+//! alone. It survives a restart of the daemon.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+
+use serde::{Deserialize, Serialize};
+use volee_proto::tune::{Change, Progress, Wanted};
+
+use super::change::{Plan, Stage};
+
+/// The file, in the state directory.
+pub(crate) const FILE: &str = "tune.json";
+
+/// How many changes that are over are kept, the newest: they say how they ended.
+const OVER: usize = 100;
+
+/// A change, and what the daemon needs to finish it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Entry {
+    /// What is shown of it.
+    pub(crate) change: Change,
+    /// The session of the lead that asked; `None` for the person.
+    #[serde(default)]
+    pub(crate) by: Option<String>,
+    /// The ids of what was shown to end with the agent.
+    #[serde(default)]
+    pub(crate) seen: Vec<String>,
+    /// How far it got.
+    #[serde(default)]
+    pub(crate) stage: Stage,
+    /// How it is made, once it is.
+    #[serde(default)]
+    pub(crate) plan: Option<Plan>,
+}
+
+/// What the last change gave an agent, until a turn says it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Given {
+    pub(crate) model: Option<String>,
+    pub(crate) effort: Option<String>,
+    pub(crate) permission_mode: Option<String>,
+    pub(crate) at: i64,
+}
+
+/// All of it, by session.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Kept {
+    /// The newest change of each agent.
+    pub(crate) changes: BTreeMap<String, Entry>,
+    /// Whether its lead answers for it, when the person said it.
+    pub(crate) answers: BTreeMap<String, bool>,
+    /// What its last change gave it.
+    pub(crate) given: BTreeMap<String, Given>,
+    /// The sessions whose conversation went on in a copy, and that copy. The
+    /// first is no agent any more: it is only the way back.
+    pub(crate) went_on: BTreeMap<String, String>,
+}
+
+/// `new` over `old`: the settings it does not name stay asked.
+fn over(old: &Wanted, new: &Wanted) -> Wanted {
+    let new = new.clone();
+    Wanted {
+        model: new.model.or_else(|| old.model.clone()),
+        effort: new.effort.or_else(|| old.effort.clone()),
+        permission_mode: new.permission_mode.or_else(|| old.permission_mode.clone()),
+        lead_answers: new.lead_answers,
+    }
+}
+
+impl Kept {
+    /// Notes a request for `session`. One that still waits takes its place, for
+    /// what both do not name; a lead does not touch what the person asked.
+    pub(crate) fn ask(
+        &mut self,
+        session: &str,
+        wanted: &Wanted,
+        by: Option<(String, String)>,
+        seen: Vec<String>,
+        why: String,
+        now: i64,
+    ) -> Result<(), String> {
+        let mut wanted = wanted.clone();
+        if let Some(open) = self
+            .changes
+            .get(session)
+            .filter(|e| e.change.progress.open())
+        {
+            if !open.change.progress.can_be_cancelled() {
+                return Err("a change is being made: wait for its end".to_owned());
+            }
+            if by.is_some() && open.by.is_none() {
+                return Err("refused: the person asked for a change that still waits".to_owned());
+            }
+            wanted = over(&open.change.wanted, &wanted);
+        }
+        let (by, name) = by.unzip();
+        let entry = Entry {
+            change: Change {
+                wanted,
+                by: name,
+                asked_at: now,
+                since: now,
+                progress: Progress::Waiting { why },
+            },
+            by,
+            seen,
+            stage: Stage::Untouched,
+            plan: None,
+        };
+        self.changes.insert(session.to_owned(), entry);
+        self.let_go();
+        Ok(())
+    }
+
+    /// Lets go of the change of `session`, while nothing was touched. `by` is
+    /// the lead that asks; the person cancels any.
+    pub(crate) fn cancel(
+        &mut self,
+        session: &str,
+        by: Option<&str>,
+        now: i64,
+    ) -> Result<Wanted, String> {
+        let entry = self
+            .changes
+            .get_mut(session)
+            .filter(|entry| entry.change.progress.open())
+            .ok_or("no change waits for it")?;
+        if !entry.change.progress.can_be_cancelled() {
+            return Err("too late: it is stopped for the change, and comes back".to_owned());
+        }
+        if by.is_some() && entry.by.is_none() {
+            return Err("refused: only the person cancels what they asked".to_owned());
+        }
+        entry.change.progress = Progress::Dropped {
+            why: "cancelled".to_owned(),
+        };
+        entry.change.since = now;
+        Ok(entry.change.wanted.clone())
+    }
+
+    /// Notes how far the change of `session` got. Whether that is new.
+    pub(crate) fn progress(&mut self, session: &str, progress: Progress, now: i64) -> bool {
+        let Some(entry) = self.changes.get_mut(session) else {
+            return false;
+        };
+        if entry.change.progress == progress {
+            return false;
+        }
+        entry.change.progress = progress;
+        entry.change.since = now;
+        true
+    }
+
+    /// Moves what is known of `old` to `new`, the session its conversation goes
+    /// on in.
+    pub(crate) fn follow(&mut self, old: &str, new: &str) {
+        if old == new {
+            return;
+        }
+        if let Some(entry) = self.changes.remove(old) {
+            self.changes.insert(new.to_owned(), entry);
+        }
+        if let Some(answers) = self.answers.remove(old) {
+            self.answers.insert(new.to_owned(), answers);
+        }
+        if let Some(given) = self.given.remove(old) {
+            self.given.insert(new.to_owned(), given);
+        }
+        self.went_on.insert(old.to_owned(), new.to_owned());
+    }
+
+    /// Forgets the oldest changes that are over.
+    fn let_go(&mut self) {
+        let mut over: Vec<(i64, String)> = self
+            .changes
+            .iter()
+            .filter(|(_, entry)| !entry.change.progress.open())
+            .map(|(session, entry)| (entry.change.since, session.clone()))
+            .collect();
+        over.sort_unstable();
+        let many = over.len().saturating_sub(OVER);
+        for (_, session) in over.into_iter().take(many) {
+            self.changes.remove(&session);
+        }
+    }
+}
+
+static LOCK: Mutex<()> = Mutex::new(());
+
+/// Reads the file. One that is there and cannot be read is an error: written
+/// over, it would lose the change of an agent that is stopped for it.
+fn read_file(path: &Path) -> Result<Kept, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Kept::default()),
+        Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+    };
+    serde_json::from_str(&text).map_err(|error| format!("cannot read {}: {error}", path.display()))
+}
+
+/// What is kept now.
+pub(crate) fn read(path: &Path) -> Result<Kept, String> {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    read_file(path)
+}
+
+/// Lets `change` change what is kept, and writes it when it did, under the
+/// lock. When this fails nothing changed, and nothing that depends on it may be
+/// done.
+pub(crate) fn update<T>(
+    path: &Path,
+    change: impl FnOnce(&mut Kept) -> Result<T, String>,
+) -> Result<T, String> {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let before = read_file(path)?;
+    let mut kept = before.clone();
+    let out = change(&mut kept)?;
+    if kept != before {
+        let write = || -> std::io::Result<()> {
+            let temporary = path.with_extension("json.tmp");
+            std::fs::write(&temporary, serde_json::to_string_pretty(&kept)?)?;
+            std::fs::rename(&temporary, path)
+        };
+        write().map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model(name: &str) -> Wanted {
+        Wanted {
+            model: Some(name.to_owned()),
+            ..Wanted::default()
+        }
+    }
+
+    fn lead() -> Option<(String, String)> {
+        Some(("lead".to_owned(), "chief".to_owned()))
+    }
+
+    fn asked(kept: &mut Kept, wanted: &Wanted, by: Option<(String, String)>) -> Result<(), String> {
+        kept.ask("w", wanted, by, Vec::new(), "it works".to_owned(), 1)
+    }
+
+    #[test]
+    fn a_change_survives_a_restart_and_is_cancelled_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        update(&path, |kept| asked(kept, &model("opus"), None)).unwrap();
+        let again = read(&path).unwrap();
+        assert!(again.changes["w"].change.progress.open());
+        let cancel = |by: Option<&'static str>| update(&path, move |kept| kept.cancel("w", by, 2));
+        assert!(cancel(Some("lead")).is_err(), "what the person asked");
+        assert_eq!(cancel(None).unwrap(), model("opus"));
+        assert!(cancel(None).is_err());
+    }
+
+    #[test]
+    fn a_second_request_adds_to_the_one_that_waits() {
+        let mut kept = Kept::default();
+        asked(&mut kept, &model("opus"), None).unwrap();
+        let effort = Wanted {
+            effort: Some("high".to_owned()),
+            ..Wanted::default()
+        };
+        asked(&mut kept, &effort, None).unwrap();
+        assert_eq!(
+            kept.changes["w"].change.wanted.words(),
+            "model opus, effort high"
+        );
+        assert!(asked(&mut kept, &model("haiku"), lead()).is_err());
+    }
+
+    #[test]
+    fn nothing_is_asked_nor_cancelled_while_it_is_stopped() {
+        let mut kept = Kept::default();
+        asked(&mut kept, &model("opus"), None).unwrap();
+        assert!(kept.progress("w", Progress::Stopped, 2));
+        assert!(!kept.progress("w", Progress::Stopped, 3));
+        assert!(asked(&mut kept, &model("haiku"), None).is_err());
+        assert!(kept.cancel("w", None, 3).is_err());
+    }
+
+    #[test]
+    fn what_is_known_follows_the_conversation() {
+        let mut kept = Kept::default();
+        asked(&mut kept, &model("opus"), lead()).unwrap();
+        kept.answers.insert("w".to_owned(), false);
+        kept.follow("w", "copy");
+        assert!(kept.changes.contains_key("copy") && !kept.changes.contains_key("w"));
+        assert_eq!(kept.answers.get("copy"), Some(&false));
+        assert_eq!(kept.went_on.get("w").map(String::as_str), Some("copy"));
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_written_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE);
+        std::fs::write(&path, "{ cut").unwrap();
+        assert!(update(&path, |kept| asked(kept, &model("opus"), None)).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ cut");
+    }
+}
