@@ -230,15 +230,9 @@ pub(crate) async fn answer_agent(
         Err(why) => return Ok(acted(false, why)),
     };
     let decision = Decision::Answer { answers };
-    let how = lead.as_ref().map_or_else(
-        || "answered by the person in volee".to_owned(),
-        |(_, name)| format!("answered by the lead {name}"),
-    );
-    match services
-        .decisions
-        .decide_as(&card.id, decision.clone(), &how)
-    {
-        Ok(()) => {
+    let by = lead.as_ref().map(|(_, name)| name.as_str());
+    match services.decisions.decide_as(&card.id, decision.clone(), by) {
+        Ok(how) => {
             record(shared, &card, &decision, lead.as_ref()).await;
             // Said back, so that whoever answered sees what they answered.
             Ok(acted(true, format!("{how}: {}", said(&decision))))

@@ -128,10 +128,12 @@ and chose to have volee wake the parent.
   session's own next step shows that its dialog is over.
 - **Briefs.** A worker launched by volee gets one: commit on its branch, end
   the turn with a short report (what, commits, tests, what is left), ask the
-  parent by message and in its last message, never with the question tool.
+  parent by message. What only the person can decide is asked with the question
+  tool since [0061](0061-all-work-is-a-mission.md), which replaces what this record
+  said of it.
   A lead and a coordinator are told that volee reports to them and wakes them,
-  so they end their turn instead of waiting, and that their own questions go
-  up by message or to the person with `ask_human`.
+  so they end their turn instead of waiting. A lead asks the person with
+  `ask_human`, a coordinator as a worker does.
 - **State is true.** A session whose process is at rest shows `idle`, whatever
   its task state says; one with no process shows `ended`.
 - **The person decides.** `reports = { enabled = false }` turns reports off,

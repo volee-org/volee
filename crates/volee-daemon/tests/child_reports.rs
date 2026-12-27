@@ -669,6 +669,16 @@ async fn answer(
         .unwrap()
 }
 
+/// The agent that asked reads whose answer it is.
+fn assert_said_by_the_lead(answered: &Value) {
+    let read = &answered["hookSpecificOutput"]["decision"]["updatedInput"]["answers"];
+    let read = read["Which color?"].as_str().unwrap();
+    assert!(
+        read.starts_with("blue\n(Answered by the lead \"boss\", not by the person"),
+        "{read}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it() {
     let mut running = start(AgentState::Working, false).await;
@@ -751,7 +761,7 @@ async fn only_the_lead_above_answers_a_question_and_only_when_the_person_lets_it
         "answered by the lead boss: \"Which color?\": blue"
     );
     let answered: Value = serde_json::from_str(&hook.await.unwrap()).unwrap();
-    assert!(answered.to_string().contains("blue"), "{answered}");
+    assert_said_by_the_lead(&answered);
     let settled = until(&mut running.updates, |s| s.decisions.is_empty()).await;
     assert_eq!(settled.settled[0].id, card);
     assert_eq!(settled.settled[0].how, "answered by the lead boss");

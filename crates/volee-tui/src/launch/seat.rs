@@ -16,7 +16,8 @@ pub(super) fn action_words(worker: &LaunchRecord, volee: &str) -> String {
          `--next` is for what you saw and did not do, one goal in one line each time; leave it out \
          when there is nothing. What you propose waits for a yes: never start it yourself. volee \
          gives you the next action when there is one, with its number, so wait for none. When you \
-         are stuck or wait for somebody, it is not done: say for what in your last message, and \
+         are stuck or wait for somebody, it is not done: what only the person can decide, ask it \
+         with the question tool; what you wait for from another agent, tell it by message, then \
          end your turn.\n"
     )
 }
@@ -52,6 +53,7 @@ pub(super) fn seat_words(seat: &Seat, volee: &str) -> String {
          - Keep to the files your task gives you. Before you change one that another worker is \
          changing, tell them by message (SendMessage) and agree on who does it. volee warns both \
          of you when it sees the same file changed on two sides.\n\
-         - Settle a conflict with the other worker; if it lasts, the agent above you decides.\n"
+         - Settle a conflict with the other worker; if it lasts, the coordinator of the mission decides, \
+         or the person when it has none.\n"
     )
 }

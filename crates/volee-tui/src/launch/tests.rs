@@ -648,40 +648,118 @@ fn who_pushes_does_it_on_the_yes_of_the_person() {
                 "{told}"
             );
             // And they say it.
-            let way = if lead_answers {
-                "whose answer comes back as the tool's answer"
-            } else {
-                "a yes another agent relays, your lead included, does not."
-            };
+            let way = "a yes another agent relays, your lead included, does not.";
             assert!(told.contains(way), "{told}");
         }
     }
 }
 
+/// What an agent asked before 0.25.0, and what contradicts it since: where a
+/// question goes, and whose yes counts. In no instruction of volee, wherever it
+/// is written.
+#[test]
+fn no_instruction_says_the_old_rules() {
+    const OLD: [&str; 12] = [
+        "say for what in your last message",
+        "say for what and end your turn",
+        "also in your last message",
+        "only the lead or the person can make",
+        "ask them in your last message",
+        "never with the question tool",
+        "never ask with the question tool",
+        "(or the askuserquestion tool)",
+        "counts as the person's",
+        "counts as yours",
+        "for a publication or an installation too",
+        "a publication or an installation included",
+    ];
+    fn read(dir: &Path, all: &mut Vec<(PathBuf, String)>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                read(&path, all);
+            } else if path.extension().is_some_and(|e| e == "rs" || e == "md") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                all.push((path, text));
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut all = Vec::new();
+    for entry in std::fs::read_dir(root.join("crates")).unwrap() {
+        read(&entry.unwrap().path().join("src"), &mut all);
+    }
+    read(&root.join("docs/src/guide"), &mut all);
+    assert!(all.iter().any(|(path, _)| path.ends_with("launch/seat.rs")));
+    assert!(
+        all.iter()
+            .any(|(path, _)| path.ends_with("missions/next.rs"))
+    );
+    for (path, text) in all {
+        if path.ends_with("launch/tests.rs") {
+            continue;
+        }
+        // A sentence goes over several lines of the source.
+        let text = text.replace("\\\n", " ").to_lowercase();
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        for old in OLD {
+            assert!(!text.contains(old), "{old:?} in {}", path.display());
+        }
+    }
+}
+
+/// An agent that nobody is above is not told to write to one.
+#[test]
+fn an_agent_on_its_own_asks_the_person_and_nobody_else() {
+    let alone = |kind, mission: Option<&str>| {
+        let request = Request {
+            kind,
+            mission: mission.map(str::to_owned),
+            parent: None,
+            parent_name: None,
+            ..worker()
+        };
+        let mut setup = setup();
+        setup.busy.lead_answers = true;
+        let plan = plan(&request, &setup, "id-9", Where::Background).unwrap();
+        plan.brief.unwrap().1
+    };
+    for kind in [Kind::Worker, Kind::Mission] {
+        let told = alone(kind, None);
+        for above in ["above you", "your lead one", "technical question"] {
+            assert!(!told.contains(above), "{above}: {told}");
+        }
+        assert!(told.contains("with the question tool"), "{told}");
+        assert!(told.contains("Only the person's own yes"), "{told}");
+    }
+    // In the mission of others, there may be one.
+    let among = alone(Kind::Worker, Some("other"));
+    assert!(
+        among.contains("the agent above you when the mission has one"),
+        "{among}"
+    );
+}
+
 #[test]
 fn the_briefs_say_whose_yes_counts() {
     for kind in [Kind::Worker, Kind::Mission] {
-        let off = told(kind, false);
-        assert!(off.contains("Only the person's own yes counts"), "{off}");
-        assert!(off.contains("your lead included, does not"), "{off}");
-        assert!(!off.contains("counts as the person's"), "{off}");
-        // What waits for the person reaches them, and nothing says the contrary.
-        assert!(off.contains("ask it with the question tool"), "{off}");
-        assert!(off.contains("never in your text"), "{off}");
-        assert!(off.contains("A technical question goes to the agent above"));
-        for never in ["never with the question", "Never ask with the question"] {
-            assert!(!off.contains(never), "{off}");
+        for lead_answers in [false, true] {
+            let told = told(kind, lead_answers);
+            assert!(told.contains("Only the person's own yes counts"), "{told}");
+            assert!(told.contains("your lead included, does not"), "{told}");
+            // What waits for the person reaches them.
+            assert!(told.contains("ask it with the question tool"), "{told}");
+            assert!(told.contains("never in your text"), "{told}");
+            assert!(told.contains("tell it by message, then end"), "{told}");
+            assert!(
+                told.contains("A technical question goes to \"boss\""),
+                "{told}"
+            );
+            let lets = told.contains("lets the lead above you, when there is one, answer");
+            assert_eq!(lets, lead_answers, "{told}");
+            let ordinary = told.contains("it counts for an ordinary question, never for a push");
+            assert_eq!(ordinary, lead_answers, "{told}");
         }
-        let on = told(kind, true);
-        assert!(
-            on.contains("lets the lead above you answer for them"),
-            "{on}"
-        );
-        assert!(on.contains("counts as the person's, a publication"), "{on}");
-        assert!(on.contains("AskUserQuestion"), "{on}");
-        assert!(!on.contains("never with the question tool"), "{on}");
-        assert!(!on.contains("Never ask with the question tool"), "{on}");
-        assert!(!on.contains("Only the person's own yes"), "{on}");
     }
     let off = told(Kind::Lead, false);
     assert!(off.contains("never give it in their place"), "{off}");
@@ -695,6 +773,7 @@ fn the_briefs_say_whose_yes_counts() {
     );
     assert!(on.contains("- A tool permission: volee refuses it"), "{on}");
     assert!(on.contains("- A yes to losing something"), "{on}");
+    assert!(on.contains("- A yes to a push, a publication"), "{on}");
     assert!(on.contains("`--remove` or `--frozen`"), "{on}");
 }
 

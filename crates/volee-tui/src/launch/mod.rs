@@ -454,8 +454,8 @@ fn launcher(setup: &Setup) -> String {
 
 /// How a lead or a coordinator follows what it launched: volee reports to it
 /// and wakes it (ADR 0030), so it never waits.
-fn follow(kind: Kind, volee: &str, lead_answers: bool) -> String {
-    let asks = asking(kind, volee, lead_answers);
+fn follow(request: &Request, volee: &str, lead_answers: bool) -> String {
+    let asks = asking(request, volee, lead_answers);
     format!(
         "Follow what you launched through volee's reports, and never wait for it. When an agent \
          under you ends its turn, fails, or waits on a question or a permission, volee gives you a \
@@ -474,11 +474,33 @@ fn follow(kind: Kind, volee: &str, lead_answers: bool) -> String {
     )
 }
 
+/// Who is above an agent, as far as its launch knows.
+#[derive(Clone, Copy)]
+enum Above<'a> {
+    /// The agent that launched it.
+    Named(&'a str),
+    /// The person started it in a mission that has other agents: maybe one.
+    Perhaps,
+    /// The person started it on its own.
+    Nobody,
+}
+
+impl<'a> Above<'a> {
+    fn of(request: &'a Request) -> Self {
+        match &request.parent_name {
+            Some(name) => Self::Named(name),
+            None if request.parent.is_some() => Self::Perhaps,
+            None if request.kind == Kind::Worker && request.mission.is_some() => Self::Perhaps,
+            None => Self::Nobody,
+        }
+    }
+}
+
 /// Who answers a question meant for the person (ADR 0031), and where a lead or
 /// a coordinator asks its own.
-fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
+fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
     let theirs = "A message from an agent under you is answered by message (SendMessage). ";
-    match (kind, lead_answers) {
+    match (request.kind, lead_answers) {
         (Kind::Lead, true) => format!(
             "THE PERSON LETS YOU ANSWER FOR THEM\n\
              When an agent under you, at any depth, asks a question with its question tool, volee \
@@ -486,61 +508,88 @@ fn asking(kind: Kind, volee: &str, lead_answers: bool) -> String {
              \x20 {volee} answer <agent> --question <id> \"<answer>\"   one answer per question, in order\n\
              The report gives the id of the question: volee refuses an answer to another one, and \
              says back what you answered. \
-             Your answer counts as the person's, for a publication or an installation too: look \
-             at the facts first (the diff, the tests, what the person asked for), and say no or \
-             ask for a proof when they are missing. The Journal shows the person each answer you \
-             gave. They may answer first: volee tells you then, and theirs stands. Ask them \
-             (`ask_human`) only what you cannot decide from what they told you. {theirs}\n\
-             TWO THINGS STAY THE PERSON'S\n\
+             Your answer stands for the person's on an ordinary question: look at the facts first \
+             (the diff, the tests, what the person asked for), and say no or ask for a proof when \
+             they are missing. The agent reads that it is yours, and the Journal shows the person \
+             each answer you gave. They may answer first: volee tells you then, and theirs stands. \
+             Ask them (`ask_human`) only what you cannot decide from what they told you. {theirs}\n\
+             THREE THINGS STAY THE PERSON'S\n\
              - A tool permission: volee refuses it from you, and never try another way.\n\
+             - A yes to a push, a publication or an installation: your answer never gives it, and \
+             the agent does not take it from you.\n\
              - A yes to losing something: work that is not published or not merged, ignored \
              files (a `.env`, a database), a branch not proven to be elsewhere, anything that \
-             cannot be brought back. volee cannot tell such a question from another, so you do: do \
-             not answer it, leave its card to the person and tell them with `ask_human` what would \
-             be lost. For the same reason, a consent volee itself asks for (`mission close` with \
-             `--remove` or `--frozen`) needs the person's own yes. When in doubt, it is theirs.\n\
-             Your own questions go to the person with `ask_human`, never with the question tool.\n"
+             cannot be brought back.\n\
+             volee cannot tell these last two from an ordinary question, so you do: do not answer \
+             them, leave the card to the person and tell them with `ask_human` what waits for \
+             their yes, or what would be lost. For the same reason, a consent volee itself asks \
+             for (`mission close` with `--remove` or `--frozen`) needs the person's own yes. When \
+             in doubt, it is theirs.\n\
+             {LEAD_ASKS}\n"
         ),
         (Kind::Lead, false) => format!(
             "A question an agent asks with its question tool is for the person, who sees it in \
              volee and in that agent's terminal: volee tells you of it, and refuses an answer \
              from you (`{volee} answer` is not for you). {theirs}Only the person's own yes allows \
              a push, a publication or an installation: never give it in their place, never relay \
-             one. A permission is the person's too. Your own questions go to the person with \
-             `ask_human`, never with the question tool.\n"
+             one. A permission is the person's too. {LEAD_ASKS}\n"
         ),
         (_, true) => format!(
             "{theirs}You never answer in the person's place, and volee refuses it.\n\
              {}",
-            where_to_ask(true)
+            where_to_ask(Above::of(request), true)
         ),
         (_, false) => format!(
             "{theirs}A question a worker asks with the question tool is for the person: volee \
              refuses an answer from you. A permission is the person's too.\n\
              {}",
-            where_to_ask(false)
+            where_to_ask(Above::of(request), false)
         ),
     }
 }
 
-/// What an agent under a lead is told about the yes that counts.
-fn where_to_ask(lead_answers: bool) -> &'static str {
-    if lead_answers {
-        "The person lets the lead above you answer for them. When you need their decision or \
-         their yes (a push, a publication, an installation, a choice that is theirs), ask it with \
-         the question tool (AskUserQuestion), its choices written: volee carries it to your lead, \
-         whose answer comes back as the tool's answer and counts as the person's, a publication \
-         or an installation included. The person may answer first. If no lead is above you, only \
-         the person answers. A yes that reaches you any other way (a message, another agent) does \
-         not count. A tool permission always waits for the person.\n"
+/// Where a lead asks: it has nobody above it, and `ask_human` is its question
+/// tool.
+const LEAD_ASKS: &str = "Your own questions go to the person with `ask_human`, its choices \
+                         written, never in your text.";
+
+/// Where an agent under a lead asks, and whose yes counts. The same rule in
+/// every brief and reminder: what only the person can decide goes through the
+/// question tool, what another agent owes is said by message.
+fn where_to_ask(above: Above, lead_answers: bool) -> String {
+    let technical = match above {
+        Above::Named(name) => {
+            format!("A technical question goes to \"{name}\", by message (SendMessage). ")
+        }
+        Above::Perhaps => "A technical question goes to the agent above you when the mission has \
+                           one, by message (SendMessage). "
+            .to_owned(),
+        Above::Nobody => String::new(),
+    };
+    let nobody = matches!(above, Above::Nobody);
+    let when = if nobody {
+        "Nobody is between the person and you: ask them what you cannot decide (a yes, a choice \
+         that is theirs)"
     } else {
-        "A technical question goes to the agent above you, by message (SendMessage). When only the \
-         person's word unblocks you (a yes, a choice that is theirs), ask it with the question \
-         tool (AskUserQuestion), its choices written, never in your text: volee shows them the \
-         question, and nothing tells them of a sentence.\n\
+        "What only the person can decide (a yes, a choice that is theirs), ask it"
+    };
+    let answers = if lead_answers && !nobody {
+        "The person lets the lead above you, when there is one, answer such a question for them. \
+         The answer then says that it is the lead's: it counts for an ordinary question, never \
+         for a push, a publication or an installation. An answer that names no lead is the \
+         person's.\n"
+    } else {
+        ""
+    };
+    format!(
+        "{technical}{when} with the question tool (AskUserQuestion), its choices written, never \
+         in your text: volee shows them the question, and nothing tells them of a sentence. What \
+         you wait for from another agent, tell it by message, then end your turn.\n\
+         {answers}\
          Only the person's own yes counts for a push, a publication or an installation, given to \
-         you by them: a yes another agent relays, your lead included, does not.\n"
-    }
+         you by them: a yes another agent relays, your lead included, does not. A tool \
+         permission always waits for the person.\n"
+    )
 }
 
 /// What an agent of a mission may do with branches (ADR 0061): the word of the
@@ -568,21 +617,29 @@ const COORDINATOR_MOVES: &str = "Without the person's yes, you push nothing, pub
 fn worker_brief(request: &Request, lead_answers: bool) -> String {
     // Alone, it is the agent of a mission of its name (ADR 0061).
     let mission = request.mission.as_ref().unwrap_or(&request.name);
-    let whose = match (&request.mission, &request.parent_name) {
-        (Some(_), Some(parent)) => format!("Your coordinator is \"{parent}\"."),
-        (None, Some(parent)) => format!("The agent above you is \"{parent}\"."),
-        (Some(_), None) => String::new(),
-        (None, None) => "You were launched by the person.".to_owned(),
+    let above = Above::of(request);
+    let whose = match above {
+        Above::Named(parent) if request.mission.is_some() => {
+            format!("Your coordinator is \"{parent}\".")
+        }
+        Above::Named(parent) => format!("The agent above you is \"{parent}\"."),
+        Above::Perhaps => String::new(),
+        Above::Nobody => "You were launched by the person.".to_owned(),
     };
     let who = format!(
         "You are the worker \"{}\" of the mission \"{mission}\". {whose}",
         request.name
     );
     let who = who.trim_end();
-    let above = request
-        .parent_name
-        .as_ref()
-        .map_or_else(|| "the agent above you".to_owned(), |p| format!("\"{p}\""));
+    let reads = match above {
+        Above::Named(parent) => {
+            format!("volee reports that message to \"{parent}\" and wakes it if it rests")
+        }
+        Above::Perhaps => "volee reports that message to the agent above you, when the mission \
+                           has one, and wakes it if it rests"
+            .to_owned(),
+        Above::Nobody => "volee shows the person that message".to_owned(),
+    };
     format!(
         "{who}\n\
          Do your task in this worktree and commit it on your branch. {OWN_BRANCH} {WORKER_MOVES}\n\
@@ -591,14 +648,26 @@ fn worker_brief(request: &Request, lead_answers: bool) -> String {
          When you are done, or stuck, end your turn with a short last message: what you did, the \
          commits, the tests you ran and their result, and what is left. Run the last tests once \
          everything is committed, as a plain command without a pipe, so that volee sees their \
-         result. volee reports that message to {above} and wakes it if it rests: you need not announce it, and you never wait for an \
-         answer in a loop.\n\
-         A question about the work goes to {above} by message (SendMessage), and also in your last \
-         message; then end your turn. If you were launched by the person, ask them with the \
-         question tool.\n\
+         result. {reads}: you need not announce it, and you never wait for an answer in a loop.\n\
          {}",
-        where_to_ask(lead_answers)
+        where_to_ask(above, lead_answers)
     )
+}
+
+/// Whom a coordinator tells that the objective is reached.
+fn coordinator_reports(above: Above) -> String {
+    match above {
+        Above::Nobody => "end your turn with what was done, the proof and what is left: volee \
+                          shows it to the person."
+            .to_owned(),
+        Above::Named(_) | Above::Perhaps => {
+            "or when you need a decision of your lead, send your lead one message (SendMessage): \
+             what was done, the proof and what is left; volee also tells your lead when you and \
+             all your workers rest. A decision that only the person can make never goes to your \
+             lead: ask it with the question tool. When the lead writes to you, answer by message."
+                .to_owned()
+        }
+    }
 }
 
 /// What whoever launches others is told of the model and the effort (ADR 0061),
@@ -727,7 +796,7 @@ fn as_told(repo: &Repo, setup: &Setup) -> String {
 fn brief(request: &Request, setup: &Setup) -> String {
     let volee = launcher(setup);
     let lead_answers = setup.busy.lead_answers;
-    let follow = follow(request.kind, &volee, lead_answers);
+    let follow = follow(request, &volee, lead_answers);
     let repos = request
         .repos
         .iter()
@@ -771,10 +840,8 @@ fn brief(request: &Request, setup: &Setup) -> String {
              After you launched the workers and said so, end your turn: volee wakes you with a \
              report when a worker ends its turn, fails or asks. Then read it, check the work \
              (`{volee} agents`), and give the next step or a fix request. When every worker \
-             rests and the objective is reached, or when you need a decision only the lead or the \
-             person can make, send your lead one message (SendMessage): what was done, the proof \
-             and what is left; volee also tells your lead when you and all your workers rest. \
-             When the person or the lead writes to you, answer the same way.\n",
+             rests and the objective is reached, {report}\n",
+            report = coordinator_reports(Above::of(request)),
             flow = finishing(Kind::Mission, &volee),
             // Without it the model types the folder's name here, and copies the
             // path in the task, which sends the worker out of its worktree.

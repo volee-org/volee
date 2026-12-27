@@ -120,6 +120,9 @@ def run(j):
     j.require("the question tool comes back with blue, and the person did nothing",
               j.wait(lambda: came_back(child, "blue"), 300, 2),
               (child.tool_calls("AskUserQuestion"), answers_run(boss)))
+    j.check("and says that the lead answered, not the person",
+            came_back(child, 'answered by the lead "' + lead.lower() + '", not by the person'),
+            child.tool_calls("AskUserQuestion"))
     took = time.time() - asked
     # Two minutes without an answer, and it rightly rings for the person.
     j.check("no sound was made for the person: the lead answered in {:.0f} s".format(took),

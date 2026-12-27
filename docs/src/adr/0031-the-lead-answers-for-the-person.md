@@ -71,10 +71,14 @@ refused a yes it could not check.
 - **It is written down.** The Journal says `Answered by the lead <name>`, with
   the question and the answer, and shows `lead` as who did it. `volee events`
   has an `Answered` event with who answered, the person or the lead.
-- **The briefs say whose yes counts.** On, a worker and a coordinator are told
-  to ask with the question tool, and that the lead's answer that comes back
-  through it counts as the person's; a yes that arrives in a message does not,
-  since nothing proves it. Off, only the person's own yes counts.
+- **The briefs say whose yes counts.** A worker and a coordinator ask with the
+  question tool, on or off. On, the lead's answer that comes back through it
+  counts for an ordinary question; a yes that arrives in a message does not,
+  since nothing proves it.
+- **Not for a push, a publication or an installation** (since 0.25.0, with
+  [0061](0061-all-work-is-a-mission.md); before, the lead's answer counted for them
+  too). They need the person's own yes, on or off. So the agent reads in the answer
+  who gave it: volee writes under a lead's one that it is not the person's.
 - **A tool permission is not part of this.** It stays the person's: it is
   Claude Code's own guard on what may run, and a lead that could lift it would
   remove the last check on itself. So is a question asked with `ask_human`,
@@ -91,6 +95,7 @@ What the daemon guarantees, and what only the brief says:
 | Who may answer | only the lead above, only while the setting is on | |
 | A tool permission | never through `volee answer`, never by an agent through the interface's way | not to look for another way |
 | A question about losing something | nothing: volee cannot tell what a free question means | the lead leaves it to the person and says what would be lost |
+| A push, a publication, an installation | the answer says that it is the lead's | the lead leaves it to the person, and the agent takes no yes but theirs |
 | `--remove`, `--frozen` | they stay options of their own that no answer gives; volee cannot check that the person said yes | the lead adds them only on the person's own yes |
 
 ## Consequences

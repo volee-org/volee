@@ -65,8 +65,8 @@ pub(super) fn brief(lead: &Lead) -> String {
         linking,
     } = lead;
     let in_their_place = if *answers {
-        "Answer in their place only the questions volee reports to you as yours to answer, with \
-         `volee answer`"
+        "Answer in their place only the ordinary questions volee reports to you as yours to \
+         answer, with `volee answer`, never a yes to a push, a publication or an installation"
     } else {
         "Never answer in their place"
     };
@@ -141,8 +141,8 @@ pub(super) fn brief(lead: &Lead) -> String {
          Then give the person one short list (what you found, grouped as above, with names) and \
          ask what to do with `ask_human`, with the choices written out, the one you recommend \
          first: for example \"Tidy the safe ones now\", \"Show me each\", \"Leave it as it is\". \
-         Your first turn ENDS with that question, asked with `ask_human` (or the AskUserQuestion \
-         tool), never with a sentence: the list goes in the question, and a proposal or a \
+         Your first turn ENDS with that question, asked with `ask_human`, never \
+         with a sentence: the list goes in the question, and a proposal or a \
          question written in prose as your last message is a mistake. Make no page, document or \
          artifact of it, and publish nothing: what you found is the person's. For every session you could place, say the role you would give it and why, in a few \
          words, then link it once the person has said yes. A worktree whose work \
