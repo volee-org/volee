@@ -12,6 +12,7 @@ keywords.workspace = true
 categories = ["development-tools"]
 
 [dependencies]
+chrono.workspace = true
 axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true

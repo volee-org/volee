@@ -11,15 +11,15 @@ mod records;
 mod registry;
 pub(crate) mod roles;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc, watch};
 use volee_core::state::AgentState;
+use volee_proto::act::Acted;
 use volee_proto::again::Start;
 use volee_proto::methods::{AgentCard, AgentsView, Empty, Method};
 use volee_proto::records::{CloseMissionParams, CloseParams, EndingParams, LaunchRecord};
@@ -29,10 +29,11 @@ use volee_proto::ui::{
     AgentPanes, Changes, DecisionCard, DescribedBy, Description, Drone, MissionCard, PaneInfo,
     PaneParams, Place, Snapshot, TakenOver, UI_SNAPSHOT, UiAgent, UiSubscribe,
 };
+use volee_proto::waits::Focus;
 use volee_store::{ClosedMission, LetterState, Store};
 
 use crate::agents_view::Agents;
-use crate::chime::{Chime, GitRead, Heard};
+use crate::chime::{Chime, GitRead, Heard, Moment};
 use crate::decisions::Decisions;
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -81,28 +82,66 @@ pub struct UiFiles {
     pub hook_port: Option<u16>,
 }
 
-/// How many interfaces are open. Counted by hand: parts of the daemon read
+/// The interfaces that are open. Counted by hand: parts of the daemon read
 /// the snapshots too, and nobody looks at those.
 #[derive(Clone, Default)]
-struct Open(Arc<AtomicUsize>);
+struct Open(Arc<Mutex<Windows>>);
+
+/// The open interfaces, by a number of their own.
+#[derive(Debug, Default)]
+struct Windows {
+    last: u64,
+    open: HashMap<u64, Option<u32>>,
+    /// The processes whose terminal said that it lost the focus.
+    unfocused: HashSet<u32>,
+}
 
 impl Open {
-    /// One more, until what this returns is dropped.
-    fn enter(&self) -> OpenGuard {
-        self.0.fetch_add(1, Ordering::SeqCst);
-        OpenGuard(self.clone())
+    fn windows(&self) -> std::sync::MutexGuard<'_, Windows> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// One more, of the process `pid`, until what this returns is dropped.
+    fn enter(&self, pid: Option<u32>) -> OpenGuard {
+        let mut windows = self.windows();
+        windows.last += 1;
+        let id = windows.last;
+        windows.open.insert(id, pid);
+        OpenGuard(self.clone(), id)
     }
 
     fn any(&self) -> bool {
-        self.0.load(Ordering::SeqCst) > 0
+        !self.windows().open.is_empty()
+    }
+
+    /// What the terminal of `pid` says of its focus.
+    fn focus(&self, pid: u32, focused: bool) {
+        let mut windows = self.windows();
+        if focused {
+            windows.unfocused.remove(&pid);
+        } else if windows.open.values().any(|open| *open == Some(pid)) {
+            windows.unfocused.insert(pid);
+        }
+    }
+
+    /// Whether one may be looked at: one that never spoke of its focus is.
+    fn looked_at(&self) -> bool {
+        let windows = self.windows();
+        let mut open = windows.open.values();
+        open.any(|pid| pid.is_none_or(|pid| !windows.unfocused.contains(&pid)))
     }
 }
 
-struct OpenGuard(Open);
+struct OpenGuard(Open, u64);
 
 impl Drop for OpenGuard {
     fn drop(&mut self) {
-        self.0.0.fetch_sub(1, Ordering::SeqCst);
+        let mut windows = self.0.windows();
+        if let Some(Some(pid)) = windows.open.remove(&self.1)
+            && !windows.open.values().any(|open| *open == Some(pid))
+        {
+            windows.unfocused.remove(&pid);
+        }
     }
 }
 
@@ -355,7 +394,8 @@ async fn feed(
     let started = shared.started_at.as_millis();
     let mut told = Told::new(started);
     let mut heard = Heard::new(started);
-    // When a question left to its lead starts to call the person.
+    // When a question left to its lead starts to call the person, or one that
+    // nobody answered calls again.
     let mut rings_at = None::<i64>;
     loop {
         // Seen now: what changes while building wakes the loop again.
@@ -434,10 +474,13 @@ async fn feed(
                 );
                 rings_at = next;
                 if let Some(notifier) = &notifier {
-                    told.tell(notifier, &calls, watched);
+                    let anywhere = chime.as_ref().is_none_or(Chime::notifies_unfocused);
+                    let watching = open.any() && (open.looked_at() || !anywhere);
+                    told.tell(notifier, &calls, watching);
                 }
                 if let Some(chime) = &chime {
-                    heard.hear(chime, &calls, &git, std::time::Instant::now());
+                    let reminds = heard.hear(chime, &calls, &git, Moment::now());
+                    rings_at = rings_at.into_iter().chain(reminds).min();
                 }
             }
             Err(error) => tracing::warn!(%error, "cannot build the interface's snapshot"),
@@ -474,6 +517,7 @@ async fn until(at: Option<i64>) {
 pub(crate) async fn subscribe(
     ui: Option<Arc<Ui>>,
     request: volee_proto::rpc::Request,
+    peer: Option<u32>,
     outgoing: mpsc::UnboundedSender<String>,
 ) {
     let answer = |snapshot: &Snapshot| {
@@ -493,7 +537,7 @@ pub(crate) async fn subscribe(
         return;
     };
     let mut latest = ui.latest.clone();
-    let _open = ui.open.enter();
+    let _open = ui.open.enter(peer);
     ui.opened.notify_one();
     let Ok(first) = latest.wait_for(Option::is_some).await.map(|v| v.clone()) else {
         return;
@@ -514,6 +558,18 @@ pub(crate) async fn subscribe(
         if !send(&outgoing, &notification) {
             return;
         }
+    }
+}
+
+/// `ui.focus`: whether the terminal of an interface has the focus. The process
+/// that is connected goes before what it says of itself.
+pub(crate) fn focus(shared: &Shared, peer: Option<u32>, said: Focus) -> Acted {
+    if let Some(ui) = shared.ui.get() {
+        ui.open.focus(peer.unwrap_or(said.pid), said.focused);
+    }
+    Acted {
+        ok: true,
+        message: String::new(),
     }
 }
 
@@ -2228,6 +2284,29 @@ mod tests {
     use super::*;
 
     /// The launches were read, then a launch came and its preparation began.
+    #[test]
+    fn a_window_without_the_focus_is_not_looked_at() {
+        let open = Open::default();
+        assert!(!open.any() && !open.looked_at());
+        let first = open.enter(Some(1));
+        assert!(open.looked_at(), "it never spoke of its focus");
+        open.focus(1, false);
+        open.focus(9, false);
+        assert!(open.any() && !open.looked_at());
+        // A second one, whose terminal says nothing.
+        let second = open.enter(None);
+        assert!(open.looked_at());
+        drop(second);
+        assert!(!open.looked_at());
+        open.focus(1, true);
+        assert!(open.looked_at());
+        open.focus(1, false);
+        drop(first);
+        // The same process opens again: what it said is over.
+        let _again = open.enter(Some(1));
+        assert!(open.looked_at());
+    }
+
     #[test]
     fn a_preparation_that_begins_while_the_launches_are_read_stays() {
         let dir = tempfile::tempdir().unwrap();

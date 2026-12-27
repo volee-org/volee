@@ -212,6 +212,10 @@ pub(crate) async fn dispatch(
             crate::set_aside::set_aside(shared, peer, parse::<act::WorktreesSetAside>(params)?)
                 .await,
         ),
+        waits::UiFocus::NAME => {
+            let said = parse::<waits::UiFocus>(params)?;
+            respond(Ok(crate::ui::focus(shared, peer, said)))
+        }
         waits::WaitsDeclare::NAME => {
             let params = parse::<waits::WaitsDeclare>(params)?;
             respond(crate::waits::declare(shared, peer, params).await)
