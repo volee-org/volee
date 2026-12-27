@@ -2141,6 +2141,7 @@ mod tests {
             cwd: std::env::temp_dir(),
             env: Vec::new(),
             unset: Vec::new(),
+            at_once: false,
         }
     }
 

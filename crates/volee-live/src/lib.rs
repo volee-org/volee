@@ -202,6 +202,7 @@ pub fn run(inbox: Inbox, target: &Target, size: Size, emit: &mut dyn FnMut(Updat
                 cwd: std::env::temp_dir(),
                 env: env.clone(),
                 unset: unset.clone(),
+                at_once: false,
             };
             let watch = presence::Watch::new(&presence, tty);
             pty::serve(&program, size, Some(watch), &receiver, emit);

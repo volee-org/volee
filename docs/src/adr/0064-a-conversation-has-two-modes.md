@@ -39,7 +39,8 @@ agent, or it is lost.
    would kill it, and a paste would lose its marks. volee looks at the mode of the
    terminal, waits half a second more for a program that marks pastes to say so, and
    three seconds at most in all, since some programs do read lines. A program that has
-   left line mode and fails after that loses what it was sent: nothing tells. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
+   left line mode and fails after that loses what it was sent: nothing tells. A tool of
+   the popup (a diff, an editor) waits for none of this: it gets each key at once. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
    nobody, and is said. Only the first letter of a typed text is a key like any
    other, since nothing tells it from one: an `i` there begins to write. When the mode changes without the person, the guard of
    0041 holds what they were typing, for as long as they type on.

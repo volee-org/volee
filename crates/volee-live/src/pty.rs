@@ -33,6 +33,10 @@ pub struct Program {
     pub env: Vec<(String, String)>,
     /// Variables of volee's own process the program must not inherit.
     pub unset: Vec<String>,
+    /// It gets what is typed at once, even in line mode: a tool the person
+    /// uses. A conversation holds a text until its program reads it (ADR 0064),
+    /// and says so.
+    pub at_once: bool,
 }
 
 /// The size of a terminal, in cells.
@@ -373,7 +377,6 @@ mod unix {
     /// Whether the program reads its terminal yet. Until it leaves line mode,
     /// `enter` would be another character, `ctrl+c` would kill it, and a paste
     /// would lose its marks.
-    #[derive(Default)]
     struct Ear {
         open: bool,
         /// Since when it is out of line mode.
@@ -471,7 +474,10 @@ mod unix {
         let mut shown: Option<crate::Frame> = None;
         let mut dirty = false;
         let mut wrote = false;
-        let mut ear = Ear::default();
+        let mut ear = Ear {
+            open: program.at_once,
+            raw: None,
+        };
         let mut queue: VecDeque<Input> = VecDeque::new();
         let mut next_frame = Instant::now();
         let started = Instant::now();
@@ -485,6 +491,7 @@ mod unix {
                 last_output = Instant::now();
             }
             dirty |= ear.opens(&pty, *term.mode(), started);
+            dirty |= shown.is_none() && started.elapsed() >= SILENT;
             // Nothing is said of a program that printed nothing: it is still
             // being reached, whatever the size of its view does.
             let there = wrote || started.elapsed() >= SILENT;
@@ -686,13 +693,20 @@ mod tests {
 
     /// A terminal running `script` in `sh`, and what it says.
     fn start(script: &str, size: Size) -> (Handle, Rx<Update>, std::thread::JoinHandle<()>) {
-        let (handle, inbox) = crate::channel();
-        let (said, heard) = mpsc::channel();
-        let program = Program {
+        run(sh(script), size)
+    }
+
+    fn sh(script: &str) -> Program {
+        Program {
             argv: vec!["/bin/sh".into(), "-c".into(), script.into()],
             cwd: std::env::temp_dir(),
             ..Program::default()
-        };
+        }
+    }
+
+    fn run(program: Program, size: Size) -> (Handle, Rx<Update>, std::thread::JoinHandle<()>) {
+        let (handle, inbox) = crate::channel();
+        let (said, heard) = mpsc::channel();
         let thread = std::thread::spawn(move || {
             crate::run_program(inbox, &program, size, &mut |update| {
                 let _ = said.send(update);
@@ -1115,6 +1129,46 @@ mod tests {
         typed(&handle, "it\n");
         until(&heard, "got it").unwrap();
         drop(handle);
+    }
+
+    #[test]
+    fn a_resize_while_a_text_waits_changes_the_size_and_not_the_text() {
+        let script = "sleep 0.7; stty raw -echo; printf '\\033[?2004h'; stty size; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        typed(&handle, "a");
+        handle.resize(Size {
+            columns: 30,
+            rows: 8,
+        });
+        typed(&handle, "b");
+        let end = frame_where(&heard, |f| text(f).contains("ab"));
+        assert!(text(&end).starts_with("8 30\n"), "{}", text(&end));
+        assert_eq!((end.columns, end.rows), (30, 8));
+        drop(handle);
+    }
+
+    #[test]
+    fn a_tool_gets_its_keys_at_once_in_line_mode_too() {
+        let tool = |script| Program {
+            at_once: true,
+            ..sh(script)
+        };
+        let started = Instant::now();
+        let (handle, heard, _thread) = run(tool("read -r x; echo \"got $x\"; sleep 30"), SMALL);
+        typed(&handle, "it\n");
+        until(&heard, "got it").unwrap();
+        // `ctrl+c` ends one that reads nothing.
+        let (handle, heard, _thread) = run(tool("echo busy; sleep 30"), SMALL);
+        assert!(!frame_where(&heard, |f| text(f).contains("busy")).waits);
+        handle.send(Input::Key(Key {
+            code: Code::Char('c'),
+            shift: false,
+            ctrl: true,
+            alt: false,
+        }));
+        let end = until(&heard, "never").unwrap_err();
+        assert!(end.starts_with("Gone("), "{end}");
+        assert!(started.elapsed() < SILENT, "{:?}", started.elapsed());
     }
 
     #[test]

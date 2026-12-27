@@ -342,7 +342,10 @@ mod tests {
 
     fn started(effect: Option<Effect>) -> Tool {
         match effect {
-            Some(Effect::Tool(tool)) => *tool,
+            Some(Effect::Tool(tool)) => {
+                assert!(tool.program.at_once, "nothing would say that its keys wait");
+                *tool
+            }
             other => panic!("expected a tool, got {other:?}"),
         }
     }
