@@ -89,7 +89,7 @@ pub(crate) struct Guard {
     /// `esc` closed what a sentence was typed in, or nothing opened for it: the
     /// rest of it is held, on what is there now.
     carried: bool,
-    /// What is held was typed for a line of text that did not open.
+    /// What is held was typed for something that did not open.
     unopened: bool,
     /// The last key typed, and when.
     last: Option<(KeyEvent, i64)>,
@@ -324,8 +324,28 @@ impl App {
             return false;
         }
         let sentence = same && self.guard.held == Held::Text;
-        self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
+        self.drop_with_the_rest(key, if sentence { GUARD_MS } else { BURST_MS })
+    }
+
+    /// Drops `key`, and what follows it for `pause` without a key; after one that
+    /// asks for a line of text, the whole sentence.
+    fn drop_with_the_rest(&mut self, key: KeyEvent, pause: i64) -> bool {
+        self.hold_the_burst(key, pause);
+        if self.asks_for_a_line(key) {
+            self.hold_what_follows();
+            self.carry_the_hold();
+        }
         self.dropped("key")
+    }
+
+    /// Whether `key` opens a line of text on what is there, when it can.
+    fn asks_for_a_line(&self, key: KeyEvent) -> bool {
+        key.modifiers.is_empty()
+            && matches!(key.code, KeyCode::Char('i' | 'w' | 'f' | 'r'))
+            && matches!(
+                self.surface(),
+                Surface::Views(..) | Surface::Window(_) | Surface::Asks(..)
+            )
     }
 
     /// To call after a key or a click that writes to an agent, or answers it, in
@@ -341,8 +361,14 @@ impl App {
     /// What follows this key is a sentence for something that did not open: it
     /// is held until a pause.
     pub(crate) fn hold_the_sentence(&mut self) {
-        self.guard.carried = true;
+        self.hold_what_follows();
         self.guard.unopened = true;
+    }
+
+    /// The same for a key that is dropped because something had just changed: the
+    /// bottom line says that.
+    pub(crate) fn hold_what_follows(&mut self) {
+        self.guard.carried = true;
     }
 
     /// To call after a key or a click: an `esc` in the middle of a sentence
@@ -376,8 +402,7 @@ impl App {
         if in_the_list && self.passes(key, Held::Screen) {
             return false;
         }
-        self.hold_the_burst(key, BURST_MS);
-        self.dropped("key")
+        self.drop_with_the_rest(key, BURST_MS)
     }
 
     /// Whether `key` commits nothing on what is there now, so that it goes
@@ -452,8 +477,8 @@ impl App {
             .dropped
             .filter(|(_, at)| (0..SAID_MS).contains(&(self.now - at)))?;
         Some(match (self.guarded(), self.guard.unopened) {
-            (true, true) => "keys wait for a pause: no line to write in".to_owned(),
-            (false, true) => format!("that {what} was dropped: no line to write in"),
+            (true, true) => "keys wait for a pause: nothing opened".to_owned(),
+            (false, true) => format!("that {what} was dropped: nothing opened"),
             (true, false) => "keys wait: this just changed".to_owned(),
             (false, false) => format!("that {what} was dropped: this had just changed"),
         })

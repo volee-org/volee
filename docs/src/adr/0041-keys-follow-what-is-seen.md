@@ -35,7 +35,8 @@ Half a dozen places had a delay of their own, and others had none.
   a sentence without its beginning.
 - **A key or a click that asks for a line of text, and gets none, holds the text too**:
   `i`, `w`, `f`, `r` on a permission, the free answer of a question. volee says why
-  nothing opened, and what is typed next does nothing until a pause: on what is there,
+  nothing opened, and what is typed next does nothing until a pause, also when the key
+  itself was dropped because something had just changed: on what is there,
   its `y` would allow and its `m` would merge.
 - **The keys that leave always pass**: the back key, the key of the requests while their
   window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An

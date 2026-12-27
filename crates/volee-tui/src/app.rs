@@ -1447,6 +1447,7 @@ impl App {
     /// A key of the menu: a letter goes down a group or does the action,
     /// backspace goes up, `esc` closes.
     fn leader_key(&mut self, mut path: Vec<char>, code: KeyCode) -> Option<Effect> {
+        use crate::leader::Act;
         match code {
             KeyCode::Esc => self.overlay = None,
             KeyCode::Backspace => {
@@ -1475,6 +1476,9 @@ impl App {
                         // the one the menu was opened for.
                         if self.guarded() && act.on_the_selection() {
                             self.dropped("key");
+                            if matches!(act, Act::Write | Act::Work('f')) {
+                                self.hold_what_follows();
+                            }
                             return None;
                         }
                         return self.leader_do(act);
