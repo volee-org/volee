@@ -395,7 +395,8 @@ impl UiAgent {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Ended {
-    /// The person ended it in volee, or is ending it, and did not open it again.
+    /// The person ended it in volee or quit it in its terminal, or is ending it, and
+    /// did not open it again.
     ByThePerson,
     /// The same, by an agent above it.
     ByAnAgent {

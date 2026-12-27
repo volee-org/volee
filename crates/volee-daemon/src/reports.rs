@@ -86,6 +86,8 @@ pub(crate) const CLOSING_MS: i64 = 10 * 60_000;
 pub(crate) const ENDING_MS: i64 = 15_000;
 /// How long an agent that was asked to end may still run.
 const QUITS_MS: i64 = 4 * ENDING_MS;
+/// The reasons of a `SessionEnd` that say that the person quit: see [`stop_facts`].
+const QUIT: [&str; 1] = ["prompt_input_exit"];
 /// How long a session the person ended is remembered.
 const ENDED_KEPT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// A session with no process is taken for dead in the middle of its turn only
@@ -304,7 +306,7 @@ pub(crate) enum Parent {
     Rests,
     /// Its session stopped: it is resumed.
     Stopped,
-    /// The person ended it through volee: it is not resumed. `up` says that
+    /// The person ended it: it is not resumed. `up` says that
     /// an agent above it can hear in its place.
     Ended { up: bool },
     /// volee cannot find it any more.
@@ -343,6 +345,8 @@ pub(crate) struct StopFacts {
     pub(crate) wrote: Option<Wrote>,
     /// When it was last given a prompt.
     pub(crate) prompted: Option<i64>,
+    /// The person quit it in its own terminal, and it did not start again.
+    pub(crate) quit: bool,
 }
 
 fn name_of(agent: &UiAgent) -> String {
@@ -1045,23 +1049,28 @@ impl File {
 
     /// Why nothing but who ended `session`, or the person, starts it again: the
     /// one rule of the reports, the messages and the actions. It holds from the
-    /// word to end it. `alive` is its program, while it runs.
+    /// word to end it, in volee or in its own terminal. `alive` is its program,
+    /// while it runs; `facts` is what its hooks say.
     pub(crate) fn left_ended(
         &self,
         session: &str,
         alive: Option<u32>,
-        sign: impl Fn(&str) -> Option<i64>,
+        facts: impl Fn(&str) -> StopFacts,
         now: i64,
     ) -> Option<LeftEnded> {
         if self.closes(session, now) {
             return Some(LeftEnded::WithItsMission);
+        }
+        let facts = facts(session);
+        if facts.quit && alive.is_none() {
+            return Some(LeftEnded::ByThePerson);
         }
         let at = self.ended.get(session)?;
         let order = self.orders.get(session);
         let quits = alive.is_none_or(|pid| {
             now < at + QUITS_MS && order.is_some_and(|order| order.pid == Some(pid))
         });
-        if !quits || !self.ended_by_person(session, sign(session)) {
+        if !quits || !self.ended_by_person(session, facts.sign()) {
             return None;
         }
         Some(match order.and_then(|order| order.by.clone()) {
@@ -1074,13 +1083,13 @@ impl File {
     pub(crate) fn mark_ended(
         &self,
         agents: &mut [UiAgent],
-        sign: impl Fn(&str) -> Option<i64>,
+        facts: impl Fn(&str) -> StopFacts,
         now: i64,
     ) {
         for agent in agents {
             // One with no known program is alive all the same.
             let alive = agent.alive.then(|| agent.pid.unwrap_or(0));
-            agent.ended = self.left_ended(&agent.session_id, alive, &sign, now);
+            agent.ended = self.left_ended(&agent.session_id, alive, &facts, now);
         }
     }
 
@@ -1710,6 +1719,12 @@ pub(crate) fn program() -> String {
 }
 
 /// What the hooks of a session say of its last turn.
+///
+/// [`QUIT`] holds the reasons of a `SessionEnd` that only the person gives, and that
+/// end the conversation. Measured on Claude Code 2.1.358: `/exit`, ctrl+c twice and
+/// ctrl+d in the session's own terminal. In `claude attach` they only detach, and
+/// nothing is said; `/clear` goes on in another session; a closed terminal, a signal
+/// and `claude stop` say `other`.
 pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
     let ended = digest.ended.clone();
     let after = ended.as_ref().map(|ended| ended.seq);
@@ -1719,6 +1734,10 @@ pub(crate) fn stop_facts(digest: &Digest) -> StopFacts {
             .filter(|(seq, _)| after.is_none_or(|ended| *seq > ended)),
         wrote: digest.wrote.clone(),
         prompted: digest.prompted,
+        quit: digest.left.as_ref().is_some_and(|left| {
+            let reason = left.reason.as_deref();
+            reason.is_some_and(|reason| QUIT.contains(&reason))
+        }),
         ..StopFacts::default()
     };
     let Some(ended) = ended else {
@@ -2059,14 +2078,14 @@ fn round(
     for report in &added {
         note(actions, report, now, true, "waits for a turn of its parent");
     }
-    let sign = |parent: &str| stops.get(parent).and_then(StopFacts::sign);
+    let said = |parent: &str| stops.get(parent).cloned().unwrap_or_default();
     let file = read(path);
     let parents: HashMap<String, Parent> = file
         .reports
         .iter()
         .filter(|r| r.state == NoticeState::Waiting)
         .map(|r| {
-            let state = subject_of(&r.parent, agents, snapshot, &file, sign(&r.parent))
+            let state = subject_of(&r.parent, agents, snapshot, &file, &said(&r.parent))
                 .map_or(Parent::Gone, |(_, state, _)| state);
             (r.parent.clone(), state)
         })
@@ -2106,7 +2125,7 @@ fn round(
                 let fresh = latest.borrow().clone();
                 let fresh = fresh.as_deref().unwrap_or(snapshot);
                 let Some((subject, state, working)) =
-                    subject_of(&parent, agents, fresh, &read(path), sign(&parent))
+                    subject_of(&parent, agents, fresh, &read(path), &said(&parent))
                 else {
                     continue;
                 };
@@ -2169,16 +2188,16 @@ fn round(
 
 /// Who `parent` is now, what it is, and whether it works: Claude Code's
 /// listing first, else the snapshot, which keeps a session volee launched
-/// after Claude Code stopped listing it. `sign` is the last its hooks said.
+/// after Claude Code stopped listing it. `said` is what its hooks said.
 fn subject_of(
     parent: &str,
     agents: &crate::agents_view::Agents,
     snapshot: &Snapshot,
     file: &File,
-    sign: Option<i64>,
+    said: &StopFacts,
 ) -> Option<(crate::actions::fix::Subject, Parent, bool)> {
     let stopped = || {
-        let left = file.left_ended(parent, None, |_| sign, now_ms());
+        let left = file.left_ended(parent, None, |_| said.clone(), now_ms());
         if left.is_some_and(|left| left != LeftEnded::WithItsMission) {
             Parent::Ended {
                 up: lead_of(snapshot, parent).is_some(),

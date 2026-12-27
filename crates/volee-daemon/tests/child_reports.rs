@@ -980,6 +980,41 @@ async fn a_coordinator_the_person_ended_stays_ended_and_its_lead_hears() {
     assert_eq!(resumes(&running), "", "it was started again");
 }
 
+/// `/exit`, or ctrl+c twice, in its own terminal: only the person does that, and
+/// Claude Code says so. Any other end may be nobody's choice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_the_person_quit_stays_ended_and_its_lead_hears() {
+    for (reason, stays) in [("prompt_input_exit", true), ("other", false)] {
+        let mut running = start(AgentState::Working, true).await;
+        let mut end = hook(&running, "s-coord", "SessionEnd");
+        end["reason"] = json!(reason);
+        post(running.addr, "SessionEnd", &end).await;
+        ends_under_a_stopped_coordinator(&mut running).await;
+        if stays {
+            let told = until(&mut running.updates, |s| {
+                s.agents
+                    .iter()
+                    .any(|a| a.session_id == "s-lead" && a.report.is_some())
+            })
+            .await;
+            let quit = told.agents.iter().find(|a| a.session_id == "s-coord");
+            assert_eq!(
+                quit.unwrap().ended,
+                Some(volee_proto::ui::Ended::ByThePerson)
+            );
+            assert_eq!(resumes(&running), "", "it was started again");
+            continue;
+        }
+        for _ in 0..TRIES {
+            if !resumes(&running).is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(resumes(&running).lines().next(), Some("s-coord"));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_agent_cannot_say_that_the_person_ended_its_coordinator() {
     let mut running = start(AgentState::Working, true).await;

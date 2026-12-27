@@ -1452,8 +1452,8 @@ impl Sources {
     /// Says which agents are left ended.
     fn mark_ended(&self, agents: &mut [UiAgent]) {
         if let Some(reports) = self.reports() {
-            let sign = |session: &str| crate::reports::stop_facts(&self.digest(session)).sign();
-            reports.mark_ended(agents, sign, crate::acts::now_ms());
+            let facts = |session: &str| crate::reports::stop_facts(&self.digest(session));
+            reports.mark_ended(agents, facts, crate::acts::now_ms());
         }
     }
 

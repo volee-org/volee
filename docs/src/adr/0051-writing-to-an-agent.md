@@ -57,7 +57,7 @@ it saved.
   roles share a lock per session: two resumes at once would start a copy.
 - **Each case has its way.** Working: its socket, read at its next step. At
   rest: its socket, which starts a turn. Stopped: `claude --bg --resume` with
-  the text, from its directory; one the person ended in volee, only by a message of
+  the text, from its directory; one the person ended, only by a message of
   theirs ([0030](0030-reports-to-the-parent.md)). Starting, or its mission is being
   closed: it waits. Closed mission, missing
   directory: refused, with the reason. A multiplexer changes nothing.

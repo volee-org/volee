@@ -1358,7 +1358,8 @@ fn an_order_whose_program_is_gone_is_forgotten_when_the_agent_runs_on() {
         let mut file = File::default();
         file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
         file.let_go(|pid| running.contains(&pid).then(|| client(pid)), wait);
-        file.left_ended("coord", Some(7), |_| None, wait).is_some()
+        file.left_ended("coord", Some(7), |_| StopFacts::default(), wait)
+            .is_some()
     };
     // It may have heard of it right before: it has the time to quit.
     assert!(after(&[7], ENDING_MS - 1));
@@ -1370,7 +1371,7 @@ fn an_order_whose_program_is_gone_is_forgotten_when_the_agent_runs_on() {
     file.ending(&EndingParams::ends("coord"), &tree, &by, 0);
     file.let_go(|_| None, ENDING_MS);
     assert!(
-        file.left_ended("coord", None, |_| None, ENDING_MS)
+        file.left_ended("coord", None, |_| StopFacts::default(), ENDING_MS)
             .is_some()
     );
 }
@@ -1386,7 +1387,8 @@ fn an_agent_is_left_ended_from_the_word_until_it_is_opened_again() {
         agent: Some(("lead".to_owned(), "boss".to_owned())),
     };
     file.ending(&EndingParams::ends("coord"), &tree, &by, NOW);
-    let left = |file: &File, alive, now| file.left_ended("coord", alive, |_| None, now);
+    let left =
+        |file: &File, alive, now| file.left_ended("coord", alive, |_| StopFacts::default(), now);
     let by_boss = Some(LeftEnded::ByAnAgent {
         session: "lead".to_owned(),
         name: "boss".to_owned(),

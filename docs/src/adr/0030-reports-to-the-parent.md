@@ -81,11 +81,15 @@ and chose to have volee wake the parent.
   delivered*, with the reason, in the Journal and on the parent's row.
 - **What the person ended stays ended.** A session ended through volee (the end
   key, the close of a mission) is not started again to read a report, until
-  someone opens it again and it does a turn. The report goes up instead: a
+  someone opens it again and it does a turn. Nor, since 0.25.0, is one the person quit
+  in its own terminal, until it is opened again: `/exit`, ctrl+c twice and ctrl+d
+  give `SessionEnd` a reason that nothing else has (`prompt_input_exit`, measured on
+  Claude Code 2.1.358). The report goes up instead: a
   coordinator's to its lead. A lead has nobody above it, so its reports wait
   for it, a day at most. A session that stopped another way, by Claude Code
-  itself or by `claude stop` in a terminal, is resumed as before: volee cannot
-  tell that the person meant it. The same rule, at one place in the code, holds for
+  itself, by `claude stop` or with its terminal, is resumed as before: they all say
+  `other`, and volee cannot tell that the person meant it. In `claude attach` the same
+  keys only leave the view: the session goes on. The same rule, at one place in the code, holds for
   the messages of agents ([0051](0051-writing-to-an-agent.md)) and for actions
   ([0061](0061-all-work-is-a-mission.md)).
 - **Nobody is woken about a mission being closed.** Whoever closes it tells the
