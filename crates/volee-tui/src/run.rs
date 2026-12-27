@@ -660,10 +660,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     release();
                 }
                 ratatui::restore();
-                let ran = Command::new(&here.argv[0])
-                    .args(&here.argv[1..])
-                    .current_dir(&here.cwd)
-                    .status();
+                let ran = app.step_aside(
+                    |asked| call(asked, &options.socket, &sender),
+                    || {
+                        Command::new(&here.argv[0])
+                            .args(&here.argv[1..])
+                            .current_dir(&here.cwd)
+                            .status()
+                    },
+                );
                 terminal = match ratatui::try_init() {
                     Ok(terminal) => terminal,
                     Err(error) => break 'interface Err(error.into()),

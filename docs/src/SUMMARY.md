@@ -96,6 +96,7 @@
   - [0066. Settings volee writes](adr/0066-settings-volee-writes.md)
   - [0067. The settings of an agent change while it lives](adr/0067-the-settings-of-one-agent.md)
   - [0068. A mission is shown with another name, and keeps its own](adr/0068-a-mission-has-another-name.md)
+  - [0069. Messages is a box to answer in, and a story to read](adr/0069-messages-is-a-box-and-a-story.md)
   - [Template](adr/template.md)
 
 # Project

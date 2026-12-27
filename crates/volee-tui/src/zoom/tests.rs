@@ -306,6 +306,7 @@ fn the_levels_at_the_three_sizes() {
         press(&mut app, "++");
         insta::assert_snapshot!(format!("zoom_lead_{name}"), screen(&mut app, size));
         press(&mut app, "--");
+        assert!(!screen(&mut app, size).contains("· zoom"), "{name}");
         app.selected = Some("mission-search".to_owned());
         press(&mut app, "++");
         insta::assert_snapshot!(format!("zoom_mission_{name}"), screen(&mut app, size));

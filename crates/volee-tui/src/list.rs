@@ -199,6 +199,31 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_that_waits_in_its_words_is_not_called_idle() {
+        for (declared, says) in [(true, "waits for you"), (false, "seems to wait")] {
+            let snapshot = Snapshot {
+                agents: vec![UiAgent {
+                    session_id: "api".to_owned(),
+                    name: Some("api".to_owned()),
+                    alive: true,
+                    state: Some(volee_core::AgentState::Idle),
+                    waits_for_person: Some(volee_proto::ui::WaitsForPerson {
+                        since: 1,
+                        why: "your go".to_owned(),
+                        declared,
+                    }),
+                    ..UiAgent::default()
+                }],
+                ..Snapshot::default()
+            };
+            let text = agents(&snapshot, "volee");
+            assert!(text.contains(says) && !text.contains("idle"), "{text}");
+            let json = serde_json::to_value(listed(&snapshot)).unwrap();
+            assert_eq!(json[0]["waits_for_person"]["declared"], declared);
+        }
+    }
+
+    #[test]
     fn missions_open_then_closed_on_request() {
         let text = missions(&with_missions(), false, "volee-dev");
         assert_eq!(

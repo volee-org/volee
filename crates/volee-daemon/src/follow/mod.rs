@@ -6,14 +6,14 @@
 //! for the person: what volee keeps for it goes with it, and the session it
 //! left is never started again.
 //!
-//! [`go_on`] is the one way there, whoever found out: [`proof::heard`] in the
-//! hooks as they arrive, [`proof::Memory::look`] in what is listed.
+//! [`go_on`] is the one way there; [`proof::Memory::look`] finds out, in what is
+//! listed.
 
 pub(crate) mod proof;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use volee_proto::notice::NoticeState;
@@ -34,6 +34,8 @@ pub(crate) enum Via {
     Background,
     /// The person went back to an earlier one.
     Resume,
+    /// Nothing proved it: the person linked the other one to the same role.
+    Linked,
     /// It was started again with other settings: Claude Code makes a copy.
     Settings,
 }
@@ -44,6 +46,7 @@ impl Via {
             Self::Clear => "clear",
             Self::Background => "background",
             Self::Resume => "resume",
+            Self::Linked => "linked",
             Self::Settings => "settings",
         }
     }
@@ -53,6 +56,7 @@ impl Via {
             Self::Clear => "you cleared its conversation",
             Self::Background => "you moved its conversation to the background",
             Self::Resume => "you went back to an earlier conversation of it",
+            Self::Linked => "you linked the session it goes on in",
             Self::Settings => "it was started again with other settings",
         }
     }
@@ -107,9 +111,26 @@ impl Ways {
         self.next.contains_key(session)
     }
 
+    /// Takes out of `kept` what is there for the sessions whose work went
+    /// elsewhere. (`BTreeMap::extract_if` is newer than the oldest Rust volee
+    /// builds with.)
+    pub(crate) fn take<V>(&self, kept: &mut BTreeMap<String, V>) -> Vec<(String, V)> {
+        let gone = kept.keys().filter(|session| self.left(session));
+        let gone: Vec<String> = gone.cloned().collect();
+        gone.iter()
+            .filter_map(|session| kept.remove_entry(session))
+            .collect()
+    }
+
     /// Whether `session` has the work of one before it.
-    fn follows(&self, session: &str) -> bool {
+    pub(crate) fn follows(&self, session: &str) -> bool {
         self.next.values().any(|(into, _)| into == session)
+    }
+
+    /// The sessions whose work `session` has now.
+    pub(crate) fn before<'a>(&'a self, session: &'a str) -> impl Iterator<Item = &'a str> {
+        let all = self.next.keys().map(String::as_str);
+        all.filter(move |one| self.end(one) == session)
     }
 
     /// Puts in `session` the one that has its work now. Whether it changed.
@@ -218,6 +239,11 @@ pub(crate) struct Moved {
 ///
 /// The caller knows that both are the same agent. It calls nothing here for a
 /// guess: in doubt, the reports wait where they are.
+///
+/// With [`Via::Settings`] volee started `into` itself, for the agent of `from`
+/// whatever its session is by now: the one that has the work gives it, to the
+/// one `into` went on in. `into` is `from` when the change is undone, and it has
+/// the work again. `None` then says that the work is there already.
 pub(crate) fn go_on(
     store: &Store,
     dir: &Path,
@@ -227,19 +253,32 @@ pub(crate) fn go_on(
     at: i64,
 ) -> Result<Option<Moved>, String> {
     let ways = Ways::read(store);
+    let (from, into) = match via {
+        Via::Settings if from == into => (ways.end(from), into),
+        Via::Settings => (ways.end(from), ways.end(into)),
+        _ => (from, into),
+    };
     if from == into || ways.left(from) {
         return Ok(None);
     }
     let failed = |error: volee_store::StoreError| error.to_string();
+    let before = role_of(store, dir, from).0;
     store.go_on(from, into, via.word(), at).map_err(failed)?;
     carry(store, dir)?;
+    if let Some(before) = before {
+        complete(dir, into, &before)?;
+    }
     let (role, name) = role_of(store, dir, into);
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
         // The conversation that was told is gone.
         if via == Via::Clear {
             let names = Names::read(store).unwrap_or_default();
-            let role = as_called(&role, |mission| names.now(mission));
-            remind(dir, into, name.as_deref(), &role, at);
+            let called = |mission: &str| names.now(mission);
+            let launches = crate::launches::open(store).unwrap_or_default();
+            let program = crate::reports::program();
+            let doing = crate::missions::in_progress(&launches, into, &program, called);
+            let text = crate::notices::cleared(&as_called(&role, called), doing.as_deref());
+            remind(dir, into, name.as_deref(), text, at);
         }
         let message = format!(
             "{}: it is still {}, and its reports and messages follow it",
@@ -270,6 +309,39 @@ pub(crate) fn go_on(
         from: from.to_owned(),
         into: into.to_owned(),
     }))
+}
+
+/// A link the person gave to `into` itself says less than what volee knew of the
+/// agent: its goal and its lead stay, unless the link names others.
+fn complete(dir: &Path, into: &str, was: &Role) -> Result<(), String> {
+    let Role::Coordinator {
+        mission: of,
+        objective: goal,
+        lead: above,
+    } = was
+    else {
+        return Ok(());
+    };
+    let done = roles::change(&dir.join(volee_proto::roles::FILE), |file| {
+        let link = file.roles.iter_mut().find(|link| link.session_id == into);
+        let Some(Role::Coordinator {
+            mission,
+            objective,
+            lead,
+        }) = link.map(|link| &mut link.role)
+        else {
+            return false;
+        };
+        let lacks = objective.is_none() && goal.is_some() || lead.is_none() && above.is_some();
+        if mission != of || !lacks {
+            return false;
+        }
+        *objective = objective.take().or_else(|| goal.clone());
+        *lead = lead.take().or_else(|| above.clone());
+        true
+    });
+    done.map(|_| ())
+        .map_err(|error| format!("cannot complete the role of an agent: {error}"))
 }
 
 /// Gives to the sessions that have the work what is still written for those
@@ -346,7 +418,7 @@ fn role_of(store: &Store, dir: &Path, session: &str) -> (Option<Role>, Option<St
         Place::Mission => Some(Role::Coordinator {
             mission: record.mission?,
             objective: record.objective,
-            lead: None,
+            lead: record.parent,
         }),
         Place::Worker => Some(Role::Worker {
             mission: record.mission,
@@ -359,11 +431,11 @@ fn role_of(store: &Store, dir: &Path, session: &str) -> (Option<Role>, Option<St
 
 /// Says to a cleared conversation what it still is, with its next hook: its
 /// `SessionStart`, most often.
-fn remind(dir: &Path, session: &str, name: Option<&str>, role: &Role, at: i64) {
+fn remind(dir: &Path, session: &str, name: Option<&str>, text: String, at: i64) {
     let notice = crate::notices::Notice {
         session_id: session.to_owned(),
         name: name.map(str::to_owned),
-        text: crate::notices::cleared(role),
+        text,
         created_at: at,
         state: NoticeState::Waiting,
         hook: None,

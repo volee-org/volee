@@ -413,8 +413,8 @@ pub(crate) type Hits = Vec<(Rect, String)>;
 #[derive(Clone, Debug)]
 struct Pressed {
     at: Position,
-    /// A message between agents, by its id.
-    message: Option<String>,
+    /// What it does on Messages.
+    click: Option<crate::messages::Click>,
     /// A row, by the session it is about.
     row: Option<String>,
 }
@@ -481,8 +481,6 @@ pub struct App {
     pub(crate) talk: crate::talk::Talk,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
-    /// Where a click chooses a message of it, by its place in the page.
-    pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// What was under the button when it went down: the click is for that,
     /// even when the list moves before the button is up.
     pressed: Option<Pressed>,
@@ -673,12 +671,29 @@ impl App {
         self.cards().find(|d| d.session_id == session)
     }
 
-    /// Since when `agent` waits for the person, when volee only reads it in its
-    /// last words. What it declares, a question or a permission is no guess.
-    pub(crate) fn guessed_wait(&self, agent: &UiAgent) -> Option<i64> {
-        let guessed = self.own_status(agent) == Status::InWords { declared: false };
+    /// Since when `agent` waits for the person, when they may say that it does not:
+    /// volee only read it in its last words, or its session ended, and the agent
+    /// may never be there again to take an answer. What a living agent declares, a
+    /// question or a permission is answered.
+    pub(crate) fn may_set_aside(&self, agent: &UiAgent) -> Option<i64> {
+        let session = &agent.session_id;
+        if self
+            .snapshot
+            .decisions
+            .iter()
+            .any(|d| d.session_id == *session)
+        {
+            return None;
+        }
+        let mut late = self.snapshot.lapsed.iter();
+        if let Some(late) = late.find(|late| late.card.session_id == *session) {
+            return (!agent.alive).then_some(late.card.created_at);
+        }
+        let Status::InWords { declared } = self.own_status(agent) else {
+            return None;
+        };
         let wait = agent.waits_for_person.as_ref()?;
-        guessed.then_some(wait.since)
+        (!declared || !agent.alive).then_some(wait.since)
     }
 
     /// Every request that can be answered here: those volee holds, then the
@@ -2112,11 +2127,10 @@ impl App {
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
     fn hit(&self, at: Position) -> Pressed {
-        let talk = self.talk_hits.iter().find(|(r, _)| r.contains(at));
         let row = self.hits.iter().rev().find(|(r, _)| r.contains(at));
         Pressed {
             at,
-            message: talk.and_then(|(_, place)| self.talk_id(*place)),
+            click: self.inbox_hit(at),
             row: row.map(|(_, id)| id.clone()),
         }
     }
@@ -2148,23 +2162,21 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
-                if let Some(effect) = self.inbox_click(at) {
+                let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
                     self.arm();
                     return self.played(effect);
-                }
-                let Pressed { message, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
-                if let Some(message) = message {
-                    self.talk_choose(message);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                 }
             }
-            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
-            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.wheel(down) {
+                    return None;
+                }
                 if self.view == View::Tree
                     && self.zone == Zone::View
                     && matches!(self.level(), Level::Overview | Level::Zoom)

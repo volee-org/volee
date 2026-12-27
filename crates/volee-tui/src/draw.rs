@@ -36,7 +36,6 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
-    app.talk_hits.clear();
     app.inbox.hits.clear();
     app.still();
     app.act.whole = None;
@@ -355,10 +354,10 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
         if bannered {
             return true;
         }
-        let Some(free) = app.snapshot.disk_low else {
+        let words = wrong(app).join(" · ");
+        if words.is_empty() {
             return false;
-        };
-        let words = format!("only {free} GB free");
+        }
         put(
             buffer,
             line.x + 1,
@@ -378,6 +377,15 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
             .set_style(fg(theme::FAINT));
     }
     bannered
+}
+
+/// What is wrong on this machine, said as long as it is.
+fn wrong(app: &App) -> Vec<String> {
+    let disk = app.snapshot.disk_low;
+    let disk = disk.map(|free| format!("only {free} GB free"));
+    disk.into_iter()
+        .chain(app.snapshot.unreadable.clone())
+        .collect()
 }
 
 /// What takes the place of the counts; `false` when nothing does.
@@ -499,8 +507,8 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {to_read} to read");
         x = put(buffer, x, area.y, area.width, &words, fg(theme::GREEN));
     }
-    if let Some(free) = app.snapshot.disk_low {
-        let words = format!(" · only {free} GB free");
+    for words in wrong(app) {
+        let words = format!(" · {words}");
         x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
     }
     x
@@ -1176,9 +1184,17 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     } else if matches!(app.overlay, Some(crate::app::Overlay::Settings(_))) {
         // They are of volee, not of the agent selected.
         "volee".to_owned()
-    } else if here.is_some() {
-        // The request on screen says whose it is.
+    } else if here.is_some() || app.conversing() {
+        // The request on screen says whose it is, and a conversation whose two.
         String::new()
+    } else if let act::Mode::Write { session, .. } = &app.act.mode {
+        // Not always the agent selected: a message can be answered.
+        let agent = app
+            .snapshot
+            .agents
+            .iter()
+            .find(|a| a.session_id == *session);
+        agent.map(|agent| app.title(agent)).unwrap_or_default()
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {

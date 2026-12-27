@@ -143,6 +143,16 @@ fn process_exists(pid: u32) -> bool {
     })
 }
 
+/// Whether `ps` says that no process has this id. `false` when it did not answer.
+pub(crate) fn process_gone(pid: u32) -> bool {
+    let mut ps = Command::new("ps");
+    ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+    exec::output(ps, "", exec::TIMEOUT).is_ok_and(|output| {
+        let silent = |bytes: &[u8]| bytes.iter().all(u8::is_ascii_whitespace);
+        !output.status.success() && silent(&output.stdout) && silent(&output.stderr)
+    })
+}
+
 /// What `claude agents --json --all` says about a session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Listed {

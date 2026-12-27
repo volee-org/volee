@@ -10,7 +10,7 @@ use volee_store::{Store, StoredPlumage};
 use super::Sources;
 
 /// Who wears what: a launch, or a session.
-struct Worn {
+struct Dressed {
     /// The launch, or the session, it is written with.
     of: String,
     mission: Option<String>,
@@ -46,7 +46,7 @@ fn rank_in(row: &StoredPlumage) -> Rank {
 
 /// The colours of `rank` in `mission`, beside those already worn. One that wore
 /// something and has no mission any more keeps its coat.
-fn chosen(mission: Option<&str>, rank: Rank, before: Option<Plumage>, all: &[Worn]) -> Plumage {
+fn chosen(mission: Option<&str>, rank: Rank, before: Option<Plumage>, all: &[Dressed]) -> Plumage {
     if let (None, Rank::Worker, Some(before)) = (mission, rank, before)
         && before.coat != volee_proto::plumage::Hue::Mauve
     {
@@ -67,21 +67,21 @@ fn chosen(mission: Option<&str>, rank: Rank, before: Option<Plumage>, all: &[Wor
 }
 
 /// Dresses the launches, the oldest first, then the sessions that have none or
-/// work elsewhere than it says. What is new is given to `launched` and `kept`,
+/// work elsewhere than it says. What is new is given to `to_record` and `to_table`,
 /// to be written. `known` reads the colours kept for a session.
 fn dress(
     launches: &[LaunchRecord],
     of_missions: Vec<(StoredPlumage, Plumage)>,
     agents: &mut [UiAgent],
     known: &dyn Fn(&str) -> Option<(StoredPlumage, Plumage)>,
-    mut launched: impl FnMut(&str, Plumage),
-    mut kept: impl FnMut(&StoredPlumage, Plumage),
+    mut to_record: impl FnMut(&str, Plumage),
+    mut to_table: impl FnMut(&StoredPlumage, Plumage),
 ) {
-    let mut all: Vec<Worn> = Vec::new();
+    let mut all: Vec<Dressed> = Vec::new();
     // What is written counts before anything is chosen: nobody else's changes.
     for record in launches {
         if let Some(worn) = record.plumage {
-            all.push(Worn {
+            all.push(Dressed {
                 of: record.id.clone(),
                 mission: record.mission.clone(),
                 rank: rank_of(record),
@@ -90,7 +90,7 @@ fn dress(
         }
     }
     for (row, worn) in of_missions {
-        all.push(Worn {
+        all.push(Dressed {
             rank: rank_in(&row),
             of: row.session_id,
             mission: row.mission,
@@ -101,7 +101,7 @@ fn dress(
     for agent in agents.iter().filter(|a| a.mission.is_none()) {
         if let Some((row, worn)) = known(&agent.session_id).filter(|(row, _)| row.mission.is_none())
         {
-            all.push(Worn {
+            all.push(Dressed {
                 rank: rank_in(&row),
                 of: row.session_id,
                 mission: None,
@@ -112,8 +112,8 @@ fn dress(
     for record in launches.iter().filter(|r| r.plumage.is_none()) {
         let (mission, rank) = (record.mission.as_deref(), rank_of(record));
         let worn = chosen(mission, rank, None, &all);
-        launched(&record.id, worn);
-        all.push(Worn {
+        to_record(&record.id, worn);
+        all.push(Dressed {
             of: record.id.clone(),
             mission: record.mission.clone(),
             rank,
@@ -122,7 +122,7 @@ fn dress(
     }
     for agent in agents {
         let rank = Rank::of(agent.place);
-        let same = |w: &&Worn| w.mission == agent.mission && w.rank == rank;
+        let same = |w: &&Dressed| w.mission == agent.mission && w.rank == rank;
         // The session first: it was linked since it was launched.
         let of = |key: &str| all.iter().find(|w| w.of == key);
         let launch = agent.launch.as_deref();
@@ -151,8 +151,8 @@ fn dress(
             rank: word(rank).to_owned(),
             body: String::new(),
         };
-        kept(&row, worn);
-        all.push(Worn {
+        to_table(&row, worn);
+        all.push(Dressed {
             of: row.session_id,
             mission: row.mission,
             rank,
@@ -190,21 +190,21 @@ fn dress_in(
     let launches = crate::launches::open(store)?;
     let of_missions = store.mission_plumages()?;
     let mut failed = None;
-    let (mut launched, mut kept) = (Vec::new(), Vec::new());
+    let (mut records, mut rows) = (Vec::new(), Vec::new());
     dress(
         &launches,
         of_missions.into_iter().filter_map(read).collect(),
         agents,
         &|session| store.plumage_of(session).ok().flatten().and_then(read),
-        |launch, worn| launched.push((launch.to_owned(), worn)),
-        |row, worn| kept.push((row.clone(), worn)),
+        |launch, worn| records.push((launch.to_owned(), worn)),
+        |row, worn| rows.push((row.clone(), worn)),
     );
     // Each on its own: one that cannot be written is chosen again next time.
-    for (launch, worn) in launched {
+    for (launch, worn) in records {
         let written = crate::launches::rewrite(store, &launch, |r| r.plumage = Some(worn));
         failed = failed.or(written.err());
     }
-    for (mut row, worn) in kept {
+    for (mut row, worn) in rows {
         row.body = serde_json::to_string(&worn).unwrap_or_default();
         failed = failed.or(store.put_plumage(&row, now).err());
     }

@@ -2,6 +2,7 @@
 //! draws, and nothing here decides.
 
 use serde_json::Value;
+use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::ui::{DecisionCard, DecisionKind, Place, UiAgent};
 
 use super::effect::{self, Effect};
@@ -28,6 +29,8 @@ pub(crate) enum Kind {
     /// Its own terminal asks, and only it can take the answer.
     Elsewhere,
     Failed,
+    /// What prepares its worktree asks, or failed: it did not start.
+    Unstarted,
     ToRead,
 }
 
@@ -84,6 +87,8 @@ pub(crate) struct Item {
     pub(crate) command: Option<String>,
     pub(crate) effect: Option<Effect>,
     pub(crate) choices: Vec<Choice>,
+    /// The digit of the first choice: the others keep theirs when one is gone.
+    pub(crate) first: usize,
     pub(crate) since: Option<i64>,
     /// When its terminal asks instead.
     pub(crate) ends: Option<i64>,
@@ -99,6 +104,15 @@ impl Item {
     /// Whether an answer goes to an agent that is held by it.
     pub(crate) fn waits(&self) -> bool {
         self.kind != Kind::ToRead
+    }
+
+    /// What a key answers on this line: another one starts the wait again.
+    pub(crate) fn subject(&self) -> String {
+        self.card.clone().unwrap_or_else(|| {
+            let since = self.since.unwrap_or_default();
+            let does: Vec<Go> = self.choices.iter().map(|choice| choice.go).collect();
+            format!("{} {:?} {since} {does:?}", self.session, self.kind)
+        })
     }
 }
 
@@ -182,6 +196,7 @@ impl App {
             command: None,
             effect: None,
             choices: Vec::new(),
+            first: 1,
             since: agent.and_then(|a| a.since),
             ends: None,
             delta: None,
@@ -193,6 +208,15 @@ impl App {
                 item.name = card.asked_by.clone().unwrap_or_default();
             }
             item.since = Some(card.created_at);
+            if card.id.starts_with(CARD_PREFIX) {
+                // No answer goes to it: its window says what can be done.
+                item.kind = Kind::Unstarted;
+                item.title = honest(&card.summary);
+                item.ask = honest(&card.summary);
+                let does = "You see why, and choose what becomes of it.";
+                item.choices = vec![choice("Open it", does, Go::Open)];
+                return Some(item);
+            }
             item.card = Some(card.id.clone());
             let held = self.snapshot.decisions.iter().any(|d| d.id == card.id);
             item.ends = (held && card.expires_at > 0).then_some(card.expires_at);
@@ -202,18 +226,36 @@ impl App {
                     self.question_item(&mut item, card);
                     if !held {
                         item.kind = Kind::Lapsed;
+                        let mut late = self.snapshot.lapsed.iter();
+                        let late = late.find(|late| late.card.id == card.id);
+                        if let Some(lost) = late.and_then(|late| late.lost.as_ref()) {
+                            if !item.why.is_empty() {
+                                item.why.push('\n');
+                            }
+                            item.why.push_str("Your answer did not arrive: ");
+                            item.why.push_str(&honest(&lost.why));
+                        }
                     }
                 }
             }
             return Some(item);
         }
-        let open = |effect: &str| choice("Open its conversation", effect, Go::Open);
+        // One that ended has no screen to open.
+        let screen = agent.is_some_and(Self::has_a_screen);
+        let open = |label: &str, does: &str| -> Vec<Choice> {
+            let open = choice(label, does, Go::Open);
+            screen.then_some(open).into_iter().collect()
+        };
         if let Some(late) = late.filter(|late| !self.inbox.answered(&late.card.id)) {
             self.question_item(&mut item, &late.card);
             item.kind = Kind::Elsewhere;
             item.since = Some(late.card.created_at);
             item.why = late.only_there.clone().unwrap_or_default();
-            item.choices = vec![open("Its own terminal takes the answer.")];
+            let does = "Its own terminal takes the answer.";
+            item.choices = open("Open its conversation", does);
+            if let Some(agent) = agent {
+                self.aside(&mut item, agent);
+            }
             return Some(item);
         }
         let agent = agent?;
@@ -224,25 +266,23 @@ impl App {
                 item.since = Some(wait.since);
                 item.title = honest(sentence(&wait.why));
                 item.ask = honest(&wait.why);
-                if !declared {
+                let does = "You read what it did, and you answer there.";
+                item.choices = open("Open its conversation", does);
+                // One that may go on elsewhere says itself that nothing proves it.
+                if agent.doubt.is_some() {
+                    item.ask = commands_alone(&item.ask);
+                } else if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
                 }
-                item.choices = vec![
-                    open("You read what it did, and you answer there."),
-                    choice(
-                        "It does not wait for me",
-                        "This line goes, until its next turn ends.",
-                        Go::NotWaiting(wait.since),
-                    ),
-                ];
+                self.aside(&mut item, agent);
             }
             Status::Failed => {
                 item.kind = Kind::Failed;
                 "It stopped on an error".clone_into(&mut item.title);
                 "It stopped on an error.".clone_into(&mut item.ask);
                 item.why = honest(&agent.waiting_for.clone().unwrap_or_default());
-                item.choices = vec![choice("Open it", "You see what happened.", Go::Open)];
+                item.choices = open("Open it", "You see what happened.");
             }
             Status::Finished | Status::Result => self.finished_item(&mut item, agent),
             status if status.waits_for_you() => {
@@ -250,12 +290,25 @@ impl App {
                 item.title = honest(&what);
                 item.ask = format!("It waits for {}.", honest(&what));
                 "Its own terminal asks, and only it can take the answer.".clone_into(&mut item.why);
-                item.choices = vec![choice("Open it", "You answer there.", Go::Open)];
+                item.choices = open("Open it", "You answer there.");
             }
             _ if self.own_status(agent).is_to_read() => self.finished_item(&mut item, agent),
             _ => return None,
         }
         Some(item)
+    }
+
+    /// The line that sets a wait aside, when the person may. It is `2`, with a
+    /// conversation to open or not.
+    fn aside(&self, item: &mut Item, agent: &UiAgent) {
+        if let Some(since) = self.may_set_aside(agent) {
+            item.first = 2 - item.choices.len();
+            item.choices.push(choice(
+                "It does not wait for me",
+                "This line goes, until its next turn ends.",
+                Go::NotWaiting(since),
+            ));
+        }
     }
 
     fn question_item(&self, item: &mut Item, card: &DecisionCard) {
@@ -393,6 +446,24 @@ fn permission(item: &mut Item, card: &DecisionCard) {
             Go::Always,
         ));
     }
+}
+
+/// `text` with each of its commands, in backquotes there, on a line of its own:
+/// copied from the middle of a paragraph, `volee` alone would run.
+fn commands_alone(text: &str) -> String {
+    let mut out = String::new();
+    for (at, part) in text.split('`').enumerate() {
+        if at % 2 == 1 {
+            out.push('\n');
+            out.push_str(part);
+            out.push('\n');
+        } else if at == 0 {
+            out.push_str(part.trim_end());
+        } else {
+            out.push_str(part.trim_start_matches([';', ',', '.', ' ']).trim_end());
+        }
+    }
+    out.trim_end().to_owned()
 }
 
 #[cfg(test)]

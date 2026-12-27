@@ -26,7 +26,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 pub(crate) use again::Named;
 
-use crate::app::{App, Effect, Overlay, Report, Status, View, Zone};
+use crate::app::{App, Effect, Overlay, Report, Status, View};
 use crate::can::Do;
 use crate::end::Target;
 
@@ -365,7 +365,7 @@ impl Act {
 pub struct Act {
     pub(crate) mode: Mode,
     pub(crate) form: Option<Form>,
-    /// The request under the cursor, and since when.
+    /// What a key answers, a request or a line without one, and since when.
     pub(crate) armed: Option<(String, i64)>,
     /// The request whose whole text is on screen, as last drawn.
     pub(crate) whole: Option<String>,
@@ -529,12 +529,21 @@ impl App {
         }
     }
 
-    /// Starts the 500 ms again when the request under the cursor is another
-    /// one. Called after every key, click and snapshot.
+    /// What a key would answer now: the request, or the line of « For you » that
+    /// has none.
+    fn subject(&self) -> Option<String> {
+        if self.act.mode == Mode::None && self.on_the_inbox() {
+            return self.inbox_item().map(|item| item.subject());
+        }
+        self.request().map(|card| card.id.clone())
+    }
+
+    /// Starts the 500 ms again when what is under the cursor is another one.
+    /// Called after every key, click and snapshot.
     pub(crate) fn arm(&mut self) {
         self.follow_lines();
         self.settle_inbox();
-        let id = self.request().map(|card| card.id.clone());
+        let id = self.subject();
         match (id, &self.act.armed) {
             (Some(id), Some((armed, _))) if *armed == id => {}
             (Some(id), _) => self.act.armed = Some((id, self.now)),
@@ -655,7 +664,14 @@ impl App {
     /// nothing to decide or read.
     pub(crate) fn open_selected(&mut self) -> Option<Option<Effect>> {
         let selected = self.selected.clone()?;
-        if let Some(id) = self.decision(&selected).map(|card| card.id.clone()) {
+        // An agent can ask twice, and what was just answered on « For you » is
+        // still held for a moment.
+        let card = if self.on_the_inbox() {
+            self.inbox_card(&selected)
+        } else {
+            self.decision(&selected)
+        };
+        if let Some(id) = card.map(|card| card.id.clone()) {
             self.open_card(&id);
             return Some(None);
         }
@@ -781,6 +797,15 @@ impl App {
                     form.ticked.insert(form.cursor);
                 }
             }
+            KeyCode::Char('x') => {
+                let since = self.may_set_aside(self.agent(&card.session_id)?)?;
+                if !self.armed(&card.id) {
+                    self.dropped("key");
+                    return None;
+                }
+                self.act.mode = Mode::None;
+                return Some(Effect::Call(Call::NotWaiting(card.session_id, since)));
+            }
             KeyCode::Char('t') if card.expires_at > 0 => {
                 if !self.armed(&card.id) {
                     return None;
@@ -794,7 +819,7 @@ impl App {
                     return None;
                 }
                 if form.cursor == last {
-                    form.typing = Some(String::new());
+                    form.typing = Some(self.typed_before(&card.id, form.step));
                     form.extended_at = self.now;
                     self.act.form = Some(form);
                     return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));
@@ -836,6 +861,12 @@ impl App {
             form.ticked.clear();
             form.typing = None;
             self.act.form = Some(form);
+            // Another question under the same request: it is read first, from
+            // its top, like one that just came.
+            self.act.armed = Some((card.id.clone(), self.now));
+            self.act.whole = None;
+            self.act.scroll = 0;
+            self.inbox.scroll = 0;
             return None;
         }
         let answers = form.answers;
@@ -960,6 +991,14 @@ impl App {
         }
     }
 
+    /// Takes back the text written for the request `id`, which did not leave:
+    /// left there, it would be joined to the next one.
+    pub(crate) fn unsent_text(&mut self, id: &str) -> Option<String> {
+        let mut sent = self.act.sent.iter();
+        let at = sent.position(|sent| sent.title == "decision" && sent.about == id)?;
+        Some(self.act.sent.remove(at).text)
+    }
+
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
@@ -1022,6 +1061,10 @@ impl App {
                     .chain(std::iter::once(typed))
                     .collect::<Vec<_>>()
                     .join(", ");
+                if form.answers.is_empty() {
+                    // The first part: what an attempt given up left is not it.
+                    self.unsent_text(&card.id);
+                }
                 self.sent("decision", &card.id, &answer);
                 self.answered(&card, &questions, form, answer)
             }
@@ -1474,9 +1517,18 @@ impl App {
                 self.open_write();
                 None
             }
+            // As its digit: the key may be meant for the line that was there.
+            Ok(())
+                if what == Do::NotWaiting
+                    && self.on_the_inbox()
+                    && !self.subject().is_some_and(|id| self.armed(&id)) =>
+            {
+                self.dropped("key");
+                None
+            }
             Ok(()) if what == Do::NotWaiting => {
                 let agent = self.agent_here().ok()?;
-                let since = self.guessed_wait(agent)?;
+                let since = self.may_set_aside(agent)?;
                 Some(Effect::Call(Call::NotWaiting(
                     agent.session_id.clone(),
                     since,
@@ -1499,6 +1551,7 @@ impl App {
             .ask_key(key)
             .or_else(|| self.text_key(key))
             .or_else(|| self.prepare_key(key))
+            .or_else(|| self.conversation_key(key))
             .or_else(|| self.inbox_key(key))
         {
             return Some(done);
@@ -1815,23 +1868,8 @@ impl App {
             self.act.project_row = 0;
             return Some(Some(Effect::Call(Call::Projects)));
         }
-        if self.view == View::Messages && self.zone == Zone::View {
-            match code {
-                KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
-                KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
-                _ => {}
-            }
-        }
-        if self.on_the_talk() {
-            match code {
-                KeyCode::Up | KeyCode::Char('k') => self.talk_step(-1),
-                KeyCode::Down | KeyCode::Char('j') => self.talk_step(1),
-                KeyCode::Char('g') => self.talk_step(isize::MIN),
-                KeyCode::Char('G') => self.talk_step(isize::MAX),
-                KeyCode::Enter => self.open_talk(),
-                _ => return self.other_key(code, offline),
-            }
-            return Some(None);
+        if self.talking() {
+            return self.other_key(code, offline);
         }
         if self.on_a_list() {
             let rows = match self.view {

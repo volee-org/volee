@@ -33,6 +33,7 @@ fn held_keys(app: &App, kind: DecisionKind) -> String {
             .offered(&[
                 ("o answer here", Do::Open),
                 ("↵ answer in its view", Do::View),
+                ("x it does not wait for me", Do::NotWaiting),
             ])
             .join("  "),
     }

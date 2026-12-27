@@ -106,7 +106,7 @@ impl Aviary {
     }
 
     /// What to draw with; `None` is the list in words.
-    fn fineness(&self) -> Option<Fineness> {
+    pub(crate) fn fineness(&self) -> Option<Fineness> {
         match self.taste.pixels {
             Pixels::Octants => Some(Fineness::Octant),
             Pixels::Text => None,

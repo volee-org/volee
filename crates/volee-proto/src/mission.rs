@@ -14,6 +14,7 @@
 use volee_core::state::{AgentState, InputRequest};
 
 use crate::ui::{DecisionKind, MissionCard, Place, Snapshot, UiAgent};
+use crate::waits::{Unanswered, unanswered};
 
 /// The first line of every refusal, whoever is refused.
 pub const NOT_CLOSED: &str = "Not closed, nothing changed:";
@@ -24,6 +25,8 @@ enum Standing {
     Permission,
     Question,
     Waiting,
+    /// It says in words that it waits for the person (ADR 0065).
+    Said,
     Failed,
     Working,
     /// A coordinator that says it works although it ended its turn.
@@ -32,15 +35,16 @@ enum Standing {
 }
 
 fn standing(snapshot: &Snapshot, agent: &UiAgent) -> Standing {
-    if let Some(held) = snapshot
-        .decisions
-        .iter()
-        .find(|d| d.session_id == agent.session_id)
-    {
-        return match held.kind {
-            DecisionKind::Permission => Standing::Permission,
-            DecisionKind::Question => Standing::Question,
-        };
+    match unanswered(snapshot, agent) {
+        Some(Unanswered::Asked(card)) => {
+            return match card.kind {
+                DecisionKind::Permission => Standing::Permission,
+                DecisionKind::Question => Standing::Question,
+            };
+        }
+        Some(Unanswered::InWords(wait)) if wait.declared => return Standing::Said,
+        // Only a guess: "shall I close the mission?" is answered by closing it.
+        Some(Unanswered::InWords(_)) | None => {}
     }
     if !agent.alive {
         return Standing::Other;
@@ -176,6 +180,61 @@ pub fn parts<'a>(snapshot: &'a Snapshot, mission: &str) -> Vec<&'a UiAgent> {
         .collect()
 }
 
+/// That nothing says where `agent` goes on, with the session to look at and
+/// what settles it; `None` when there is no doubt.
+#[must_use]
+pub fn doubt_of(agent: &UiAgent) -> Option<String> {
+    let doubt = agent.doubt.as_ref()?;
+    let name = display_name(agent);
+    if let Some(session) = &doubt.session {
+        let short: String = session.chars().take(8).collect();
+        let same = link_as(agent, &short)
+            .map(|command| format!("if it is the same agent, type `{command}`; "));
+        return Some(format!(
+            "{name} may go on in the session {short}, and nothing proves it. Look at that one: \
+             {}if it is another conversation, `volee link {short} alone`",
+            same.unwrap_or_default()
+        ));
+    }
+    let program = doubt
+        .pid
+        .map_or_else(String::new, |pid| format!(" (process {pid})"));
+    // A mission has one coordinator: whichever session it is, this says it.
+    let same = link_as(agent, "<session>")
+        .filter(|_| agent.place == Place::Mission)
+        .map(|command| format!(", or say which session it is now with `{command}`"));
+    Some(format!(
+        "{name} left its conversation, and its program{program} still runs: it may go on in \
+         another session. Write something in that terminal, or end it{}",
+        same.unwrap_or_default()
+    ))
+}
+
+/// The command that gives `session` the role `agent` has, which says that it is
+/// the same agent. `None` for one that has no role.
+fn link_as(agent: &UiAgent, session: &str) -> Option<String> {
+    let quoted = |name: &str| {
+        let plain = |c: char| c.is_alphanumeric() || "-_./".contains(c);
+        if !name.is_empty() && name.chars().all(plain) {
+            name.to_owned()
+        } else {
+            format!("'{}'", name.replace('\'', "'\\''"))
+        }
+    };
+    let mission = agent.mission.as_deref().map(quoted);
+    let role = match (agent.place, mission) {
+        (Place::Lead, _) => "lead".to_owned(),
+        (Place::Mission, Some(mission)) => format!("mission {mission}"),
+        (Place::Worker, Some(mission)) => format!("worker --mission {mission}"),
+        (Place::Worker, None) => {
+            let lead: String = agent.parent.as_ref()?.chars().take(8).collect();
+            format!("worker --lead {lead}")
+        }
+        (Place::Mission, None) | (Place::Own, _) => return None,
+    };
+    Some(format!("volee link {session} {role}"))
+}
+
 /// Why `mission` cannot be closed yet, one line per agent in the way; empty
 /// when it can be. Finished work is not in the way: closing stops what
 /// finished, and keeps its worktree unless the work landed.
@@ -193,11 +252,29 @@ pub fn holds_open(snapshot: &Snapshot, mission: &str) -> Vec<String> {
                      To give it up: volee prepare give-up {name}."
                 ));
             }
+            // Taken for ended, it would run on in no mission.
+            if let Some(doubt) = doubt_of(agent) {
+                return Some(format!("{doubt}."));
+            }
             let running = agent.alive && agent.runs_a_subagent();
+            // The person may wait for an answer that nobody will ever read.
+            let over = |did: &str| {
+                format!(
+                    "{name} {did} before its session ended: answer it in For you, or set it \
+                     aside there with `x`."
+                )
+            };
             let why = match standing(snapshot, agent) {
+                Standing::Question if !agent.alive => {
+                    return Some(over("asked you a question"));
+                }
+                Standing::Said if !agent.alive => {
+                    return Some(over("said that it waits for you"));
+                }
                 Standing::Permission => "waits for your permission",
                 Standing::Question => "asks you a question",
                 Standing::Waiting => "waits for you in its terminal",
+                Standing::Said => "says that it waits for you: answer it first",
                 Standing::Failed => "stopped on an error",
                 Standing::Working => "is working",
                 Standing::Frozen => return None,
@@ -345,6 +422,60 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_that_may_go_on_elsewhere_holds_the_mission_open() {
+        let mut agent = agent("s1", "boss");
+        agent.alive = false;
+        agent.doubt = Some(crate::ui::Doubt {
+            session: Some("0664e71a-6ca4".to_owned()),
+            pid: None,
+        });
+        let line = |agent: &UiAgent| holds_open(&snapshot(vec![agent.clone()]), "m").remove(0);
+        assert!(line(&agent).contains("in the session 0664e71a, and"));
+        assert!(line(&agent).contains("volee link 0664e71a alone"));
+        // Even past a frozen coordinator.
+        assert!(refusal(&snapshot(vec![agent.clone()]), "m", true).is_some());
+        agent.doubt = Some(crate::ui::Doubt {
+            session: None,
+            pid: Some(10),
+        });
+        assert!(line(&agent).contains("its program (process 10) still runs"));
+        assert!(!line(&agent).contains("volee link"));
+    }
+
+    #[test]
+    fn a_doubt_gives_the_command_that_says_it_is_the_same_agent() {
+        let mut agent = agent("s1", "boss");
+        agent.doubt = Some(crate::ui::Doubt {
+            session: Some("0664e71a-6ca4".to_owned()),
+            pid: None,
+        });
+        let has = |agent: &UiAgent, command: &str| {
+            let said = doubt_of(agent).unwrap();
+            assert!(said.contains(&format!("`volee link {command}`")), "{said}");
+        };
+        agent.place = Place::Mission;
+        has(&agent, "0664e71a mission m");
+        agent.mission = Some("the cart".to_owned());
+        has(&agent, "0664e71a mission 'the cart'");
+        agent.place = Place::Worker;
+        has(&agent, "0664e71a worker --mission 'the cart'");
+        agent.mission = None;
+        agent.parent = Some("3e3ac6d9-62c4".to_owned());
+        has(&agent, "0664e71a worker --lead 3e3ac6d9");
+        agent.place = Place::Lead;
+        has(&agent, "0664e71a lead");
+        // Nobody can tell which session: a mission has one coordinator.
+        agent.doubt = Some(crate::ui::Doubt {
+            session: None,
+            pid: Some(10),
+        });
+        assert!(!doubt_of(&agent).unwrap().contains("volee link"));
+        agent.place = Place::Mission;
+        agent.mission = Some("m".to_owned());
+        has(&agent, "<session> mission m");
+    }
+
+    #[test]
     fn another_missions_agents_do_not_count() {
         let mut busy = agent("s1", "a");
         busy.state = Some(AgentState::Working);
@@ -429,6 +560,47 @@ mod tests {
             holds_open(&snapshot(vec![parent]), "m"),
             Vec::<String>::new()
         );
+    }
+
+    #[test]
+    fn a_question_nothing_holds_any_more_holds_the_mission_open() {
+        let mut gone = agent("s1", "w");
+        gone.alive = false;
+        gone.state = Some(AgentState::Stopped);
+        let card = serde_json::json!({
+            "id": "q", "kind": "question", "session_id": "s1", "tool_name": "AskUserQuestion",
+            "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+            "created_at": 1, "expires_at": 0
+        });
+        let late = serde_json::json!({"card": card, "at": 2});
+        let mut snap = snapshot(vec![gone]);
+        snap.lapsed.push(serde_json::from_value(late).unwrap());
+        let ended = "w asked you a question before its session ended: answer it in For you, or \
+                     set it aside there with `x`.";
+        assert_eq!(holds_open(&snap, "m"), [ended]);
+        // Started again, it is there to be answered.
+        snap.agents[0].alive = true;
+        assert_eq!(holds_open(&snap, "m"), ["w asks you a question."]);
+    }
+
+    #[test]
+    fn what_an_agent_says_it_waits_for_holds_it_open_and_a_guess_does_not() {
+        let waits = |declared, alive| {
+            let mut one = agent("s1", "w");
+            one.alive = alive;
+            one.waits_for_person = Some(crate::ui::WaitsForPerson {
+                since: 1,
+                why: "Shall I close the mission?".to_owned(),
+                declared,
+            });
+            holds_open(&snapshot(vec![one]), "m")
+        };
+        let said = "w says that it waits for you: answer it first.";
+        assert_eq!(waits(true, true), [said]);
+        let ended = &waits(true, false)[0];
+        assert!(ended.contains("set it aside there with `x`"), "{ended}");
+        // Closing answers it.
+        assert_eq!(waits(false, true), Vec::<String>::new());
     }
 
     #[test]

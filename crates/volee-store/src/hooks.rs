@@ -161,6 +161,26 @@ impl Store {
         Ok(found.pop().filter(|_| found.is_empty()))
     }
 
+    /// Gives `take` the events of `session_id`, the oldest first, until it
+    /// answers `false`.
+    pub fn each_event_from_the_first(
+        &self,
+        session_id: &str,
+        mut take: impl FnMut(HookEvent) -> bool,
+    ) -> Result<(), StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT seq, received_at, event, session_id, cwd, payload FROM hook_events \
+             WHERE session_id = ?1 ORDER BY seq ASC",
+        )?;
+        let mut rows = statement.query([session_id])?;
+        while let Some(row) = rows.next()? {
+            if !take(read(row)?) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     /// Gives `take` the events of `session_id` received before `before`, the
     /// newest first, until it answers `false`.
     pub fn each_event_before(

@@ -162,8 +162,8 @@ def run(j):
     # worker is still in the rail (on its own, nobody is above it).
     ui.keys("3")
     j.check("the ended worker's unmerged work is still to read, and listed",
-            ui.sees("TO READ", commits, timeout=20), ui.screen()[:1500])
-    ui.keys("5")
+            ui.sees("to read, when you want", commits, timeout=20), ui.screen()[:1500])
+    ui.keys("q", "5")  # From the Tree: a digit is an answer in Messages.
     j.require("the cursor goes to the row", select(ui, "mission/" + commits))
     ui.keys("c")
     j.check("c on it is refused: the work did not land",
@@ -234,6 +234,8 @@ def run(j):
         ui.keys(key)
         j.check("and so is " + title, ui.sees(title.upper(), timeout=10)
                 and "no agent yet" not in ui.screen())
+        if key == "3":
+            ui.keys("q")  # The Tree: a digit is an answer in Messages.
     added = j.volee("repos", "add", sandbox)
     ui.keys("4", "5")  # The list is read again when the view is opened.
     j.check("the repository is known only through agents: listed by `repos add` it stays",

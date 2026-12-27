@@ -105,8 +105,10 @@ installs nothing, says what is missing, and runs no test.
   keyboard. A decision goes back to Claude Code through a hook response; the only
   messages volee sends are what the person writes (a fix request, ADR 0013; a
   message, stored first, handed over once and proven, ADR 0051), what an agent
-  writes to one under it, in its own name (ADR 0051), and a report to the agent above a worker or a coordinator, which may wake it or
-  resume it (ADR 0030). A held question is answered by the person, or by the
+  writes to one under it, in its own name (ADR 0051), a report to the agent above
+  a worker or a coordinator, which may wake it or resume it (ADR 0030), and, to the
+  agent of a mission, the next action that was asked of it or chosen, and one reminder
+  per action that ended without a result (ADR 0061). A held question is answered by the person, or by the
   lead above the agent that asks when they let it (ADR 0031): the daemon checks
   who calls. The
   terminal interface's live view is the exception (ADR 0017): while it is open,
@@ -124,6 +126,19 @@ installs nothing, says what is missing, and runs no test.
 - Lua (`volee-rules`) only decides: Rust owns the facts and the effects. Keep
   the sandbox limits in Rust, and keep the safest answer as the fallback (ADR
   0009).
+- Every launch in a repository opens a mission or joins one, and a mission is a list
+  of actions. What an agent proposes starts only when the person or the lead above
+  chooses it (ADR 0061).
+- An agent may go on in another session (`/clear`, the left arrow). Never start
+  again, message or end a session by its id without asking what it went on in: only
+  a proven step moves the role, by `follow::go_on` alone, and in doubt nobody is
+  started and the person decides (ADR 0063).
+- An agent that waits for the person is never shown idle, and is neither reminded,
+  released nor given the next action. A wait read in its words is a guess, and is said
+  to be one. Instructions volee writes tell agents to ask with the question tool
+  (ADR 0065).
+- The colours of an agent are chosen once, by the daemon, and every screen reads
+  `UiAgent.plumage` (ADR 0062).
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through

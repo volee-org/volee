@@ -289,7 +289,7 @@ return {
 | `permission` | off | A permission request. `{ enabled, name }`. |
 | `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
 | `remind_after` | `30` | Minutes after which the sound plays once more, and only once, for what still waits. `0`: never. A kind that is off has no reminder. |
-| `quiet_hours` | none | Hours without that reminder, such as `"22:00-08:00"`, in local time: one that falls in them comes at their end. The first sound still plays. |
+| `quiet_hours` | none | Hours such as `"22:00-08:00"`, in local time, with neither sound nor system notification, whatever the kind. What waits stays on the screen, as always. At their end, one sound and one notification for all that still waits: see [below](#the-end-of-the-quiet-hours). |
 | `notify_unfocused` | `true` | The system notification also shows while volee is open in a terminal you are not looking at. It needs a terminal that reports its focus; one that does not counts as looked at. |
 | `player` | the system's | A command line that plays instead of the system's player. It gets the sound file and the volume (0 to 100) as its last two arguments. `"none"` plays nothing. |
 
@@ -308,6 +308,27 @@ already finished when the daemon started plays nothing either.
 `config.lua`; a key that `config.lua` sets wins, key by key. The daemon reads both
 at each sound, so a change applies without a restart. No command writes `player`,
 which names a program volee runs.
+
+A value of `sound.json` that cannot be read costs no other key:
+
+- a wrong `enabled` or `quiet_hours`, or a whole file that cannot be read (`config.lua` too): no
+  sound, since you may have asked for silence. A wrong `enabled` of one kind silences that kind;
+- any other key: its default;
+- the system notification keeps its defaults: `notify_unfocused` on, no quiet hours.
+
+volee says so beside the counts at the top of the screen until it is fixed, for example
+`sound.json: "enabled" unreadable, no sound`, and so does `volee doctor`. `"quiet_hours": "none"`
+means none.
+
+### The end of the quiet hours
+
+One sound and one notification, each by its own settings, however many things wait, and
+nothing when nothing does:
+
+- what had its reminder before these hours does not ring at their end;
+- what came during them rings at their end only, with no reminder after;
+- work that finished during them is not told at their end, even with `finished` on;
+- with `remind_after = 0`, their end tells only what came during them.
 
 ## diff and editors
 

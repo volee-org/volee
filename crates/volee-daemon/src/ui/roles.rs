@@ -213,7 +213,7 @@ pub(super) fn as_launches(
 /// The open launches with the roles the person linked over them, and those of
 /// the sessions volee did not launch: who stays listed once its session ended
 /// is asked of both. A session linked to nothing says nothing of that.
-pub(super) fn over(file: &RolesFile, launches: &[LaunchRecord]) -> Vec<LaunchRecord> {
+pub(crate) fn over(file: &RolesFile, launches: &[LaunchRecord]) -> Vec<LaunchRecord> {
     let mut records = launches.to_vec();
     for linked in &file.roles {
         let (kind, mission, lead) = match &linked.role {

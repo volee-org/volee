@@ -89,6 +89,12 @@ pub(crate) async fn decide(
         .cards()
         .into_iter()
         .find(|c| c.id == params.id);
+    if let Some(card) = &card
+        && crate::waits::is_gone(shared, card).await
+    {
+        services.decisions.let_go(|held| held.id == card.id);
+        return crate::waits::answer_the_gone(shared, peer, card.clone(), params.decision).await;
+    }
     let done = services
         .decisions
         .decide(&params.id, params.decision.clone());
@@ -143,6 +149,30 @@ pub(crate) async fn caller_of(
     };
     let caller = delegation::caller(&snapshot, line.as_ref(), says.as_deref());
     (caller, snapshot)
+}
+
+/// `volee answer` for a question whose session ended while it asked: the answer
+/// of the person goes as a message, and a lead has nothing to answer any more.
+async fn answer_the_gone(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    card: DecisionCard,
+    decision: Decision,
+    by_a_lead: bool,
+) -> Result<Acted, DaemonError> {
+    if by_a_lead {
+        return Ok(acted(
+            false,
+            "nothing was answered: that session ended while it asked. The question stays in the \
+             person's For you, and only they answer it now",
+        ));
+    }
+    let mut done = crate::waits::answer_the_gone(shared, peer, card, decision).await?;
+    if done.ok {
+        "its session ended while it asked: your answer goes to it as a message"
+            .clone_into(&mut done.message);
+    }
+    Ok(done)
 }
 
 /// `decisions.answer`: the question an agent asked with its question tool,
@@ -237,6 +267,10 @@ pub(crate) async fn answer_agent(
         Err(why) => return Ok(acted(false, why)),
     };
     let decision = Decision::Answer { answers };
+    if crate::waits::is_gone(shared, &card).await {
+        services.decisions.let_go(|held| held.id == card.id);
+        return answer_the_gone(shared, peer, card, decision, lead.is_some()).await;
+    }
     let by = lead.as_ref().map(|(_, name)| name.as_str());
     match services.decisions.decide_as(&card.id, decision.clone(), by) {
         Ok(how) => {
@@ -729,6 +763,14 @@ pub(crate) async fn fix(
         if actions.claimed(&agent.session_id) {
             let why = "Fix request NOT delivered: it is being started or released right now";
             return acted(false, why.to_owned());
+        }
+        // Started again, there would be two of it (ADR 0063).
+        let seen = snapshot.as_ref().and_then(|now| {
+            let mut agents = now.agents.iter();
+            agents.find(|a| a.session_id == agent.session_id)
+        });
+        if let Some(why) = seen.and_then(volee_proto::mission::doubt_of) {
+            return acted(false, format!("Fix request NOT delivered: {why}"));
         }
         let mut taken = crate::places::Taken::default();
         if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {

@@ -94,6 +94,32 @@ fn card(id: &str, session: &str, kind: DecisionKind) -> DecisionCard {
     }
 }
 
+/// Its coordinator does not take it for free.
+#[test]
+fn a_report_says_that_the_worker_waits_for_the_person() {
+    let of = |waits: Option<bool>, late: bool| {
+        let mut worker = rested("api", "coord", 10_000);
+        worker.waits_for_person = waits.map(|declared| volee_proto::ui::WaitsForPerson {
+            since: NOW - 10_000,
+            why: "I wait for your go.".to_owned(),
+            declared,
+        });
+        let mut tree = mission_tree(worker);
+        if late {
+            let card = card("q", "api", DecisionKind::Question);
+            let late = serde_json::json!({"card": card, "at": NOW - 10_000});
+            tree.lapsed.push(serde_json::from_value(late).unwrap());
+        }
+        let found = events(&tree, &no_stops(), &HashSet::new(), "volee", NOW);
+        assert_eq!(found.len(), 1, "{found:?}");
+        found[0].text.clone()
+    };
+    assert!(!of(None, false).contains("the person"));
+    assert!(of(None, true).contains("nobody answered yet"));
+    assert!(of(Some(true), false).contains("It says that it waits for the person"));
+    assert!(of(Some(false), false).contains("volee thinks that it waits for the person"));
+}
+
 #[test]
 fn a_worker_that_ended_its_turn_is_reported_once_to_its_coordinator() {
     let tree = mission_tree(rested("api", "coord", 10_000));
@@ -1250,6 +1276,27 @@ fn a_parent_the_person_ended_is_not_started_again_and_its_lead_hears() {
     assert!(!file.ended_by_person("coord", None));
 }
 
+/// ADR 0063: two coordinators would run.
+#[test]
+fn no_report_starts_again_one_that_may_go_on_elsewhere() {
+    let mut boss = agent("coord", Place::Mission, Some("lead"), AgentState::Stopped);
+    boss.alive = false;
+    let is = |boss: &UiAgent, left: Option<LeftEnded>, moved: bool| {
+        once_stopped(Some(boss), left.as_ref(), moved, true)
+    };
+    assert_eq!(is(&boss, None, false), Parent::Stopped);
+    let by_person = || Some(LeftEnded::ByThePerson);
+    assert_eq!(is(&boss, by_person(), false), Parent::Ended { up: true });
+    assert_eq!(is(&boss, by_person(), true), Parent::Ended { up: false });
+    boss.doubt = Some(volee_proto::ui::Doubt {
+        session: None,
+        pid: Some(10),
+    });
+    for left in [None, by_person(), Some(LeftEnded::WithItsMission)] {
+        assert_eq!(is(&boss, left, false), Parent::Ended { up: false });
+    }
+}
+
 #[test]
 fn a_file_that_cannot_be_written_changes_nothing_and_says_so() {
     let dir = tempfile::tempdir().unwrap();
@@ -1533,4 +1580,270 @@ fn the_report_to_the_lead_says_whose_words_it_carries() {
         text.contains("None of these words is the person's yes"),
         "{text}"
     );
+}
+
+/// The coordinator is cleared between the look at the machine and the moment
+/// what it found is written: all it had went to the new session already.
+#[test]
+fn what_is_found_while_the_parent_is_cleared_is_for_the_one_that_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(FILE);
+    let store = Mutex::new(volee_store::Store::open(&dir.path().join("db")).unwrap());
+    let found = |whole: &Snapshot| {
+        events(
+            whole,
+            &no_stops(),
+            &HashSet::from(["refunds".to_owned()]),
+            "volee",
+            NOW,
+        )
+    };
+    let write = |whole: &mut Snapshot, events: Vec<Event>| {
+        keep(&path, &store, whole, HashMap::new(), events, true, NOW).unwrap()
+    };
+    let mut whole = mission_tree(rested("api", "coord", 60_000));
+    write(&mut whole, Vec::new());
+    update(&path, |file| {
+        file.started_at = Some(0);
+        ((), true)
+    })
+    .unwrap();
+    let (first, second) = (found(&whole), found(&whole));
+    assert!(first.iter().any(|event| event.parent == "coord"));
+    let go_on = |from: &str, into: &str| {
+        let held = store.lock().unwrap();
+        held.go_on(from, into, "clear", NOW).unwrap();
+        let ways = crate::follow::Ways::read(&held);
+        drop(held);
+        carry(&path, &ways).unwrap();
+    };
+
+    go_on("coord", "next");
+    let kept = write(&mut whole, first);
+    assert_eq!(kept.added.len(), 1);
+    let waits = |parent: &str| {
+        let reports = read(&path).reports;
+        let of = |r: &&Report| r.parent == parent && r.state == NoticeState::Waiting;
+        reports.iter().filter(of).count()
+    };
+    assert_eq!((waits("coord"), waits("next")), (0, 1));
+
+    // Said once, by whichever name, and not taken back for the old one.
+    go_on("next", "last");
+    let mut late = mission_tree(rested("api", "coord", 60_000));
+    let kept = write(&mut late, second);
+    assert!(
+        kept.added.is_empty() && kept.taken.is_empty(),
+        "{:?}",
+        kept.taken
+    );
+    assert_eq!(waits("last"), 1);
+}
+
+/// The hook of the turn the reminder starts comes before the listing says that the
+/// worker works: its mission does not rest in between.
+#[test]
+fn a_mission_does_not_rest_while_a_reminded_worker_begins_its_turn() {
+    let mut tree = coordinator_tree(10_000, 10_500);
+    tree.agents[2].launch = Some("l".to_owned());
+    (tree.agents[2].state, tree.agents[2].alive) = (Some(AgentState::Idle), true);
+    tree.missions.push(MissionCard {
+        name: "refunds".to_owned(),
+        actions: vec![Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_at: Some(NOW - 900_000),
+            reminded_at: Some(NOW - 3000),
+            state: ActionStep::Doing,
+            ..Action::default()
+        }],
+        ..MissionCard::default()
+    });
+    let rests = |open| {
+        let stop = |at, open| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            open,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, None)),
+            ("api".to_owned(), stop(NOW - 10_500, open)),
+        ]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    assert!(!rests(None), "on its way");
+    assert!(!rests(Some((5, NOW - 200))), "its turn began");
+}
+
+/// What `last_turn` says of the session `new`, which has the work of `old` since
+/// 5 seconds, by `via`.
+fn after(via: &str, old: &StopFacts, new: &StopFacts) -> StopFacts {
+    let row = WentOn {
+        session_id: "old".to_owned(),
+        into: "new".to_owned(),
+        via: via.to_owned(),
+        at: NOW - 5000,
+    };
+    last_turn("new", &[row], |session| {
+        if session == "old" { old } else { new }.clone()
+    })
+}
+
+fn turn(seq: i64, ago: i64) -> StopFacts {
+    StopFacts {
+        turn: Some(seq),
+        at: Some(NOW - ago),
+        last_words: Some("The cart is drawn.".to_owned()),
+        ..StopFacts::default()
+    }
+}
+
+/// The person steps to a new session before volee said that the turn ended: only the
+/// session before knows of it.
+#[test]
+fn a_turn_that_ended_right_before_the_person_went_on_is_reported_once() {
+    let none = StopFacts::default();
+    let whole = mission_tree(agent("new", Place::Worker, Some("coord"), AgentState::Idle));
+    let found = |facts: StopFacts, now: i64| {
+        let stops = HashMap::from([("new".to_owned(), facts)]);
+        events(&whole, &stops, &HashSet::new(), "volee", now)
+    };
+    for via in ["clear", "background", "resume", "settings", "linked"] {
+        let old = StopFacts {
+            quit: true,
+            moved: via == "clear",
+            ..turn(5, 5500)
+        };
+        let facts = after(via, &old, &none);
+        assert!(!facts.quit && !facts.moved, "{via}: that is the old one");
+        assert_eq!(found(facts.clone(), NOW), [], "{via}: a moment");
+        let said = found(facts, NOW + 1000);
+        assert_eq!(said.len(), 1, "{via}: {said:?}");
+        assert_eq!(
+            (said[0].what, said[0].parent.as_str()),
+            (What::Ended, "coord")
+        );
+        assert!(said[0].text.contains("The cart is drawn."), "{via}");
+
+        // Told under the name of the session before: not told again.
+        let mut file = File::default();
+        let mut before = said[0].clone();
+        before.key = before.key.replace("new", "old");
+        assert_eq!(file.record(vec![before], true, NOW).len(), 1);
+        file.carry(&crate::follow::Ways::of(vec![WentOn {
+            session_id: "old".to_owned(),
+            into: "new".to_owned(),
+            via: via.to_owned(),
+            at: NOW,
+        }]));
+        assert_eq!(file.record(said, true, NOW + 1000), [], "{via}");
+
+        // It works again: its own turn is the one to tell.
+        let works = StopFacts {
+            open: Some((9, NOW)),
+            ..StopFacts::default()
+        };
+        assert_eq!(found(after(via, &old, &works), NOW + 1000), [], "{via}");
+        let own = after(via, &old, &turn(12, 0));
+        assert_eq!(found(own, NOW + 7000)[0].key, "e:new:stop12", "{via}");
+    }
+}
+
+#[test]
+fn a_coordinator_cleared_right_after_its_turn_is_heard_by_its_lead() {
+    let mut tree = coordinator_tree(3000, 30_000);
+    "new".clone_into(&mut tree.agents[1].session_id);
+    tree.agents[2].parent = Some("new".to_owned());
+    (tree.agents[1].since, tree.agents[1].stopped_last) = (None, false);
+    let rests = |facts: StopFacts| {
+        let stops = HashMap::from([
+            ("new".to_owned(), facts),
+            ("api".to_owned(), turn(4, 30_000)),
+        ]);
+        let found = events(&tree, &stops, &HashSet::new(), "volee", NOW);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    let none = StopFacts::default();
+    assert!(rests(after("clear", &turn(6, 8000), &none)));
+    assert!(
+        !rests(after("clear", &turn(6, 40_000), &none)),
+        "before its worker"
+    );
+    assert!(!rests(none), "nothing says that it did a turn");
+}
+
+/// Nobody writes to it: the agent above would wait for ever.
+#[test]
+fn an_agent_cleared_in_the_middle_of_an_action_is_told_once_to_the_one_above() {
+    let tree = |state: AgentState, action: Action| {
+        let mut worker = agent("new", Place::Worker, Some("coord"), state);
+        worker.launch = Some("l".to_owned());
+        worker.stopped_last = true;
+        let mut tree = mission_tree(worker);
+        tree.missions.push(MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![Action {
+                id: 3,
+                goal: "Count the tax".to_owned(),
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                ..action
+            }],
+            ..MissionCard::default()
+        });
+        tree
+    };
+    let doing = || Action {
+        state: ActionStep::Doing,
+        ..Action::default()
+    };
+    let none = StopFacts::default();
+    let found = |tree: &Snapshot, facts: StopFacts, now: i64| {
+        let stops = HashMap::from([("new".to_owned(), facts)]);
+        events(tree, &stops, &HashSet::new(), "volee", now)
+    };
+    let idle = tree(AgentState::Idle, doing());
+    let minute = NOW + DEAD_MS;
+    // Whether the session before ended a turn or not.
+    for old in [StopFacts::default(), turn(5, 400_000)] {
+        let facts = after("clear", &old, &none);
+        let cleared = |now: i64| {
+            let mut all = found(&idle, facts.clone(), now);
+            all.retain(|e| e.key.starts_with("c:"));
+            all
+        };
+        assert_eq!(cleared(minute - 5001), []);
+        let said = cleared(minute - 5000);
+        assert_eq!(said.len(), 1);
+        assert!(said[0].what.wakes() && said[0].parent == "coord");
+        for words in ["Count the tax", "still in progress", "volee tell new"] {
+            assert!(said[0].text.contains(words), "{}", said[0].text);
+        }
+        let mut file = File::default();
+        assert_eq!(file.record(said.clone(), true, minute).len(), 1);
+        assert_eq!(file.record(cleared(minute + 900_000), true, minute), []);
+        // Somebody wrote to it before that was read.
+        let works = tree(AgentState::Working, doing());
+        assert_eq!(file.withdraw(&works, minute).len(), 1);
+    }
+    let cleared = || after("clear", &none, &none);
+    // It ended no turn since, whatever its state looks like.
+    let all = found(&idle, cleared(), minute);
+    assert_eq!(all.len(), 1, "{all:?}");
+    let quiet = |tree: &Snapshot, facts: StopFacts| {
+        let found = found(tree, facts, minute);
+        assert!(!found.iter().any(|e| e.key.starts_with("c:")), "{found:?}");
+    };
+    // After the left arrow it remembers: it is reminded, as any other.
+    quiet(&idle, after("background", &turn(5, 400_000), &none));
+    quiet(&idle, after("clear", &none, &turn(9, 1000)));
+    quiet(&tree(AgentState::Working, doing()), cleared());
+    let silent = Action {
+        silent_at: Some(NOW),
+        ..doing()
+    };
+    quiet(&tree(AgentState::Idle, silent), cleared());
+    quiet(&tree(AgentState::Idle, Action::default()), cleared());
 }

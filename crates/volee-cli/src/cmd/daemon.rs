@@ -11,7 +11,7 @@ use volee_core::time::Elapsed;
 use volee_daemon::{Clock, Config, Daemon, EvidenceSources, LockHolder, SystemClock, lock_holder};
 use volee_git::{GhCli, GitCli};
 use volee_harness::{ClaudeCode, Harness};
-use volee_proto::client::Client;
+use volee_proto::client::{Client, ClientError};
 use volee_proto::methods::{Empty, ForgeStatus, HarnessStatus, Shutdown, Status, StatusParams};
 use volee_proto::paths::Paths;
 use volee_proto::ui::{UiAgent, UiSubscribe};
@@ -193,7 +193,12 @@ pub(crate) async fn stop() -> Result<()> {
             status.pid
         );
     }
-    client.call::<Shutdown>(Empty {}).await?;
+    match client.call::<Shutdown>(Empty {}).await {
+        // Told to stop, a daemon may close before its answer leaves: 0.25 and earlier
+        // do. Only the end of its process says that it stopped.
+        Ok(Empty {}) | Err(ClientError::Closed) => {}
+        Err(error) => return Err(error.into()),
+    }
     gone(status.pid).await?;
     println!("Stopped the volee daemon.");
     if followed(&paths).await {

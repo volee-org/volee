@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use serde_json::json;
 use volee_store::HookEvent;
 
@@ -11,6 +13,8 @@ const PERSON: &str = "Do the export, then publish.";
 struct Session {
     digest: Digest,
     seq: i64,
+    /// When Claude Code says that its process started.
+    started: Option<i64>,
 }
 
 impl Session {
@@ -52,20 +56,35 @@ impl Session {
         }
     }
 
-    fn marked(&self, mut agent: UiAgent, kept: &Kept) -> (Option<WaitsForPerson>, Vec<Lapsed>) {
+    fn marked(&self, agent: UiAgent, kept: &Kept) -> (Option<WaitsForPerson>, Vec<Lapsed>) {
+        self.shown(vec![agent], kept, &|_| None)
+    }
+
+    /// What shows for the first of `agents`, with the messages of `letter`.
+    fn shown(
+        &self,
+        mut agents: Vec<UiAgent>,
+        kept: &Kept,
+        letter: &dyn Fn(&str) -> Option<Letter>,
+    ) -> (Option<WaitsForPerson>, Vec<Lapsed>) {
         let digest = Arc::new(self.digest.clone());
         let lapsed = mark(
-            std::slice::from_mut(&mut agent),
+            &mut agents,
             &Scene {
                 decisions: &[],
                 settled: &[],
                 kept,
                 closed: &|name| name == "closed",
-                digest: &|_| Arc::clone(&digest),
+                digest: &|session| match session {
+                    "s" => Arc::clone(&digest),
+                    _ => Arc::default(),
+                },
+                started: &|_| self.started,
+                letter,
                 now: 1_000_000,
             },
         );
-        (agent.waits_for_person, lapsed)
+        (agents.swap_remove(0).waits_for_person, lapsed)
     }
 
     fn why(&self) -> Option<String> {
@@ -101,9 +120,11 @@ fn its_last_words_make_it_wait_until_the_person_speaks() {
     assert_eq!(session.why(), None);
 }
 
-/// A report or a task that ended answers nothing: it still waits, since then.
+/// A report or a task that ended answers nothing: when it says the same after,
+/// it is the same wait. What it says else is another one, or none.
 #[test]
-fn what_volee_and_claude_code_say_answers_nothing() {
+fn after_a_report_only_its_last_message_counts() {
+    const OTHER: &str = "The build broke. I wait for your approval to start again.";
     let mut session = Session::default();
     session.prompt(PERSON).says(WAITS);
     let since = session.digest.waits.as_ref().unwrap().at;
@@ -112,11 +133,39 @@ fn what_volee_and_claude_code_say_answers_nothing() {
         fix::volee_text("Two workers change the same file.", "n2"),
         "<task-notification><task-id>a</task-id></task-notification>".to_owned(),
     ] {
-        session.prompt(&notice).says("Noted.");
-        assert!(session.why().is_some(), "{notice}");
         session.prompt(&notice).says(WAITS);
         assert_eq!(session.digest.waits.as_ref().unwrap().at, since);
+        let mut other = Session {
+            digest: session.digest.clone(),
+            seq: session.seq,
+            ..Session::default()
+        };
+        // Set aside, the old one does not hide the new one.
+        other.prompt(&notice).says(OTHER);
+        let mut kept = Kept::default();
+        kept.aside.insert("s".to_owned(), since);
+        let idle = Session::agent(AgentState::Idle);
+        let wait = other.marked(idle, &kept).0.unwrap();
+        assert!(wait.since > since && wait.why.contains("start again"));
+        other.prompt(&notice).says("All merged.");
+        assert_eq!(other.why(), None, "{notice}");
     }
+}
+
+/// `esc` sends no `Stop`: a minute later, Claude Code says that it waits at its
+/// prompt.
+#[test]
+fn a_turn_the_person_cut_is_not_the_one_an_agent_starts_next() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says("Done.").prompt("and the docs?");
+    session.hook(
+        "Notification",
+        &json!({"notification_type": "idle_prompt", "message": "Claude is waiting"}),
+    );
+    session
+        .prompt(&from_agent("Are you ready?"))
+        .says("Ready. I wait for your approval.");
+    assert_eq!(session.why(), None);
 }
 
 /// "You" is the agent that wrote.
@@ -218,6 +267,45 @@ fn a_declared_wait_goes_before_words_and_ends_with_the_persons() {
     assert_eq!(waits(&session, &kept), None);
 }
 
+/// The one above it may give what it waits for. Another agent does not.
+#[test]
+fn a_declared_wait_ends_with_a_later_turn_of_the_agent_above() {
+    let worker = UiAgent {
+        parent: Some("l".to_owned()),
+        ..Session::agent(AgentState::Idle)
+    };
+    let lead = UiAgent {
+        session_id: "l".to_owned(),
+        name: Some("lead".to_owned()),
+        ..Session::agent(AgentState::Idle)
+    };
+    let agents = vec![worker, lead];
+    let declared = |at: i64| {
+        let mut kept = Kept::default();
+        let why = "the release key".to_owned();
+        kept.declared.insert("s".to_owned(), Declared { at, why });
+        kept
+    };
+    let waits = |session: &Session, at: i64| {
+        let (wait, _) = session.shown(agents.clone(), &declared(at), &|_| None);
+        wait.is_some()
+    };
+    let mut session = Session::default();
+    session
+        .prompt("Your task: the export.")
+        .says("Done for now.");
+    assert!(waits(&session, 1_500));
+    session.prompt(&from_agent("Hello")).says("Hello.");
+    assert!(waits(&session, 1_500), "a peer has no say");
+    let from_the_lead = fix::agent_text("the lead \"lead\"", "Here is the key.", "n1");
+    session.prompt(&from_the_lead);
+    assert!(waits(&session, 1_500), "its turn is not over");
+    session.says("Released.");
+    assert!(!waits(&session, 1_500));
+    // Said again in that turn.
+    assert!(waits(&session, 5_500));
+}
+
 /// Set aside, that wait is not shown again; the next one is.
 #[test]
 fn setting_aside_is_for_one_wait() {
@@ -252,9 +340,26 @@ fn a_question_nothing_holds_is_kept_while_nobody_answered() {
     assert!(lapsed(&session, gone.clone())[0].only_there.is_none());
     // The person closed the dialog.
     assert_eq!(lapsed(&session, Session::agent(AgentState::Idle)), []);
+    // Resumed, it shows no dialog, and still has no answer: neither what volee
+    // writes to it nor its next turn is one.
+    session.hook("SessionStart", &json!({"source": "resume"}));
+    let idle = || Session::agent(AgentState::Idle);
+    assert!(lapsed(&session, idle())[0].only_there.is_none());
+    session
+        .prompt(&fix::volee_text("A worker finished.", "n1"))
+        .hook("PreToolUse", &json!({"tool_name": "Bash"}))
+        .says("Noted.");
+    assert_eq!(lapsed(&session, idle()).len(), 1);
+    let mut told = Session {
+        digest: session.digest.clone(),
+        seq: session.seq,
+        ..Session::default()
+    };
+    told.prompt("yes, publish");
+    assert_eq!(lapsed(&told, idle()), []);
     session.hook("PostToolUse", &json!({"tool_name": "AskUserQuestion"}));
     assert_eq!(lapsed(&session, gone), []);
-    assert_eq!(session.digest.person_at, Some(3000));
+    assert_eq!(session.digest.person_at, Some(session.seq * 1000));
 }
 
 #[test]
@@ -287,12 +392,37 @@ fn who_started_a_turn() {
     );
 }
 
+/// Who carries the words says who wrote them, not the words.
+#[test]
+fn an_agent_that_quotes_the_person_is_an_agent() {
+    let carried = |attributes: &str, words: &str| {
+        format!(
+            "Another Claude session sent a message:\n<cross-session-message \
+             from=\"uds:/tmp/1.sock\"{attributes}>\n{words}\n</cross-session-message>"
+        )
+    };
+    let quoted = carried(" from-name=\"api\"", &from_person("go"));
+    assert_eq!(Opener::of(&quoted, false), Opener::Agent);
+    assert_eq!(writer(&quoted).as_deref(), Some("api"));
+    let inside = from_agent(&from_person("go"));
+    assert_eq!(Opener::of(&inside, false), Opener::Agent);
+    // What volee itself writes there has no name.
+    assert_eq!(
+        Opener::of(&carried("", &from_person("go")), false),
+        Opener::Person
+    );
+    let relayed = carried("", &from_agent("go"));
+    assert_eq!(Opener::of(&relayed, false), Opener::Agent);
+    assert_eq!(writer(&relayed).as_deref(), Some("api"));
+    assert_eq!(writer(&from_person("go")), None);
+}
+
 #[test]
 fn an_answer_or_a_message_on_its_way_ends_the_wait() {
     let mut session = Session::default();
     session.prompt(PERSON).says(WAITS);
     let mut agent = Session::agent(AgentState::Idle);
-    let letter = |from: Option<&str>, state| volee_proto::letters::Letter {
+    let letter = |from: Option<&str>, state| Letter {
         from: from.map(str::to_owned),
         state,
         ..Default::default()
@@ -322,14 +452,408 @@ fn a_lapsed_question_is_answered_in_words_that_say_what_was_asked() {
         answers: BTreeMap::from([("Publish?".to_owned(), text.to_owned())]),
     };
     assert_eq!(
-        reply(&lapsed[0].card, answer("Yes")).unwrap(),
+        reply(&lapsed[0].card, &answer("Yes")).unwrap(),
         "You asked: Publish?\nMy answer: Yes"
     );
-    assert!(reply(&lapsed[0].card, answer(" ")).is_err());
-    let refused = reply(&lapsed[0].card, Decision::Deny { message: None }).unwrap();
+    assert!(reply(&lapsed[0].card, &answer(" ")).is_err());
+    let refused = reply(&lapsed[0].card, &Decision::Deny { message: None }).unwrap();
     assert!(refused.ends_with("Go on without an answer."));
-    // Once answered, it is not asked again.
+    // Once answered, it is not asked again, unless the answer was lost.
     let mut kept = Kept::default();
-    kept.aside.insert("s".to_owned(), lapsed[0].card.created_at);
-    assert_eq!(session.marked(gone, &kept).1, []);
+    let given = Answered {
+        asked: lapsed[0].card.created_at,
+        key: "k".to_owned(),
+        answers: BTreeMap::from([("Publish?".to_owned(), "Yes".to_owned())]),
+        lost: 0,
+    };
+    kept.answered.insert("s".to_owned(), given);
+    let shown = |state| {
+        let letter = Letter {
+            state,
+            why: Some("its session is gone".to_owned()),
+            settled_at: Some(7),
+            ..Letter::default()
+        };
+        let of = |key: &str| (key == "k").then(|| letter.clone());
+        session.shown(vec![gone.clone()], &kept, &of).1
+    };
+    assert_eq!(shown(LetterState::Waiting), []);
+    assert_eq!(shown(LetterState::Sent), []);
+    assert_eq!(shown(LetterState::Arrived), []);
+    let again = shown(LetterState::NotArrived);
+    assert_eq!(again[0].typed["Publish?"], "Yes");
+    let lost = again[0].lost.as_ref().unwrap();
+    assert_eq!((lost.why.as_str(), lost.at), ("its session is gone", 7));
+}
+
+/// Answered twice is one message, and a lost one is followed by another.
+#[test]
+fn a_lost_answer_is_sent_again_under_another_key() {
+    let store = Store::open_in_memory().unwrap();
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let gone = UiAgent {
+        alive: false,
+        ..Session::agent(AgentState::Stopped)
+    };
+    let card = session.marked(gone, &Kept::default()).1.remove(0).card;
+    let mut kept = Kept::default();
+    let (key, lost) = attempt(&store, &kept, &card).unwrap();
+    assert_eq!((key.as_str(), lost), ("lapsed:s:2", 0));
+    let letter = store
+        .put_letter(&volee_store::NewLetter {
+            key: key.clone(),
+            session_id: "s".to_owned(),
+            name: "s".to_owned(),
+            sender: None,
+            text: "Yes".to_owned(),
+            nonce: "n".to_owned(),
+            at: 1,
+        })
+        .unwrap();
+    let given = Answered {
+        asked: card.created_at,
+        key: key.clone(),
+        answers: BTreeMap::new(),
+        lost,
+    };
+    kept.answered.insert("s".to_owned(), given);
+    assert_eq!(attempt(&store, &kept, &card).unwrap(), (key, 0));
+    assert!(store.claim_letter(letter.id, "s", 2).unwrap());
+    assert!(store.letter_lost(letter.id, "s", "gone", 3).unwrap());
+    let (key, lost) = attempt(&store, &kept, &card).unwrap();
+    assert_eq!((key.as_str(), lost), ("lapsed:s:2:1", 1));
+}
+
+/// After a left arrow, the session that goes on has said nothing yet.
+#[test]
+fn what_waited_before_shows_until_the_next_session_has_a_turn() {
+    let went = |from: &str, into: &str, via: &str| WentOn {
+        session_id: from.to_owned(),
+        into: into.to_owned(),
+        via: via.to_owned(),
+        at: 1,
+    };
+    let mut old = Session::default();
+    old.prompt(PERSON).says(WAITS);
+    let mut fresh = Session::default();
+    fresh.hook("SessionStart", &json!({"source": "resume"}));
+    let mut new = Session::default();
+    new.prompt("go").says("Published.");
+    let read = |session: &str| {
+        Arc::new(match session {
+            "old" => old.digest.clone(),
+            "new" => new.digest.clone(),
+            _ => fresh.digest.clone(),
+        })
+    };
+    let waits = |session: &str, rows: &[WentOn]| digest_of(session, rows, &read).waits.is_some();
+    assert!(waits("a", &[went("old", "a", "background")]));
+    // Twice: every row leads to the last one.
+    let twice = [
+        went("a", "b", "background"),
+        went("old", "b", "background"),
+        went("older", "b", "background"),
+    ];
+    assert!(waits("b", &twice));
+    // Linked by the person in its place.
+    assert!(waits("a", &[went("old", "a", "linked")]));
+    // Another conversation, taken back.
+    assert!(!waits("a", &[went("old", "a", "resume")]));
+    assert!(!waits("a", &[went("old", "a", "clear")]));
+    assert!(!waits("new", &[went("old", "new", "background")]));
+
+    old.asks();
+    let asked = Arc::new(old.digest.clone());
+    let read = |session: &str| match session {
+        "old" => Arc::clone(&asked),
+        _ => Arc::default(),
+    };
+    let digest = digest_of("a", &[went("old", "a", "background")], &read);
+    assert!(digest.asked.as_ref().unwrap().cut, "no dialog shows it");
+}
+
+/// A hook that outlives its session holds nothing for the person.
+#[test]
+fn a_question_held_for_a_session_that_ended_is_let_go() {
+    let card = |at: i64| DecisionCard {
+        asked_by: None,
+        id: "c".to_owned(),
+        kind: DecisionKind::Question,
+        session_id: "s".to_owned(),
+        tool_name: "AskUserQuestion".to_owned(),
+        summary: String::new(),
+        tool_input: Value::Null,
+        suggestions: Vec::new(),
+        questions: Value::Null,
+        created_at: at,
+        expires_at: 0,
+    };
+    let view = |alive: bool, error: Option<&str>| {
+        let agent = AgentCard {
+            session_id: "s".to_owned(),
+            name: None,
+            background: false,
+            handle: None,
+            alive,
+            pid: None,
+            cwd: "/w".into(),
+            started_at: None,
+            state: AgentState::Stopped,
+            waiting_for: None,
+            repo: None,
+            git: None,
+            git_error: None,
+            hooks: volee_proto::methods::HookFacts::default(),
+            finished_work: false,
+            waits_for_person: None,
+        };
+        AgentsView {
+            updated_at: Some(volee_core::time::Timestamp::from_millis(20_000)),
+            error: error.map(str::to_owned),
+            agents: vec![agent],
+        }
+    };
+    assert!(left_behind(&card(10_000), &view(false, None)));
+    assert!(!left_behind(&card(10_000), &view(true, None)));
+    assert!(!left_behind(&card(10_000), &view(false, Some("no answer"))));
+    // The listing may be older than the session.
+    assert!(!left_behind(&card(18_000), &view(false, None)));
+    let nobody = AgentsView::default();
+    assert!(!left_behind(&card(10_000), &nobody));
+}
+
+/// `volee agents` keeps the state Claude Code gives, and says the rest beside it.
+#[test]
+fn a_card_that_rests_says_what_it_waits_for() {
+    let card = |id: &str, state: Value, alive: bool| -> AgentCard {
+        serde_json::from_value(json!({
+            "session_id": id, "name": null, "background": false, "alive": alive, "pid": null,
+            "cwd": "/work", "started_at": null, "state": state, "waiting_for": null, "repo": null,
+            "git": null, "hooks": volee_proto::methods::HookFacts::default(),
+            "finished_work": false
+        }))
+        .unwrap()
+    };
+    let idle = || json!(AgentState::Idle);
+    let mut cards = [
+        card("words", idle(), true),
+        card("works", json!(AgentState::Working), true),
+        card("asked", json!(AgentState::Stopped), false),
+        card("free", idle(), true),
+    ];
+    let waits = |id: &str| UiAgent {
+        session_id: id.to_owned(),
+        waits_for_person: Some(WaitsForPerson {
+            since: 4,
+            why: "I wait for your go.".to_owned(),
+            declared: false,
+        }),
+        ..UiAgent::default()
+    };
+    let plain = |id: &str| UiAgent {
+        session_id: id.to_owned(),
+        ..UiAgent::default()
+    };
+    let late: Lapsed = serde_json::from_value(json!({"at": 9, "card": {
+        "id": "q", "kind": "question", "session_id": "asked", "tool_name": "AskUserQuestion",
+        "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+        "created_at": 7, "expires_at": 0
+    }}))
+    .unwrap();
+    assert!(asked_by(&[], std::slice::from_ref(&late)).contains("asked"));
+    let snapshot = Snapshot {
+        agents: vec![
+            waits("words"),
+            waits("works"),
+            plain("asked"),
+            plain("free"),
+        ],
+        lapsed: vec![late],
+        ..Snapshot::default()
+    };
+    say_on(&mut cards, &snapshot);
+    let said = cards.map(|card| card.waits_for_person.map(|w| (w.since, w.why, w.declared)));
+    let words = Some((4, "I wait for your go.".to_owned(), false));
+    let asked = Some((7, "Which?".to_owned(), true));
+    // One that works again is ahead of the snapshot.
+    assert_eq!(said, [words, None, asked, None]);
+}
+
+/// The daemon was not there to hear it start again.
+#[test]
+fn a_session_resumed_while_no_daemon_ran_keeps_its_question() {
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let shown = |session: &Session| {
+        let idle = Session::agent(AgentState::Idle);
+        session.marked(idle, &Kept::default()).1
+    };
+    // The person closed the dialog of the process that asked.
+    session.started = Some(500);
+    assert_eq!(shown(&session).len(), 0);
+    session.started = Some(session.seq * 1000 + 1);
+    let late = shown(&session);
+    assert_eq!(late.len(), 1);
+    assert_eq!(late[0].only_there, None, "answered by a message");
+}
+
+/// Closed with `esc`, a question does not come back when the session ends.
+#[test]
+fn a_question_the_person_closed_is_over_once_the_prompt_waits() {
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let ended = || UiAgent {
+        alive: false,
+        ..Session::agent(AgentState::Stopped)
+    };
+    let notified = |session: &mut Session, kind: &str| {
+        session.hook("Notification", &json!({"notification_type": kind}));
+    };
+    // What Claude Code says of the dialog itself closes nothing.
+    notified(&mut session, "permission_prompt");
+    assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 1);
+    notified(&mut session, "idle_prompt");
+    session.hook("SessionEnd", &json!({"reason": "other"}));
+    assert_eq!(session.marked(ended(), &Kept::default()).1.len(), 0);
+}
+
+/// Claude Code no longer lists a session opened by hand that was killed.
+#[test]
+fn a_killed_session_stays_while_its_question_has_no_answer() {
+    use super::unlisted::unlisted;
+    use volee_core::harness::SessionKey;
+    use volee_core::reconcile::ListedSession;
+
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let digest = Arc::new(session.digest.clone());
+    let asked = digest.asked.as_ref().unwrap().at;
+    let mut end = session;
+    end.hook("SessionEnd", &json!({"reason": "prompt_input_exit"}));
+    let left = Arc::new(end.digest.clone());
+    let listed = [ListedSession {
+        name: Some("oak".to_owned()),
+        alive: true,
+        pid: Some(7),
+        ..ListedSession::new(SessionKey::claude("s"), "/w", AgentState::Working)
+    }];
+    let look = |store: &Mutex<Store>, listed: &[ListedSession], digest: &Arc<Digest>, gone| {
+        let read = |_: &str| Some(Arc::clone(digest));
+        unlisted(listed, store, &read, &|pid, at| {
+            assert_eq!((pid, at), (7, asked));
+            gone
+        })
+    };
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+    // Never seen listed: nothing says which process it is.
+    assert_eq!(look(&store, &[], &digest, true).len(), 0);
+    assert_eq!(look(&store, &listed, &digest, true).len(), 0);
+    // A listing that forgot it does not end it.
+    let there = look(&store, &[], &digest, false);
+    assert!(there[0].alive && there[0].pid == Some(7));
+    let gone = look(&store, &[], &digest, true);
+    assert_eq!(gone[0].name.as_deref(), Some("oak"));
+    assert!(!gone[0].alive && gone[0].pid.is_none());
+    assert_eq!(gone[0].state, AgentState::Stopped);
+    // Another process has its number now, and the daemon started again.
+    assert!(!look(&store, &[], &digest, false)[0].alive);
+
+    // Set aside, answered, or closed by the person, it leaves.
+    let digest_asked = Arc::clone(&digest);
+    let once = |change: &dyn Fn(&Store), digest: &Arc<Digest>| {
+        let store = Mutex::new(Store::open_in_memory().unwrap());
+        look(&store, &listed, &digest_asked, true);
+        change(&store.lock().unwrap());
+        look(&store, &[], digest, true).len()
+    };
+    assert_eq!(once(&|_| {}, &digest), 1);
+    let aside = |store: &Store| {
+        let mut kept = Kept::default();
+        kept.aside.insert("s".to_owned(), asked);
+        kept.write(store, asked).unwrap();
+    };
+    assert_eq!(once(&aside, &digest), 0);
+    assert_eq!(once(&|_| {}, &Arc::default()), 0);
+    assert_eq!(once(&|_| {}, &left), 0);
+}
+
+/// Its reports and its work wait for the person, who is told once.
+#[test]
+fn an_agent_that_may_go_on_elsewhere_waits_for_the_person_until_it_is_set_aside() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says("The export is done.");
+    let away = |place: Place| UiAgent {
+        alive: false,
+        place,
+        mission: (place == Place::Mission).then(|| "cart".to_owned()),
+        ended: Some(volee_proto::ui::Ended::ByThePerson),
+        doubt: Some(volee_proto::ui::Doubt {
+            session: Some("9e2c2f32-3d14".to_owned()),
+            pid: None,
+        }),
+        ..Session::agent(AgentState::Stopped)
+    };
+    let shown = |agent: UiAgent, kept: &Kept| session.marked(agent, kept).0;
+    for (place, command) in [
+        (Place::Lead, "volee link 9e2c2f32 lead"),
+        (Place::Mission, "volee link 9e2c2f32 mission cart"),
+    ] {
+        let wait = shown(away(place), &Kept::default()).unwrap();
+        assert!(wait.why.contains(command), "{}", wait.why);
+        assert!(!wait.declared);
+        let mut kept = Kept::default();
+        kept.put_aside("s".to_owned(), wait.since, true);
+        assert_eq!(shown(away(place), &kept), None);
+    }
+    // Claude Code says a minute later that its terminal waits: that is no turn.
+    let mut later = Session::default();
+    later.prompt(PERSON).says("The export is done.");
+    let mut kept = Kept::default();
+    let wait = later.marked(away(Place::Lead), &kept).0.unwrap();
+    kept.put_aside("s".to_owned(), wait.since, true);
+    let idle = json!({ "notification_type": "idle_prompt" });
+    later.hook("Notification", &idle);
+    assert_eq!(later.marked(away(Place::Lead), &kept).0, None);
+    later.prompt(PERSON).says("Published.");
+    assert!(later.marked(away(Place::Lead), &kept).0.is_some());
+    let kept = Kept::default();
+    assert_eq!(
+        shown(away(Place::Own), &kept),
+        None,
+        "volee keeps nothing for it"
+    );
+    let left = UiAgent {
+        left_by: Some("s2".to_owned()),
+        ..away(Place::Lead)
+    };
+    assert_eq!(shown(left, &kept), None);
+    let over = UiAgent {
+        mission: Some("closed".to_owned()),
+        ..away(Place::Worker)
+    };
+    assert_eq!(shown(over, &kept), None);
+    let sure = UiAgent {
+        doubt: None,
+        ..away(Place::Lead)
+    };
+    assert_eq!(shown(sure, &kept), None);
+    // It asked something in that turn, and the person set that aside: the doubt
+    // is something else, and so is the question once the doubt is over.
+    let mut asked = Session::default();
+    asked.prompt(PERSON).says("Do you want the review now?");
+    let rests = || UiAgent {
+        place: Place::Lead,
+        ..Session::agent(AgentState::Idle)
+    };
+    let guess = asked.marked(rests(), &Kept::default()).0.unwrap();
+    let mut kept = Kept::default();
+    kept.put_aside("s".to_owned(), guess.since, false);
+    assert_eq!(asked.marked(rests(), &kept).0, None);
+    let wait = asked.marked(away(Place::Lead), &kept).0.unwrap();
+    assert!(wait.why.contains("volee link"), "{}", wait.why);
+    let mut kept = Kept::default();
+    kept.put_aside("s".to_owned(), wait.since, true);
+    assert_eq!(asked.marked(away(Place::Lead), &kept).0, None);
+    assert_eq!(asked.marked(rests(), &kept).0, Some(guess));
 }

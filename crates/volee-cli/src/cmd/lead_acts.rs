@@ -89,11 +89,16 @@ pub(crate) async fn tidy(worktree: String, dry_run: bool) -> Result<()> {
     said(done.ok, &done.message)
 }
 
-/// `volee waits`: an agent says that only the person's word unblocks it.
-pub(crate) async fn waits(why: String) -> Result<()> {
+/// `volee waits`: an agent says that only the person's word unblocks it, or
+/// with no `why` that this is over.
+pub(crate) async fn waits(why: Option<String>) -> Result<()> {
     let client = connect_or_start().await?;
     let done = client
-        .call::<WaitsDeclare>(DeclareWait { why, by: by() })
+        .call::<WaitsDeclare>(DeclareWait {
+            over: why.is_none(),
+            why: why.unwrap_or_default(),
+            by: by(),
+        })
         .await?;
     said(done.ok, &done.message)
 }

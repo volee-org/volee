@@ -108,6 +108,30 @@ fn what_the_person_ended_is_opened_again_by_a_message_of_theirs_only() {
     assert!(matches!(waiting(&snapshot), Step::Hold(_)));
 }
 
+/// Started again for a message, even the person's, there would be two of it.
+#[test]
+fn one_that_may_go_on_elsewhere_gets_nothing_and_the_text_is_kept() {
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].ended = Some(Ended::ByThePerson);
+    snapshot.agents[2].doubt = Some(volee_proto::ui::Doubt {
+        session: Some("0664e71a-6ca4".to_owned()),
+        pid: None,
+    });
+    let mut letter = letter(LetterState::Waiting, 0);
+    for sender in [None, Some(("s-lead".to_owned(), "boss".to_owned()))] {
+        letter.sender = sender;
+        let Step::Hold(why) = step(&snapshot, &letter, NOW) else {
+            panic!("handed over, or lost");
+        };
+        assert!(why.contains("may go on in the session 0664e71a"), "{why}");
+        assert!(
+            why.contains("`volee link 0664e71a worker --mission refunds`"),
+            "{why}"
+        );
+        assert!(why.contains("Your message is kept"), "{why}");
+    }
+}
+
 #[test]
 fn nothing_goes_while_the_agent_asks_whatever_it_asks() {
     for request in [
@@ -295,63 +319,71 @@ impl fix::Resumer for Kept {
     }
 }
 
-/// Linked as a lead after the last snapshot, which still says it has no role.
-#[tokio::test]
-async fn a_message_is_signed_with_the_role_its_author_has_now() {
-    let dir = tempfile::tempdir().unwrap();
-    let database = dir.path().join("db");
-    let roles_file = dir.path().join("roles.json");
-    let linked = serde_json::json!({"version": 1, "roles": [
-        {"session_id": "s-own", "role": {"kind": "lead"}, "source": "linked", "at": NOW},
-    ]});
-    std::fs::write(&roles_file, linked.to_string()).unwrap();
-    let mut snapshot = scene(AgentState::Stopped);
-    snapshot.agents[2].cwd = dir.path().to_path_buf();
+/// A daemon's post over `snapshot`, and what it hands over.
+fn post_over(dir: &Path, snapshot: Snapshot) -> (Post, Arc<Kept>) {
+    let database = dir.join("db");
     let files = crate::ui::UiFiles {
-        roles_file: Some(roles_file),
+        roles_file: Some(dir.join("roles.json")),
         ..crate::ui::UiFiles::default()
     };
     let launches = Store::open(&database).unwrap();
     let ui = Arc::new(crate::ui::Ui::late(snapshot, files, launches));
-    let rules = crate::rules::RulesService::new(dir.path().join("config"));
     let resumer = Arc::new(Kept::default());
-    let parts = crate::actions::Parts {
-        git: None,
-        forge: None,
-        methods: Vec::new(),
-        resumer: Arc::clone(&resumer) as Arc<dyn fix::Resumer>,
-        timing: fix::Timing {
-            settle: Duration::ZERO,
-            ..fix::Timing::default()
-        },
-        assessments: Arc::new(crate::assess::Assessments::open(rules, &database).unwrap()),
-        agents: Arc::new(crate::agents_view::Agents::new(
-            Arc::new(
-                volee_harness::ClaudeCode::new(volee_harness::SystemRunner)
-                    .with_program("/nowhere/claude"),
-            ),
-            None,
-            None,
-            &database,
-            None,
-            volee_config::Config::default(),
-            Arc::new(crate::ignored::Ignored::load(dir.path().join("ignored"))),
-        )),
-        projects: None,
-    };
-    let actions = Arc::new(Actions::open(parts, &database).unwrap());
-    let post = Post::open(&database, actions, ui).unwrap();
-    let written = post.store().put_letter(&NewLetter {
+    let again = Arc::clone(&resumer) as Arc<dyn fix::Resumer>;
+    let actions = Arc::new(crate::actions::tests::opened(dir, &database, again));
+    (Post::open(&database, actions, ui).unwrap(), resumer)
+}
+
+fn for_api(sender: Option<(String, String)>, at: i64) -> NewLetter {
+    NewLetter {
         key: "k1".to_owned(),
         session_id: "s-api".to_owned(),
         name: "api".to_owned(),
-        sender: Some(("s-own".to_owned(), "scratch".to_owned())),
+        sender,
         text: "Use the new client.".to_owned(),
         nonce: "n1".to_owned(),
-        at: now_ms(),
-    });
+        at,
+    }
+}
+
+/// Linked as a lead after the last snapshot, which still says it has no role.
+#[tokio::test]
+async fn a_message_is_signed_with_the_role_its_author_has_now() {
+    let dir = tempfile::tempdir().unwrap();
+    let linked = serde_json::json!({"version": 1, "roles": [
+        {"session_id": "s-own", "role": {"kind": "lead"}, "source": "linked", "at": NOW},
+    ]});
+    std::fs::write(dir.path().join("roles.json"), linked.to_string()).unwrap();
+    let mut snapshot = scene(AgentState::Stopped);
+    snapshot.agents[2].cwd = dir.path().to_path_buf();
+    let (post, resumer) = post_over(dir.path(), snapshot);
+    let sender = Some(("s-own".to_owned(), "scratch".to_owned()));
+    let written = post.store().put_letter(&for_api(sender, now_ms()));
     post.carry(&written.unwrap()).unwrap();
     let handed = resumer.0.lock().unwrap().clone();
     assert_eq!(handed.len(), 1, "{handed:?}");
     assert!(handed[0].contains("the lead \"scratch\""), "{handed:?}");
+}
+
+/// A round read it before a `/clear` gave it to the new session, and the old
+/// one is gone from what is listed.
+#[tokio::test]
+async fn a_message_that_followed_its_agent_is_not_lost_by_a_round_that_read_it_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut snapshot = scene(AgentState::Idle);
+    snapshot.agents.remove(2);
+    let (post, resumer) = post_over(dir.path(), snapshot);
+    let at = now_ms() - MISSING_MS;
+    let before = post.store().put_letter(&for_api(None, at)).unwrap();
+    post.store().go_on("s-api", "s-new", "clear", at).unwrap();
+    assert!(matches!(post.carry(&before), Ok(Carried::Next)));
+    post.lost(&before, "volee no longer sees its session")
+        .unwrap();
+    assert!(!post.store().claim_letter(before.id, "s-api", at).unwrap());
+    let now = post.store().letter(before.id).unwrap().unwrap();
+    assert_eq!(
+        (now.session_id.as_str(), now.state),
+        ("s-new", LetterState::Waiting)
+    );
+    assert!(resumer.0.lock().unwrap().is_empty());
 }

@@ -814,6 +814,57 @@ pub(crate) fn with_links(launches: Vec<LaunchRecord>, snapshot: &Snapshot) -> Ve
     all
 }
 
+/// The start of the id of a launch volee did not make.
+const BY_HAND: &str = "by-hand:";
+
+/// Whether `record` stands for a session the person opened themselves.
+pub(crate) fn is_by_hand(record: &LaunchRecord) -> bool {
+    record.id.starts_with(BY_HAND)
+}
+
+/// The worker of a mission that `session` was linked to, when volee holds no
+/// launch of it: the person opened it.
+pub(crate) fn opened_by_hand<'a>(
+    launches: &[LaunchRecord],
+    snapshot: &'a Snapshot,
+    session: &str,
+) -> Option<&'a UiAgent> {
+    let mut agents = snapshot.agents.iter();
+    let agent = agents.find(|agent| agent.session_id == session)?;
+    let by_volee = agent.launch.is_some()
+        || launches
+            .iter()
+            .any(|record| record.session_id.as_deref() == Some(session));
+    let works = is_linked(agent) && agent.place == Place::Worker && agent.mission.is_some();
+    (works && !by_volee).then_some(agent)
+}
+
+/// [`with_links`], and `session` too when the person opened it and linked it:
+/// it delivers and says what it did as any worker. Only for what the session
+/// itself says: volee gives it no work, and does not end it.
+pub(crate) fn with_caller(
+    launches: Vec<LaunchRecord>,
+    snapshot: &Snapshot,
+    session: &str,
+) -> Vec<LaunchRecord> {
+    let mut all = with_links(launches, snapshot);
+    if let Some(agent) = opened_by_hand(&all, snapshot, session) {
+        let record = LaunchRecord {
+            id: format!("{BY_HAND}{session}"),
+            kind: Place::Worker,
+            name: volee_proto::mission::display_name(agent),
+            session_id: Some(session.to_owned()),
+            mission: agent.mission.clone(),
+            parent: agent.parent.clone(),
+            cwd: agent.cwd.clone(),
+            seat: seat_there(&all, agent),
+            ..LaunchRecord::default()
+        };
+        all.push(record);
+    }
+    all
+}
+
 /// Whether `record` is a launch for what `agent` is now.
 fn is_as(record: &LaunchRecord, agent: &UiAgent) -> bool {
     record.kind == agent.place && record.mission == agent.mission
@@ -1024,7 +1075,7 @@ pub(crate) async fn deliver(
     let store = crate::ui::launch_store(shared)?;
     let done = blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let launches = with_links(store.open()?, &snapshot);
+        let launches = with_caller(store.open()?, &snapshot, &session);
         let record = launch_of(&launches, &snapshot, &session)
             .filter(|record| record.kind == Place::Worker && record.mission.is_some())
             .ok_or("refused: only a worker of a mission delivers")?;
@@ -1474,6 +1525,36 @@ mod tests {
                 crate::release::undelivered(&GitCli::new(), &seat, false),
                 Ok(())
             );
+        }
+    }
+
+    /// The person opened it in a worktree of theirs, and linked it.
+    #[test]
+    fn one_opened_by_hand_and_linked_delivers_and_is_the_persons_to_end() {
+        let mut world = World::new(Some(Vec::new()));
+        world.launch("cart").unwrap();
+        let (folder, mut snapshot) = launched_alone(&mut world, Some(RoleSource::Linked));
+        world.launches.retain(|record| record.id != "p");
+        snapshot.agents[0].launch = None;
+        commit(&folder, "p.rs", "p\n");
+        let all = |world: &World, snapshot: &Snapshot| {
+            with_caller(world.launches.clone(), snapshot, "s-prices")
+        };
+        let launches = all(&world, &snapshot);
+        let record = launch_of(&launches, &snapshot, "s-prices").unwrap();
+        assert!(is_by_hand(record));
+        let moved = deliver_from(&GitCli::new(), record, &launches).unwrap();
+        assert!(moved.message.contains("1 commit"), "{}", moved.message);
+        assert!(place(record).mission_folder.join("p.rs").exists());
+        // Nobody else takes it for a worker volee has.
+        assert_eq!(
+            with_links(world.launches.clone(), &snapshot),
+            world.launches
+        );
+        // What it says of itself links nothing.
+        for source in [None, Some(RoleSource::Registry)] {
+            snapshot.agents[0].role_source = source;
+            assert_eq!(all(&world, &snapshot), world.launches);
         }
     }
 

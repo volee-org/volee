@@ -300,6 +300,7 @@ pub(super) fn snapshot(now: i64) -> Snapshot {
         settings: crate::settings::invented(),
         lead_first: BTreeMap::new(),
         disk_low: None,
+        unreadable: None,
         revision: 1,
         updated_at: Some(now),
         error: None,
@@ -516,6 +517,15 @@ pub(super) fn between(now: i64) -> AgentMessages {
     ];
     messages[2].by_volee = true;
     messages[4].state = Delivery::Failed;
+    let told = [
+        (0, "The refund button first, then the API"),
+        (1, "The refund button is there, it waits for the route"),
+        (3, "Which status for a partial refund?"),
+        (4, "The list of pages"),
+    ];
+    for (at, summary) in told {
+        messages[at].summary = Some(summary.to_owned());
+    }
     AgentMessages {
         messages,
         more: false,

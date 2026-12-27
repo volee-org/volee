@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 use volee_core::time::Timestamp;
 use volee_git::Git;
 use volee_harness::Harness;
-use volee_proto::methods::{ForgeStatus, HarnessStatus, Method};
+use volee_proto::methods::{ForgeStatus, HarnessStatus, Method, Shutdown};
 use volee_proto::paths::Paths;
 use volee_proto::rpc::{self, Id, Outcome, Request, Response, RpcError, Version2};
 use volee_proto::ui::UiSubscribe;
@@ -296,11 +296,13 @@ impl Daemon {
         .await?;
         tracing::info!(socket = ?listener.local_addr().ok(), "volee daemon ready");
         let mut connections = JoinSet::new();
+        let (cut, uncut) = watch::channel(false);
         loop {
             tokio::select! {
                 accepted = listener.accept() => match accepted {
                     Ok((stream, _)) => {
-                        connections.spawn(serve_connection(stream, Arc::clone(&shared)));
+                        let shared = Arc::clone(&shared);
+                        connections.spawn(serve_connection(stream, shared, uncut.clone()));
                     }
                     Err(error) => tracing::warn!(%error, "accept failed"),
                 },
@@ -313,6 +315,12 @@ impl Daemon {
         shared.request_shutdown();
         if let Some(all) = shared.preparations.get().cloned() {
             let _ = tokio::task::spawn_blocking(move || all.shut_down()).await;
+        }
+        // What was answered leaves first: whoever asked for the stop waits for it.
+        let _ = cut.send(true);
+        let written = async { while connections.join_next().await.is_some() {} };
+        if tokio::time::timeout(LAST_WORDS, written).await.is_err() {
+            tracing::info!("a client does not read: its last answers are dropped");
         }
         connections.abort_all();
         for task in [
@@ -858,7 +866,12 @@ fn warn_if_others_can_enter(dir: &Path) {
     }
 }
 
-async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
+/// How long a daemon that stops waits for its clients to read what it answered.
+const LAST_WORDS: Duration = Duration::from_secs(2);
+
+/// Answers one client until it leaves, or until the daemon stops (`cut`): then
+/// what is answered already is still written.
+async fn serve_connection(stream: UnixStream, shared: Arc<Shared>, mut cut: watch::Receiver<bool>) {
     // Which process is at the other end: an agent's command is known by it.
     let peer = stream
         .peer_cred()
@@ -876,7 +889,14 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
     // Requests of a connection die with it.
     let mut tasks = JoinSet::new();
     let mut lines = BufReader::new(read).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    loop {
+        let line = tokio::select! {
+            line = lines.next_line() => line,
+            _ = cut.wait_for(|cut| *cut) => break,
+        };
+        let Ok(Some(line)) = line else {
+            break;
+        };
         if line.trim().is_empty() {
             continue;
         }
@@ -906,8 +926,13 @@ async fn serve_connection(stream: UnixStream, shared: Arc<Shared>) {
         let outgoing = outgoing.clone();
         tasks.spawn(async move {
             let result = dispatch(&shared, peer, &request.method, request.params).await;
+            let stops = request.method == Shutdown::NAME && result.is_ok();
             if let Some(id) = request.id {
                 send(&outgoing, &response(Some(id), result));
+            }
+            // After the answer: the stop ends this connection.
+            if stops {
+                shared.request_shutdown();
             }
         });
     }

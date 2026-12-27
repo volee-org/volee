@@ -6,23 +6,34 @@
 //! - `spans`: lines of text in several colours, and what a click on them does.
 //! - `header`: the two tabs and the answer just given.
 //! - `for_you`: the drawing.
+//! - `steps`: the story of the work, cut into steps.
+//! - `story`: « Between agents », its keys and its drawing.
+//! - `bubbles`: a message beside the portrait of its writer.
+//! - `conversation`: all that two agents wrote to each other, in a window.
 //!
 //! An answer given here leaves three seconds later, so that `u` takes it back.
 //! Meanwhile the agent waits, and the screen says so. A refusal leaves at once.
 
+mod bubbles;
+pub(crate) mod conversation;
 mod effect;
 pub(crate) mod for_you;
 pub(crate) mod header;
 mod items;
 #[cfg(test)]
 pub(crate) mod night;
+#[cfg(test)]
+pub(crate) mod night_talk;
 pub(crate) mod spans;
+pub(crate) mod steps;
+pub(crate) mod story;
 
 use std::collections::VecDeque;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use volee_proto::act::{Acted, Decision};
+use volee_proto::waits::Lapsed;
 
 use crate::act::{Call, Form, Mode, asked};
 use crate::app::{App, Connection, Effect, View};
@@ -59,6 +70,8 @@ struct Gone {
     session: String,
     /// Until when its session is left out, once the request is gone.
     until: Option<i64>,
+    /// When an answer to it had been lost, as known when this one was given.
+    lost: Option<i64>,
 }
 
 /// What was just done, in one line.
@@ -84,10 +97,22 @@ pub(crate) enum Click {
     Reply(String),
     /// Folds what was settled, or unfolds it.
     Settled,
+    /// A step or a message of the story.
+    Node(steps::Node),
+    /// The list of the filters.
+    Pick,
+    /// Shows only this.
+    Only(Option<steps::Filter>),
+    /// Writes to an agent of the conversation.
+    Write,
+    /// What is behind a window.
+    Nothing,
 }
 
 /// The state of « For you ».
 #[derive(Clone, Debug, Default)]
+// Independent facts of the screen.
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Inbox {
     answers: VecDeque<Answer>,
     gone: Vec<Gone>,
@@ -99,9 +124,17 @@ pub(crate) struct Inbox {
     /// How far the request on screen is scrolled, and which one it is.
     pub(crate) scroll: usize,
     pub(crate) scrolled: Option<String>,
+    /// The person's last key moved the cursor: what is there is what they chose.
+    walked: bool,
     pub(crate) hits: Vec<(Rect, Click)>,
     /// A banner has the first line under the header: the tabs are one lower.
     pub(crate) low: bool,
+}
+
+/// When the answer to the question `id` was found not to have arrived.
+fn lost_at(lapsed: &[Lapsed], id: &str) -> Option<i64> {
+    let late = lapsed.iter().find(|late| late.card.id == id)?;
+    late.lost.as_ref().map(|lost| lost.at)
 }
 
 impl Inbox {
@@ -156,7 +189,9 @@ impl App {
             .as_deref()
             .is_some_and(|id| id.starts_with(SETTLED));
         if !self.on_the_inbox() {
-            if on_settled && self.view != View::Messages {
+            // Left there, it would move by itself later, under the keys of what
+            // is on screen.
+            if on_settled && (self.view != View::Messages || self.talk.on) {
                 self.selected = self.urgent().first().map(|a| a.session_id.clone());
             }
             return;
@@ -193,15 +228,26 @@ impl App {
             .map(|card| card.id.clone())
             .collect();
         // Answered in the terminal, or its time ran out, before this left.
-        let before = self.inbox.answers.len();
-        self.inbox
-            .answers
-            .retain(|answer| held.contains(&answer.id));
-        if self.inbox.answers.len() < before {
+        let answers = std::mem::take(&mut self.inbox.answers);
+        let (kept, lost): (VecDeque<Answer>, VecDeque<Answer>) = answers
+            .into_iter()
+            .partition(|answer| held.contains(&answer.id));
+        self.inbox.answers = kept;
+        for answer in lost {
             self.inbox.said = None;
-            self.note = Some("Your answer was not sent: the request was gone first.".to_owned());
+            let why = "Your answer was not sent: the request was gone first.".to_owned();
+            match self.unsent_text(&answer.id) {
+                Some(text) => self.give_back("not sent".to_owned(), vec![why], text),
+                None => self.mention(why),
+            }
         }
         let waiting: Vec<String> = self.inbox.answers.iter().map(|a| a.id.clone()).collect();
+        // The answer was taken, then did not arrive: the question is asked again.
+        let lapsed = &self.snapshot.lapsed;
+        self.inbox.gone.retain(|gone| {
+            let lost = lost_at(lapsed, &gone.id);
+            lost.is_none() || lost == gone.lost || waiting.contains(&gone.id)
+        });
         for gone in &mut self.inbox.gone {
             if !held.contains(&gone.id) && !waiting.contains(&gone.id) {
                 gone.until.get_or_insert(now + SETTLES_MS);
@@ -252,7 +298,9 @@ impl App {
             due: if undo { now + UNDO_MS } else { now },
             undo,
         });
+        let lost = lost_at(&self.snapshot.lapsed, &id);
         self.inbox.gone.push(Gone {
+            lost,
             id,
             session: session.clone(),
             until: None,
@@ -306,6 +354,21 @@ impl App {
         Some(Effect::Call(Call::Decide(answer.id, answer.decision)))
     }
 
+    /// Before a program takes the terminal, and with it this loop: what waits
+    /// to leave does now, since nothing would send it until that program ends.
+    pub(crate) fn step_aside<T>(
+        &mut self,
+        mut send: impl FnMut(&Call),
+        run: impl FnOnce() -> T,
+    ) -> T {
+        while let Some(left) = self.answer_left() {
+            if let Some(Effect::Call(call)) = self.played(Some(left)) {
+                send(&call);
+            }
+        }
+        run()
+    }
+
     /// What the daemon said of the answer to `id`: a refused one is asked again.
     pub(crate) fn answer_said(&mut self, id: &str, acted: &Acted) {
         if !acted.ok {
@@ -339,8 +402,13 @@ impl App {
             words: "taken back, nothing was sent".to_owned(),
             at: self.now,
         });
+        let text = self.unsent_text(&answer.id);
         self.selected = Some(answer.session);
         self.arm();
+        if let Some(text) = text {
+            let why = "You took your answer back: it was not sent.".to_owned();
+            self.give_back("taken back".to_owned(), vec![why], text);
+        }
     }
 
     /// What was just done, while it is news.
@@ -369,13 +437,21 @@ impl App {
         if self.view != View::Messages || self.act.mode != Mode::None || typing || !plain {
             return None;
         }
+        if self.talk.picking.is_some() && self.talk.on {
+            return self.story_key(key);
+        }
         match key.code {
+            KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
+            KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
             KeyCode::Tab | KeyCode::BackTab => return Some(self.turn_to(!self.talk.on)),
             KeyCode::Char('u') => {
                 self.undo();
                 return Some(None);
             }
-            KeyCode::Esc | KeyCode::Char('q') if self.filter.is_empty() => {
+            _ if self.talk.on => return self.story_key(key),
+            // `esc` clears the filter first; `q` does what the bottom line says.
+            KeyCode::Esc if !self.filter.is_empty() => {}
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.view = View::Tree;
                 self.settle_inbox();
                 return Some(None);
@@ -385,6 +461,11 @@ impl App {
         if !self.on_the_inbox() {
             return None;
         }
+        let walks = matches!(
+            key.code,
+            KeyCode::Up | KeyCode::Down | KeyCode::Char('j' | 'k')
+        );
+        let walked = std::mem::replace(&mut self.inbox.walked, walks);
         if key.code == KeyCode::Enter && self.selected.as_deref() == Some(SETTLED) {
             self.inbox.unfolded = !self.inbox.unfolded;
             return Some(None);
@@ -395,7 +476,18 @@ impl App {
             KeyCode::Char('i') => return Some(self.reply_in_words()),
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
-                return Some(self.choose(&item, usize::from(c as u8 - b'1')));
+                let digit = usize::from(c as u8 - b'0');
+                let Some(at) = digit.checked_sub(item.first) else {
+                    let agent = self.agent(&item.session);
+                    let lost = agent.is_some_and(|agent| agent.doubt.is_some());
+                    self.say(if lost {
+                        "volee does not know where it went on: no conversation to open.".to_owned()
+                    } else {
+                        "It ended: it has no conversation to open.".to_owned()
+                    });
+                    return Some(None);
+                };
+                return Some(self.choose(&item, at));
             }
             KeyCode::Enter => {
                 let item = self.inbox_item()?;
@@ -404,7 +496,13 @@ impl App {
                     .iter()
                     .any(|choice| choice.ticked == Some(true))
                 {
-                    return None;
+                    // What is there was just drawn: `↵` was for what was there
+                    // before, and does not open the agent.
+                    let early = !walked && !self.armed(&item.subject());
+                    return early.then(|| {
+                        self.dropped("key");
+                        None
+                    });
                 }
                 return Some(self.send_ticked(&item));
             }
@@ -431,17 +529,32 @@ impl App {
             key(0, "u undo");
         }
         if self.talk.on {
+            match self.node() {
+                Some(steps::Node::Message(_)) => key(1, "↵ conversation"),
+                Some(steps::Node::Step(id)) if !self.talk.open.contains(&id) => {
+                    key(1, "↵ unfold");
+                }
+                Some(_) => key(1, "↵ fold"),
+                None => {}
+            }
+            if let Some(party) = self.story_writer() {
+                key(3, &format!("i write to {}", bubbles::flat(&party.name)));
+            }
             key(6, "h for you");
         } else {
             let item = self.inbox_item();
             if let Some(item) = &item {
                 let verb = if item.waits() { "answer" } else { "choose" };
+                let from = item.first;
                 match item.choices.len().min(9) {
                     0 => {}
-                    1 => key(1, "1 open"),
-                    n => key(1, &format!("1-{n} {verb}")),
+                    1 if item.choices[0].go == Go::Open => key(1, &format!("{from} open")),
+                    1 => key(1, &format!("{from} {verb}")),
+                    n => key(1, &format!("{from}-{} {verb}", from + n - 1)),
                 }
-                key(3, "i write");
+                if !matches!(item.kind, Kind::Elsewhere | Kind::Failed | Kind::Unstarted) {
+                    key(3, "i write");
+                }
             }
             if self.selected.as_deref() == Some(SETTLED) {
                 let fold = if self.inbox.unfolded {
@@ -459,7 +572,8 @@ impl App {
         }
         key(8, &format!("{} menu", crate::gestures::MENU.label()));
         key(5, "? help");
-        key(9, "q tree");
+        let filtered = self.talk.on && self.talk.filter.is_some();
+        key(9, if filtered { "q show all" } else { "q tree" });
         let line = |keys: &[(u8, String)]| {
             let words: Vec<&str> = keys.iter().map(|(_, words)| words.as_str()).collect();
             words.join("   ")
@@ -471,18 +585,38 @@ impl App {
         Some(line(&keys))
     }
 
-    /// A click on the screen; `None` when it is on nothing of it.
-    #[allow(clippy::option_option)] // As every key handler here.
-    pub(crate) fn inbox_click(&mut self, at: Position) -> Option<Option<Effect>> {
-        if self.view != View::Messages || self.act.mode != Mode::None || self.overlay.is_some() {
+    /// What a click at `at` does; `None` when it is on nothing of this screen.
+    pub(crate) fn inbox_hit(&self, at: Position) -> Option<Click> {
+        let free = self.act.mode == Mode::None || self.conversing();
+        if self.view != View::Messages || !free || self.overlay.is_some() {
             return None;
         }
-        let hits = self.inbox.hits.iter().rev();
-        let click = hits.clone().find(|(area, _)| area.contains(at))?.1.clone();
+        let mut hits = self.inbox.hits.iter().rev();
+        hits.find(|(area, _)| area.contains(at))
+            .map(|(_, click)| click.clone())
+    }
+
+    /// Does what was clicked, as it was when the button went down.
+    #[allow(clippy::option_option)] // As every key handler here.
+    pub(crate) fn inbox_click(&mut self, click: Click) -> Option<Option<Effect>> {
         Some(match click {
             Click::Tab(between) => self.turn_to(between),
             Click::Undo => {
                 self.undo();
+                None
+            }
+            Click::Node(node) => {
+                self.node_click(node);
+                None
+            }
+            Click::Pick => self.story_key(KeyCode::Char('f').into()).flatten(),
+            Click::Only(filter) => {
+                self.filter_story(filter);
+                None
+            }
+            Click::Write => self.conversation_key(KeyCode::Char('i').into()).flatten(),
+            Click::Nothing => {
+                self.talk.picking = None;
                 None
             }
             Click::Settled => {
@@ -502,6 +636,37 @@ impl App {
         })
     }
 
+    /// The wheel over Messages; `false` when it moves what it moves elsewhere.
+    pub(crate) fn wheel(&mut self, down: bool) -> bool {
+        if !self.talking() || self.overlay.is_some() {
+            return false;
+        }
+        let key = if down { KeyCode::Down } else { KeyCode::Up };
+        if self.conversing() {
+            for _ in 0..3 {
+                self.act_key(key.into());
+            }
+        } else if self.act.mode == Mode::None {
+            self.story_key(key.into());
+        }
+        true
+    }
+
+    /// Opens the window that writes to `session`; what is open comes back after
+    /// it.
+    pub(crate) fn write_to_agent(&mut self, session: &str) {
+        let Some(agent) = self.agent(session) else {
+            return;
+        };
+        if let Err(why) = self.can_write(agent) {
+            self.say(why);
+            return;
+        }
+        let back = Box::new(std::mem::take(&mut self.act.mode));
+        let session = session.to_owned();
+        self.act.mode = Mode::Write { session, back };
+    }
+
     /// Whether the request of `item` may be answered by a key now: it has been
     /// under the cursor for a moment, and it is whole on screen.
     fn may_answer(&mut self, item: &Item) -> bool {
@@ -509,14 +674,11 @@ impl App {
             self.say(UNREACHABLE.to_owned());
             return false;
         }
-        let Some(card) = &item.card else {
-            return true;
-        };
-        if !self.armed(card) {
+        if !self.armed(&item.subject()) {
             self.dropped("key");
             return false;
         }
-        if self.act.whole.as_ref() != Some(card) {
+        if item.card.is_some() && self.act.whole != item.card {
             self.say("Read it to its end first: J goes down.".to_owned());
             return false;
         }
@@ -526,10 +688,17 @@ impl App {
     /// The answer at the place `n` of the request on screen.
     fn choose(&mut self, item: &Item, n: usize) -> Option<Effect> {
         let Some(choice) = item.choices.get(n) else {
-            let all = item.choices.len();
-            self.say(format!("It has {all} answers: esc goes back to the tree."));
+            let last = item.first + item.choices.len() - 1;
+            self.say(format!(
+                "Its last answer is {last}: q goes back to the tree."
+            ));
             return None;
         };
+        // The digit may be meant for the line that was there.
+        if !self.armed(&item.subject()) {
+            self.dropped("key");
+            return None;
+        }
         match choice.go {
             Go::Read => return self.open_selected()?,
             Go::Merge => return self.act_key(KeyCode::Char('m').into())?,
@@ -596,6 +765,17 @@ impl App {
         })
     }
 
+    /// What was answered already to the part `step` of the question `id`, when
+    /// that answer did not arrive.
+    pub(crate) fn typed_before(&self, id: &str, step: usize) -> String {
+        let mut late = self.snapshot.lapsed.iter();
+        let typed = late.find(|late| late.card.id == id).and_then(|late| {
+            let questions = asked(&late.card);
+            late.typed.get(&questions.get(step)?.question).cloned()
+        });
+        typed.unwrap_or_default()
+    }
+
     fn tick(&mut self, item: &Item, at: usize) {
         let Some(card) = &item.card else {
             return;
@@ -635,7 +815,7 @@ impl App {
                     return None;
                 }
                 let mut form = self.form_of(id);
-                form.typing = Some(String::new());
+                form.typing = Some(self.typed_before(id, form.step));
                 form.extended_at = self.now;
                 let extends = item.ends.is_some();
                 self.act.form = Some(form);
@@ -652,7 +832,7 @@ impl App {
                 };
                 None
             }
-            (Kind::Elsewhere | Kind::Failed, _) => self.open_it(),
+            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(),
             _ => {
                 self.open_write();
                 None
@@ -661,5 +841,7 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod story_tests;
 #[cfg(test)]
 mod tests;

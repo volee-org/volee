@@ -24,6 +24,8 @@ are on, and the bar at the bottom shows those that work right now.
   its room. It opens by itself, moves no selection, and a key typed as it opens
   answers nothing.
 
+Messages (`3`) takes the whole screen: neither the rail nor the panel is there.
+
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
 
 The first line says how many agents wait for you and how many finished ones are
@@ -64,7 +66,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | --- | --- | --- |
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
 | `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
-| `3` | **Messages** | Two tabs, `←` `→` go from one to the other: what waits for you, then the finished work to read; and [what the agents wrote to one another](#between-agents) |
+| `3` | **Messages** | Two tabs, `h` and `l` go from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another |
 | `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
@@ -88,7 +90,7 @@ Everywhere:
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
-| `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words) |
+| `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -149,12 +151,23 @@ you as for a question:
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
 `w` answers it without opening it, `↵` opens its conversation. `x` says that it does not
-wait for you: the line goes, until the agent says it again in a later turn. `x` works only
-on a guess. A wait ends when you speak to the agent, from volee or in its terminal; a
-guess ends also when another agent speaks to it.
+wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
+guess, and on what an agent asked or said before its session ended: it may never be there
+again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
+comes from its last message only: it ends also when another agent speaks to it, or when a
+later turn ends with other words. What the agent said itself ends also with a later turn of
+the agent above it, or when it says that it is over.
 
-volee reads these words from Claude Code's hooks. From another AI, only `volee waits` and
-[`ask_human`](../reference/mcp.md) say that it waits.
+Until you answer, or set it aside, the next action it would get stays in the list, and the
+agent is neither reminded nor released. Another agent of the mission that is free goes on with
+its own.
+
+An answer you give to a question whose hold ended goes as a message. When that message does not
+arrive, the question comes back, with the reason; `i` opens your answer again, to
+send it once more.
+
+volee reads these words from Claude Code's hooks, and lists its sessions only. From another AI,
+only [`ask_human`](../reference/mcp.md) says that it waits.
 
 ## Windows
 
@@ -386,15 +399,30 @@ one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents
 
-The second tab of Messages (`3`, then `→`) shows what the agents wrote to one
-another, to read only: nothing there answers or sends. One thread per mission,
-the one that spoke last first, and one at the end for what belongs to no
-mission. Each line has the time, who wrote, to whom, and the first line of the
-text; `↵` opens the whole text.
+The second tab of Messages (`3`, then `l`) tells what the agents wrote to one
+another as a story: one line for each **step** of a mission, the last one at the
+bottom. A step ends when its mission is silent for ten minutes.
 
-- `volee ·` marks a report volee wrote and delivered itself.
-- `not delivered ·` marks a message that is known not to have arrived. When
-  nothing tells whether it did, the open message says so.
+Its title is what the agents wrote themselves, never the words of another AI: the
+summary Claude Code asks for with each message, taken from the last message that
+goes up to who leads; without one, the first sentence of that message.
+
+| Key | Effect |
+| --- | --- |
+| `j` `k`, `g` `G` | Move, first, last |
+| `↵` | Unfold the step into its messages; on a message, open the whole conversation of the two agents |
+| `i` | Write to who wrote the message. In a conversation, `tab` chooses the other one |
+| `f` | Show one mission, one agent, or only what did not arrive |
+| `o` | The card of who wrote the message |
+| `q` | Close the conversation, then the filter, then the screen |
+
+- Each agent has the face and the color of its bird in the [tree](birds.md), and its
+  mission is the color behind it. A terminal that cannot draw them shows a face in
+  characters.
+- A grey line is volee itself, which reports that an agent ended its turn. Several
+  in a row are one line; `↵` unfolds them.
+- `not delivered` marks a message that is known not to have arrived. When nothing
+  tells whether it did, the open message says so.
 
 The texts are read from the daemon only when the tab opens, then again when
 something moves while it is open: the last 200 messages, for as long as
@@ -1024,8 +1052,11 @@ whether or not an interface is open. A line `config.lua` sets is marked
 [`sound`](configuration.md#sound) for the keys and for what counts as one sound.
 
 What still waits after half an hour plays its sound once more, then never again:
-`remind_after`, and `quiet_hours` for the night: both are in the
-[settings](#settings), or in [`config.lua`](configuration.md#sound).
+`remind_after`, in the [settings](#settings) or in [`config.lua`](configuration.md#sound).
+
+During the `quiet_hours` you choose there, neither sound nor notification: what waits
+stays on the screen. When they end, one sound and one notification say that something
+still waits, however many things do. There are none by default.
 
 `volee sound` does the same from the command line.
 
@@ -1033,7 +1064,7 @@ What still waits after half an hour plays its sound once more, then never again:
 
 When an agent starts waiting for you and no volee interface is open, or none of those
 open has the focus, the daemon shows a system notification: one for each, never
-repeated. volee knows the focus only from a terminal that reports it (in tmux, with
+repeated but once at the end of the [quiet hours](#sound). volee knows the focus only from a terminal that reports it (in tmux, with
 `set -g focus-events on`); one that does not counts as looked at. See
 [`notifications`](configuration.md#notifications) and `sound.notify_unfocused`, which
 are one line of the [settings](#settings).

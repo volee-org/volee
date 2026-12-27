@@ -180,9 +180,7 @@ impl App {
         match what {
             Do::View => {
                 if let Some(agent) = self.acted_on()
-                    && !agent.alive
-                    && !agent.background
-                    && agent.preparation.is_none()
+                    && !Self::has_a_screen(agent)
                 {
                     return no(format!(
                         "{} has ended: it has no screen.",
@@ -392,10 +390,11 @@ impl App {
             Do::Write => self.can_write(self.agent_here()?),
             Do::NotWaiting => {
                 let agent = self.agent_here()?;
-                if self.guessed_wait(agent).is_none() {
+                if self.may_set_aside(agent).is_none() {
                     let name = Self::name(agent);
                     return no(format!(
-                        "volee does not guess that {name} waits for you: nothing to set aside."
+                        "Nothing to set aside: only what volee guesses, or what {name} asked \
+                         before its session ended."
                     ));
                 }
                 Ok(())
@@ -459,7 +458,7 @@ impl App {
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
         // An open request has its own keys, whatever the view under it.
         let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
-        if self.on_the_talk() && !request && what.needs_the_agent_in_front() {
+        if self.talking() && !request && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
@@ -525,6 +524,11 @@ impl App {
         }
     }
 
+    /// Whether `agent` runs, or can be shown all the same.
+    pub(crate) fn has_a_screen(agent: &UiAgent) -> bool {
+        agent.alive || agent.background || agent.preparation.is_some()
+    }
+
     /// The agent the keys act on: the one whose work is open, else the
     /// selection.
     pub(crate) fn acted_on(&self) -> Option<&UiAgent> {
@@ -563,7 +567,12 @@ impl App {
             });
         }
         self.acted_on()
-            .filter(|agent| self.reading_work() || self.shown(agent))
+            // « For you » has lines of agents that ended and left the list.
+            .filter(|agent| {
+                self.reading_work()
+                    || self.shown(agent)
+                    || self.on_the_inbox() && self.inbox_item().is_some()
+            })
             .ok_or_else(|| "No agent is selected.".to_owned())
     }
 

@@ -110,6 +110,7 @@ pub(crate) enum Eye {
 
 /// Everything a drawing of a bird depends on: two equal looks are the same drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_excessive_bools)] // Any of them goes with any other.
 pub(crate) struct Look {
     pub(crate) size: Size,
     pub(crate) coat: Ink,
@@ -119,6 +120,8 @@ pub(crate) struct Look {
     pub(crate) lamp: Ink,
     pub(crate) rank: Rank,
     pub(crate) scarf: Option<Ink>,
+    /// A pale cap: from the seventh worker of a mission on, a coat is worn twice.
+    pub(crate) cap: bool,
     /// 1 to the right, -1 to the left.
     pub(crate) dir: i32,
     /// A slow beat, 0 to 3: the key turns, the scarf moves.
@@ -268,6 +271,7 @@ mod tests {
             lamp: state.lamp(),
             rank: Rank::Worker,
             scarf: None,
+            cap: false,
             dir: 1,
             beat: 0,
             air: false,
@@ -320,6 +324,7 @@ mod tests {
             lamp: LAMP_AWAKE,
             rank: Rank::Worker,
             scarf: None,
+            cap: false,
             dir,
             beat: 0,
             air: false,
