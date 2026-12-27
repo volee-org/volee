@@ -15,6 +15,8 @@ struct Fake {
     missing: Option<String>,
     /// It is not to run any more once this many things were done.
     let_go_after: Option<usize>,
+    /// It is not to run any more.
+    closed: Cell<bool>,
     /// The listing says this many times that it runs, whatever was done.
     slow: Cell<usize>,
     /// The listing answers nothing this many times, once something was done.
@@ -96,7 +98,7 @@ impl Hands for Fake {
 
     fn let_go(&self, _: &Plan) -> Result<Option<String>, String> {
         let done = self.did.borrow().len();
-        let gone = self.let_go_after.is_some_and(|after| done >= after);
+        let gone = self.closed.get() || self.let_go_after.is_some_and(|after| done >= after);
         Ok(gone.then(|| "its mission is closed".to_owned()))
     }
 
@@ -290,6 +292,23 @@ fn an_agent_let_go_is_neither_stopped_nor_started_again() {
     // While it was stopped, then while it was to be put back.
     assert_eq!(end_of(1, false), "stop first000");
     assert_eq!(end_of(2, true), "stop first000, start new");
+}
+
+/// The mission is closed, or the person ends it, while volee gets ready to start it.
+#[test]
+fn an_agent_let_go_right_before_its_start_is_not_started() {
+    let fake = Fake::with("first000", true);
+    let end = make(
+        &fake,
+        &mut plan(Way::Copy),
+        Stage::Untouched,
+        &mut |stage, _| {
+            fake.closed.set(stage == Stage::Starting);
+            Ok(())
+        },
+    );
+    assert_eq!(end, End::LetGo("its mission is closed".to_owned()));
+    assert_eq!(fake.did(), "stop first000");
 }
 
 #[test]

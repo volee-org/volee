@@ -516,6 +516,10 @@ fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
     if let Err(why) = note(Stage::Starting, plan) {
         return restore(hands, plan, why, note);
     }
+    // Again: Claude Code took a while to list them.
+    if let Some(end) = let_go(hands, plan) {
+        return end;
+    }
     let why = match hands.start(plan, &plan.with) {
         Ok(short) => {
             said(plan, short, Stage::Starting, note);
@@ -617,6 +621,9 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
         return End::NotYet(format!("{why}; {error}"));
     }
     let mut silent = None;
+    if let Some(end) = let_go(hands, plan) {
+        return end;
+    }
     match hands.start(plan, &options) {
         Ok(short) => said(plan, short, Stage::Restoring, note),
         Err(NotStarted::Refused(error)) => {

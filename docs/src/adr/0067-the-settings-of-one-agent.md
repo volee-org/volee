@@ -99,10 +99,11 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   of an agent that was seen running. After a minute out of sight, the person is told, once,
   that it may be stopped, with the command that brings it back; volee goes on looking. A process is known by its number
   and its start: a number that is used again is not the agent.
-- **When volee cannot read which agents it stopped, it does not know, and holds them all.** Each
-  agent it launched is held before anything can start one: it is handed nothing and started by
-  nobody. One that is seen running a minute later is free. The person is told once, in the
-  Journal; the file is not written. Put right, it says who stays held. Moved away by the person,
+- **When volee cannot read which agents it stopped, the Journal says it.** It has the stop and
+  the end of each change, by session: an agent whose stop has no end is held before anything can
+  start one, handed nothing and started by nobody. When the Journal cannot be read either, volee
+  does not know, and holds each agent it launched. One that is seen running a minute later is
+  free. The person is told once, in the Journal, which agents are held and why; the file is not written. Put right, it says who stays held. Moved away by the person,
   nobody is: what was chosen for one agent alone goes with it, and they are told so before.
 - **A session is known by its id, never by its name nor its process.** The one that goes on is
   the first one, or the one `claude` answered that it started. That answer is a lead: the session

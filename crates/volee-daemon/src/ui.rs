@@ -1478,21 +1478,27 @@ async fn may_drop(
         };
         let not_closed = volee_proto::mission::NOT_CLOSED;
         // volee was asked to start it again, and it runs in a moment.
-        let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
-        if let Some(actions) = actions
-            && let Some(agent) = there.find(|a| actions.starts_again(&a.session_id))
-        {
-            let name = volee_proto::mission::display_name(agent);
-            return Err(format!(
-                "{not_closed}\n{name} is being started again. Try again in a moment."
-            ));
-        }
+        let none_starts = || {
+            let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+            let starts = |a: &&UiAgent| {
+                let actions = actions.as_ref();
+                actions.is_some_and(|actions| actions.starts_again(&a.session_id))
+            };
+            there.find(starts).map_or(Ok(()), |agent| {
+                let name = volee_proto::mission::display_name(agent);
+                Err(format!(
+                    "{not_closed}\n{name} is being started again. Try again in a moment."
+                ))
+            })
+        };
+        none_starts()?;
         let until = std::time::Instant::now() + GONE;
         loop {
             let found = crate::missions::Alive::read(harness.as_deref())
                 .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive));
             let why = match found {
-                Ok(None) => return Ok(()),
+                // One that was stopped for its settings since is not gone.
+                Ok(None) => return none_starts(),
                 Ok(Some(why)) | Err(why) => why,
             };
             if !told.stopped || std::time::Instant::now() >= until {

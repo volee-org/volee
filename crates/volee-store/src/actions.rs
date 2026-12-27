@@ -92,6 +92,17 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The last message of `kind` about each tip, for those that name one.
+    pub fn journal_last(&self, kind: &str) -> Result<Vec<(String, String)>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT tip, message FROM journal WHERE id IN \
+             (SELECT MAX(id) FROM journal WHERE kind = ?1 AND tip <> '' GROUP BY tip) \
+             ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Whether the journal has an action of `kind` for the change at `tip`
     /// (any outcome): what keeps an automatic action from repeating.
     pub fn journal_has(&self, repo: &str, tip: &str, kind: &str) -> Result<bool, StoreError> {
@@ -130,5 +141,17 @@ mod tests {
         assert_eq!(store.journal(1).unwrap().len(), 1);
         assert!(store.journal_has("/r", "abc", "merge").unwrap());
         assert!(!store.journal_has("/r", "def", "merge").unwrap());
+        // The last word on each tip, for one kind.
+        for (tip, message, at) in [("abc", "back", 3), ("def", "stopped", 4), ("", "n", 5)] {
+            let said = NewJournalEntry {
+                tip,
+                message,
+                ..entry("fix", at, true)
+            };
+            store.journal_add(&said).unwrap();
+        }
+        let last = store.journal_last("fix").unwrap();
+        let of = |tip: &str, said: &str| (tip.to_owned(), said.to_owned());
+        assert_eq!(last, [of("abc", "back"), of("def", "stopped")]);
     }
 }

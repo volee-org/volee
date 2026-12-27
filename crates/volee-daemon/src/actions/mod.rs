@@ -525,6 +525,14 @@ impl Actions {
         self.changed();
     }
 
+    /// The last thing the Journal says of each session, in the entries of `kind` that
+    /// name one.
+    pub(crate) fn last_noted(&self, kind: &str) -> Result<Vec<(String, String)>, String> {
+        self.lock()
+            .journal_last(kind)
+            .map_err(|error| error.to_string())
+    }
+
     /// Stores an event of volee's own beside the hooks, for `volee events`.
     pub(crate) fn event(&self, event: &volee_store::NewHookEvent) {
         if let Err(error) = self.lock().append_hook_event(event) {

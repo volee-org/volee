@@ -403,13 +403,25 @@ fn name_of(snapshot: &Snapshot, session: &str) -> String {
     agent.map_or_else(|| session.chars().take(8).collect(), display_name)
 }
 
+/// What the Journal calls all this.
+const KIND: &str = "settings";
+
+/// How the entry of an agent that was stopped ends.
+const STOPPED: &str = "stopped for the change";
+
 fn journal(actions: &Actions, name: &str, ok: bool, message: &str) {
+    journal_step(actions, "", name, ok, message);
+}
+
+/// The same, for the stop of `session` and for its end: read back, the last one says
+/// whether it is stopped, when the file of the changes cannot ([`hold`]).
+fn journal_step(actions: &Actions, session: &str, name: &str, ok: bool, message: &str) {
     actions.note(&NewJournalEntry {
         at: now_ms(),
         repo: "",
         branch: name,
-        tip: "",
-        kind: "settings",
+        tip: session,
+        kind: KIND,
         ok,
         automatic: false,
         message: &format!("settings of {name}: {message}"),
@@ -462,8 +474,9 @@ pub(crate) fn show(
 }
 
 /// Holds the agents a daemon that was cut left stopped, before anything else can
-/// start them. When what says which cannot be read, nobody knows whether one was:
-/// each agent of `launches` is held, and returned.
+/// start them. When the file that says which cannot be read, the Journal does; when it
+/// cannot either, nobody knows, and each agent of `launches` is held. Those held for
+/// that are returned.
 pub(crate) fn hold(
     path: &Path,
     actions: &Actions,
@@ -476,13 +489,9 @@ pub(crate) fn hold(
         }
         Err(error) => error,
     };
-    tracing::error!(error, "nobody knows which agents were stopped for a change");
-    let launches = launches().unwrap_or_else(|error| {
-        tracing::error!(error, "nor which agents there are");
-        Vec::new()
-    });
+    tracing::error!(error, "the changes of settings cannot be read");
     let mut held = HashSet::new();
-    for session in launches.into_iter().filter_map(|record| record.session_id) {
+    for session in may_be_stopped(actions.last_noted(KIND), launches) {
         // A copy it may go on in already is the agent as well.
         let copy = actions.end_of(&session);
         for session in [Some(session), copy].into_iter().flatten() {
@@ -493,6 +502,27 @@ pub(crate) fn hold(
         }
     }
     held
+}
+
+/// The sessions that may be stopped for a change, from the `last` thing the Journal
+/// says of each, else all those of `launches`.
+fn may_be_stopped(
+    last: Result<Vec<(String, String)>, String>,
+    launches: impl FnOnce() -> Result<Vec<LaunchRecord>, String>,
+) -> Vec<String> {
+    let error = match last {
+        Ok(last) => {
+            let stopped = last.into_iter().filter(|(_, said)| said.ends_with(STOPPED));
+            return stopped.map(|(session, _)| session).collect();
+        }
+        Err(error) => error,
+    };
+    tracing::error!(error, "nor does the Journal say which agents were stopped");
+    let launches = launches().unwrap_or_else(|error| {
+        tracing::error!(error, "nor which agents there are");
+        Vec::new()
+    });
+    launches.into_iter().filter_map(|l| l.session_id).collect()
 }
 
 /// Holds those that `kept` says were stopped.
@@ -512,6 +542,28 @@ fn hold_cut(kept: &kept::Kept, actions: &Actions) {
             tracing::warn!(why, copy, "the copy of a stopped agent could not be held");
         }
     }
+}
+
+/// What is said of the agents `held`, by the names `launches` give them.
+fn held_words(held: &HashSet<String>, launches: &[LaunchRecord]) -> String {
+    if held.is_empty() {
+        return "By the Journal, none was left stopped when volee started".to_owned();
+    }
+    let name = |session: &String| {
+        let mut its = launches.iter().filter(|launch| launch.is_of(session));
+        let short: String = session.chars().take(8).collect();
+        its.next().map_or_else(
+            || short.clone(),
+            |launch| format!("{} ({short})", launch.name),
+        )
+    };
+    let mut names: Vec<String> = held.iter().map(name).collect();
+    names.sort();
+    format!(
+        "It may have stopped {}: volee starts none of them and keeps what is written to them, \
+         until it sees them run or can read the file",
+        names.join(", ")
+    )
 }
 
 /// `kept` was read again: those it says were stopped stay held for that, before the
@@ -671,6 +723,14 @@ impl Tuner {
         }
     }
 
+    /// Which agents are held because the file cannot be read.
+    fn said_held(&self) -> String {
+        let held = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        let store = crate::ui::launch_store(&self.shared).ok();
+        let launches = store.and_then(|store| store.open().ok());
+        held_words(&held, &launches.unwrap_or_default())
+    }
+
     /// Nobody knows which agents are stopped for a change: nothing is started, the file
     /// stays as it is, and the person is told, once.
     fn unreadable(&self, error: &str) {
@@ -687,15 +747,15 @@ impl Tuner {
                 repo: "",
                 branch: "volee",
                 tip: "",
-                kind: "settings",
+                kind: KIND,
                 ok: false,
                 automatic: false,
                 message: &format!(
-                    "{error}. It says which agents volee stopped to change their settings: volee \
-                     does not know whether one was, starts none of those it does not see running, \
-                     and keeps what is written to them. The file is left as it is. Put it right, \
-                     or look at your agents in `claude agents` and move it away: what was chosen \
-                     for one agent alone, \"the lead answers\" included, goes with it"
+                    "{error}. It says which agents volee stopped to change their settings. {}. \
+                     The file is left as it is, and no settings change until it is right. Put it \
+                     right, or look at your agents in `claude agents` and move it away: what was \
+                     chosen for one agent alone, \"the lead answers\" included, goes with it",
+                    self.said_held()
                 ),
             });
         }
@@ -981,7 +1041,7 @@ impl Tuner {
                 Ok(())
             })?;
             if stage == Stage::Stopping {
-                journal(&self.actions, &name, true, "stopped for the change");
+                journal_step(&self.actions, session, &name, true, STOPPED);
             }
             crate::ui::launches_changed(&self.shared);
             Ok(())
@@ -1163,7 +1223,7 @@ impl Tuner {
             return;
         }
         self.tidy();
-        journal(&self.actions, name, ok, &said);
+        journal_step(&self.actions, session, name, ok, &said);
         // Its process was seen in the list: nothing has to wait for that.
         self.actions.change_is_over(session);
         if let Some(copy) = new {
@@ -1407,7 +1467,7 @@ mod tests {
 
     /// The daemon was cut while it changed one, and the file that says so is broken.
     #[tokio::test]
-    async fn when_nobody_can_read_who_was_stopped_every_agent_is_held() {
+    async fn when_the_file_is_broken_the_journal_says_who_is_held() {
         use crate::actions::subject_of;
         use crate::actions::tests::{Nobody, agent, opened};
 
@@ -1422,8 +1482,20 @@ mod tests {
             session_id: Some(session.to_owned()),
             ..LaunchRecord::default()
         };
-        let launches = || Ok(vec![launch("a"), launch("c"), launch("d")]);
-        let mut held = hold(&path, &actions, launches);
+        for session in ["a", "c", "d", "over"] {
+            journal_step(&actions, session, "cart", true, STOPPED);
+        }
+        // Another agent of the same name came back, and what is said of a doubt is no end.
+        journal_step(&actions, "over", "cart", true, "back, in the same session");
+        journal(&actions, "cart", false, "it is out of sight");
+        let mut held = hold(&path, &actions, || panic!("the Journal says it"));
+        assert!(!actions.claimed("over"));
+        let said = held_words(&held, &[launch("a")]);
+        assert!(said.contains("may have stopped  (a), b, c, d:"), "{said}");
+        // Without the Journal, all of them.
+        let launches = || Ok(vec![launch("a"), launch("over")]);
+        let all = may_be_stopped(Err("no".to_owned()), launches);
+        assert_eq!(all, ["a", "over"]);
         for session in ["a", "b", "c", "d"] {
             assert!(held.contains(session), "{session}");
             let subject = subject_of(&AgentCard {
