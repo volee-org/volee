@@ -661,6 +661,8 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 live::io::tell_keys_apart(true, tmux);
                 on_screen = None;
+                // The person was there all along.
+                app.saver.elsewhere(now());
                 if let Err(error) = ran {
                     told(
                         &mut app,

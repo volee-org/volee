@@ -131,12 +131,18 @@ impl App {
         }
     }
 
-    /// Time passed: they come, or go because something opened by itself.
-    pub(crate) fn idles(&mut self) -> Option<Effect> {
+    /// The request opened over them was closed: they go, before anything typed
+    /// next could reach them.
+    fn leave_behind(&mut self) {
         if self.saver.behind && self.asks.is_none() {
             self.saver.behind = false;
             self.close_birds();
         }
+    }
+
+    /// Time passed: they come, or go because something opened by itself.
+    pub(crate) fn idles(&mut self) -> Option<Effect> {
+        self.leave_behind();
         let (front, wait) = (self.seen_now(), self.saver.waits.millis());
         let say = self.saver.idle.tick(self.now, front, wait);
         self.saver.unseen = say == Say::Slow;
@@ -162,6 +168,7 @@ impl App {
     /// The person did something. Whether that is all it does: what brings the
     /// screen back does nothing on it.
     pub(crate) fn touched(&mut self, event: &Event) -> bool {
+        self.leave_behind();
         let gesture = match event {
             Event::FocusGained | Event::FocusLost => {
                 self.saver.idle.focus(*event == Event::FocusGained);
@@ -409,8 +416,12 @@ mod tests {
         app.idles();
         assert!(app.asks.is_some());
         does(&mut app, &key(KeyCode::Esc));
+        assert!(app.asks.is_none());
+        // Typed before the next drawing: not for the birds.
+        let kept = does(&mut app, &key(KeyCode::Char('x')));
+        assert!(!matches!(kept, Some(Effect::KeepBirds(_))), "{kept:?}");
         app.idles();
-        assert!(app.asks.is_none() && !app.birds_shown());
+        assert!(!app.birds_shown());
     }
 
     #[test]
@@ -425,7 +436,7 @@ mod tests {
         }
         app.now += 400;
         app.saver.drawn(app.now);
-        app.now += 300;
+        app.now += 800;
         assert_eq!(does(&mut app, &key(KeyCode::Char('q'))), Some(Effect::Quit));
     }
 

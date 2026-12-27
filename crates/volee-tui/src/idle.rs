@@ -9,6 +9,14 @@ use serde_json::Value;
 
 use crate::guard::BURST_MS;
 
+/// The rest of what brought the screen back may be slower than a burst: a key
+/// held down repeats only after a while, and `␣ a` is typed as two keys.
+const REST_MS: i64 = 800;
+
+/// How long that slower rest is waited for: who goes on without looking up is
+/// not deaf to volee for ever.
+const RESTS_MS: i64 = 3_000;
+
 const MINUTE: i64 = 60_000;
 
 /// How long without a gesture before the birds come.
@@ -129,6 +137,8 @@ pub struct Idle {
     shown: bool,
     /// The last thing dropped: what follows without a pause goes with it.
     burst: Option<i64>,
+    /// When the screen came back.
+    back: i64,
     /// It was not followed by a drawing yet.
     undrawn: bool,
     /// The button that brought the screen back is still down.
@@ -144,6 +154,7 @@ impl Idle {
             last: now,
             shown: false,
             burst: None,
+            back: now,
             undrawn: false,
             pressed: false,
             away: false,
@@ -210,6 +221,7 @@ impl Idle {
                 return Fate::Dropped;
             }
             self.shown = false;
+            self.back = now;
             if gesture == Gesture::Requests && waits {
                 return Fate::Opens;
             }
@@ -230,9 +242,14 @@ impl Idle {
         if matches!(gesture, Gesture::Move | Gesture::Drag | Gesture::Release) {
             return Fate::Passes;
         }
+        let rest = if now - self.back < RESTS_MS {
+            REST_MS
+        } else {
+            BURST_MS
+        };
         if self
             .burst
-            .is_some_and(|last| (0..BURST_MS).contains(&(now - last)))
+            .is_some_and(|last| (0..rest).contains(&(now - last)))
         {
             self.burst = Some(now);
             self.undrawn = true;
@@ -365,6 +382,35 @@ mod tests {
         now += BURST_MS;
         assert_eq!(idle.gesture(now, Gesture::Key, false), Fate::Passes);
         assert_eq!(idle.gesture(now + 1, Gesture::Key, false), Fate::Passes);
+    }
+
+    #[test]
+    fn a_key_held_down_and_the_next_of_a_sequence_go_with_the_first() {
+        // The first repeat comes late, the others close to each other.
+        let mut idle = shown();
+        idle.gesture(AT, Gesture::Key, false);
+        let mut now = AT + 500;
+        for _ in 0..200 {
+            assert_eq!(idle.gesture(now, Gesture::Key, false), Fate::Dropped);
+            now += 80;
+        }
+        // Two keys typed at the pace of a hand.
+        let mut idle = shown();
+        idle.gesture(AT, Gesture::Key, false);
+        let then = AT + REST_MS - 1;
+        assert_eq!(idle.gesture(then, Gesture::Key, false), Fate::Dropped);
+        assert_eq!(
+            idle.gesture(then + REST_MS, Gesture::Key, false),
+            Fate::Passes
+        );
+        // Somebody who goes on pressing is heard in the end.
+        let mut idle = shown();
+        idle.gesture(AT, Gesture::Key, false);
+        let heard = (1..20).find(|n| {
+            let fate = idle.gesture(AT + n * 400, Gesture::Key, false);
+            fate == Fate::Passes
+        });
+        assert_eq!(heard, Some(8));
     }
 
     #[test]

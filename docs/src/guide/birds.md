@@ -91,7 +91,8 @@ in [`tui.json`](configuration.md#tuijson).
 
 After five minutes without a key or the mouse, the birds come, as a screen saver does.
 What you do then only brings back the screen that was there, as it was: a key, a click,
-the wheel or a paste does nothing else, and neither does the rest of what you type in one go. A
+the wheel or a paste does nothing else, and neither does what follows without a pause: a key held down, the end of a
+sequence such as `space a`. A
 mouse that is only pushed aside brings nothing back.
 
 They never come over a window, a text you are writing, a question, or the view of an agent. A

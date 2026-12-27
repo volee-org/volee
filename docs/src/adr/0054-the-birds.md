@@ -19,8 +19,8 @@ is closed its scene is dropped, and no timer is left.
 window left open says something at a glance from across the room. After five minutes without a
 gesture, or the wait the person chose, never included. It covers nothing that is being
 done: no window, text, question or view of an agent. What brings the screen back does nothing
-on it, because a key pressed to wake a screen was not meant for what it hides; the rest of the
-burst goes with it. A request does not close the birds, since they show it: the bird calls,
+on it, because a key pressed to wake a screen was not meant for what it hides; what
+follows without a pause goes with it, a key held down and the end of `space a` included. A request does not close the birds, since they show it: the bird calls,
 the badge counts, `f2` opens it. The rules are in `idle.rs`, on facts given to them, and read no
 clock. The only timer is the wait itself, and there is none with "never".
 
