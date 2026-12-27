@@ -260,3 +260,85 @@ fn a_question_at_the_end_is_told_from_words_that_say_it() {
         "I need your approval. Do you want me to push the branch?"
     ));
 }
+
+/// The texts volee gives to an agent, in the files that write them.
+const VOLEE_WRITES: &[&str] = &[
+    include_str!("../../../../volee-tui/src/launch/mod.rs"),
+    include_str!("../../../../volee-tui/src/launch/seat.rs"),
+    include_str!("../../../../volee-tui/src/launch/lead.rs"),
+    include_str!("../../missions/next.rs"),
+    include_str!("../../missions/acts.rs"),
+    include_str!("../../missions/version.rs"),
+    include_str!("../../release.rs"),
+    include_str!("../../reports.rs"),
+];
+
+/// Those that say that somebody waits for the person, and are read so.
+const SAYS_SO: &[&str] = &[
+    "waits for the person's permission",
+    "waits for your permission",
+];
+
+/// Every sentence in the strings of a Rust file, outside its tests.
+fn sentences(source: &str) -> Vec<String> {
+    let source = source.split("#[cfg(test)]").next().unwrap_or_default();
+    let mut found = Vec::new();
+    let mut lines = Vec::new();
+    for line in source.lines() {
+        if !line.trim_start().starts_with("//") {
+            lines.push(line);
+        }
+    }
+    let source = lines
+        .join("\n")
+        .replace("\\\"", "\u{201d}")
+        .replace("'\"'", "");
+    for text in source.split('"').skip(1).step_by(2) {
+        let mut whole = String::new();
+        for line in text.split("\\\n") {
+            whole.push_str(if whole.is_empty() {
+                line
+            } else {
+                line.trim_start()
+            });
+        }
+        for sentence in whole
+            .replace("\\n", "\n")
+            .split_inclusive(['.', ':', '\n', ';'])
+        {
+            if sentence.contains(' ') {
+                found.push(sentence.trim().to_owned());
+            }
+        }
+        found.push(whole.replace("\\n", "\n"));
+    }
+    found
+}
+
+/// An agent ends its turn with the words it was given: what volee writes to it,
+/// repeated, is no wait. "Which waits for a yes" held the very step it was about.
+#[test]
+fn what_volee_writes_to_an_agent_is_no_wait_when_it_repeats_it() {
+    let mut read = 0;
+    let mut wrong = Vec::new();
+    for source in VOLEE_WRITES {
+        for sentence in sentences(source) {
+            read += 1;
+            // As it is, and turned to the person, as an agent speaks to them.
+            let turned = sentence
+                .replace("the person's", "your")
+                .replace("the person", "you")
+                .replace("a yes", "your yes")
+                .replace("The person", "You");
+            for text in [sentence, turned] {
+                if let Some(said) = found(&text, Speaks::ToThePerson, Some("jeff"))
+                    && !SAYS_SO.iter().any(|so| said.contains(so))
+                {
+                    wrong.push(said);
+                }
+            }
+        }
+    }
+    assert!(read > 500, "{read}");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}

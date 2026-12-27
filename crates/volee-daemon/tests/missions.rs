@@ -622,7 +622,11 @@ async fn what_was_asked_follows_and_what_was_proposed_waits_for_a_yes() {
             .done("Fixed the cart", &["Write the docs"], None)
             .await;
         assert!(done.ok, "{}", done.message);
-        assert!(done.message.contains("action 3, which waits"), "{done:?}");
+        assert!(
+            done.message
+                .contains("Proposed: action 3. The person sees that"),
+            "{done:?}"
+        );
     }
     let line = world.heard("action 2 of your mission").await;
     assert!(line.contains("Test the cart") && line.contains("From volee"));

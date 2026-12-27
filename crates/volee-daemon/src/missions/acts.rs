@@ -8,6 +8,7 @@ use volee_core::state::AgentState;
 use volee_git::GitCli;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Place, Snapshot};
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, NewAgent, Origin, Step,
 };
@@ -24,6 +25,11 @@ use crate::ui::LaunchStore;
 
 /// How long the words of an action or a result may be: more goes in a file.
 const LONGEST: usize = 8000;
+
+/// What becomes of what an agent proposes. It repeats it in its last words, which
+/// are read (ADR 0065): it never says that something waits.
+pub(super) const SEEN: &str =
+    "The person sees that in volee and starts it there: do not ask for it";
 
 /// Words as they are kept, or why they are not.
 pub(super) fn words(text: &str, by: &Asker, what: &str) -> Result<String, String> {
@@ -334,14 +340,10 @@ fn finish(here: &Here, params: &DoneParams) -> Result<Did, String> {
              it in the next one",
         );
     } else if let [one] = numbers.as_slice() {
-        let _ = write!(message, ". Proposed: action {one}, which waits for a yes");
+        let _ = write!(message, ". Proposed: action {one}. {SEEN}");
     } else if !numbers.is_empty() {
         let all: Vec<String> = numbers.iter().map(ToString::to_string).collect();
-        let _ = write!(
-            message,
-            ". Proposed: actions {}, which wait for a yes",
-            all.join(", ")
-        );
+        let _ = write!(message, ". Proposed: actions {}. {SEEN}", all.join(", "));
     }
     let mut did = Did::done(&name, Some(id), message);
     if mine {
@@ -579,7 +581,7 @@ fn start(
     let after = rewritten(here, mission, |record| {
         name(record, id, named);
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == id) {
-            action.started_by = Some(here.by.clone());
+            (action.started_by, action.chosen_at) = (Some(here.by.clone()), Some(here.now));
             // One that was missed goes again, to whoever is free.
             (action.agent, action.started_at, action.missed) = (None, None, None);
             if let Some(version) = record.version.as_mut().filter(|_| action.release) {
@@ -588,6 +590,29 @@ fn start(
         }
     })?;
     Ok(said(here, &after, id, now, "started"))
+}
+
+/// What holds an action that its agent does not get yet, and how it ends.
+fn held_by(launch: &LaunchRecord, held: Unanswered<'_>) -> String {
+    let name = &launch.name;
+    match held {
+        Unanswered::Asked(_) => format!(
+            "{name} asked something that nobody answered yet, and gets this once it has gone on \
+             with the answer"
+        ),
+        Unanswered::InWords(wait) => {
+            let how = if wait.declared {
+                "says that it waits"
+            } else {
+                "seems to wait"
+            };
+            format!(
+                "{name} {how} for the person (\"{}\"). It gets this once somebody writes to it, or \
+                 once the person presses `x` on it in volee: it does not wait for them",
+                wait.why
+            )
+        }
+    }
 }
 
 /// Who does the action from now on, in words, with the launch when it needs a
@@ -612,10 +637,12 @@ pub(super) fn said(here: &Here, mission: &LaunchRecord, id: u32, now: bool, what
         Who::Busy(launch) => {
             // Within the minute volee waits before it says that what it did has no result.
             let agent = next::agent_of(here.snapshot, launch);
-            let asks = |a| volee_proto::waits::unanswered(here.snapshot, a).is_some();
-            let when = if agent.is_some_and(asks) {
-                "waits for an answer of the person, and gets it once it has gone on with that"
-            } else if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
+            let held = agent.and_then(|a| unanswered(here.snapshot, a));
+            if let Some(held) = held {
+                let message = format!("action {id} is {what}, and held: {}", held_by(launch, held));
+                return Did::done(&name, Some(id), message);
+            }
+            let when = if agent.is_some_and(|a| !a.alive || a.state == Some(AgentState::Failed)) {
                 "does not run, and what it did has no result yet. Within two minutes volee gives \
                  this to it, or asks for a new agent"
             } else {
@@ -851,4 +878,33 @@ fn put_before(
         Some(id),
         format!("action {id} goes {place}"),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use volee_proto::ui::WaitsForPerson;
+
+    #[test]
+    fn what_is_held_says_by_what_and_the_two_ways_out() {
+        let launch = LaunchRecord {
+            name: "api".to_owned(),
+            ..LaunchRecord::default()
+        };
+        for (declared, how) in [(true, "says that it waits"), (false, "seems to wait")] {
+            let wait = WaitsForPerson {
+                since: 1,
+                why: "I wait for your go.".to_owned(),
+                declared,
+            };
+            let said = held_by(&launch, Unanswered::InWords(&wait));
+            assert!(
+                said.starts_with(&format!("api {how} for the person")),
+                "{said}"
+            );
+            for word in ["I wait for your go.", "writes to it", "`x`"] {
+                assert!(said.contains(word), "{said}");
+            }
+        }
+    }
 }

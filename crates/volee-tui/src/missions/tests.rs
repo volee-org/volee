@@ -710,6 +710,40 @@ fn two_keys_start_an_action_once() {
     assert!(first.is_some() && second.is_none(), "asked twice");
 }
 
+/// What its agent asked, or seems to wait for, holds what was chosen: the list says
+/// so, and how it ends.
+#[test]
+fn an_action_that_is_held_says_by_what_and_how_it_ends() {
+    use volee_proto::ui::WaitsForPerson;
+
+    let held = |chosen: bool, waits: Option<bool>| {
+        let mut app = zoomed("login-times");
+        change(&mut app, |machine| {
+            let action = &mut machine.missions[1].actions[1];
+            action.started_by = chosen.then(volee_proto::work::Asker::person);
+            let mut agents = machine.agents.iter_mut();
+            let agent = agents.find(|a| a.session_id == "login-times").unwrap();
+            agent.waits_for_person = waits.map(|declared| WaitsForPerson {
+                since: NOW,
+                why: "It waits for your yes.".to_owned(),
+                declared,
+            });
+        });
+        screen(&mut app, 190, 50)
+    };
+    let guess = held(true, Some(false));
+    assert!(
+        guess.contains("held: it seems to wait for you · w write · x it does not"),
+        "{guess}"
+    );
+    let said = held(true, Some(true));
+    assert!(said.contains("held: its agent waits for you"), "{said}");
+    // Nothing is held: nobody chose it, or nobody waits.
+    for shown in [held(false, Some(false)), held(true, None)] {
+        assert!(!shown.contains("held: "), "{shown}");
+    }
+}
+
 #[test]
 fn the_zoom_stays_on_the_mission_when_another_agent_goes_on() {
     let mut app = zoomed("login-times");

@@ -520,8 +520,8 @@ fn asking(request: &Request, volee: &str, lead_answers: bool) -> String {
              files (a `.env`, a database), a branch not proven to be elsewhere, anything that \
              cannot be brought back. volee cannot tell such a question from another, so you do: do \
              not answer it, leave its card to the person and tell them with the question tool what \
-             would be lost. For the same reason, a consent volee itself asks for (`mission close` \
-             with `--remove` or `--frozen`) needs the person's own yes. When in doubt, it is \
+             would be lost. For the same reason, never give yourself a consent volee asks for \
+             (`mission close` with `--remove` or `--frozen`): ask them. When in doubt, it is \
              theirs.\n\
              {LEAD_ASKS}\n"
         ),
@@ -767,7 +767,7 @@ fn finishing(kind: Kind, volee: &str) -> String {
          On the person's yes, or when they ask you directly to close it, run:\n\
          \x20 {volee} mission close <mission> --summary \"<one line>\"\n\
          `--dry-run` says beforehand what it would do. It is refused, with the reason, while a \
-         worker of the mission works or waits for the person: tell them, do not insist. Once \
+         worker of the mission works or has a question open: tell the person, do not insist. Once \
          accepted it stops the agents that finished and tidies what it can prove safe: a \
          worker's worktree goes only when its work landed in the base, its tree is clean and no \
          one is inside; otherwise it stays and the command says why. Files git ignores that nothing else \
