@@ -41,6 +41,10 @@ struct Fake {
     loses_the_folder: Option<usize>,
     /// This many times, git does not say where it is.
     mute_git: Cell<usize>,
+    /// The person says that it is gone at this look.
+    given_up_at: Option<usize>,
+    /// How many times it was looked for.
+    looks: Cell<usize>,
 }
 
 impl Fake {
@@ -215,6 +219,11 @@ impl Hands for Fake {
         let left = self.alive.get();
         self.alive.set(left.saturating_sub(1));
         Some(left > 0)
+    }
+
+    fn given_up(&self, _: &Plan) -> bool {
+        self.looks.set(self.looks.get() + 1);
+        self.given_up_at.is_some_and(|at| self.looks.get() >= at)
     }
 
     fn pause(&self, _: Duration) {}
@@ -440,6 +449,38 @@ fn one_that_claude_started_and_does_not_list_can_run() {
     fake.hides.set(false);
     let end = make(&fake, &mut plan, Stage::Starting, &mut note);
     assert_eq!(end, End::Back("copy1".to_owned()));
+}
+
+#[test]
+fn the_search_ends_when_the_person_says_that_it_is_gone() {
+    for stage in [Stage::Starting, Stage::Restoring] {
+        // Put back already, or a start of its own would come first.
+        let mut plan = Plan {
+            put_back: stage == Stage::Restoring,
+            ..plan(Way::Copy)
+        };
+        plan.answers = vec!["/answers/0".into()];
+        let fake = Fake {
+            given_up_at: Some(2),
+            ..Fake::with("first000", false).left(Answer::Started("copy1".to_owned()))
+        };
+        let end = make(&fake, &mut plan, stage, &mut |_, _| Ok(()));
+        assert!(matches!(end, End::NotYet(_)), "{end:?}");
+        assert_eq!(fake.did(), "", "nothing is stopped nor started for it");
+        assert!(fake.looks.get() <= 2, "{}", fake.looks.get());
+        // One that runs is found all the same.
+        let there = Fake {
+            given_up_at: Some(1),
+            ..Fake::with("first000", false).left(Answer::Started("copy1".to_owned()))
+        };
+        let there = there.and("copy1", "/w");
+        let end = make(&there, &mut plan, stage, &mut |_, _| Ok(()));
+        let session = match end {
+            End::Back(session) | End::Failed(_, Some(session)) => session,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(session, "copy1");
+    }
 }
 
 #[test]

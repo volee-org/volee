@@ -174,6 +174,9 @@ pub(crate) trait Hands {
     /// system does not say. With no start written down, one that runs `claude` is
     /// taken for it.
     fn lives(&self, pid: u32, began: Option<&str>) -> Option<bool>;
+    /// Whether the person said, since it is looked for, that the agent of `plan` is
+    /// gone.
+    fn given_up(&self, plan: &Plan) -> bool;
     /// Waits.
     fn pause(&self, how_long: Duration);
 }
@@ -352,7 +355,9 @@ fn find(hands: &dyn Hands, plan: &Plan) -> Found {
         .unwrap_or(Found::None)
 }
 
-/// Waits until the session `plan` was started in runs. Else what was found last.
+/// Waits until the session `plan` was started in runs. Else what was found last, or
+/// nothing that can be known once the person said that it is gone: they do not wait
+/// for the end of the search, and nothing is judged on half of one.
 fn comes(hands: &dyn Hands, plan: &Plan) -> Found {
     let mut silent = 0;
     let mut last = Found::None;
@@ -362,6 +367,9 @@ fn comes(hands: &dyn Hands, plan: &Plan) -> Found {
             Found::Runs(_) => break,
             Found::Unknown(_) => silent += 1,
             _ => silent = 0,
+        }
+        if hands.given_up(plan) {
+            return Found::Unknown("the person said that it is gone".to_owned());
         }
         if silent == SILENT {
             break;
