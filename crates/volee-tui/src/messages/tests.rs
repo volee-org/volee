@@ -6,7 +6,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use volee_proto::prepare::{Phase, Preparation};
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
-use volee_proto::waits::Lapsed;
+use volee_proto::waits::{Lapsed, Lost};
 
 use super::night::{in_words, journal, night, nothing_to_do};
 use super::*;
@@ -296,7 +296,7 @@ fn an_answer_that_did_not_arrive_is_typed_already() {
         at: NOW - 60_000,
         only_there: None,
         typed: [(question, "As a tree".to_owned())].into(),
-        lost: Some(volee_proto::waits::Lost {
+        lost: Some(Lost {
             why: "its session is gone".to_owned(),
             at: NOW - 1_000,
         }),
@@ -308,6 +308,41 @@ fn an_answer_that_did_not_arrive_is_typed_already() {
     key(&mut app, KeyCode::Char('i'));
     let form = app.act.form.as_ref().unwrap();
     assert_eq!(form.typing.as_deref(), Some("As a tree"));
+}
+
+#[test]
+fn a_question_whose_answer_was_lost_is_asked_again() {
+    let night = |lost: Option<i64>| {
+        let mut snapshot = night();
+        let card = snapshot.decisions.remove(2);
+        snapshot.lapsed = vec![Lapsed {
+            card,
+            at: NOW - 60_000,
+            only_there: None,
+            typed: BTreeMap::new(),
+            lost: lost.map(|at| Lost {
+                why: "its session ended".to_owned(),
+                at,
+            }),
+        }];
+        snapshot
+    };
+    let there = |app: &App| app.messages().contains(&"birds-nests".to_owned());
+    let mut app = inbox(night(None));
+    // The same reason twice: each loss brings it back, and none does it twice.
+    for (before, after) in [(None, NOW + 1), (Some(NOW + 1), NOW + 2)] {
+        select(&mut app, "birds-nests");
+        digit(&mut app, '1');
+        app.take(night(before));
+        assert!(!there(&app), "it waits to leave");
+        app.now += UNDO_MS;
+        assert!(app.answer_due().is_some());
+        app.take(night(before));
+        assert!(!there(&app), "it is on its way");
+        // From one snapshot to the next, it never left the list.
+        app.take(night(Some(after)));
+        assert!(there(&app), "it did not arrive");
+    }
 }
 
 #[test]
@@ -479,7 +514,10 @@ fn an_answer_leaves_before_a_program_takes_the_terminal() {
 #[test]
 fn the_end_of_a_wide_command_is_read_before_it_is_allowed() {
     let mut snapshot = night();
-    let command = format!("echo \"{}\" && rm -rf src", "字".repeat(60));
+    // Each one is another, so that one that is missing is found out.
+    let wide: Vec<char> = ('\u{4e00}'..).take(60).collect();
+    let text: String = wide.iter().collect();
+    let command = format!("echo \"{text}\" && rm -rf src");
     snapshot.decisions[1].tool_input = serde_json::json!({ "command": command });
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
@@ -490,7 +528,9 @@ fn the_end_of_a_wide_command_is_read_before_it_is_allowed() {
             key(&mut app, KeyCode::Char('J'));
         }
         assert!(seen.contains("src"), "{size:?}: {seen}");
-        assert!(seen.matches('字').count() >= 60, "{size:?}");
+        for c in &wide {
+            assert!(seen.contains(*c), "{size:?} {c}: {seen}");
+        }
         app.inbox.scroll = 0;
     }
 }
@@ -523,7 +563,7 @@ fn what_an_answer_does_is_never_cut() {
         seen.push_str(&screen(&mut app, size));
     }
     // The last words of the longest one.
-    assert!(seen.contains("you again."), "{seen}");
+    assert!(seen.contains("published meanwhile."), "{seen}");
     app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
     assert!(app.can_undo());
 }

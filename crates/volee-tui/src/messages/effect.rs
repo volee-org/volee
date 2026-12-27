@@ -105,6 +105,14 @@ fn parts(text: &str) -> Option<Vec<Vec<String>>> {
                 quote = Some(c);
                 word.get_or_insert_default();
             }
+            // Inside a word it is only itself, as in `HEAD~3`.
+            (None, '~')
+                if word
+                    .as_ref()
+                    .is_some_and(|word| !word.is_empty() && !word.ends_with([':', '='])) =>
+            {
+                word.get_or_insert_default().push(c);
+            }
             (None, '<' | '>' | '(' | ')' | '{' | '}' | '*' | '?' | '[' | ']' | '#' | '~') => {
                 return None;
             }
@@ -555,6 +563,8 @@ mod tests {
     #[test]
     fn an_option_that_is_not_known_promises_nothing() {
         for text in [
+            "rm -rf ~/src",
+            "rm -rf \"\"~",
             "git push --dry-run origin main",
             "git push -n origin main",
             "git push --receive-pack=other origin main",

@@ -222,13 +222,13 @@ pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
                 line.push(map::SPACE);
                 lines.push(std::mem::take(&mut line));
             }
-            while width > 0 {
-                let (head, rest) = split_columns(word, width);
-                if rest.is_empty() {
-                    break;
+            if width > 0 {
+                let (mut head, mut rest) = split_columns(word, width);
+                while !rest.is_empty() {
+                    lines.push(format!("{head}{}", map::CUT));
+                    word = rest;
+                    (head, rest) = split_columns(word, width);
                 }
-                lines.push(format!("{head}{}", map::CUT));
-                word = rest;
             }
             if !line.is_empty() {
                 line.push(' ');

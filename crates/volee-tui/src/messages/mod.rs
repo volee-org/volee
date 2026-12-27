@@ -33,6 +33,7 @@ use std::collections::VecDeque;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use volee_proto::act::{Acted, Decision};
+use volee_proto::waits::Lapsed;
 
 use crate::act::{Call, Form, Mode, asked};
 use crate::app::{App, Connection, Effect, View};
@@ -69,6 +70,8 @@ struct Gone {
     session: String,
     /// Until when its session is left out, once the request is gone.
     until: Option<i64>,
+    /// When an answer to it had been lost, as known when this one was given.
+    lost: Option<i64>,
 }
 
 /// What was just done, in one line.
@@ -122,6 +125,12 @@ pub(crate) struct Inbox {
     pub(crate) hits: Vec<(Rect, Click)>,
     /// A banner has the first line under the header: the tabs are one lower.
     pub(crate) low: bool,
+}
+
+/// When the answer to the question `id` was found not to have arrived.
+fn lost_at(lapsed: &[Lapsed], id: &str) -> Option<i64> {
+    let late = lapsed.iter().find(|late| late.card.id == id)?;
+    late.lost.as_ref().map(|lost| lost.at)
 }
 
 impl Inbox {
@@ -227,6 +236,12 @@ impl App {
             }
         }
         let waiting: Vec<String> = self.inbox.answers.iter().map(|a| a.id.clone()).collect();
+        // The answer was taken, then did not arrive: the question is asked again.
+        let lapsed = &self.snapshot.lapsed;
+        self.inbox.gone.retain(|gone| {
+            let lost = lost_at(lapsed, &gone.id);
+            lost.is_none() || lost == gone.lost || waiting.contains(&gone.id)
+        });
         for gone in &mut self.inbox.gone {
             if !held.contains(&gone.id) && !waiting.contains(&gone.id) {
                 gone.until.get_or_insert(now + SETTLES_MS);
@@ -277,7 +292,9 @@ impl App {
             due: if undo { now + UNDO_MS } else { now },
             undo,
         });
+        let lost = lost_at(&self.snapshot.lapsed, &id);
         self.inbox.gone.push(Gone {
+            lost,
             id,
             session: session.clone(),
             until: None,
