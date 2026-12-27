@@ -54,6 +54,7 @@ mod test_run;
 mod transcript;
 mod trees;
 mod ui;
+mod waits;
 mod work;
 mod worktrees;
 
