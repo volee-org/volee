@@ -743,7 +743,9 @@ would close under you, or one volee did not launch. Only you change the permissi
 who answers. The lead above an agent may change its model and its effort, with
 [`volee tune`](cli.md#writing-resuming-tidying); no agent changes its own. The Journal
 says who asked for what. The decision is
-[ADR 0067](../adr/0067-the-settings-of-one-agent.md).
+[ADR 0067](../adr/0067-the-settings-of-one-agent.md). When Claude Code does not say for a
+minute what became of the agent, the window and the Journal say so, with the command that
+brings it back, and volee goes on looking.
 
 ## Ending an agent
 
