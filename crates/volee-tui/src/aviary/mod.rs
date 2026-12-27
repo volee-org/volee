@@ -182,6 +182,10 @@ impl App {
                 }
                 Err(why) => self.say(why),
             },
+            KeyCode::Char('n') if self.asks_waiting().is_empty() => {
+                self.say("nothing waits for you".to_owned());
+            }
+            KeyCode::Char('n') => self.open_asks(),
             KeyCode::Char('m') => return self.whole_message(),
             KeyCode::Char('p') => return self.go_there(),
             KeyCode::Char('r') => return self.ask_film(),
@@ -707,11 +711,11 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         said: app.birds_said(wide),
         counts,
         badge: (waiting > 0 && app.asks.is_none())
-            .then(|| format!(" ● {waiting} FOR YOU · {} ", app.requests_key())),
+            .then(|| format!(" ● {waiting} FOR YOU · {} ", app.asks_opener())),
         whole: "m whole message".to_owned(),
         // Only a question that waits now has its key: one of the film is over.
         answer: if waiting > 0 && app.aviary.film.is_none() {
-            format!("{} answer", app.requests_key())
+            format!("{} answer", app.asks_opener())
         } else {
             String::new()
         },

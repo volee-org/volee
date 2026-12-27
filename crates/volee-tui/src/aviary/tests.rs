@@ -415,10 +415,10 @@ fn a_question_is_said_and_its_key_answers_it_here() {
     for size in SIZES {
         let mut app = app(facts.clone());
         let screen = seen(&mut app, size);
-        assert!(screen.contains("FOR YOU · f2"), "{screen}");
+        assert!(screen.contains("FOR YOU · n"), "{screen}");
         assert!(screen.contains("Which color?"), "{screen}");
         app.now += 1_000;
-        press(&mut app, KeyCode::F(2));
+        press(&mut app, KeyCode::Char('n'));
         assert!(app.asks.is_some());
         assert!(seen(&mut app, size).contains("blue"));
         press(&mut app, KeyCode::Esc);
