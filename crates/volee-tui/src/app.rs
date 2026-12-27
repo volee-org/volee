@@ -551,11 +551,7 @@ impl App {
 
     /// Takes a new snapshot; the first one selects what is most urgent. What
     /// it returns reads again what is on screen and no longer true.
-    pub fn take(&mut self, mut snapshot: Snapshot) -> Option<Effect> {
-        // A question whose hold ended is a request like another wherever it can
-        // be answered: the daemon sends the answer as a message (ADR 0065).
-        let here = snapshot.lapsed.extract_if(.., |l| l.only_there.is_none());
-        snapshot.decisions.extend(here.map(|lapsed| lapsed.card));
+    pub fn take(&mut self, snapshot: Snapshot) -> Option<Effect> {
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
@@ -611,10 +607,8 @@ impl App {
             self.selected = next
                 .or_else(|| waiting.map(|a| a.session_id.clone()))
                 .or_else(|| {
-                    self.snapshot
-                        .decisions
-                        .first()
-                        .map(|d| d.session_id.clone())
+                    let first = self.cards().next();
+                    first.map(|d| d.session_id.clone())
                 });
         }
         // Opens once: on All until a lead or a mission exists.
@@ -656,10 +650,25 @@ impl App {
     }
 
     pub(crate) fn decision(&self, session: &str) -> Option<&DecisionCard> {
-        self.snapshot
-            .decisions
-            .iter()
-            .find(|d| d.session_id == session)
+        self.cards().find(|d| d.session_id == session)
+    }
+
+    /// Since when `agent` waits for the person, when volee only reads it in its
+    /// last words. What it declares, a question or a permission is no guess.
+    pub(crate) fn guessed_wait(&self, agent: &UiAgent) -> Option<i64> {
+        let guessed = self.own_status(agent) == Status::InWords { declared: false };
+        let wait = agent.waits_for_person.as_ref()?;
+        guessed.then_some(wait.since)
+    }
+
+    /// Every request that can be answered here: those volee holds, then the
+    /// questions whose hold ended, when the daemon can still send their answer as
+    /// a message (ADR 0065).
+    pub(crate) fn cards(&self) -> impl Iterator<Item = &DecisionCard> {
+        let late = self.snapshot.lapsed.iter();
+        let late = late.filter(|late| late.only_there.is_none());
+        let held = self.snapshot.decisions.iter();
+        held.chain(late.map(|late| &late.card))
     }
 
     pub(crate) fn own_status(&self, agent: &UiAgent) -> Status {

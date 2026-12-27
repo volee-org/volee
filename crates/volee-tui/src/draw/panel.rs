@@ -462,6 +462,7 @@ fn keys(app: &App, status: Status, width: u16) -> String {
             ("↵ View", Do::View),
             there,
             ("w Write", Do::Write),
+            ("x It does not wait for me", Do::NotWaiting),
             ("d Diff", Do::Diff),
             ("L Link", Do::Link),
             (open, Do::Open),

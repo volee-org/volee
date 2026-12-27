@@ -556,3 +556,59 @@ fn a_question_whose_hold_ended_is_answered_like_another() {
     assert!(waiting.len() == 1 && !waiting[0].held);
     assert!(waiting[0].summary.starts_with("Which color? (asked in"));
 }
+
+/// The viewed lead, and one agent under it that rests and waits in its words since
+/// a minute.
+fn waiting_in_words(declared: bool) -> (App, String) {
+    let mut app = viewing(Vec::new());
+    let mut next = app.snapshot.clone();
+    let other = |a: &&mut volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+    let agent = next.agents.iter_mut().find(other).unwrap();
+    agent.state = Some(AgentState::Idle);
+    agent.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+        since: NOW - 60_000,
+        why: "your go to publish".to_owned(),
+        declared,
+    });
+    let session = agent.session_id.clone();
+    app.take(next);
+    (app, session)
+}
+
+/// ADR 0065: `x` sets aside what volee guessed, from the window over a
+/// conversation too, and never goes to the agent under it.
+#[test]
+fn x_sets_a_guess_aside_and_nothing_else_and_never_reaches_the_agent() {
+    let aside = |session: &str| {
+        let call = Call::NotWaiting(session.to_owned(), NOW - 60_000);
+        Some(Effect::Call(call))
+    };
+    let (mut app, session) = waiting_in_words(false);
+    press(&mut app, F2);
+    assert!(screen(&mut app, 100, 30).contains("x it does not wait for me"));
+    // The line may just have come under the cursor.
+    app.asks.as_mut().unwrap().changed = Some(app.now);
+    assert_eq!(press(&mut app, KeyCode::Char('x')), None);
+    app.now += GUARD_MS;
+    assert_eq!(press(&mut app, KeyCode::Char('x')), aside(&session));
+    assert!(app.live.is_some());
+
+    // What it says itself stands, and so does a question.
+    let (mut declared, _) = waiting_in_words(true);
+    press(&mut declared, F2);
+    assert!(!screen(&mut declared, 100, 30).contains("x it does not wait"));
+    declared.now += GUARD_MS;
+    assert_eq!(press(&mut declared, KeyCode::Char('x')), None);
+    assert!(declared.asks.is_some());
+
+    // The same in the views, on the selected agent.
+    for (guess, expected) in [(false, aside(&session)), (true, None)] {
+        let (mut app, session) = waiting_in_words(guess);
+        app.live = None;
+        app.selected = Some(session);
+        let shown = screen(&mut app, 190, 50);
+        assert_eq!(shown.contains("x It does not wait for me"), !guess);
+        app.now += 5_000;
+        assert_eq!(press(&mut app, KeyCode::Char('x')), expected);
+    }
+}

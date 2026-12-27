@@ -105,7 +105,7 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
     app.inbox.low = top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
-    let asked = !app.snapshot.decisions.is_empty();
+    let asked = app.cards().next().is_some();
     let kept = !app.closed_missions().is_empty();
     if let Some(wizard) = &app.setup {
         let home = app.host.as_ref().map(|h| h.home()).unwrap_or_default();

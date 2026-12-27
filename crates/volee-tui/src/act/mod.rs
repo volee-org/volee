@@ -655,8 +655,7 @@ impl App {
         if self.open_prepare_card(id) {
             return;
         }
-        let cards = &self.snapshot.decisions;
-        let Some(kind) = cards.iter().find(|c| c.id == id).map(|c| c.kind) else {
+        let Some(kind) = self.cards().find(|c| c.id == id).map(|c| c.kind) else {
             return;
         };
         self.close();
@@ -1447,12 +1446,21 @@ impl App {
             'e' | 'E' => Do::Edit,
             'R' => Do::Risk,
             'w' => Do::Write,
+            'x' => Do::NotWaiting,
             _ => return None,
         };
         Some(match self.can_press(what) {
             Ok(()) if what == Do::Write => {
                 self.open_write();
                 None
+            }
+            Ok(()) if what == Do::NotWaiting => {
+                let agent = self.agent_here().ok()?;
+                let since = self.guessed_wait(agent)?;
+                Some(Effect::Call(Call::NotWaiting(
+                    agent.session_id.clone(),
+                    since,
+                )))
             }
             Ok(()) => self.work_key(c),
             Err(why) => {

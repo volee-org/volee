@@ -439,6 +439,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
+            "  x            it does not wait for me (when volee guessed it)",
+            text,
+        ),
+        (
             "  Z  P  z      ignore a project, list projects, take back",
             text,
         ),
