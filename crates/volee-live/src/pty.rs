@@ -245,6 +245,10 @@ mod unix {
             .or_insert_with(|| "xterm-256color".to_owned());
         env.entry("COLORTERM".to_owned())
             .or_insert_with(|| "truecolor".to_owned());
+        // This terminal reads the target of a link: with it, volee can tell
+        // that an address broken over two rows is one.
+        env.entry("FORCE_HYPERLINK".to_owned())
+            .or_insert_with(|| "1".to_owned());
         let options = Options {
             shell: Some(Shell::new(first, words.collect())),
             working_directory: Some(program.cwd.clone()),

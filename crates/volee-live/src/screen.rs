@@ -1,6 +1,8 @@
 //! A terminal emulator (`alacritty_terminal`) turns what a multiplexer says
 //! of a screen into cells. Nothing else of volee knows which emulator it is.
 
+use std::sync::Arc;
+
 use alacritty_terminal::Term;
 use alacritty_terminal::event::{EventListener, VoidListener};
 use alacritty_terminal::grid::{Dimensions, Row, Scroll};
@@ -56,6 +58,9 @@ pub struct Cell {
     pub style: Style,
     /// The character takes this cell and the next.
     pub wide: bool,
+    /// Where the program says this text leads (OSC 8), which may differ from
+    /// what it reads.
+    pub link: Option<Arc<str>>,
 }
 
 /// How far back the conversation can be read.
@@ -133,9 +138,7 @@ fn color(color: Ansi) -> Color {
 }
 
 /// The screen a terminal of `columns` by `rows` shows after reading `bytes`.
-/// What scrolls off the top is forgotten. The cursor is left where the bytes
-/// put it; `cursor` says whether the pane shows one, and where when the bytes
-/// do not say.
+#[cfg(test)]
 pub(crate) fn render(bytes: &[u8], columns: u16, rows: u16, cursor: Cursor) -> Frame {
     if columns == 0 || rows == 0 {
         return Frame::default();
@@ -143,7 +146,8 @@ pub(crate) fn render(bytes: &[u8], columns: u16, rows: u16, cursor: Cursor) -> F
     frame_of(&Page::new(bytes, columns, rows, 0).term, cursor)
 }
 
-/// A screen and the rows above it, after reading some bytes.
+/// A screen and the rows above it, after reading some bytes. The cursor is left
+/// where they put it.
 pub(crate) struct Page {
     term: Term<VoidListener>,
 }
@@ -259,6 +263,7 @@ fn cell_of(cell: &Raw) -> Cell {
             hidden: flags.contains(Flags::HIDDEN),
         },
         wide: flags.contains(Flags::WIDE_CHAR),
+        link: cell.hyperlink().map(|link| Arc::from(link.uri())),
     }
 }
 
@@ -290,7 +295,6 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
     let cursor = match cursor {
         Cursor::Hidden => None,
         Cursor::InBytes => Some(at(grid.cursor.point.column.0, grid.cursor.point.line.0)),
-        Cursor::At(column, row) => Some((column.min(columns - 1), row.min(rows - 1))),
     }
     // It goes down with the screen it is on, out of sight at the end.
     .and_then(|(column, row)| {
@@ -315,8 +319,6 @@ pub(crate) enum Cursor {
     Hidden,
     /// Where the bytes left it.
     InBytes,
-    /// Here.
-    At(u16, u16),
 }
 
 #[cfg(test)]
@@ -356,8 +358,20 @@ mod tests {
     }
 
     #[test]
+    fn the_target_of_a_link_comes_with_its_text() {
+        let bytes = b"\x1b]8;;https://a.fr/b\x1b\\ab\x1b]8;;\x1b\\c";
+        let frame = render(bytes, 4, 1, Cursor::Hidden);
+        let link = |column: usize| frame.row(0)[column].link.as_deref();
+        assert_eq!(
+            (link(0), link(1)),
+            (Some("https://a.fr/b"), Some("https://a.fr/b"))
+        );
+        assert_eq!(link(2), None);
+    }
+
+    #[test]
     fn a_line_as_wide_as_the_pane_adds_no_blank_line() {
-        let frame = render(b"abcd\r\nefgh", 4, 2, Cursor::At(9, 9));
+        let frame = render(b"abcd\r\nefgh", 4, 2, Cursor::InBytes);
         assert_eq!(
             (text(&frame, 0), text(&frame, 1)),
             ("abcd".into(), "efgh".into())
