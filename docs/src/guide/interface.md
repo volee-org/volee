@@ -709,6 +709,42 @@ closes one of them, and asks you about what it holds. Each is looked at again ri
 it closes: one whose agent runs again, or that changed since you read the window, stays open, and
 volee says why. Selected, they are drawn together in the Tree.
 
+## The settings of an agent
+
+Select it, press `,` then `tab`: its model, its effort, its permission mode, and whether
+its lead answers its questions for you. The first column says what it runs with today, as
+Claude Code said it at its last turn: `(asked)` when no turn ran with it yet, `unknown`
+when nothing says it. `←` and `→` choose, and nothing changes before `↵`.
+
+Claude Code takes these settings when a session starts, so volee stops the agent and
+starts it again on its conversation, a few seconds later. The window says beforehand:
+
+- when: at once if it rests, else at the end of its turn, once no question, no permission
+  and no subagent waits. You can close volee meanwhile, and `x` lets the change go;
+- what is kept: its conversation, name, mission, branch and waiting messages;
+- what it costs: another model reads the whole conversation once without its cache;
+- what ends with it: a server or a command it left running. If it starts another one
+  before the change, volee touches nothing and asks for a new yes.
+
+A worker goes on in a copy of its conversation, because Claude Code makes one; the old
+session stays in `claude agents`, stopped, and volee no longer counts it. A lead or a
+coordinator keeps its session.
+
+If the agent does not start with the new settings, volee puts the old ones back, once, and
+says why. Claude Code finds out that a model does not exist only at the next turn: until
+then the window says that the model is not certain yet. If that turn fails for this reason,
+the old model comes back and is given the same message again.
+
+*The lead answers* holds at once and stops nothing. *As for all* follows
+[`lead.answers`](configuration.md#lead); *yes* and *no* are for this agent alone.
+
+What volee cannot change says why: another AI, an agent in a terminal or a pane, which
+would close under you, or one volee did not launch. Only you change the permissions and
+who answers. The lead above an agent may change its model and its effort, with
+[`volee tune`](cli.md#writing-resuming-tidying); no agent changes its own. The Journal
+says who asked for what. The decision is
+[ADR 0067](../adr/0067-the-settings-of-one-agent.md).
+
 ## Ending an agent
 
 Select it and press `space a k`. A window says what happens; `y` ends it, `esc` leaves

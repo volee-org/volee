@@ -66,6 +66,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0059](0059-in-doubt-it-is-not-the-person.md) | In doubt, it is not the person |
 | [0060](0060-one-frame-for-every-window.md) | Every window has one frame, over a screen that fades |
 | [0061](0061-all-work-is-a-mission.md) | All work is a mission, and a mission is a list of actions |
+| [0067](0067-the-settings-of-one-agent.md) | The settings of an agent change while it lives |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

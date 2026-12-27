@@ -272,6 +272,20 @@ many, and asks (`--yes` does not ask). Its exit code is not zero when one of the
 was not resumed. A stopped worker that has nothing left to do is not listed, and
 starts when you name it. Refused when an agent types it.
 
+```sh
+volee tune <agent> [--json]
+volee tune <agent> [--model M] [--effort E] [--permission-mode P] [--lead-answers general|yes|no] [--yes]
+volee tune <agent> --cancel
+```
+
+shows the settings an agent runs with, or changes those you name
+([what happens to it](interface.md#the-settings-of-an-agent)). The command returns once
+the change is written down: without options, it says where the change is. When something
+runs with the agent and would end, it is named and nothing is asked, unless `--yes` says
+that you agree. A model is `opus`, `sonnet`, `haiku`, `fable`, or one that already worked
+here. Typed by an agent, it is refused, but for the lead above that agent, for the model
+and the effort. `--cancel` lets go of a change that still waits.
+
 `volee link` typed by an agent is refused too, unless it is a lead and
 the session is under no other lead.
 

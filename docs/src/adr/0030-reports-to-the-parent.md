@@ -1,6 +1,7 @@
 # 0030. The agent above another hears when it ends, fails or asks, and is woken
 
-- Status: Accepted
+- Status: Accepted. Amended by [0067](0067-the-settings-of-one-agent.md): while an agent is
+  stopped to change its settings, its reports wait, and it did not end
 - Date: 2026-12-23
 
 ## Context

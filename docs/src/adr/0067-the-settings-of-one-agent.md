@@ -1,0 +1,122 @@
+# 0067. The settings of an agent change while it lives
+
+- Status: Accepted. Amends [0015](0015-launching-and-proposing.md),
+  [0020](0020-ending-an-agent.md) and [0030](0030-reports-to-the-parent.md)
+- Date: 2026-12-27
+
+## Context
+
+The model, the effort and the permission mode of an agent were chosen at its
+launch and never again. To change them, the person had to stop the agent, find
+its session id and type the command again, with its name, its settings file and
+its brief; what was missing from that command was lost.
+
+What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
+`sonnet`), each case once unless said:
+
+- No documented command changes these settings from outside while a session
+  runs. A session takes them when it starts.
+- Given options, `claude --bg --resume <id>` **starts a copy** under another id
+  when the background service knows the session. Once `claude rm` took it out of
+  the list, the same command **keeps the id**. The agent was away 2 to 9 seconds.
+- `claude rm` on a session that did not start with `-w` left every file of its
+  folder as it was, to the byte. On one that did, it removes the worktree when
+  nothing holds it.
+- A copy started again with `-w <folder>`, from the main checkout, keeps the
+  conversation, and Claude Code goes on refusing git outside that worktree.
+  Without `-w` that protection is lost. The old session stays, stopped. While
+  the copy runs, `claude rm` and `ctrl+x` on the old one are refused; once the
+  copy is stopped but listed, `claude rm` on the old one kept the folder.
+- An unknown permission mode, or one the account does not take, is refused at
+  once. **An unknown model is not:** the session starts, and its first turn fails
+  (`StopFailure`, `model_not_found`).
+- A stop cuts the turn, the background commands and the question or permission
+  that waits. Nothing starts them again.
+- Another model reads the whole conversation again once, without its cache.
+  Another effort did not, in one trial on `haiku`.
+- A hook says the effort, the model and the mode of a turn. Before the first turn
+  after a start, nothing does.
+
+## Decision
+
+- **The daemon stops the agent and starts it again**, to serve one request that
+  was written down. It is an exception to "the daemon never starts an agent"
+  ([0015](0015-launching-and-proposing.md)) and to "the client ends it"
+  ([0020](0020-ending-an-agent.md)), beside the resume of a report
+  ([0030](0030-reports-to-the-parent.md)): the change waits for a rest that can
+  come hours later, when no interface is open. Nothing is typed. The exception
+  holds under five conditions:
+  1. The request was asked by the person, or by the lead above the agent for its
+     **model and effort only**. The daemon reads who calls, not what the caller
+     says, and in doubt it is not the person
+     ([0059](0059-in-doubt-it-is-not-the-person.md)). It serves once, is shown
+     on the agent, and can be cancelled until the last moment.
+  2. The yes is about what was shown. When the agent runs something new that would
+     end with it, or is in another session, nothing is touched and a new yes is
+     needed. The end of the turn it waited for is expected.
+  3. The stop comes only when the start is ready: the program, the folder on its
+     branch, the brief and the options are there. When the start fails, the
+     settings it had are put back **once**, and the person is told.
+  4. What is written to the agent meanwhile is held, and handed over once, to the
+     session it goes on in.
+  5. The Journal says who asked, the stop, the return, the failure and the cancel.
+- **No agent widens a right.** The permission mode and "the lead answers for it" are
+  the person's, at the launch too. An agent does not change its own settings.
+- **It waits for a rest:** no turn, no question, no permission, no subagent. A
+  background program does not hold it, or a page served for a day would hold it for
+  a day: it is named before the yes, and ends with the agent.
+- **The same session, or a copy.** The same id only when volee wrote down that it
+  launched the agent without `-w`: a stop, `claude rm`, a start. With `-w`, or in any
+  doubt, a copy with `-w` given again, and **never `claude rm`**. No force option is ever
+  given. Leads and coordinators keep their id; workers go on in a copy.
+- **An agent is one, whatever its session.** Its launch, role, mission, workers, reports
+  and messages move to the copy before anything that was held is handed over. The old
+  session is no agent any more: it is not shown, resumed, woken or written to, and does
+  not hold a release or a close. It is the way back.
+- **From the stop to the return, nobody else starts the agent:** messages, reports and
+  `volee resume` wait. The step reached is on disk before it is taken: a daemon that was
+  killed in between finishes the change, or puts the agent back, when it starts.
+- **A model is certain after its first turn.** Until then volee says "back, model to
+  confirm". When that turn fails because the model does not exist, the settings before
+  come back and the message that failed is handed over again, once. Only the names Claude
+  Code gives to its models are taken, and those that already worked here.
+- **What is shown is what ran.** A turn wins over what was asked. What nothing says is
+  "unknown".
+- **"The lead answers for this agent"** is volee's own setting, over the general one
+  ([0031](0031-the-lead-answers-for-the-person.md)): as for all, yes or no. It holds at once and
+  restarts nothing. The brief of the agent said who answers, so it reads one line at its
+  next hook, without being woken. When volee cannot read what the person chose, the lead does
+  not answer.
+- **What it does not do yet is greyed, with the reason:** another AI, a session in a
+  terminal or a pane, which would close under the person, and an agent volee did not
+  launch.
+- `bypassPermissions` and `dontAsk` are not offered: the first asks nothing, the second
+  refuses in silence.
+
+## Consequences
+
+Each change of a worker leaves one more stopped session in Claude Code's list. `ctrl+x` on an
+old one while its copy is stopped was not measured: it is not known whether the folder stays.
+
+A file of settings the agent was launched with and that is gone is not given again, nor is
+the change refused for it.
+
+This rests on how Claude Code tells a copy from the same session, which it does not
+document. A release of it can change that: the start is checked against its list, and a
+session that is not the one expected is not followed.
+
+A message handed over but not proven when the agent stops stays on the old session.
+
+## Alternatives considered
+
+- **Type `/model` in the session.** volee types nothing
+  ([0015](0015-launching-and-proposing.md)), and `/model` opens a question.
+- **`claude respawn`.** It keeps the id, takes no option, and starts with those of the
+  launch.
+- **The settings file of the agent, then a resume with no option.** The mode changes, the
+  model does not. The effort only does through a variable that the programs of the agent
+  inherit: a session one of them started with `--effort low` ran in `high`.
+- **Launch workers without `-w`.** They would keep their id, and lose the refusal of git
+  outside their worktree.
+- **The client does it, as for an end.** The change would be lost with the interface, and
+  a client closed between the stop and the start leaves an agent stopped.
