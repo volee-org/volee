@@ -1142,7 +1142,17 @@ fn a_program_that_was_ready_takes_no_role_without_a_proof() {
     // What is done to the desk, the program `b` is listed in, and whether the
     // first program still runs.
     type Case = (&'static str, fn(&Desk), u32, bool);
-    let cases: [Case; 8] = [
+    let cases: [Case; 9] = [
+        (
+            "opened again, not copied",
+            |desk| {
+                let payload = json!({"source": "resume", "seconds_since_last_response": 15,
+                "volee_pane": {"PPID": "50"}});
+                desk.hook("b", "SessionStart", &payload, T + 15_100);
+            },
+            50,
+            true,
+        ),
         (
             "another answer",
             |desk| desk.taken("b", 50, 60, T + 15_100),
@@ -1211,6 +1221,8 @@ fn a_program_that_was_ready_takes_no_role_without_a_proof() {
         let mut memory = Memory::default();
         desk.look(&mut memory, &[("b", pid)], &spare(eyes, pid), T + 40_000);
         assert_eq!(desk.boss(), "a", "{why}");
+        let worker = desk.launched("w1").session_id;
+        assert_eq!(worker.as_deref(), Some("s-w1"), "{why}");
     }
 }
 
@@ -1296,6 +1308,14 @@ fn the_person_says_what_a_copy_that_proves_nothing_is() {
         assert_eq!(desk.boss(), boss);
         assert!(memory.doubt("a").is_none());
     }
+    let desk = Desk::new();
+    desk.launch("lead", Place::Lead, "a", None);
+    desk.start("a", "startup", 10, T);
+    desk.turn("a", T + 10);
+    desk.start("b", "fork", 50, T + 15_100);
+    desk.link("b", Role::Lead, T + 50_000);
+    desk.look(&mut Memory::default(), &[("b", 50)], &eyes(), T + 60_000);
+    assert_eq!(desk.launched("lead").session_id.as_deref(), Some("b"));
     // Said before it went away, that is of something else.
     let desk = Desk::new();
     away(&desk);
