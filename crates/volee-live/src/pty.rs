@@ -1214,7 +1214,7 @@ mod tests {
     fn the_targets_of_links_are_asked_for_unless_somebody_chose() {
         let mut program = Program::default();
         let of = |program: &Program, has: bool| {
-            super::environment(program, |name| has && name == "FORCE_HYPERLINK")
+            environment(program, |name| has && name == "FORCE_HYPERLINK")
                 .remove("FORCE_HYPERLINK")
         };
         assert_eq!(of(&program, false).as_deref(), Some("1"));
