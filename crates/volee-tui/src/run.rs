@@ -442,7 +442,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                             session,
                             name,
                             claude: app.launching.claude.clone(),
-                            size: view_size(terminal.size().ok()),
+                            size: view_size(terminal.size().ok(), app.kept.full),
                         },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
@@ -454,7 +454,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     let (number, feed) = (views, sender.clone());
                     view = Some(live::io::open_program(
                         attach.program,
-                        view_size(terminal.size().ok()),
+                        view_size(terminal.size().ok(), app.kept.full),
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
@@ -718,7 +718,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
             && live.takes_the_size()
         {
-            let wanted = view_size(Some(size));
+            let wanted = view_size(Some(size), app.kept.full);
             if live.sized != Some(wanted) {
                 live.sized = Some(wanted);
                 handle.resize(wanted);
@@ -877,13 +877,13 @@ fn handed(app: &mut App, done: select::desk::Done) {
     app.mention(said);
 }
 
-/// The size of a terminal of volee's own: what the view leaves of the screen,
-/// under its header and above its bottom line.
-fn view_size(screen: Option<ratatui::layout::Size>) -> volee_live::Size {
+/// The size of a terminal of volee's own: the room of a conversation, exactly.
+fn view_size(screen: Option<ratatui::layout::Size>, full: bool) -> volee_live::Size {
     let screen = screen.unwrap_or(ratatui::layout::Size::new(80, 24));
+    let room = live::draw::room(Rect::new(0, 0, screen.width, screen.height), full);
     volee_live::Size {
-        columns: screen.width.max(2),
-        rows: screen.height.saturating_sub(2).max(1),
+        columns: room.width.max(2),
+        rows: room.height.max(1),
     }
 }
 

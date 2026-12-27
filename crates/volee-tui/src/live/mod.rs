@@ -12,7 +12,7 @@ mod tests;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use volee_core::chord::{Chord, ChordKey};
 use volee_live::{Code, Frame, History, Input, Key, Update};
 
@@ -60,7 +60,7 @@ pub(crate) struct Placed {
 impl LiveView {
     /// Where another program's screen is on ours, while it is shown: what a
     /// theme must not color. Nothing once a window covers it.
-    pub(crate) fn pane(&self) -> ratatui::layout::Rect {
+    pub(crate) fn pane(&self) -> Rect {
         let height = match self.phase {
             Phase::Opening | Phase::Live => {
                 u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX)
@@ -68,7 +68,7 @@ impl LiveView {
             _ => 0,
         };
         let (x, y) = self.placed.at;
-        ratatui::layout::Rect::new(x, y, self.placed.width, height)
+        Rect::new(x, y, self.placed.width, height)
     }
 }
 
@@ -96,6 +96,10 @@ pub(crate) struct LiveView {
     pub(crate) placed: Placed,
     /// The pane's cursor on this screen, set by the drawing.
     pub(crate) cursor: Option<(u16, u16)>,
+    /// The window it is in, when it leaves some of the screen in sight.
+    pub(crate) window: Option<Rect>,
+    /// What is in sight around it.
+    pub(crate) behind: Option<Box<draw::Behind>>,
 }
 
 impl LiveView {
@@ -113,6 +117,8 @@ impl LiveView {
             frame: None,
             placed: Placed::default(),
             cursor: None,
+            window: None,
+            behind: None,
         }
     }
 

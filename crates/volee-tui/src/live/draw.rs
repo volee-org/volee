@@ -1,5 +1,6 @@
-//! The view on screen: a header, the pane, a bottom line that says where the
-//! keys go. A pane larger than the room is cut around its cursor, keeping the
+//! A conversation on screen: a window whose title says which agent it is, the
+//! pane, and the bottom line that says whose the keys are. In a small terminal,
+//! or when the person chose so, it has the whole screen. A pane larger than the room is cut around its cursor, keeping the
 //! bottom; a smaller one is framed. A Rex pane is made as big as the view
 //! (ADR 0026); a tmux pane is never resized.
 //!
@@ -11,14 +12,67 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use unicode_width::UnicodeWidthStr;
-use volee_live::{Cell, Frame};
+use volee_live::{Cell, Frame, History};
 
-use super::{LiveView, Phase, Placed};
+use super::{LiveView, Phase, Placed, ViewMode};
 use crate::app::App;
 use crate::draw::{Frame as Box, boxed, color, place_named, put, role_in};
 use crate::missions::facts::title_of;
 use crate::select::map::{self, Joint};
 use crate::theme::{self, badge, bold, fg};
+
+/// Under this size a conversation has the whole screen.
+const SMALL: (u16, u16) = (100, 30);
+
+/// How long what is in sight around a conversation is not drawn again.
+const BEHIND_MS: i64 = 1_000;
+
+/// What was drawn behind a conversation, and when.
+#[derive(Clone, Debug)]
+pub(crate) struct Behind {
+    buffer: Buffer,
+    at: i64,
+}
+
+/// The window of a conversation on `screen`: about 95 % of it, over the bottom
+/// line, which is the conversation's too. None when it has the whole screen.
+fn window_on(screen: Rect, full: bool) -> Option<Rect> {
+    if full || screen.width < SMALL.0 || screen.height < SMALL.1 {
+        return None;
+    }
+    let share = |of: u16| u16::try_from(u32::from(of) * 95 / 100).unwrap_or(of);
+    let above = screen.height - 1;
+    let (width, height) = (share(screen.width), share(above));
+    Some(Rect::new(
+        screen.x + (screen.width - width) / 2,
+        screen.y + (above - height) / 2,
+        width,
+        height,
+    ))
+}
+
+/// The room of the agent's screen in its conversation. The one place that says
+/// it: the terminal of the agent is given this size, and is drawn there.
+pub(crate) fn room(screen: Rect, full: bool) -> Rect {
+    match window_on(screen, full) {
+        Some(at) => Rect::new(at.x + 1, at.y + 1, at.width - 2, at.height - 2),
+        None => Rect::new(
+            screen.x,
+            screen.y + 1,
+            screen.width,
+            screen.height.saturating_sub(2),
+        ),
+    }
+}
+
+/// The color of the frame and of the label: whose the keys are.
+fn tint(view: &LiveView) -> theme::Role {
+    match (view.on(), view.mode) {
+        (false, _) => theme::RED,
+        (true, ViewMode::Insert) => theme::GREEN,
+        (true, ViewMode::Normal) => theme::MAUVE,
+    }
+}
 
 /// The pane's first cell shown, on one axis: the end, unless the cursor is
 /// before it.
@@ -190,11 +244,48 @@ fn pane(buffer: &mut Buffer, frame: &Frame, lines: &[Line], area: Rect, from: u1
     }
 }
 
-fn rule(buffer: &mut Buffer, y: u16, width: u16) {
+fn rule(buffer: &mut Buffer, y: u16, width: u16, style: Style) {
     for x in 0..width {
-        buffer[(x, y)]
-            .set_symbol("━")
-            .set_style(fg(theme::LAVENDER));
+        buffer[(x, y)].set_symbol("━").set_style(style);
+    }
+}
+
+/// Writes what is in sight around the window, and the window's frame. What is
+/// behind is drawn on a copy, once a second at most: nothing of it is used, and
+/// an agent that writes does not draw the Tree or the birds each time.
+fn around(app: &App, view: &mut LiveView, buffer: &mut Buffer, at: Rect) {
+    let old = view.behind.as_ref();
+    let fresh = old.is_some_and(|behind| {
+        behind.buffer.area == buffer.area && (0..BEHIND_MS).contains(&(app.now - behind.at))
+    });
+    if !fresh {
+        let mut copy = app.clone();
+        (copy.live, copy.asks, copy.popup, copy.overlay) = (None, None, None, None);
+        copy.act.put_aside();
+        let mut drawn = Buffer::empty(buffer.area);
+        crate::draw::screen(&mut copy, &mut drawn);
+        // It noted its own panels, over which nothing can be selected.
+        map::clear();
+        crate::draw::windows::none_open();
+        view.behind = Some(std::boxed::Box::new(Behind {
+            buffer: drawn,
+            at: app.now,
+        }));
+    }
+    if let Some(behind) = &view.behind {
+        buffer.content.clone_from(&behind.buffer.content);
+    }
+    crate::draw::windows::open_at(buffer, at, "");
+    let style = fg(tint(view));
+    for y in [at.y, at.bottom() - 1] {
+        for x in at.x..at.right() {
+            buffer[(x, y)].set_style(style);
+        }
+    }
+    for y in at.y..at.bottom() {
+        for x in [at.x, at.right() - 1] {
+            buffer[(x, y)].set_style(style);
+        }
     }
 }
 
@@ -261,9 +352,14 @@ fn about(app: &App, view: &LiveView, room: u16) -> String {
 }
 
 fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
-    let width = buffer.area.width;
-    rule(buffer, 0, width);
-    let mut x = 2;
+    let (mut x, y, width) = match view.window {
+        Some(at) => (at.x + 2, at.y, at.right() - 1),
+        None => {
+            let width = buffer.area.width;
+            rule(buffer, 0, width, fg(tint(view)));
+            (2, 0, width)
+        }
+    };
     let agent = app.agent(&view.session);
     let (glyph, words, tint) = match (&view.phase, agent) {
         (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
@@ -280,16 +376,16 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &format!(" {glyph} {words}"),
         fg(tint),
     );
-    x = put(buffer, x, 0, width.saturating_sub(x), "  ", Style::new());
+    x = put(buffer, x, y, width.saturating_sub(x), "  ", Style::new());
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &view.name,
         bold(theme::TEXT),
@@ -303,14 +399,14 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
     x = put(
         buffer,
         x,
-        0,
+        y,
         width.saturating_sub(x),
         &format!("{about} "),
         fg(theme::DIM),
     );
     let at = width.saturating_sub(wide + 2);
     if !info.is_empty() && at > x {
-        put(buffer, at, 0, wide, &right, fg(theme::DIM));
+        put(buffer, at, y, wide, &right, fg(theme::DIM));
     }
 }
 
@@ -333,6 +429,15 @@ fn said(app: &App, view: &LiveView, says: String) -> (String, String) {
     if let Some(note) = app.note.as_ref().filter(|_| app.now < app.note_until) {
         return (note.clone(), note.clone());
     }
+    if view.on() && !view.typing() && app.asks.is_none() {
+        let more = format!("{says} · j k scroll · d diff · ] [ agents · f full screen");
+        let more = if app.kept.full {
+            more.replace("full screen", "window")
+        } else {
+            more
+        };
+        return (says, more);
+    }
     // The agent reads the mouse too: a drag is still a selection.
     let reads = view.frame.as_ref().is_some_and(|frame| frame.mouse);
     if reads && view.phase == Phase::Live && app.asks.is_none() {
@@ -350,6 +455,10 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     };
     let area = buffer.area;
     let y = area.bottom() - 1;
+    for x in area.left()..area.right() {
+        buffer[(x, y)].reset();
+    }
+    map::bare(Rect::new(area.x, y, area.width, 1));
     let back = app.back_key();
     let to = back_to(app);
     let way = format!("{back} back to {to}");
@@ -361,17 +470,20 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
             "keys answer here, none goes to the agent".to_owned(),
             format!("{back} back to {}", view.name),
         ),
-        Phase::Opening => (
-            "OPENING",
-            theme::YELLOW,
-            format!("keys wait for {}", view.name),
-            way,
-        ),
-        Phase::Live => (
-            "LIVE",
+        Phase::Opening | Phase::Live if view.typing() => (
+            "INSERT",
             theme::GREEN,
-            format!("keys go to {}", view.name),
-            way,
+            match view.phase {
+                Phase::Opening => format!("opening: keys wait for {}", view.name),
+                _ => format!("keys go to {}", view.name),
+            },
+            format!("{back} back to NORMAL"),
+        ),
+        Phase::Opening | Phase::Live => (
+            "NORMAL",
+            theme::MAUVE,
+            format!("i writes to {}", view.name),
+            format!("? keys   esc back to {to}"),
         ),
         Phase::Left(_) => ("LEFT", theme::RED, sent, format!("esc or {way}")),
         Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
@@ -405,7 +517,11 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
     let news = app
         .asks_news()
         .map_or_else(String::new, |news| format!("  {news}"));
-    let short = format!("{back} back");
+    let short = if view.on() && !view.typing() && app.asks.is_none() {
+        "esc back".to_owned()
+    } else {
+        format!("{back} back")
+    };
     // What is given up, in order, until the line holds: the end of who just
     // asked, where the keys go, the words of the way back, who just asked.
     let cut: String = news.chars().take(26).collect();
@@ -519,7 +635,12 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         return;
     };
     let area = buffer.area;
-    let body = Rect::new(0, 1, area.width, area.height - 2);
+    view.window = window_on(area, app.kept.full);
+    match view.window {
+        Some(at) => around(app, &mut view, buffer, at),
+        None => view.behind = None,
+    }
+    let body = room(area, app.kept.full);
     view.placed = Placed::default();
     view.cursor = None;
     let opening = view.phase == Phase::Opening;
@@ -547,7 +668,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
                     buffer,
                     outer.x + 1,
                     outer.bottom(),
-                    body.width - outer.x - 1,
+                    body.right() - outer.x - 1,
                     &note,
                     fg(theme::DIM),
                 );
@@ -602,18 +723,27 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
             rows: lines.iter().map(|line| line.first()).collect(),
             width: room.width,
         };
+        if let History::Kept { below, .. } = frame.history
+            && below > 0
+        {
+            info = format!("{below} lines below · {info}");
+        }
         if matches!(view.phase, Phase::Left(_) | Phase::Gone(_)) {
             "last screen".clone_into(&mut info);
         }
     }
     header(app, &view, buffer, &info);
     ended(app, &view, buffer, body);
-    if app.asks.is_some() {
+    if app.asks.is_some() || app.overlay.is_some() {
         view.cursor = None;
     }
     app.live = Some(view);
     bottom(app, buffer);
-    crate::asks::draw(app, buffer, body);
+    let over = Rect::new(0, 1, area.width, area.height - 2);
+    crate::asks::draw(app, buffer, over);
+    if app.overlay.is_some() {
+        crate::draw::windows::overlay(app, buffer, area);
+    }
 }
 
 #[cfg(test)]

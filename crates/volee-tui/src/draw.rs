@@ -54,6 +54,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     crate::popup::draw(app, buffer);
     let popup = app.popup.as_ref().map(crate::popup::Popup::pane);
     let live = app.live.as_ref().map(crate::live::LiveView::pane);
+    let conversation = app.live.as_ref().and_then(|view| view.window);
     if let Some(lit) = windows::fades() {
         let terminal = app.look.on_terminal();
         theme::fade(buffer, lit, app.look.colorless, |at| {
@@ -68,7 +69,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     if app.look.painted() {
         // Another program's screen keeps its own colors, and a window over it
         // is volee's own.
-        let over = windows::open();
+        let over = windows::open().filter(|at| Some(*at) != conversation);
         theme::paint(buffer, &palette, |at| {
             popup.is_some_and(|pane| pane.contains(at))
                 || live.is_some_and(|pane| pane.contains(at))
@@ -80,7 +81,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     }
 }
 
-fn screen(app: &mut App, buffer: &mut Buffer) {
+pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     if area.width < 30 || area.height < 10 {
         put(
