@@ -205,13 +205,14 @@ enum For {
     Change,
     /// What says whose settings are being changed cannot be read: it may be.
     Unread,
+    /// The worktree it worked in is being removed.
+    Folder,
 }
 
 impl For {
-    /// Whether it is for a change of settings: no clock ends it, and only what makes
-    /// the changes does.
-    fn a_change(self) -> bool {
-        matches!(self, Self::Change | Self::Unread)
+    /// Whether the daemon itself holds it: no clock ends that, and no client.
+    fn is_the_daemons(self) -> bool {
+        matches!(self, Self::Change | Self::Unread | Self::Folder)
     }
 }
 
@@ -219,7 +220,7 @@ impl Claimed {
     fn stands(&self) -> bool {
         // The daemon makes a change itself, and takes it up again when it
         // starts: no clock ends that one, or two sessions could run at once.
-        self.what.a_change() || self.since.elapsed() < CLAIM
+        self.what.is_the_daemons() || self.since.elapsed() < CLAIM
     }
 
     fn said(&self) -> String {
@@ -233,6 +234,7 @@ impl Claimed {
                         this one may be: see the Journal"
                     .to_owned();
             }
+            For::Folder => return "the worktree it worked in is being removed".to_owned(),
             For::End => {}
         }
         let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
@@ -260,7 +262,7 @@ impl Handing {
         loop {
             held.claimed.retain(|_, claim| claim.stands());
             let claim = held.claimed.get(session);
-            if claim.is_some_and(|claim| claim.what.a_change()) {
+            if claim.is_some_and(|claim| claim.what.is_the_daemons()) {
                 return None;
             }
             if claim.is_none() && !held.held.contains(session) {
@@ -331,18 +333,39 @@ impl Handing {
         (held.claimed.get(session)).is_some_and(|claim| claim.what == For::Change)
     }
 
-    /// Whether a client starts `session` again.
-    fn starts_again(&self, session: &str) -> bool {
+    /// What `session` is held for by who starts it again, or may.
+    fn comes_back(&self, session: &str) -> Option<For> {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let claim = held.claimed.get(session);
-        claim.is_some_and(|claim| claim.stands() && claim.what != For::End)
+        let claim = held.claimed.get(session).filter(|claim| claim.stands())?;
+        (!matches!(claim.what, For::End | For::Folder)).then_some(claim.what)
+    }
+
+    /// Keeps `session` while its worktree is removed, over the claim of a client that
+    /// ended it, which is given back. `None` when it comes back, or may.
+    fn goes_with_its_folder(&self, session: &str) -> Option<Going<'_>> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let claim = held.claimed.get(session).filter(|claim| claim.stands());
+        let ended = claim.is_some_and(|claim| claim.what == For::End);
+        if held.held.contains(session) || (claim.is_some() && !ended) {
+            return None;
+        }
+        let claim = Claimed {
+            since: Instant::now(),
+            what: For::Folder,
+        };
+        held.claimed.insert(session.to_owned(), claim);
+        Some(Going {
+            handing: self,
+            session: session.to_owned(),
+            ended,
+        })
     }
 
     /// Keeps `session` for the client that has it already, or claims it.
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(claim) = held.claimed.get_mut(session) {
-            if claim.what.a_change() {
+            if claim.what.is_the_daemons() {
                 return Err(claim.said());
             }
             claim.since = Instant::now();
@@ -354,7 +377,7 @@ impl Handing {
 
     /// The client is done with `session`; whether it had it.
     fn release(&self, session: &str, started: bool) -> bool {
-        self.end(session, started, |what| !what.a_change())
+        self.end(session, started, |what| !what.is_the_daemons())
     }
 
     /// Ends the claim on `session` when it is one that `may` end.
@@ -367,6 +390,29 @@ impl Handing {
         }
         self.freed.notify_all();
         had
+    }
+}
+
+/// A session whose worktree is being removed, until this is dropped: nothing starts
+/// it there meanwhile, however long that takes.
+pub(crate) struct Going<'a> {
+    handing: &'a Handing,
+    session: String,
+    /// Whether a client had ended it, and has it again after.
+    ended: bool,
+}
+
+impl Drop for Going<'_> {
+    fn drop(&mut self) {
+        let ended = self.ended.then(|| Claimed {
+            since: Instant::now(),
+            what: For::End,
+        });
+        let mut held = (self.handing.held.lock()).unwrap_or_else(PoisonError::into_inner);
+        held.claimed.remove(&self.session);
+        held.claimed
+            .extend(ended.map(|claim| (self.session.clone(), claim)));
+        self.handing.freed.notify_all();
     }
 }
 
@@ -915,9 +961,43 @@ impl Actions {
         self.handing.claimed(session)
     }
 
-    /// Whether a client starts `session` again.
-    pub(crate) fn starts_again(&self, session: &str) -> bool {
-        self.handing.starts_again(session)
+    /// Why the agent `name` of `session` comes back though nothing of it runs, and
+    /// where that is decided when it lasts.
+    pub(crate) fn comes_back(&self, session: &str, name: &str) -> Option<String> {
+        Some(match self.handing.comes_back(session)? {
+            For::Start | For::End | For::Folder => {
+                format!("{name} is being started again. Try again in a moment")
+            }
+            For::Change => format!(
+                "volee stopped {name} to change its settings, and brings it back. Try again in a \
+                 moment. If that lasts, `volee tune {}` says what holds it, and how to say that \
+                 it is gone",
+                volee_mux::shell::quote(name)
+            ),
+            For::Unread => format!(
+                "volee cannot read which agents it stopped to change their settings, and {name} \
+                 may be one: the Journal says which file, and what to do"
+            ),
+        })
+    }
+
+    /// Keeps `agents`, by session and name, while the worktree they worked in is
+    /// removed: nothing starts one there until what this gives is dropped.
+    ///
+    /// # Errors
+    ///
+    /// Which of them comes back there, though it may not run now.
+    pub(crate) fn go_with_their_folder(
+        &self,
+        agents: &[(String, String)],
+    ) -> Result<Vec<Going<'_>>, String> {
+        let going = |(session, name): &(String, String)| {
+            self.handing.goes_with_its_folder(session).ok_or_else(|| {
+                self.comes_back(session, name)
+                    .unwrap_or_else(|| format!("{name} is being handed a message"))
+            })
+        };
+        agents.iter().map(going).collect()
     }
 
     /// Keeps `session` for the client that ended it (ADR 0050).

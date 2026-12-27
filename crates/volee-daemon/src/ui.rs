@@ -1473,42 +1473,52 @@ async fn may_drop(
             let not_closed = volee_proto::mission::NOT_CLOSED;
             return Err(format!("{not_closed}\n{why}."));
         }
+        let not_closed = |why: String| format!("{}\n{why}", volee_proto::mission::NOT_CLOSED);
+        // volee was asked to start it again, and it runs in a moment.
+        let comes_back = || {
+            let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
+            there.find_map(|agent| {
+                let name = volee_proto::mission::display_name(agent);
+                let why = actions.as_ref()?.comes_back(&agent.session_id, &name);
+                why.map(|why| format!("{why}."))
+            })
+        };
+        // An earlier volee, which does not say whom it knows of, is told that too.
+        if let Some(why) = comes_back() {
+            return Err(not_closed(why));
+        }
         let Some(knows) = told.knows else {
             return Ok(());
         };
-        let not_closed = volee_proto::mission::NOT_CLOSED;
-        // volee was asked to start it again, and it runs in a moment.
-        let none_starts = || {
-            let mut there = volee_proto::mission::parts(&snapshot, &mission).into_iter();
-            let starts = |a: &&UiAgent| {
-                let actions = actions.as_ref();
-                actions.is_some_and(|actions| actions.starts_again(&a.session_id))
-            };
-            there.find(starts).map_or(Ok(()), |agent| {
-                let name = volee_proto::mission::display_name(agent);
-                Err(format!(
-                    "{not_closed}\n{name} is being started again. Try again in a moment."
-                ))
-            })
+        let lives = || {
+            crate::missions::Alive::read(harness.as_deref())
+                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive))
         };
-        none_starts()?;
-        let until = std::time::Instant::now() + GONE;
-        loop {
-            let found = crate::missions::Alive::read(harness.as_deref())
-                .and_then(|alive| crate::missions::another_lives(&all, &mission, &knows, &alive));
-            let why = match found {
-                // One that was stopped for its settings since is not gone.
-                Ok(None) => return none_starts(),
-                Ok(Some(why)) | Err(why) => why,
-            };
-            if !told.stopped || std::time::Instant::now() >= until {
-                return Err(format!("{not_closed}\n{why}"));
-            }
-            std::thread::sleep(Duration::from_millis(500));
-        }
+        let patience = if told.stopped { GONE } else { Duration::ZERO };
+        nobody_left(&lives, &comes_back, patience).map_err(not_closed)
     })
     .await?
     .map_err(DaemonError::InvalidParams)
+}
+
+/// Waits for `patience` until nobody `lives` in a mission. One that was stopped for
+/// its settings meanwhile is not gone: who `comes_back` is asked once more then.
+fn nobody_left(
+    lives: &dyn Fn() -> Result<Option<String>, String>,
+    comes_back: &dyn Fn() -> Option<String>,
+    patience: Duration,
+) -> Result<(), String> {
+    let until = std::time::Instant::now() + patience;
+    loop {
+        let why = match lives() {
+            Ok(None) => return comes_back().map_or(Ok(()), Err),
+            Ok(Some(why)) | Err(why) => why,
+        };
+        if std::time::Instant::now() >= until {
+            return Err(why);
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 /// `records.ending`: what is ended on purpose is not started again for a
@@ -2636,5 +2646,35 @@ mod tests {
             assert_eq!(of(other, None), None, "{other}");
         }
         assert_eq!(of("28ea197e", Some("whole")), None);
+    }
+
+    /// Its agent was stopped for its settings between the two looks: the mission stays,
+    /// and closing it again works once the agent is let go.
+    #[test]
+    fn a_mission_waits_for_one_that_comes_back_since_it_was_looked_at() {
+        let nobody = || Ok(None);
+        let looks = std::cell::Cell::new(0);
+        let changed = std::cell::Cell::new(false);
+        let lives = || {
+            looks.set(looks.get() + 1);
+            if looks.get() == 1 {
+                return Ok(Some("cart runs in it".to_owned()));
+            }
+            changed.set(looks.get() == 2);
+            Ok(None)
+        };
+        let comes_back = || changed.get().then(|| "volee stopped cart".to_owned());
+        let patience = Duration::from_secs(60);
+        assert_eq!(comes_back(), None, "nothing at the first look");
+        let said = nobody_left(&lives, &comes_back, patience);
+        assert_eq!(said, Err("volee stopped cart".to_owned()));
+        assert_eq!(nobody_left(&lives, &comes_back, patience), Ok(()));
+        // Whoever lives there, or cannot be read, holds it; nothing is waited for.
+        for said in [Ok(Some("it runs".to_owned())), Err("it runs".to_owned())] {
+            let lives = || said.clone();
+            let found = nobody_left(&lives, &|| None, Duration::ZERO);
+            assert_eq!(found, Err("it runs".to_owned()));
+        }
+        assert_eq!(nobody_left(&nobody, &|| None, Duration::ZERO), Ok(()));
     }
 }

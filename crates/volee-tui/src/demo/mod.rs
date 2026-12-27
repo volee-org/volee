@@ -324,11 +324,18 @@ impl App {
             Call::Decide(id, decision) => self.decided(&id, decision),
             // Nothing runs out in the demo, and a change of settings is made at once.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
-            Call::TuneCancel(session) => self.changed(|snapshot, _| {
-                if let Some(agent) = find(snapshot, &session) {
-                    agent.change = None;
-                }
-            }),
+            Call::TuneCancel(session) => {
+                let moved = self.changed(|snapshot, _| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        agent.change = None;
+                    }
+                });
+                let acted = Acted {
+                    ok: true,
+                    message: "Demo: the change is let go.".to_owned(),
+                };
+                self.reply(Reply::Tuned(session, acted)).or(moved)
+            }
             Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
                 if let Some(agent) = find(snapshot, &session) {
                     agent.waits_for_person = None;

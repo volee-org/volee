@@ -1752,13 +1752,20 @@ pub(crate) async fn tidy(
             return acted(false, &format!("Kept: {why}{key}"));
         }
         // An agent started again since the list was read, for the same reason.
-        if let (Some(store), Some(snapshot)) = (&store, &snapshot)
+        let _going = if let (Some(store), Some(snapshot)) = (&store, &snapshot)
             && !params.dry_run
         {
             let all = crate::missions::Launches {
                 store,
                 snapshot,
                 preparations: &[],
+            };
+            // One stopped for a moment comes back there, and none starts there from here
+            // to the end.
+            let agents = crate::missions::agents_of(&all, &row.path);
+            let going = match actions.go_with_their_folder(&agents) {
+                Ok(going) => going,
+                Err(why) => return acted(false, &format!("Kept: {why}{key}")),
             };
             let there = match crate::missions::Alive::read(harness.as_deref()) {
                 Ok(alive) => crate::missions::lives_in(&all, &row.path, &alive)
@@ -1768,7 +1775,10 @@ pub(crate) async fn tidy(
             if let Some(why) = there {
                 return acted(false, &format!("Kept: {why}{key}"));
             }
-        }
+            going
+        } else {
+            Vec::new()
+        };
         // Whoever asks: the interface, a command or another client.
         if let Some(why) = volee_mux::programs::why_occupied(&row.path, programs) {
             return acted(false, &format!("Kept: {why}{key}"));

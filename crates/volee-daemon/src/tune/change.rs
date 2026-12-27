@@ -157,8 +157,9 @@ pub(crate) trait Hands {
     fn start(&self, plan: &Plan, options: &[String]) -> Result<String, NotStarted>;
     /// What `file` says.
     fn answered(&self, file: &Path) -> Answer;
-    /// Whether the folder of `plan` is there.
-    fn folder_is_there(&self, plan: &Plan) -> bool;
+    /// Why the agent of `plan` cannot come back where it worked: its folder went, or
+    /// another branch is there. `Err` when nobody can say.
+    fn lost_its_place(&self, plan: &Plan) -> Result<Option<String>, String>;
     /// Whether the session of `row` works in the folder of `plan`; `None` when
     /// that is not said.
     fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool>;
@@ -469,10 +470,6 @@ fn stop_and_go_on(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
             {
                 return restore(hands, plan, why, note);
             }
-            if !hands.folder_is_there(plan) {
-                let why = format!("its folder {} is gone", plan.folder.display());
-                return End::Failed(why, None);
-            }
         }
         Way::Copy => hands.pause(SETTLE),
     }
@@ -501,6 +498,23 @@ fn let_go(hands: &dyn Hands, plan: &Plan) -> Option<End> {
     }
 }
 
+/// Asked right before each start: given the name of a worktree that went, Claude Code
+/// makes an empty one, and the agent would seem well there, without its work.
+fn misplaced(hands: &dyn Hands, plan: &Plan) -> Option<End> {
+    match hands.lost_its_place(plan) {
+        Ok(lost) => lost.map(|lost| {
+            End::Failed(
+                format!(
+                    "{lost}, and nothing is started there. What was committed is still in git. \
+                     Put its folder right first"
+                ),
+                None,
+            )
+        }),
+        Err(why) => Some(End::NotYet(why)),
+    }
+}
+
 fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
     if let Some(end) = let_go(hands, plan) {
         return end;
@@ -517,7 +531,7 @@ fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
         return restore(hands, plan, why, note);
     }
     // Again: Claude Code took a while to list them.
-    if let Some(end) = let_go(hands, plan) {
+    if let Some(end) = let_go(hands, plan).or_else(|| misplaced(hands, plan)) {
         return end;
     }
     let why = match hands.start(plan, &plan.with) {
@@ -623,6 +637,11 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
     let mut silent = None;
     if let Some(end) = let_go(hands, plan) {
         return end;
+    }
+    match misplaced(hands, plan) {
+        Some(End::Failed(lost, _)) => return End::Failed(format!("{why}; {lost}"), None),
+        Some(end) => return end,
+        None => {}
     }
     match hands.start(plan, &options) {
         Ok(short) => said(plan, short, Stage::Restoring, note),

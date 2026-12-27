@@ -814,7 +814,8 @@ Select it, press `,` then `tab`: its model, its effort, its permission mode, and
 its lead answers its questions for you. The first column says what it runs with today, as
 Claude Code said it at its last turn. `(at launch)` and `(just set)` mean that it was asked
 then, and that no turn ran with it yet; `(for all)` that it follows the settings of volee;
-`unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`.
+`unknown` that nothing says it. `←` and `→` choose, and nothing changes before `↵`. If they
+could not be read, the window says why and `r` reads them again.
 
 Claude Code takes these settings when a session starts, so volee stops the agent and
 starts it again on its conversation, a few seconds later. The window says beforehand:
@@ -858,6 +859,9 @@ says who asked for what. The decision is
 minute what became of the agent, the window and the Journal say so once, with where to look
 and the command that brings it back. volee goes on looking, and keeps its messages until the
 agent is seen again: in its new session, or in the old one that you brought back.
+
+Meanwhile the worktree of the agent is not removed and its mission is not closed. If its folder
+is gone or on another branch, volee starts nothing there and says so.
 
 If it is gone for good, say so with `x` in the window, or `volee tune <agent> --cancel`.
 volee lists the sessions once more and shows any that runs in the folder of the agent: look at
