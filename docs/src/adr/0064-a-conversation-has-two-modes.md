@@ -44,6 +44,15 @@ agent, or it is lost.
    nobody, and is said. Only the first letter of a typed text is a key like any
    other, since nothing tells it from one: an `i` there begins to write. When the mode changes without the person, the guard of
    0041 holds what they were typing, for as long as they type on.
+   **An agent that goes away in INSERT changes no mode.** Its program ends, its pane
+   closes, its multiplexer stops answering, or there is no view of it in the end: the
+   conversation stays, says why, and what is typed is still a text, after any pause.
+   volee shows what was not sent, which is what waited and then all that comes, for the
+   mouse to copy. Only a key nobody types in a text leaves: `esc` or `view.back`. The
+   text is in no log and on no disk, has 20,000 characters at most and says when it is
+   cut, and goes with the window. It does not claim to be all: what a program was given
+   and never read is lost with it. The same is found under a window that was open over
+   the conversation, once it closes.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
    mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL
    may send, and only while it still reads the mouse. For any other, the view
@@ -72,8 +81,15 @@ agent, or it is lost.
 - `ctrl` and `alt` keys set for `view.requests` never reach the agent while something
   waits.
 
+- An agent that goes away in INSERT costs one more key, `esc`, before anything else in
+  volee. An `esc` meant for the agent, pressed just after it went, closes the window
+  with what it held; the letters that follow at once are still held.
+
 ## Alternatives considered
 
+- **Hold the letters for a moment when the agent goes away, then take them as
+  commands**, as 0041 does elsewhere. Nobody looks up at the end of each sentence: after
+  a pause, the next word merged, quit or opened something, and what was written was lost.
 - **Open in INSERT, as before.** One key less to answer, but reading stays the
   exception, and a letter meant for volee is said to an agent.
 - **INSERT for an agent that asks something.** The mode would depend on what the

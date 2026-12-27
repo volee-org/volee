@@ -1,7 +1,9 @@
 //! What the view shows and what keys do in it.
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
@@ -233,7 +235,7 @@ fn a_view_that_lost_the_agent_says_so_and_sends_nothing() {
             Update::Unreachable("Rex does not answer on its socket: connection refused".into()),
         ),
     ] {
-        let mut app = viewing(80, 24);
+        let mut app = reading(80, 24);
         app.live_said(Said::Update(update));
         insta::assert_snapshot!(name, screen(&mut app, 100, 30));
         assert_eq!(
@@ -252,7 +254,7 @@ fn a_view_that_lost_the_agent_says_so_and_sends_nothing() {
 
 #[test]
 fn an_unreachable_multiplexer_can_be_tried_again() {
-    let mut app = viewing(80, 24);
+    let mut app = reading(80, 24);
     app.live_said(Said::Update(Update::Unreachable("down".into())));
     pause(&mut app);
     assert_eq!(
@@ -710,45 +712,261 @@ fn a_paste_goes_to_the_agent_in_insert_only_and_is_said_otherwise() {
 #[test]
 fn what_was_typed_for_an_agent_never_reached_is_said_not_sent() {
     let unreachable = || Said::Update(Update::Unreachable("down".to_owned()));
+    // Back in NORMAL when it ends: said, not shown.
     let mut app = app();
     press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
     burst(&mut app, "hello", 50);
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     app.by_itself(|app| app.live_said(unreachable()));
     assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
     // The same when there is nothing to view at all.
     let mut app = self::app();
     press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
     burst(&mut app, "hello", 50);
-    let report = Report {
-        title: "view".to_owned(),
-        lines: vec!["Not here.".to_owned()],
-    };
-    app.by_itself(|app| app.live_said(Said::Instead(report)));
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    app.by_itself(|app| app.live_said(instead()));
     assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
     // Nothing was typed, or it went: nothing to say.
     let mut app = self::app();
-    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     app.by_itself(|app| app.live_said(unreachable()));
     assert!(!screen(&mut app, 100, 30).contains(NOT_SENT));
     let mut app = viewing(80, 24);
     burst(&mut app, "hello", 50);
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     app.by_itself(|app| app.live_said(unreachable()));
     assert!(!screen(&mut app, 100, 30).contains(NOT_SENT));
 }
 
+/// There is no view of the agent.
+fn instead() -> Said {
+    Said::Instead(Report {
+        title: "view".to_owned(),
+        lines: vec!["Not here.".to_owned(), String::new(), "Try p.".to_owned()],
+    })
+}
+
+/// Every way an agent goes away under its conversation.
+fn ends() -> [Said; 4] {
+    [
+        Said::Update(Update::Left("claude ended".to_owned())),
+        Said::Update(Update::Gone("closed".to_owned())),
+        Said::Update(Update::Unreachable("down".to_owned())),
+        instead(),
+    ]
+}
+
+/// The text kept in the window.
+fn kept(app: &App) -> &str {
+    app.live.as_ref().unwrap().text.text()
+}
+
+/// Nothing of volee's moved: the conversation is in front, in INSERT.
+fn still_there(app: &App) {
+    assert_eq!(mode(app), Some(ViewMode::Insert));
+    assert!(app.live.as_ref().is_some_and(LiveView::bereft));
+    assert!(app.asks.is_none() && app.overlay.is_none() && app.popup.is_none());
+    assert_eq!(app.view, crate::app::View::Tree);
+    assert_eq!(app.selected.as_deref(), Some("api-orders"));
+}
+
+const SENTENCE: &str = "quit\nrd n?] [i\nq";
+
 #[test]
-fn an_agent_that_leaves_while_it_is_written_to_leaves_no_command_behind() {
-    for update in [
-        Update::Left("claude ended".to_owned()),
-        Update::Gone("closed".to_owned()),
-        Update::Unreachable("down".to_owned()),
-    ] {
+fn an_agent_that_goes_away_in_insert_leaves_no_letter_that_is_a_command() {
+    for reached in [false, true] {
+        for end in ends() {
+            let said = format!("{end:?}, reached: {reached}");
+            let mut app = if reached {
+                viewing(80, 24)
+            } else {
+                let mut app = app();
+                press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+                app
+            };
+            pause(&mut app);
+            assert_eq!(burst(&mut app, "please ", 100), "please ");
+            assert!(app.paste("a\r\nb ").is_some());
+            app.by_itself(|app| app.live_said(end));
+            // Slow or fast, and after any pause.
+            for every in [20, 300, 4_000] {
+                assert_eq!(burst(&mut app, SENTENCE, every), "", "{said}");
+                still_there(&app);
+                assert_eq!(app.paste("q\rr"), None);
+                assert!(app.dropped_words().is_none(), "nothing is dropped: {said}");
+            }
+            // What waited is there, and what went is not claimed.
+            let before = if reached { "" } else { "please a\nb " };
+            let after = format!("{SENTENCE}q\nr").repeat(3);
+            assert_eq!(kept(&app), format!("{before}{after}"), "{said}");
+            let shown = screen(&mut app, 100, 30);
+            assert_eq!(shown.contains("may be lost too"), reached, "{shown}");
+            assert!(
+                shown.contains("esc closes, then ↵ opens it again"),
+                "{shown}"
+            );
+            // A screen that would come late gives the keys back to nobody.
+            app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
+            still_there(&app);
+        }
+    }
+}
+
+#[test]
+fn only_a_key_nobody_types_in_a_text_leaves_it() {
+    let written = || {
         let mut app = viewing(80, 24);
+        app.act.settings.back = "alt+x".to_owned();
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
         pause(&mut app);
-        assert_eq!(burst(&mut app, "please ", 100), "please ");
-        app.by_itself(|app| app.live_said(Said::Update(update)));
-        assert_eq!(burst(&mut app, "quit\nr and do it", 100), "");
-        assert!(app.live.is_some(), "still there to read");
+        burst(&mut app, "so quit", 100);
+        app
+    };
+    // The chords of an editor or of an agent do nothing, `ctrl+c` included.
+    let mut app = written();
+    for (code, held) in [
+        (KeyCode::Char('c'), KeyModifiers::CONTROL),
+        (KeyCode::Char('q'), KeyModifiers::CONTROL),
+        (KeyCode::Char('d'), KeyModifiers::CONTROL),
+        (KeyCode::Char('b'), KeyModifiers::ALT),
+        (KeyCode::Left, KeyModifiers::NONE),
+        (KeyCode::Up, KeyModifiers::NONE),
+        (KeyCode::F(5), KeyModifiers::NONE),
+    ] {
+        pause(&mut app);
+        assert_eq!(press(&mut app, code, held), None, "{code:?}");
+        still_there(&app);
+        assert_eq!(kept(&app), "so quit", "{code:?}");
+    }
+    press(&mut app, KeyCode::Backspace, KeyModifiers::NONE);
+    press(&mut app, KeyCode::Enter, KeyModifiers::SHIFT);
+    assert_eq!(kept(&app), "so qui\n");
+    for (code, held) in [
+        (KeyCode::Esc, KeyModifiers::NONE),
+        (KeyCode::Char('x'), KeyModifiers::ALT),
+    ] {
+        let mut app = written();
+        app.now += 100;
+        press(&mut app, code, held);
+        assert!(app.live.is_none(), "{code:?} leaves at once");
+        // The end of the sentence is still not for the tree.
+        assert_eq!(burst(&mut app, "\nquit 2 r", 100), "");
+        assert!(app.live.is_none() && app.view == crate::app::View::Tree);
+        // And once the person stopped, it opens it again.
+        pause(&mut app);
+        assert!(matches!(
+            press(&mut app, KeyCode::Enter, KeyModifiers::NONE),
+            Some(Effect::View(session)) if session == "api-orders"
+        ));
+    }
+}
+
+#[test]
+fn an_agent_that_goes_away_under_a_window_is_said_once_it_closes() {
+    for (at, end) in ends().into_iter().enumerate() {
+        let mut app = viewing(80, 24);
+        let mut next = app.snapshot.clone();
+        next.agents
+            .iter_mut()
+            .find(|agent| agent.session_id == "lead-shop")
+            .unwrap()
+            .state = Some(volee_core::state::AgentState::NeedsInput {
+            request: volee_core::state::InputRequest::Question,
+        });
+        app.take(next);
+        press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+        assert!(app.asks.is_some());
+        app.by_itself(|app| app.live_said(end));
+        assert!(app.asks.is_some(), "the window is still used");
+        pause(&mut app);
+        press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(app.asks.is_none());
+        // No letter opens it again: none is offered.
+        let shown = screen(&mut app, 80, 24);
+        let bottom = shown.lines().last().unwrap();
+        assert!(bottom.contains("FOR YOU") && bottom.contains("esc closes"));
+        assert!(!bottom.contains(" n opens"), "{bottom}");
+        // From the first letter, at once.
+        assert_eq!(burst(&mut app, SENTENCE, 50), "");
+        still_there(&app);
+        assert_eq!(kept(&app), SENTENCE, "{at}");
+        assert!(app.unheard.is_empty(), "its reason is in that window");
+    }
+}
+
+#[test]
+fn what_was_not_sent_is_in_sight_and_can_be_copied() {
+    let long = "The orders are counted twice when the page is loaded again: \
+                look at the total first, then quit the shop and tell me.\n\n    \
+                let total = 2;\nand do it";
+    for (columns, rows) in [(80, 24), (100, 30)] {
+        let mut app = app();
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        burst(&mut app, "Hello. ", 50);
+        app.paste(long);
+        app.by_itself(|app| app.live_said(Said::Update(Update::Gone("closed".to_owned()))));
+        insta::assert_snapshot!(
+            format!("unsent_{columns}x{rows}"),
+            screen(&mut app, columns, rows)
+        );
+        // A drag over the whole window gives the text, in one piece.
+        assert_eq!(copied(&mut app, columns, rows), format!("Hello. {long}"));
+        // Nothing typed yet, and one that ran.
+        let mut app = viewing(80, 24);
+        let why = "The agent's process ended.".to_owned();
+        app.by_itself(|app| app.live_said(Said::Update(Update::Left(why))));
+        insta::assert_snapshot!(
+            format!("unsent_nothing_{columns}x{rows}"),
+            screen(&mut app, columns, rows)
+        );
+        // More than the window holds, and more than is kept.
+        app.paste(&"one more line\n".repeat(40));
+        insta::assert_snapshot!(
+            format!("unsent_long_{columns}x{rows}"),
+            screen(&mut app, columns, rows)
+        );
+        app.paste(&"x".repeat(30_000));
+        let shown = screen(&mut app, columns, rows);
+        assert!(
+            shown.contains("Cut: only the first 20000 characters"),
+            "{shown}"
+        );
+    }
+}
+
+/// What a drag over the text not sent copies.
+fn copied(app: &mut App, columns: u16, rows: u16) -> String {
+    let mut buffer = Buffer::empty(Rect::new(0, 0, columns, rows));
+    draw(app, &mut buffer);
+    let row = |y: u16| -> String { (0..columns).map(|x| buffer[(x, y)].symbol()).collect() };
+    let first = (0..rows).find(|y| row(*y).contains("Not sent,")).unwrap();
+    let left = row(first)
+        .split("Not sent,")
+        .next()
+        .unwrap()
+        .chars()
+        .count();
+    let (left, first) = (u16::try_from(left).unwrap(), first + 1);
+    let last = (first..rows)
+        .find(|y| row(*y).contains("esc closes"))
+        .unwrap()
+        - 2;
+    let mut select = crate::select::Select::default();
+    select.show(&mut buffer, crate::select::map::taken());
+    let mut act = |kind, column, row| {
+        let mouse = MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        select.mouse(mouse, 0)
+    };
+    act(MouseEventKind::Down(MouseButton::Left), left, first);
+    act(MouseEventKind::Drag(MouseButton::Left), columns - 1, last);
+    match act(MouseEventKind::Up(MouseButton::Left), columns - 1, last) {
+        crate::select::Act::Copy(text) => text,
+        other => panic!("{other:?}"),
     }
 }
 
@@ -858,7 +1076,7 @@ fn a_wheel_turn_scrolls_in_both_modes_and_changes_neither() {
             does(MouseEventKind::ScrollUp),
             Some(Effect::Relay(Input::Wheel { up: true, .. }))
         ));
-        let left = ratatui::crossterm::event::MouseButton::Left;
+        let left = MouseButton::Left;
         assert_eq!(does(MouseEventKind::Down(left)), None);
         assert_eq!(does(MouseEventKind::Up(left)), None);
         assert_eq!(mode(&app), before);
@@ -1192,7 +1410,7 @@ fn what_waits_gives_the_conversation_back_in_the_mode_it_had() {
 fn a_word_typed_once_the_view_ended_does_one_thing_at_most() {
     // `r` tries again, and the `i` after it writes to nobody.
     let ended = |update| {
-        let mut app = viewing(80, 24);
+        let mut app = reading(80, 24);
         app.live_said(Said::Update(update));
         pause(&mut app);
         app
@@ -1258,7 +1476,7 @@ fn what_is_typed_for_a_program_that_ends_without_a_screen_is_said_not_sent() {
     let gone = Update::Gone("the program ended (exit status: 1)".to_owned());
     app.by_itself(|app| app.live_said(Said::Update(gone)));
     assert_eq!(early.ready(app.live.as_ref()), []);
-    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+    assert_eq!(kept(&app), "hello");
 }
 
 #[test]
@@ -1291,7 +1509,7 @@ fn what_is_typed_waits_until_the_program_shown_reads_its_terminal() {
     app.by_itself(|app| app.live_said(Said::Update(gone)));
     assert!(app.live.as_ref().is_some_and(LiveView::unsent));
     assert_eq!(early.ready(app.live.as_ref()), []);
-    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
+    assert_eq!(kept(&app), "x");
     // It reads now.
     let (mut app, mut early) = typed();
     app.live_said(shown(false));

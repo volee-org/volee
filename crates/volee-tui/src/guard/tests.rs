@@ -277,10 +277,14 @@ fn a_view_that_cannot_open_does_not_leave_its_window_behind() {
     app.now += GUARD_MS;
     assert!(press(&mut app, KeyCode::Char('y')).is_some());
     app.now += 1_000;
-    // And the keys are not swallowed for ever.
-    press(&mut app, KeyCode::Esc);
-    assert!(app.asks.is_none() && app.live.is_none());
+    // Under it the person was writing: what they type stays a text.
+    assert!(app.asks.is_none() && app.live.is_some());
     assert!(screen(&mut app).contains("It runs in a terminal tab."));
+    app.now += 5_000;
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.live.is_some());
+    press(&mut app, KeyCode::Esc);
+    assert!(app.live.is_none() && app.overlay.is_none());
 }
 
 #[test]
@@ -301,8 +305,11 @@ fn what_was_being_typed_to_an_agent_is_not_a_command_when_its_view_ends() {
         screen(&mut app);
         app.now += 120;
         assert_eq!(press(&mut app, KeyCode::Enter), None);
-        assert!(screen(&mut app).contains("keys wait: this just changed"));
         typing_does_nothing(&mut app, "yes quit, merge my work");
+        // However long the person stops.
+        app.now += 60_000;
+        typing_does_nothing(&mut app, "quit it");
+        assert!(app.live.is_some() && app.dropped_words().is_none());
         assert_eq!(app.snapshot.decisions.len(), 1);
         assert!(matches!(app.act.mode, Mode::None));
     }
@@ -317,14 +324,13 @@ fn a_long_sentence_whose_view_closed_by_itself_never_reaches_the_tree() {
     let mut app = viewing("web-checkout", vec![permission("p1", "web-checkout")]);
     assert!(press(&mut app, KeyCode::Char('a')).is_some());
     app.by_itself(|app| app.live_said(Said::Instead(report)));
-    assert!(app.live.is_none());
     // Fourteen seconds of it.
     let long = "quit, then merge 2 of them if you may do it today ".repeat(2);
     typing_does_nothing(&mut app, &long);
     assert_eq!(app.view, View::Tree);
     assert_eq!(app.snapshot.decisions.len(), 1);
     assert!(matches!(app.act.mode, Mode::None));
-    assert!(app.live.is_none() && !app.filtering);
+    assert!(app.live.is_some() && !app.filtering);
 }
 
 #[test]
@@ -373,12 +379,22 @@ fn the_keys_that_leave_are_never_dropped() {
     );
 }
 
+/// A tool that died while it was typed in.
+fn tool_died() -> App {
+    let mut app = app("web-checkout", Vec::new());
+    app.open_tool(crate::popup::Tool::for_tests());
+    press(&mut app, KeyCode::Char('a'));
+    app.now += 50;
+    app.by_itself(|app| app.popup_said(Said::Update(Update::Left("killed".to_owned()))));
+    app
+}
+
 #[test]
 fn keys_are_not_dropped_for_ever() {
     // A sentence is waited for as long as it goes on, slowly typed too, and
     // said all along; a pause ends it.
     for every in [100, 300, 450] {
-        let mut app = just_ended("web-checkout");
+        let mut app = tool_died();
         for key in "quit it\nr y 2 m d ".chars().cycle().take(100) {
             app.now += every;
             let code = match key {
@@ -386,16 +402,16 @@ fn keys_are_not_dropped_for_ever() {
                 key => KeyCode::Char(key),
             };
             assert_eq!(press(&mut app, code), None, "{key} every {every} ms");
-            assert!(app.live.is_some() && app.guarded(), "every {every} ms");
+            assert!(app.live.is_none() && app.guarded(), "every {every} ms");
         }
         assert!(app.dropped_words().is_some());
         app.now += GUARD_MS;
         assert!(!app.guarded());
         press(&mut app, KeyCode::Enter);
-        assert!(app.live.is_none(), "a key on its own acts again");
+        assert!(app.live.is_some(), "a key on its own acts again");
     }
     // A key that writes nothing is not a sentence.
-    let mut app = just_ended("web-checkout");
+    let mut app = tool_died();
     app.now += 400;
     press(&mut app, KeyCode::Down);
     app.now += 100;
@@ -415,7 +431,7 @@ fn keys_are_not_dropped_for_ever() {
 
 #[test]
 fn a_dropped_paste_is_said() {
-    let mut app = just_ended("web-checkout");
+    let mut app = tool_died();
     assert_eq!(app.paste("a long text"), None);
     app.now += GUARD_MS;
     let shown = screen(&mut app);
@@ -875,14 +891,22 @@ fn a_filter_typed_before_the_first_agent_comes_is_whole() {
 
 #[test]
 fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
-    let mut app = just_ended("web-checkout");
-    typing_does_nothing(&mut app, "no, ");
-    app.now += 120;
-    press(&mut app, KeyCode::Esc);
-    assert!(app.live.is_none(), "esc left");
-    typing_does_nothing(&mut app, "quit, merge 2 of it");
-    assert_eq!(app.view, View::Tree);
-    assert!(app.overlay.is_none() && matches!(app.act.mode, Mode::None));
+    let mut app = App::new("volee");
+    for (key, held) in [
+        (KeyCode::Esc, KeyModifiers::NONE),
+        (KeyCode::Char('q'), KeyModifiers::CONTROL),
+    ] {
+        app = just_ended("web-checkout");
+        // Written for longer than what the end of the agent held.
+        app.now += 5_000;
+        typing_does_nothing(&mut app, "no, ");
+        app.now += 120;
+        app.key(KeyEvent::new(key, held));
+        assert!(app.live.is_none(), "{key:?} left");
+        typing_does_nothing(&mut app, "quit, merge 2 of it");
+        assert_eq!(app.view, View::Tree);
+        assert!(app.overlay.is_none() && matches!(app.act.mode, Mode::None));
+    }
     // After a pause the keys are volee's.
     app.now += GUARD_MS;
     press(&mut app, KeyCode::Char('2'));

@@ -62,6 +62,8 @@ enum Keys {
     Volee,
     /// Nobody's: the agent is no longer there.
     Nobody,
+    /// Still those of a text: the agent went away while it was written.
+    Text,
 }
 
 /// A window of the actions, and what it is about.
@@ -210,6 +212,7 @@ impl App {
             let keys = match (view.on(), view.typing()) {
                 (_, true) => Keys::Agent,
                 (true, false) => Keys::Volee,
+                (false, false) if view.bereft() => Keys::Text,
                 (false, false) => Keys::Nobody,
             };
             return Surface::Live(view.session.clone(), keys);
@@ -244,7 +247,7 @@ impl App {
     pub(crate) fn writes(&self) -> bool {
         match self.surface() {
             Surface::Popup | Surface::Filter(_) => true,
-            Surface::Live(_, keys) => keys == Keys::Agent,
+            Surface::Live(_, keys) => matches!(keys, Keys::Agent | Keys::Text),
             Surface::Overlay(_) => matches!(self.overlay, Some(Overlay::New(_))),
             Surface::Asks(..) | Surface::Window(_) => {
                 self.act.typing()
@@ -294,7 +297,8 @@ impl App {
             (old, new) => old == new,
         };
         // The text being typed went on into that window: nothing acts there.
-        if same || matches!(self.act.mode, Mode::Gone { .. }) {
+        let goes_on = matches!(after, Surface::Live(_, Keys::Text));
+        if same || goes_on || matches!(self.act.mode, Mode::Gone { .. }) {
             return;
         }
         let typing = self
@@ -347,14 +351,26 @@ impl App {
             return true;
         }
         self.count(key);
-        self.guard.last = Some((key, self.now));
+        let last = self.guard.last.replace((key, self.now));
+        let surface = self.surface();
+        let a_text = matches!(surface, Surface::Live(_, Keys::Text));
         if self.leaves(key) {
-            self.guard.carried =
-                key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded();
+            // Whoever wrote a moment ago may write on.
+            let writing = last.is_some_and(|(_, at)| self.now - at < TYPING_MS);
+            self.guard.carried = if a_text {
+                writing
+            } else {
+                key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded()
+            };
             self.guard.burst = 0;
             return false;
         }
-        let surface = self.surface();
+        // No key acts there: each is a part of the text.
+        if a_text {
+            self.guard.rest = 0;
+            self.guard.burst = 0;
+            return false;
+        }
         // The rest of a word goes with its first letter, however long it is.
         if self.now >= self.guard.rest || self.guard.run.letters <= 1 {
             self.guard.rest = 0;
@@ -443,10 +459,11 @@ impl App {
     }
 
     /// To call after a key: an `esc` in the middle of a sentence closes what
-    /// had just ended under it, and does not make commands of the rest.
+    /// ended under it, and does not make commands of the rest.
     pub(crate) fn carry_the_hold(&mut self) {
         if std::mem::take(&mut self.guard.carried) {
             self.guard.at = Some(self.surface());
+            self.guard.held = Held::Text;
             self.guard.until = self.now + GUARD_MS;
         }
     }
@@ -539,6 +556,9 @@ impl App {
     /// Whether a paste is dropped: it is text, for what takes text.
     pub(crate) fn drops_paste(&self) -> bool {
         let surface = self.surface();
+        if matches!(surface, Surface::Live(_, Keys::Text)) {
+            return false;
+        }
         let same = self
             .guard
             .at

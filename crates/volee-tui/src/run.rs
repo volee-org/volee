@@ -2100,6 +2100,11 @@ mod tests {
         Message::Input(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)))
     }
 
+    fn ctrl_q() -> Message {
+        let key = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+        Message::Input(Event::Key(key))
+    }
+
     #[test]
     fn the_loop_drops_the_keys_and_pastes_that_follow_a_change_by_itself() {
         let gone = || Message::Live(3, live::Said::Update(Update::Gone("closed".to_owned())));
@@ -2109,19 +2114,35 @@ mod tests {
         // An older view is not heard, and holds nothing.
         received(&mut app, &mut None, gone(), (4, 0));
         assert!(!app.guarded());
+        // In NORMAL what follows its end is held.
+        received(&mut app, &mut None, ctrl_q(), (3, 0));
+        app.now += 1_000;
         received(&mut app, &mut None, gone(), (3, 0));
         assert!(app.guarded());
-        for typed in [
-            key(KeyCode::Enter),
-            key(KeyCode::Char('q')),
-            Message::Input(Event::Paste("text".to_owned())),
-        ] {
+        let typed = || {
+            [
+                key(KeyCode::Enter),
+                key(KeyCode::Char('q')),
+                Message::Input(Event::Paste("text".to_owned())),
+            ]
+        };
+        for typed in typed() {
             assert_eq!(received(&mut app, &mut None, typed, (3, 0)), None);
-            assert!(app.live.is_some());
+            assert!(app.live.is_some() && app.dropped_words().is_some());
         }
         // The person's own key holds nothing.
         received(&mut app, &mut None, key(KeyCode::Esc), (3, 0));
         assert!(app.live.is_none());
+        // In INSERT it is kept as the text it is, whenever it comes.
+        let mut app = viewing();
+        received(&mut app, &mut None, gone(), (3, 0));
+        for pause in [0, 10_000] {
+            app.now += pause;
+            for typed in typed() {
+                assert_eq!(received(&mut app, &mut None, typed, (3, 0)), None);
+            }
+        }
+        assert_eq!(app.live.as_ref().unwrap().text.text(), "\nqtext\nqtext");
         let mut app = viewing();
         app.live = None;
         received(&mut app, &mut None, key(KeyCode::Char('/')), (3, 0));

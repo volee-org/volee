@@ -90,12 +90,16 @@ pub(crate) struct Watch {
 impl App {
     /// What the screen says to press to open the window: the chord the person
     /// set, else `n`, after the key that leaves INSERT where that is needed.
+    /// Empty where no key does.
     pub(crate) fn asks_opener(&self) -> String {
         let chosen = self.act.settings.requests.parse::<Chord>().ok();
         if let Some(chord) = chosen.filter(|chord| chord.ctrl || chord.alt) {
             return chord.to_string();
         }
-        if self.live.as_ref().is_some_and(LiveView::typing) {
+        if self.live.as_ref().is_some_and(LiveView::bereft) {
+            // Every letter is text there.
+            String::new()
+        } else if self.live.as_ref().is_some_and(LiveView::typing) {
             format!("{} n", self.back_key())
         } else {
             "n".to_owned()
@@ -312,7 +316,7 @@ impl App {
     pub(crate) fn late_for_the_asks(&self, key: Option<KeyEvent>) -> bool {
         self.watch.closed.is_some_and(|(at, left)| {
             let writes = left
-                && self.live.as_ref().is_some_and(LiveView::typing)
+                && self.live.as_ref().is_some_and(|v| v.typing() || v.bereft())
                 && !key.is_some_and(|key| self.only_leaves(key));
             (0..LATE_MS).contains(&(self.now - at)) && !writes
         })

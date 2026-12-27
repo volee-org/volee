@@ -474,12 +474,23 @@ The mode shows three times: its name, ` NORMAL ` or ` INSERT `, the colour of th
 frame, and the cursor, drawn only in INSERT. A click never changes it.
 
 **What you type goes to one place, whole.** After `i`, everything goes to the
-agent in the order you typed it, even while its screen is still being reached; if
-it cannot be reached in the end, or you close the conversation before, volee says that
-what you typed was not sent, and it never is. A
+agent in the order you typed it, even while its screen is still being reached. If
+you leave before it is, volee says that what you typed was not sent, and it never is. A
 paste in NORMAL acts on nothing and does not reach the agent, and volee says so. The
 same goes for a text typed in one go, but for its first letter, which is a key like
 any other: volee cannot know yet that more follows.
+
+**When the agent goes away while you write**, or cannot be shown after all, the
+window stays, says why, and no letter becomes a command of volee, however long you
+stop. What was not sent is written there: what still waited for the agent, then all
+that you type or paste from then on, `enter` included. Select it with the mouse to
+copy it; the arrows and the wheel move in it when it is long. Only `esc` and `ctrl+q`
+close, and the bottom line says how to open the agent again from there. The text goes
+with the window: volee writes it nowhere, and keeps 20,000 characters at most (it says
+when it cut). What you typed in the last moment may have gone to a program that never
+read it: volee cannot tell, and says so. In NORMAL the keys work as they do in any
+window that ended: `r` tries again when a multiplexer did not answer, `↵`, `q` and
+`esc` close.
 
 **The history** is the agent's own when its program reads the mouse, as Claude Code
 does on the whole screen: volee turns the wheel for you, and types nothing.

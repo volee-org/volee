@@ -30,12 +30,16 @@ Half a dozen places had a delay of their own, and others had none.
 - **A burst is held whole or not at all.** The keys that follow a dropped one go
   with it until a quarter of a second without a key: dropping the `/` alone made
   commands of the letters of a filter. For the same reason `/` is never refused,
-  even with no agent to filter yet. On a view that ended, `Enter`, `q` and `r` act
+  even with no agent to filter yet. On a view that ended in NORMAL, `Enter`, `q` and `r` act
   only at the start of a word; `esc` and the back key always do.
 - In the middle of a sentence, each letter dropped starts the half second again,
-  for as long as the person types on: only a pause ends it. That is only where text is written: an agent that
-  left, or one that opens by itself, which must not get the end of a sentence
+  for as long as the person types on: only a pause ends it. That is only where text is written: a tool
+  that ended, or an agent that opens by itself, which must not get the end of a sentence
   without its beginning.
+- **An agent that goes away while it is written to holds nothing, and makes no command
+  of anything**, whatever the pause: what is typed stays a text, in sight, until `esc` or
+  the back key ([0064](0064-a-conversation-has-two-modes.md)). Those two leave at once,
+  and the rest of the sentence, if it goes on, is held on what is under.
 - **The keys that leave always pass**: the back key, the key of the requests while their
   window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An
   `esc` in the middle of a sentence closes what had just ended, and the rest of the
@@ -72,7 +76,8 @@ Half a dozen places had a delay of their own, and others had none.
   is the price of never acting on the wrong thing.
 - Someone who types on without looking loses all of it until they pause, and the
   bottom line says so. After a pause of half a second, what they type next is read as
-  keys, or sent to an agent that just opened by itself.
+  keys, or sent to an agent that just opened by itself. Not after an agent that went away
+  under a text: there the keys never come back by themselves.
 - `ctrl+c` meant for an agent, pressed just after its view ended by itself and
   was left, or gave way to a message, quits volee. The agents go on.
 - A script that drives volee must pause after what opens by itself.

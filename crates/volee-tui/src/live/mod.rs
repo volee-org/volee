@@ -5,6 +5,7 @@
 
 pub(crate) mod draw;
 pub(crate) mod io;
+mod unsent;
 
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use volee_live::{Code, Frame, History, Input, Key, Update};
 
 use crate::app::{App, Connection, Effect, Overlay, Report};
 use crate::can::Do;
+use unsent::Unsent;
 
 /// Where a view is in its life.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub(crate) enum Phase {
     Gone(String),
     /// The multiplexer does not answer.
     Unreachable(String),
+    /// It has no view, and the person was already writing to it; why.
+    Elsewhere(String),
 }
 
 /// Whose keys are typed in a conversation, as in Vim.
@@ -86,6 +90,9 @@ pub(crate) struct LiveView {
     fresh: bool,
     /// Something was typed for the agent before its screen was reached.
     waiting: bool,
+    /// What was typed for it in INSERT and is not sent: what waits, then what
+    /// is typed once it is gone.
+    pub(crate) text: Unsent,
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
@@ -112,6 +119,7 @@ impl LiveView {
             mode: ViewMode::Normal,
             fresh: false,
             waiting: false,
+            text: Unsent::default(),
             own: false,
             sized: None,
             frame: None,
@@ -162,6 +170,12 @@ impl LiveView {
     /// Whether keys go to the pane.
     pub(crate) fn typing(&self) -> bool {
         self.on() && self.mode == ViewMode::Insert
+    }
+
+    /// Whether the agent went away while the person wrote to it: what they type
+    /// is still that text, until they leave.
+    pub(crate) fn bereft(&self) -> bool {
+        !self.on() && self.mode == ViewMode::Insert
     }
 
     /// Whether keys were typed for the agent and never reached it.
@@ -408,6 +422,7 @@ impl App {
         let fresh = std::mem::take(&mut view.fresh);
         if is(back, key) {
             if view.typing() {
+                // From there on what was typed is said, not shown.
                 view.mode = ViewMode::Normal;
             } else {
                 self.leave_view(key);
@@ -420,8 +435,14 @@ impl App {
                 return None;
             }
             let sent = relayed(key).map(|key| Effect::Relay(Input::Key(key)));
-            self.note_waiting(sent.is_some());
+            if sent.is_some() {
+                self.note_waiting(|unsent| unsent.key(key));
+            }
             return sent;
+        }
+        if view.bereft() {
+            self.unsent_key(key);
+            return None;
         }
         if !view.on() {
             return self.ended_key(key);
@@ -429,14 +450,18 @@ impl App {
         self.normal_key(key, fresh)
     }
 
-    /// Notes that something was typed while the agent is not reached yet.
-    fn note_waiting(&mut self, sent: bool) {
-        if let Some(view) = &mut self.live {
-            view.waiting |= sent && view.phase == Phase::Opening;
+    /// Notes what was typed while the agent is not reached yet: `write` adds it
+    /// to what is not sent.
+    fn note_waiting(&mut self, write: impl FnOnce(&mut Unsent)) {
+        if let Some(view) = &mut self.live
+            && view.phase == Phase::Opening
+        {
+            view.waiting = true;
+            write(&mut view.text);
         }
     }
 
-    /// A key once the agent left, or its pane.
+    /// A key once the agent left, or its pane, in NORMAL.
     fn ended_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let view = self.live.as_ref()?;
         match key.code {
@@ -688,10 +713,14 @@ impl App {
     /// NORMAL and no key goes with it: what is being typed is for the old one,
     /// so it is held (ADR 0041), and what the old one never got is said.
     /// A window open over the conversation stays. The effect opens the new
-    /// screen, which closes the old one.
+    /// screen, which closes the old one. A text whose agent went away stays: only
+    /// the person leaves it.
     #[allow(dead_code)] // For the settings of an agent.
     pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Option<Effect> {
-        let view = self.live.as_ref().filter(|view| view.session == from)?;
+        let view = self.live.as_ref()?;
+        if view.session != from || view.bereft() {
+            return None;
+        }
         let lost = view.loses();
         let opened = LiveView::opening(to, &view.name);
         let before = self.before();
@@ -709,8 +738,14 @@ impl App {
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {
         let view = self.live.as_ref()?;
         if view.typing() {
-            self.note_waiting(true);
+            self.note_waiting(|unsent| unsent.add(text));
             return Some(Effect::Relay(pasted(text)));
+        }
+        if view.bereft() {
+            if let Some(view) = &mut self.live {
+                view.text.add(text);
+            }
+            return None;
         }
         if view.on() {
             self.refused("paste");
@@ -727,6 +762,14 @@ impl App {
             && self.watch.at.is_some_and(|badge| badge.contains(at))
         {
             self.open_asks();
+            return None;
+        }
+        if let Some(view) = self.live.as_mut().filter(|view| view.bereft()) {
+            match mouse.kind {
+                MouseEventKind::ScrollUp => view.text.turn(true, unsent::TURN),
+                MouseEventKind::ScrollDown => view.text.turn(false, unsent::TURN),
+                _ => {}
+            }
             return None;
         }
         let view = self.live.as_ref().filter(|v| v.on())?;
@@ -805,12 +848,15 @@ impl App {
                 view.multiplexer = "volee";
                 view.own = true;
             }
+            // Nobody types into it again by itself.
+            Said::Update(Update::Frame(_)) if view.bereft() => {}
             Said::Update(Update::Frame(frame)) => {
                 // A program that does not read its terminal yet may be showing
                 // why it ends: what was typed still waits here.
                 if !frame.waits {
                     view.phase = Phase::Live;
                     view.waiting = false;
+                    view.text = Unsent::of_the_rest();
                 }
                 view.frame = Some(frame);
             }
@@ -820,6 +866,10 @@ impl App {
                 self.panes.remove(&view.session);
             }
             Said::Update(Update::Unreachable(why)) => view.phase = Phase::Unreachable(why),
+            // The person writes: the view stays, says why, and keeps the text.
+            Said::Instead(report) if view.mode == ViewMode::Insert => {
+                view.phase = Phase::Elsewhere(report.lines.join("\n").trim().to_owned());
+            }
             // The window over the view is being used: the view stays under
             // it, and says why when it is left.
             Said::Instead(report) if self.asks.is_some() => {

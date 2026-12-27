@@ -381,6 +381,7 @@ fn header(app: &App, view: &LiveView, buffer: &mut Buffer, info: &str) {
         (Phase::Left(_), _) => ("◌", "left".to_owned(), theme::DIM.into()),
         (Phase::Gone(_), _) => ("◌", "gone".to_owned(), theme::DIM.into()),
         (Phase::Unreachable(_), _) => ("?", "unreachable".to_owned(), theme::RED.into()),
+        (Phase::Elsewhere(_), _) => ("?", "no view".to_owned(), theme::RED.into()),
         (_, Some(agent)) => {
             let status = app.status(agent);
             (status.glyph(), status.words(), color(status))
@@ -464,6 +465,17 @@ fn mode_words(app: &App, view: &LiveView) -> (&'static str, theme::Role, String,
     let to = back_to(app);
     let way = format!("{back} back to {to}");
     let sent = "nothing you type is sent".to_owned();
+    let (sent, way, left) = if view.bereft() {
+        let closes = match app.opens_again(view) {
+            Some(again) => format!("esc closes, then {again}"),
+            None if app.setup.is_some() => "esc closes, back to the setup".to_owned(),
+            None => "esc closes".to_owned(),
+        };
+        (sent, closes.clone(), closes)
+    } else {
+        let left = format!("esc or {way}");
+        (sent, way, left)
+    };
     match view.phase {
         _ if app.asks.is_some() => (
             "FOR YOU",
@@ -486,9 +498,9 @@ fn mode_words(app: &App, view: &LiveView) -> (&'static str, theme::Role, String,
             format!("i writes to {}", view.name),
             format!("? keys   esc back to {to}"),
         ),
-        Phase::Left(_) => ("LEFT", theme::RED, sent, format!("esc or {way}")),
-        Phase::Gone(_) => ("GONE", theme::RED, sent, format!("esc or {way}")),
-        Phase::Unreachable(_) => ("VIEW", theme::RED, sent, way),
+        Phase::Left(_) => ("LEFT", theme::RED, sent, left),
+        Phase::Gone(_) => ("GONE", theme::RED, sent, left),
+        Phase::Unreachable(_) | Phase::Elsewhere(_) => ("VIEW", theme::RED, sent, way),
     }
 }
 
@@ -530,12 +542,17 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         return;
     }
     let mark = format!(" ● {waiting} FOR YOU ");
-    let opens = format!(" {} opens", app.asks_opener());
+    let opens = match app.asks_opener() {
+        key if key.is_empty() => key,
+        key => format!(" {key} opens"),
+    };
     let news = app
         .asks_news()
         .map_or_else(String::new, |news| format!("  {news}"));
     let short = if view.on() && !view.typing() && app.asks.is_none() {
         "esc back".to_owned()
+    } else if view.bereft() && app.asks.is_none() {
+        "esc closes".to_owned()
     } else {
         format!("{back} back")
     };
@@ -582,7 +599,11 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
 }
 
 /// A window over the last screen, saying why nothing moves any more.
-fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
+fn ended(app: &App, view: &mut LiveView, buffer: &mut Buffer, body: Rect) {
+    if view.bereft() {
+        super::unsent::draw(view, buffer, body);
+        return;
+    }
     let back = app.back_key();
     let to = back_to(app);
     let (title, why, keys) = match &view.phase {
@@ -594,7 +615,8 @@ fn ended(app: &App, view: &LiveView, buffer: &mut Buffer, body: Rect) {
             why,
             format!("r try again     ↵ or {back} back to {to}"),
         ),
-        Phase::Opening | Phase::Live => return,
+        // It is only under a text.
+        Phase::Elsewhere(_) | Phase::Opening | Phase::Live => return,
     };
     let width = body.width.saturating_sub(4).min(76);
     let inner = usize::from(width.saturating_sub(6));
@@ -766,7 +788,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
         }
     }
     header(app, &view, buffer, &info);
-    ended(app, &view, buffer, body);
+    ended(app, &mut view, buffer, body);
     if app.asks.is_some() || app.overlay.is_some() {
         view.cursor = None;
     }
