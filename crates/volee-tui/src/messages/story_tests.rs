@@ -1,5 +1,6 @@
 //! « Between agents » by its keys, on the state and on its screens.
 
+use ratatui::buffer::Buffer;
 use volee_proto::letters::{Letter, LetterState};
 
 use super::night::night;
@@ -307,4 +308,33 @@ fn the_screens_of_the_story() {
             screen(&mut app, size)
         );
     }
+}
+
+/// How long one picture takes, all unfolded: `cargo nextest run -p volee-tui
+/// a_picture_of_a_big_night --run-ignored only --no-capture`.
+#[test]
+#[ignore = "it measures, and a busy machine is slow"]
+#[allow(clippy::print_stdout)]
+fn a_picture_of_a_big_night() {
+    let mut app = story(big_night());
+    app.aviary.terminal.colors = true;
+    app.aviary.terminal.octants = true;
+    let messages = app.talk.page.clone().unwrap().said.messages;
+    app.talk.open.extend(messages.into_iter().map(|m| m.id));
+    let mut buffer = Buffer::empty(Rect::new(0, 0, SIZES[0].0, SIZES[0].1));
+    let mut draw = |app: &mut App| {
+        let started = std::time::Instant::now();
+        crate::draw::draw(app, &mut buffer);
+        started.elapsed()
+    };
+    let first = draw(&mut app);
+    let mut worst = std::time::Duration::ZERO;
+    let mut all = std::time::Duration::ZERO;
+    for _ in 0..200 {
+        app.story_step(-1);
+        let took = draw(&mut app);
+        worst = worst.max(took);
+        all += took;
+    }
+    println!("first {first:?}, then {:?} each, {worst:?} at worst", all / 200);
 }

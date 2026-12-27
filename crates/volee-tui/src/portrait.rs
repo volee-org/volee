@@ -508,11 +508,17 @@ mod tests {
                 (Crop::Bust, Fineness::Half),
                 (Crop::Head, Fineness::Half),
             ] {
-                for (lead, scarf) in [(false, None), (false, Some(hue::PEACH)), (true, None)] {
+                for (lead, scarf, cap) in [
+                    (false, None, false),
+                    (false, Some(hue::PEACH), false),
+                    (true, None, false),
+                    (false, None, true),
+                ] {
                     let photos = states.map(|state| {
                         let mut shot = shot(state, crop, fine, plumage);
                         shot.lead = lead;
                         shot.dress.scarf = scarf;
+                        shot.dress.cap = cap;
                         photo(shot)
                     });
                     let (width, height) = crop.size();
