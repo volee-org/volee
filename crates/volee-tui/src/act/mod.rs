@@ -77,6 +77,12 @@ pub enum Call {
     Disk,
     /// Removes these builds, one worktree after the other.
     Clean(volee_proto::disk::CleanParams),
+    /// The settings of an agent today.
+    Tuning(String),
+    /// Change them.
+    Tune(Box<volee_proto::tune::AskParams>),
+    /// Let go of the change that waits for it.
+    TuneCancel(String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -134,6 +140,10 @@ pub enum Reply {
     Setting(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
+    /// The settings of an agent, or why they are not read.
+    Tuning(String, Result<volee_proto::tune::Tuning, String>),
+    /// What came of a change of them, or of a cancel.
+    Tuned(String, Acted),
     /// Whether volee holds a message: the session, its key, the answer.
     Letter(String, String, Result<LetterSent, String>),
     /// A message was taken back, or not: the session, its words.
@@ -2004,6 +2014,8 @@ impl App {
             Reply::Setting(said) => return self.setting_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
+            Reply::Tuning(session, read) => self.tuning_read(&session, read),
+            Reply::Tuned(session, said) => return self.tuned(&session, &said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {

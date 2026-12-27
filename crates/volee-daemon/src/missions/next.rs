@@ -91,7 +91,7 @@ pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
     let asked = snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id);
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings());
     let still = matches!(
         agent.state,
         Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)

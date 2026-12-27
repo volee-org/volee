@@ -309,3 +309,20 @@ fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
     keys(&mut demo, "y");
     assert_eq!(demo.over(), Vec::<String>::new());
 }
+
+#[test]
+fn the_settings_of_an_invented_agent_change_on_screen() {
+    let mut demo = demo();
+    let session = demo.selected.clone().unwrap();
+    let before = demo.agent(&session).unwrap().model.clone();
+    keys(&mut demo, ",");
+    press(&mut demo, KeyCode::Tab);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("permissions"), "{shown}");
+    press(&mut demo, KeyCode::Right);
+    press(&mut demo, KeyCode::Enter);
+    let agent = demo.agent(&session).unwrap();
+    assert_ne!(agent.model, before);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("It is back"), "{shown}");
+}

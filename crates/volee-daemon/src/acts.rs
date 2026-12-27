@@ -80,6 +80,9 @@ pub(crate) async fn decide(
     if params.id.starts_with(crate::waits::CARD_PREFIX) {
         return crate::waits::answer(shared, peer, params).await;
     }
+    if params.id.starts_with(volee_proto::tune::CARD_PREFIX) {
+        return crate::tune::card::answer(shared, peer, params).await;
+    }
     let services = services(shared)?;
     let card = services
         .decisions

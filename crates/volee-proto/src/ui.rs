@@ -646,6 +646,15 @@ pub struct DecisionCard {
     pub asked_by: Option<String>,
 }
 
+impl DecisionCard {
+    /// Whether volee asks it, about the settings of the agent: the agent itself
+    /// waits for nothing.
+    #[must_use]
+    pub fn is_about_settings(&self) -> bool {
+        self.id.starts_with(crate::tune::CARD_PREFIX)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1133,7 +1133,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         (_, Some(crate::app::Overlay::New(_))) => ("NEW".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Themes(_))) => ("THEME".to_owned(), theme::YELLOW.into()),
         (_, Some(crate::app::Overlay::Wait(_))) => ("BIRDS".to_owned(), theme::YELLOW.into()),
-        (_, Some(crate::app::Overlay::Settings(_))) => {
+        (_, Some(crate::app::Overlay::Settings(_) | crate::app::Overlay::AgentSettings(_))) => {
             ("SETTINGS".to_owned(), theme::YELLOW.into())
         }
         (_, Some(crate::app::Overlay::Sound(_))) => ("SOUND".to_owned(), theme::YELLOW.into()),

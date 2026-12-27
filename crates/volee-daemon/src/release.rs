@@ -92,7 +92,7 @@ fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
     let asked = snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id);
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings());
     let state = agent.state.as_ref();
     if asked || matches!(state, Some(AgentState::NeedsInput { .. })) {
         Some("it asks something that nobody answered yet".to_owned())

@@ -3124,6 +3124,124 @@ async fn a_session_being_released_is_nobody_elses() {
     );
 }
 
+/// Its settings were changed twice, each time in a copy of its conversation
+/// (ADR 0067): every command is about the last one, and the sessions before,
+/// which Claude Code still lists, neither stand for it nor hold anything.
+#[tokio::test]
+#[allow(clippy::too_many_lines)] // One story, told in order.
+async fn the_sessions_an_agent_left_hold_nothing_and_stand_for_nobody() {
+    let crew = Crew::new().await;
+    assert!(crew.deliver().await.ok);
+    let database = Paths::rooted(crew.daemon.root.join("volee")).database();
+    let store = Store::open(&database).unwrap();
+    store.go_on("s-two", "s-copy", "settings", 20_000).unwrap();
+    store.go_on("s-copy", "s-last", "settings", 30_000).unwrap();
+    let list = |lives: bool| {
+        let here = |id: &str| listed(id, &crew.second, pid());
+        let left = |id: &str| ListedSession {
+            alive: false,
+            pid: None,
+            ..here(id)
+        };
+        let last = if lives {
+            here("s-last")
+        } else {
+            left("s-last")
+        };
+        crew.daemon.harness.set(vec![
+            listed("s-coord", &crew.daemon.repo, pid()),
+            listed("s-one", &crew.first, pid()),
+            left("s-two"),
+            left("s-copy"),
+            last,
+        ]);
+    };
+    let shown = async |lives: bool| {
+        for _ in 0..TRIES {
+            let agents = snapshot(&crew.daemon.socket).await.agents;
+            let mut newest = agents.iter().filter(|a| a.session_id == "s-last");
+            if newest.any(|a| a.alive == lives && a.mission.as_deref() == Some("refunds")) {
+                return agents;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the last copy never took the place of the worker");
+    };
+    list(true);
+    let agents = shown(true).await;
+    let before = |a: &volee_proto::ui::UiAgent| ["s-two", "s-copy"].contains(&&*a.session_id);
+    assert!(!agents.iter().any(before), "{agents:?}");
+
+    // Resume: nothing starts what it left.
+    for old in ["s-two", "s-copy"] {
+        let params = volee_proto::again::ClaimParams {
+            session_id: old.to_owned(),
+            ..Default::default()
+        };
+        let said = crew.client.call::<volee_proto::again::AgainClaim>(params);
+        assert_eq!(said.await.unwrap().start, None, "{old}");
+    }
+    // Tidy: the copy works there, whatever became of the sessions before.
+    let tidy = async || {
+        let params = TidyWorktree {
+            repo: crew.daemon.repo.clone(),
+            path: crew.second.clone(),
+            closing: Some("refunds".to_owned()),
+            ..TidyWorktree::default()
+        };
+        crew.client.call::<WorktreesTidy>(params).await.unwrap()
+    };
+    let said = tidy().await;
+    assert!(!said.ok && crew.second.exists(), "{said:?}");
+    // Close: to stop a session it left is not to stop it.
+    let ending = |sessions: &[&str], leaves: &[&str]| {
+        let owned = |ids: &[&str]| ids.iter().map(|&id| id.to_owned()).collect::<Vec<_>>();
+        volee_proto::records::EndingParams {
+            sessions: owned(sessions),
+            mission: Some("refunds".to_owned()),
+            undone: vec![1, 2],
+            leaves: Some(owned(leaves)),
+            ends: true,
+            by: None,
+        }
+    };
+    let ended = async |params| {
+        let said = crew
+            .client
+            .call::<volee_proto::records::RecordsEnding>(params);
+        said.await.map(|_| ()).map_err(|error| error.to_string())
+    };
+    let said = ended(ending(&["s-two", "s-copy"], &["s-coord", "s-one"])).await;
+    let said = said.unwrap_err();
+    assert!(said.contains("runs in it"), "{said}");
+
+    // Release: by its last session, or by its name.
+    for (who, ok) in [
+        ("s-two", false),
+        ("s-copy", false),
+        ("s-last", true),
+        ("two", true),
+    ] {
+        let said = crew.release(who, ReleaseStep::Check).await;
+        assert_eq!(said.ok, ok, "{who}: {said:?}");
+    }
+    list(false);
+    shown(false).await;
+    let said = crew.release("s-last", ReleaseStep::Done).await;
+    assert!(said.ok, "{said:?}");
+    let mut said = tidy().await;
+    for _ in 0..TRIES {
+        if said.ok {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        said = tidy().await;
+    }
+    assert!(said.ok && !crew.second.exists(), "{said:?}");
+    let said = ended(ending(&[], &["s-coord", "s-one"])).await;
+    assert!(said.is_ok(), "{said:?}");
+}
+
 /// Closing has its own rule: it is checked for each worktree, whoever asks and
 /// whatever they say (ADRs 0028 and 0050).
 #[tokio::test]

@@ -201,6 +201,7 @@ fn rings_at(
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
         || card.id.starts_with(volee_proto::prepare::CARD_PREFIX)
+        || card.is_about_settings()
     {
         return None;
     }

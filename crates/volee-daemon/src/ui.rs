@@ -890,7 +890,6 @@ pub(crate) fn launches_changed(shared: &Shared) {
 /// The agent of the session `from` goes on in the session `into`, which the
 /// caller knows to be the same agent (ADR 0063): everything kept for it goes
 /// with it, before anything is handed to it. Whether something moved.
-#[allow(dead_code)] // Its caller comes with the settings of a running agent.
 pub(crate) async fn go_on(
     shared: &Arc<Shared>,
     from: String,
@@ -1900,6 +1899,7 @@ impl Sources {
         if let Some(path) = self.files.roles_file.as_deref() {
             let path = path.with_file_name(crate::tune::FILE);
             crate::tune::show(&path, &launches, &|id| self.digest(id), &mut agents);
+            decisions.extend(crate::tune::card::requests(&agents));
         }
         let missions_closed = |name: &str| {
             let mut named = missions.iter().filter(|mission| mission.name == name);
@@ -1919,7 +1919,9 @@ impl Sources {
         );
         // A held request says since when better than the last hook does.
         for agent in &mut agents {
-            if let Some(held) = decisions.iter().find(|d| d.session_id == agent.session_id) {
+            let asks =
+                |d: &&DecisionCard| d.session_id == agent.session_id && !d.is_about_settings();
+            if let Some(held) = decisions.iter().find(asks) {
                 agent.since = Some(held.created_at);
             }
         }
@@ -1979,7 +1981,7 @@ impl Sources {
             agents,
             digest: &|session| self.digest(session),
             awaited: &|session| {
-                decisions.iter().any(|d| d.session_id == session)
+                (decisions.iter()).any(|d| d.session_id == session && !d.is_about_settings())
                     || letters.as_ref().is_none_or(|letters| {
                         letters.iter().any(|letter| {
                             letter.session_id == session

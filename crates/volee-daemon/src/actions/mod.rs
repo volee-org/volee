@@ -270,6 +270,12 @@ impl Handing {
         held.claimed.get(session).is_some_and(Claimed::stands)
     }
 
+    /// Whether the settings of `session` are being changed.
+    fn changes(&self, session: &str) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        (held.claimed.get(session)).is_some_and(|claim| claim.what == For::Change)
+    }
+
     /// Whether a client starts `session` again.
     fn starts_again(&self, session: &str) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -720,6 +726,12 @@ impl Actions {
         )
     }
 
+    /// The session that has the work of `session` now, when it is another one.
+    pub(crate) fn end_of(&self, session: &str) -> Option<String> {
+        let ways = crate::follow::Ways::read(&self.lock());
+        ways.left(session).then(|| ways.end(session).to_owned())
+    }
+
     /// Why `session` is not started again, nor told anything: its work goes on
     /// in another one (ADR 0063).
     fn went_on(&self, session: &str) -> Option<String> {
@@ -765,6 +777,15 @@ impl Actions {
     /// (ADR 0067).
     pub(crate) fn claim_to_change(&self, session: &str) -> Result<(), String> {
         self.handing.claim(session, For::Change)
+    }
+
+    /// Keeps the copy an agent goes on in as well: from the moment volee knows
+    /// that it is that agent, what waits is for it.
+    pub(crate) fn claim_copy(&self, copy: &str) -> Result<(), String> {
+        if self.handing.changes(copy) {
+            return Ok(());
+        }
+        self.claim_to_change(copy)
     }
 
     /// The change of `session` is over.

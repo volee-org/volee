@@ -692,7 +692,7 @@ pub(crate) fn events(
         for card in snapshot
             .decisions
             .iter()
-            .filter(|card| card.session_id == child.session_id)
+            .filter(|card| card.session_id == child.session_id && !card.is_about_settings())
         {
             let event = |key: String, what: What, summary: String, text: String| Event {
                 held_until: Some(card.expires_at),
@@ -771,7 +771,7 @@ pub(crate) fn events(
             }) if !snapshot
                 .decisions
                 .iter()
-                .any(|c| c.session_id == child.session_id) =>
+                .any(|c| c.session_id == child.session_id && !c.is_about_settings()) =>
             {
                 let since = child.since.unwrap_or_default();
                 found.push(Event {

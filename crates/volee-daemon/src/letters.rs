@@ -100,7 +100,7 @@ fn asks(snapshot: &Snapshot, agent: &UiAgent) -> Option<&'static str> {
     snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id)
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings())
         .then_some("it asks you something")
 }
 

@@ -112,7 +112,7 @@ impl Window {
     }
 
     /// What is chosen on the line `at`, when it is not what is there today.
-    fn new(&self, at: usize) -> Option<usize> {
+    fn moved(&self, at: usize) -> Option<usize> {
         let setting = self.tuning()?.setting(Field::ALL[at])?;
         self.chosen[at].filter(|chosen| Some(*chosen) != today(setting))
     }
@@ -139,12 +139,12 @@ impl Window {
 
     /// What `↵` asks for.
     fn wanted(&self) -> Wanted {
-        let word = |at: usize| Some(choices(Field::ALL[at])[self.new(at)?].to_owned());
+        let word = |at: usize| Some(choices(Field::ALL[at])[self.moved(at)?].to_owned());
         Wanted {
             model: word(0),
             effort: word(1),
             permission_mode: word(2),
-            lead_answers: self.new(3).map(|at| ANSWERS[at]),
+            lead_answers: self.moved(3).map(|at| ANSWERS[at]),
         }
     }
 
@@ -173,7 +173,7 @@ impl App {
             ..Window::default()
         };
         let read = Call::Tuning(window.session.clone());
-        self.overlay = Some(Overlay::AgentSettings(window));
+        self.overlay = Some(Overlay::AgentSettings(Box::new(window)));
         Some(Effect::Call(read))
     }
 
@@ -221,7 +221,7 @@ impl App {
             }
             _ => {}
         }
-        self.overlay = Some(Overlay::AgentSettings(window));
+        self.overlay = Some(Overlay::AgentSettings(Box::new(window)));
         effect
     }
 
@@ -403,8 +403,8 @@ fn header(text: &mut Text<'_>, app: &App, agent: &UiAgent) {
     let status = app.status(agent);
     let words = format!("{} {}", status.glyph(), status.words());
     let end = put(text.buffer, x, y, width, &words, bold(color(status)));
-    if let Some(mission) = &agent.mission {
-        let of = format!("  ·  mission {mission}");
+    if agent.mission.is_some() {
+        let of = format!("  ·  mission {}", app.mission_named(agent));
         put(text.buffer, end, y, width / 2, &of, fg(theme::DIM));
     }
     let context = agent
@@ -485,7 +485,7 @@ fn lines(text: &mut Text<'_>, window: &Window, tuning: &Tuning, chooses: bool) {
                 bold(theme::YELLOW),
             );
         } else {
-            let new = window.new(at);
+            let new = window.moved(at);
             let word = new.or(today(setting)).map(|at| choices(field)[at]);
             let style = if new.is_some() {
                 bold(theme::YELLOW)

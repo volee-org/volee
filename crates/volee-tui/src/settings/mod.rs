@@ -5,6 +5,7 @@
 //! The window shows the rows of the snapshot, in their order. It writes no file:
 //! the daemon does, and says no when it must.
 
+pub(crate) mod agent;
 mod draw;
 mod follow;
 #[cfg(test)]

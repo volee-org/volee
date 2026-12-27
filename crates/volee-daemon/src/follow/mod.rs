@@ -35,7 +35,6 @@ pub(crate) enum Via {
     /// The person went back to an earlier one.
     Resume,
     /// It was started again with other settings: Claude Code makes a copy.
-    #[allow(dead_code)] // Its caller comes with the settings of a running agent.
     Settings,
 }
 
@@ -292,6 +291,7 @@ pub(crate) fn carry(store: &Store, dir: &Path) -> Result<bool, String> {
         crate::notices::carry(&dir.join(crate::notices::FILE), &ways),
         crate::reports::carry(&dir.join(crate::reports::FILE), &ways),
         crate::asides::carry(&dir.join(crate::asides::FILE), &ways),
+        crate::tune::carry(&dir.join(crate::tune::FILE), &ways),
     ];
     for done in files {
         moved |= done.map_err(|error| format!("cannot move what waits for an agent: {error}"))?;

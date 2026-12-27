@@ -178,7 +178,12 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     } else {
         (134, 34)
     };
-    let whole = frame(buffer, area, size, &["settings of volee"], 0);
+    let agent = (app.selected_agent())
+        .map(|agent| format!("settings of {}", volee_proto::mission::display_name(agent)));
+    let tabs: Vec<&str> = (["settings of volee"].into_iter())
+        .chain(agent.as_deref())
+        .collect();
+    let whole = frame(buffer, area, size, &tabs, 0);
     // The colors are what is being chosen there.
     if current.key == "theme" {
         keep_the_colors();
@@ -225,7 +230,7 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         asks(buffer, room, current, beside);
     } else {
         detail(buffer, room, current, beside);
-        foot(buffer, whole, current);
+        foot(buffer, whole, current, agent.is_some());
     }
     if let Some((kept, text)) = &window.said {
         let color = if *kept { theme::GREEN } else { theme::YELLOW };
@@ -449,7 +454,7 @@ fn asks(buffer: &mut Buffer, room: Rect, setting: &Setting, beside: bool) {
 }
 
 /// The keys that do something on this line.
-fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting) {
+fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting, agent: bool) {
     let mut line = vec!["↑↓ line"];
     if setting.source == Source::ConfigLua {
         line.push("e open config.lua");
@@ -461,6 +466,9 @@ fn foot(buffer: &mut Buffer, whole: Rect, setting: &Setting) {
     }
     if is_heard(&setting.key) {
         line.push("p hear it");
+    }
+    if agent {
+        line.push("tab agent");
     }
     line.push("esc close");
     let room = Rect::new(whole.x + 1, whole.y + 1, whole.width - 2, whole.height - 2);

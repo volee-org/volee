@@ -257,7 +257,8 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     for agent in agents {
         agent.waits_for_person = None;
         let session = agent.session_id.as_str();
-        let held = scene.decisions.iter().any(|d| d.session_id == session);
+        let held =
+            (scene.decisions.iter()).any(|d| d.session_id == session && !d.is_about_settings());
         let closed = agent.mission.as_deref().is_some_and(scene.closed);
         if held || agent.preparation.is_some() || is_over(agent, closed) {
             continue;

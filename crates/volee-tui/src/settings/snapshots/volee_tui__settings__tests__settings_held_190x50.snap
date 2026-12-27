@@ -10,7 +10,7 @@ expression: "screen(app, width, height)"
 │   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
 │                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
 │ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
-│   ◆ auth-refactor         ╔═ settings of volee ════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗D · 1                      │
+│   ◆ auth-refactor         ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗D · 1                      │
 │   ◆ checkout              ║                                                                   │                                                                ║      finished      26 min │
 │                           ║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║ ↑1                        │
 │ ▾ ON THEIR OWN ───────────║  ▸ the lead answers for me      on                     config.lua │                                                                ║                           │
@@ -42,7 +42,7 @@ expression: "screen(app, width, height)"
 │                           ║                                                                   │                                                                ║                           │
 │                           ║                                                                   │                                                                ║                           │
 │                           ║                                                                                                                                    ║                           │
-│                           ║  ↑↓ line   e open config.lua   esc close                                                                                           ║                           │
+│                           ║  ↑↓ line   e open config.lua   tab agent   esc close                                                                               ║                           │
 ╰───────────────────────────╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝───────────────────────────╯
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │

@@ -21,7 +21,7 @@ use volee_proto::ui::{Snapshot, UiAgent};
 use volee_store::NewJournalEntry;
 
 use super::change::{self, End, Plan, Stage};
-use super::claude::Claude;
+use super::claude::{self, Claude};
 use super::kept::{self, Entry, Given, Undo};
 use super::plan::{self, Ground};
 use super::{
@@ -202,12 +202,6 @@ pub(crate) async fn ask(
             if let Some(why) = fixed(&snapshot, &known.agent, known.record.as_ref(), field) {
                 return Err(format!("the {} of {name} stays: {why}", field.word()));
             }
-        }
-        let copies = known.record.as_ref().is_none_or(|r| way(r) == Way::Copy);
-        if copies && wanted.restarts() && !super::FOLLOWS {
-            let why = "Claude Code would go on in a copy of its conversation, which this volee \
-                       does not follow yet";
-            return Err(format!("the settings of {name} stay: {why}"));
         }
         let restarts = Wanted {
             lead_answers: None,
@@ -396,6 +390,12 @@ pub(crate) fn hold(path: &Path, actions: &Actions) {
         if let Err(why) = actions.claim_to_change(session) {
             tracing::warn!(why, session, "a stopped agent could not be held");
         }
+        // Cut between the two: what waited is for the copy already.
+        if let Some(copy) = actions.end_of(session)
+            && let Err(why) = actions.claim_copy(&copy)
+        {
+            tracing::warn!(why, copy, "the copy of a stopped agent could not be held");
+        }
     }
 }
 
@@ -425,10 +425,17 @@ pub(crate) async fn watch(
         return;
     };
     let mut snapshots = ui.snapshots();
+    let of = Arc::clone(&shared);
     let tuner = Arc::new(Tuner {
         hands: Claude {
             program: shared.settings.claude.command.clone(),
             git: shared.git.clone(),
+            answers: path.with_file_name(claude::ANSWERS),
+            projects: actions.projects().map(Path::to_owned),
+            launches: Box::new(move || {
+                let store = crate::ui::launch_store(&of).map_err(|error| error.to_string())?;
+                store.open()
+            }),
         },
         path,
         actions,
@@ -438,6 +445,9 @@ pub(crate) async fn watch(
         tried: Mutex::default(),
         shared,
     });
+    // The daemon before this one can have been cut before it did.
+    let first = Arc::clone(&tuner);
+    blocking(move || first.tidy()).await.ok();
     loop {
         let round = Arc::clone(&tuner);
         if let Err(error) = blocking(move || round.round()).await {
@@ -523,6 +533,15 @@ impl Tuner {
             Ok(false) => {}
             Err(error) => tracing::warn!(error, "cannot note a change of settings"),
         }
+    }
+
+    /// Removes what `claude` answered to the changes that are over.
+    fn tidy(&self) {
+        claude::tidy(&self.hands.answers, || {
+            let kept = kept::read(&self.path).ok()?;
+            let plans = kept.changes.into_values().filter_map(|entry| entry.plan);
+            Some(plans.flat_map(|plan| plan.answers).collect())
+        });
     }
 
     fn tried_lately(&self, session: &str) -> bool {
@@ -769,8 +788,11 @@ impl Tuner {
                 return;
             }
             End::Beside(why) => {
-                let doubt = format!("{why}. When that one ends, volee goes on with the change");
-                self.doubt(session, &name, &doubt);
+                self.doubt(session, &name, &beside(&plan, &why));
+                return;
+            }
+            End::Coming(copy) => {
+                self.doubt(session, &name, &coming(&plan, &copy));
                 return;
             }
             End::Failed(why, at) => {
@@ -815,9 +837,10 @@ impl Tuner {
         if !self.is_long(session) {
             return;
         }
+        // What is seen can change: the person reads the last of it.
         let noted = kept::update(&self.path, |kept| {
             let entry = kept.changes.get_mut(session);
-            let entry = entry.filter(|entry| entry.change.doubt.is_none());
+            let entry = entry.filter(|entry| entry.change.doubt.as_deref() != Some(doubt));
             Ok(entry
                 .map(|entry| entry.change.doubt = Some(doubt.to_owned()))
                 .is_some())
@@ -841,10 +864,10 @@ impl Tuner {
         entry: &Entry,
         gets: Option<&Given>,
     ) -> Result<(), String> {
-        if new != session {
-            self.runtime
-                .block_on(super::follow(&self.shared, session, new))?;
-        }
+        // Back in its first session too: a try before may have moved its work.
+        self.actions.claim_copy(new)?;
+        self.runtime
+            .block_on(super::follow(&self.shared, session, new))?;
         let Some(gets) = gets else { return Ok(()) };
         if let Some(launch) = &entry.launch {
             let store = crate::ui::launch_store(&self.shared).map_err(|e| e.to_string())?;
@@ -892,9 +915,13 @@ impl Tuner {
             tracing::error!(error, session, "the end of a change was not written down");
             return;
         }
+        self.tidy();
         journal(&self.actions, name, ok, &said);
         // Its process was seen in the list: nothing has to wait for that.
         self.actions.change_is_over(session);
+        if let Some(copy) = new {
+            self.actions.change_is_over(copy);
+        }
         crate::ui::launches_changed(&self.shared);
     }
 
@@ -957,12 +984,48 @@ impl Tuner {
 
 /// What the person reads when nobody can say whether the agent of `plan` runs.
 fn out_of_sight(plan: &Plan, why: &str) -> String {
-    let folder = volee_mux::shell::quote(&plan.folder.display().to_string());
+    // It may run in a copy nothing tells from another session before its first
+    // turn: the command below would start a second one.
+    if why.ends_with(change::SAID_NOTHING) {
+        return format!(
+            "{why}. Look for {} in `claude agents`. If it runs there, write it a word: volee \
+             knows it again after that turn, and not before. If it does not, bring it back: {}",
+            plan.name,
+            brings_back(plan)
+        );
+    }
     format!(
         "it was told to stop, and may be stopped: {why}. volee goes on looking. To bring it back \
-         yourself: cd {folder} && claude --bg --resume {}",
-        plan.session
+         yourself: {}",
+        brings_back(plan)
     )
+}
+
+/// What the person reads when the agent of `plan` runs again, and Claude Code
+/// lists its session in another folder.
+fn coming(plan: &Plan, session: &str) -> String {
+    let short: String = session.chars().take(8).collect();
+    format!(
+        "it is coming back: its session {short} runs, and Claude Code does not list it in {} yet. \
+         volee follows it once it does, and its messages wait until then. There is nothing to \
+         start",
+        plan.folder.display()
+    )
+}
+
+/// What the person reads when a session runs that may be the agent of `plan`.
+fn beside(plan: &Plan, why: &str) -> String {
+    format!(
+        "{why}. Nothing is started beside it. If it is this agent, write it a word: its \
+         conversation then says so, and volee follows it. If not, bring this agent back: {}",
+        brings_back(plan)
+    )
+}
+
+/// The command that wakes the agent of `plan` as it was.
+fn brings_back(plan: &Plan) -> String {
+    let folder = volee_mux::shell::quote(&plan.folder.display().to_string());
+    format!("cd {folder} && claude --bg --resume {}", plan.session)
 }
 
 /// Why the change that `undo` put back did not work, and what is lost with it.
@@ -1014,5 +1077,18 @@ mod tests {
         assert!(said.contains("may be stopped: no answer"), "{said}");
         assert!(said.contains("claude --bg --resume s1"), "{said}");
         assert!(!said.contains("cd /my shop"), "quoted: {said}");
+        // Nobody knows whether it was started: the command alone could make two.
+        let said = out_of_sight(&plan, change::SAID_NOTHING);
+        assert!(said.contains("write it a word"), "{said}");
+        assert!(said.contains("If it does not, bring it back"), "{said}");
+        let said = coming(&plan, "28ea197e-1111");
+        assert!(said.starts_with("it is coming back"), "{said}");
+        assert!(!said.contains("claude --bg"), "{said}");
+        let said = beside(&plan, "a session ab runs");
+        assert!(
+            said.starts_with("a session ab runs. Nothing is started"),
+            "{said}"
+        );
+        assert!(said.contains("claude --bg --resume s1"), "{said}");
     }
 }

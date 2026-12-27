@@ -5,6 +5,7 @@
 
 mod film;
 mod scene;
+mod tune;
 mod work;
 
 #[cfg(test)]
@@ -320,8 +321,12 @@ impl App {
     fn answer(&mut self, call: Call) -> Option<Effect> {
         match call {
             Call::Decide(id, decision) => self.decided(&id, decision),
-            // Nothing runs out in the demo.
-            Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
+            // Nothing runs out in the demo, and a change of settings is made at once.
+            Call::Extend(_)
+            | Call::Projects
+            | Call::TakeBack(..)
+            | Call::LeaveEnded(_)
+            | Call::TuneCancel(_) => None,
             Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
                 if let Some(agent) = find(snapshot, &session) {
                     agent.waits_for_person = None;
@@ -483,6 +488,27 @@ impl App {
                 demo.worktrees.retain(|row| row.path != asked.path);
                 let said = format!("Set aside the work of {branch}. To take it up again: {back}");
                 self.done("set aside", said)
+            }
+            Call::Tuning(session) => {
+                let read = tune::read(self.agent(&session)?);
+                self.reply(Reply::Tuning(session, Ok(read)))
+            }
+            Call::Tune(asked) => {
+                let volee_proto::tune::AskParams {
+                    session_id: session,
+                    wanted,
+                    ..
+                } = *asked;
+                let moved = self.changed(|snapshot, now| {
+                    if let Some(agent) = find(snapshot, &session) {
+                        tune::change(agent, wanted, now);
+                    }
+                });
+                let acted = Acted {
+                    ok: true,
+                    message: "Changed (demo: nothing is stopped, nothing is kept).".to_owned(),
+                };
+                self.reply(Reply::Tuned(session, acted)).or(moved)
             }
             Call::Tidy(_, path, _) => {
                 if let Some(demo) = &mut self.demo {

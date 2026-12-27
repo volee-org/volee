@@ -2,7 +2,7 @@
 //! the changes asked, how far each got, and what the person said of one agent
 //! alone. It survives a restart of the daemon.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use volee_proto::tune::{Change, Progress, Wanted};
 
 use super::change::{Plan, Stage};
+use crate::follow::Ways;
 
 /// The file, in the state directory.
 pub(crate) const FILE: &str = "tune.json";
@@ -206,6 +207,42 @@ impl Kept {
         }
     }
 
+    /// Moves what is known of the sessions that went on in another one, and of
+    /// the leads that asked. Whether something moved.
+    ///
+    /// A change that is being made stays with the session that was stopped for
+    /// it: who makes it moves it once it is made.
+    pub(crate) fn carry(&mut self, ways: &Ways) -> bool {
+        let before = self.clone();
+        for entry in self.changes.values_mut() {
+            ways.lead_some(&mut entry.by);
+        }
+        let known = (self.changes.keys())
+            .chain(self.answers.keys())
+            .chain(self.given.keys());
+        let left: BTreeSet<String> = known.filter(|id| ways.left(id)).cloned().collect();
+        for old in left {
+            let new = ways.end(&old).to_owned();
+            if let Some(entry) = self.changes.get_mut(&old) {
+                if entry.stage != Stage::Untouched {
+                    // Who answers for it is known at once: in doubt the general
+                    // choice would speak for the person.
+                    if let Some(answers) = self.answers.get(&old).copied() {
+                        self.answers.insert(new, answers);
+                    }
+                    continue;
+                }
+                if entry.undo.is_none() && entry.change.progress.open() {
+                    let why = "its conversation went on in another session since the yes";
+                    let why = why.to_owned();
+                    entry.change.progress = Progress::AskAgain { why };
+                }
+            }
+            self.follow(&old, &new);
+        }
+        *self != before
+    }
+
     /// Forgets the oldest changes that are over.
     fn let_go(&mut self) {
         let mut over: Vec<(i64, String)> = self
@@ -343,5 +380,42 @@ mod tests {
         std::fs::write(&path, "{ cut").unwrap();
         assert!(update(&path, |kept| asked(kept, &model("opus"), None)).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ cut");
+    }
+
+    fn ways(steps: &[(&str, &str)]) -> Ways {
+        let step = |(at, (from, into)): (usize, &(&str, &str))| volee_store::WentOn {
+            session_id: (*from).to_owned(),
+            into: (*into).to_owned(),
+            via: "clear".to_owned(),
+            at: i64::try_from(at).unwrap(),
+        };
+        Ways::of(steps.iter().enumerate().map(step).collect())
+    }
+
+    #[test]
+    fn who_answers_and_what_is_asked_follow_a_cleared_conversation() {
+        let mut kept = Kept::default();
+        kept.answers.insert("w".to_owned(), Some(false));
+        asked(&mut kept, &model("opus"), Some(lead())).unwrap();
+        let ways = ways(&[("w", "w2"), ("lead", "lead2")]);
+        assert!(kept.carry(&ways));
+        assert_eq!(kept.answers.get("w2"), Some(&Some(false)));
+        let entry = &kept.changes["w2"];
+        assert_eq!(entry.by.as_deref(), Some("lead2"));
+        assert!(matches!(entry.change.progress, Progress::AskAgain { .. }));
+        assert!(!kept.changes.contains_key("w") && !kept.answers.contains_key("w"));
+        assert!(!kept.carry(&ways), "said twice, nothing moves");
+    }
+
+    #[test]
+    fn a_change_that_is_being_made_stays_with_who_makes_it() {
+        let mut kept = Kept::default();
+        kept.answers.insert("w".to_owned(), Some(false));
+        asked(&mut kept, &model("opus"), None).unwrap();
+        kept.changes.get_mut("w").unwrap().stage = Stage::Starting;
+        kept.carry(&ways(&[("w", "copy")]));
+        assert!(kept.changes.contains_key("w"));
+        // The person's no holds in the copy from its first second.
+        assert_eq!(kept.answers.get("copy"), Some(&Some(false)));
     }
 }

@@ -315,7 +315,9 @@ fn asks_in_terminal(snapshot: &Snapshot, agent: &UiAgent, now: i64) -> Option<An
             request: InputRequest::Question | InputRequest::Permission { .. }
         })
     );
-    let held = |card: &volee_proto::ui::DecisionCard| card.session_id == agent.session_id;
+    let held = |card: &volee_proto::ui::DecisionCard| {
+        card.session_id == agent.session_id && !card.is_about_settings()
+    };
     let since = agent.since?;
     if !asks || !agent.alive || now - since < UNANSWERED_MS || snapshot.decisions.iter().any(held) {
         return None;

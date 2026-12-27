@@ -267,3 +267,17 @@ fn how_it_looks() {
     insta::assert_snapshot!("agent_120x40", screen(&mut app, 120, 40));
     insta::assert_snapshot!("agent_190x50", screen(&mut app, 190, 50));
 }
+
+#[test]
+fn its_mission_is_called_as_the_person_renamed_it() {
+    let (mut app, _) = open(|_| {});
+    let mut next = snapshot();
+    next.missions = vec![volee_proto::ui::MissionCard {
+        name: "checkout".to_owned(),
+        shown: Some("payments".to_owned()),
+        ..Default::default()
+    }];
+    app.take(next);
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("mission payments "), "{text}");
+}

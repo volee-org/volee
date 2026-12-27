@@ -1,21 +1,37 @@
 //! The real `claude` and git behind a change ([`Hands`]).
 
+use std::fs::{DirBuilder, File, OpenOptions};
+use std::io::ErrorKind;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Arc;
+use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use serde_json::Value;
 use volee_git::Git;
 use volee_mux::{exec, process};
-use volee_proto::records::LAUNCH_VARIABLE;
+use volee_proto::records::LaunchRecord;
 
-use super::change::{Hands, NotStarted, Plan, Row};
+use super::change::{Answer, Hands, NotStarted, Plan, Row};
 use crate::actions::fix::PATIENCE;
+
+/// The folder of the answers of `claude`, in the state directory.
+pub(crate) const ANSWERS: &str = "tune-answers";
+
+/// The open launches.
+type Launches = Box<dyn Fn() -> Result<Vec<LaunchRecord>, String> + Send + Sync>;
 
 pub(crate) struct Claude {
     pub(crate) program: String,
     pub(crate) git: Option<Arc<dyn Git>>,
+    /// Where the answers go: only the person reads them.
+    pub(crate) answers: PathBuf,
+    /// Where Claude Code writes the conversations.
+    pub(crate) projects: Option<PathBuf>,
+    pub(crate) launches: Launches,
 }
 
 /// The start of a session id, as `claude stop` and `claude rm` take it.
@@ -33,6 +49,7 @@ fn rows(listing: &str) -> Option<Vec<Row>> {
             session: said("sessionId")?,
             name: said("name"),
             cwd: said("cwd").map(PathBuf::from),
+            background: entry.get("kind").and_then(Value::as_str) == Some("background"),
             pid: entry
                 .get("pid")
                 .and_then(Value::as_u64)
@@ -42,27 +59,63 @@ fn rows(listing: &str) -> Option<Vec<Row>> {
     Some(agents?.iter().filter_map(row).collect())
 }
 
-/// The short id in `backgrounded · 28ea197e · name`.
+/// The short id in `backgrounded · 28ea197e · name`: the line can be cut.
 fn started(output: &str) -> Option<String> {
-    let line = output.lines().find(|line| line.contains("backgrounded"))?;
-    line.split(|c: char| !c.is_ascii_hexdigit())
-        .find(|word| word.len() == 8)
-        .map(str::to_owned)
+    let mut lines = output.lines().map(str::trim);
+    let said = lines.find_map(|line| line.strip_prefix("backgrounded"))?;
+    let short = said.split('·').nth(1)?.trim();
+    let is_id = short.len() == 8 && short.bytes().all(|byte| byte.is_ascii_hexdigit());
+    is_id.then(|| short.to_owned())
 }
 
-/// Whether a program started by `command`, with `launch` in its environment,
-/// goes on with the conversation of `plan`: it was given its id to resume, or it
-/// carries its launch, in its environment or in the name of its settings file.
-fn proves(command: &str, launch: Option<&str>, plan: &Plan) -> bool {
-    let words: Vec<&str> = command.split_whitespace().collect();
-    let given = |name: &str, is: &dyn Fn(&str) -> bool| {
-        words.windows(2).any(|two| two[0] == name && is(two[1]))
+/// What `claude` writes in `file`, which nobody made before.
+fn make(file: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(file)
+}
+
+/// Runs `command`, which answers in `file` itself and is of no group of the
+/// daemon: it goes on when the daemon is killed. `None` when it did not end in
+/// `patience`: it is left alone, since it may be starting something.
+///
+/// `Err` when it never ran.
+fn run_apart(
+    mut command: Command,
+    file: &Path,
+    patience: Duration,
+) -> std::io::Result<Option<ExitStatus>> {
+    let out = make(file)?;
+    let mut child = command
+        .stdin(Stdio::null())
+        .stderr(out.try_clone()?)
+        .stdout(out)
+        .process_group(0)
+        .spawn()?;
+    let (ended, wait) = channel();
+    // Waited for to its end, whatever the patience: no process is left behind.
+    std::thread::spawn(move || ended.send(child.wait()));
+    match wait.recv_timeout(patience) {
+        Ok(status) => Ok(status.ok()),
+        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Ok(None),
+    }
+}
+
+/// Removes the answers in `folder` that no change of `named` needs any more.
+pub(crate) fn tidy(folder: &Path, named: impl FnOnce() -> Option<Vec<PathBuf>>) {
+    let Ok(there) = std::fs::read_dir(folder) else {
+        return;
     };
-    let settings = format!("-{}.json", plan.launch);
-    given("--resume", &|id| id == plan.session)
-        || !plan.launch.is_empty()
-            && (launch == Some(&*plan.launch)
-                || given("--settings", &|file| file.ends_with(&settings)))
+    // Listed first: a file is written down before it is made.
+    let there: Vec<PathBuf> = there.flatten().map(|entry| entry.path()).collect();
+    let Some(named) = named() else { return };
+    for file in there.iter().filter(|file| !named.contains(file)) {
+        if let Err(error) = std::fs::remove_file(file) {
+            tracing::warn!(%error, file = %file.display(), "an answer of claude stays");
+        }
+    }
 }
 
 impl Claude {
@@ -108,6 +161,13 @@ impl Hands for Claude {
                 ));
             }
         }
+        let made = DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&self.answers);
+        if let Err(error) = made {
+            return Some(format!("cannot make {}: {error}", self.answers.display()));
+        }
         self.run(&["--version"], Path::new("/"))
             .err()
             .map(|why| format!("{} does not run: {why}", self.program))
@@ -128,45 +188,80 @@ impl Hands for Claude {
             .map(|_| ())
     }
 
+    fn answer_file(&self, plan: &Plan) -> PathBuf {
+        let now = crate::acts::now_ms();
+        let name = format!("{}-{now}-{}", plan.session, plan.answers.len());
+        self.answers.join(name)
+    }
+
     fn start(&self, plan: &Plan, options: &[String]) -> Result<String, NotStarted> {
-        let mut args = vec!["--bg", "--resume", plan.session.as_str()];
-        args.extend(options.iter().map(String::as_str));
+        let refused = |why: String| NotStarted::Refused(why);
+        let file = plan.answers.last();
+        let file = file.ok_or_else(|| refused("its answer has no place".to_owned()))?;
         // With what it saved, it is woken where it works, as volee always does.
         let from = if options.is_empty() {
             &plan.folder
         } else {
             &plan.from
         };
-        let said = self.answer(&args, from).map_err(|(answered, why)| {
-            if answered {
-                NotStarted::Refused(why)
-            } else {
-                NotStarted::NoAnswer(why)
+        let mut command = Command::new(&self.program);
+        command
+            .args(["--bg", "--resume", plan.session.as_str()])
+            .args(options)
+            .current_dir(from);
+        let ended = run_apart(command, file, PATIENCE)
+            .map_err(|error| refused(format!("cannot run {}: {error}", self.program)))?;
+        let said = std::fs::read(file).unwrap_or_default();
+        let said = String::from_utf8_lossy(&said);
+        match (started(&said), ended) {
+            (Some(short), _) => Ok(short),
+            (None, Some(status)) if !status.success() => Err(refused(said.trim().to_owned())),
+            (None, Some(_)) => Err(NotStarted::NoAnswer(format!(
+                "claude did not say what it started: {}",
+                said.trim()
+            ))),
+            (None, None) => Err(NotStarted::NoAnswer(format!(
+                "claude did not answer within {} s",
+                PATIENCE.as_secs()
+            ))),
+        }
+    }
+
+    fn answered(&self, file: &Path) -> Answer {
+        match std::fs::read(file) {
+            Ok(said) => {
+                let short = started(&String::from_utf8_lossy(&said));
+                short.map_or(Answer::Silent, Answer::Started)
             }
-        })?;
-        started(&said).ok_or_else(|| {
-            let why = format!("claude did not say what it started: {}", said.trim());
-            NotStarted::NoAnswer(why)
-        })
+            Err(error) if error.kind() == ErrorKind::NotFound => Answer::NeverRan,
+            Err(_) => Answer::Silent,
+        }
     }
 
     fn folder_is_there(&self, plan: &Plan) -> bool {
         plan.folder.is_dir()
     }
 
-    fn works_there(&self, row: &Row, plan: &Plan) -> bool {
+    fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool> {
         let real = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_owned());
-        // Not said, it can be there.
-        row.cwd
-            .as_deref()
-            .is_none_or(|cwd| real(cwd) == real(&plan.folder))
+        let cwd = row.cwd.as_deref()?;
+        Some(real(cwd) == real(&plan.folder))
+    }
+
+    fn is_of_another(&self, session: &str, plan: &Plan) -> Result<bool, String> {
+        let launches = (self.launches)()?;
+        let holds =
+            |r: &LaunchRecord| r.id != plan.launch && r.session_id.as_deref() == Some(session);
+        Ok(launches.iter().any(holds))
     }
 
     fn goes_on_from(&self, row: &Row, plan: &Plan) -> bool {
-        let Some(pid) = row.pid else { return false };
-        let read = process::details(&[pid], LAUNCH_VARIABLE);
-        read.get(&pid)
-            .is_some_and(|its| proves(&its.command, its.variable.as_deref(), plan))
+        let cwd = row.cwd.as_deref().unwrap_or(&plan.folder);
+        let copied = self
+            .projects
+            .as_deref()
+            .and_then(|projects| crate::transcript::copied_from(projects, cwd, &row.session));
+        copied.as_ref() == Some(&plan.session)
     }
 
     fn lives(&self, pid: u32) -> Option<bool> {
@@ -185,41 +280,84 @@ mod tests {
 
     #[test]
     fn the_listing_says_who_runs() {
-        let listing =
-            r#"[{"sessionId":"a","name":"cart","pid":7,"cwd":"/w"},{"sessionId":"b"},{"id":"c"}]"#;
+        let listing = r#"[{"sessionId":"a","name":"cart","pid":7,"cwd":"/w","kind":"background"},{"sessionId":"b"},{"id":"c"}]"#;
         let rows = rows(listing).unwrap();
         assert_eq!(rows.len(), 2);
         assert_eq!((rows[0].pid, rows[1].pid), (Some(7), None));
+        assert!(rows[0].background && !rows[1].background, "not said");
         assert_eq!(rows[0].cwd.as_deref(), Some(Path::new("/w")));
         assert_eq!(rows[0].name.as_deref(), Some("cart"));
         assert!(super::rows("nothing").is_none());
     }
 
     #[test]
-    fn a_process_proves_whose_conversation_it_goes_on_with() {
-        let plan = Plan {
-            session: "s1".to_owned(),
-            launch: "l1".to_owned(),
-            ..Plan::default()
-        };
-        assert!(proves("claude --bg --resume s1 --name cart", None, &plan));
-        assert!(proves("claude --name cart", Some("l1"), &plan));
-        assert!(proves("claude --settings /b/cart-l1.json", None, &plan));
-        for (command, launch) in [
-            ("claude --name cart", None),
-            ("claude --resume s2 --name cart", Some("l2")),
-            ("claude --name s1", None),
-        ] {
-            assert!(!proves(command, launch, &plan), "{command}");
-        }
-        let none = Plan::default();
-        assert!(!proves("claude --name cart", Some(""), &none));
-    }
-
-    #[test]
     fn what_was_started_is_read_from_what_claude_prints() {
         let said = "Starting background service…\nbackgrounded · e35d1e2e · cart-abcdef01\n";
         assert_eq!(started(said).as_deref(), Some("e35d1e2e"));
-        assert_eq!(started("no"), None);
+        for cut in [
+            "",
+            "no",
+            "Starting background service…\n",
+            "backgrounded",
+            "backgrounded · e35d1e",
+            "backgrounded ·  · cart-abcdef01",
+            // What it says of the one it copied.
+            "note: background session c7c4212a keeps its own saved options",
+        ] {
+            assert_eq!(started(cut), None, "{cut}");
+        }
+    }
+
+    fn sh(script: &str) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", script]);
+        command
+    }
+
+    #[test]
+    fn an_answer_is_only_for_the_person_and_no_file_is_used_twice() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("one");
+        let ended = run_apart(sh("echo out; echo err >&2; exit 3"), &file, PATIENCE);
+        assert_eq!(ended.unwrap().unwrap().code(), Some(3));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "out\nerr\n");
+        let mode = file.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert!(run_apart(sh("echo again"), &file, PATIENCE).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "out\nerr\n");
+    }
+
+    #[test]
+    fn what_takes_too_long_is_left_alone_and_answers_later() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("slow");
+        let slow = sh("sleep 1; echo 'backgrounded · e35d1e2e · cart'");
+        assert!(
+            run_apart(slow, &file, Duration::from_millis(50))
+                .unwrap()
+                .is_none()
+        );
+        let said = || started(&std::fs::read_to_string(&file).unwrap());
+        assert_eq!(said(), None);
+        for _ in 0..500 {
+            if said().is_some() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("it was stopped");
+    }
+
+    #[test]
+    fn only_the_answers_no_change_needs_are_removed() {
+        let home = tempfile::tempdir().unwrap();
+        let (kept, over) = (home.path().join("kept"), home.path().join("over"));
+        make(&kept).unwrap();
+        make(&over).unwrap();
+        tidy(home.path(), || None);
+        assert!(over.exists(), "nobody could say which are needed");
+        tidy(home.path(), || Some(vec![kept.clone()]));
+        assert!(kept.exists() && !over.exists());
     }
 }

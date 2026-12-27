@@ -12,11 +12,17 @@
 //!
 //! Three rules hold everywhere here. What nobody could see is not taken for
 //! something that did not happen: the step stays, and is looked at again
-//! ([`End::NotYet`], [`End::Beside`]). A session is known by its id, or proven by its process,
-//! never by its name. And volee stops only the session of the change, and the
-//! one `claude` said it started for it.
+//! ([`End::NotYet`], [`End::Beside`], [`End::Coming`]). A session is known by its
+//! id, never by its
+//! name, nor by its process: Claude Code runs a copy in a process that says
+//! nothing of it, and hands the environment of one agent to the sessions of
+//! anybody. And volee stops only the session of the change, and the one
+//! `claude` said it started for it.
+//!
+//! What `claude` answers to a start goes in a file, written down before: a
+//! daemon that was killed meanwhile leaves it to the next one ([`Answer`]).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -47,7 +53,7 @@ pub(crate) struct Plan {
     pub(crate) name: String,
     /// Its process, before it was told to stop.
     pub(crate) pid: Option<u32>,
-    /// The launch it comes from, which what it runs carries.
+    /// The launch it comes from.
     pub(crate) launch: String,
     /// How its conversation goes on.
     pub(crate) way: Way,
@@ -65,8 +71,11 @@ pub(crate) struct Plan {
     pub(crate) files: Vec<PathBuf>,
     /// It undoes a change: what Claude Code saved is what was wrong.
     pub(crate) undoes: bool,
-    /// The sessions listed before it was started: another one can be its copy.
+    /// The sessions listed before it was stopped, and before it was started:
+    /// only another one can be its copy.
     pub(crate) known: Vec<String>,
+    /// Where `claude` answers each start, the last one now: one file for each.
+    pub(crate) answers: Vec<PathBuf>,
     /// The start of the id of the session `claude` said it started last.
     pub(crate) started: Option<String>,
     /// That start was the one that puts it back.
@@ -81,6 +90,8 @@ pub(crate) struct Row {
     pub(crate) session: String,
     pub(crate) name: Option<String>,
     pub(crate) cwd: Option<PathBuf>,
+    /// Whether it runs in the background.
+    pub(crate) background: bool,
     /// Its process, while it runs.
     pub(crate) pid: Option<u32>,
 }
@@ -100,6 +111,17 @@ pub(crate) enum NotStarted {
     NoAnswer(String),
 }
 
+/// What the file of a start says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    /// There is no file: it is made right before `claude` runs, so it never ran.
+    NeverRan,
+    /// The start of the id of the session `claude` started.
+    Started(String),
+    /// Nothing, or not that: it can have started one.
+    Silent,
+}
+
 /// What a change does to the world. A trait, so that tests need no Claude Code.
 pub(crate) trait Hands {
     /// What is missing to start `plan`: the program, a folder, a file, the
@@ -111,16 +133,23 @@ pub(crate) trait Hands {
     fn stop(&self, session: &str) -> Result<(), String>;
     /// `claude rm`, never forced.
     fn forget(&self, session: &str) -> Result<(), String>;
-    /// `claude --bg --resume`, with `options` or none. Returns the start of the
-    /// id of the session it started.
+    /// A file nobody used, for the answer of `claude` to the next start.
+    fn answer_file(&self, plan: &Plan) -> PathBuf;
+    /// `claude --bg --resume`, with `options` or none, which answers in the last
+    /// file of `plan` and outlives the daemon. Returns the start of the id of the
+    /// session it started.
     fn start(&self, plan: &Plan, options: &[String]) -> Result<String, NotStarted>;
+    /// What `file` says.
+    fn answered(&self, file: &Path) -> Answer;
     /// Whether the folder of `plan` is there.
     fn folder_is_there(&self, plan: &Plan) -> bool;
-    /// Whether the session of `row` works in the folder of `plan`, as far as it
-    /// can be told.
-    fn works_there(&self, row: &Row, plan: &Plan) -> bool;
-    /// Whether the process of `row` proves that it goes on with the
-    /// conversation of `plan`. A name proves nothing.
+    /// Whether the session of `row` works in the folder of `plan`; `None` when
+    /// that is not said.
+    fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool>;
+    /// Whether `session` is the one of another launch than the one of `plan`.
+    fn is_of_another(&self, session: &str, plan: &Plan) -> Result<bool, String>;
+    /// Whether the conversation of `row` says that it is a copy of the one of
+    /// `plan`. It does after its first turn only. A name proves nothing.
     fn goes_on_from(&self, row: &Row, plan: &Plan) -> bool;
     /// Whether `claude` still runs in the process `pid`; `None` when the system
     /// does not say.
@@ -148,6 +177,9 @@ pub(crate) enum End {
     /// A session runs in its folder that volee cannot tell: it neither stops it
     /// nor starts another beside it.
     Beside(String),
+    /// The session `claude` said it started runs, and is not listed in the folder
+    /// of the agent yet: it is followed once it is.
+    Coming(String),
     /// It failed after the stop. The session it runs in with the settings it
     /// had, or `None`: it was seen not running.
     Failed(String, Option<String>),
@@ -213,11 +245,12 @@ fn stops(hands: &dyn Hands, session: &str, pid: Option<u32>) -> Seen {
 /// What was found of the session `plan` was started in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Found {
-    /// It runs, and it is known by its id or proven by its process.
+    /// It runs, and nothing contradicts that it is this one.
     Runs(String),
-    /// Another one runs in its folder under its name, and nothing proves whose
-    /// it is: it can be the person's.
+    /// Another one runs, and nothing proves whose it is: it can be the person's.
     Unsure(String),
+    /// The one `claude` said it started runs, listed in another folder until now.
+    Coming(String),
     /// The first session of a copy runs again: not by volee.
     First,
     /// None runs.
@@ -225,42 +258,65 @@ enum Found {
     Unknown(String),
 }
 
+/// The start of the id of the session `claude` said it started last.
+fn named(hands: &dyn Hands, plan: &Plan) -> Option<String> {
+    let said = plan
+        .started
+        .clone()
+        .or_else(|| match hands.answered(plan.answers.last()?) {
+            Answer::Started(short) => Some(short),
+            Answer::NeverRan | Answer::Silent => None,
+        });
+    said.filter(|short| !short.is_empty())
+}
+
 fn find(hands: &dyn Hands, plan: &Plan) -> Found {
     let rows = match hands.listed() {
         Ok(rows) => rows,
         Err(why) => return Found::Unknown(why),
     };
-    let first = |row: &&Row| row.session == plan.session;
-    let new = |row: &&Row| !first(row) && !plan.known.contains(&row.session);
+    let named = named(hands, plan);
+    let is_named = |row: &Row| {
+        named
+            .as_deref()
+            .is_some_and(|short| row.session.starts_with(short))
+    };
     let runs = || rows.iter().filter(|row| row.runs());
-    let said = |row: &&Row| {
-        let short = plan.started.as_deref().filter(|short| !short.is_empty());
-        short.is_some_and(|short| row.session.starts_with(short))
-    };
-    if let Some(row) = runs().find(|row| said(row) && (first(row) || new(row))) {
+    let first = runs().find(|row| row.session == plan.session);
+    if let Some(row) = first.filter(|row| plan.way == Way::Same || is_named(row)) {
         return Found::Runs(row.session.clone());
     }
-    if plan.way == Way::Same {
-        return match runs().find(first) {
-            Some(row) => Found::Runs(row.session.clone()),
-            None => Found::None,
-        };
+    // What `claude` answered is a lead, and so is what the conversation says: the
+    // session must also be one that only this start can have made.
+    let (mut unsure, mut coming) = (None, None);
+    for row in runs().filter(|row| row.session != plan.session) {
+        let is_new = !plan.known.contains(&row.session);
+        let place = hands.works_there(row, plan);
+        let fits = is_new && row.background && place == Some(true);
+        let comes = is_new && row.background && is_named(row);
+        if comes || fits && hands.goes_on_from(row, plan) {
+            match hands.is_of_another(&row.session, plan) {
+                Ok(false) if fits => return Found::Runs(row.session.clone()),
+                Ok(false) => {
+                    coming.get_or_insert_with(|| row.session.clone());
+                    continue;
+                }
+                Ok(true) => {}
+                Err(why) => return Found::Unknown(why),
+            }
+        }
+        let near = is_new && row.name.as_deref() == Some(&*plan.name) && place != Some(false);
+        if is_named(row) || near {
+            unsure.get_or_insert_with(|| row.session.clone());
+        }
     }
-    let near = || {
-        runs()
-            .filter(new)
-            .filter(|row| row.name.as_deref() == Some(&*plan.name) && hands.works_there(row, plan))
-    };
-    if let Some(row) = near().find(|row| hands.goes_on_from(row, plan)) {
-        return Found::Runs(row.session.clone());
-    }
-    if let Some(row) = near().next() {
-        return Found::Unsure(row.session.clone());
-    }
-    if runs().any(|row| first(&row)) {
+    if first.is_some() {
         return Found::First;
     }
-    Found::None
+    let coming = coming.map(Found::Coming);
+    coming
+        .or_else(|| unsure.map(Found::Unsure))
+        .unwrap_or(Found::None)
 }
 
 /// Waits until the session `plan` was started in runs. Else what was found last.
@@ -284,8 +340,11 @@ fn comes(hands: &dyn Hands, plan: &Plan) -> Found {
 
 fn unsure(session: &str) -> String {
     let short: String = session.chars().take(8).collect();
-    format!("a session {short} runs in its folder, and volee cannot tell whose it is")
+    format!("a session {short} runs, and volee cannot tell whether it is this agent or yours")
 }
+
+/// Why nothing is started again after a start that said nothing.
+pub(super) const SAID_NOTHING: &str = "claude was told to start it, and did not say whether it did";
 
 /// Makes the change of `plan`, from `stage` on: [`Stage::Untouched`] for a new
 /// one, or where it was left.
@@ -296,8 +355,10 @@ pub(crate) fn make(hands: &dyn Hands, plan: &mut Plan, stage: Stage, note: Note<
                 Ok(rows) => rows,
                 Err(why) => return End::Later(why),
             };
+            let known = rows.iter().map(|row| row.session.clone()).collect();
             let row = rows.into_iter().find(|row| row.session == plan.session);
             plan.pid = row.and_then(|row| row.pid);
+            plan.known = known;
             if plan.pid.is_none() {
                 return End::Later("Claude Code does not list it as running now".to_owned());
             }
@@ -318,11 +379,11 @@ pub(crate) fn make(hands: &dyn Hands, plan: &mut Plan, stage: Stage, note: Note<
         Stage::Stopping => stop_and_go_on(hands, plan, note),
         Stage::Starting => {
             hands.pause(SETTLE);
-            match find(hands, plan) {
-                // `claude` was cut before it said what it started.
-                Found::None if plan.started.is_none() => start(hands, plan, note),
-                found => ended(hands, plan, found, "it did not start".to_owned(), note),
+            if plan.started.is_none() && never_ran(hands, plan) {
+                return start(hands, plan, note);
             }
+            let found = comes(hands, plan);
+            ended(hands, plan, found, "it did not start".to_owned(), note)
         }
         Stage::Restoring => {
             let why = "volee was cut while it put it back".to_owned();
@@ -330,6 +391,12 @@ pub(crate) fn make(hands: &dyn Hands, plan: &mut Plan, stage: Stage, note: Note<
             restore(hands, plan, why, note)
         }
     }
+}
+
+/// Whether the daemon was cut before the last start it had written down.
+fn never_ran(hands: &dyn Hands, plan: &Plan) -> bool {
+    let file = plan.answers.last();
+    file.is_none_or(|file| hands.answered(file) == Answer::NeverRan)
 }
 
 fn stop_and_go_on(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
@@ -366,6 +433,17 @@ fn stop_and_go_on(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
     start(hands, plan, note)
 }
 
+/// Gets `plan` ready for one more start, with what is listed right before it.
+fn next_try(hands: &dyn Hands, plan: &mut Plan, rows: Vec<Row>) {
+    for row in rows {
+        if !plan.known.contains(&row.session) {
+            plan.known.push(row.session);
+        }
+    }
+    plan.started = None;
+    plan.answers.push(hands.answer_file(plan));
+}
+
 const STARTED_BY_ANOTHER: &str = "somebody started it meanwhile";
 
 fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
@@ -374,10 +452,9 @@ fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
         Ok(rows) if rows.iter().any(|r| r.session == plan.session && r.runs()) => {
             return End::Failed(STARTED_BY_ANOTHER.to_owned(), Some(plan.session.clone()));
         }
-        Ok(rows) => plan.known = rows.into_iter().map(|row| row.session).collect(),
+        Ok(rows) => next_try(hands, plan, rows),
         Err(why) => return End::NotYet(why),
     }
-    plan.started = None;
     if let Err(why) = note(Stage::Starting, plan) {
         return restore(hands, plan, why, note);
     }
@@ -393,8 +470,8 @@ fn start(hands: &dyn Hands, plan: &mut Plan, note: Note<'_>) -> End {
     ended(hands, plan, found, why, note)
 }
 
-/// Writes down the session `claude` said it started. Lost, the session is still
-/// looked for by its process.
+/// Writes down the session `claude` said it started. Lost, it is still in the file
+/// of its answer.
 fn said(plan: &mut Plan, short: String, stage: Stage, note: Note<'_>) {
     plan.started = Some(short);
     if let Err(error) = note(stage, plan) {
@@ -411,8 +488,11 @@ fn ended(hands: &dyn Hands, plan: &mut Plan, found: Found, why: String, note: No
         }
         Found::Runs(session) => End::Back(session),
         Found::Unsure(session) => End::Beside(unsure(&session)),
+        Found::Coming(session) => End::Coming(session),
         Found::Unknown(why) => End::NotYet(why),
         Found::First => End::Failed(STARTED_BY_ANOTHER.to_owned(), Some(plan.session.clone())),
+        // Whether it started one is not known: none is started beside it.
+        Found::None if named(hands, plan).is_none() => End::NotYet(SAID_NOTHING.to_owned()),
         Found::None => restore(hands, plan, why, note),
     }
 }
@@ -431,8 +511,7 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
         Found::First => return End::Failed(why, Some(plan.session.clone())),
         Found::Runs(copy) => {
             // Only the one `claude` named: volee stops no session of the person.
-            let named = plan.started.as_ref();
-            if !named.is_some_and(|short| copy.starts_with(short.as_str())) {
+            if !named(hands, plan).is_some_and(|short| copy.starts_with(&short)) {
                 return End::Failed(why, Some(copy));
             }
             if let Err(error) = hands.stop(&copy) {
@@ -445,31 +524,36 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
             }
         }
         Found::Unsure(session) => return End::Beside(format!("{why}; {}", unsure(&session))),
+        Found::Coming(session) => return End::Coming(session),
         Found::Unknown(silent) => return End::NotYet(format!("{why}; {silent}")),
-        Found::None if plan.put_back && plan.started.is_some() => {
+        Found::None if plan.put_back && named(hands, plan).is_some() => {
             return End::Failed(format!("{why}; put back, it did not start"), None);
+        }
+        Found::None if plan.put_back && !never_ran(hands, plan) => {
+            return End::NotYet(format!("{why}; {SAID_NOTHING}"));
         }
         Found::None => {}
     }
     hands.pause(SETTLE);
-    match hands.listed() {
-        Ok(rows) => plan.known = rows.into_iter().map(|row| row.session).collect(),
+    let rows = match hands.listed() {
+        Ok(rows) => rows,
         Err(silent) => return End::NotYet(format!("{why}; {silent}")),
-    }
+    };
     // Known to the service, it wakes with the options that were saved, and any
     // option would start a copy. When these are the wrong ones, a copy it is.
-    let saved = plan.known.contains(&plan.session) && !plan.undoes;
+    let saved = rows.iter().any(|row| row.session == plan.session) && !plan.undoes;
     let options = if saved {
         Vec::new()
     } else {
         plan.before.clone()
     };
-    plan.started = None;
+    next_try(hands, plan, rows);
     plan.put_back = true;
+    // Started without a word on disk, the next daemon would start another.
     if let Err(error) = note(Stage::Restoring, plan) {
-        tracing::warn!(error, "cannot write down that an agent is put back");
+        return End::NotYet(format!("{why}; {error}"));
     }
-    let mut not = "it did not start".to_owned();
+    let mut silent = None;
     match hands.start(plan, &options) {
         Ok(short) => said(plan, short, Stage::Restoring, note),
         Err(NotStarted::Refused(error)) => {
@@ -478,14 +562,18 @@ fn restore(hands: &dyn Hands, plan: &mut Plan, why: String, note: Note<'_>) -> E
                 None,
             );
         }
-        Err(NotStarted::NoAnswer(error)) => not = error,
+        Err(NotStarted::NoAnswer(error)) => silent = Some(error),
     }
     match comes(hands, plan) {
         Found::Runs(session) => End::Failed(why, Some(session)),
         Found::First => End::Failed(why, Some(plan.session.clone())),
         Found::Unsure(session) => End::Beside(format!("{why}; {}", unsure(&session))),
+        Found::Coming(session) => End::Coming(session),
         Found::Unknown(silent) => End::NotYet(format!("{why}; {silent}")),
-        Found::None => End::Failed(format!("{why}; put back, {not}"), None),
+        Found::None => match silent.filter(|_| named(hands, plan).is_none()) {
+            Some(silent) => End::NotYet(format!("{why}; {silent}")),
+            None => End::Failed(format!("{why}; put back, it did not start"), None),
+        },
     }
 }
 

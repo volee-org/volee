@@ -32,6 +32,7 @@ use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
+use volee_proto::tune::{CancelParams, TuneAsk, TuneCancel, TuneRead};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
 
 use crate::act::{Call, Open, Reply};
@@ -1038,6 +1039,13 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
 /// How long the last answers may take to leave when the interface quits.
 const LAST_ANSWER: Duration = Duration::from_secs(5);
 
+fn not_done(error: &blocking::BlockingError) -> Acted {
+    Acted {
+        ok: false,
+        message: error.to_string(),
+    }
+}
+
 /// Asks the daemon, off the loop.
 #[allow(clippy::too_many_lines)]
 fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
@@ -1226,6 +1234,29 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::TakeBack(session, id, text) => {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))
+            }
+            Call::Tuning(id) => {
+                let read = blocking::call::<TuneRead>(&socket, session(id.clone()), quick);
+                Ok(Reply::Tuning(id, read.map_err(|error| error.to_string())))
+            }
+            Call::Tune(params) => {
+                let id = params.session_id.clone();
+                let said = blocking::call::<TuneAsk>(&socket, *params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
+            }
+            Call::TuneCancel(id) => {
+                let params = CancelParams {
+                    session_id: id.clone(),
+                    by: None,
+                };
+                let said = blocking::call::<TuneCancel>(&socket, params, quick);
+                Ok(Reply::Tuned(
+                    id,
+                    said.unwrap_or_else(|error| not_done(&error)),
+                ))
             }
             Call::LeaveEnded(session) => acted("leave", Ok(crate::again::leave(&socket, &session))),
             Call::Projects => {

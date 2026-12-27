@@ -294,6 +294,8 @@ pub enum Overlay {
     Sound(Box<crate::chime::Window>),
     /// The settings of volee.
     Settings(crate::settings::Window),
+    /// The settings of one agent.
+    AgentSettings(Box<crate::settings::agent::Window>),
     /// After how long the birds come by themselves.
     Wait(crate::saver::Window),
     /// Where a session goes: lead, mission, or on its own.
@@ -641,9 +643,12 @@ impl App {
         self.settle();
         self.settle_preparation();
         self.watch_asks();
-        (moved && self.view == View::Worktrees)
-            .then(|| self.read_worktrees())
-            .flatten()
+        let settings = self.follow_agent_settings();
+        settings.or_else(|| {
+            (moved && self.view == View::Worktrees)
+                .then(|| self.read_worktrees())
+                .flatten()
+        })
     }
 
     /// The daemon went away.
@@ -1934,6 +1939,9 @@ impl App {
         }
         if let Some(Overlay::Settings(window)) = self.overlay.clone() {
             return self.settings_key(window, key.code);
+        }
+        if let Some(Overlay::AgentSettings(window)) = self.overlay.clone() {
+            return self.agent_settings_key(*window, key.code);
         }
         if let Some(Overlay::Wait(window)) = self.overlay {
             return self.wait_key(window, key.code);

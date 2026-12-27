@@ -198,15 +198,41 @@ const ORIGIN_HEAD: u64 = 1024 * 1024;
 /// "sessionId":"<it>","sessions":[{"id":"<the one before>","via":"clear"}]}`,
 /// with `fork` for a copy.
 pub(crate) fn origin(projects: &Path, cwd: &Path, session: &str) -> Origin {
-    let Some(file) = locate(projects, cwd, session).and_then(|p| std::fs::File::open(p).ok())
-    else {
-        return Origin::Unread;
-    };
+    head(projects, cwd, session).map_or(Origin::Unread, |bytes| origin_in(&bytes, session))
+}
+
+/// The start of the transcript of `session`.
+fn head(projects: &Path, cwd: &Path, session: &str) -> Option<Vec<u8>> {
+    let file = std::fs::File::open(locate(projects, cwd, session)?).ok()?;
     let mut bytes = Vec::new();
-    if file.take(ORIGIN_HEAD).read_to_end(&mut bytes).is_err() {
-        return Origin::Unread;
-    }
-    origin_in(&bytes, session)
+    file.take(ORIGIN_HEAD).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// The session `session` is a copy of, as its transcript says it once it had a
+/// turn (measured on 2.1.358). A copy of a copy names them all, the oldest first:
+/// the last one is the one that was copied. Said in any other way, it is `None`.
+pub(crate) fn copied_from(projects: &Path, cwd: &Path, session: &str) -> Option<String> {
+    copied_in(&head(projects, cwd, session)?, session)
+}
+
+fn copied_in(bytes: &[u8], session: &str) -> Option<String> {
+    let head = String::from_utf8_lossy(bytes);
+    let mut said = head
+        .lines()
+        .filter(|line| line.contains("\"derived-from\""))
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|entry| {
+            let is = |key: &str, value: &str| entry.get(key).and_then(Value::as_str) == Some(value);
+            // A copy may hold the lines of the one it copies.
+            is("type", "derived-from") && is("sessionId", session)
+        });
+    let entry = said.next()?;
+    let last = entry.get("sessions")?.as_array()?.last()?;
+    let from = last.get("id")?.as_str()?;
+    let is_copy = last.get("via")?.as_str()? == "fork" && file_of(from).is_some();
+    // Said twice, nobody knows which one holds.
+    (is_copy && said.next().is_none()).then(|| from.to_owned())
 }
 
 fn origin_in(bytes: &[u8], session: &str) -> Origin {
@@ -1183,6 +1209,39 @@ mod tests {
     use super::*;
 
     const REAL: &str = include_str!("../tests/fixtures/haiku-two-tasks.jsonl");
+
+    #[test]
+    fn a_copy_says_which_session_it_copied_last() {
+        let line = |of: &str, sessions: &str| {
+            format!(r#"{{"type":"derived-from","v":1,"sessionId":"{of}","sessions":{sessions}}}"#)
+        };
+        let one = r#"{"type":"claude_code_session","id":"a1","via":"fork"}"#;
+        let two = r#"{"type":"claude_code_session","id":"b2","via":"fork"}"#;
+        let read = |text: &str| copied_in(text.as_bytes(), "c3");
+        let first = line("c3", &format!("[{one}]"));
+        assert_eq!(read(&first).as_deref(), Some("a1"));
+        let chain = line("c3", &format!("[{one},{two}]"));
+        assert_eq!(read(&chain).as_deref(), Some("b2"), "the oldest first");
+        // The copied lines say where the other one came from.
+        let copied = format!("{}\n{chain}", line("b2", &format!("[{one}]")));
+        assert_eq!(read(&copied).as_deref(), Some("b2"));
+
+        for unknown in [
+            String::new(),
+            r#"{"type":"user","sessionId":"c3"}"#.to_owned(),
+            line("b2", &format!("[{one}]")),
+            line("c3", "[]"),
+            line("c3", &format!("{{\"0\":{one}}}")),
+            line("c3", r#"["a1"]"#),
+            line("c3", r#"[{"id":"a1"}]"#),
+            line("c3", r#"[{"id":"a1","via":"clear"}]"#),
+            line("c3", r#"[{"id":"../a1","via":"fork"}]"#),
+            line("c3", &format!("[{one}")),
+            format!("{first}\n{chain}"),
+        ] {
+            assert_eq!(read(&unknown), None, "{unknown}");
+        }
+    }
 
     #[test]
     fn the_model_and_context_come_from_the_last_main_reply() {

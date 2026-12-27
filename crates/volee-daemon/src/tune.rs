@@ -5,12 +5,14 @@
 //! What is decided here is pure: who may ask ([`may_change`]), what can be
 //! asked ([`fixed`], [`valid`]) and what becomes of a request now ([`next`]).
 
+pub(crate) mod card;
 mod change;
 mod claude;
 mod kept;
 mod plan;
 mod service;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use volee_core::state::AgentState;
@@ -21,22 +23,53 @@ use volee_proto::ui::{DroneSource, Place, Snapshot, UiAgent};
 
 use crate::delegation::{Caller, above, answers_for, lead_above, person_only};
 use crate::digest::RunsWith;
+use crate::follow::{Via, Ways};
 use crate::server::Shared;
 use crate::transcript::model_label;
 pub(crate) use kept::FILE;
 use kept::Given;
 pub(crate) use service::{ask, cancel, hold, lead_answers, read, show, watch};
 
-/// Whether this daemon follows an agent into another session. The function comes
-/// with volee 0.26.0 (ADR 0063): until it is here, no agent is changed whose
-/// conversation would go on in a copy.
-const FOLLOWS: bool = false;
-
 /// Moves the agent of the session `from` to `into`, with all that volee keeps
-/// for it. Asked twice, it changes nothing more.
-#[allow(clippy::unused_async)] // `crate::ui::go_on` waits.
-async fn follow(_shared: &Arc<Shared>, from: &str, into: &str) -> Result<(), String> {
-    Err(format!("this volee does not follow {from} into {into}"))
+/// for it (ADR 0063). Asked twice, it changes nothing more.
+async fn follow(shared: &Arc<Shared>, from: &str, into: &str) -> Result<(), String> {
+    let (old, new) = (from.to_owned(), into.to_owned());
+    let moved = crate::ui::go_on(shared, old, new, Via::Settings).await;
+    if moved.map_err(|error| error.to_string())? {
+        return Ok(());
+    }
+    // Moved already, perhaps further since, or its work went elsewhere.
+    let elsewhere = crate::ui::launch_store(shared)
+        .map_err(|error| error.to_string())?
+        .with(|store| {
+            let ways = Ways::read(store);
+            let end = ways.end(from);
+            Ok((end != ways.end(into)).then(|| end.to_owned()))
+        })?;
+    match elsewhere {
+        None => Ok(()),
+        Some(end) => Err(format!("its work went on in another session, {end}")),
+    }
+}
+
+/// Moves what is kept of the settings of the agents that went on in another
+/// session. Whether something moved.
+pub(crate) fn carry(path: &Path, ways: &Ways) -> std::io::Result<bool> {
+    let carried = kept::update(path, |kept| Ok(kept.carry(ways)));
+    carried.map_err(std::io::Error::other)
+}
+
+/// Writes whether the lead answers for `session`, as the person's choice does.
+#[cfg(test)]
+pub(crate) fn choose(path: &Path, session: &str, answers: Option<bool>) {
+    let session = session.to_owned();
+    kept::update(path, |kept| Ok(kept.answers.insert(session, answers))).unwrap();
+}
+
+/// The sessions a choice is written for, with what it says.
+#[cfg(test)]
+pub(crate) fn chosen(path: &Path) -> Vec<(String, Option<bool>)> {
+    kept::read(path).unwrap().answers.into_iter().collect()
 }
 
 /// The names Claude Code itself gives to models: each is the newest of its
@@ -349,7 +382,7 @@ pub(crate) fn next(snapshot: &Snapshot, agreed: Agreed<'_>) -> Next {
     if snapshot
         .decisions
         .iter()
-        .any(|card| card.session_id == agent.session_id)
+        .any(|card| card.session_id == agent.session_id && !card.is_about_settings())
     {
         return wait("it waits for an answer");
     }

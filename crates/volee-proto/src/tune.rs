@@ -161,6 +161,9 @@ impl ModeMoved {
     }
 }
 
+/// How the id of a request about the settings of an agent starts.
+pub const CARD_PREFIX: &str = "tune:";
+
 /// Something that runs with an agent, and ends when it is stopped.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ends {

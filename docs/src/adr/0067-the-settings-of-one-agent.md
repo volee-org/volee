@@ -30,6 +30,14 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
 - An unknown permission mode, or one the account does not take, is refused at
   once. **An unknown model is not:** the session starts, and its first turn fails
   (`StopFailure`, `model_not_found`).
+- **A copy keeps the permission mode** of its conversation when it is started without
+  `--permission-mode`: 12 of 12, with the settings file of its launch or without.
+- **The process of a copy says nothing of it**: never the session it comes from nor its settings
+  file, 12 of 12 (`claude bg-spare` in the 10 that were read whole). `VOLEE_LAUNCH` was there in 3 of 12, and proves nothing: the
+  background service hands the one it was started with to anybody's session.
+- **The transcript of a copy names every session it comes from**, the oldest first, the one that
+  was copied last (`derived-from`; 12 of 12, 6 of them copies of a copy). It does so **after its
+  first turn only**: 4 of 4 said nothing in the 30 seconds before it.
 - A stop cuts the turn, the background commands and the question or permission
   that waits. Nothing starts them again.
 - Another model reads the whole conversation again once, without its cache.
@@ -71,15 +79,32 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   change reads, before the yes, the mode of today, the one they had chosen, and which one the
   agent comes back with. When a lead asks, the agent is not restarted: the change waits for the
   yes of the person.
+- **A yes is given on a request of its own.** A change that waits for the person's yes, whoever
+  asked it, is a request beside the questions and the permissions: counted, with the sound, the
+  notification and the reminder ([0065](0065-an-agent-never-waits-in-silence.md)). It names what ends
+  with the agent, and the yes holds for that and no more: it is asked again when something else
+  runs. Only the person answers it, never a lead, even one that answers the questions of the
+  agent, and a message to the agent is no yes. The agent itself waits for nothing: its messages
+  and its reports go on.
 - **What nobody could see is not said not to have happened.** After the stop, a list of
   Claude Code that does not answer, or that misses an agent whose process lives, leaves the
   change at its step, and volee looks again. "Not changed, it runs as before" is said only
   of an agent that was seen running. After a minute out of sight, the person is told, once,
   that it may be stopped, with the command that brings it back; volee goes on looking.
-- **A session is known by its id, never by its name.** The one that goes on is the one
-  `claude` named, the first one, or one whose process proves the conversation or the launch
-  it comes from. Another that runs in the folder under the same name may be the person's: it
-  is not taken, not stopped, and none is started beside it. The person is told.
+- **A session is known by its id, never by its name nor its process.** The one that goes on is
+  the first one, or the one `claude` answered that it started. That answer is a lead: the session
+  must also be listed by Claude Code, in the background, in the folder of the agent, absent from
+  its list before the stop and the start, and of no other launch. One of these missing, it is not
+  followed.
+- **The answer of `claude` outlives the daemon.** It goes in a file that `claude` writes itself,
+  outside the group of the daemon: one for each try, readable by the person only, written down in
+  the change before it is made, and removed once the change is over. No file: `claude` never ran,
+  and the start is made. A file that is empty or cut does not say that nothing started: the
+  session is then looked for by what its conversation says it was copied from, with the same
+  conditions. Without either, volee does not guess: it starts nothing beside, and tells the person
+  what it saw and the command that brings the agent back.
+- **Another session that runs in the folder under the same name** may be the person's: it is not
+  taken, not stopped, and none is started beside it. The person is told.
 - **It waits for a rest:** no turn, no question, no permission, no subagent. A turn that
   failed is over, too. A
   background program does not hold it, or a page served for a day would hold it for
@@ -92,6 +117,10 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
   and messages move to the copy before anything that was held is handed over. The old
   session is no agent any more: it is not shown, resumed, woken or written to, and does
   not hold a release or a close. It is the way back.
+- **What was chosen for one agent follows it** wherever its conversation goes on: a copy, a
+  `/clear`, the background ([0063](0063-an-agent-keeps-its-role-in-a-new-session.md)). Left behind, "the lead does
+  not answer for it" would give way to the general choice, and a right would be widened without
+  a word. A change asked before a `/clear` and not begun asks for a new yes.
 - **From the stop to the return, nobody else starts the agent:** messages, reports and
   `volee resume` wait. No clock ends that: the end of the change does, and a daemon that
   starts takes it up again. The step reached is on disk before it is taken: a daemon that was
@@ -134,10 +163,14 @@ not measured what becomes of them, and they are taken for lost. The person who a
 change sees what they typed. A lead does not: its change waits while a `claude attach` shows
 the agent, volee's live view included. A session opened from `claude agents` is not seen.
 
-Not measured either: whether a copy started without `--permission-mode` keeps the mode of
-the conversation, as the same session does, and whether the process of a copy carries the
-proof looked for after a daemon was killed. Without that proof the agent is not followed, and
-the person is told.
+A copy whose answer was lost is only recognised once it had a turn, and nobody gives it one: its
+messages are held. The person is told to look for it, to write it a word if it runs, and to
+bring the agent back with the command only if it does not: the command alone could start a second
+one.
+
+A copy that Claude Code named and lists outside the folder of the agent is not followed until it is
+listed there. The person reads that the agent is coming back, not that it is lost, and its messages
+wait. One that would never be listed there would stay so.
 
 An effort and a model said by a hook are given again: they are no rights, and the person can
 change them in the session. An agent could forge one, and so raise its own model or effort at
@@ -152,6 +185,8 @@ its next restart. That costs quota, and widens no right.
 - **The settings file of the agent, then a resume with no option.** The mode changes, the
   model does not. The effort only does through a variable that the programs of the agent
   inherit: a session one of them started with `--effort low` ran in `high`.
+- **Know the copy by its process**, by the session it resumes or by `VOLEE_LAUNCH`. The first is
+  never there; the second would take a session of the person for the agent.
 - **Launch workers without `-w`.** They would keep their id, and lose the refusal of git
   outside their worktree.
 - **The client does it, as for an end.** The change would be lost with the interface, and

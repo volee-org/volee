@@ -4,6 +4,7 @@ use super::*;
 
 /// Claude Code's background service, as it was measured.
 #[derive(Default)]
+#[allow(clippy::struct_excessive_bools)] // Each is one way it fails.
 struct Fake {
     rows: RefCell<Vec<Row>>,
     did: RefCell<Vec<String>>,
@@ -20,8 +21,16 @@ struct Fake {
     alive: Cell<usize>,
     /// `claude` starts it, and is cut before it says so.
     cut: bool,
-    /// The sessions whose process proves what they go on with.
+    /// `claude` does not answer, and starts nothing.
+    mute: bool,
+    /// The files of its answers, with what they say.
+    files: RefCell<Vec<(PathBuf, Answer)>>,
+    /// The sessions whose conversation says which one they are a copy of.
     proven: Vec<String>,
+    /// The sessions of other launches.
+    others: Vec<String>,
+    /// Whether what it starts is listed in its folder.
+    strays: bool,
     loses_the_folder: bool,
 }
 
@@ -32,6 +41,7 @@ impl Fake {
             session: session.to_owned(),
             name: Some("w".to_owned()),
             cwd: Some("/w".into()),
+            background: true,
             pid: runs.then_some(1),
         });
         fake
@@ -43,8 +53,15 @@ impl Fake {
             session: session.to_owned(),
             name: Some("w".to_owned()),
             cwd: Some(cwd.into()),
+            background: true,
             pid: Some(2),
         });
+        self
+    }
+
+    /// What a daemon that was killed left in the file of its start.
+    fn left(self, says: Answer) -> Self {
+        self.files.borrow_mut().push(("/answers/0".into(), says));
         self
     }
 
@@ -102,8 +119,24 @@ impl Hands for Fake {
         Ok(())
     }
 
+    fn answer_file(&self, plan: &Plan) -> PathBuf {
+        format!("/answers/{}", plan.answers.len()).into()
+    }
+
+    fn answered(&self, file: &Path) -> Answer {
+        let files = self.files.borrow();
+        let its = files.iter().find(|(name, _)| name == file);
+        its.map_or(Answer::NeverRan, |(_, says)| says.clone())
+    }
+
     fn start(&self, plan: &Plan, options: &[String]) -> Result<String, NotStarted> {
+        let file = plan.answers.last().unwrap().clone();
+        assert_eq!(self.answered(&file), Answer::NeverRan, "used twice");
+        self.files.borrow_mut().push((file, Answer::Silent));
         self.do_it(format!("start {}", options.join(" ")).trim().to_owned());
+        if self.mute {
+            return Err(NotStarted::NoAnswer("no answer".to_owned()));
+        }
         if self.refuses && options == plan.with {
             return Err(NotStarted::Refused("claude said no".to_owned()));
         }
@@ -123,7 +156,8 @@ impl Hands for Fake {
         rows.push(Row {
             session: session.clone(),
             name: Some(plan.name.clone()),
-            cwd: Some("/w".into()),
+            cwd: Some(if self.strays { "/repo" } else { "/w" }.into()),
+            background: true,
             pid: (!self.dead.replace(false)).then_some(3),
         });
         if self.cut {
@@ -136,8 +170,12 @@ impl Hands for Fake {
         !self.loses_the_folder
     }
 
-    fn works_there(&self, row: &Row, plan: &Plan) -> bool {
-        row.cwd.as_ref() == Some(&plan.folder)
+    fn works_there(&self, row: &Row, plan: &Plan) -> Option<bool> {
+        row.cwd.as_ref().map(|cwd| *cwd == plan.folder)
+    }
+
+    fn is_of_another(&self, session: &str, _: &Plan) -> Result<bool, String> {
+        Ok(self.others.iter().any(|other| other == session))
     }
 
     fn goes_on_from(&self, row: &Row, _: &Plan) -> bool {
@@ -174,6 +212,7 @@ fn run(fake: &Fake, way: Way, stage: Stage) -> (End, Vec<Stage>) {
     let mut plan = plan(way);
     if stage == Stage::Starting {
         plan.known = vec!["first000".to_owned()];
+        plan.answers = vec!["/answers/0".into()];
     }
     let end = make(fake, &mut plan, stage, &mut |stage, _| {
         noted.push(stage);
@@ -329,21 +368,143 @@ fn a_daemon_cut_after_the_stop_finishes_the_change() {
     assert_eq!(slow.did(), "rm first000, start new");
 }
 
+fn started(short: &str) -> Answer {
+    Answer::Started(short.to_owned())
+}
+
 #[test]
-fn a_daemon_cut_after_the_start_makes_no_second_copy() {
-    let mut fake = Fake::with("first000", false).and("copy1", "/w");
-    fake.proven = vec!["copy1".to_owned()];
+fn a_daemon_cut_after_the_start_finds_the_copy_in_the_answer_it_left() {
+    let fake = Fake::with("first000", false)
+        .and("copy1", "/w")
+        .left(started("copy1"));
     let (end, _) = run(&fake, Way::Copy, Stage::Starting);
     assert_eq!(end, End::Back("copy1".to_owned()));
     assert_eq!(fake.did(), "");
 
+    // Cut before `claude` ran: there is no file.
     let not_yet = Fake::with("first000", false);
     let (end, _) = run(&not_yet, Way::Copy, Stage::Starting);
     assert_eq!(end, End::Back("copy1".to_owned()));
+    assert_eq!(not_yet.did(), "start new");
 }
 
 #[test]
-fn a_start_that_did_not_answer_is_looked_for() {
+fn an_answer_that_was_cut_does_not_say_that_nothing_started() {
+    for way in [Way::Copy, Way::Same] {
+        let fake = Fake::with("first000", false).left(Answer::Silent);
+        let (end, _) = run(&fake, way, Stage::Starting);
+        assert_eq!(end, End::NotYet(SAID_NOTHING.to_owned()));
+        assert_eq!(fake.did(), "", "nothing is started beside what may run");
+    }
+    // The conversation says it, once it had a turn.
+    let mut fake = Fake::with("first000", false)
+        .and("copy1", "/w")
+        .left(Answer::Silent);
+    let (end, _) = run(&fake, Way::Copy, Stage::Starting);
+    assert!(matches!(end, End::Beside(_)), "{end:?}");
+    fake.proven = vec!["copy1".to_owned()];
+    let (end, _) = run(&fake, Way::Copy, Stage::Starting);
+    assert_eq!(end, End::Back("copy1".to_owned()));
+    // The person brought it back themselves.
+    let back = Fake::with("first000", true).left(Answer::Silent);
+    let (end, _) = run(&back, Way::Copy, Stage::Starting);
+    assert!(
+        matches!(&end, End::Failed(_, Some(at)) if *at == first()),
+        "{end:?}"
+    );
+}
+
+#[test]
+fn what_was_answered_is_followed_only_when_nothing_contradicts_it() {
+    let scene = || {
+        let mut fake = Fake::with("first000", false)
+            .and("copy1", "/w")
+            .left(started("copy1"));
+        // Even with both, it takes the four others.
+        fake.proven = vec!["copy1".to_owned()];
+        fake
+    };
+    // Named, and not in its folder: it can come there, so it is waited for.
+    let waited = |fake: &Fake, what: &str| {
+        let (end, _) = run(fake, Way::Copy, Stage::Starting);
+        assert_eq!(end, End::Coming("copy1".to_owned()), "{what}");
+        assert_eq!(fake.did(), "", "{what}");
+    };
+    let refused = |fake: &Fake, what: &str| {
+        let (end, _) = run(fake, Way::Copy, Stage::Starting);
+        assert!(matches!(end, End::Beside(_)), "{what}: {end:?}");
+        assert_eq!(fake.did(), "", "{what}");
+    };
+    let elsewhere = scene();
+    elsewhere.rows.borrow_mut()[1].cwd = Some("/home".into());
+    waited(&elsewhere, "in another folder");
+    let nowhere = scene();
+    nowhere.rows.borrow_mut()[1].cwd = None;
+    waited(&nowhere, "its folder is not said");
+    // It came.
+    elsewhere.rows.borrow_mut()[1].cwd = Some("/w".into());
+    let (end, _) = run(&elsewhere, Way::Copy, Stage::Starting);
+    assert_eq!(end, End::Back("copy1".to_owned()));
+    let shown = scene();
+    shown.rows.borrow_mut()[1].background = false;
+    refused(&shown, "in a terminal");
+    let mut held = scene();
+    held.others = vec!["copy1".to_owned()];
+    refused(&held, "of another launch");
+
+    // Listed before the stop, it is nobody's copy.
+    let old = scene();
+    let mut plan = Plan {
+        known: vec!["first000".to_owned(), "copy1".to_owned()],
+        answers: vec!["/answers/0".into()],
+        ..plan(Way::Copy)
+    };
+    let end = make(&old, &mut plan, Stage::Starting, &mut |_, _| Ok(()));
+    assert!(matches!(end, End::Beside(_)), "{end:?}");
+    assert_eq!(old.did(), "");
+}
+
+#[test]
+fn what_runs_before_the_stop_is_written_down_with_it() {
+    let fake = Fake::with("first000", true).and("person00", "/home");
+    let mut known = Vec::new();
+    let mut plan = plan(Way::Copy);
+    let end = make(&fake, &mut plan, Stage::Untouched, &mut |stage, plan| {
+        if stage == Stage::Stopping {
+            known.clone_from(&plan.known);
+        }
+        Ok(())
+    });
+    assert_eq!(end, End::Back("copy1".to_owned()));
+    assert_eq!(known, ["first000", "person00"]);
+}
+
+#[test]
+fn a_start_is_written_down_with_its_file_before_it_is_made() {
+    let mut fake = Fake::with("first000", true);
+    fake.refuses = true;
+    let mut noted: Vec<(Stage, usize, usize)> = Vec::new();
+    let mut plan = plan(Way::Copy);
+    let end = make(&fake, &mut plan, Stage::Untouched, &mut |stage, plan| {
+        noted.push((stage, plan.answers.len(), fake.files.borrow().len()));
+        Ok(())
+    });
+    assert_eq!(end, End::Failed("claude said no".to_owned(), Some(first())));
+    assert_eq!(
+        noted,
+        [
+            (Stage::Stopping, 0, 0),
+            (Stage::Starting, 1, 0),
+            (Stage::Restoring, 1, 1),
+            (Stage::Restoring, 2, 1),
+            (Stage::Restoring, 2, 2),
+        ],
+        "one file for each try"
+    );
+}
+
+#[test]
+fn a_start_that_did_not_answer_is_looked_for_and_not_made_again() {
     let mut same = Fake::with("first000", true);
     same.cut = true;
     let (end, _) = run(&same, Way::Same, Stage::Untouched);
@@ -354,12 +515,56 @@ fn a_start_that_did_not_answer_is_looked_for() {
     copy.proven = vec!["copy1".to_owned()];
     let (end, _) = run(&copy, Way::Copy, Stage::Untouched);
     assert_eq!(end, End::Back("copy1".to_owned()));
+
+    let mut mute = Fake::with("first000", true);
+    mute.mute = true;
+    let mut plan = plan(Way::Copy);
+    let mut from = |stage| make(&mute, &mut plan, stage, &mut |_, _| Ok(()));
+    assert!(matches!(from(Stage::Untouched), End::NotYet(_)));
+    assert!(matches!(from(Stage::Starting), End::NotYet(_)));
+    assert_eq!(mute.did(), "stop first000, start new");
+}
+
+#[test]
+fn a_put_back_that_did_not_answer_is_not_made_again() {
+    let fake = Fake::with("first000", false).left(Answer::Silent);
+    let mut plan = Plan {
+        put_back: true,
+        why: Some("claude said no".to_owned()),
+        answers: vec!["/answers/0".into()],
+        ..plan(Way::Copy)
+    };
+    let mut from = |fake: &Fake| make(fake, &mut plan, Stage::Restoring, &mut |_, _| Ok(()));
+    let end = from(&fake);
+    assert!(
+        matches!(&end, End::NotYet(why) if why.starts_with("claude said no; ")),
+        "{end:?}"
+    );
+    assert_eq!(fake.did(), "");
+    // Cut before it was made: it is made, once.
+    let never = Fake::with("first000", false);
+    assert_eq!(
+        from(&never),
+        End::Failed("claude said no".to_owned(), Some(first()))
+    );
+    assert_eq!(never.did(), "start");
+}
+
+#[test]
+fn a_copy_listed_elsewhere_is_neither_followed_nor_doubled() {
+    let mut fake = Fake::with("first000", true);
+    fake.strays = true;
+    let (end, _) = run(&fake, Way::Copy, Stage::Untouched);
+    assert_eq!(end, End::Coming("copy1".to_owned()));
+    assert_eq!(fake.did(), "stop first000, start new");
 }
 
 #[test]
 fn a_session_of_the_person_is_neither_taken_nor_stopped() {
     // Same name, same folder, and nothing proves whose it is.
-    let near = Fake::with("first000", false).and("person00", "/w");
+    let near = Fake::with("first000", false)
+        .and("person00", "/w")
+        .left(Answer::Silent);
     for stage in [Stage::Starting, Stage::Restoring] {
         let (end, _) = run(&near, Way::Copy, stage);
         assert!(
@@ -378,12 +583,6 @@ fn a_session_of_the_person_is_neither_taken_nor_stopped() {
     let (end, _) = run(&refuses, Way::Copy, Stage::Untouched);
     assert_eq!(end, End::Failed("claude said no".to_owned(), Some(first())));
     assert_eq!(refuses.did(), "stop first000, start new, start");
-
-    // Without a worktree, only its own id is.
-    let same = Fake::with("first000", false).and("person00", "/w");
-    same.rows.borrow_mut()[1].cwd = Some("/home".into());
-    let (end, _) = run(&same, Way::Same, Stage::Starting);
-    assert_ne!(end, End::Back("person00".to_owned()));
 }
 
 #[test]
