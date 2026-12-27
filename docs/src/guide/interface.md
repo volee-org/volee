@@ -541,9 +541,10 @@ you are where you were, in the same mode.
 - While the window is open, nothing you type reaches the agent. It never opens
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
-- A key typed within 0.3 s of the closing is dropped, so that a second `↵` is
-  not sent to the agent. After the key that only closes it, or that opens a
-  conversation, nothing is dropped.
+- After an answer that closes it, a key typed within 0.3 s is dropped, so that a
+  second `↵` is not sent to the agent. When you leave it by `esc` or `ctrl+q` and were
+  in INSERT, what you type goes to the agent at once: only a second `esc` or `ctrl+q`
+  waits. After a key that opens a conversation, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal: `↵` opens
   that agent.
 - A key you set with `view.requests` is volee's while the badge shows. The rest

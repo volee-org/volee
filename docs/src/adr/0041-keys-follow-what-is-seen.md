@@ -55,7 +55,11 @@ Half a dozen places had a delay of their own, and others had none.
   view when it is answered, keep a shorter delay (0.3 s, then the rest of the
   burst): the person closed them. Closed by its own key (`f2`), that window has no delay:
   the person said that they are done with it. Nor has it one when a key of that window
-  opened a conversation: what follows is for that agent, whole.
+  opened a conversation: what follows is for that agent, whole. Left by `esc` or the back
+  key over a conversation in INSERT, only the same kind of key pressed again waits: a
+  second `esc` would interrupt the agent, a second `ctrl+q` would leave INSERT. A text or
+  a paste goes to the agent at once, from its first letter. After an answer that closed
+  the window, and in NORMAL, the 0.3 s and the rest of the burst are held.
   A tool that dies while it is typed in follows the rule above.
 - The first screen of the setup takes `Enter` at once: it writes nothing.
 - A chord with the command key is dropped. Terminals that tell the keys apart
