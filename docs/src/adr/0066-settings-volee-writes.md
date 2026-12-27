@@ -40,6 +40,9 @@ snapshot, so every open interface follows. The theme picker, the sound window an
 window of the birds still write their own file: they try things out before they keep
 one, and write only what they changed.
 
+The guided start does the same for the review it asks about: a line it wrote in
+`config.lua` would win over whatever the person chooses later.
+
 **Who may change one.** The daemon looks at who calls, as in
 [0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says.
 

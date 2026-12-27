@@ -1532,6 +1532,8 @@ impl App {
         {
             self.act.shown = crate::act::diff::Shown::Lazygit;
         }
+        wizard.review =
+            volee_proto::settings::find(&self.snapshot.settings, "review.auto").cloned();
         let next = wizard.take(reply);
         wizard.follow_theme(&mut self.look);
         match attach {

@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
+use volee_proto::settings::{Line, Source};
 use volee_setup::{
     Ai, Claude, Configuration, Detection, Multiplexer, Progress, Repository, Session, Sessions,
     SettingsFile, Tool,
 };
 
-use super::{AgentLink, Ask, Launched, Reply, SetupHost, Step, Task};
+use super::{AgentLink, Ask, Item, Launched, Reply, SetupHost, Step, Task};
 use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -263,8 +264,12 @@ impl SetupHost for Fake {
         *self.connected.lock().unwrap() = true;
         Ok("Connected Claude Code".to_owned())
     }
-    fn write_config(&self, auto_review: bool) -> Result<PathBuf, String> {
-        self.did(format!("config review={auto_review}"));
+    fn write_review(&self, on: bool) -> Result<(), String> {
+        self.did(format!("review {on}"));
+        Ok(())
+    }
+    fn write_config(&self) -> Result<PathBuf, String> {
+        self.did("config".to_owned());
         *self.configured.lock().unwrap() = true;
         Ok(PathBuf::from(HOME).join(".config/volee/config.lua"))
     }
@@ -347,7 +352,8 @@ fn answer(app: &mut App, host: &Fake, effect: Option<Effect>) {
                 .into_iter()
                 .map(|task| {
                     let done = match &task {
-                        Task::Config { auto_review } => host.write_config(*auto_review).map(drop),
+                        Task::Config => host.write_config().map(drop),
+                        Task::Review(on) => host.write_review(*on),
                         Task::Agents => host.agents_setup().map(drop),
                         Task::Theme(chosen) => host.write_theme(chosen),
                         Task::Lazygit => host.write_lazygit(),
@@ -430,14 +436,15 @@ fn the_first_run_from_what_was_found_to_the_ai() {
     let effect = press(&mut app, &[KeyCode::Enter]);
     assert_eq!(effect, None);
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("Write 2 changes?"), "{shown}");
+    assert!(shown.contains("Write 3 changes?"), "{shown}");
     // The question names the files it writes.
     assert!(shown.contains("config.lua"), "{shown}");
     assert!(shown.contains("~/.claude/settings.json"), "{shown}");
     let effect = press(&mut app, &[KeyCode::Char('y')]);
     answer(&mut app, &host, effect);
-    // config.lua with the review off, and the connection; no project.
-    assert_eq!(done(&host), ["config review=false", "agents setup"]);
+    assert!(shown.contains("settings.json: no automatic review"));
+    // An empty config.lua, the connection, and the review off; no project.
+    assert_eq!(done(&host), ["config", "agents setup", "review false"]);
     assert_eq!(step(&app), Some(Step::Ai));
     insta::assert_snapshot!("start_ai_100x30", screen(&mut app, 100, 30));
 }
@@ -511,8 +518,9 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
     to_choices(&mut app);
     let setup = app.setup.as_ref().unwrap();
     assert_eq!(setup.items.len(), 2);
+    let review = (Item::Review, false);
     assert!(
-        !setup.review(),
+        setup.items.contains(&review),
         "the review is off until the person says yes"
     );
     // The connection first, then the review: both ticked or not as asked.
@@ -521,20 +529,69 @@ fn what_is_unticked_is_not_written_and_the_review_needs_a_yes() {
         &[KeyCode::Char(' '), KeyCode::Down, KeyCode::Char(' ')],
     );
     let setup = app.setup.as_ref().unwrap();
-    assert!(setup.review());
+    assert!(setup.items.contains(&(Item::Review, true)));
     write_choices(&mut app, &host);
-    assert_eq!(done(&host), ["config review=true"]);
+    // It is on when nobody says otherwise: there is nothing to write.
+    assert_eq!(done(&host), ["config"]);
 }
 
 #[test]
-fn config_lua_holds_the_choices_and_no_project() {
-    let (mut app, _) = opened(false);
-    to_choices(&mut app);
-    let setup = app.setup.as_ref().unwrap();
-    let text = super::view::config_text(setup, Path::new(HOME), "volee");
-    assert!(text.contains("review = { auto = false }"), "{text}");
+fn config_lua_holds_no_choice_and_no_project() {
+    // A line there would win over what is chosen in volee afterwards.
+    let text = super::view::config_text(Path::new(HOME), "volee");
+    assert!(!text.contains("review"), "{text}");
     assert!(!text.contains("repos = {"), "{text}");
     assert!(!text.contains("path ="), "{text}");
+}
+
+/// The setup on its choices, once the daemon said what the review is.
+fn choices_when(value: bool, source: Source) -> (App, Arc<Fake>) {
+    let host = Arc::new(Fake::default());
+    let mut app = app(&host);
+    let mut settings = crate::settings::invented();
+    let review = settings.iter_mut().find(|s| s.key == "review.auto");
+    let review = review.unwrap();
+    review.value = value.into();
+    review.source = source;
+    if source == Source::ConfigLua {
+        review.lines = vec![Line {
+            number: 3,
+            text: "review = { auto = false },".to_owned(),
+        }];
+    }
+    app.snapshot.settings = settings;
+    let effect = app.open_setup();
+    answer(&mut app, &host, effect);
+    to_choices(&mut app);
+    (app, host)
+}
+
+#[test]
+fn the_review_of_config_lua_wins_and_the_setup_says_so() {
+    let (mut app, _) = choices_when(false, Source::ConfigLua);
+    let shown = screen(&mut app, 100, 30);
+    assert!(
+        shown.contains("config.lua says review.auto = false, line 3, and it wins"),
+        "{shown}"
+    );
+    let setup = app.setup.as_ref().unwrap();
+    assert!(setup.items.iter().all(|(item, _)| *item != Item::Review));
+    let review = |task: &Task| matches!(task, Task::Review(_));
+    assert!(!setup.tasks().iter().any(review));
+}
+
+#[test]
+fn a_review_chosen_before_is_shown_as_it_is_and_written_when_it_changes() {
+    for before in [false, true] {
+        let (mut app, _) = choices_when(before, Source::Chosen);
+        let setup = app.setup.as_ref().unwrap();
+        assert!(setup.items.contains(&(Item::Review, before)));
+        let review = |task: &Task| matches!(task, Task::Review(_));
+        assert!(!setup.tasks().iter().any(review), "nothing changes");
+        press(&mut app, &[KeyCode::Down, KeyCode::Char(' ')]);
+        let setup = app.setup.as_ref().unwrap();
+        assert!(setup.tasks().contains(&Task::Review(!before)));
+    }
 }
 
 #[test]
@@ -879,7 +936,10 @@ fn the_whole_file_popup_says_it_only_reads() {
     press(&mut app, &[KeyCode::Char('o')]);
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("any key closes"), "{shown}");
-    assert!(shown.contains("review = { auto = false }"), "{shown}");
+    assert!(
+        shown.contains("settings.json: review.auto = false"),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -1010,7 +1070,7 @@ fn what_the_ai_proposes_is_shown_whole_and_one_enter_validates_it() {
     // Nothing was written by the proposal alone.
     assert_eq!(
         done(&host),
-        ["config review=false", "agents setup", "claude"]
+        ["config", "agents setup", "review false", "claude"]
     );
     let next = Effect::Setup(Ask::Detect);
     answer(&mut app, &host, Some(next));

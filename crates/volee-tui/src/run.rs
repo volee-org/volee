@@ -1848,9 +1848,8 @@ fn set_up(host: &Arc<dyn SetupHost>, ask: Ask, sender: &Sender<Message>) {
                     .into_iter()
                     .map(|task| {
                         let outcome = match &task {
-                            Task::Config { auto_review } => {
-                                host.write_config(*auto_review).map(drop)
-                            }
+                            Task::Config => host.write_config().map(drop),
+                            Task::Review(on) => host.write_review(*on),
                             Task::Agents => host.agents_setup().map(drop),
                             Task::Theme(chosen) => host.write_theme(chosen),
                             Task::Lazygit => host.write_lazygit(),
