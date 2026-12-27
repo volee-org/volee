@@ -797,6 +797,18 @@ impl App {
                 }
                 return self.decide(card.id, Decision::Terminal);
             }
+            KeyCode::Char('i') if !self.on_its_own() => {
+                self.drop_the_word(code.into());
+                return None;
+            }
+            KeyCode::Char('i') => {
+                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
+                    self.dropped("key");
+                    self.hold_the_sentence();
+                    return None;
+                }
+                return self.answer_in_words();
+            }
             KeyCode::Enter => {
                 // Nobody answers what was not on screen.
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
@@ -804,10 +816,7 @@ impl App {
                     return None;
                 }
                 if form.cursor == last {
-                    form.typing = Some(self.typed_before(&card.id, form.step));
-                    form.extended_at = self.now;
-                    self.act.form = Some(form);
-                    return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));
+                    return self.answer_in_words();
                 }
                 let answer = if question.multi {
                     form.ticked
@@ -828,6 +837,39 @@ impl App {
         }
         self.act.form = Some(form);
         None
+    }
+
+    /// Opens the field of "Other answer", under the question that is open.
+    fn answer_in_words(&mut self) -> Option<Effect> {
+        let card = self.request()?.clone();
+        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
+        form.cursor = asked(&card).get(form.step)?.options.len();
+        form.typing = Some(self.typed_before(&card.id, form.step));
+        form.extended_at = self.now;
+        self.act.form = Some(form);
+        (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)))
+    }
+
+    /// Opens the field for the person's own words on the request just opened:
+    /// the reason of a refusal, or an answer. Why not, when it takes none.
+    pub(crate) fn words_for_it(&mut self) -> Result<Option<Effect>, String> {
+        // What prepares a project takes no words: its window is there instead.
+        let Mode::Request(id) = &self.act.mode else {
+            return Err(String::new());
+        };
+        let id = id.clone();
+        if matches!(self.connection, crate::app::Connection::Offline(_)) {
+            return Err(crate::can::UNREACHABLE.to_owned());
+        }
+        if self.request().map(|card| card.kind) == Some(DecisionKind::Question) {
+            return Ok(self.answer_in_words());
+        }
+        self.can_press(Do::Deny)?;
+        self.act.mode = Mode::Reason {
+            id,
+            text: String::new(),
+        };
+        Ok(None)
     }
 
     /// Takes the answer of the current step, sends when it was the last.

@@ -28,7 +28,7 @@ expression: shown
 │ rol║                                         ║    api-orders   permission   2 min                                                           ║                                         ║    │
 │ whe║                                         ║    Bash: rm build/cache                                                                      ║                                         ║    │
 │    ║                                         ║                                                                                              ║                                         ║    │
-│    ║                                         ║  ↑↓ choose   ↵ open   esc back to lead-shop                                                  ║                                         ║    │
+│    ║                                         ║  ↑↓ choose   ↵ open   i write   esc back to lead-shop                                        ║                                         ║    │
 │    ║                                         ║                                                                                              ║                                         ║    │
 │    ║                                         ╚══════════════════════════════════════════════════════════════════════════════════════════════╝                                         ║    │
 │    ║                                                │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│                                                ║    │

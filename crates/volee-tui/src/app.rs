@@ -573,7 +573,8 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        // Under a conversation too: closing it comes back to the same line.
+        // Under a conversation too: closing it comes back to that line, for as
+        // long as it is one.
         let on_a_line = self.view == View::Messages
             && !self.talk.on
             && self

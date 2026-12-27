@@ -111,6 +111,9 @@ pub(crate) struct LiveView {
     /// The session its agent has now in the program shown, once a `/clear` gave
     /// it another one (ADR 0063). `session` stays the one it was opened by.
     became: Option<String>,
+    /// Whether its agent was the selection when it was last listed: the session
+    /// it goes on in may be known only after the one before left the list.
+    chosen: bool,
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
@@ -140,6 +143,7 @@ impl LiveView {
             text: Unsent::default(),
             goes_on: None,
             became: None,
+            chosen: false,
             own: false,
             sized: None,
             frame: None,
@@ -759,6 +763,19 @@ impl App {
     /// in front stays too, with its keys: the program it shows is the same one
     /// after a `/clear`, and otherwise volee says where the agent went.
     pub(crate) fn follow_sessions(&mut self) {
+        let listed = |session: &str| self.agent(session).is_some();
+        let front = self.live.as_ref().map(LiveView::agent_session);
+        let on_it = front.is_some() && self.selected.as_deref() == front;
+        let there = front.is_some_and(listed);
+        let astray = self.live.as_ref().and_then(|view| view.goes_on.as_deref());
+        // The person came back from there.
+        let back = there && astray.is_some_and(|session| !listed(session));
+        if let Some(view) = &mut self.live {
+            view.chosen = on_it || view.chosen && !there;
+            if back {
+                view.goes_on = None;
+            }
+        }
         let after = |was: &str| {
             if self.agent(was).is_some_and(|agent| agent.alive) {
                 return None;
@@ -778,8 +795,12 @@ impl App {
         let (Some((now, same)), Some(view)) = (front, &mut self.live) else {
             return;
         };
+        if view.chosen {
+            self.selected = Some(now.clone());
+        }
         if same {
             view.became = Some(now);
+            view.goes_on = None;
         } else if view.goes_on.as_ref() != Some(&now) {
             view.goes_on = Some(now);
             let name = view.name.clone();

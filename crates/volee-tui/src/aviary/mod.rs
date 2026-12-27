@@ -182,8 +182,8 @@ impl App {
                 }
                 Err(why) => {
                     self.say(why);
-                    // What follows was for the agent.
-                    self.hold_the_rest();
+                    // What follows was for the agent, however slowly it is typed.
+                    self.hold_the_sentence();
                 }
             },
             KeyCode::Char('n') if self.asks_waiting().is_empty() => {

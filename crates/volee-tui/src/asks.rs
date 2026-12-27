@@ -13,6 +13,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, Mou
 use ratatui::layout::Rect;
 use unicode_width::UnicodeWidthStr;
 use volee_core::chord::{Chord, ChordKey};
+use volee_proto::prepare::CARD_PREFIX;
 use volee_proto::ui::DecisionKind;
 
 use crate::act::{Act, Call, GUARD_MS, Kept, Mode};
@@ -472,10 +473,19 @@ impl App {
                 }
             }
             KeyCode::Char('i') => {
-                // One volee holds is answered in its own window.
-                let ask = waiting.get(at).filter(|ask| !ask.held)?;
-                if asks.changed.is_some_and(|at| now - at < GUARD_MS) {
+                let recent = asks.changed.is_some_and(|at| now - at < GUARD_MS);
+                let ask = waiting.get(at).filter(|_| !recent);
+                let Some(ask) = ask else {
+                    // The words were for one that is not there, or just came.
+                    self.dropped("key");
                     self.hold_the_sentence();
+                    return None;
+                };
+                if ask.held {
+                    if alone {
+                        return self.words_from_the_list(&ask.id);
+                    }
+                    self.drop_the_word(key);
                     return None;
                 }
                 let session = ask.session.clone();
@@ -509,6 +519,26 @@ impl App {
             _ => {}
         }
         None
+    }
+
+    /// `i` on a request volee holds: the field for the person's own words, as in
+    /// Messages. When it takes none, that is said, and what follows is held: the
+    /// `o` of a sentence would open the request, and its `a` allow it always.
+    fn words_from_the_list(&mut self, id: &str) -> Option<Effect> {
+        self.open_ask(id);
+        match self.words_for_it() {
+            Ok(effect) => effect,
+            Err(why) => {
+                if !why.is_empty() {
+                    self.close();
+                    if let Some(asks) = &mut self.asks {
+                        asks.said = Some(why);
+                    }
+                }
+                self.hold_the_sentence();
+                None
+            }
+        }
     }
 
     /// The wheel moves the window's list or text, and nothing under it.
@@ -554,8 +584,9 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
         let on = on.or(waiting.first());
         let write = match on {
-            Some(ask) if !ask.held => "   i write",
-            _ => "",
+            // What prepares a project takes no words.
+            Some(ask) if ask.id.starts_with(CARD_PREFIX) => "",
+            _ => "   i write",
         };
         let aside = match on {
             Some(ask) if ask.aside.is_some() => "   x it does not wait for me",
@@ -565,11 +596,7 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
         let whole = format!("{keys} to {to}");
         // The name goes first where all of it does not fit.
         let room = usize::from(width.saturating_sub(4));
-        if whole.width() > room && !write.is_empty() {
-            keys
-        } else {
-            whole
-        }
+        if whole.width() > room { keys } else { whole }
     };
     let title = format!("FOR YOU · {}", waiting.len());
     let rows = rows.saturating_add(2 + said);

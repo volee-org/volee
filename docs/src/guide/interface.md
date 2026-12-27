@@ -625,6 +625,8 @@ you are where you were, in the same mode.
 - A request volee does not hold is asked in the agent's own terminal, and an agent may
   [wait in its words](#an-agent-that-waits-in-its-words): on their line, `↵` opens that
   agent to read it, `i` to write to it, and `x` sets aside what volee only guessed.
+- On a request volee holds, `i` opens the field for your own words: the reason of a
+  refusal, or your answer.
 - An agent keeps its conversation open through a `/clear`. When it goes on in another
   terminal instead, volee says so: close this one, and `↵` opens the agent there.
 - A key you set with `view.requests` is volee's while the badge shows. The rest

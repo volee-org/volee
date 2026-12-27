@@ -795,6 +795,103 @@ fn an_agent_that_waits_in_its_words_is_written_to_from_the_list() {
     );
 }
 
+/// `i` on a request volee holds is what it is in Messages: the field for one's
+/// own words, which has every letter.
+#[test]
+fn a_held_request_is_answered_in_words_from_the_list() {
+    let words = "no, use a temp dir";
+    for second in [false, true] {
+        let mut app = viewing(vec![
+            question("q1", "web-checkout"),
+            permission("p1", "api-orders"),
+        ]);
+        press(&mut app, F2);
+        for (width, height) in SIZES {
+            assert!(screen(&mut app, width, height).contains("↵ open   i write"));
+        }
+        if second {
+            press(&mut app, KeyCode::Down);
+        }
+        app.now += GUARD_MS;
+        let opened = press(&mut app, KeyCode::Char('i'));
+        let extends = Some(Effect::Call(Call::Extend("q1".to_owned())));
+        assert_eq!(opened, if second { None } else { extends });
+        for c in words.chars() {
+            app.now += 40;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+        }
+        assert!(screen(&mut app, 100, 30).contains(words));
+        let sent = press(&mut app, KeyCode::Enter);
+        let Some(Effect::Call(Call::Decide(id, decision))) = sent else {
+            panic!("{sent:?}");
+        };
+        if second {
+            let message = Some(words.to_owned());
+            assert_eq!((id.as_str(), decision), ("p1", Decision::Deny { message }));
+        } else {
+            let answers = [("Which color?".to_owned(), words.to_owned())].into();
+            assert_eq!(
+                (id.as_str(), decision),
+                ("q1", Decision::Answer { answers })
+            );
+        }
+    }
+}
+
+/// When no field opens, the sentence neither opens the request with its `o` nor
+/// answers it with its `a`, its `t` or its `x`, however slowly it is typed.
+#[test]
+fn a_sentence_after_an_i_that_opened_no_field_does_nothing() {
+    let slowly = |app: &mut App| {
+        for c in "no, take a text box, 2 q".chars() {
+            app.now += 400;
+            assert_eq!(press(app, KeyCode::Char(c)), None, "{c}");
+            screen(app, 100, 30);
+        }
+    };
+    let listed = || {
+        let mut app = viewing(vec![
+            permission("p1", "api-orders"),
+            question("q1", "web-checkout"),
+        ]);
+        press(&mut app, F2);
+        screen(&mut app, 100, 30);
+        app.now += GUARD_MS;
+        app
+    };
+    // The line just came under the cursor.
+    let mut app = listed();
+    app.asks.as_mut().unwrap().changed = Some(app.now);
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    slowly(&mut app);
+    assert!(app.asks.is_some() && matches!(app.act.mode, Mode::None));
+    // Nobody can take the answer.
+    let mut app = listed();
+    app.lost();
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    assert!(screen(&mut app, 190, 50).contains(crate::can::UNREACHABLE));
+    slowly(&mut app);
+    assert!(app.asks.is_some() && matches!(app.act.mode, Mode::None));
+    // Nothing is left in the list.
+    let mut app = listed();
+    hold(&mut app, Vec::new());
+    app.now += GUARD_MS;
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    slowly(&mut app);
+    assert!(app.asks.is_some());
+    // An open question that was not read yet; once it was, `i` is its field.
+    let mut app = viewing(vec![question("q1", "web-checkout")]);
+    press(&mut app, F2);
+    screen(&mut app, 100, 30);
+    app.now += 300;
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    slowly(&mut app);
+    assert!(matches!(app.act.mode, Mode::Request(_)) && !app.act.typing());
+    app.now += GUARD_MS;
+    press(&mut app, KeyCode::Char('i'));
+    assert!(app.act.typing());
+}
+
 /// ADR 0065: a question is answered, unless its session ended: it may never be
 /// there again to take an answer.
 #[test]

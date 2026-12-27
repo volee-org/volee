@@ -472,6 +472,24 @@ fn a_new_message_flies_once_and_an_old_one_never() {
 }
 
 #[test]
+fn a_sentence_after_an_i_that_was_refused_does_nothing() {
+    let mut app = app(snapshot());
+    let (id, _) = worker(&app.snapshot);
+    let ended = agent(&mut app.snapshot, &id);
+    (ended.alive, ended.background) = (false, false);
+    app.selected = Some(id);
+    let taste = app.aviary.taste;
+    app.now += 1_000;
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    for c in "quit, next, fix r".chars() {
+        app.now += 400;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+    }
+    assert!(app.birds_shown() && app.asks.is_none());
+    assert_eq!(app.aviary.taste, taste);
+}
+
+#[test]
 fn messages_are_read_while_it_is_shown_only() {
     let mut app = app(snapshot());
     app.talked(Ok(Page::default()));

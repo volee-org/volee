@@ -1324,6 +1324,62 @@ fn a_conversation_stays_the_agent_s_when_its_session_changes() {
     }
 }
 
+/// The daemon lists `to` in place of `from`, in the program `pid`. `proven` is
+/// whether it knows that it is the same agent, which ran in the program `was`.
+fn goes_on(app: &mut App, from: &str, to: &str, pid: u32, proven: Option<u32>) {
+    let mut next = app.snapshot.clone();
+    next.decisions.retain(|card| card.session_id != from);
+    let mut agents = next.agents.iter_mut();
+    let agent = agents.find(|a| a.session_id == from || a.session_id == to);
+    let agent = agent.unwrap();
+    agent.session_id = to.to_owned();
+    agent.pid = Some(pid);
+    let earlier = proven.map(|was| volee_proto::ui::Earlier {
+        session: from.to_owned(),
+        pid: Some(was),
+    });
+    agent.earlier = earlier.into_iter().collect();
+    app.by_itself(|app| app.take(next));
+}
+
+/// `/resume` brings back a session the agent had before a `/clear`.
+#[test]
+fn a_conversation_follows_its_agent_back_to_an_earlier_session() {
+    for insert in [true, false] {
+        let mut app = if insert {
+            viewing(80, 24)
+        } else {
+            reading(80, 24)
+        };
+        pause(&mut app);
+        let steps = [("api-orders", "second"), ("second", "api-orders")];
+        for (from, to) in steps.into_iter().chain(steps) {
+            // Listed a moment before the daemon can tell that it is the same.
+            for proven in [None, Some(700)] {
+                goes_on(&mut app, from, to, 700, proven);
+                if insert {
+                    assert_eq!(burst(&mut app, "ok", 100), "ok", "{from} {to}");
+                }
+            }
+            let view = app.live.as_ref().unwrap();
+            assert_eq!(view.agent_session(), to);
+            assert!(view.on() && !view.went_elsewhere());
+            assert_eq!(app.selected.as_deref(), Some(to));
+            let shown = screen(&mut app, 100, 30);
+            assert!(!shown.contains("◌ gone"), "{shown}");
+        }
+    }
+    // Back from the background, where it went by the left arrow.
+    let mut app = viewing(80, 24);
+    pause(&mut app);
+    goes_on(&mut app, "api-orders", "second", 800, Some(700));
+    assert!(app.live.as_ref().unwrap().went_elsewhere());
+    goes_on(&mut app, "second", "api-orders", 700, Some(800));
+    let view = app.live.as_ref().unwrap();
+    assert!(!view.went_elsewhere());
+    assert_eq!(view.agent_session(), "api-orders");
+}
+
 #[test]
 fn a_conversation_written_in_does_not_move_to_another_session() {
     let opening = || {
