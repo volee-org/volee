@@ -481,8 +481,9 @@ const LARGE: (i32, i32) = (30, 46);
 /// The widest it is alone.
 const WHOLE: i32 = 72;
 
-/// Under this many lines of view, a mission with nothing running is one line.
-const SHORT: u16 = 18;
+/// Under this many lines of view, counted without the panel, a mission with
+/// nothing running is one line.
+const SHORT: u16 = 21;
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
 /// wider than `width`. One that leads nothing keeps the one above it.

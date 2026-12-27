@@ -21,13 +21,13 @@ expression: colored(&buffer)
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
 {585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
-{585b70/1e1e2e}╰─ {a6adc8/1e1e2e}? keys {585b70/1e1e2e}───────────────╯ {b4befe/1e1e2e}┗━ {a6adc8/1e1e2e}+ zoom · - overview {b4befe/1e1e2e}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {a6adc8/1e1e2e}4 hidden · . show {b4befe/1e1e2e}━┛
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}│                        │ {b4befe/1e1e2e}┃                                                                       ┃
+{585b70/1e1e2e}╰─ {a6adc8/1e1e2e}? keys {585b70/1e1e2e}───────────────╯ {b4befe/1e1e2e}┗━ {a6adc8/1e1e2e}+ zoom · o answer · ↵ open · - overview {b4befe/1e1e2e}━━━━━━━━━ {a6adc8/1e1e2e}4 hidden · . show {b4befe/1e1e2e}━┛
 {f38ba8/1e1e2e}╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 {f38ba8/1e1e2e}│ {cdd6f4/1e1e2e}Bash  pytest tests/orders -q                                                                     {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}│       {a6adc8/1e1e2e}Run the order tests                                                                        {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}│ {b4befe/1e1e2e}y allow once  n deny  r reason  t terminal  o whole                                              {f38ba8/1e1e2e}│
-{f38ba8/1e1e2e}│                                                                                                  │
-{f38ba8/1e1e2e}│                                                                                                  │
 {f38ba8/1e1e2e}│ {a6adc8/1e1e2e}repo shop-api · branch feat/orders · worker of checkout                                          {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}│ {b4befe/1e1e2e}↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             {f38ba8/1e1e2e}│
 {f38ba8/1e1e2e}╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

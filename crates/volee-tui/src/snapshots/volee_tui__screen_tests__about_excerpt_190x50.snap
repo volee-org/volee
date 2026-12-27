@@ -14,14 +14,14 @@ expression: excerpt
 │   ◆ checkout               ◉ │ ┃ ┃                       ┃  │                       │                                                                ┃│ docs-api      finished      26 min │
 │                              │ ┃ ┃ Try ratatui widgets … ┃  │                       │                                                                ┃│   +40 −0 ↑1                        │
 │ ▾ ON THEIR OWN ───────────── │ ┃ ┃                       ┃  │                       │                                                                ┃│                                    │
-│   ● nightly-deps           ● │ ┃ ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
+│   ● nightly-deps           ● │ ┃ ┗━ + zoom · o detail ━━━┛  ╰───────────────────────╯                                                                ┃│                                    │
 │▸  ○ try-ratatui            ○ │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃      ╔═ try-ratatui ══════════════════════════════════════════════════════════════════════════════════════════════╗ ┃│                                    │
 ╰─ ? keys ─────────────────────╯ ┃      ║                                                                                                            ║ ┃│                                    │
 ╭─ on its own · try-ratatui ───╮ ┃      ║  about      Try ratatui widgets on a scratch project                                                       ║ ┃│                                    │
 │ repo     sandbox             │ ┃      ║             first sentence of its task, no model                                                           ║ ┃│                                    │
-│ branch   main                │ ┃      ║  role       on its own                                                                                     ║ ┃│                                    │
+│ branch   main                │ ┃      ║  role       on its own · no lead or mission is tied to it                                                  ║ ┃│                                    │
 │ model    ?                   │ ┃      ║  state      ○ idle 52 min                                                                                  ║ ┃│                                    │
 │ ctx      ?                   │ ┃      ║  repo       sandbox                                                                                        ║ ┃│                                    │
 │ state    ○ idle 52 min       │ ┃      ║  branch     main                                                                                           ║ ┃│                                    │
@@ -42,13 +42,13 @@ expression: excerpt
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
-╭─ ▸ on its own · try-ratatui · idle ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 52 min ─╮
-│ Waits for its next instruction.                                                                                                                                                            │
-│                                                                                                                                                                                            │
-│                                                                                                                                                                                            │
-│                                                                                                                                                                                            │
-│ repo sandbox · branch main · on its own                                                                                                                                                    │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                                                                                                                 │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
   TREE   try-ratatui                                                                                                                                                               esc close

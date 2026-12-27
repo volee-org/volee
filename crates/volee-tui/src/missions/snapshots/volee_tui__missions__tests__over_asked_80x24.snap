@@ -17,12 +17,12 @@ expression: shown
 ┃  ║    search-cart                                                         ║  ┃
 ┃  ║      Kept the worktree of box: it has uncommitted changes.             ║  ┃
 ┃  ║                                                                        ║  ┃
-┗━ ║  ␣ a c closes one of these, and asks about what it holds.              ║━━┛
-╭─ ║                                                                        ║ ─╮
-│ I║  y close 1   ↑↓ scroll   esc cancel                                    ║  │
-│ M║                                                                        ║  │
-│ 1╚════════════════════════════════════════════════════════════════════════╝  │
-│ repo shop-web · one agent                                                    │
-│ w Write    L Link    o Open its card    space a z Close what is over         │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃  ║  ␣ a c closes one of these, and asks about what it holds.              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  y close 1   ↑↓ scroll   esc cancel                                    ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ space a z close · + zoom · o detail · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   CONFIRM   login-times                                         y yes   esc no

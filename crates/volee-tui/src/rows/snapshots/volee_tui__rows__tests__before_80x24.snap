@@ -17,11 +17,11 @@ expression: "screen(&mut app, width, height)"
 ┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                     ┃
 ┃▸       ✓ old-under     finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
 ┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                       ┃
+┃      ✓ old-alone       finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
+┃  ▾ ON THEIR OWN                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · old-under · finished ─────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                             │
-│                                                                              │
-│                                                                              │
 │ repo shop-docs · branch docs/orders · worker · no mission                    │
 │ d diff   o read the work   f ask for a fix   w write   ↵ view                │
 ╰──────────────────────────────────────────────────────────────────────────────╯

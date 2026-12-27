@@ -17,12 +17,12 @@ expression: shown
 ┃  ║  Kept the worktree of worker-27: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-28: uncommitted changes.                  ║  ┃
 ┃  ║  Kept the worktree of worker-29: uncommitted changes.                  ║  ┃
-┗━ ║                                                                        ║ ━┛
-╭─ ║  The mission is marked closed, with today's date and this line:        ║ ─╮
-│ W║  │ Sell more than one thing▏                                           ║  │
-│  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
-│  ║  mission.                                                              ║  │
-│ r║                                                                        ║  │
-│ ↵║  ↵ close   ^u clear   esc cancel                                       ║  │
-╰──╚════════════════════════════════════════════════════════════════════════╝──╯
+┃  ║                                                                        ║  ┃
+┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
+┃  ║  │ Sell more than one thing▏                                           ║  ┃
+┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
+┃  ║  mission.                                                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ close   ^u clear   esc cancel                                       ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

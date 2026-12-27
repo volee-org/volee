@@ -303,6 +303,9 @@ fn the_levels_at_the_three_sizes() {
         let name = format!("{}x{}", size.0, size.1);
         let mut app = on("lead-shop", big(), size);
         insta::assert_snapshot!(format!("overview_{name}"), screen(&mut app, size));
+        press(&mut app, "++");
+        insta::assert_snapshot!(format!("zoom_lead_{name}"), screen(&mut app, size));
+        press(&mut app, "--");
         app.selected = Some("mission-search".to_owned());
         press(&mut app, "++");
         insta::assert_snapshot!(format!("zoom_mission_{name}"), screen(&mut app, size));

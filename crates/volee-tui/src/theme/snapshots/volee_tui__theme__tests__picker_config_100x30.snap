@@ -21,13 +21,13 @@ expression: "text(&cells(&mut app, 100, 30))"
 │                     ║    Dracula                                           ║                     ┃
 │                     ║                                                      ║                     ┃
 │                     ║  b  background: the terminal's · b if the text is    ║                     ┃
-╰─ ? keys ────────────║  hard to read                                        ║━ 4 hidden · . show ━┛
-╭─ ▸ worker · api-orde║  config.lua sets theme = "nord": it wins, ↵ will     ║──────────── 12 min ─╮
-│ Bash  pytest tests/o║  not keep yours.                                     ║                     │
+│                     ║  hard to read                                        ║                     ┃
+│                     ║  config.lua sets theme = "nord": it wins, ↵ will     ║                     ┃
+╰─ ? keys ────────────║  not keep yours.                                     ║━ 4 hidden · . show ━┛
+╭─ ▸ worker · api-orde║                                                      ║──────────── 12 min ─╮
+│ Bash  pytest tests/o║  ↑↓ look   ↵ keep   esc back                         ║                     │
 │       Run the order ║                                                      ║                     │
-│ y allow once  n deny║  ↑↓ look   ↵ keep   esc back                         ║                     │
-│                     ║                                                      ║                     │
-│                     ╚══════════════════════════════════════════════════════╝                     │
+│ y allow once  n deny╚══════════════════════════════════════════════════════╝                     │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

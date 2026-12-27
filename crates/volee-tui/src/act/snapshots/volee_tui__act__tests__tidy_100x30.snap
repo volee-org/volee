@@ -21,13 +21,13 @@ expression: screen(&mut app)
 │  ║  y remove   esc cancel                                                                     ║  ┃
 │  ║                                                                                            ║  ┃
 │  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃  /w/shop-done                                                         ┃
+│                        │ ┃  c remove   p prepare   C remove the one that can go                  ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · api-orders · permission ──────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
 │ 1 Tree, or 3 Messages, to decide                                                                 │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

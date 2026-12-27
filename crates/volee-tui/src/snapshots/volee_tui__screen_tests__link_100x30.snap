@@ -21,14 +21,14 @@ expression: "screen(&mut app, width, height)"
 │   ║                                                                                          ║   ┃
 │   ║  WILL RECORD   « try-ratatui » becomes a worker of lead lead-shop.                       ║   ┃
 │   ║  It stays where it is and is not typed in.                                               ║   ┃
-╰─ ?║                                                                                          ║w ━┛
-╭─ ▸║                                                                                          ║n ─╮
-│ Wa║  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ║   │
-│   ║                                                                                          ║   │
-│   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   │
-│                                                                                                  │
-│                                                                                                  │
-│ repo sandbox · branch main · on its own                                                          │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│   ║                                                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║  1-9 or ↑↓ choose   ↵ link   esc cancel                                                  ║   ┃
+│   ║                                                                                          ║   ┃
+│   ╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
   LINK   try-ratatui                                                                     esc close
