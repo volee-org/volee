@@ -200,11 +200,12 @@ fn of_one_done(
     let facts = stops.get(&agent.session_id);
     // The conversation before this one had the action: that this one did no turn
     // yet is no silence, and the next action waits (ADR 0063).
-    if agent.alive && !over && facts.is_some_and(|facts| facts.took_over && facts.at.is_none()) {
+    let cut = facts.is_some_and(|facts| facts.cut(now).is_some());
+    let none = facts.is_some_and(|facts| facts.took_over && facts.at.is_none() && !cut);
+    if agent.alive && !over && none {
         return None;
     }
     let ended = facts.and_then(|facts| facts.at).filter(|at| *at > since);
-    let cut = facts.is_some_and(|facts| facts.cut(now).is_some());
     match ended {
         Some(ended) if !cut && !failed && agent.alive => {
             if !settled(agent, facts, now) {
@@ -675,6 +676,13 @@ mod tests {
         // Its program ended, or it failed: it says nothing more.
         assert_eq!(found(Stopped, false, took()), silent);
         assert_eq!(found(Failed, true, took()), silent);
+        // The person cut its first turn, which has no end.
+        let open = |ago: i64| StopFacts {
+            open: Some((9, NOW - ago)),
+            ..took()
+        };
+        assert_eq!(found(Idle, true, open(1000)), [], "it may still work");
+        assert_eq!(found(Idle, true, open(400_000)), silent);
         // It ended a turn of its own without a word: reminded, as any other.
         let own = StopFacts {
             turn: Some(1),
