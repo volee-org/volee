@@ -6,15 +6,16 @@ person clears the worker there, and volee is then updated while the three run: t
 replaced, the daemon restarted. That is what a person has on the day of the update.
 
 The worker cleared before the update is the worker again; the lead moves to the background with
-the left arrow, before volee heard anything new of it. Then the person clears the conversation
+the left arrow, before volee heard anything new of it, beside a copy of its conversation that the
+person made by hand and works in: that one never takes the place. Then the person clears the conversation
 of the coordinator twice, once more in the middle of a turn, once more while the daemon is
 stopped; goes back to an earlier conversation with `/resume`; and moves it to the background
 too. Each time the new session has the place, the mission, the agent above, the agents under and
 the colours, once Claude Code lists it. A report of the worker reaches that one, which is told
 its role at its first turn; that of a turn that ended a moment before a clear too, once. The
 session before is not listed by volee, nor running, nor started again by a report, a message or
-`volee resume`. Then the person ends the last one: the report
-waits, and nobody is started. Last, a session that was launched for a mission of its own and
+`volee resume`. Then the person ends the last one: the report is said to the lead, and nobody is
+started. Last, a session that was launched for a mission of its own and
 linked since as a worker of another one delivers there and is released from it.
 
 Proved by the hooks volee stored, `claude agents --json`, the transcripts, `volee ls --json` and
@@ -195,8 +196,14 @@ def run(j):
         j.require("the conversation of " + agent.name + " is in the background", found,
                   agent.pane.screen()[-600:])
         if before:
+            # Claude Code starts another one when it does not want the one it has.
             pid = running(j, found)[0]["pid"]
-            j.check("a program that was ready took it", pid in (ready or []), (pid, ready))
+            command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)],
+                                     capture_output=True, text=True, check=False).stdout.strip()
+            j.say("{} is in {}, {}: {}".format(agent.name, pid, "a program that was ready"
+                  if pid in (ready or []) else "not one that was ready " + str(ready), command[:240]))
+            if agent is lead:
+                j.check("a program that was ready took it", pid in (ready or []), (pid, ready))
             far, ago = measured(j, before, found)
             j.check("its first hook says when the last answer was: {} s ago, {} ms from the end "
                     "of the turn".format(ago, far), far is not None and far <= 3000)
@@ -259,10 +266,37 @@ def run(j):
     under(worker.name, boss.session_id, "the worker, cleared before the update")
 
     # ---- the lead, to the background: nothing was heard of it since the update -------------------
-    moved(first)
+    # The person made a copy of its conversation by hand, and works in both.
+    by_hand = j.prefix + "-by-hand"
+    copy = j.window(["claude", "--model", j.model, "--name", by_hand, "--resume", lead.session_id,
+                     "--fork-session", "--permission-mode", "auto", "--setting-sources",
+                     "project,local", "--settings", j.hook_settings()], name="by-hand")
+    other = j.wait(lambda: fresh(j, "fork"), 60, 1)
+    j.require("the person copies the conversation of the lead by hand", other, copy.screen()[-600:])
+    take(j, other)
+    copy.type("Reply with the single word plum.", pause=1)
+    copy.keys("Enter")
+    done = lambda: [e for e in j.events() if e["session_id"] == other and e["event"] == "Stop"]
+    j.require("and works in it", j.wait(done, 90, 1), copy.screen()[-600:])
+    placed = lambda: next((a for a in rows(j) if a.get("session_id") == other), {}).get("place")
+    j.require("volee lists it, as nobody's", j.wait(placed, 30, 1), rows(j))
+    its_own = placed()
+    left = moved(first)
+    j.check("the copy made by hand has no role while the lead is there", placed() == its_own
+            and row(lead).get("session_id") == lead.session_id, (placed(), row(lead)))
     away = moved(lead, lead.session_id)
     follows(lead, away, lead.session_id, "the lead, moved to the background")
     under(boss.name, away, "the lead, moved to the background")
+    j.check("the copy made by hand did not take its place", placed() == its_own, placed())
+    copy.type("/exit", pause=1)
+    copy.keys("Enter")
+    j.require("the person leaves the copy", j.wait(lambda: not running(j, other), 30, 1))
+    # What a first terminal says when it is closed after the left arrow.
+    j.tmux("kill-window", "-t", first.pane.window)
+    time.sleep(6)
+    said = [e["event"] for e in j.events() if e["session_id"] == first.session_id][-3:]
+    j.say("the terminal it left was closed: its last hooks are {}, and the one in the background "
+          "{}".format(said, "runs" if running(j, left) else "does not run"))
     ui.show("the lead, in the background")
 
     # ---- the coordinator, cleared twice in a row -------------------------------------------------
@@ -371,11 +405,15 @@ def run(j):
     j.require("the person ends it", j.wait(lambda: not running(j, last), 40, 1), running(j, last))
     sent = j.volee("tell", worker.name, "Reply with the single word fig.", "--wait", "60")
     j.require("the worker does one more turn", sent.returncode == 0, sent.stderr[-300:])
-    waits = lambda: report_of(j, boss.name).get("state") == "waiting"
-    j.check("its report waits", j.wait(waits, 60, 1), report_of(j, boss.name))
+    # An agent ended on purpose is not started again: the one above it is told.
+    given_up = lambda: "ended on purpose" in (report_of(j, boss.name).get("why") or "")
+    j.check("its report says that it was ended on purpose", j.wait(given_up, 60, 1),
+            report_of(j, boss.name))
     started = j.wait(lambda: [s for s in (*before, last) if running(j, s)], WAKE, 3)
     j.check("and nobody is started for it, the last one nor those before", not started, started)
-    j.check("it still waits, for the person", waits(), report_of(j, boss.name))
+    j.check("the lead is told that it ended", j.wait(lambda: [
+        text for text in turns_with(J.Agent(j, lead.name, away, None), REPORT)
+        if boss.name in json.dumps(text)], 60, 2), J.Agent(j, lead.name, away, None).prompts()[-3:])
 
     # ---- linked elsewhere than where it was launched ---------------------------------------------
     launched_elsewhere(j, mission)
@@ -414,7 +452,8 @@ def launched_elsewhere(j, mission):
     early = j.volee("release", guest)
     j.check("it is not released before it delivered", early.returncode != 0
             and "deliver" in early.stderr + early.stdout, (early.stdout, early.stderr))
-    sent = j.volee("tell", guest, "Use the Bash tool to run exactly: " + j.command + " deliver",
+    sent = j.volee("tell", guest, "Your work is committed. Deliver it to the branch of your "
+                   "mission with the `volee deliver` command of your instructions.",
                    "--wait", "120")
     j.require("it is asked to deliver", sent.returncode == 0, sent.stderr[-300:])
     subjects = lambda: j.sandbox.git("log", "--format=%s", "mission/" + host).stdout
