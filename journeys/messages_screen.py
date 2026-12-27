@@ -113,9 +113,10 @@ def run(j):
     ui.keys("l")
     j.require("the step has the words its author gave", ui.sees("The fruit is chosen", timeout=20),
               ui.screen())
-    j.check("and not the text", "HELLO-FRUIT" not in ui.screen())
+    to_other = " → " + other.name
+    j.check("and its message is not under it yet", to_other not in ui.screen(), ui.screen())
     ui.keys("Enter")
-    j.require("Enter unfolds it", ui.sees("HELLO-FRUIT"), ui.screen())
+    j.require("Enter unfolds it", ui.sees("HELLO-FRUIT", to_other), ui.screen())
     ui.keys("Down", "Enter")
     j.require("Enter again opens the conversation", ui.sees("⇄"), ui.screen())
     ui.show("a conversation")

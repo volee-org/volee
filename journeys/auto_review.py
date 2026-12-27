@@ -67,7 +67,7 @@ def run(j):
     ui.keys("3")
     j.require("Messages shows the finished work to read",
               ui.sees("1 to read", agent.name, timeout=40))
-    ui.keys("1")
+    ui.keys("q")  # The Tree again: a digit is an answer in Messages.
     ui.keys("o")
     j.require("o opens the work", ui.sees("SUMMARY", "AI REVIEW", "COMMITS", timeout=30))
 
