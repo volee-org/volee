@@ -967,6 +967,7 @@ impl Scene {
             lamp: b.state.lamp(),
             rank: b.rank,
             scarf: b.scarf,
+            cap: false,
             dir: b
                 .turned
                 .filter(|(until, _)| *until > now)

@@ -317,6 +317,21 @@ impl Grid {
         );
     }
 
+    /// The pale cap of a head, an ellipse: what is painted above `y`.
+    pub(crate) fn cap(&mut self, (cx, cy): P, (rx, ry): P, y: f64) {
+        let (k, dir) = (self.kf(), f64::from(self.dir));
+        for q in 0..self.px.len() {
+            let (i, j) = (q as i32 % self.w, q as i32 / self.w);
+            let a = dir * (f64::from(i - self.ax) + 0.5) / k;
+            let b = (f64::from(j - self.ay) + 0.5) / k;
+            let inside = ((a - cx) / rx).powi(2) + ((b - cy) / ry).powi(2) <= 1.05;
+            if inside && b < y && self.px[q] != CLEAR {
+                // Its edge is darker: it is over the feathers.
+                self.px[q] = CREAM[if b + 1. / k < y { 4 } else { 2 }];
+            }
+        }
+    }
+
     pub(crate) fn poly(&mut self, pts: &[P], tint: impl Fn(f64, f64) -> Ink) {
         self.fill(
             |x, y| {

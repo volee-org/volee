@@ -112,6 +112,9 @@ pub(crate) fn draw(o: &Look, fine: Fineness) -> Grid {
         ..Ell::default()
     };
     g.ell(hx, hy, 5. * u, 4.1 * u, Tone::Lit(r), casing);
+    if o.cap {
+        g.cap((hx, hy), (5. * u, 4.1 * u), hy - 2.2 * u);
+    }
     let screen = Ell {
         power: 4.,
         ..Ell::default()

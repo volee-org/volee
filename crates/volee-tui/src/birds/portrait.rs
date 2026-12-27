@@ -101,6 +101,7 @@ fn still(plumage: Plumage, dress: Dress, state: State, rank: Rank, size: Size) -
         lamp: state.lamp(),
         rank,
         scarf: dress.scarf,
+        cap: dress.cap,
         dir: 1,
         beat: 0,
         air: false,
@@ -112,6 +113,29 @@ fn still(plumage: Plumage, dress: Dress, state: State, rank: Rank, size: Size) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cap_changes_the_top_of_the_head_and_nothing_under_the_eye() {
+        for plumage in Plumage::ALL {
+            for size in [58, 100, 150] {
+                let dress = |cap| Dress {
+                    coat: 0x0089_b4fa,
+                    scarf: None,
+                    cap,
+                };
+                let one = |cap| {
+                    let (state, rank) = (State::Awake, Rank::Worker);
+                    portrait(plumage, dress(cap), state, rank, Size(size), Fineness::Octant)
+                };
+                let (bare, capped) = (one(false), one(true));
+                let both = bare.grid.px.iter().zip(&capped.grid.px);
+                let moved = both.enumerate().filter(|(_, (a, b))| a != b);
+                let rows: Vec<i32> = moved.map(|(at, _)| at as i32 / bare.grid.w).collect();
+                assert!(rows.len() > 8, "{plumage:?} {size}: {}", rows.len());
+                assert!(rows.iter().all(|row| *row <= bare.eye.1), "{plumage:?} {size}");
+            }
+        }
+    }
 
     const STATES: [State; 7] = [
         State::Awake,

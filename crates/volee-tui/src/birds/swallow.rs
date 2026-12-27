@@ -86,6 +86,9 @@ fn flying(o: &Look, fine: Fineness) -> Grid {
     if !s.small() {
         g.dot(9. * u, y0, GOLD[2]);
     }
+    if o.cap {
+        g.cap((6.2 * u, y0 - 0.9 * u), (3. * u, 2.7 * u), y0 - 2. * u);
+    }
     eye(&mut g, 6.8 * u, y0 - 2. * u, s, o.eye);
     if let Some(c) = o.scarf {
         let k = ramp(c);
@@ -359,6 +362,9 @@ fn perched(o: &Look, fine: Fineness) -> Grid {
         ..Ell::default()
     };
     g.ell(hx, hy, 3.5 * u * hs, 3.1 * u * hs, back, head);
+    if o.cap {
+        g.cap((hx, hy), (3.5 * u * hs, 3.1 * u * hs), hy - 1.1 * u * hs);
+    }
     if !sleep {
         // Wide enough to be seen across the tree.
         let lamp = Ell {
