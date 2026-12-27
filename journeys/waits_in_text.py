@@ -31,7 +31,7 @@ import time
 import journey as J
 import ours
 from clear_keeps_role import rows
-from common import listed
+from common import REST, listed, state
 from resume import running
 from sound import DIALOG, PLAYERS, lines
 from write_to_agent import once, select
@@ -218,7 +218,10 @@ def run(j):
     # By its id: Claude Code may give another name to a conversation it brings back.
     j.check("one process has the conversation", len(running(j, killed.session_id)) == 1,
             running(j, killed.session_id))
-    known = next((row for row in rows(j) if row["session_id"] == killed.session_id), {})
+    of_volee = lambda: next((r for r in rows(j) if r["session_id"] == killed.session_id), {})
+    j.check("volee sees that it rests", j.wait(lambda: state(of_volee()) in REST, 40, 1),
+            of_volee() or "it is not listed")
+    known = of_volee()
     j.say("volee calls it {!r}, Claude Code {!r}".format(
         known.get("name"), (killed.listed() or {}).get("name")))
     j.check("and volee lists it once, alive", known.get("alive") is True and len(
