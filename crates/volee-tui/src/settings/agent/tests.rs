@@ -73,6 +73,7 @@ fn with(session: &str, progress: Progress) -> Snapshot {
         asked_at: 1,
         since: 2,
         progress,
+        doubt: None,
     });
     next
 }

@@ -2864,6 +2864,12 @@ async fn an_agent_changes_nothing_of_what_was_launched() {
         options: unsafe_option,
         ..made.clone()
     };
+    assert!(
+        client.call::<RecordsPut>(own.clone()).await.is_err(),
+        "volee would give these options again (ADR 0067)"
+    );
+    assert_eq!(kept(), before);
+    own.options.clone_from(&made.options);
     client.call::<RecordsPut>(own.clone()).await.unwrap();
     own.session_id = Some(OLD.to_owned());
     assert!(client.call::<RecordsPut>(own).await.is_err());

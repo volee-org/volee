@@ -2115,6 +2115,8 @@ fn round(
                 let woken = memory.wakes.get(&parent).copied().unwrap_or(i64::MIN);
                 if !matches!(state, Parent::Rests | Parent::Stopped)
                     || now.saturating_sub(woken) < WAKE_EVERY_MS
+                    // Held for something else: it waits, and is no failed try.
+                    || actions.claimed(&parent)
                 {
                     continue;
                 }

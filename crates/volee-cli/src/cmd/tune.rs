@@ -91,7 +91,10 @@ fn told(tuning: &Tuning) -> String {
         let line = format!(
             "\nchange asked ({}): {}",
             change.wanted.words(),
-            progress(&change.progress)
+            match &change.doubt {
+                Some(doubt) => format!("not known: {doubt}"),
+                None => progress(&change.progress),
+            }
         );
         said.push_str(&printable(&line));
     }
@@ -229,6 +232,7 @@ mod tests {
                 progress: Progress::Waiting {
                     why: "it works".to_owned(),
                 },
+                doubt: None,
             }),
             ..Tuning::default()
         };

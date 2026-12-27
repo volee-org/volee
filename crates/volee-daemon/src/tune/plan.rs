@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use volee_proto::records::LaunchRecord;
-use volee_proto::tune::{MODES, Wanted, Way};
+use volee_proto::tune::{EFFORTS, MODES, Wanted, Way};
 use volee_proto::ui::{Place, UiAgent};
 
 use super::change::Plan;
@@ -16,6 +16,12 @@ const WORKTREES: &str = ".claude/worktrees";
 
 /// The option that names the instructions of an agent.
 const BRIEF: &str = "--append-system-prompt-file";
+
+/// The one that names its effort.
+const EFFORT: &str = "--effort";
+
+/// The one a lead and a coordinator are launched with: they hand out the work.
+const HANDS_OUT: &str = "--disallowedTools=Edit,Write,NotebookEdit";
 
 /// Whether the model `asked` for is the one of the full name `runs`: an alias
 /// stands for the newest of its family.
@@ -52,6 +58,51 @@ pub(crate) fn current(record: &LaunchRecord, turn: &RunsWith, given: Option<&Giv
     }
 }
 
+/// What an agent is given at a start that keeps what it runs with: `runs`, but
+/// for its permission mode. A hook shows a mode and gives none, since any program
+/// of the agent can send one. So it is the one volee wrote down when the person
+/// chose it; none, when the hooks say another: the conversation keeps the one the
+/// person set in it, and volee, not knowing, does not set it back.
+pub(crate) fn granted(record: &LaunchRecord, runs: &Given, given: Option<&Given>) -> Given {
+    let chosen = given
+        .and_then(|given| given.permission_mode.as_ref())
+        .or(record.permission_mode.as_ref());
+    let said = runs.permission_mode.as_ref();
+    Given {
+        permission_mode: chosen
+            .filter(|chosen| said.is_none_or(|said| said == *chosen))
+            .cloned(),
+        ..runs.clone()
+    }
+}
+
+/// The options volee launches an agent with that a start gives again, out of
+/// `options`, in the only forms it writes. Anything else was not written by it,
+/// and could ask nothing before a command or bring other settings.
+pub(crate) fn ours(options: &[String]) -> Vec<String> {
+    let mut kept = Vec::new();
+    let mut words = options.iter();
+    while let Some(word) = words.next() {
+        let folder = word.strip_prefix("--add-dir=");
+        if word == HANDS_OUT || folder.is_some_and(|folder| Path::new(folder).is_absolute()) {
+            kept.push(word.clone());
+        } else if word == BRIEF || word == EFFORT {
+            let value = words.next();
+            let good = |value: &&String| {
+                if word == BRIEF {
+                    Path::new(value.as_str()).is_absolute()
+                } else {
+                    EFFORTS.contains(&value.as_str())
+                }
+            };
+            if let Some(value) = value.filter(good) {
+                kept.extend([word.clone(), value.clone()]);
+            }
+        }
+    }
+    kept
+}
+
 /// `now`, with what is `wanted`.
 pub(crate) fn changed(now: &Given, wanted: &Wanted) -> Given {
     let or = |new: &Option<String>, old: &Option<String>| new.clone().or_else(|| old.clone());
@@ -85,7 +136,8 @@ pub(crate) struct Ground<'a> {
     pub(crate) settings: Option<PathBuf>,
 }
 
-/// How `agent` is stopped and started again with `new` instead of `now`.
+/// How `agent` is stopped and started again with `new` instead of `now`. For a
+/// change that is undone, `now` is what it had before that change, too.
 pub(crate) fn plan(
     agent: &UiAgent,
     record: &LaunchRecord,
@@ -122,7 +174,7 @@ pub(crate) fn plan(
         (record.cwd.clone(), None)
     };
     let name = agent.name.clone().unwrap_or_else(|| record.name.clone());
-    let kept = without(&record.options, "--effort");
+    let kept = without(&ours(&record.options), EFFORT);
     let options = |values: &Given| {
         let mut options = Vec::new();
         let mut add = |name: &str, value: Option<String>| {
@@ -136,7 +188,7 @@ pub(crate) fn plan(
             settings.map(|file| file.display().to_string()),
         );
         add("--model", values.model.clone());
-        add("--effort", values.effort.clone());
+        add(EFFORT, values.effort.clone());
         // One volee does not set is kept by the conversation.
         let mode = values.permission_mode.clone();
         add(
@@ -164,8 +216,9 @@ pub(crate) fn plan(
         with: options(new),
         before: options(now),
         files,
-        known: Vec::new(),
+        launch: record.id.clone(),
         name: name.clone(),
+        ..Plan::default()
     })
 }
 
@@ -174,11 +227,9 @@ pub(crate) fn plan(
 pub(crate) fn write_down(record: &mut LaunchRecord, given: &Given) {
     record.model.clone_from(&given.model);
     record.permission_mode.clone_from(&given.permission_mode);
-    record.options = without(&record.options, "--effort");
+    record.options = without(&record.options, EFFORT);
     if let Some(effort) = &given.effort {
-        record
-            .options
-            .extend(["--effort".to_owned(), effort.clone()]);
+        record.options.extend([EFFORT.to_owned(), effort.clone()]);
     }
 }
 
@@ -312,6 +363,70 @@ mod tests {
         };
         let asked = current(&record, &turn("claude-opus-5-6"), Some(&since));
         assert_eq!(asked.model, some("haiku"), "no turn said it since");
+    }
+
+    #[test]
+    fn a_hook_gives_no_mode() {
+        let (_, mut record) = worker();
+        let said = |mode: &str| Given {
+            permission_mode: some(mode),
+            effort: some("high"),
+            ..Given::default()
+        };
+        let of = |record: &LaunchRecord, runs: &Given, given: Option<&Given>| {
+            let granted = granted(record, runs, given);
+            assert_eq!(granted.effort, some("high"));
+            granted.permission_mode
+        };
+        assert_eq!(of(&record, &said("auto"), None), None, "nobody chose it");
+        record.permission_mode = some("auto");
+        assert_eq!(of(&record, &said("auto"), None), some("auto"));
+        let silent = Given {
+            permission_mode: None,
+            ..said("")
+        };
+        assert_eq!(of(&record, &silent, None), some("auto"));
+        // The person chose a narrower one in the session.
+        assert_eq!(of(&record, &said("manual"), None), None);
+        let changed = said("plan");
+        let given = Some(&changed);
+        assert_eq!(of(&record, &said("plan"), given), some("plan"));
+        assert_eq!(of(&record, &said("auto"), given), None);
+    }
+
+    #[test]
+    fn only_the_options_volee_writes_are_given_again() {
+        let written = words(
+            "--effort low --append-system-prompt-file /b/cart.md --add-dir=/web \
+             --disallowedTools=Edit,Write,NotebookEdit",
+        );
+        assert_eq!(ours(&written), written);
+        for other in [
+            "--dangerously-skip-permissions",
+            "--allow-dangerously-skip-permissions",
+            "--permission-mode auto",
+            "--permission-mode=auto",
+            "--settings /mine.json",
+            "--settings=/mine.json",
+            "--mcp-config /mine.json",
+            "--allowedTools=Bash",
+            "--disallowedTools=Edit",
+            "--add-dir /web",
+            "--add-dir=web",
+            "--effort=high",
+            "--effort --dangerously-skip-permissions",
+            "--append-system-prompt-file",
+            "-- go on",
+        ] {
+            assert!(ours(&words(other)).is_empty(), "{other}");
+            let (agent, mut record) = worker();
+            record.options.extend(words(other));
+            let now = Given::default();
+            let plan = plan(&agent, &record, &ground(), &now, &now).unwrap();
+            let (_, clean) = worker();
+            let same = super::plan(&agent, &clean, &ground(), &now, &now).unwrap();
+            assert_eq!(plan.with, same.with, "{other}");
+        }
     }
 
     #[test]

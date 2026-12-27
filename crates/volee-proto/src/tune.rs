@@ -301,6 +301,10 @@ pub struct Change {
     pub since: i64,
     /// How far it got.
     pub progress: Progress,
+    /// Nobody could see for a while what became of the agent it stopped: why,
+    /// and what the person can do. volee goes on looking.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doubt: Option<String>,
 }
 
 /// The settings of an agent today.

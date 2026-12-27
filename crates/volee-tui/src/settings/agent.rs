@@ -540,6 +540,15 @@ fn waits(text: &mut Text<'_>, change: &Change, tuning: &Tuning) {
             text.say(none, "Nothing was touched.", fg(theme::DIM));
             ends(text, tuning);
         }
+        _ if change.doubt.is_some() => {
+            let doubt = change.doubt.as_deref().unwrap_or_default();
+            text.say(
+                mark,
+                "volee cannot see what became of it",
+                bold(theme::YELLOW),
+            );
+            text.say(("·", fg(theme::DIM)), doubt, fg(theme::TEXT));
+        }
         _ => {
             text.say(mark, "Stopped for the change", bold(theme::YELLOW));
             let soon = "It is back in a few seconds. What is written to it meanwhile is kept, \

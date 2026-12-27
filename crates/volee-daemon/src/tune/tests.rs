@@ -152,6 +152,10 @@ fn a_change_waits_until_nothing_is_pending() {
     let mut snapshot = scene();
     assert_eq!(next(&snapshot, agreed(&[])), Next::Go);
 
+    worker(&mut snapshot).state = Some(AgentState::Failed);
+    let after_a_failure = next(&snapshot, agreed(&[]));
+    assert_eq!(after_a_failure, Next::Go, "its turn is over");
+
     worker(&mut snapshot).state = Some(AgentState::Working);
     assert!(matches!(next(&snapshot, agreed(&[])), Next::Wait(_)));
 
@@ -192,6 +196,18 @@ fn a_program_that_was_shown_holds_nothing_and_a_new_one_asks_again() {
         panic!("a program nobody was shown");
     };
     assert!(why.contains("npm run dev"), "{why}");
+}
+
+#[test]
+fn a_session_shown_in_a_terminal_is_known_by_the_command() {
+    let session = "e35d1e2e-0000-4000-8000-000000000000";
+    let open = |command: &str| is_open([command].into_iter(), session);
+    assert!(open("claude attach e35d1e2e"));
+    assert!(open(
+        "/opt/bin/claude attach e35d1e2e-0000-4000-8000-000000000000"
+    ));
+    assert!(!open("claude attach 28ea197e") && !open("claude attach"));
+    assert!(!open("claude --bg --resume e35d1e2e"));
 }
 
 #[test]
@@ -247,6 +263,22 @@ fn an_agent_launches_none_with_a_mode_nor_answers() {
             "nor takes away what the person said"
         );
     }
+}
+
+#[test]
+fn an_agent_launches_none_with_options_of_its_own() {
+    let agent = Caller::Agent("lead".to_owned());
+    let with = |options: &str| LaunchRecord {
+        options: options.split_whitespace().map(str::to_owned).collect(),
+        ..LaunchRecord::default()
+    };
+    let plain = with("--effort low --append-system-prompt-file /b/cart.md --add-dir=/web");
+    assert!(may_launch_with(&agent, &plain, None).is_ok());
+    assert!(may_launch_with(&agent, &plain, Some(&plain)).is_ok());
+    let wider = with("--dangerously-skip-permissions");
+    assert!(may_launch_with(&agent, &wider, None).is_err());
+    assert!(may_launch_with(&agent, &wider, Some(&plain)).is_err());
+    assert!(may_launch_with(&Caller::Person, &wider, None).is_ok());
 }
 
 #[test]

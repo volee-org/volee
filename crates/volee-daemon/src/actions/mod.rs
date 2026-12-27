@@ -149,24 +149,38 @@ struct InHand {
     started: HashMap<String, Instant>,
 }
 
-/// A session a client holds.
+/// A session a client holds, or a change of settings.
 #[derive(Clone, Copy, Debug)]
 struct Claimed {
     since: Instant,
-    /// It is being released, not started.
-    ends: bool,
+    what: For,
+}
+
+/// What a session is held for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum For {
+    /// A client starts it again.
+    Start,
+    /// A client releases it.
+    End,
+    /// Its settings are being changed (ADR 0067): it can be stopped for that.
+    Change,
 }
 
 impl Claimed {
     fn stands(&self) -> bool {
-        self.since.elapsed() < CLAIM
+        // The daemon makes a change itself, and takes it up again when it
+        // starts: no clock ends that one, or two sessions could run at once.
+        self.what == For::Change || self.since.elapsed() < CLAIM
     }
 
     fn said(&self) -> String {
-        if !self.ends {
-            return "it is being started right now, or its settings are being changed: it comes \
-                    back in a moment"
-                .to_owned();
+        match self.what {
+            For::Start => return "it is being started right now".to_owned(),
+            For::Change => {
+                return "volee stopped it to change its settings, and brings it back".to_owned();
+            }
+            For::End => {}
         }
         let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
         format!(
@@ -186,12 +200,17 @@ const STARTED: Duration = Duration::from_secs(60);
 struct Held<'a>(&'a Handing, String);
 
 impl Handing {
-    /// Waits until nobody hands anything to `session`. Blocking.
-    fn take(&self, session: &str) -> Held<'_> {
+    /// Waits until nobody hands anything to `session`. Blocking. `None` when its
+    /// settings are being changed: nobody can say for how long.
+    fn take(&self, session: &str) -> Option<Held<'_>> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             held.claimed.retain(|_, claim| claim.stands());
-            if !held.held.contains(session) && !held.claimed.contains_key(session) {
+            let claim = held.claimed.get(session);
+            if claim.is_some_and(|claim| claim.what == For::Change) {
+                return None;
+            }
+            if claim.is_none() && !held.held.contains(session) {
                 break;
             }
             // A claim nobody ends is over by itself: look again.
@@ -202,7 +221,7 @@ impl Handing {
                 .0;
         }
         held.held.insert(session.to_owned());
-        Held(self, session.to_owned())
+        Some(Held(self, session.to_owned()))
     }
 
     /// As [`Self::take`], but `None` when a client starts or ends the session:
@@ -226,7 +245,7 @@ impl Handing {
 
     /// Keeps `session` for a client that starts it again, unless somebody
     /// already does or just did.
-    fn claim(&self, session: &str, ends: bool) -> Result<(), String> {
+    fn claim(&self, session: &str, what: For) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.claimed.retain(|_, claim| claim.stands());
         held.started.retain(|_, since| since.elapsed() < STARTED);
@@ -240,7 +259,7 @@ impl Handing {
             return Err("it was started a moment ago".to_owned());
         }
         let since = Instant::now();
-        let claim = Claimed { since, ends };
+        let claim = Claimed { since, what };
         held.claimed.insert(session.to_owned(), claim);
         Ok(())
     }
@@ -255,32 +274,33 @@ impl Handing {
     fn starts_again(&self, session: &str) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let claim = held.claimed.get(session);
-        claim.is_some_and(|claim| claim.stands() && !claim.ends)
+        claim.is_some_and(|claim| claim.stands() && claim.what != For::End)
     }
 
     /// Keeps `session` for the client that has it already, or claims it.
     fn keep(&self, session: &str) -> Result<(), String> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(claim) = held.claimed.get_mut(session) {
+            if claim.what == For::Change {
+                return Err(claim.said());
+            }
             claim.since = Instant::now();
             return Ok(());
         }
         drop(held);
-        self.claim(session, true)
-    }
-
-    /// Counts the time of a claim again.
-    fn renew(&self, session: &str) {
-        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(claim) = held.claimed.get_mut(session) {
-            claim.since = Instant::now();
-        }
+        self.claim(session, For::End)
     }
 
     /// The client is done with `session`; whether it had it.
     fn release(&self, session: &str, started: bool) -> bool {
+        self.end(session, started, |what| what != For::Change)
+    }
+
+    /// Ends the claim on `session` when it is one that `may` end.
+    fn end(&self, session: &str, started: bool, may: impl Fn(For) -> bool) -> bool {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        let had = held.claimed.remove(session).is_some();
+        let its = held.claimed.get(session).is_some_and(|c| may(c.what));
+        let had = its && held.claimed.remove(session).is_some();
         if had && started {
             held.started.insert(session.to_owned(), Instant::now());
         }
@@ -709,17 +729,23 @@ impl Actions {
 
     /// Keeps `session` for a client that starts it again (ADR 0052).
     pub(crate) fn claim(&self, session: &str) -> Result<(), String> {
-        self.handing.claim(session, false)
+        self.handing.claim(session, For::Start)
     }
 
     /// Keeps `session` for a client that releases it (ADR 0050).
     pub(crate) fn claim_to_end(&self, session: &str) -> Result<(), String> {
-        self.handing.claim(session, true)
+        self.handing.claim(session, For::End)
     }
 
-    /// Keeps `session` longer for who has it already, for the same reason.
-    pub(crate) fn renew(&self, session: &str) {
-        self.handing.renew(session);
+    /// Keeps `session` for a change of its settings, until [`Self::changed`]
+    /// (ADR 0067).
+    pub(crate) fn claim_to_change(&self, session: &str) -> Result<(), String> {
+        self.handing.claim(session, For::Change)
+    }
+
+    /// The change of `session` is over.
+    pub(crate) fn changed(&self, session: &str) {
+        self.handing.end(session, false, |what| what == For::Change);
     }
 
     /// Whether an agent runs, read again now: the view can be late.
@@ -774,7 +800,9 @@ impl Actions {
     ) -> Result<String, String> {
         let nonce = self.nonce();
         let words = text(&nonce);
-        let _held = self.handing.take(&subject.session_id);
+        let Some(_held) = self.handing.take(&subject.session_id) else {
+            return Err("its settings are being changed".to_owned());
+        };
         let mut confirmed =
             self.confirmation_of(handle, &subject.cwd, &subject.session_id, working, nonce);
         match fix::deliver_text(
@@ -820,7 +848,12 @@ impl Actions {
         }
         let nonce = self.nonce();
         let subject = subject_of(agent);
-        let _held = self.handing.take(&agent.session_id);
+        let Some(_held) = self.handing.take(&agent.session_id) else {
+            return Done {
+                ok: false,
+                message: "Fix request NOT delivered: its settings are being changed".to_owned(),
+            };
+        };
         let mut confirmed = self.confirmation(handle, agent, nonce.clone());
         let outcome = fix::deliver(
             &subject,
@@ -883,5 +916,38 @@ pub(crate) async fn watch_auto_merge(
             moved = rules.changed() => if moved.is_err() { return },
             _ = stop.changed() => return,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn since(session: &str, what: For) -> Handing {
+        let handing = Handing::default();
+        handing.claim(session, what).unwrap();
+        let mut held = handing.held.lock().unwrap();
+        let long_ago = Instant::now().checked_sub(CLAIM * 2).unwrap();
+        held.claimed.get_mut(session).unwrap().since = long_ago;
+        drop(held);
+        handing
+    }
+
+    #[test]
+    fn a_change_of_settings_holds_its_agent_until_it_is_over() {
+        assert!(
+            !since("a", For::Start).claimed("a"),
+            "a client that is gone"
+        );
+        let handing = since("a", For::Change);
+        assert!(handing.claimed("a") && handing.starts_again("a"));
+        assert!(handing.claim("a", For::Start).is_err());
+        assert!(handing.keep("a").is_err(), "nor is it released meanwhile");
+        assert!(handing.take("a").is_none(), "and nobody waits for it");
+        assert!(handing.unless_claimed("a").is_none());
+        assert!(!handing.release("a", true), "a client does not end it");
+        assert!(handing.claimed("a"));
+        assert!(handing.end("a", false, |what| what == For::Change));
+        assert!(handing.take("a").is_some());
     }
 }

@@ -131,6 +131,7 @@ impl Kept {
                 asked_at: now,
                 since: now,
                 progress: Progress::Waiting { why },
+                doubt: None,
             },
             by,
             seen,

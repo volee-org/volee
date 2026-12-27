@@ -80,12 +80,18 @@ pub(crate) fn may_change<'a>(
 }
 
 /// Refuses a launch that names a permission mode, or says that the lead answers,
-/// to anyone but the person. What the person already wrote on it stays.
+/// to anyone but the person. What the person already wrote on it stays. Its
+/// options are given again by the daemon (ADR 0067): only those volee launches an
+/// agent with are taken. Those of a launch that is known are guarded by
+/// [`crate::delegation::may_put`].
 pub(crate) fn may_launch_with(
     caller: &Caller,
     record: &LaunchRecord,
     known: Option<&LaunchRecord>,
 ) -> Result<(), String> {
+    if *caller != Caller::Person && plan::ours(&record.options) != record.options {
+        return Err("refused: volee launches no agent with these options".to_owned());
+    }
     let theirs = |record: &LaunchRecord| (record.permission_mode.clone(), record.lead_answers);
     if theirs(record) == known.map_or((None, None), theirs) {
         return Ok(());
@@ -248,6 +254,17 @@ pub(crate) fn ends_with(agent: &UiAgent) -> Vec<Ends> {
     .collect()
 }
 
+/// Whether one of `commands` shows `session` in a terminal: words can be typed
+/// there and not sent yet. `claude agents` shows one too, and says nowhere which.
+pub(crate) fn is_open<'a>(mut commands: impl Iterator<Item = &'a str>, session: &str) -> bool {
+    commands.any(|command| {
+        let words: Vec<&str> = command.split_whitespace().collect();
+        let shows =
+            |two: &[&str]| two[0] == "attach" && two[1].len() >= 8 && session.starts_with(two[1]);
+        words.windows(2).any(shows)
+    })
+}
+
 /// What becomes of a request now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Next {
@@ -329,7 +346,9 @@ pub(crate) fn next(snapshot: &Snapshot, agreed: Agreed<'_>) -> Next {
         return wait("a subagent of it works");
     }
     match agent.state {
-        Some(AgentState::Idle | AgentState::Done) => Next::Go,
+        // A turn that failed is over: a model that does not exist is put back
+        // from there, and what is asked of the agent can be what mends it.
+        Some(AgentState::Idle | AgentState::Done | AgentState::Failed) => Next::Go,
         _ => wait("it works: the change waits for the end of its turn"),
     }
 }

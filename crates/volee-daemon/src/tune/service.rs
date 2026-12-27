@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::watch;
+use volee_mux::process;
 use volee_proto::act::{Acted, AgentRef};
 use volee_proto::mission::display_name;
 use volee_proto::records::LaunchRecord;
@@ -21,7 +22,7 @@ use super::change::{self, End, Plan, Stage};
 use super::claude::Claude;
 use super::kept::{self, Entry, Given, Undo};
 use super::plan::{self, Ground};
-use super::{Agreed, Next, ends_with, fixed, may_change, next, valid, values, way};
+use super::{Agreed, Next, ends_with, fixed, is_open, may_change, next, valid, values, way};
 use crate::actions::Actions;
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, answers_for};
@@ -36,6 +37,10 @@ const LOOK: Duration = Duration::from_secs(2);
 
 /// How long a change that is over is still shown on its agent.
 const SHOWN_MS: i64 = 10 * 60_000;
+
+/// For how long an agent may be out of sight after its stop before the person is
+/// told, and how often it is looked for from then on.
+const DOUBT_MS: i64 = 60_000;
 
 fn acted(ok: bool, message: impl Into<String>) -> Acted {
     Acted {
@@ -366,7 +371,7 @@ pub(crate) fn hold(path: &Path, actions: &Actions) {
         .iter()
         .filter(|(_, e)| e.stage != Stage::Untouched);
     for (session, _) in cut {
-        if let Err(why) = actions.claim(session) {
+        if let Err(why) = actions.claim_to_change(session) {
             tracing::warn!(why, session, "a stopped agent could not be held");
         }
     }
@@ -383,6 +388,8 @@ struct Tuner {
     under_way: Mutex<HashSet<String>>,
     /// Since when an agent is missing from the list.
     missing: Mutex<HashMap<String, i64>>,
+    /// When a change was last taken up.
+    tried: Mutex<HashMap<String, i64>>,
 }
 
 /// Makes the changes asked, each when its time comes, until `stop`.
@@ -406,6 +413,7 @@ pub(crate) async fn watch(
         runtime: tokio::runtime::Handle::current(),
         under_way: Mutex::default(),
         missing: Mutex::default(),
+        tried: Mutex::default(),
         shared,
     });
     loop {
@@ -446,9 +454,12 @@ impl Tuner {
             }
             drop(busy);
             match (&entry.change.progress, &entry.plan) {
-                // The daemon before this one was cut.
+                // The daemon before this one was cut, or nobody could see yet
+                // what became of the agent.
                 (_, Some(plan)) if entry.stage != Stage::Untouched => {
-                    self.make(session, plan.clone(), entry.clone());
+                    if entry.change.doubt.is_none() || !self.tried_lately(session) {
+                        self.make(session, plan.clone(), entry.clone());
+                    }
                 }
                 (Progress::Waiting { .. } | Progress::AskAgain { .. }, _) => {
                     self.look(session, entry);
@@ -493,6 +504,12 @@ impl Tuner {
         }
     }
 
+    fn tried_lately(&self, session: &str) -> bool {
+        let tried = self.tried.lock().unwrap_or_else(PoisonError::into_inner);
+        let at = tried.get(session);
+        at.is_some_and(|at| now_ms() - at < DOUBT_MS)
+    }
+
     /// How long `session` is missing from the list.
     fn missing(&self, snapshot: &Snapshot, session: &str) -> i64 {
         let mut missing = self.missing.lock().unwrap_or_else(PoisonError::into_inner);
@@ -525,6 +542,14 @@ impl Tuner {
             Next::Go if working => {
                 Next::Wait("it works: the change waits for the end of its turn".to_owned())
             }
+            // The person who asks sees what they typed. A lead does not.
+            Next::Go if entry.by.is_some() => match process::commands() {
+                Some(commands) if !is_open(commands.values().map(String::as_str), session) => {
+                    Next::Go
+                }
+                Some(_) => Next::Wait("the person has it open".to_owned()),
+                None => Next::Wait("volee cannot tell whether the person has it open".to_owned()),
+            },
             next => next,
         }
     }
@@ -541,7 +566,7 @@ impl Tuner {
             Next::Drop(why) => self.progress(session, &name, Progress::Dropped { why }),
             Next::Go => {
                 // Held first, then read again: nothing reaches it in between.
-                if let Err(why) = self.actions.claim(session) {
+                if let Err(why) = self.actions.claim_to_change(session) {
                     self.progress(session, &name, Progress::Waiting { why });
                     return;
                 }
@@ -555,11 +580,9 @@ impl Tuner {
                 };
                 match planned {
                     Ok(Some((plan, entry))) => self.make(session, plan, entry),
-                    Ok(None) => {
-                        self.actions.release(session, false);
-                    }
+                    Ok(None) => self.actions.changed(session),
                     Err(why) => {
-                        self.actions.release(session, false);
+                        self.actions.changed(session);
                         let restored = true;
                         self.progress(session, &name, Progress::Failed { why, restored });
                     }
@@ -579,10 +602,17 @@ impl Tuner {
         let known = known(&store, snapshot, session)?;
         let record = known.record.as_ref().ok_or("volee did not launch it")?;
         let kept = kept::read(&self.path)?;
-        let now = plan::current(record, &known.digest.runs_with, kept.given.get(session));
-        let new = match &entry.undo {
-            Some(undo) => undo.to.clone(),
-            None => plan::changed(&now, &entry.change.wanted),
+        let given = kept.given.get(session);
+        let runs = plan::current(record, &known.digest.runs_with, given);
+        // An undo puts back what was written right before the stop: what it runs
+        // with now is what was wrong, and is never given again.
+        let (now, new) = match &entry.undo {
+            Some(undo) => (undo.to.clone(), undo.to.clone()),
+            None => {
+                let now = plan::granted(record, &runs, given);
+                let new = plan::changed(&now, &entry.change.wanted);
+                (now, new)
+            }
         };
         let folder = record.seat.as_ref().map(|seat| seat.folder.clone());
         let folder = folder.unwrap_or_else(|| known.agent.folder().to_owned());
@@ -598,6 +628,7 @@ impl Tuner {
             settings: settings.is_file().then_some(settings),
         };
         let mut plan = plan::plan(&known.agent, record, &ground, &now, &new)?;
+        plan.undoes = entry.undo.is_some();
         if let Some(words) = entry.undo.as_ref().and_then(|undo| undo.words.clone()) {
             plan.with.extend(["--".to_owned(), words]);
         }
@@ -620,6 +651,9 @@ impl Tuner {
             return;
         }
         drop(busy);
+        let mut tried = self.tried.lock().unwrap_or_else(PoisonError::into_inner);
+        tried.insert(session.to_owned(), now_ms());
+        drop(tried);
         let (tuner, session) = (Arc::clone(self), session.to_owned());
         self.runtime.spawn_blocking(move || {
             tuner.run(&session, plan, &entry);
@@ -632,12 +666,10 @@ impl Tuner {
     }
 
     fn run(&self, session: &str, mut plan: Plan, entry: &Entry) {
-        self.actions.renew(session);
         let name = plan.name.clone();
         let stage = entry.stage;
         let mut superseded = false;
         let end = change::make(&self.hands, &mut plan, stage, &mut |stage, plan| {
-            self.actions.renew(session);
             kept::update(&self.path, |kept| {
                 let there = kept.changes.get_mut(session);
                 let there = there.ok_or("the request is gone")?;
@@ -646,13 +678,19 @@ impl Tuner {
                     superseded = true;
                     return Err("it is not what was asked any more".to_owned());
                 }
+                // A step taken up again is as old as it was.
+                let since = if there.stage == stage {
+                    there.change.since
+                } else {
+                    now_ms()
+                };
                 *there = Entry {
                     stage,
                     plan: Some(plan.clone()),
                     ..entry.clone()
                 };
                 there.change.progress = Progress::Stopped;
-                there.change.since = now_ms();
+                there.change.since = since;
                 Ok(())
             })?;
             if stage == Stage::Stopping {
@@ -662,64 +700,130 @@ impl Tuner {
             Ok(())
         });
         if superseded {
-            self.actions.release(session, false);
+            self.actions.changed(session);
             return;
         }
-        let mut goes_on = None;
-        let progress = match end {
-            End::Back(new) => match self.back(session, &new, entry) {
-                Ok(progress) => {
-                    goes_on = Some(new);
-                    progress
-                }
-                Err(why) => {
-                    // Held as it is: the next round finds it started, and only
-                    // does this again.
-                    tracing::error!(why, session, new, "an agent goes on, but is not followed");
-                    return;
-                }
-            },
-            End::Untouched(why) => Progress::Failed {
-                why,
-                restored: true,
-            },
-            End::Failed(why, restored) => {
+        // Where it runs now, what it was given there, and what to say.
+        let (at, gets, progress) = match end {
+            End::Back(new) => {
+                let progress = match &entry.undo {
+                    Some(undo) => Progress::Failed {
+                        why: undo.why.clone(),
+                        restored: true,
+                    },
+                    None => Progress::Back {
+                        session_id: new.clone(),
+                        model_to_confirm: entry.change.wanted.model.is_some(),
+                    },
+                };
+                (Some(new), entry.gets.as_ref(), progress)
+            }
+            End::Untouched(why) => {
+                let restored = true;
+                (None, None, Progress::Failed { why, restored })
+            }
+            End::Later(why) => {
+                self.actions.changed(session);
+                self.progress(session, &name, Progress::Waiting { why });
+                return;
+            }
+            // Seen running all along, it is as it was; until then, it can stop.
+            End::StillRuns(why) if self.is_long(session) => {
+                let restored = true;
+                (None, None, Progress::Failed { why, restored })
+            }
+            End::StillRuns(_) => return,
+            End::NotYet(why) => {
+                self.doubt(session, &name, &out_of_sight(&plan, &why));
+                return;
+            }
+            End::Beside(why) => {
+                let doubt = format!("{why}. When that one ends, volee goes on with the change");
+                self.doubt(session, &name, &doubt);
+                return;
+            }
+            End::Failed(why, at) => {
                 let why = match &entry.undo {
-                    Some(undo) => format!("{}; {why}", undo.why),
+                    Some(undo) => not_undone(undo, &why),
                     None => why,
                 };
-                Progress::Failed { why, restored }
+                let restored = at.is_some();
+                // Put back after a change that was made, it has other settings
+                // than the ones written on its launch.
+                let gets = entry.gets.as_ref().filter(|_| entry.undo.is_some());
+                (at, gets, Progress::Failed { why, restored })
             }
         };
-        self.over(session, &name, progress, goes_on.as_deref());
+        if let Some(new) = &at
+            && let Err(why) = self.settle(session, new, entry, gets)
+        {
+            // It is held where it is: taken up again, it is found started, and
+            // only this is done again.
+            tracing::error!(why, session, new, "an agent goes on, but is not followed");
+            let short: String = new.chars().take(8).collect();
+            let doubt = format!(
+                "it runs again, in the session {short}, and volee could not write down that it is \
+                 {name}: {why}. volee tries again every minute"
+            );
+            self.doubt(session, &name, &doubt);
+            return;
+        }
+        self.over(session, &name, progress, at.as_deref());
     }
 
-    /// Follows the agent into `new`, and writes down what it runs with: all of
+    /// Whether the step of the change of `session` was reached long ago.
+    fn is_long(&self, session: &str) -> bool {
+        let kept = kept::read(&self.path).unwrap_or_default();
+        let entry = kept.changes.get(session);
+        entry.is_some_and(|entry| now_ms() - entry.change.since > DOUBT_MS)
+    }
+
+    /// Tells the person, once, that nobody sees what became of an agent, when
+    /// that lasts. Its step stays, it stays held, and it is looked for again.
+    fn doubt(&self, session: &str, name: &str, doubt: &str) {
+        if !self.is_long(session) {
+            return;
+        }
+        let noted = kept::update(&self.path, |kept| {
+            let entry = kept.changes.get_mut(session);
+            let entry = entry.filter(|entry| entry.change.doubt.is_none());
+            Ok(entry
+                .map(|entry| entry.change.doubt = Some(doubt.to_owned()))
+                .is_some())
+        });
+        match noted {
+            Ok(true) => {
+                journal(&self.actions, name, false, doubt);
+                crate::ui::launches_changed(&self.shared);
+            }
+            Ok(false) => {}
+            Err(error) => tracing::warn!(error, "cannot note that an agent is out of sight"),
+        }
+    }
+
+    /// Follows the agent into `new`, and writes down what it `gets` there: all of
     /// it before anything that was held reaches it.
-    fn back(&self, session: &str, new: &str, entry: &Entry) -> Result<Progress, String> {
+    fn settle(
+        &self,
+        session: &str,
+        new: &str,
+        entry: &Entry,
+        gets: Option<&Given>,
+    ) -> Result<(), String> {
         if new != session {
             self.runtime
                 .block_on(super::follow(&self.shared, session, new))?;
         }
-        let gets = entry.gets.clone().unwrap_or_default();
+        let Some(gets) = gets else { return Ok(()) };
         if let Some(launch) = &entry.launch {
             let store = crate::ui::launch_store(&self.shared).map_err(|e| e.to_string())?;
-            store.rewrite(launch, |record| plan::write_down(record, &gets))?;
+            store.rewrite(launch, |record| plan::write_down(record, gets))?;
         }
         kept::update(&self.path, |kept| {
             let at = now_ms();
+            let gets = gets.clone();
             kept.given.insert(session.to_owned(), Given { at, ..gets });
             Ok(())
-        })?;
-        Ok(match &entry.undo {
-            Some(undo) => Progress::Failed {
-                why: undo.why.clone(),
-                restored: true,
-            },
-            None => Progress::Back {
-                session_id: new.to_owned(),
-                model_to_confirm: entry.change.wanted.model.is_some(),
-            },
         })
     }
 
@@ -745,6 +849,7 @@ impl Tuner {
             if let Some(entry) = kept.changes.get_mut(session) {
                 entry.stage = Stage::Untouched;
                 entry.plan = None;
+                entry.change.doubt = None;
             }
             if let Some(new) = new {
                 kept.follow(session, new);
@@ -758,7 +863,7 @@ impl Tuner {
         }
         journal(&self.actions, name, ok, &said);
         // Its process was seen in the list: nothing has to wait for that.
-        self.actions.release(session, false);
+        self.actions.changed(session);
         crate::ui::launches_changed(&self.shared);
     }
 
@@ -819,10 +924,64 @@ impl Tuner {
     }
 }
 
+/// What the person reads when nobody can say whether the agent of `plan` runs.
+fn out_of_sight(plan: &Plan, why: &str) -> String {
+    let folder = volee_mux::shell::quote(&plan.folder.display().to_string());
+    format!(
+        "it was told to stop, and may be stopped: {why}. volee goes on looking. To bring it back \
+         yourself: cd {folder} && claude --bg --resume {}",
+        plan.session
+    )
+}
+
+/// Why the change that `undo` put back did not work, and what is lost with it.
+fn not_undone(undo: &Undo, why: &str) -> String {
+    let lost = undo.words.as_ref().map(|words| {
+        let start: String = words.chars().take(200).collect();
+        let more = if start.len() < words.len() { "…" } else { "" };
+        format!(". This message was NOT handed over again: {start}{more}")
+    });
+    format!("{}; {why}{}", undo.why, lost.unwrap_or_default())
+}
+
 fn failed(why: &str, restored: bool) -> String {
     if restored {
         format!("not changed, it runs as before: {why}")
     } else {
         format!("NOT changed, and it does not run: {why}. Open it again with volee resume")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_undo_that_fails_says_which_message_was_lost() {
+        let mut undo = Undo {
+            to: Given::default(),
+            words: Some("go on with the cart".to_owned()),
+            why: "no such model".to_owned(),
+        };
+        let said = not_undone(&undo, "claude said no");
+        assert!(said.starts_with("no such model; claude said no"), "{said}");
+        assert!(said.ends_with("NOT handed over again: go on with the cart"));
+        undo.words = Some("é".repeat(300));
+        assert!(not_undone(&undo, "no").ends_with("é…"));
+        undo.words = None;
+        assert_eq!(not_undone(&undo, "no"), "no such model; no");
+    }
+
+    #[test]
+    fn an_agent_out_of_sight_is_not_said_to_run() {
+        let plan = Plan {
+            session: "s1".to_owned(),
+            folder: "/my shop".into(),
+            ..Plan::default()
+        };
+        let said = out_of_sight(&plan, "no answer");
+        assert!(said.contains("may be stopped: no answer"), "{said}");
+        assert!(said.contains("claude --bg --resume s1"), "{said}");
+        assert!(!said.contains("cd /my shop"), "quoted: {said}");
     }
 }
