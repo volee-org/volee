@@ -14,6 +14,7 @@ use serde_json::Value;
 use volee_core::state::AgentState;
 
 use crate::methods::{Empty, Method};
+pub use crate::plumage::{Hue, Plumage};
 
 /// The notification that carries a new [`Snapshot`].
 pub const UI_SNAPSHOT: &str = "ui.snapshot";
@@ -369,6 +370,15 @@ pub struct UiAgent {
     /// none: volee never puts it in one by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub before_missions: bool,
+    /// How it looks, the same everywhere and for as long as its mission is open
+    /// (ADR 0062). `None` from an older daemon, or in colours this client does
+    /// not know: the interface falls back to its own rule.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::plumage::known"
+    )]
+    pub plumage: Option<Plumage>,
 }
 
 impl UiAgent {
