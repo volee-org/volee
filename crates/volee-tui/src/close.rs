@@ -190,6 +190,9 @@ pub struct Report {
     /// Programs that seem left by the mission and still run: not proven its
     /// own, or that did not quit.
     pub left: Vec<Program>,
+    /// The mission is closed, and none of its agents stays with what was kept:
+    /// a second close would not find it.
+    pub adrift: bool,
 }
 
 /// The text Claude Code's listing gives for a session that ended.
@@ -636,6 +639,7 @@ impl Plan {
                 .filter(|p| !p.proven)
                 .cloned()
                 .collect(),
+            adrift: false,
         }
     }
 }
@@ -706,7 +710,7 @@ impl Report {
                 "Kept the worktree of {}{branch}: {}.",
                 note.name, note.why
             ));
-            if let Some(word) = &note.consent {
+            if let Some(word) = note.consent.as_ref().filter(|_| !self.adrift) {
                 lines.push(format!(
                     "  To remove it anyway, and lose that: {} mission close {} --remove {word}",
                     volee_proto::command_name(),
@@ -726,7 +730,11 @@ impl Report {
         let stays = [&self.kept, &self.unknown, &self.untouched]
             .iter()
             .any(|notes| !notes.is_empty());
-        if stays && !self.dry_run {
+        if self.adrift {
+            lines.push(
+                "Worktrees is where to remove what was kept, once its reason is gone.".to_owned(),
+            );
+        } else if stays && !self.dry_run {
             lines.push(format!(
                 "What stays can be taken up later, once its reason is gone: {} mission close {}",
                 volee_proto::command_name(),
@@ -739,11 +747,22 @@ impl Report {
     /// Everything that was done, then the error that ended the close: what
     /// was stopped or removed is never lost with it.
     fn unfinished(&self, error: &str) -> String {
+        let nothing = self.stopped.is_empty()
+            && self.ended.is_empty()
+            && self.tidied.is_empty()
+            && self.unknown.is_empty()
+            && self.decided.is_empty();
+        if nothing {
+            let stay = self.untouched.iter();
+            let stay = stay.map(|note| format!("\nNot touched: {}: {}", note.name, note.why));
+            return error.to_owned() + &stay.collect::<String>();
+        }
+        // The daemon speaks of its own part: something changed before it.
+        let error = error
+            .strip_prefix(volee_proto::mission::NOT_CLOSED)
+            .map_or(error, str::trim_start);
         // The first line says that the mission is closed: it is not.
         let mut lines: Vec<String> = self.lines().into_iter().skip(1).collect();
-        if lines.is_empty() {
-            return error.to_owned();
-        }
         lines.insert(0, "Done before the close failed:".to_owned());
         lines.push(format!("The close is not finished: {error}"));
         lines.push("Close it again to take up the rest.".to_owned());
@@ -1265,6 +1284,7 @@ pub fn run(
             under_lead.push(name);
         }
     }
+    let adrift = under_lead.is_empty() && !(report.kept.is_empty() && report.unknown.is_empty());
     let params = CloseMissionParams {
         name: plan.mission.clone(),
         summary: closing.summary.clone(),
@@ -1281,6 +1301,7 @@ pub fn run(
     }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
         .map_err(|error| report.unfinished(&error.to_string()))?;
+    report.adrift = adrift;
     // Only in the window: a person decided, and the daemon asks who.
     if closing.by.is_none() {
         decide::carry_out(plan, &mut report, reach, SETTLE.1);

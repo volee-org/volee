@@ -361,6 +361,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         ended: Vec::new(),
         left: Vec::new(),
         unknown: Vec::new(),
+        adrift: false,
     };
     assert_eq!(
         report.lines(),
@@ -449,6 +450,29 @@ fn a_close_that_fails_still_says_what_it_removed_and_how_to_bring_it_back() {
          Close it again to take up the rest."
     );
     assert_eq!(Report::default().unfinished("no"), "no");
+    // The refusal of the daemon says that nothing changed: it does not know better.
+    let refused = "Not closed, nothing changed:\nweb is working.";
+    let said = report.unfinished(refused);
+    assert!(!said.contains("nothing changed"), "{said}");
+    assert!(
+        said.contains("The close is not finished: web is working."),
+        "{said}"
+    );
+    // Nothing was done, though a worktree was to stay: nothing is said to be.
+    let note = |name: &str, why: &str| Note {
+        name: name.to_owned(),
+        why: why.to_owned(),
+        ..Note::default()
+    };
+    let idle = Report {
+        kept: vec![note("api", "it holds changes")],
+        untouched: vec![note("db", "it is the one that asks")],
+        ..Report::default()
+    };
+    assert_eq!(
+        idle.unfinished(refused),
+        format!("{refused}\nNot touched: db: it is the one that asks")
+    );
 }
 
 #[test]
@@ -1238,6 +1262,43 @@ fn fake_daemon(
             });
         }
     });
+}
+
+/// An agent that a link put elsewhere works in the only worktree: closing again
+/// would find nothing, and is not advised.
+#[test]
+fn what_no_agent_of_the_mission_stays_with_is_not_to_close_again() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |method, _| {
+        Some(if method == "records.close_mission" {
+            Ok(json!({}))
+        } else {
+            at_rest(method)
+        })
+    });
+    let kept = |under_lead: Vec<String>| Plan {
+        mission: "solo".to_owned(),
+        kept: vec![Note {
+            name: "solo".to_owned(),
+            why: "solo is in it".to_owned(),
+            ..Note::default()
+        }],
+        under_lead,
+        ..Plan::default()
+    };
+    let close = |plan: &Plan| {
+        let report = run(plan, &Closing::default(), &reach_of(dir.path()), &|_| {});
+        report.unwrap().lines().join("\n")
+    };
+    let said = close(&kept(Vec::new()));
+    assert!(!said.contains("mission close solo"), "{said}");
+    assert!(
+        said.contains("Worktrees is where to remove what was kept"),
+        "{said}"
+    );
+    // One of its agents stays: a second close finds it.
+    let said = close(&kept(vec!["w1".to_owned()]));
+    assert!(said.contains("mission close solo"), "{said}");
 }
 
 /// No agent works, and the rest fails.
