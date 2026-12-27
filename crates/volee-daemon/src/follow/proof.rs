@@ -614,9 +614,7 @@ impl Memory {
             return (digest, Ending::Said);
         }
         let (end, cut) = (left.at, !crate::again::on_purpose(reason));
-        let Some(seen) = self.seen.get(session) else {
-            return (digest, Ending::Said);
-        };
+        let seen = self.seen.get(session);
         let mut open = (*digest).clone();
         open.left = None;
         let mut began = made
@@ -626,10 +624,11 @@ impl Memory {
             .filter(|at| *at <= end);
         // It was listed no more by then, or never beside a copy that had begun.
         let ending = if self.gone.get(session).is_some_and(|gone| *gone < end)
-            || began.clone().any(|at| *seen < at)
+            || seen.is_some_and(|seen| began.clone().any(|at| *seen < at))
         {
             Ending::OfItsTerminal
-        } else if cut && began.any(|at| end - at < LISTED_MS) {
+        } else if cut && began.any(|at| seen.is_none() || end - at < LISTED_MS) {
+            // This daemon never saw it: the one before may have been in doubt.
             Ending::Unsure
         } else {
             return (digest, Ending::Said);

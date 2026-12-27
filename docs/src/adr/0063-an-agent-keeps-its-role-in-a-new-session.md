@@ -96,7 +96,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
      An end that the first session said once it was listed no more, or when a copy of it that
      it was never listed beside had begun, is that of the terminal it left: it counts for
      nothing, and proves as well as a program that runs. When it was cut within ten seconds of
-     the start of a copy and the listings do not tell, it is a doubt.
+     the start of a copy and the listings do not tell, it is a doubt; and so it is when the
+     daemon started since and never saw the first session listed. For five seconds after such
+     an end nothing starts the session again, whatever is listed.
    - `/resume`: only back to an earlier conversation of the *same* agent. The role goes
      back with it. The same when that one is opened elsewhere, once the last one is gone:
      it said so, or its process ended, and no copy that may be it is listed.
@@ -160,6 +162,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   until the first message or the word of the person, and then go to the new session.
 - Known, and left for later: a turn cut by Escape right before a `/clear` may be reported
   twice.
+- A person who copies an agent by hand and quits it within ten seconds may see the copy get
+  its role, when everything fits: they went on in it.
 - An agent killed in the middle of a turn is held by a copy of something else in its folder in
   which nothing was said, until that one speaks, ends or is linked. The card names it.
 - A daemon that was down during the left arrow, and starts once the first terminal is

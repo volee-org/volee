@@ -1637,3 +1637,32 @@ fn the_end_said_by_the_terminal_an_agent_left_is_not_its_end() {
     desk.looks(&mut memory, &[("b", 50)], &eyes(), T + 30_000);
     assert_eq!(desk.boss(), "a");
 }
+
+/// The daemon restarts once the terminal it left is closed, and remembers nothing.
+#[test]
+fn a_doubt_outlives_the_daemon_once_the_first_terminal_is_closed() {
+    let after = |reason: &str, fork: i64, prompt: i64| {
+        let desk = Desk::new();
+        desk.mission();
+        let words = json!({"prompt": "go on"});
+        desk.hook("a", "UserPromptSubmit", &words, T + prompt);
+        desk.start("b", "fork", 50, T + fork);
+        desk.end("a", reason, T + 40_000);
+        let mut memory = Memory::default();
+        let eyes = spare(Fake::default(), 50);
+        desk.looks(&mut memory, &[("b", 50)], &eyes, T + 60_000);
+        assert_eq!(desk.boss(), "a");
+        let doubt = memory.doubt("a").is_some();
+        // Once the copy ends, nothing holds it.
+        desk.look(&mut memory, &[], &eyes, T + 70_000);
+        assert!(memory.doubt("a").is_none());
+        doubt
+    };
+    assert!(after("other", 15_100, 12_000));
+    assert!(
+        !after("prompt_input_exit", 15_100, 12_000),
+        "the person quit it"
+    );
+    assert!(!after("other", 45_000, 12_000), "it had ended before");
+    assert!(!after("other", 15_100, 20_000), "it was told more since");
+}
