@@ -737,14 +737,14 @@ impl Actions {
         self.handing.claim(session, For::End)
     }
 
-    /// Keeps `session` for a change of its settings, until [`Self::changed`]
+    /// Keeps `session` for a change of its settings, until [`Self::change_is_over`]
     /// (ADR 0067).
     pub(crate) fn claim_to_change(&self, session: &str) -> Result<(), String> {
         self.handing.claim(session, For::Change)
     }
 
     /// The change of `session` is over.
-    pub(crate) fn changed(&self, session: &str) {
+    pub(crate) fn change_is_over(&self, session: &str) {
         self.handing.end(session, false, |what| what == For::Change);
     }
 

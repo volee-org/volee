@@ -92,7 +92,7 @@ fn known(store: &LaunchStore, snapshot: &Snapshot, session: &str) -> Result<Know
     let record = launches
         .iter()
         .find(|r| Some(&r.id) == agent.launch.as_ref());
-    let ran = |a: &UiAgent| store.digest(&a.session_id).runs_with.model.clone();
+    let ran = |a: &UiAgent| Some(store.digest(&a.session_id).runs_with.model.clone()?.value);
     Ok(Known {
         record: record.cloned(),
         digest: store.digest(session),
@@ -613,9 +613,9 @@ impl Tuner {
                 };
                 match planned {
                     Ok(Some((plan, entry))) => self.make(session, plan, entry),
-                    Ok(None) => self.actions.changed(session),
+                    Ok(None) => self.actions.change_is_over(session),
                     Err(why) => {
-                        self.actions.changed(session);
+                        self.actions.change_is_over(session);
                         let restored = true;
                         self.progress(session, &name, Progress::Failed { why, restored });
                     }
@@ -733,7 +733,7 @@ impl Tuner {
             Ok(())
         });
         if superseded {
-            self.actions.changed(session);
+            self.actions.change_is_over(session);
             return;
         }
         // Where it runs now, what it was given there, and what to say.
@@ -756,7 +756,7 @@ impl Tuner {
                 (None, None, Progress::Failed { why, restored })
             }
             End::Later(why) => {
-                self.actions.changed(session);
+                self.actions.change_is_over(session);
                 self.progress(session, &name, Progress::Waiting { why });
                 return;
             }
@@ -896,7 +896,7 @@ impl Tuner {
         }
         journal(&self.actions, name, ok, &said);
         // Its process was seen in the list: nothing has to wait for that.
-        self.actions.changed(session);
+        self.actions.change_is_over(session);
         crate::ui::launches_changed(&self.shared);
     }
 

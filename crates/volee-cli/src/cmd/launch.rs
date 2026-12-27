@@ -146,6 +146,8 @@ fn perform(asked: Asked) -> Result<()> {
         effort: asked.effort,
         worker_model: asked.worker_model,
         worker_effort: asked.worker_effort,
+        permission_mode: None,
+        lead_answers: None,
         action: None,
         words: None,
         from_outside: false,
