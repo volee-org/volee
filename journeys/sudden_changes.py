@@ -166,7 +166,10 @@ def run(j):
     burst("C-c")
     time.sleep(0.2)
     ui.show("i and ctrl+c at once")
-    j.check("neither did anything: volee is there, in NORMAL", N.mode(ui, name) == "NORMAL",
+    # The foot says why first, then the mode again; an `i` that had acted would leave INSERT there.
+    j.check("volee says that it did not take them", "this just changed" in ui.screen(), ui.screen())
+    j.check("neither did anything: volee is there, in NORMAL",
+            until(lambda s: "just changed" not in s, timeout=15) and N.mode(ui, name) == "NORMAL",
             ui.screen())
     session = j.wait(lambda: C.listed_session(j, name), 60, 1)
     j.require("Claude Code lists it", session)
