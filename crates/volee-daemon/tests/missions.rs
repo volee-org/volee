@@ -37,11 +37,13 @@ use volee_proto::records::{
     RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
-use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
+use volee_proto::trees::{
+    DeliverParams, MissionDeliver, MissionRelease, MissionSeat, ReleaseParams, ReleaseStep,
+};
 use volee_proto::ui::{Ended, MissionCard, Place, Snapshot, UiAgent, UiSubscribe};
 use volee_proto::work::{
     ActParams, Action, ActionRef, Answer, Asker, Change, DoneParams, FixParams, MissionAct,
-    MissionDone, MissionFix, NewAgent, Origin, Step,
+    MissionDone, MissionFix, MissionRename, NewAgent, Origin, RenameParams, Step,
 };
 use volee_store::Store;
 
@@ -3031,4 +3033,226 @@ async fn an_agent_is_started_only_while_its_launch_is_wanted() {
     world.close("cart").await.unwrap();
     let why = world.starts("late").await.unwrap_err();
     assert!(why.contains("given up, or its mission was closed"), "{why}");
+}
+
+impl World {
+    async fn rename(&self, mission: &str, name: &str) -> Answer {
+        let params = RenameParams {
+            mission: mission.to_owned(),
+            name: name.to_owned(),
+            by: None,
+        };
+        self.client.call::<MissionRename>(params).await.unwrap()
+    }
+}
+
+/// A mission is given another name (ADR 0068): nothing of it moves, and every name
+/// it had means it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_renamed_mission_keeps_all_it_has() {
+    let world = start().await;
+    let boss = world.lead("boss").await;
+    let other = world.lead("other").await;
+    let agent = common::a_process();
+    let given = {
+        let _by = common::run_by(boss);
+        world.launched("proto", Some("boss"), agent).await
+    };
+    let branches = world.branches();
+    // Its own agent does not, nor a lead of others.
+    for no in [agent, other] {
+        let _by = common::run_by(no);
+        let said = world.rename("proto", "v28").await;
+        assert!(!said.ok, "{said:?}");
+    }
+    assert_eq!(world.mission("proto", |_| true).await.shown, None);
+    {
+        let _by = common::run_by(boss);
+        let said = world.rename("proto", "v28").await;
+        assert!(said.ok, "{said:?}");
+    }
+    // At once: what is read next has it.
+    let snapshot = world.snapshot(|_| true).await;
+    let card = snapshot
+        .missions
+        .iter()
+        .find(|m| m.name == "proto")
+        .unwrap();
+    assert_eq!(card.shown.as_deref(), Some("v28"));
+    assert_eq!(step(card, 1), Some(Step::Doing));
+    let mut agents = snapshot.agents.iter();
+    let worker = agents.find(|a| a.session_id == "proto").unwrap();
+    assert_eq!(worker.mission.as_deref(), Some("proto"));
+    assert_eq!(world.branches(), branches);
+    assert!(given.seat.unwrap().folder.is_dir());
+    // The person gives it one more, and each name still means it.
+    assert!(world.rename("v28", "volee-0.28").await.ok);
+    for (at, name) in ["proto", "v28", "volee-0.28"].into_iter().enumerate() {
+        let said = world.act(name, ask(&format!("More of {name}"))).await;
+        assert!(said.ok, "{name}: {said:?}");
+        let many = at + 2;
+        let card = world.mission("proto", |m| m.actions.len() == many).await;
+        assert_eq!(card.before, ["v28"]);
+    }
+    // Nobody else takes any of them.
+    for name in ["proto", "v28", "volee-0.28"] {
+        let new = LaunchRecord {
+            id: format!("new-{name}"),
+            ..world.worker(name)
+        };
+        let why = world.seat(new).await.unwrap_err();
+        assert!(why.contains(name), "{why}");
+    }
+    let said = world.rename("proto", "volee-0.28").await;
+    assert!(!said.ok && said.message.contains("already"), "{said:?}");
+    let said = world.rename("proto", "volee 0.28").await;
+    assert!(!said.ok && said.message.contains("a name is"), "{said:?}");
+    // The Journal has both, by whom.
+    let journal = world.store.journal(50).unwrap();
+    let said: Vec<&str> = journal
+        .iter()
+        .filter(|line| line.kind == "rename")
+        .map(|line| line.message.as_str())
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said.iter()
+            .any(|s| s.contains("from proto to v28") && s.contains("boss"))
+    );
+    assert!(
+        said.iter()
+            .any(|s| s.contains("from v28 to volee-0.28, by you"))
+    );
+    // Back to the first.
+    assert!(world.rename("volee-0.28", "proto").await.ok);
+    let card = world.mission("proto", |m| m.shown.is_none()).await;
+    assert_eq!(card.before, ["v28", "volee-0.28"]);
+}
+
+/// It keeps its name once it is closed, and a new one of the first name does not
+/// have it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_closed_mission_keeps_the_name_it_was_given() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    assert!(world.rename("cart", "basket").await.ok);
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Stopped, 4_000_002);
+    let gone = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        !agents.any(|a| a.session_id == "cart" && a.alive)
+    };
+    world.snapshot(gone).await;
+    // By the name the person knows.
+    let params = CloseMissionParams {
+        name: "basket".to_owned(),
+        undone: vec![1],
+        ..CloseMissionParams::default()
+    };
+    world
+        .client
+        .call::<RecordsCloseMission>(params)
+        .await
+        .unwrap();
+    let closed = |s: &Snapshot| s.missions.iter().any(|m| m.closed_on.is_some());
+    let shown = |s: &Snapshot| {
+        let mut missions = s.missions.iter();
+        let card = missions.find(|m| m.closed_on.is_some()).cloned().unwrap();
+        (card.name, card.shown)
+    };
+    let before = ("cart".to_owned(), Some("basket".to_owned()));
+    assert_eq!(shown(&world.snapshot(closed).await), before);
+    // It is named again, closed as it is.
+    assert!(world.rename("basket", "trolley").await.ok);
+    let after = ("cart".to_owned(), Some("trolley".to_owned()));
+    assert_eq!(shown(&world.snapshot(closed).await), after);
+}
+
+/// Two missions, one name, one moment: one of them is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_missions_do_not_get_one_name_at_once() {
+    let world = start().await;
+    world.launched("cart", None, common::a_process()).await;
+    world.launched("docs", None, common::a_process()).await;
+    for round in 0..5 {
+        let wanted = format!("next-{round}");
+        let (one, two) = tokio::join!(world.rename("cart", &wanted), world.rename("docs", &wanted));
+        assert!(one.ok != two.ok, "{one:?} {two:?}");
+        let refused = if one.ok { two } else { one };
+        assert!(refused.message.contains("already"), "{refused:?}");
+        let snapshot = world.snapshot(|_| true).await;
+        let named = snapshot.missions.iter().filter(|m| m.called() == wanted);
+        assert_eq!(named.count(), 1);
+    }
+}
+
+/// Renamed while its coordinator is stopped: resumed, it goes on with the name it
+/// was told, and its workers deliver to the branch they know.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_coordinator_resumed_goes_on_with_the_old_name() {
+    let world = start().await;
+    let coordinator = common::a_process();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    let is = |alive: bool| {
+        move |s: &Snapshot| {
+            let mut agents = s.agents.iter();
+            agents.any(|a| a.session_id == "coord" && a.alive == alive)
+        }
+    };
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    world.snapshot(is(true)).await;
+    world.list("coord", &world.repo, AgentState::Stopped, coordinator);
+    world.snapshot(is(false)).await;
+    let said = world.rename("refunds", "money-back").await;
+    assert!(said.ok, "{said:?}");
+    let resumed = common::a_process();
+    world.list("coord", &world.repo, AgentState::Idle, resumed);
+    world.snapshot(is(true)).await;
+    // It launches with the only name it was told, and a worker delivers.
+    let given = {
+        let _by = common::run_by(resumed);
+        let worker = LaunchRecord {
+            mission: Some("refunds".to_owned()),
+            ..world.worker("api")
+        };
+        world.seat(worker).await.unwrap()
+    };
+    assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let seat = given.seat.unwrap();
+    let agent = common::a_process();
+    world.list("api", &seat.folder, AgentState::Idle, agent);
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(agent)))
+        .await;
+    std::fs::write(seat.folder.join("api.rs"), "1\n").unwrap();
+    git(&seat.folder, &["add", "."]);
+    git(&seat.folder, &["commit", "-qm", "api"]);
+    if seat.own {
+        let _by = common::run_by(agent);
+        let by = DeliverParams { by: None };
+        let said = world.client.call::<MissionDeliver>(by).await.unwrap();
+        assert!(said.ok, "{said:?}");
+        assert!(said.message.contains("mission/refunds"), "{said:?}");
+    }
+    let log = git(&world.repo, &["log", "--format=%s", "mission/refunds"]);
+    assert!(log.contains("api"), "{log}");
+    // The new name does the same.
+    let more = LaunchRecord {
+        mission: Some("money-back".to_owned()),
+        ..world.worker("docs")
+    };
+    let given = {
+        let _by = common::run_by(resumed);
+        world.seat(more).await.unwrap()
+    };
+    assert_eq!(given.mission.as_deref(), Some("refunds"));
+    let card = world.mission("refunds", |_| true).await;
+    assert_eq!(card.shown.as_deref(), Some("money-back"));
 }
