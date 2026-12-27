@@ -496,7 +496,8 @@ impl Screen {
                 Self::event(api, at, "paste", &json!({ "text": text }))
             }
             Input::Wheel { up, column, row } => {
-                if !self.mouse {
+                // Asked again, as for a move: see below.
+                if !self.mouse || !Self::modes(api, at)?.mouse {
                     return Ok(());
                 }
                 self.wheel.turned(*up, 1);
@@ -833,6 +834,13 @@ mod tests {
         assert_eq!(frame.history, screen::kept(16, 0));
     }
 
+    /// A turn made with the mouse, over a cell.
+    const TURN: Input = Input::Wheel {
+        up: true,
+        column: 2,
+        row: 1,
+    };
+
     #[test]
     fn a_program_that_reads_the_mouse_gets_only_the_wheel() {
         let (mut api, at, mut screen) = printed(0..4, &[25, 1049, 1002, 1006]);
@@ -842,6 +850,9 @@ mod tests {
         screen.send(&mut api, &at, &up).expect("turned");
         assert_eq!(api.written, "\x1b[<64;6;2M".repeat(2));
         api.written.clear();
+        screen.send(&mut api, &at, &TURN).expect("turned");
+        assert_eq!(api.written, "\x1b[<64;3;2M");
+        api.written.clear();
         screen.send(&mut api, &at, &Input::Follow).expect("turned");
         assert!(api.written.starts_with("\x1b[<65;6;2M") && !api.written.contains("<64"));
         api.written.clear();
@@ -849,6 +860,7 @@ mod tests {
         // It stopped reading the mouse since the last frame.
         api.modes = vec![25];
         screen.send(&mut api, &at, &up).expect("nothing");
+        screen.send(&mut api, &at, &TURN).expect("nothing");
         assert_eq!((api.written.as_str(), api.events), ("", 0));
     }
 

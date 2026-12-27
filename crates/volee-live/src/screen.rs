@@ -103,6 +103,9 @@ pub struct Frame {
     pub wrapped: Vec<u16>,
     /// How far back it can be read, and where this frame is in it.
     pub history: History,
+    /// The program does not read its terminal yet: what is typed waits, and is
+    /// lost if it ends before. Only a terminal of volee's own knows it.
+    pub waits: bool,
 }
 
 impl Frame {
@@ -309,6 +312,7 @@ pub(crate) fn frame_of<L: EventListener>(term: &Term<L>, cursor: Cursor) -> Fram
         mouse: term.mode().intersects(TermMode::MOUSE_MODE),
         wrapped,
         history: history_of(term),
+        waits: false,
     }
 }
 

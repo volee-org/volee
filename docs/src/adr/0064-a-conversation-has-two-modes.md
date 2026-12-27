@@ -35,7 +35,12 @@ agent, or it is lost.
    cursor, drawn only in INSERT. A click never changes it.
 5. **What is typed goes to one place, whole.** After `i` everything waits for the
    agent, in order, while its screen is being reached, and volee says so when it could
-   not be sent. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
+   not be sent. In a terminal of volee's own it also waits until the program reads its
+   terminal: until it leaves line mode, `enter` would be another character, `ctrl+c`
+   would kill it, and a paste would lose its marks. volee looks at the mode of the
+   terminal, waits half a second more for a program that marks pastes to say so, and
+   three seconds at most in all, since some programs do read lines. A program that has
+   left line mode and fails after that loses what it was sent: nothing tells. A paste in NORMAL, or a text typed in one go, acts on nothing, reaches
    nobody, and is said. Only the first letter of a typed text is a key like any
    other, since nothing tells it from one: an `i` there begins to write. When the mode changes without the person, the guard of
    0059 holds what they were typing.
@@ -60,7 +65,8 @@ agent, or it is lost.
   the person goes from the window to the whole screen.
 - A program moved in its own history stays there for whoever looks at its pane.
   volee turns the wheel back when INSERT begins and when the view of a pane closes,
-  as far as it can tell: the program does not say where it is.
+  as far as it can tell: the program does not say where it is. The viewer of a tuios or
+  herdr pane has up to 0.3 seconds to pass the turns on before it is closed.
 - When a full history loses its oldest lines, what is being read is found again by what
   it says. Once it is gone, the view stays at the same distance from the end.
 - `ctrl` and `alt` keys set for `view.requests` never reach the agent while something

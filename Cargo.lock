@@ -2357,6 +2357,7 @@ name = "volee-live"
 version = "0.25.0"
 dependencies = [
  "alacritty_terminal",
+ "rustix",
  "serde_json",
  "thiserror",
  "tracing",

@@ -452,7 +452,8 @@ impl Screen {
                 tmux.ask(&line).map(drop)
             }
             Input::Wheel { up, column, row } => {
-                if !self.mouse {
+                // Asked again, as for a move: see below.
+                if !self.mouse || !self.about(tmux)?.mouse {
                     return Ok(());
                 }
                 self.wheel.turned(*up, 1);
@@ -696,10 +697,20 @@ mod tests {
         let sent = tmux.asked.last().cloned().unwrap_or_default();
         // ESC [ < 6 4 ; 6 ; 2 M
         assert_eq!(sent, "send-keys -t %3 -H 1b 5b 3c 36 34 3b 36 3b 32 4d");
+        // A turn made with the mouse, over a cell.
+        let turn = Input::Wheel {
+            up: true,
+            column: 2,
+            row: 1,
+        };
+        screen.send(&mut tmux, &turn).expect("turned");
+        let sent = tmux.asked.last().cloned().unwrap_or_default();
+        assert_eq!(sent, "send-keys -t %3 -H 1b 5b 3c 36 34 3b 33 3b 32 4d");
         // It stopped reading the mouse since the last frame.
         tmux.mouse = false;
         tmux.asked.clear();
         screen.send(&mut tmux, &scroll(true, 3)).expect("nothing");
+        screen.send(&mut tmux, &turn).expect("nothing");
         screen.send(&mut tmux, &Input::Follow).expect("nothing");
         assert!(tmux.asked.iter().all(|a| a.starts_with("display-message")));
     }

@@ -50,11 +50,18 @@ const GAP: Duration = Duration::from_millis(33);
 /// has been silent for a while.
 const BUSY: Duration = Duration::from_millis(2);
 const QUIET: Duration = Duration::from_millis(12);
-/// How long a program may print nothing before its blank screen is said: what
-/// the person typed meanwhile waits for a first frame, and some programs wait
-/// for a key. Not sooner: one that starts slowly is not ready to read, and its
-/// terminal would change what it gets.
+/// How long a program may print nothing before its blank screen is said, and
+/// may leave its terminal in line mode before it gets what was typed: some
+/// programs wait for a key, and some read lines. Not sooner: one that starts
+/// slowly is not ready to read, and its terminal would change what it gets.
 const SILENT: Duration = Duration::from_secs(3);
+/// How long after it left line mode a program may still ask for pastes to be
+/// marked: many never do.
+const SETTLED: Duration = Duration::from_millis(500);
+/// The most a viewer has to pass on the last turns of the wheel before it is
+/// hung up on, and how long without a word means that it did.
+const LEAVING: Duration = Duration::from_millis(300);
+const PASSED: Duration = Duration::from_millis(60);
 
 /// The command that actually runs: `env` first, to drop what the program must
 /// not inherit (what the terminal library sets for its own windows, and the
@@ -121,6 +128,7 @@ pub(crate) fn serve(
 
 #[cfg(unix)]
 mod unix {
+    use std::collections::VecDeque;
     use std::io::{ErrorKind, Read, Write};
 
     use alacritty_terminal::Term;
@@ -131,10 +139,11 @@ mod unix {
         self, ChildEvent, EventedPty, EventedReadWrite, Options, Pty, Shell,
     };
     use alacritty_terminal::vte::ansi::{Processor, Rgb, StdSyncHandler};
+    use rustix::termios::{LocalModes, tcgetattr};
 
     use super::Watch;
     use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
-    use super::{SILENT, Sender, Update, command, environment, mpsc};
+    use super::{LEAVING, PASSED, SETTLED, SILENT, Sender, Update, command, environment, mpsc};
     use crate::Input;
     use crate::encode;
     use crate::place::{self, Wheel};
@@ -361,6 +370,80 @@ mod unix {
 
     const CLOSED: &str = "the program closed its terminal";
 
+    /// Whether the program reads its terminal yet. Until it leaves line mode,
+    /// `enter` would be another character, `ctrl+c` would kill it, and a paste
+    /// would lose its marks.
+    #[derive(Default)]
+    struct Ear {
+        open: bool,
+        /// Since when it is out of line mode.
+        raw: Option<Instant>,
+    }
+
+    impl Ear {
+        /// Looks again, until it reads once; `true` when that is now.
+        fn opens(&mut self, pty: &Pty, mode: TermMode, started: Instant) -> bool {
+            if self.open {
+                return false;
+            }
+            let lines = |modes: LocalModes| modes.contains(LocalModes::ICANON);
+            let raw = tcgetattr(pty.file()).is_ok_and(|now| !lines(now.local_modes));
+            self.raw = if raw {
+                self.raw.or_else(|| Some(Instant::now()))
+            } else {
+                None
+            };
+            let settled = self.raw.is_some_and(|since| {
+                mode.contains(TermMode::BRACKETED_PASTE) || since.elapsed() >= SETTLED
+            });
+            self.open = settled || started.elapsed() >= SILENT;
+            self.open
+        }
+
+        /// What goes to the program now, in the order it came. A move in the
+        /// history is no text: it waits only behind one.
+        fn next(&self, queue: &mut VecDeque<Input>) -> Option<Input> {
+            let text = matches!(queue.front()?, Input::Key(_) | Input::Paste(_));
+            if text && !self.open {
+                return None;
+            }
+            queue.pop_front()
+        }
+    }
+
+    /// The end of a view whose program was moved in its own history: it is left
+    /// at its end, as it was found. A viewer has to pass the turns on to its
+    /// pane, so it is given a moment before the hangup.
+    fn leave<L: EventListener>(
+        guard: &mut Guard<'_>,
+        wheel: &mut Wheel,
+        pty: &mut Pty,
+        term: &mut Term<L>,
+        parser: &mut Processor<StdSyncHandler>,
+    ) {
+        let turns = wheel.back();
+        if turns == 0
+            || !term.mode().intersects(TermMode::MOUSE_MODE)
+            || guard.key().is_err()
+            || write(pty, &turned(term, false, turns)).is_err()
+        {
+            return;
+        }
+        let mut buffer = [0u8; 4096];
+        let until = Instant::now() + LEAVING;
+        let mut answered: Option<Instant> = None;
+        while Instant::now() < until && answered.is_none_or(|at| at.elapsed() < PASSED) {
+            let (printed, over) = read_all(pty, term, parser, &mut buffer);
+            if over.is_some() {
+                return;
+            }
+            if printed {
+                answered = Some(Instant::now());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     pub(super) fn serve(
         program: &Program,
         size: Size,
@@ -387,6 +470,9 @@ mod unix {
 
         let mut shown: Option<crate::Frame> = None;
         let mut dirty = false;
+        let mut wrote = false;
+        let mut ear = Ear::default();
+        let mut queue: VecDeque<Input> = VecDeque::new();
         let mut next_frame = Instant::now();
         let started = Instant::now();
         let mut last_output = started;
@@ -395,28 +481,19 @@ mod unix {
         loop {
             let (printed, over) = read_all(&mut pty, &mut term, &mut parser, &mut buffer);
             if printed {
-                dirty = true;
+                (dirty, wrote) = (true, true);
                 last_output = Instant::now();
             }
-            dirty |= shown.is_none() && started.elapsed() >= SILENT;
+            dirty |= ear.opens(&pty, *term.mode(), started);
+            // Nothing is said of a program that printed nothing: it is still
+            // being reached, whatever the size of its view does.
+            let there = wrote || started.elapsed() >= SILENT;
             ended = ended.or(over);
-            // What the terminal is asked: the answers go back to the program.
-            for event in asked.try_iter() {
-                let answer = match event {
-                    Event::PtyWrite(text) => text,
-                    Event::ColorRequest(index, format) => format(colour(index)),
-                    Event::TextAreaSizeRequest(format) => format(window(size_now(&term))),
-                    _ => continue,
-                };
-                write(&mut pty, answer.as_bytes()).map_err(gone)?;
-            }
+            answer(&asked, &term, &mut pty).map_err(gone)?;
             if let Some(ChildEvent::Exited(status)) = pty.next_child_event() {
                 // What it printed last is read once more, then it is over.
                 if ended.is_none() {
-                    ended = Some(status.map_or_else(
-                        || "the program ended".to_owned(),
-                        |status| format!("the program ended ({status})"),
-                    ));
+                    ended = Some(over_with(status));
                     continue;
                 }
             }
@@ -426,14 +503,29 @@ mod unix {
             {
                 return Err(settled(why, &mut pty));
             }
-            if (dirty && next_frame <= now) || ended.is_some() {
+            while ended.is_none()
+                && let Some(input) = ear.next(&mut queue)
+            {
+                if let Err(why) = guard.key() {
+                    return Err(settled(why, &mut pty));
+                }
+                let bytes = typed(&input, &mut term, &mut wheel, &mut dirty);
+                write(&mut pty, &bytes).map_err(gone)?;
+            }
+            let due = if ended.is_some() {
+                wrote
+            } else {
+                dirty && there && next_frame <= now
+            };
+            if due {
                 dirty = false;
                 next_frame = now + GAP;
                 if term.mode().intersects(TermMode::MOUSE_MODE) {
                     // The program moves in its own history from now on.
                     term.scroll_display(Scroll::Bottom);
                 }
-                let frame = screen::frame_of(&term, cursor_of(&term));
+                let mut frame = screen::frame_of(&term, cursor_of(&term));
+                frame.waits = !ear.open;
                 if shown.as_ref() != Some(&frame) {
                     if ended.is_none()
                         && let Err(why) = guard.frame(now)
@@ -448,28 +540,53 @@ mod unix {
                 emit(Update::Gone(why));
                 return Ok(());
             }
-            let wait = if dirty {
-                next_frame.saturating_duration_since(now).min(BUSY)
-            } else if last_output.elapsed() < std::time::Duration::from_secs(1) {
-                BUSY
-            } else {
-                QUIET
-            };
-            match receiver.recv_timeout(wait) {
-                Ok(Message::Input(input)) => {
-                    if let Err(why) = guard.key() {
-                        return Err(settled(why, &mut pty));
-                    }
-                    let bytes = typed(&input, &mut term, &mut wheel, &mut dirty);
-                    write(&mut pty, &bytes).map_err(gone)?;
-                }
+            let next = (dirty && there).then(|| next_frame.saturating_duration_since(now));
+            match receiver.recv_timeout(pause(next, last_output)) {
+                Ok(Message::Input(input)) => queue.push_back(input),
                 Ok(Message::Resize(size)) => {
                     dirty |= resized(&mut term, &mut pty, size);
                 }
-                Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                Ok(Message::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                    leave(&mut guard, &mut wheel, &mut pty, &mut term, &mut parser);
+                    return Ok(());
+                }
                 Ok(Message::Changed | Message::Lost(_)) | Err(RecvTimeoutError::Timeout) => {}
             }
         }
+    }
+
+    /// How long to wait for a message, `next` being when a frame is due.
+    fn pause(next: Option<std::time::Duration>, last_output: Instant) -> std::time::Duration {
+        match next {
+            Some(next) => next.min(BUSY),
+            None if last_output.elapsed() < std::time::Duration::from_secs(1) => BUSY,
+            None => QUIET,
+        }
+    }
+
+    fn over_with(status: Option<std::process::ExitStatus>) -> String {
+        status.map_or_else(
+            || "the program ended".to_owned(),
+            |status| format!("the program ended ({status})"),
+        )
+    }
+
+    /// What the terminal is asked: the answers go back to the program.
+    fn answer<L: EventListener>(
+        asked: &Receiver<Event>,
+        term: &Term<L>,
+        pty: &mut Pty,
+    ) -> Result<(), String> {
+        for event in asked.try_iter() {
+            let answer = match event {
+                Event::PtyWrite(text) => text,
+                Event::ColorRequest(index, format) => format(colour(index)),
+                Event::TextAreaSizeRequest(format) => format(window(size_now(term))),
+                _ => continue,
+            };
+            write(pty, answer.as_bytes())?;
+        }
+        Ok(())
     }
 
     fn config(size: Size) -> Config {
@@ -478,6 +595,14 @@ mod unix {
             kitty_keyboard: true,
             ..Config::default()
         }
+    }
+
+    /// Turns of the wheel over the conversation, as the program reads them.
+    fn turned<L: EventListener>(term: &Term<L>, up: bool, turns: u32) -> Vec<u8> {
+        let size = size_now(term);
+        let (column, row) = Wheel::cell(size.columns, size.rows);
+        let turn = encode::bytes(&Input::Wheel { up, column, row }, *term.mode());
+        turn.repeat(usize::try_from(turns).unwrap_or(0))
     }
 
     /// What the program gets for `input`. A move in the history kept here is
@@ -490,16 +615,10 @@ mod unix {
     ) -> Vec<u8> {
         let mode = *term.mode();
         let reads_the_mouse = mode.intersects(TermMode::MOUSE_MODE);
-        let turned = |up: bool, turns: u32| {
-            let size = size_now(term);
-            let (column, row) = Wheel::cell(size.columns, size.rows);
-            let turn = encode::bytes(&Input::Wheel { up, column, row }, mode);
-            turn.repeat(usize::try_from(turns).unwrap_or(0))
-        };
         match input {
             Input::Scroll { up, lines } if reads_the_mouse => {
                 let turns = wheel.turns(*up, *lines);
-                turned(*up, turns)
+                turned(term, *up, turns)
             }
             Input::Scroll { up, lines } => {
                 let lines = i32::from(*lines);
@@ -509,7 +628,7 @@ mod unix {
             }
             Input::Follow if reads_the_mouse => {
                 let turns = wheel.back();
-                turned(false, turns)
+                turned(term, false, turns)
             }
             Input::Follow | Input::Key(_) | Input::Paste(_) => {
                 if term.grid().display_offset() > 0 {
@@ -957,6 +1076,80 @@ mod tests {
         }
         until(&heard, "GOT:ok").unwrap();
         drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_printed_nothing_has_no_screen_whatever_its_size() {
+        let wider = |columns| Size { columns, rows: 10 };
+        let (handle, heard, _thread) = start("sleep 1; echo hi; sleep 30", SMALL);
+        for columns in [50, 60] {
+            handle.resize(wider(columns));
+            let said = heard.recv_timeout(Duration::from_millis(250));
+            assert!(said.is_err(), "{said:?}");
+        }
+        until(&heard, "hi").unwrap();
+        drop(handle);
+        // Nor when it ends.
+        let (handle, heard, _thread) = start("sleep 0.3; exit 1", SMALL);
+        handle.resize(wider(50));
+        let first = heard.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(matches!(first, Update::Gone(_)), "{first:?}");
+    }
+
+    #[test]
+    fn what_is_typed_waits_until_the_program_reads_its_terminal() {
+        // Its first word comes before it left line mode, as many programs do.
+        let script = "printf 'hello '; sleep 0.5; stty raw -echo; printf '\\033[?2004h'; cat -v";
+        let (handle, heard, _thread) = start(script, SMALL);
+        typed(&handle, "a\n");
+        handle.send(Input::Paste("b".into()));
+        typed(&handle, "c");
+        let first = frame_where(&heard, |f| text(f).contains("hello"));
+        assert!(first.waits, "{first:?}");
+        let end = frame_where(&heard, |f| text(f).contains('c'));
+        assert_eq!(text(&end).trim_end(), "hello a^M^[[200~b^[[201~c");
+        assert!(!end.waits);
+        drop(handle);
+        // One that reads lines gets them all the same, later.
+        let (handle, heard, _thread) = start("read -r x; echo \"got $x\"; sleep 30", SMALL);
+        typed(&handle, "it\n");
+        until(&heard, "got it").unwrap();
+        drop(handle);
+    }
+
+    #[test]
+    fn a_program_that_fails_at_once_says_that_it_read_nothing() {
+        let (handle, heard, _thread) = start("echo no such session; exit 1", SMALL);
+        typed(&handle, "yes\n");
+        let mut screens = Vec::new();
+        while let Ok(update) = heard.recv_timeout(Duration::from_secs(10)) {
+            match update {
+                Update::Frame(frame) => screens.push(frame),
+                Update::Gone(_) => break,
+                other => panic!("{other:?}"),
+            }
+        }
+        assert!(screens.iter().all(|f| f.waits), "{screens:?}");
+        assert!(screens.last().is_some_and(|f| text(f).contains("no such session")));
+    }
+
+    #[test]
+    fn a_program_moved_in_its_history_is_left_at_its_end() {
+        let marker = std::env::temp_dir().join(format!("volee-pty-wheel-{}", std::process::id()));
+        // It says nothing back: what it read is in the file.
+        let script = format!(
+            "stty raw -echo; printf '\\033[?1000h\\033[?1006h'; cat > {}",
+            marker.display()
+        );
+        let (handle, heard, thread) = start(&script, SMALL);
+        frame_where(&heard, |f| f.history == crate::History::Program);
+        handle.send(scroll(true, 6));
+        drop(handle);
+        thread.join().unwrap();
+        let read = std::fs::read_to_string(&marker).unwrap_or_default();
+        let _ = std::fs::remove_file(&marker);
+        assert!(read.starts_with("\u{1b}[<64;21;4M"), "{read:?}");
+        assert!(read.matches("[<65;").count() >= 2, "{read:?}");
     }
 
     #[test]
