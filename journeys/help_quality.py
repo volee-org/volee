@@ -129,7 +129,7 @@ def run(j):
     # ---- the demo: every view, its keys window ----------------------------------------------------------
     ui = j.interface("demo", cols=100, rows=30)
     j.require("the demo opens", ui.card("DEMO · invented agents", "y allow once"))
-    views = [("1", "Tree", "TREE"), ("2", "All", "ALL"), ("3", "Messages", "MESSAGES"),
+    views = [("1", "Tree", "TREE"), ("2", "All", "ALL"), ("3", "Messages", "Between agents"),
              ("4", "Journal", "JOURNAL"), ("5", "Worktrees", "WORKTREES")]
     for key, name, title in views:
         ui.keys(key)
@@ -144,6 +144,9 @@ def run(j):
                 rows or text[-400:])
         ui.keys("Escape")
         j.check("esc closes the keys of {}".format(name), ui.lacks("EVERYWHERE"))
+        if name == "Messages":  # A digit answers there: `esc` goes back to the Tree first.
+            ui.keys("Escape")
+            j.check("esc leaves Messages", ui.sees("[1 Tree]"), ui.screen()[:200])
     # The screens a key opens on an agent.
     for key, what, needle in (("o", "an open permission", "make migrate"),):
         ui.keys("1")

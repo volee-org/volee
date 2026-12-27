@@ -25,9 +25,6 @@ use crate::zoom::Level;
 /// A key this recent means that the person is typing.
 const TYPING_MS: i64 = 1_000;
 
-/// The longest that keys are dropped, however fast the person types on.
-const LONGEST_MS: i64 = 3_000;
-
 /// Keys closer than this are one burst: held or taken together.
 pub(crate) const BURST_MS: i64 = 250;
 
@@ -89,11 +86,11 @@ pub(crate) struct Guard {
     at: Option<Surface>,
     /// A key was dropped: those that follow without a pause go with it.
     burst: i64,
-    /// The end of the longest wait.
-    longest: i64,
-    /// `esc` closed what a sentence was typed in: the rest of it is still
-    /// held, on what is there now.
+    /// `esc` closed what a sentence was typed in, or nothing opened for it: the
+    /// rest of it is held, on what is there now.
     carried: bool,
+    /// What is held was typed for something that did not open.
+    unopened: bool,
     /// The last key typed, and when.
     last: Option<(KeyEvent, i64)>,
     /// What was dropped last, and when.
@@ -268,7 +265,7 @@ impl App {
         };
         if !self.guarded() {
             self.guard.held = held;
-            self.guard.longest = self.now + LONGEST_MS;
+            self.guard.unopened = false;
         }
         self.guard.held = self.guard.held.max(held);
         self.guard.until = self.now + GUARD_MS;
@@ -304,6 +301,9 @@ impl App {
             return true;
         }
         self.guard.last = Some((key, self.now));
+        if !self.guarded() {
+            self.guard.unopened = false;
+        }
         if self.leaves(key) {
             self.guard.carried =
                 key.code == KeyCode::Esc && self.guard.held == Held::Text && self.guarded();
@@ -324,33 +324,75 @@ impl App {
             return false;
         }
         let sentence = same && self.guard.held == Held::Text;
-        self.hold_the_burst(key, if sentence { GUARD_MS } else { BURST_MS });
+        self.drop_with_the_rest(key, if sentence { GUARD_MS } else { BURST_MS })
+    }
+
+    /// Drops `key`, and what follows it for `pause` without a key; after one that
+    /// asks for a line of text, the whole sentence.
+    fn drop_with_the_rest(&mut self, key: KeyEvent, pause: i64) -> bool {
+        self.hold_the_burst(key, pause);
+        if self.asks_for_a_line(key) {
+            self.hold_what_follows();
+            self.carry_the_hold();
+        }
         self.dropped("key")
     }
 
-    /// To call after a key: an `esc` in the middle of a sentence closes what
-    /// had just ended under it, and does not make commands of the rest.
+    /// Whether `key` opens a line of text on what is there, when it can.
+    fn asks_for_a_line(&self, key: KeyEvent) -> bool {
+        key.modifiers.is_empty()
+            && matches!(key.code, KeyCode::Char('i' | 'w' | 'f' | 'r'))
+            && matches!(
+                self.surface(),
+                Surface::Views(..) | Surface::Window(_) | Surface::Asks(..)
+            )
+    }
+
+    /// To call after a key or a click that writes to an agent, or answers it, in
+    /// words. When nothing takes text now, volee said why, and what follows was
+    /// for it: on what is there, a `y` would allow and an `m` would merge.
+    pub(crate) fn hold_unless_it_writes(&mut self) {
+        // A request over a view is in front of it, and has the keys.
+        if !self.writes() && (self.live.is_none() || self.asks.is_some()) {
+            self.hold_the_sentence();
+        }
+    }
+
+    /// What follows this key is a sentence for something that did not open: it
+    /// is held until a pause.
+    pub(crate) fn hold_the_sentence(&mut self) {
+        self.hold_what_follows();
+        self.guard.unopened = true;
+    }
+
+    /// The same for a key that is dropped because something had just changed: the
+    /// bottom line says that.
+    pub(crate) fn hold_what_follows(&mut self) {
+        self.guard.carried = true;
+    }
+
+    /// To call after a key or a click: an `esc` in the middle of a sentence
+    /// closes what had just ended under it, and does not make commands of the
+    /// rest.
     pub(crate) fn carry_the_hold(&mut self) {
         if std::mem::take(&mut self.guard.carried) {
             self.guard.at = Some(self.surface());
+            self.guard.held = Held::Text;
             self.guard.until = self.now + GUARD_MS;
-            self.guard.longest = self.now + LONGEST_MS;
         }
     }
 
     /// The keys that follow `key`, just dropped, for `pause` without a key, go
-    /// with it: half a word is worse than none. A key that is in no text (an
+    /// with it: half a word is worse than none. It lasts as long as the person
+    /// types on, and no longer: the end of a long sentence would be read as
+    /// commands, or sent without its beginning. A key that is in no text (an
     /// arrow held down) makes nothing wait.
     fn hold_the_burst(&mut self, key: KeyEvent, pause: i64) {
         let text = matches!(key.code, KeyCode::Char(_) | KeyCode::Enter)
             && (key.modifiers - KeyModifiers::SHIFT).is_empty();
-        if !text {
-            return;
+        if text {
+            self.guard.burst = self.now + pause;
         }
-        if self.now >= self.guard.longest && self.now >= self.guard.burst {
-            self.guard.longest = self.now + LONGEST_MS;
-        }
-        self.guard.burst = (self.now + pause).min(self.guard.longest);
     }
 
     /// Whether a key typed just after the person closed a window is dropped,
@@ -360,8 +402,7 @@ impl App {
         if in_the_list && self.passes(key, Held::Screen) {
             return false;
         }
-        self.hold_the_burst(key, BURST_MS);
-        self.dropped("key")
+        self.drop_with_the_rest(key, BURST_MS)
     }
 
     /// Whether `key` commits nothing on what is there now, so that it goes
@@ -435,10 +476,11 @@ impl App {
             .guard
             .dropped
             .filter(|(_, at)| (0..SAID_MS).contains(&(self.now - at)))?;
-        Some(if self.guarded() {
-            "keys wait: this just changed".to_owned()
-        } else {
-            format!("that {what} was dropped: this had just changed")
+        Some(match (self.guarded(), self.guard.unopened) {
+            (true, true) => "keys wait for a pause: nothing opened".to_owned(),
+            (false, true) => format!("that {what} was dropped: nothing opened"),
+            (true, false) => "keys wait: this just changed".to_owned(),
+            (false, false) => format!("that {what} was dropped: this had just changed"),
         })
     }
 }

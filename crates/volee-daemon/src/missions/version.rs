@@ -322,7 +322,8 @@ pub(super) fn renumber(
             None,
             format!(
                 "it prepares the version {wanted} now: `volee fix` puts there what is wrong in the \
-                 repository. Its name and its branch stay, and its release waits for a yes"
+                 repository. Its name and its branch stay, and its release is a step that the \
+                 person or the lead above starts"
             ),
         ));
     }

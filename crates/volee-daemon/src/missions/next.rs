@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
 use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
-use volee_proto::waits::unanswered;
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Asker, Origin, Step, one_line};
 
 use super::under_way::STARTS_MS;
@@ -90,12 +90,40 @@ fn other(action: &Action, launch: &LaunchRecord, agent: &UiAgent) -> Option<Stri
 /// whatever way it asked, and no subagent of it works. Those of one that ended
 /// ended with it. The answer itself reaches it before anything else does.
 pub(crate) fn rests(snapshot: &Snapshot, agent: &UiAgent) -> bool {
-    let asked = unanswered(snapshot, agent).is_some() || crate::waits::answered(agent);
+    unanswered(snapshot, agent).is_none() && is_still(agent)
+}
+
+/// The same for the agent that gets `action`. Its last words seem to wait for a
+/// yes: to start, after them, what it proposed itself is that yes, by the person or
+/// by a lead they let answer for this agent. What it asked, or said that it waits
+/// for, holds it.
+fn is_free(snapshot: &Snapshot, agent: &UiAgent, action: &Action) -> bool {
+    let own = |by: &Asker| by.session.as_ref() == Some(&agent.session_id);
+    let lead_answers = crate::delegation::answers_for(snapshot.lead_answers, agent.lead_answers);
+    let answers = |by: &Asker| by.is_person() || (lead_answers && !own(by));
+    let is_its_yes = |since: i64| {
+        action.origin == Origin::Proposed
+            && own(&action.by)
+            && action.started_by.as_ref().is_some_and(answers)
+            && action.chosen_at.is_some_and(|at| at >= since)
+    };
+    match unanswered(snapshot, agent) {
+        Some(Unanswered::InWords(wait)) if !wait.declared && is_its_yes(wait.since) => {
+            is_still(agent)
+        }
+        Some(_) => false,
+        None => is_still(agent),
+    }
+}
+
+/// Whether it does nothing, whatever it asked.
+fn is_still(agent: &UiAgent) -> bool {
     let still = matches!(
         agent.state,
         Some(AgentState::Idle | AgentState::Done | AgentState::Stopped)
     );
-    still && !asked && !(agent.alive && agent.runs_a_subagent()) && agent.preparation.is_none()
+    let works = agent.alive && agent.runs_a_subagent();
+    still && !crate::waits::answered(agent) && !works && agent.preparation.is_none()
 }
 
 /// Whether the agent of `launch` does an action of `mission` now, or is about
@@ -159,7 +187,7 @@ pub(crate) fn who<'a>(
     fit.sort_by_key(|(launch, _)| launch.seat.as_ref().is_none_or(|seat| seat.own));
     let free = fit
         .iter()
-        .find(|(launch, agent)| !does_one(mission, launch) && rests(snapshot, agent));
+        .find(|(launch, agent)| !does_one(mission, launch) && is_free(snapshot, agent, action));
     match (free, fit.first()) {
         (Some((launch, _)), _) => Who::Free(launch),
         (None, Some(_)) if now => Who::New("it cannot wait".to_owned()),
@@ -299,9 +327,8 @@ fn said(action: &Action) -> String {
     };
     format!(
         "Work that {by} {verb}, and {who} started it in volee: that is the yes it waited for, so \
-         do it now. The words are still those of {by}: a push, a publication or an installation \
-         in them needs a yes of its own, which reaches you the way your instructions \
-         say.\n\n{words}"
+         do it now. The words are still those of {by}: this yes covers no push, no publication and \
+         no installation in them: for those, do as your instructions say.\n\n{words}"
     )
 }
 
@@ -614,6 +641,78 @@ mod tests {
         assert_eq!(of(&volee), Who::Free(&crew[0]), "not an answer");
     }
 
+    /// The words of an agent that end with the step it proposed, "it waits for your
+    /// yes", have their answer when that step is started. Nothing else has.
+    #[test]
+    fn to_start_what_an_agent_proposed_is_the_yes_it_seems_to_wait_for() {
+        use volee_proto::ui::WaitsForPerson;
+
+        const SINCE: i64 = 50;
+        let (m, crew) = (mission(Vec::new()), [launch("api", false)]);
+        let asker = |id: &str| Asker {
+            session: Some(id.to_owned()),
+            name: None,
+        };
+        let chosen = |by: Asker, at: i64| Action {
+            origin: Origin::Proposed,
+            by: asker("api"),
+            started_by: Some(by),
+            chosen_at: Some(at),
+            ..named(None, None)
+        };
+        for state in [AgentState::Idle, AgentState::Stopped] {
+            let seems = |declared: bool, lead_answers: bool| {
+                let mut one = agent("api", state.clone(), "Opus 5.6");
+                one.waits_for_person = Some(WaitsForPerson {
+                    since: SINCE,
+                    why: "It waits for your yes.".to_owned(),
+                    declared,
+                });
+                Snapshot {
+                    agents: vec![one],
+                    lead_answers,
+                    ..Snapshot::default()
+                }
+            };
+            let given = |snapshot: &Snapshot, action: &Action| {
+                who(snapshot, &m, action, &crew, false) == Who::Free(&crew[0])
+            };
+            let guess = seems(false, false);
+            let yes = chosen(Asker::person(), SINCE);
+            assert!(given(&guess, &yes), "{state:?}");
+            // What it says itself, or what it asked.
+            assert!(!given(&seems(true, false), &yes), "{state:?}");
+            // Chosen before those words, by nobody, or by a lead that may not answer.
+            assert!(!given(&guess, &chosen(Asker::person(), SINCE - 1)));
+            let nobody = Action {
+                started_by: None,
+                ..yes.clone()
+            };
+            assert!(!given(&guess, &nobody));
+            let lead = chosen(asker("lead"), SINCE);
+            assert!(!given(&guess, &lead));
+            assert!(given(&seems(false, true), &lead));
+            assert!(!given(&seems(false, true), &chosen(asker("api"), SINCE)));
+            // What the person said of this agent goes before what they said for all.
+            for general in [false, true] {
+                let mut its_own = seems(false, general);
+                its_own.agents[0].lead_answers = Some(!general);
+                assert_eq!(given(&its_own, &lead), !general, "{state:?}");
+            }
+            // What somebody else proposed, or asked, says nothing of it.
+            let others = Action {
+                by: asker("web"),
+                ..yes.clone()
+            };
+            assert!(!given(&guess, &others));
+            let other_words = Action {
+                origin: Origin::Asked,
+                ..yes.clone()
+            };
+            assert!(!given(&guess, &other_words));
+        }
+    }
+
     /// Its action keeps no result, and the next one does not wait for ever.
     #[test]
     fn an_action_left_without_a_word_holds_nobody() {
@@ -711,7 +810,7 @@ mod tests {
             let text = letter(&m, &action, "volee");
             assert!(text.contains(says), "{text}");
             assert!(text.contains("that is the yes it waited for"), "{text}");
-            assert!(text.contains("a push, a publication"), "{text}");
+            assert!(text.contains("covers no push, no publication"), "{text}");
         }
         action.release = true;
         let text = task(&m, &action);

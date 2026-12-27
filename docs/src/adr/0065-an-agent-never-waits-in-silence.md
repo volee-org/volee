@@ -111,11 +111,19 @@ even behind other windows.
     whatever way it asked and even when its session ended: the next action of its mission
     ([0061](0061-all-work-is-a-mission.md)) stays in the list, goes to no other agent in its
     place, and reaches it after the answer. It is not reminded, not released, and the
-    report to the agent above says what it waits for. Two choices go with it:
+    report to the agent above says what it waits for. What goes with it:
 
     - a guess holds the next action too, although it can be wrong. The report to the
       coordinator says that it is a guess, and that it frees the agent when it writes to it;
       the person frees it with an answer or with `x`;
+    - to start, after those words, a step that agent proposed itself is an answer to the
+      guess: it reaches the agent at once. Only the person's start counts, or that of a lead
+      they let answer (ADR 0031), and only for a guess: a question, a permission or a wait it
+      declared still holds it. volee told agents that a step they propose "waits for a yes";
+      they repeated it, and the yes itself was held for ever. No sentence volee writes to
+      an agent may be read as a wait when the agent repeats it, and a test reads them all;
+    - an action that is held is said to be, with what holds it and the two ways out, by
+      `volee mission start` and in the list of the mission;
     - only that agent waits. Another agent of the mission that is free, or an action started
       with `now`, goes on beside an unanswered question: volee does not know which actions
       depend on the answer, and who does says so with what an action waits for.

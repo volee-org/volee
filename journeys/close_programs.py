@@ -198,7 +198,7 @@ def _run(j, program, pids, shells):
     ui.type(worker)
     ui.keys("Enter")
     j.require("`.` brings back the worker that stands for what the mission left, and it is selected",
-              ui.sees("▸ worker · " + worker), ui.screen()[:3000])
+              ui.sees("─ worker · " + worker), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.require("`space a c` on it offers to tidy what the mission left",
               ui.sees("tidy what " + mission + " left?", "Would remove the worktree of: " + mission, timeout=60),

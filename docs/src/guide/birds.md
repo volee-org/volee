@@ -29,7 +29,8 @@ there are many. With two leads, the missions of each are on its side as long as
 the birds do not have to shrink for it. The one agent of a mission is alone on its branch, where a coordinator
 would be. A mission of several agents without a coordinator has its name at the
 empty place. The sessions outside a mission share the last branches. A bird
-keeps its color for as long as the screen is open, whoever comes or leaves.
+keeps its color until its mission is closed, whoever comes or leaves, and has the same in
+[Messages](interface.md#between-agents).
 
 A lead with work under it, and everybody in an open mission, keeps a bird when the session ends: it sleeps. Claude Code
 stops a session that rested for some hours, and the mission is still there. Once a mission is [over](interface.md#the-missions-that-are-over) and you read what came of it, its birds leave, as it leaves the Tree. Any other session that

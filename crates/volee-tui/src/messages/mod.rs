@@ -473,7 +473,11 @@ impl App {
         match key.code {
             KeyCode::Char('J') => self.inbox.scroll += 1,
             KeyCode::Char('K') => self.inbox.scroll = self.inbox.scroll.saturating_sub(1),
-            KeyCode::Char('i') => return Some(self.reply_in_words()),
+            KeyCode::Char('i') => {
+                let effect = self.reply_in_words();
+                self.hold_unless_it_writes();
+                return Some(effect);
+            }
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
                 let digit = usize::from(c as u8 - b'0');
@@ -614,7 +618,12 @@ impl App {
                 self.filter_story(filter);
                 None
             }
-            Click::Write => self.conversation_key(KeyCode::Char('i').into()).flatten(),
+            Click::Write => {
+                let effect = self.conversation_key(KeyCode::Char('i').into()).flatten();
+                // It may have closed since the button went down.
+                self.hold_unless_it_writes();
+                effect
+            }
             Click::Nothing => {
                 self.talk.picking = None;
                 None
@@ -630,8 +639,15 @@ impl App {
                 self.choose(&item, n)
             }
             Click::Reply(session) => {
-                self.inbox_item().filter(|item| item.session == session)?;
-                self.reply_in_words()
+                let there = |item: &Item| item.session == session;
+                let effect = if self.inbox_item().as_ref().is_some_and(there) {
+                    self.reply_in_words()
+                } else {
+                    self.say("That line is no longer there.".to_owned());
+                    None
+                };
+                self.hold_unless_it_writes();
+                effect
             }
         })
     }

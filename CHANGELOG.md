@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 It is generated from the commit history with [git-cliff](https://git-cliff.org):
 see [RELEASING.md](RELEASING.md).
 
+## [0.26.0] - 2026-12-27
+
+Nothing waits for you in silence any more. An agent that ends its turn with "I wait for your go" is counted, shown in red and heard like one that asks a question, and a question no longer runs out while you sleep. An agent keeps its role when you clear its conversation or send it to the background. And Messages is a new screen: whole requests that you answer with one digit, and the story of what your agents wrote to one another.
+
+Upgrading:
+
+- **The database is upgraded the first time 0.26.0 opens it** (schema 13 to 15), and 0.25.0 then refuses to start on it. To be able to go back, stop the daemon and copy `~/.local/state/volee/daemon` before you install (see "Going back to an older version" in the installation guide).
+- **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
+- **Accept the update of the connection to Claude Code that volee offers when it starts**, or run `volee agents setup`: it lets a question wait for a day. Until then Claude Code stops the hold after an hour, and only the terminal of the agent can answer while it still shows the question.
+- **Some keys and screens changed**:
+  - In Messages, a digit gives the answer it is in front of, and the answer leaves three seconds later: `u` takes it back until then. A refusal leaves at once.
+  - The panel at the bottom is there only while the selected agent needs you. The rest of the time the view has its room, and the keys are on the selected card.
+  - `+` on a lead now zooms on all its missions.
+  - `x` says that an agent does not wait for you, where volee only guessed it.
+- **An agent that waits for you now rings**, and what still waits after half an hour rings once more. `remind_after`, `quiet_hours` and `notify_unfocused`, in `sound` of `config.lua`, change that. 0.25.0 ignores a whole `config.lua` that has one of them.
+
+### Added
+
+- **tui**: See, count and hear an agent that waits for you in its words, without a question: `waits for you` when it says so itself with `volee waits "<why>"`, `seems to wait` when volee guesses it from the last words of its turn, in English or French. `w` answers it, `x` sets a guess aside
+- **daemon**: Hear once more what still waits after half an hour, and never again after that. During the `quiet_hours` you choose, neither sound nor notification; at their end, one of each if something still waits
+- **daemon**: Get the system notification when volee is open in a window you are not looking at too
+- **tui**: Answer in Messages with the whole request in front of you, and what each answer does. When volee does not know what a command does, it says so
+- **tui**: Read what your agents wrote to one another as a story, one line for each step of a mission, in their own words. `↵` unfolds a step into its messages, `f` shows one mission, one agent, or only what did not arrive
+- **tui**: Know an agent by its colours, the same in the birds and in Messages, from its launch until its mission closes. Mauve is for a lead, and nobody wears red: red says that somebody waits for you
+- **cli**: Let a session you opened yourself and linked to a mission deliver its work and say that it is done
+- **cli**: Find with `volee anomalies` an agent that has waited for you for a quarter of an hour without asking
+
+### Changed
+
+- **daemon**: Hold a question for a day instead of an hour. Later, or once its session ended, you still answer it from volee when Claude Code can take the answer, and volee says when only the terminal can
+- **daemon**: Give no next action to an agent that waits for you, and neither remind it nor release it, until you answer or set it aside. To start a step it proposed is an answer to words that only seem to wait
+- **launch**: Tell every agent to ask you itself, with a question, and never to make you carry a sentence from one session to another
+- **tui**: Show the panel at the bottom only when it serves, at the size of what it says. It opens by itself, moves no selection, and a key typed as it opens answers nothing
+- **tui**: Say on the selected card the keys that work on it
+
+### Fixed
+
+- **daemon**: Keep the role, the mission, the workers, the reports and the messages of an agent after `/clear`, `←` or `/resume` in its session. volee started its former conversation again beside the new one, and the reports went to the wrong one
+- **daemon**: Start no session again when volee cannot tell where its agent went on. For you says so, with the two commands that settle it
+- **daemon**: Tell a cleared agent its role, its mission and the action it had in progress. If nobody writes to it for a minute, the agent above it is told
+- **daemon**: Close no mission, and release no worker, on an agent that goes on in another session
+- **daemon**: Forget no question when the daemon stops, or when the session that asked it is killed
+
+- **daemon**: Show committed work to read even when the agent did not receive what was asked next. Merging it still waits for that action
+- **tui**: Say what a close that failed really did, and send you to Worktrees for what it kept when no agent of the mission stays with it
+- **tui**: Show the errors of the daemon without their code
+- **tui**: Do nothing with a sentence typed after a key that could not open its line, such as `i` on a request that just came: its letters were read as commands, and a `y` could allow the request. The bottom line says that the keys wait, until you pause
+- **daemon**: Ring once for finished work, not again when its agent works and rests with nothing more on its branch
+
+### Known limits
+
+- What volee guesses from the words of an agent can be wrong, both ways. A question asked with the question tool is always certain.
+- An agent you talk to in its own terminal, and that ends its turn with a question, rings too: volee cannot see that you are reading it.
+- After `←`, volee may wait for you to say, with `volee link`, that two sessions are one agent: when you had copied that conversation yourself, or when the daemon was stopped meanwhile.
+- A copy you make by hand of the conversation of an agent, right before you quit it (ten seconds), may get its role.
+- Codex, OpenCode and the others say that they wait with `ask_human` only.
+
 ## [0.25.0] - 2026-12-27
 
 All work is now a mission, and a mission is a list of actions. You say what you want, one agent does it on a branch of its own, says what came of it and proposes what comes next, and you choose. What was asked, by whom, and what came of it stay in one place until you close the mission. A coordinator is there only when you ask for one.
@@ -1110,6 +1167,7 @@ volee v0.1.0
 - Mark the interface, messaging and views milestones done ([#52](https://github.com/volee-org/volee/pull/52))
 - Start the daemon in the first step of the guide, and say what tidy removes ([#56](https://github.com/volee-org/volee/pull/56))
 
+[0.26.0]: https://github.com/volee-org/volee/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/volee-org/volee/compare/v0.24.3...v0.25.0
 [0.24.3]: https://github.com/volee-org/volee/compare/v0.24.2...v0.24.3
 [0.24.2]: https://github.com/volee-org/volee/compare/v0.24.1...v0.24.2

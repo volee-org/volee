@@ -137,8 +137,8 @@ installs nothing, says what is missing, and runs no test.
   released nor given the next action. A wait read in its words is a guess, and is said
   to be one. Instructions volee writes tell agents to ask with the question tool
   (ADR 0065).
-- The colours of an agent are chosen once, by the daemon, and every screen reads
-  `UiAgent.plumage` (ADR 0062).
+- The colours of an agent are chosen once, by the daemon: the birds and Messages read
+  `UiAgent.plumage`, and no screen chooses its own (ADR 0062). The cards show the state.
 - A mission has one branch per repository (ADR 0050): the daemon makes
   `mission/<name>` and its worktree, and moves it forward only, when a worker
   of that mission delivers. A worker is ended by its coordinator only through

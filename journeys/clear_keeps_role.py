@@ -432,8 +432,8 @@ def launched_elsewhere(j, mission):
     ready = ("There is nothing to do. Say so with the `volee done` command of your instructions, "
              "then reply with the single word ready.")
 
-    def launch(name):
-        done = j.volee("launch", "worker", j.sandbox.path, name, ready, "--model", "haiku",
+    def launch(name, more=""):
+        done = j.volee("launch", "worker", j.sandbox.path, name, ready + more, "--model", "haiku",
                        "--effort", "low")
         j.require(name + " is launched", done.returncode == 0, done.stderr[-300:])
         row = j.wait(lambda: listed(j).get(name), 90, 1)
@@ -444,7 +444,9 @@ def launched_elsewhere(j, mission):
             lambda: state(listed(j).get(name)) in REST, 120, 1), listed(j).get(name))
         return listed(j)[name]
     launch(host)
-    row = launch(guest)
+    row = launch(guest, " Later I ask you in volee for a commit, link you to another mission, and "
+                 "ask you to deliver that commit there with `volee deliver`: you have my yes for "
+                 "each of these, do it when it comes and ask nothing.")
     folder = row["cwd"]
     j.require("the guest has a worktree of its own", os.path.isfile(os.path.join(folder, ".git")),
               folder)
@@ -469,11 +471,28 @@ def launched_elsewhere(j, mission):
                    "--wait", "120")
     j.require("it is asked to deliver", sent.returncode == 0, sent.stderr[-300:])
     subjects = lambda: j.sandbox.git("log", "--format=%s", "mission/" + host).stdout
-    j.check("its commit is on the branch of the mission it was linked to", j.wait(
-        lambda: "feat: work of the guest" in subjects(), 60, 2), subjects())
+
+    def delivered():
+        """Whether it is there. A model may ask first, and volee then waits: the person answers."""
+        if "feat: work of the guest" in subjects():
+            return True
+        if j.volee("answer", guest, "Yes, deliver it now to " + host + ".").returncode == 0:
+            j.say("the guest asked before it delivered: the person said yes")
+        return False
+    j.check("its commit is on the branch of the mission it was linked to",
+            j.wait(delivered, 90, 2), subjects())
     j.wait(lambda: state(listed(j).get(guest)) in REST, 60, 1)
     time.sleep(2)
     freed = j.volee("release", guest)
+    if "wait for the person" in freed.stderr or "nobody answered" in freed.stderr:
+        j.say("it is not released while it waits for the person: " + freed.stderr.strip()[-200:])
+        words = "No, leave it as it is. Nothing more to do: end your turn and ask nothing."
+        if j.volee("answer", guest, words).returncode != 0:
+            j.volee("tell", guest, words, "--wait", "120")
+        j.wait(lambda: state(listed(j).get(guest)) not in REST, 5, 0.5)
+        j.wait(lambda: state(listed(j).get(guest)) in REST, 60, 1)
+        time.sleep(2)
+        freed = j.volee("release", guest)
     j.check("then it is released", freed.returncode == 0, (freed.stdout, freed.stderr))
     j.check("the worktree of the mission it was launched for stays", os.path.isdir(folder), folder)
 
