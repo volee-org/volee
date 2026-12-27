@@ -30,6 +30,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
         [root, ..] => match app.left_under(root) {
             Some(from) => format!("TREE · left by {}", from.title()),
             None if app.mission_shown(root).is_some() => "TREE · missions".to_owned(),
+            None if root.before_missions => "TREE · no mission · launched before 0.25.0".to_owned(),
             None => "TREE · on their own".to_owned(),
         },
     };

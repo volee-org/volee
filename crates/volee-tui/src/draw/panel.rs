@@ -221,6 +221,12 @@ const MORE: &str = "… (o opens the whole of it)";
 /// Where the role comes from, said under the selection: `worker of checkout ·
 /// linked by you`, or why a session has none.
 fn role_line(app: &App, agent: &UiAgent) -> String {
+    if agent.before_missions {
+        return format!(
+            "{} · no mission: launched before 0.25.0",
+            role_in(app, agent)
+        );
+    }
     match (agent.role_source, agent.place) {
         (Some(source), _) => format!("{} · {}", role_in(app, agent), source.words()),
         (None, Place::Own) if app.left_by(agent).is_none() => {
@@ -251,6 +257,7 @@ fn whose(app: &App, agent: &UiAgent) -> String {
     );
     parts.push(match (&agent.mission, agent.place) {
         (Some(_), _) if app.mission_shown(agent).is_some() => app.who_works(agent),
+        (None, _) if agent.before_missions => format!("{} · no mission", role_in(app, agent)),
         (Some(mission), Place::Worker) => format!("{} of {mission}", role_in(app, agent)),
         _ => match (app.left_by(agent), &agent.former_lead) {
             (Some(mission), _) => format!("left by the mission {mission}"),

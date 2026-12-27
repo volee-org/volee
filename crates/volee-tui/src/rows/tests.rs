@@ -106,7 +106,7 @@ fn left_folds_then_goes_up_and_right_unfolds() {
 fn the_sessions_on_their_own_fold_under_their_heading() {
     let mut app = on("try-ratatui", snapshot());
     key(&mut app, KeyCode::Left);
-    assert!(app.on_the_heading());
+    assert!(app.on_a_heading());
     // Nothing acts on a heading, and it stays through a snapshot.
     for c in ['m', 'd', 'o', 'p'] {
         let effect = app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
@@ -117,7 +117,7 @@ fn the_sessions_on_their_own_fold_under_their_heading() {
         app.overlay = None;
     }
     app.take(snapshot());
-    assert!(app.on_the_heading());
+    assert!(app.on_a_heading());
     key(&mut app, KeyCode::Left);
     assert_eq!(read(&app).last().unwrap(), "OWN +2");
     key(&mut app, KeyCode::Enter);
@@ -302,7 +302,7 @@ fn the_filter_changes_no_fold() {
         key(&mut app, code);
         assert!(app.kept.folded.contains("checkout"), "{code:?}");
     }
-    app.toggle_own();
+    app.toggle_heading();
     assert!(!app.kept.folded.contains(OWN));
 }
 
@@ -437,4 +437,72 @@ fn no_line_of_the_help_is_cut() {
             .is_some_and(|text| text.contains('…'))
     };
     assert!(!help.lines().any(inside), "{shown}");
+}
+
+/// Two workers launched before 0.25.0: one under its lead, one with nobody.
+fn before() -> volee_proto::ui::Snapshot {
+    let mut snapshot = snapshot();
+    let agents = snapshot.agents.iter();
+    let one = agents.clone().find(|a| a.session_id == "docs-api").unwrap();
+    let mut both = [one.clone(), one.clone()];
+    for (agent, (id, parent)) in both
+        .iter_mut()
+        .zip([("old-under", Some("lead-shop")), ("old-alone", None)])
+    {
+        agent.session_id = id.to_owned();
+        agent.name = Some(id.to_owned());
+        agent.parent = parent.map(str::to_owned);
+        agent.mission = None;
+        agent.before_missions = true;
+    }
+    snapshot.agents.extend(both);
+    snapshot
+}
+
+#[test]
+fn a_worker_of_before_the_missions_has_a_heading_of_its_own() {
+    let mut app = on("lead-shop", before());
+    let list = read(&app);
+    let at = |name: &str| list.iter().position(|row| row.contains(name)).unwrap();
+    assert_eq!(
+        list[at("old-under") - 1..=at("old-under")],
+        ["  \u{1}before:lead-shop", "    old-under"]
+    );
+    assert_eq!(
+        list[at("old-alone") - 1..=at("old-alone")],
+        ["\u{1}before:", "  old-alone"]
+    );
+    assert!(at("old-alone") < at("OWN"));
+    // The rail lists both, and nothing of them on their own.
+    let rail = |app: &App, section| {
+        let agents = app.section(section);
+        let ids = agents.iter().map(|a| a.session_id.clone());
+        ids.collect::<Vec<_>>()
+    };
+    assert_eq!(rail(&app, Section::Before), ["old-alone", "old-under"]);
+    assert_eq!(rail(&app, Section::Own), ["nightly-deps", "try-ratatui"]);
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        app.selected = Some("old-under".to_owned());
+        insta::assert_snapshot!(
+            format!("before_{width}x{height}"),
+            screen(&mut app, width, height)
+        );
+    }
+    // Its heading folds as the other one does.
+    key(&mut app, KeyCode::Left);
+    assert!(app.on_a_heading());
+    key(&mut app, KeyCode::Enter);
+    let folded = "  \u{1}before:lead-shop +1".to_owned();
+    assert!(read(&app).contains(&folded), "{:?}", read(&app));
+    key(&mut app, KeyCode::Char('1'));
+    assert_eq!(app.selected.as_deref(), Some("old-alone"));
+    let roots = crate::tree::roots(&app);
+    assert_eq!(roots.len(), 1, "the sessions on their own are apart");
+}
+
+#[test]
+fn the_heading_is_not_there_when_nobody_is_under_it() {
+    let mut app = on("lead-shop", snapshot());
+    assert!(!read(&app).iter().any(|row| row.contains("before:")));
+    assert!(!screen(&mut app, 190, 50).contains("NO MISSION"));
 }

@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/rows/tests.rs
+expression: "screen(&mut app, width, height)"
+---
+  VOLEE    1 Tree  [2 All]  3 Messages   4 Journal   5 Worktrees
+ ◉ 1 waits for you · 3 to read   ◇ 2 without a role  ·  L links them     leads 1
+────────────────────────────────────────────────────────────────────────────────
+┏━ ALL · 10 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ most urgent first ━━┓
+┃      NAME              STATE        SINCE   REPOSITORY CTX   CHANGES         ┃
+┃                                                                              ┃
+┃  ▾ ◆ lead-shop         1 waits      41 min  shop       38%                   ┃
+┃    ▾ ◆ checkout        1 waits      12 min  shop       38%                   ┃
+┃        ◉ api-orders    permission   12 min  shop-api   38%   +212 −18 ↑3     ┃
+┃        ✓ docs-api      finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
+┃        ● web-checkout  working      3 min   shop-web   22%   +96 −4 ↑1       ┃
+┃      ◆ auth-refactor   working      7 min   shop-api   38%                   ┃
+┃    ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                     ┃
+┃▸       ✓ old-under     finished     26 min  shop-docs  38%   +40 −0 ↑1       ┃
+┃  ▾ NO MISSION · LAUNCHED BEFORE 0.25.0                                       ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ ▸ worker · old-under · finished ─────────────────────────────────── 26 min ─╮
+│ +40 −0 ↑1 in 2 files · 1 commits                                             │
+│                                                                              │
+│                                                                              │
+│ repo shop-docs · branch docs/orders · worker · no mission                    │
+│ d diff   o read the work   f ask for a fix   w write   ↵ view                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ALL   old-under      . 4 hidden   ↵ view   o open   ␣ menu   ? help   q quit

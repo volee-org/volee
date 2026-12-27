@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::UiAgent;
 
 use super::{Frame, boxed, color, fit, glyph, percent, place_of, put, role_in, since};
-use crate::app::{App, Section, Status, Zone};
+use crate::app::{App, Status, Zone};
 use crate::rows::{self, Item};
 use crate::theme::{self, bold, fg};
 
@@ -165,8 +165,8 @@ const LEAST: u16 = 18;
 
 /// The words of a row that is no agent.
 fn heading(app: &App, id: &str) -> &'static str {
-    if id != crate::app::CLOSED {
-        return Section::Own.title();
+    if let Some(section) = rows::heads(id) {
+        return section.title();
     }
     let closed = app.closed_missions();
     let lead = |m: &crate::app::ClosedMission<'_>| matches!(m.from, crate::app::Left::Lead(_));
@@ -182,12 +182,10 @@ fn heading(app: &App, id: &str) -> &'static str {
 
 /// The width of the longest name with its indent, its marks and one space.
 fn name_width(app: &App, items: &[Item], fold: fn(&Item) -> String) -> u16 {
-    let widest = items.iter().map(|item| {
-        let heading = || heading(app, &item.id).to_owned();
-        let name = app
-            .agent(&item.id)
-            .map_or_else(heading, |agent| app.title(agent));
-        2 * item.depth + 4 + name.width() + fold(item).width() + 1
+    // A heading has the whole line.
+    let widest = items.iter().filter_map(|item| {
+        let name = app.title(app.agent(&item.id)?);
+        Some(2 * item.depth + 4 + name.width() + fold(item).width() + 1)
     });
     u16::try_from(widest.max().unwrap_or(0)).unwrap_or(u16::MAX)
 }

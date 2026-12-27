@@ -517,7 +517,13 @@ impl App {
         if self.selected.as_deref() == Some(CLOSED) && !self.reading_work() {
             return no("These missions are closed: select an agent.");
         }
-        if self.selected.as_deref() == Some(crate::rows::OWN) && !self.reading_work() {
+        if self
+            .selected
+            .as_deref()
+            .and_then(crate::rows::heads)
+            .is_some()
+            && !self.reading_work()
+        {
             return no("This is a heading: select an agent.");
         }
         if let Some(node) = self.selected_agent().filter(|_| !self.reading_work())

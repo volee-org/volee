@@ -6,11 +6,23 @@ use std::collections::BTreeSet;
 
 use volee_proto::ui::{Place, UiAgent};
 
-use crate::app::{App, CLOSED};
+use crate::app::{App, CLOSED, Section};
 
 /// The heading of the sessions on their own, which folds and is selected as an
 /// agent is: no session id looks like this.
 pub(crate) const OWN: &str = "\u{1}own";
+
+/// The start of the heading of the workers launched before the missions, then
+/// the session of the lead they are under, if one is there.
+const BEFORE: &str = "\u{1}before:";
+
+/// What a heading of All heads; nothing for an agent and for [`CLOSED`].
+pub(crate) fn heads(id: &str) -> Option<Section> {
+    if id == OWN {
+        return Some(Section::Own);
+    }
+    id.starts_with(BEFORE).then_some(Section::Before)
+}
 
 /// One row.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,11 +161,16 @@ impl<'a> Walk<'a> {
             waiting,
             context: !self.app.shown(agent),
         });
-        if !folded {
-            for child in children {
-                self.add(child, depth + 1);
-            }
+        if folded {
+            return;
         }
+        let (before, others): (Vec<&UiAgent>, Vec<&UiAgent>) =
+            children.into_iter().partition(|a| a.before_missions);
+        for child in others {
+            self.add(child, depth + 1);
+        }
+        let heading = format!("{BEFORE}{}", agent.session_id);
+        self.add_under(heading, &before, depth + 1);
     }
 
     /// What closed missions left, by mission, under a heading that is folded
@@ -183,28 +200,40 @@ impl<'a> Walk<'a> {
     /// The sessions on their own, under their heading if `heading`.
     fn add_own(&mut self, own: &[&'a UiAgent], heading: bool) {
         if heading {
-            let inside = own
-                .iter()
-                .any(|a| Some(&a.session_id) == self.app.selected.as_ref());
-            let folded = !inside && self.folded(OWN);
-            let waits = |a: &&&UiAgent| self.app.own_status(a).waits_for_you();
-            let waiting = own.iter().filter(waits).count();
-            self.items.push(Item {
-                id: OWN.to_owned(),
-                depth: 0,
-                fold: Some(folded),
-                hidden: if folded { own.len() } else { 0 },
-                waiting: if folded { waiting } else { 0 },
-                context: self.kept.is_some(),
-            });
-            if folded {
-                self.placed
-                    .extend(own.iter().map(|a| a.session_id.as_str()));
-                return;
-            }
+            self.add_under(OWN.to_owned(), own, 0);
+            return;
         }
         for agent in own {
-            self.add(agent, usize::from(heading));
+            self.add(agent, 0);
+        }
+    }
+
+    /// `agents` under the heading `id`, which folds; nothing without any.
+    fn add_under(&mut self, id: String, agents: &[&'a UiAgent], depth: usize) {
+        if agents.is_empty() {
+            return;
+        }
+        let inside = agents
+            .iter()
+            .any(|a| Some(&a.session_id) == self.app.selected.as_ref());
+        let folded = !inside && self.folded(&id);
+        let waits = |a: &&&UiAgent| self.app.own_status(a).waits_for_you();
+        let waiting = agents.iter().filter(waits).count();
+        self.items.push(Item {
+            id,
+            depth,
+            fold: Some(folded),
+            hidden: if folded { agents.len() } else { 0 },
+            waiting: if folded { waiting } else { 0 },
+            context: self.kept.is_some(),
+        });
+        if folded {
+            let hidden = agents.iter().map(|a| a.session_id.as_str());
+            self.placed.extend(hidden);
+            return;
+        }
+        for agent in agents {
+            self.add(agent, depth + 1);
         }
     }
 }
@@ -228,6 +257,8 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
                 && app.mission_shown(a).is_none()
                 && !walk.agents.iter().any(|b| app.hangs(b, a))
         });
+    let (before, own): (Vec<&UiAgent>, Vec<&UiAgent>) =
+        own.into_iter().partition(|a| a.before_missions);
     // In a loop of the records nobody is on top: its lead is, or its most
     // urgent. Nobody is ever left out.
     let mut looped: Vec<&UiAgent> = agents
@@ -257,6 +288,7 @@ pub(crate) fn all(app: &App) -> Vec<Item> {
         }
         walk.add(tree, 0);
     }
+    walk.add_under(BEFORE.to_owned(), &before, 0);
     if !own
         .iter()
         .any(|a| walk.placed.contains(a.session_id.as_str()))
@@ -325,22 +357,23 @@ impl App {
     pub(crate) fn prune_folds(&mut self) {
         let agents = &self.snapshot.agents;
         self.kept
-            .prune(|id| id == OWN || agents.iter().any(|a| a.session_id == id));
+            .prune(|id| heads(id).is_some() || agents.iter().any(|a| a.session_id == id));
     }
 
-    /// `↵` on the heading of the sessions on their own.
-    pub(crate) fn toggle_own(&mut self) {
-        if !self.filter.is_empty() {
+    /// `↵` on a heading: folds what it heads, or unfolds it.
+    pub(crate) fn toggle_heading(&mut self) {
+        let Some(id) = self.selected.clone().filter(|_| self.filter.is_empty()) else {
             return;
-        }
-        if !self.kept.folded.remove(OWN) {
-            self.kept.folded.insert(OWN.to_owned());
+        };
+        if !self.kept.folded.remove(&id) {
+            self.kept.folded.insert(id);
         }
     }
 
-    /// Whether the selection is that heading, and it is there.
-    pub(crate) fn on_the_heading(&self) -> bool {
-        self.selected.as_deref() == Some(OWN) && all(self).iter().any(|i| i.id == OWN)
+    /// Whether the selection is a heading, and it is there.
+    pub(crate) fn on_a_heading(&self) -> bool {
+        let on = self.selected.as_ref().filter(|id| heads(id).is_some());
+        on.is_some_and(|on| all(self).iter().any(|i| &i.id == on))
     }
 }
 

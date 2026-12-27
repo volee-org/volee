@@ -77,18 +77,30 @@ pub enum Section {
     Leads,
     /// Mission coordinators.
     Missions,
+    /// Workers launched before every launch had a mission (0.25.0), with none.
+    Before,
     /// Sessions nobody ranked under a lead or a mission, wherever they run.
     Own,
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 3] = [Self::Leads, Self::Missions, Self::Own];
+    pub(crate) const ALL: [Self; 4] = [Self::Leads, Self::Missions, Self::Before, Self::Own];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Leads => "LEADS",
             Self::Missions => "MISSIONS",
+            Self::Before => "NO MISSION · LAUNCHED BEFORE 0.25.0",
             Self::Own => "ON THEIR OWN",
+        }
+    }
+
+    /// The same in `room` columns, whole words only.
+    pub(crate) fn title_in(self, room: usize) -> &'static str {
+        let title = self.title();
+        match title.split_once(" · ") {
+            Some((short, _)) if title.width() > room => short,
+            _ => title,
         }
     }
 
@@ -532,7 +544,7 @@ impl App {
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
-        let on_closed = self.on_the_heading()
+        let on_closed = self.on_a_heading()
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
@@ -999,6 +1011,10 @@ impl App {
         }
         if self.mission_shown(agent).is_some() {
             return Some(Section::Missions);
+        }
+        // Listed even under the lead that has them, as the missions are.
+        if agent.before_missions {
+            return Some(Section::Before);
         }
         Section::of(agent, crate::tree::parent_of(self, agent).is_none())
     }
@@ -1897,12 +1913,10 @@ impl App {
                 Err(why) => self.say(why),
             },
             KeyCode::Char(c @ '1'..='5') => {
-                // Only All has the heading: elsewhere, what it heads.
-                if self.selected.as_deref() == Some(crate::rows::OWN) {
-                    let first = self
-                        .section(Section::Own)
-                        .first()
-                        .map(|a| a.session_id.clone());
+                // Only All has the headings: elsewhere, what one heads.
+                if let Some(section) = self.selected.as_deref().and_then(crate::rows::heads) {
+                    let first = self.section(section);
+                    let first = first.first().map(|a| a.session_id.clone());
                     self.selected = first;
                 }
                 self.view = View::ALL[usize::from(c as u8 - b'1')];
@@ -1954,8 +1968,8 @@ impl App {
                     self.zone = Zone::Rail;
                 }
             }
-            KeyCode::Enter if self.view == View::All && self.on_the_heading() => {
-                self.toggle_own();
+            KeyCode::Enter if self.view == View::All && self.on_a_heading() => {
+                self.toggle_heading();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
                 self.open_closed(!self.closed_open);

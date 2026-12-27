@@ -742,7 +742,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
             }
             Line::Head(section, folded, count) => {
                 let mark = if *folded { "▸" } else { "▾" };
-                let mut text = format!("{mark} {}", section.title());
+                let room = usize::from(inside.width.saturating_sub(4));
+                let mut text = format!("{mark} {}", section.title_in(room));
                 if *folded && *count > 0 {
                     text = format!("{text} {count}");
                 }

@@ -10,10 +10,10 @@ are on, and the bar at the bottom shows those that work right now.
 - **The second line**: what waits for you, and how many agents there are. When
   this window is older than what is installed, it says so instead
   ([an old window](#an-old-window)).
-- **The rail**, on the left: **Leads**, **Missions**, **On their own** and
-  **Background**, one line per agent with its state (a worker with nobody
-  above it is on its own; one under a mission is reached through the mission's
-  Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
+- **The rail**, on the left: **Leads**, **Missions**, **No mission** (what volee
+  launched before 0.25.0, as long as there is some), **On their own** (what you
+  opened yourself) and **Background**, one line per agent with its state (a worker
+  under a mission is reached through the mission's Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
   view, opened with `esc`.
 - **The view**, in the middle.
 - **For you**, on the right of the Tree from 150 columns: what waits for you,
