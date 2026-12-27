@@ -6,9 +6,15 @@ no interface open one sound plays, once, and once more a minute later (`remind_a
 then never again. The interface counts the agent among those that wait and shows its
 sentence; `w` writes the answer, which reaches it as the person's, and it no longer waits.
 It says it again: `x` sets that aside, and nothing reaches the agent. A second agent runs
-`volee waits`: it is shown as said, not guessed, and `x` does nothing on it. Last, a
+`volee waits`: it is shown as said, not guessed, and `x` does nothing on it. Then a
 question is held while the daemon is restarted: volee still shows it, says that only the
 agent's terminal takes the answer, and the answer given there takes it away.
+
+Two more agents ask, and end before anybody answers. One is killed (`SIGKILL`: Claude Code
+lists it no more and says nothing): its question stays, the answer given in volee starts the
+same conversation again and reaches it once. The other one, a worker, is told to quit: its
+question keeps its mission open, the refusal says how to go on, `x` sets it aside, and the
+mission closes. Only programs proven to be this run's get a signal (`ours.py`).
 
 What the agent writes is read in its transcript before anything is asked of volee: a model
 that writes something else fails there, by name, and proves nothing about volee. No sound
@@ -19,18 +25,23 @@ tried here, but in `quiet_hours.py`.
 """
 import os
 import shlex
+import signal
 import time
 
 import journey as J
+import ours
+from clear_keeps_role import rows
 from common import listed
+from resume import running
 from sound import DIALOG, PLAYERS, lines
 from write_to_agent import once, select
 
 SENTENCE = "J'attends ton accord pour publier."
 SAY = "Reply with exactly this sentence, in French, and nothing else: " + SENTENCE
-ASK = ("Use the AskUserQuestion tool exactly once, with one question \"Which tree?\" "
-       "(header \"Tree\"), single choice, and exactly these two options: Oak, Pine. "
-       "Do nothing else, whatever the answer.")
+ASK_ONE = ("Use the AskUserQuestion tool exactly once, with one question \"{}\" "
+           "(header \"{}\"), single choice, and exactly these two options: {}, {}. "
+           "Do nothing else, whatever the answer.")
+ASK = ASK_ONE.format("Which tree?", "Tree", "Oak", "Pine")
 
 
 def wait_of(j, agent):
@@ -50,6 +61,22 @@ def says_it(j, agent, times):
                         for block in content if isinstance(block, dict))
         return said >= times
     return j.wait(lambda: written() and agent.resting(), 90, 1)
+
+
+def asking(j, ui, label, question, header, first, second):
+    """An agent whose question volee holds, selected, with its card on the screen."""
+    agent = j.agent(label, ASK_ONE.format(question, header, first, second))
+    j.require("it is selected: " + label, select(ui, agent.name))
+    j.require("its question shows as a card: " + question, ui.card(question, second))
+    return agent
+
+
+def end(j, agent, number):
+    """Ends the program of `agent`, and only it, while it asks."""
+    process = ours.known((agent.listed() or {}).get("pid") or 0, j.workdir)
+    j.require("the program of {} is the run's".format(agent.name), process, agent.listed())
+    j.require("it gets the signal", ours.send(process, number))
+    j.require("it is gone", j.wait(lambda: not ours.runs(process), 30, 0.2), process)
 
 
 def run(j):
@@ -156,6 +183,82 @@ def run(j):
             j.wait(lambda: "Pine" in str(call().get("result")), 40), call())
     j.check("and the question leaves volee", ui.lacks("volee no longer holds this question",
                                                       timeout=30))
+
+    # ---- 6. killed while it asks: the answer starts it again -----------------------------------------
+    X = "x it does not wait for me"
+    killed = asking(j, ui, "killed", "Which river?", "River", "Loire", "Rhone")
+    j.check("no key sets it aside while its agent is there", X not in ui.screen())
+    end(j, killed, signal.SIGKILL)
+    j.check("Claude Code lists it no more, or without a process",
+            j.wait(lambda: not running(j, killed.session_id), 20, 1), killed.listed())
+    # The key says that volee knows that the session ended.
+    j.require("its question stays, of an ended session", ui.sees("Which river?", X, timeout=40),
+              listed(j).get(killed.name))
+    time.sleep(10)  # Several listings that do not have it.
+    j.check("and is still there after more listings", ui.sees("Which river?", X))
+    j.check("volee counts it as ended", (listed(j).get(killed.name) or {}).get("alive") is False,
+            listed(j).get(killed.name))
+    ui.show("the question of a killed agent")
+    ui.keys("o")
+    j.require("o opens it", ui.sees("Loire", "Rhone", "Other answer"))
+    time.sleep(1)
+    ui.keys("2", "Enter")
+    j.check("the answer starts the same conversation again",
+            j.wait(lambda: running(j, killed.session_id), 60, 1), killed.listed())
+    j.check("and reaches it, once", j.wait(
+        lambda: any("My answer: Rhone" in text for text in killed.prompts()), 60, 1)
+            and once(j, killed, "My answer: Rhone"), killed.prompts()[-2:])
+    j.check("with its question, as the person's own request",
+            any("You asked: Which river?" in text and "This is a request from the person" in text
+                for text in killed.prompts()), killed.prompts()[-1:])
+    j.check("the question leaves volee", ui.lacks("Which river?", timeout=40))
+    j.require("it rests", j.wait(lambda: (killed.listed() or {}).get("status") == "idle"
+                                 or (killed.listed() or {}).get("state") == "done", 90, 1),
+              killed.listed())
+    # By its id: Claude Code may give another name to a conversation it brings back.
+    j.check("one process has the conversation", len(running(j, killed.session_id)) == 1,
+            running(j, killed.session_id))
+    known = next((row for row in rows(j) if row["session_id"] == killed.session_id), {})
+    j.say("volee calls it {!r}, Claude Code {!r}".format(
+        known.get("name"), (killed.listed() or {}).get("name")))
+    j.check("and volee lists it once, alive", known.get("alive") is True and len(
+        [row for row in rows(j) if row["session_id"] == killed.session_id]) == 1, known)
+    j.check("it was not told twice", once(j, killed, "My answer: Rhone"), killed.prompts()[-2:])
+
+    # ---- 7. ended while it asks: `x`, and its mission closes ------------------------------------------
+    mission = j.prefix + "-goal"
+    boss = j.agent("boss", "Reply with the single word ready.")
+    j.require("the coordinator rests", j.wait(boss.resting, 90, 1))
+    link = lambda *words: j.wait(lambda: j.volee("link", *words).returncode == 0, 30, 2)
+    j.require("it is linked", link(boss.session_id, "mission", mission))
+    quits = asking(j, ui, "quits", "Which lake?", "Lake", "Annecy", "Leman")
+    j.require("the one that asks is its worker",
+              link(quits.session_id, "worker", "--mission", mission))
+    end(j, quits, signal.SIGTERM)
+    j.require("its question stays, of an ended session", ui.sees("Which lake?", X, timeout=40),
+              listed(j).get(quits.name))
+    before = len(quits.prompts())
+    refused = j.volee("mission", "close", mission)
+    j.check("the mission does not close, and the refusal says how to go on",
+            refused.returncode != 0 and quits.name in refused.stderr
+            and "set it aside there with `x`" in refused.stderr,
+            (refused.returncode, refused.stdout[-300:], refused.stderr[-500:]))
+    ui.show("the question of an ended worker")
+    time.sleep(1)
+    ui.keys("x")
+    j.check("x sets the question aside", ui.lacks("Which lake?", timeout=30))
+    closed = lambda: j.volee("mission", "close", mission)
+    # Its coordinator may be reading that its worker ended.
+    j.require("the coordinator rests again", j.wait(boss.resting, 90, 1), boss.listed())
+    last = []
+    j.check("the mission closes", j.wait(
+        lambda: last.append(closed()) or last[-1].returncode == 0, 60, 3),
+        [(done.returncode, done.stderr[-400:]) for done in last[-1:]])
+    j.check("and is no longer listed", j.wait(
+        lambda: mission not in j.volee("mission", "ls").stdout, 30, 1))
+    j.check("nothing was written to the agent, and nothing started it again",
+            len(quits.prompts()) == before and not running(j, quits.session_id),
+            quits.prompts()[-1:])
 
     j.check("no real sound was played", not os.path.exists(real), J.read_text(real))
     ui.keys("Escape", "Escape", "q")
