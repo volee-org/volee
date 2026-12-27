@@ -30,7 +30,7 @@ Upgrading:
 - **daemon**: Get the system notification when volee is open in a window you are not looking at too
 - **tui**: Answer in Messages with the whole request in front of you, and what each answer does. When volee does not know what a command does, it says so
 - **tui**: Read what your agents wrote to one another as a story, one line for each step of a mission, in their own words. `↵` unfolds a step into its messages, `f` shows one mission, one agent, or only what did not arrive
-- **tui**: Know an agent by its colours, the same in the tree, the birds and Messages, from its launch until its mission closes. Mauve is for a lead, and nobody wears red: red says that somebody waits for you
+- **tui**: Know an agent by its colours, the same in the birds and in Messages, from its launch until its mission closes. Mauve is for a lead, and nobody wears red: red says that somebody waits for you
 - **cli**: Let a session you opened yourself and linked to a mission deliver its work and say that it is done
 - **cli**: Find with `volee anomalies` an agent that has waited for you for a quarter of an hour without asking
 
