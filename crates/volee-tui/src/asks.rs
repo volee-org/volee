@@ -468,7 +468,7 @@ impl App {
                 let Some(ask) = waiting.get(at).filter(|_| !recent) else {
                     // What follows was for one that is not there, or just came.
                     self.dropped("key");
-                    self.hold_the_sentence();
+                    self.hold_what_follows();
                     return None;
                 };
                 if ask.held {
@@ -493,7 +493,7 @@ impl App {
                 let Some(ask) = ask else {
                     // The words were for one that is not there, or just came.
                     self.dropped("key");
-                    self.hold_the_sentence();
+                    self.hold_what_follows();
                     return None;
                 };
                 if ask.held {

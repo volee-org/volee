@@ -46,6 +46,9 @@ pub struct Action {
     /// then it is who asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_by: Option<Asker>,
+    /// When they chose it, whenever its agent gets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen_at: Option<i64>,
     /// When.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<i64>,

@@ -757,6 +757,14 @@ impl App {
         }
     }
 
+    /// `r` on a permission: when it opens no line for the reason, the reason is
+    /// typed all the same, and answers nothing.
+    fn reason_key(&mut self) -> Option<Effect> {
+        let effect = self.permission_key('r');
+        self.hold_unless_it_writes();
+        effect
+    }
+
     /// The keys of an open question.
     fn question_key(&mut self, code: KeyCode) -> Option<Effect> {
         let card = self.request()?.clone();
@@ -804,7 +812,7 @@ impl App {
             KeyCode::Char('i') => {
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
                     self.dropped("key");
-                    self.hold_the_sentence();
+                    self.hold_what_follows();
                     return None;
                 }
                 return self.answer_in_words();
@@ -813,6 +821,9 @@ impl App {
                 // Nobody answers what was not on screen.
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
                     self.dropped("key");
+                    if form.cursor == last {
+                        self.hold_the_sentence();
+                    }
                     return None;
                 }
                 if form.cursor == last {
@@ -1534,7 +1545,7 @@ impl App {
             && self.mode_work().is_none();
         let what = match c {
             'y' | 'a' | 'n' | 't' => return Some(self.permission_key(c)),
-            'r' if permission => return Some(self.permission_key(c)),
+            'r' if permission => return Some(self.reason_key()),
             'd' => Do::Diff,
             'r' => Do::Review,
             'f' => Do::Fix,
@@ -1548,6 +1559,7 @@ impl App {
         Some(match self.can_press(what) {
             Ok(()) if what == Do::Write => {
                 self.open_write();
+                self.hold_unless_it_writes();
                 None
             }
             // As its digit: the key may be meant for the line that was there.
@@ -1570,6 +1582,10 @@ impl App {
             Ok(()) => self.work_key(c),
             Err(why) => {
                 self.say(why);
+                // A text follows them, `r` too where a permission just left.
+                if matches!(what, Do::Write | Do::Fix | Do::Review) {
+                    self.hold_the_sentence();
+                }
                 None
             }
         })
@@ -1814,6 +1830,11 @@ impl App {
                     .is_some_and(|c| c.kind == DecisionKind::Question);
                 if offline {
                     self.say(crate::can::UNREACHABLE.to_owned());
+                    // The keys that words may follow, for the answer or for the
+                    // agent.
+                    if matches!(code, KeyCode::Enter | KeyCode::Char('i' | 'r')) {
+                        self.hold_the_sentence();
+                    }
                     return Some(None);
                 }
                 if question {
@@ -1828,7 +1849,8 @@ impl App {
                         self.act.scroll = self.act.scroll.saturating_add(1);
                         None
                     }
-                    KeyCode::Char(c @ ('y' | 'a' | 'n' | 'r' | 't')) => self.permission_key(c),
+                    KeyCode::Char('r') => self.reason_key(),
+                    KeyCode::Char(c @ ('y' | 'a' | 'n' | 't')) => self.permission_key(c),
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
                         // It can still be answered when nothing opens.

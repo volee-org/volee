@@ -208,7 +208,7 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     ui.keys("/")
     ui.type(w1)
     ui.keys("Enter")
-    j.check("`.` brings back the agent whose work landed", ui.sees("▸ worker · " + w1), ui.screen()[:3000])
+    j.check("`.` brings back the agent whose work landed", ui.sees("─ worker · " + w1), ui.screen()[:3000])
     ui.keys("Space", "a", "c")
     j.check("`space a c` on it offers to tidy what the mission left, and says that the lab stays",
             ui.sees("tidy what " + m1 + " left?", "lab/ ({} files".format(FILES), timeout=60),

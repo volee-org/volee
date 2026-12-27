@@ -37,7 +37,7 @@ Upgrading:
 ### Changed
 
 - **daemon**: Hold a question for a day instead of an hour. Later, or once its session ended, you still answer it from volee when Claude Code can take the answer, and volee says when only the terminal can
-- **daemon**: Give no next action to an agent that waits for you, and neither remind it nor release it, until you answer or set it aside
+- **daemon**: Give no next action to an agent that waits for you, and neither remind it nor release it, until you answer or set it aside. To start a step it proposed is an answer to words that only seem to wait
 - **launch**: Tell every agent to ask you itself, with a question, and never to make you carry a sentence from one session to another
 - **tui**: Show the panel at the bottom only when it serves, at the size of what it says. It opens by itself, moves no selection, and a key typed as it opens answers nothing
 - **tui**: Say on the selected card the keys that work on it
@@ -53,6 +53,7 @@ Upgrading:
 - **daemon**: Show committed work to read even when the agent did not receive what was asked next. Merging it still waits for that action
 - **tui**: Say what a close that failed really did, and send you to Worktrees for what it kept when no agent of the mission stays with it
 - **tui**: Show the errors of the daemon without their code
+- **tui**: Do nothing with a sentence typed after a key that could not open its line, such as `i` on a request that just came: its letters were read as commands, and a `y` could allow the request. The bottom line says that the keys wait, until you pause
 - **daemon**: Ring once for finished work, not again when its agent works and rests with nothing more on its branch
 
 ### Known limits

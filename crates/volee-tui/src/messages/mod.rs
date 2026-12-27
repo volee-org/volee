@@ -507,7 +507,7 @@ impl App {
                     let early = !walked && !self.armed(&item.subject());
                     return early.then(|| {
                         self.dropped("key");
-                        self.hold_the_sentence();
+                        self.hold_what_follows();
                         None
                     });
                 }
@@ -721,7 +721,7 @@ impl App {
         if !self.armed(&item.subject()) {
             self.dropped("key");
             if choice.go == Go::Open {
-                self.hold_the_sentence();
+                self.hold_what_follows();
             }
             return None;
         }

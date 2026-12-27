@@ -41,6 +41,11 @@ Half a dozen places had a delay of their own, and others had none.
   the back key ([0064](0064-a-conversation-has-two-modes.md)). Those two leave at once,
   and what is typed next is held on what is under until a pause, even by someone who had
   written nothing: their `esc` may have been for the agent.
+- **A key or a click that asks for a line of text, and gets none, holds the text too**:
+  `i`, `w`, `f`, `r` on a permission, the free answer of a question. volee says why
+  nothing opened, and what is typed next does nothing until a pause, also when the key
+  itself was dropped because something had just changed: on what is there,
+  its `y` would allow and its `m` would merge.
 - **The keys that leave always pass**: the back key, the key of the requests while their
   window is open, and `ctrl+c` and `esc` except where they would interrupt an agent. An
   `esc` in the middle of a sentence closes what had just ended, and the rest of the
@@ -82,9 +87,10 @@ Half a dozen places had a delay of their own, and others had none.
   again, a `y` pressed the instant the merge confirmation comes included. This
   is the price of never acting on the wrong thing.
 - Someone who types on without looking loses all of it until they pause, and the
-  bottom line says so. After a pause of half a second, what they type next is read as
-  keys, or sent to an agent that just opened by itself. Not after an agent that went away
-  under a text: there the keys never come back by themselves.
+  bottom line says so all along. Half a second without a key in the middle of a
+  sentence is a pause: what they type next is read as keys, or sent to an agent that
+  just opened by itself. Not after an agent that went away under a text: there the keys
+  never come back by themselves.
 - `ctrl+c` meant for an agent, pressed just after its view ended by itself and
   was left, or gave way to a message, quits volee. The agents go on.
 - A script that drives volee must pause after what opens by itself.

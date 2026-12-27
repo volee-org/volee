@@ -225,7 +225,8 @@ volee done "<result>" [--action <mission>/<number>] [--next "<goal>"]...
 ```
 
 is typed by an agent, in its own session: its action is done, and what came of it.
-Each `--next` proposes a step, which waits for a yes. What volee writes to an agent
+Each `--next` proposes a step, which starts when you or the lead above choose it: that
+is your yes, and the agent need not ask for it. What volee writes to an agent
 gives it the command with `--action`, the action its words are about. Without it,
 the command is taken for the only action the agent ever had there, and refused as
 soon as it had two. For the action of another agent, only you and the lead above say

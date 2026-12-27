@@ -6,7 +6,7 @@ use volee_proto::letters::{Letter, LetterState};
 use super::night::night;
 use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
-use super::tests::{SIZES, inbox, key, screen};
+use super::tests::{SIZES, inbox, key, screen, slowly};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
 use crate::fixture::minutes;
@@ -222,7 +222,7 @@ fn a_sentence_after_a_refused_click_to_write_does_nothing() {
         assert_eq!(app.mouse(mouse), None);
         let mode = app.act.mode.clone();
         assert_eq!(app.conversing(), !closed);
-        tests::slowly(&mut app, "yes, n, a quiet 1 or 2");
+        slowly(&mut app, "yes, n, a quiet 1 or 2");
         assert_eq!(app.act.mode, mode);
         assert!(app.talking() && app.overlay.is_none());
     }

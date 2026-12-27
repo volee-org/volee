@@ -110,7 +110,8 @@ why it did nothing. `?` always lists every key.
 When something changes by itself under your fingers (a request answered
 elsewhere, a view whose agent left, a confirmation that opens, the selected agent
 that leaves the list), a key that would act on it is dropped for half a second,
-with the letters that follow it: in the middle of a sentence, until you pause. The bottom
+with the letters that follow it; in the middle of a sentence, until you pause. So is
+what you type after `i`, `w`, `f` or `r` when volee could not open a line for it. The bottom
 line says so: none acts on what you have not seen. In the views, moving, `/`,
 `?`, the menu and changing view always work. The back key, `ctrl+c`
 and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the

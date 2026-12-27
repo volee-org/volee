@@ -72,7 +72,9 @@ def scenes(j, opened, label, back=None):
           ui.card("DEMO · invented agents", "refunds-api", "make migrate", "y allow once"),
           ui.screen()[-500:])
     ui.keys("y")
-    check("y allows once: the agent works on", ui.sees("Bash: make migrate") and ui.lacks("y allow once"))
+    check("y allows once: the agent works on", ui.lacks("y allow once") and j.wait(
+        lambda: any("refunds-api" in line and "working" in line
+                    for line in ui.screen().splitlines()), 10), ui.screen()[-900:])
     ui.keys("4")
     check("the journal says it", ui.sees("Allowed: Bash: make migrate"))
     leave(ui)

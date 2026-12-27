@@ -668,6 +668,31 @@ fn a_sentence_after_an_i_that_was_refused_does_nothing() {
     }
 }
 
+/// The same when the line it was typed for had just left.
+#[test]
+fn a_sentence_after_an_i_that_was_dropped_does_nothing() {
+    for every in [300, 400] {
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        let mut next = app.snapshot.clone();
+        next.agents.retain(|a| a.session_id != "actions-daemon");
+        next.decisions.retain(|c| c.session_id != "actions-daemon");
+        app.by_itself(|app| app.take(next));
+        assert_ne!(app.selected.as_deref(), Some("actions-daemon"));
+        app.now += 100;
+        screen(&mut app, SIZES[1]);
+        assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+        let (lines, on) = (app.messages(), app.selected.clone());
+        for c in "yes 1, no 2: merge a quiet one".chars() {
+            app.now += every;
+            assert_eq!(key(&mut app, KeyCode::Char(c)), None, "{c}");
+        }
+        assert_eq!((app.messages(), app.selected.clone()), (lines, on));
+        assert_eq!((app.view, &app.act.mode), (View::Messages, &Mode::None));
+        assert!(!app.can_undo() && app.overlay.is_none());
+    }
+}
+
 /// Types `text` one letter at a time, and nothing comes of it.
 pub(super) fn slowly(app: &mut App, text: &str) {
     for c in text.chars() {

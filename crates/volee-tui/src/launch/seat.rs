@@ -14,7 +14,8 @@ pub(super) fn action_words(worker: &LaunchRecord, volee: &str) -> String {
          \x20 {volee} done \"<what came of it, in a few lines>\"{which} --next \"<a step you \
          propose>\"\n\
          `--next` is for what you saw and did not do, one goal in one line each time; leave it out \
-         when there is nothing. What you propose waits for a yes: never start it yourself. volee \
+         when there is nothing. The person sees it in volee and starts it there: never start it \
+         yourself, and do not ask for it. volee \
          gives you the next action when there is one, with its number, so wait for none. When you \
          are stuck or wait for somebody, it is not done: what only the person can decide, ask it \
          with the question tool; what you wait for from another agent, tell it by message, then \

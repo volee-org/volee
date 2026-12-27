@@ -6,6 +6,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr as _;
 use volee_proto::ui::{MissionCard, Place, UiAgent};
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_proto::work::{Action, Asker, Change, Origin, Step, VersionCard};
 
 use super::facts::{is_node, title_of};
@@ -90,6 +91,13 @@ pub(crate) fn release_of(card: &MissionCard) -> Option<&Action> {
 fn not_received(action: &Action) -> String {
     let why = action.missed.as_deref().unwrap_or_default();
     format!("not received: {why}")
+}
+
+/// Whether an action is to be done, by somebody's choice: a release has its own rules.
+fn is_chosen(action: &Action) -> bool {
+    action.state == Step::Next
+        && !action.release
+        && (action.origin == Origin::Asked || action.started_by.is_some())
 }
 
 impl App {
@@ -535,6 +543,7 @@ impl App {
                 fg(theme::PEACH),
             );
         }
+        let held = self.holds(card).filter(|_| is_chosen(action));
         match action.state {
             Step::Done => {
                 // Its beginning, on two lines at most: `o` has the rest.
@@ -578,6 +587,7 @@ impl App {
             Step::Next if action.on_its_way() => {
                 say("on its way to its agent", fg(theme::DIM));
             }
+            Step::Next if held.is_some() => say(held.unwrap_or_default(), fg(theme::YELLOW)),
             Step::Next if here && action.started_by.is_none() => {
                 say(&self.doer_of(card, action, None).words(), fg(theme::DIM));
             }
@@ -585,6 +595,17 @@ impl App {
         }
         rows.extend(self.drones_under(card, action));
         rows
+    }
+
+    /// Why the agent of a mission gets nothing more yet, and how that ends.
+    fn holds(&self, card: &MissionCard) -> Option<&'static str> {
+        Some(match unanswered(&self.snapshot, self.hand_of(card)?)? {
+            Unanswered::Asked(_) => "held until its agent has an answer: o opens it",
+            Unanswered::InWords(wait) if wait.declared => {
+                "held: its agent waits for you · w write · x it does not"
+            }
+            Unanswered::InWords(_) => "held: it seems to wait for you · w write · x it does not",
+        })
     }
 
     /// What the agent of an action launched, under the last action it has.
