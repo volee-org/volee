@@ -50,6 +50,9 @@ pub struct Window {
     chosen: [Option<usize>; 4],
     /// What became of the last key, and whether it was done.
     said: Option<(bool, String)>,
+    /// A yes or a cancel is on its way to the daemon: nothing else is asked, or
+    /// chosen, until it answers.
+    asking: bool,
 }
 
 /// What `field` can be, in the order the arrows go through.
@@ -198,6 +201,12 @@ impl App {
                 self.open_settings();
                 return None;
             }
+            _ if window.asking => {}
+            // Nothing else is there to put back.
+            KeyCode::Char('r') if matches!(window.read, Some(Err(_))) => {
+                window.read = None;
+                effect = Some(Effect::Call(Call::Tuning(window.session.clone())));
+            }
             KeyCode::Char('x') if open.is_some_and(Change::can_be_let_go) => {
                 effect = Some(Effect::Call(Call::TuneCancel(window.session.clone())));
             }
@@ -221,6 +230,10 @@ impl App {
             }
             _ => {}
         }
+        window.asking |= matches!(
+            effect,
+            Some(Effect::Call(Call::Tune(_) | Call::TuneCancel(_)))
+        );
         self.overlay = Some(Overlay::AgentSettings(Box::new(window)));
         effect
     }
@@ -245,6 +258,7 @@ impl App {
             self.say(said.message.clone());
             return None;
         }
+        window.asking = false;
         if said.ok {
             window.chosen = [None; 4];
         }
@@ -274,10 +288,15 @@ impl App {
             return None;
         }
         if let Some(Overlay::AgentSettings(window)) = &mut self.overlay {
-            window.session.clone_from(&session);
             // What was answered to the key says less than where the change is.
             window.said = None;
-            if let Some(Ok(tuning)) = &mut window.read {
+            if !same {
+                // Neither the values nor what ends with it are those of the other
+                // session, and an answer that comes for that one is not for this.
+                window.session.clone_from(&session);
+                window.read = None;
+                window.asking = false;
+            } else if let Some(Ok(tuning)) = &mut window.read {
                 tuning.change = change;
             }
         }
@@ -345,8 +364,11 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
     let tuning = match &window.read {
         Some(Ok(tuning)) => tuning,
         Some(Err(why)) => {
-            text.say(("", Style::new()), why, fg(theme::PEACH));
-            windows::foot(buffer, foot, close);
+            let why = format!("What it runs with could not be read: {why}");
+            text.say(("", Style::new()), &why, fg(theme::PEACH));
+            text.down(1);
+            answered(&mut text, window);
+            windows::foot(buffer, foot, &format!("r read again   {close}"));
             return;
         }
         None => {
@@ -375,6 +397,8 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         text.say(("", Style::new()), &hint, fg(theme::DIM));
         text.down(1);
     }
+    // Before what is long: a refusal is read in the smallest window too.
+    answered(&mut text, window);
     let wanted = window.wanted();
     match open {
         Some(change) => waits(&mut text, change, tuning),
@@ -388,12 +412,9 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
             }
         }
     }
-    if let Some((done, said)) = &window.said {
-        text.down(1);
-        let color = if *done { theme::GREEN } else { theme::YELLOW };
-        text.say(("", Style::new()), said, fg(color));
-    }
     let does = match open.map(|change| &change.progress) {
+        // On the last line: it is there in the smallest window.
+        _ if window.asking => "asking volee...   ",
         Some(Progress::AskAgain { .. }) => "↵ yes, even so   x let it go   ",
         Some(Progress::Waiting { .. }) => "x cancel the change   ",
         Some(_) if open.is_some_and(Change::is_lost) => "x it is gone, let it go   ",
@@ -402,6 +423,17 @@ pub(crate) fn draw(app: &App, window: &Window, buffer: &mut Buffer, area: Rect) 
         None => "↑↓ line   ←→ choose   ↵ apply   r put back   ",
     };
     windows::foot(buffer, foot, &format!("{does}{close}"));
+}
+
+/// What became of the last key.
+fn answered(text: &mut Text<'_>, window: &Window) {
+    let (color, said) = match &window.said {
+        Some((true, said)) => (theme::GREEN, said.as_str()),
+        Some((false, said)) => (theme::YELLOW, said.as_str()),
+        None => return,
+    };
+    text.say(("", Style::new()), said, fg(color));
+    text.down(1);
 }
 
 /// What the agent does now, and how long its conversation is.

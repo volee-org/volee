@@ -194,12 +194,66 @@ fn a_refusal_is_said_in_the_window_and_what_was_chosen_stays() {
     };
     let again = app.tuned(&session, &no);
     assert_eq!(again, Some(Effect::Call(Call::Tuning(session))));
-    let text = screen(&mut app, 120, 40);
-    assert!(text.contains("it started something since"), "{text}");
+    for (width, height) in [(120, 40), (80, 24)] {
+        let text = screen(&mut app, width, height);
+        assert!(text.contains("it started something since"), "{text}");
+    }
     assert_eq!(
         asked(key(&mut app, KeyCode::Enter)).wanted.model.as_deref(),
         Some("sonnet")
     );
+}
+
+#[test]
+fn a_yes_is_asked_once_until_volee_answers() {
+    let (mut app, session) = open(|_| {});
+    key(&mut app, KeyCode::Right);
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Enter)).wanted.model.as_deref(),
+        Some("sonnet")
+    );
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("asking volee..."), "{text}");
+    for code in [KeyCode::Enter, KeyCode::Right, KeyCode::Enter] {
+        assert_eq!(key(&mut app, code), None);
+    }
+    let no = Acted {
+        ok: false,
+        message: "it works".to_owned(),
+    };
+    app.tuned(&session, &no);
+    let text = screen(&mut app, 80, 24);
+    assert!(!text.contains("asking volee..."), "{text}");
+    // What was chosen did not move meanwhile, and can be asked again.
+    assert_eq!(
+        asked(key(&mut app, KeyCode::Enter)).wanted.model.as_deref(),
+        Some("sonnet")
+    );
+}
+
+#[test]
+fn settings_that_could_not_be_read_are_read_again_by_r() {
+    let (mut app, session) = open(|_| {});
+    key(&mut app, KeyCode::Right);
+    key(&mut app, KeyCode::Enter);
+    let yes = Acted {
+        ok: true,
+        message: "it works: the change waits".to_owned(),
+    };
+    app.tuned(&session, &yes);
+    app.tuning_read(&session, Err("no answer".to_owned()));
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("could not be read: no answer"), "{text}");
+    assert!(text.contains("it works: the change waits"), "{text}");
+    assert!(text.contains("r read again"), "{text}");
+    assert_eq!(
+        key(&mut app, KeyCode::Char('r')),
+        Some(Effect::Call(Call::Tuning(session.clone())))
+    );
+    assert_eq!(key(&mut app, KeyCode::Char('r')), None, "on its way");
+    app.tuning_read(&session, Ok(tuning(&session)));
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("today"), "{text}");
 }
 
 #[test]
@@ -280,6 +334,17 @@ fn the_window_follows_its_agent_into_a_copy() {
     assert_eq!(
         app.take(first),
         Some(Effect::Call(Call::Tuning("copy".to_owned())))
+    );
+    // Until it is read, nothing of the session it left is shown nor agreed on.
+    let text = screen(&mut app, 120, 40);
+    assert!(text.contains("Reading what it runs with"), "{text}");
+    key(&mut app, KeyCode::Right);
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
+    app.tuning_read(&session, Ok(tuning(&session)));
+    assert_eq!(
+        key(&mut app, KeyCode::Enter),
+        None,
+        "late, of the other one"
     );
     app.tuning_read("copy", Ok(tuning("copy")));
     key(&mut app, KeyCode::Right);
