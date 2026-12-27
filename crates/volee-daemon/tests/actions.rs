@@ -1724,6 +1724,14 @@ async fn work_is_set_aside_where_it_is_not_where_the_last_hook_was() {
         crew.hook("s-two", event, dir).await;
     }
     crew.hook("s-one", "SessionEnd", &crew.first).await;
+    // No mission is closed while its coordinator was never seen.
+    for _ in 0..TRIES {
+        let agents = snapshot(&crew.daemon.socket).await.agents;
+        if agents.iter().any(|a| a.session_id == "s-coord") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     crew.list(&[]);
     crew.client
         .call::<RecordsCloseMission>(CloseMissionParams {
