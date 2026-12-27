@@ -57,6 +57,10 @@ agent, or it is lost.
    first. An agent that goes on in another session moves the
    conversation there in NORMAL only: in INSERT it stays, and the new one is opened by
    the person.
+   A `/clear` moves nothing: the session is another one
+   ([0063](0063-an-agent-keeps-its-role-in-a-new-session.md)) in the same program, so the conversation
+   stays with its mode and its keys. An `i` that opens nothing says why, and the sentence
+   that follows is dropped until a pause.
 6. **NORMAL moves in the history and types nothing for it.** A program that reads the
    mouse moves in its own history: it gets turns of the wheel, the one thing NORMAL
    may send, and only while it still reads the mouse. For any other, the view
