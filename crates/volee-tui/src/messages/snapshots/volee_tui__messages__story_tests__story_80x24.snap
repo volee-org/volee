@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/story_tests.rs
+expression: "screen(&mut app, size)"
+---
+  VOLEE    1 Tree   2 All  [3 Messages]  4 Journal   5 Worktrees
+  For you  3 wait for you, 2 to read   ▌ Between agents  11 messages  ✗ 1
+
+  All 11   ✗ not delivered 1   volee-0-25-0 9   birds-nests 1          f filter
+
+   05:30  •>    Sixth pass: 4 blocking, 3 important               2 messages ▸
+          RD    review-daemon  Four of them block, among which two live…
+
+   06:20  O>    A lead left by /exit comes back                   2 messages ▸
+          AD    actions-daemon  The person leaves its lead by /exit…
+
+   06:46  O>    The nests are ready to be seen                     1 message ▸
+          BN    birds-nests  What an agent launched, its commits and its…
+
+   07:06  •>    One blocking, three important, seven minor        3 messages ▸
+          RD    review-daemon  The screen saver holds, and the thirteen…
+
+   07:12  ->    Where is the design?            ✗ 1 not delivered  1 message ▸
+          L     lead  The document has waited to be read for nine days…
+
+ ▌ 07:47  O>    Fixed and delivered, 42 trials out of 42          2 messages ▸
+ ▌        AD    actions-daemon  "Delivered" now asks that git was read on…
+
+  MESSAGES           ↵ unfold   i write to actions-daemon   h for you   ? help

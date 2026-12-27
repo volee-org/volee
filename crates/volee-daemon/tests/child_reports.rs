@@ -204,6 +204,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(hold),
+                question_timeout: Duration::from_secs(hold),
             },
         }),
         agents_view: Some(AgentsViewConfig {

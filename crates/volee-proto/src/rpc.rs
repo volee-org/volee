@@ -108,9 +108,9 @@ pub enum Incoming {
 }
 
 /// An error, as defined by JSON-RPC 2.0, with volee's own codes for domain
-/// errors.
+/// errors. It is shown as its sentence: the code is for programs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
-#[error("{message} (code {code})")]
+#[error("{message}")]
 pub struct RpcError {
     /// The error code; see the constants in this module.
     pub code: i64,
@@ -221,6 +221,12 @@ mod tests {
         };
         let json = serde_json::to_value(&response).unwrap();
         assert_eq!(json["id"], Value::Null);
+    }
+
+    #[test]
+    fn a_person_reads_the_sentence_of_an_error_and_not_its_code() {
+        let refused = RpcError::new(INVALID_PARAMS, "the mission cart was closed");
+        assert_eq!(refused.to_string(), "the mission cart was closed");
     }
 
     #[test]

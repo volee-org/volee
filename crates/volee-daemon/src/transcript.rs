@@ -177,6 +177,102 @@ pub(crate) fn begun_at(file: &Path) -> Option<i64> {
     i64::try_from(since.as_millis()).ok()
 }
 
+/// Which conversation a session goes on with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// The one the person cleared.
+    Cleared(String),
+    /// The one it is a copy of: moved to the background, most often.
+    Forked(String),
+    /// None that is known here.
+    None,
+    /// Its transcript is not there, or does not go that far yet.
+    Unread,
+}
+
+/// How much of the start of a transcript is read for its origin.
+const ORIGIN_HEAD: u64 = 1024 * 1024;
+
+/// The conversations a transcript names as those before it, each with how it went on.
+enum Before {
+    Named(Vec<(String, String)>),
+    /// It says nothing of one, and will not any more.
+    Nothing,
+    Unread,
+}
+
+/// What the transcript of `session` says it comes from. Claude Code writes it
+/// among its first lines (measured on 2.1.358): `{"type":"derived-from",
+/// "sessionId":"<it>","sessions":[{"id":"<the one before>","via":"clear"}]}`,
+/// with `fork` for a copy.
+///
+/// It may name several. After two `/clear` in a row the nearest is the first; in a
+/// copy of a copy it is the last. So their order says nothing: the nearest is the
+/// one that none of the others comes from.
+pub(crate) fn origin(projects: &Path, cwd: &Path, session: &str) -> Origin {
+    let read = |session: &str| {
+        let Some(file) = locate(projects, cwd, session).and_then(|p| std::fs::File::open(p).ok())
+        else {
+            return Before::Unread;
+        };
+        let mut bytes = Vec::new();
+        match file.take(ORIGIN_HEAD).read_to_end(&mut bytes) {
+            Ok(_) => before_in(&bytes, session),
+            Err(_) => Before::Unread,
+        }
+    };
+    let named = match read(session) {
+        Before::Named(named) => named,
+        Before::Nothing => return Origin::None,
+        Before::Unread => return Origin::Unread,
+    };
+    let nearest = if let [one] = named.as_slice() {
+        Some(one)
+    } else {
+        let mut older = Vec::new();
+        for (id, _) in &named {
+            if let Before::Named(before) = read(id) {
+                older.extend(before.into_iter().map(|(id, _)| id));
+            }
+        }
+        let mut left = named.iter().filter(|(id, _)| !older.contains(id));
+        // Two of them: nobody knows which one it goes on with.
+        left.next().filter(|_| left.next().is_none())
+    };
+    match nearest {
+        Some((from, _)) if file_of(from).is_none() => Origin::None,
+        Some((from, via)) if via == "clear" => Origin::Cleared(from.clone()),
+        Some((from, via)) if via == "fork" => Origin::Forked(from.clone()),
+        _ => Origin::None,
+    }
+}
+
+fn before_in(bytes: &[u8], session: &str) -> Before {
+    let head = String::from_utf8_lossy(bytes);
+    let mut spoken = false;
+    for line in head.lines() {
+        if line.contains("\"derived-from\"")
+            && let Ok(entry) = serde_json::from_str::<Value>(line)
+            && entry.get("type").and_then(Value::as_str) == Some("derived-from")
+            // A copy may hold the lines of the one it copies.
+            && entry.get("sessionId").and_then(Value::as_str) == Some(session)
+        {
+            let all = entry.get("sessions").and_then(Value::as_array);
+            let named = all.into_iter().flatten().map(|one| {
+                let text = |key: &str| one.get(key).and_then(Value::as_str).unwrap_or_default();
+                (text("id").to_owned(), text("via").to_owned())
+            });
+            return Before::Named(named.collect());
+        }
+        spoken |= line.contains("\"type\":\"assistant\"");
+    }
+    if spoken || bytes.len() as u64 == ORIGIN_HEAD {
+        Before::Nothing
+    } else {
+        Before::Unread
+    }
+}
+
 /// The name of the transcript of `session`.
 fn file_of(session: &str) -> Option<String> {
     // A session id is a uuid; refuse anything that could leave the directory.
@@ -1115,6 +1211,44 @@ mod tests {
     use super::*;
 
     const REAL: &str = include_str!("../tests/fixtures/haiku-two-tasks.jsonl");
+
+    /// Measured on 2.1.358: the nearest is the first after two `/clear`, and the
+    /// last in a copy of a copy.
+    #[test]
+    fn a_session_goes_on_with_the_nearest_one_its_transcript_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("-w");
+        std::fs::create_dir_all(&project).unwrap();
+        let names = |session: &str, before: &[(&str, &str)]| {
+            let of = |(id, via): &(&str, &str)| serde_json::json!({"id": id, "via": via});
+            let line = serde_json::json!({"type": "derived-from", "sessionId": session,
+                "sessions": before.iter().map(of).collect::<Vec<_>>()});
+            std::fs::write(
+                project.join(format!("{session}.jsonl")),
+                format!("{line}\n"),
+            )
+            .unwrap();
+        };
+        let of = |session: &str| origin(dir.path(), Path::new("/w"), session);
+        names("b", &[("a", "clear")]);
+        names("c", &[("b", "clear"), ("a", "clear")]);
+        assert_eq!(of("b"), Origin::Cleared("a".to_owned()));
+        assert_eq!(of("c"), Origin::Cleared("b".to_owned()));
+        names("y", &[("x", "fork")]);
+        names("z", &[("x", "fork"), ("y", "fork")]);
+        assert_eq!(of("z"), Origin::Forked("y".to_owned()));
+        // Moved to the background after a `/clear`.
+        names("m", &[("a", "clear"), ("b", "fork")]);
+        assert_eq!(of("m"), Origin::Forked("b".to_owned()));
+        // Nothing says which of the two is the nearest.
+        names("n", &[("b", "fork"), ("y", "fork")]);
+        assert_eq!(of("n"), Origin::None);
+        names("o", &[("gone", "fork"), ("lost", "fork")]);
+        assert_eq!(of("o"), Origin::None);
+        names("p", &[]);
+        assert_eq!(of("p"), Origin::None);
+        assert_eq!(of("nowhere"), Origin::Unread);
+    }
 
     #[test]
     fn the_model_and_context_come_from_the_last_main_reply() {

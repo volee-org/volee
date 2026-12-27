@@ -5,8 +5,8 @@ expression: shown
   VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                
  ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1
 ────────────────────────────────────────────────────────────────────────────────
-┏━ TREE · lead-shop · overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ 6╔═ write to web-checkout ════════════════════════════════════════════════╗  ┃
+┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  ╔═ write to web-checkout ════════════════════════════════════════════════╗  ┃
 ┃  ║                                                                        ║  ┃
 ┃  ║  It works: it reads your message at its next step, without being       ║  ┃
 ┃  ║  interrupted.                                                          ║  ┃
@@ -17,12 +17,12 @@ expression: shown
 ┃  ║  │ Use the new client.Use the client of the new library, not the old   ║  ┃
 ┃  ║  │ one.                                                                ║  ┃
 ┃  ║  │ Then run the tests.▏                                                ║  ┃
-┗━ ║                                                                        ║ ━┛
-╭─ ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ║ ─╮
-│ E║                                                                        ║  │
-│  ╚════════════════════════════════════════════════════════════════════════╝  │
-│                                                                              │
-│ ✉ NOT arrived: its session ended   repo shop-web · branch feat/checkout · w… │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter         │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃  ║                                                                        ║  ┃
+┃  ║  ↵ send  ^j new line  ^u clear  ^r last one back  esc keep it          ║  ┃
+┃ ▸║                                                                        ║  ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 2 hidden · . show ━┛
   INSERT   web-checkout                                   ↵ send   esc keep it

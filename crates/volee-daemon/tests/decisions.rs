@@ -16,11 +16,15 @@ use common::{FakeHarness, TRIES, client, snapshot};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixListener};
+use volee_core::harness::SessionKey;
+use volee_core::reconcile::ListedSession;
+use volee_core::state::AgentState;
 use volee_daemon::{
     AgentsViewConfig, Config, Daemon, EvidenceSources, HoldSettings, HookServerConfig, ManualClock,
 };
 use volee_harness::Harness;
 use volee_proto::act::{Decide, DecideParams, Decision};
+use volee_proto::letters::{LettersList, ListLetters};
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, UiSubscribe};
@@ -72,6 +76,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_millis(permission_ms),
+                question_timeout: Duration::from_millis(permission_ms),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -701,4 +706,86 @@ async fn an_ignored_project_is_never_held_and_comes_back_when_restored() {
     );
     decisions(&daemon.socket, 1).await;
     assert!(!held.is_finished());
+}
+
+/// The session `s1`, as Claude Code lists it.
+fn listed(alive: bool, pid: u32) -> Vec<ListedSession> {
+    let key = SessionKey::claude("s1".to_owned());
+    vec![ListedSession {
+        alive,
+        pid: alive.then_some(pid),
+        name: Some("api".into()),
+        ..ListedSession::new(key, "/work/app", AgentState::Working)
+    }]
+}
+
+/// The first picture `wanted` accepts.
+async fn once(socket: &Path, wanted: impl Fn(&Snapshot) -> bool) -> Snapshot {
+    for _ in 0..TRIES {
+        let now = snapshot(socket).await;
+        if wanted(&now) {
+            return now;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("no such picture");
+}
+
+/// Waits until the interface shows `s1`.
+async fn shown(socket: &Path) {
+    let runs = |now: &Snapshot| now.agents.iter().any(|a| a.session_id == "s1" && a.alive);
+    once(socket, runs).await;
+}
+
+/// The hook of a killed session goes on holding its question.
+#[tokio::test]
+async fn a_question_of_a_killed_session_becomes_one_whose_hold_ended() {
+    let daemon = start(600_000, 600_000).await;
+    daemon.harness.set(listed(true, std::process::id()));
+    shown(&daemon.socket).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    let card = decisions(&daemon.socket, 1).await.remove(0);
+    daemon.harness.set(listed(false, 0));
+    let now = once(&daemon.socket, |now| !now.lapsed.is_empty()).await;
+    assert_eq!(now.decisions, []);
+    assert_eq!(now.lapsed[0].card.questions, card.questions);
+    assert_eq!(now.lapsed[0].only_there, None);
+    let (_, body) = held.await.unwrap();
+    assert_eq!(body, "", "nothing is answered to nobody");
+}
+
+/// The listing is seconds old: it still says that the session runs.
+#[tokio::test]
+async fn an_answer_to_a_process_that_is_gone_goes_as_a_message() {
+    let daemon = start(600_000, 600_000).await;
+    let mut agent = std::process::Command::new("sleep")
+        .arg("600")
+        .spawn()
+        .unwrap();
+    daemon.harness.set(listed(true, agent.id()));
+    shown(&daemon.socket).await;
+    let held = hook(
+        daemon.addr,
+        "/hooks/PermissionRequest",
+        question_dialog("s1"),
+    );
+    let id = first_id(&daemon.socket).await;
+    agent.kill().unwrap();
+    agent.wait().unwrap();
+    decide(&daemon.socket, &id, answer("Which color?", "Blue")).await;
+    let (_, body) = held.await.unwrap();
+    assert_eq!(body, "", "the hook has nobody to give it to");
+    let now = once(&daemon.socket, |now| !now.settled.is_empty()).await;
+    let how = &now.settled[0].how;
+    assert!(!how.starts_with("answered by the "), "{how}");
+    let letters = client(&daemon.socket)
+        .await
+        .call::<LettersList>(ListLetters::default())
+        .await
+        .unwrap();
+    assert!(letters[0].text.contains("My answer: Blue"), "{letters:?}");
 }

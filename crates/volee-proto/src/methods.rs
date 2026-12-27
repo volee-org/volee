@@ -145,6 +145,10 @@ pub struct AgentCard {
     /// Whether it runs in Claude Code's background supervisor rather than a
     /// terminal.
     pub background: bool,
+    /// What `claude attach` and `claude stop` call it, for a session of the
+    /// background: after a `/clear` there, no longer the start of its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
     /// Whether its process is alive.
     pub alive: bool,
     /// Its process id, when the listing gives one.
@@ -157,6 +161,11 @@ pub struct AgentCard {
     pub state: volee_core::state::AgentState,
     /// What it waits for, in Claude Code's words, when it waits.
     pub waiting_for: Option<String>,
+    /// What it waits for from the person while `state` says that it rests or
+    /// ended (ADR 0065): a question whose hold ended, or its own words. `declared`
+    /// is false when volee only guesses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits_for_person: Option<crate::ui::WaitsForPerson>,
     /// The repository it works in, when its directory is in one.
     pub repo: Option<RepoFacts>,
     /// What git says of its branch, when it has one.

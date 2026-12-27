@@ -150,7 +150,9 @@ unless `repos.<name>.versions = false`.
   release of a version still waits for that action, and closing the mission still asks
   about it. It holds no agent either: once volee noted it (after the reminder, or a minute
   after its process ended or failed), the next action goes to that agent when it can take
-  it, else to a new one, and the first stays without a result until somebody says it. While something asked did
+  it, else to a new one, and the first stays without a result until somebody says it. An action
+  its agent did not receive hides nothing either, since nothing starts it again by itself: the
+  work is there to read, and its merge waits for that action. While something asked did
   not start, the first line of the terminal interface counts it (`1 next`).
   The branch of a version is there to read, and only its release merges it.
 - An agent that only the person's word unblocks asks for it with the question tool, never

@@ -343,3 +343,67 @@ fn a_command_with_an_effect_goes_to_its_end_unread() {
     let listed = home.volee(&["repos", "ls"]).output().unwrap();
     assert!(String::from_utf8_lossy(&listed.stdout).contains("api"));
 }
+
+/// What `volee daemon stop` says of a daemon that answers its stop with `answer`, or
+/// closes without a word, and whose process ends a second later; and whether that
+/// process still ran when it was said.
+fn told_to_stop(answer: Option<serde_json::Value>) -> (bool, String, bool) {
+    use std::io::{BufRead, BufReader, Write};
+    let home = Home::new();
+    let state = home.root.path().join("state");
+    std::fs::create_dir(&state).unwrap();
+    let listener = std::os::unix::net::UnixListener::bind(state.join("volee.sock")).unwrap();
+    let mut process = Command::new("sleep").arg("60").spawn().unwrap();
+    let pid = process.id();
+    let daemon = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut write = stream.try_clone().unwrap();
+        for line in BufReader::new(stream).lines() {
+            let request: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
+            let mut said = serde_json::json!({"jsonrpc": "2.0", "id": request["id"]});
+            if request["method"] == "daemon.status" {
+                said["result"] = serde_json::json!({
+                    "version": "0.25.0", "protocol": volee_proto::PROTOCOL_VERSION, "pid": pid,
+                    "started_at": 0, "harnesses": []
+                });
+                writeln!(write, "{said}").unwrap();
+                continue;
+            }
+            assert_eq!(request["method"], "daemon.shutdown");
+            if let Some(error) = &answer {
+                said["error"] = error.clone();
+                writeln!(write, "{said}").unwrap();
+            }
+            break;
+        }
+    });
+    let ending = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        process.kill().unwrap();
+        process.wait().unwrap();
+    });
+    let out = home.volee(&["daemon", "stop"]).output().unwrap();
+    let there = runs(&pid.to_string());
+    daemon.join().unwrap();
+    ending.join().unwrap();
+    let text = [out.stdout, out.stderr].concat();
+    let text = String::from_utf8_lossy(&text).into_owned();
+    (out.status.success(), text, there)
+}
+
+/// The daemons before 0.26 may do so: the end of the process says that it stopped.
+#[test]
+fn a_daemon_that_closes_without_an_answer_is_stopped_once_its_process_is_gone() {
+    let (ok, text, there) = told_to_stop(None);
+    assert!(ok && text.contains("Stopped the volee daemon."), "{text}");
+    assert!(!there, "it said so too early");
+}
+
+#[test]
+fn a_daemon_that_refuses_to_stop_is_not_said_stopped() {
+    let refusal = serde_json::json!({"code": -32000, "message": "not now"});
+    let (ok, text, there) = told_to_stop(Some(refusal));
+    assert!(!ok && text.contains("not now"), "{text}");
+    assert!(!text.contains("Stopped"), "{text}");
+    assert!(there, "nothing was waited for");
+}

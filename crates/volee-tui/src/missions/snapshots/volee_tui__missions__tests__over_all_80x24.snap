@@ -17,12 +17,12 @@ expression: shown
 ┃      ◆ login-times     to close     6 min   shop-web   38%                   ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · search-cart · to close ─────────────────────────────────────────╮
-│ 2 ended                                                                      │
-│ Mission: Search inside the cart                                              │
-│ 2 done                                                                       │
-│ repo shop-api · 2 agents                                                     │
-│ space a c Close mission    / Filter                                          │
-╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   search-cart                                   ␣ menu   ? help   q quit

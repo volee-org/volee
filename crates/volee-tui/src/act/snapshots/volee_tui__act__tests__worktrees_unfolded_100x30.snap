@@ -19,6 +19,8 @@ expression: screen(&mut app)
 │                        │ ┃   shop                                                                ┃
 │                        │ ┃   main                                  the main checkout             ┃
 │                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 │                        │ ┃  /w/shop-before-records                                               ┃
 │                        │ ┃  c remove   p prepare   C remove the 3 that can go                    ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -26,8 +28,6 @@ expression: screen(&mut app)
 │ Bash  pytest tests/orders -q                                                                     │
 │       Run the order tests                                                                        │
 │ 1 Tree, or 3 Messages, to decide                                                                 │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-api · branch feat/orders · worker of checkout                                          │
 │ L Link    o Open its card    / Filter                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

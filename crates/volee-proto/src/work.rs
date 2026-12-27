@@ -125,6 +125,12 @@ impl Action {
         self.state == Step::Next && self.agent.is_some() && self.missed.is_none()
     }
 
+    /// Who asked for it, started it and ended it.
+    pub fn people(&mut self) -> impl Iterator<Item = &mut Asker> {
+        let later = [&mut self.started_by, &mut self.done_by];
+        std::iter::once(&mut self.by).chain(later.into_iter().flatten())
+    }
+
     /// Whether its agent is on it, or about to be: not once that agent rested
     /// without a word on what came of it.
     #[must_use]

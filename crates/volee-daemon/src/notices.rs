@@ -110,6 +110,51 @@ pub(crate) fn put(path: &Path, notice: Notice) -> std::io::Result<()> {
     write_file(path, &file)
 }
 
+/// Gives the notices to the sessions that have the work now (ADR 0063). One
+/// that has its own keeps it. Whether one moved.
+///
+/// # Errors
+///
+/// When the file cannot be written.
+pub(crate) fn carry(path: &Path, ways: &crate::follow::Ways) -> std::io::Result<bool> {
+    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = read_file(path);
+    let gone: Vec<Notice> = file
+        .notices
+        .extract_if(.., |notice| ways.left(&notice.session_id))
+        .collect();
+    if gone.is_empty() {
+        return Ok(false);
+    }
+    for mut notice in gone {
+        ways.lead(&mut notice.session_id);
+        let of_it = |n: &Notice| n.session_id == notice.session_id;
+        if !file.notices.iter().any(of_it) {
+            file.notices.push(notice);
+        }
+    }
+    write_file(path, &file)?;
+    Ok(true)
+}
+
+/// What a conversation that was cleared is told of its role, and of what it was
+/// `doing` in its mission: it goes on.
+#[must_use]
+pub(crate) fn cleared(role: &Role, doing: Option<&str>) -> String {
+    let under = match role {
+        Role::Lead | Role::Coordinator { .. } => {
+            " The agents under it are still there, and their reports come here."
+        }
+        Role::Worker { .. } | Role::Alone => "",
+    };
+    let doing = doing.map_or_else(String::new, |doing| format!("\n\n{doing}"));
+    format!(
+        "From volee (said once): the person cleared this conversation, and it goes on with the \
+         same work: volee still follows it as {}.{under} Nothing was started again.{doing}",
+        what(role, None)
+    )
+}
+
 /// Drops the waiting notice of a session (it was linked to nothing).
 ///
 /// # Errors
@@ -181,21 +226,7 @@ pub(crate) fn delivered_now(path: &Path, session: &str, how: &str) -> Option<Not
 /// under one. Signed, short, once: nothing changes for the work in progress.
 #[must_use]
 pub(crate) fn text(role: &Role, lead: Option<&str>) -> String {
-    let what = match role {
-        Role::Lead => "a lead".to_owned(),
-        Role::Coordinator { mission, .. } => {
-            format!("the coordinator of the mission \"{mission}\"")
-        }
-        Role::Worker {
-            mission: Some(mission),
-            ..
-        } => format!("a worker of the mission \"{mission}\""),
-        Role::Worker { .. } => match lead {
-            Some(lead) => format!("a worker under the lead \"{lead}\""),
-            None => "a worker".to_owned(),
-        },
-        Role::Alone => "on its own".to_owned(),
-    };
+    let what = what(role, lead);
     let under = match (role, lead) {
         (
             Role::Coordinator { .. }
@@ -212,6 +243,25 @@ pub(crate) fn text(role: &Role, lead: Option<&str>) -> String {
          Nothing changes for the work in progress. If you are unsure of your role, ask the \
          person you work for."
     )
+}
+
+/// The role, in the words an agent reads.
+fn what(role: &Role, lead: Option<&str>) -> String {
+    match role {
+        Role::Lead => "a lead".to_owned(),
+        Role::Coordinator { mission, .. } => {
+            format!("the coordinator of the mission \"{mission}\"")
+        }
+        Role::Worker {
+            mission: Some(mission),
+            ..
+        } => format!("a worker of the mission \"{mission}\""),
+        Role::Worker { .. } => match lead {
+            Some(lead) => format!("a worker under the lead \"{lead}\""),
+            None => "a worker".to_owned(),
+        },
+        Role::Alone => "on its own".to_owned(),
+    }
 }
 
 #[cfg(test)]

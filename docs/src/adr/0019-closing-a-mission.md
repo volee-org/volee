@@ -37,8 +37,9 @@ there, which the interface forgets when it quits. Closing does not ask for
 delivery evidence ([0006](0006-delivery-evidence.md)) because it destroys
 nothing.
 
-A session is recognised by its id. After `/clear` it has another one: the
-record reads as ended and the new session is on its own.
+A session is recognised by its id. After `/clear` it has another one: since
+0.26.0 the record goes on with it
+([0063](0063-an-agent-keeps-its-role-in-a-new-session.md)).
 
 ## Alternatives considered
 

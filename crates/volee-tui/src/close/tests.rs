@@ -5,6 +5,7 @@ use volee_core::state::AgentState;
 
 use super::programs::{self, Program};
 use super::*;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use volee_git::sensitive::Ignored;
@@ -360,6 +361,7 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         ended: Vec::new(),
         left: Vec::new(),
         unknown: Vec::new(),
+        adrift: false,
     };
     assert_eq!(
         report.lines(),
@@ -448,6 +450,29 @@ fn a_close_that_fails_still_says_what_it_removed_and_how_to_bring_it_back() {
          Close it again to take up the rest."
     );
     assert_eq!(Report::default().unfinished("no"), "no");
+    // The refusal of the daemon says that nothing changed: it does not know better.
+    let refused = "Not closed, nothing changed:\nweb is working.";
+    let said = report.unfinished(refused);
+    assert!(!said.contains("nothing changed"), "{said}");
+    assert!(
+        said.contains("The close is not finished: web is working."),
+        "{said}"
+    );
+    // Nothing was done, though a worktree was to stay: nothing is said to be.
+    let note = |name: &str, why: &str| Note {
+        name: name.to_owned(),
+        why: why.to_owned(),
+        ..Note::default()
+    };
+    let idle = Report {
+        kept: vec![note("api", "it holds changes")],
+        untouched: vec![note("db", "it is the one that asks")],
+        ..Report::default()
+    };
+    assert_eq!(
+        idle.unfinished(refused),
+        format!("{refused}\nNot touched: db: it is the one that asks")
+    );
 }
 
 #[test]
@@ -1064,7 +1089,7 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
         branches: Vec::new(),
         consented: false,
     };
-    let note = occupied(&tidy, &[left_sleep()]).unwrap();
+    let note = occupied(&tidy, &[left_sleep()], &[]).unwrap();
     assert_eq!(
         note.why,
         "a program still runs in it, which seems left by the mission: sleep (pid 4242, \
@@ -1076,7 +1101,60 @@ fn a_worktree_where_a_program_still_runs_is_kept_and_the_program_is_named() {
         path: PathBuf::from("/r/.wt/db"),
         ..tidy
     };
-    assert_eq!(occupied(&other, &[left_sleep()]), None);
+    assert_eq!(occupied(&other, &[left_sleep()], &[]), None);
+}
+
+/// The agent was cleared, then moved to the background: what it started before
+/// carries the session it had then.
+#[test]
+fn what_an_agent_started_before_its_session_changed_is_still_its_own() {
+    let mut one = agent("w3", "api", Place::Worker, "/r/.wt/api");
+    (one.pid, one.launch) = (Some(11), Some("l".to_owned()));
+    let earlier = |session: &str, pid: Option<u32>| volee_proto::ui::Earlier {
+        session: session.to_owned(),
+        pid,
+    };
+    one.earlier = vec![earlier("w1", Some(10)), earlier("w2", Some(11))];
+    let rows = [main_row(), row("/r/.wt/api", "api")];
+    let plan = plan(&snapshot(vec![one.clone()]), "m", None, &rows, &|_| {
+        pane("w1")
+    })
+    .unwrap();
+    assert_eq!(plan.sessions, ["w3", "w1", "w2"]);
+    assert_eq!(plan.terminals, [10], "its own program is no other terminal");
+    // A server it detached is proven, whichever of them started it.
+    let server = Program {
+        cwd: Some(PathBuf::from("/r/.wt/api")),
+        ..left_sleep()
+    };
+    let of = |session: &str| {
+        let marks = HashMap::from([(server.pid, "l".to_owned())]);
+        let sessions = HashMap::from([(server.pid, session.to_owned())]);
+        let ties = plan.ties(Vec::new());
+        let machine = [server.clone()];
+        programs::tied(&machine, &marks, &sessions, &ties, &HashSet::new())[0].proven
+    };
+    assert!(of("w1") && of("w2") && of("w3"));
+    assert!(!of("somebody"), "the launch alone proves nothing");
+}
+
+#[test]
+fn the_terminal_left_by_the_left_arrow_is_named() {
+    let tidy = tidy_of(Path::new("/r/.wt/api"));
+    let first = Program {
+        pid: 10,
+        name: "claude".to_owned(),
+        cwd: Some(PathBuf::from("/r/.wt/api")),
+        ..Program::default()
+    };
+    let left = [left_sleep(), first];
+    let why = occupied(&tidy, &left, &[10]).unwrap().why;
+    assert!(
+        why.contains("before the left arrow") && why.contains("process 10"),
+        "{why}"
+    );
+    let why = occupied(&tidy, &left, &[]).unwrap().why;
+    assert!(why.contains("sleep"), "{why}");
 }
 
 /// Its services outlive one agent, and serve the others.
@@ -1184,6 +1262,43 @@ fn fake_daemon(
             });
         }
     });
+}
+
+/// An agent that a link put elsewhere works in the only worktree: closing again
+/// would find nothing, and is not advised.
+#[test]
+fn what_no_agent_of_the_mission_stays_with_is_not_to_close_again() {
+    let dir = tempfile::tempdir().unwrap();
+    fake_daemon(&dir.path().join("d.sock"), |method, _| {
+        Some(if method == "records.close_mission" {
+            Ok(json!({}))
+        } else {
+            at_rest(method)
+        })
+    });
+    let kept = |under_lead: Vec<String>| Plan {
+        mission: "solo".to_owned(),
+        kept: vec![Note {
+            name: "solo".to_owned(),
+            why: "solo is in it".to_owned(),
+            ..Note::default()
+        }],
+        under_lead,
+        ..Plan::default()
+    };
+    let close = |plan: &Plan| {
+        let report = run(plan, &Closing::default(), &reach_of(dir.path()), &|_| {});
+        report.unwrap().lines().join("\n")
+    };
+    let said = close(&kept(Vec::new()));
+    assert!(!said.contains("mission close solo"), "{said}");
+    assert!(
+        said.contains("Worktrees is where to remove what was kept"),
+        "{said}"
+    );
+    // One of its agents stays: a second close finds it.
+    let said = close(&kept(vec!["w1".to_owned()]));
+    assert!(said.contains("mission close solo"), "{said}");
 }
 
 /// No agent works, and the rest fails.

@@ -17,12 +17,12 @@ expression: "screen(&mut app, size)"
 ┃ │ ╰──────────────────────────────────╯  │ ✓ 2 done                         │ ┃
 ┃ │                                       ╰──────────────────────────────────╯ ┃
 ┃ └───────────────────┐                                                        ┃
-┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · mission-search · idle ────────────────────────────────── 9 min ─╮
-│ Waits for its next instruction.                                              │
-│                                                                              │
-│                                                                              │
-│ repo shop · branch main · mission                                            │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃   ╭─ typo-tolerance ─────────────────╮                                       ┃
+┃   │ ● working · 10 min               │                                       ┃
+┃   │ Builds the typo-tolerance of se… │                                       ┃
+┃   │ +132 −18 ↑2                      │                                       ┃
+┃   │ ◇ reads part 0 of typo-t…  2 min │                                       ┃
+┃   │ ◇ reads part 2 of typo-t…  4 min │                                       ┃
+┃   │ ◇ reads part 4 of typo-t…  6 min │                                       ┃
+┗━ o detail · ↵ open · esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   mission-search             ↵ view   o open   ␣ menu   ? help   q quit

@@ -21,14 +21,14 @@ expression: "screen(&mut app, size)"
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
 │                        │ ┃                                                                       ┃
-╰─ ? keys ───────────────╯ ┗━ + cards · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · mission-search · idle ────────────────────────────────────────────────────── 9 min ─╮
-│ Waits for its next instruction.                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop · branch main · mission                                                                │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + cards · o detail · ↵ open · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   mission-search                      ↵ view   o open   / filter   ␣ menu   ? help   q quit

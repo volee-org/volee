@@ -317,6 +317,22 @@ impl Grid {
         );
     }
 
+    /// The pale cap of a head, an ellipse: what is painted above `y`. Its lowest
+    /// line is in `edge`, when there is room for more than one.
+    pub(crate) fn cap(&mut self, (cx, cy): P, (rx, ry): P, y: f64, edge: Ink) {
+        let (k, dir) = (self.kf(), f64::from(self.dir));
+        let inside = |a: f64, b: f64| ((a - cx) / rx).powi(2) + ((b - cy) / ry).powi(2) <= 1.05;
+        for q in 0..self.px.len() {
+            let (i, j) = (q as i32 % self.w, q as i32 / self.w);
+            let a = dir * (f64::from(i - self.ax) + 0.5) / k;
+            let b = (f64::from(j - self.ay) + 0.5) / k;
+            if inside(a, b) && b < y && self.px[q] != CLEAR {
+                let last = b + 1. / k >= y && inside(a, b - 1. / k);
+                self.px[q] = if last { edge } else { CREAM[4] };
+            }
+        }
+    }
+
     pub(crate) fn poly(&mut self, pts: &[P], tint: impl Fn(f64, f64) -> Ink) {
         self.fill(
             |x, y| {

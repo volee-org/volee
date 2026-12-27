@@ -158,6 +158,12 @@ pub enum Status {
     Question,
     /// Something else in its terminal waits for the person.
     Waiting,
+    /// It ended its turn waiting for the person's word, with no question asked
+    /// (ADR 0065).
+    InWords {
+        /// It said so itself; otherwise volee deduced it from its last message.
+        declared: bool,
+    },
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
@@ -181,7 +187,7 @@ impl Status {
     pub(crate) fn waits_for_you(self) -> bool {
         matches!(
             self,
-            Self::Permission | Self::Question | Self::Waiting | Self::Failed
+            Self::Permission | Self::Question | Self::Waiting | Self::InWords { .. } | Self::Failed
         )
     }
 
@@ -202,7 +208,8 @@ impl Status {
         match self {
             Self::Permission => "permission".to_owned(),
             Self::Question => "question".to_owned(),
-            Self::Waiting => "waits for you".to_owned(),
+            Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
+            Self::InWords { declared: false } => "seems to wait".to_owned(),
             Self::Finished => "finished".to_owned(),
             Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
@@ -217,7 +224,11 @@ impl Status {
 
     pub(crate) fn glyph(self) -> &'static str {
         match self {
-            Self::Permission | Self::Question | Self::Waiting | Self::Waits(_) => "◉",
+            Self::Permission
+            | Self::Question
+            | Self::Waiting
+            | Self::InWords { .. }
+            | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
             Self::Idle => "○",
@@ -231,7 +242,7 @@ impl Status {
         match self {
             Self::Permission => 0,
             Self::Question => 1,
-            Self::Waiting => 2,
+            Self::Waiting | Self::InWords { .. } => 2,
             Self::Failed => 3,
             Self::Finished => 4,
             Self::Result => 5,
@@ -388,8 +399,8 @@ pub(crate) type Hits = Vec<(Rect, String)>;
 #[derive(Clone, Debug)]
 struct Pressed {
     at: Position,
-    /// A message between agents, by its id.
-    message: Option<String>,
+    /// What it does on Messages.
+    click: Option<crate::messages::Click>,
     /// A row, by the session it is about.
     row: Option<String>,
 }
@@ -454,8 +465,8 @@ pub struct App {
     pub(crate) panes: BTreeMap<String, &'static str>,
     /// The second tab of Messages.
     pub(crate) talk: crate::talk::Talk,
-    /// Where a click chooses a message of it, by its place in the page.
-    pub(crate) talk_hits: Vec<(Rect, usize)>,
+    /// The first tab of Messages.
+    pub(crate) inbox: crate::messages::Inbox,
     /// What was under the button when it went down: the click is for that,
     /// even when the list moves before the button is up.
     pressed: Option<Pressed>,
@@ -554,13 +565,20 @@ impl App {
         self.follow_selected(on);
         self.connection = Connection::Online;
         self.talk_is_old();
+        self.follow_answers();
         // Before the selection of an agent that is gone moves elsewhere.
         self.follow_lines();
         let asked = self
             .selected
             .as_deref()
             .is_some_and(|id| self.decision(id).is_some());
+        let on_a_line = self.on_the_inbox()
+            && self
+                .selected
+                .as_ref()
+                .is_some_and(|id| self.inbox_lines().contains(id));
         let on_closed = self.on_a_heading()
+            || on_a_line
             || self.selected.as_deref() == Some(CLOSED) && !self.closed_missions().is_empty();
         // An agent that ended and left the list is not a selection to keep.
         let left = self.selected_agent().is_none_or(|a| !self.shown(a));
@@ -587,10 +605,8 @@ impl App {
             self.selected = next
                 .or_else(|| waiting.map(|a| a.session_id.clone()))
                 .or_else(|| {
-                    self.snapshot
-                        .decisions
-                        .first()
-                        .map(|d| d.session_id.clone())
+                    let first = self.cards().next();
+                    first.map(|d| d.session_id.clone())
                 });
         }
         // Opens once: on All until a lead or a mission exists.
@@ -632,10 +648,42 @@ impl App {
     }
 
     pub(crate) fn decision(&self, session: &str) -> Option<&DecisionCard> {
-        self.snapshot
+        self.cards().find(|d| d.session_id == session)
+    }
+
+    /// Since when `agent` waits for the person, when they may say that it does not:
+    /// volee only read it in its last words, or its session ended, and the agent
+    /// may never be there again to take an answer. What a living agent declares, a
+    /// question or a permission is answered.
+    pub(crate) fn may_set_aside(&self, agent: &UiAgent) -> Option<i64> {
+        let session = &agent.session_id;
+        if self
+            .snapshot
             .decisions
             .iter()
-            .find(|d| d.session_id == session)
+            .any(|d| d.session_id == *session)
+        {
+            return None;
+        }
+        let mut late = self.snapshot.lapsed.iter();
+        if let Some(late) = late.find(|late| late.card.session_id == *session) {
+            return (!agent.alive).then_some(late.card.created_at);
+        }
+        let Status::InWords { declared } = self.own_status(agent) else {
+            return None;
+        };
+        let wait = agent.waits_for_person.as_ref()?;
+        (!declared || !agent.alive).then_some(wait.since)
+    }
+
+    /// Every request that can be answered here: those volee holds, then the
+    /// questions whose hold ended, when the daemon can still send their answer as
+    /// a message (ADR 0065).
+    pub(crate) fn cards(&self) -> impl Iterator<Item = &DecisionCard> {
+        let late = self.snapshot.lapsed.iter();
+        let late = late.filter(|late| late.only_there.is_none());
+        let held = self.snapshot.decisions.iter();
+        held.chain(late.map(|late| &late.card))
     }
 
     pub(crate) fn own_status(&self, agent: &UiAgent) -> Status {
@@ -653,6 +701,14 @@ impl App {
                 DecisionKind::Permission => Status::Permission,
                 DecisionKind::Question => Status::Question,
             };
+        }
+        // Before what it left to read, and also once its session ended: Claude Code
+        // stops one that waited for hours.
+        let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
+            declared: w.declared,
+        });
+        if let Some(waits) = words.filter(|_| !agent.alive) {
+            return waits;
         }
         if !agent.alive {
             // What it left is still to read, whether it runs or not.
@@ -673,6 +729,7 @@ impl App {
             Some(AgentState::Working | AgentState::Launching) => Status::Working,
             Some(AgentState::Failed) => Status::Failed,
             Some(AgentState::Stopped | AgentState::Lost) => Status::Gone,
+            _ if words.is_some() => words.unwrap_or(Status::Idle),
             _ if agent.finished => Status::Finished,
             _ if self.has_result(agent) => Status::Result,
             // At rest with its work in the base; the commit tells it from a
@@ -738,9 +795,15 @@ impl App {
     /// unread: the numbers every view shows.
     pub(crate) fn counts(&self) -> (usize, usize) {
         let agents = &self.snapshot.agents;
+        let there = |a: &UiAgent| {
+            a.alive
+                || a.preparation.is_some()
+                || a.waits_for_person.is_some()
+                || self.decision(&a.session_id).is_some()
+        };
         let waiting = agents
             .iter()
-            .filter(|a| (a.alive || a.preparation.is_some()) && self.status(a).waits_for_you());
+            .filter(|a| there(a) && self.status(a).waits_for_you());
         let to_read = agents.iter().filter(|a| self.own_status(a).is_to_read());
         (waiting.count(), to_read.count())
     }
@@ -1122,7 +1185,7 @@ impl App {
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                View::Messages => self.messages(),
+                View::Messages => self.inbox_lines(),
                 View::Tree if self.level() == Level::Zoom => self.zoomed(),
                 View::Tree => crate::tree::rows(self)
                     .iter()
@@ -1263,9 +1326,14 @@ impl App {
         }
     }
 
+    /// Whether the rail is on screen, for the keys to go to.
+    fn has_rail(&self) -> bool {
+        self.width >= crate::draw::NARROW && crate::layout::chrome(self.view, true).rail
+    }
+
     fn zones(&self) -> Vec<Zone> {
         let mut zones = Vec::new();
-        if self.width >= crate::draw::NARROW {
+        if self.has_rail() {
             zones.push(Zone::Rail);
         }
         zones.push(Zone::View);
@@ -1982,7 +2050,7 @@ impl App {
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
             // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
-            KeyCode::Tab | KeyCode::BackTab if self.width < crate::draw::NARROW => {
+            KeyCode::Tab | KeyCode::BackTab if !self.has_rail() => {
                 self.overlay = Some(Overlay::Rail);
             }
             KeyCode::Tab => self.next_zone(1),
@@ -1999,7 +2067,7 @@ impl App {
                     self.filter.clear();
                 } else if self.view == View::Tree && !self.zoom.on.is_empty() {
                     self.zoom_out();
-                } else if self.width < crate::draw::NARROW {
+                } else if !self.has_rail() {
                     self.overlay = Some(Overlay::Rail);
                 } else {
                     self.zone = Zone::Rail;
@@ -2038,11 +2106,10 @@ impl App {
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
     fn hit(&self, at: Position) -> Pressed {
-        let talk = self.talk_hits.iter().find(|(r, _)| r.contains(at));
         let row = self.hits.iter().rev().find(|(r, _)| r.contains(at));
         Pressed {
             at,
-            message: talk.and_then(|(_, place)| self.talk_id(*place)),
+            click: self.inbox_hit(at),
             row: row.map(|(_, id)| id.clone()),
         }
     }
@@ -2074,19 +2141,21 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
-                let Pressed { message, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
-                if let Some(message) = message {
-                    self.talk_choose(message);
+                let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
+                    self.arm();
+                    return self.played(effect);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                 }
             }
-            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
-            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.wheel(down) {
+                    return None;
+                }
                 if self.view == View::Tree
                     && self.zone == Zone::View
                     && matches!(self.level(), Level::Overview | Level::Zoom)

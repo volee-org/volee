@@ -76,6 +76,8 @@ pub(crate) enum Do {
     TellRole,
     /// `w`: a message, without opening the conversation.
     Write,
+    /// `x`: it does not wait for the person, whatever volee read in its words.
+    NotWaiting,
     /// `A`: start again those that were cut.
     Again,
     CloseMission,
@@ -126,6 +128,7 @@ impl Do {
                 | Self::Edit
                 | Self::Ignore
                 | Self::Write
+                | Self::NotWaiting
         )
     }
 
@@ -175,9 +178,7 @@ impl App {
         match what {
             Do::View => {
                 if let Some(agent) = self.acted_on()
-                    && !agent.alive
-                    && !agent.background
-                    && agent.preparation.is_none()
+                    && !Self::has_a_screen(agent)
                 {
                     return no(format!(
                         "{} has ended: it has no screen.",
@@ -385,6 +386,17 @@ impl App {
                 no("Nothing to resume: no agent was cut.")
             }
             Do::Write => self.can_write(self.agent_here()?),
+            Do::NotWaiting => {
+                let agent = self.agent_here()?;
+                if self.may_set_aside(agent).is_none() {
+                    let name = Self::name(agent);
+                    return no(format!(
+                        "Nothing to set aside: only what volee guesses, or what {name} asked \
+                         before its session ended."
+                    ));
+                }
+                Ok(())
+            }
             Do::CloseMission => self
                 .closable()
                 .map(drop)
@@ -436,7 +448,7 @@ impl App {
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
         // An open request has its own keys, whatever the view under it.
         let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
-        if self.on_the_talk() && !request && what.needs_the_agent_in_front() {
+        if self.talking() && !request && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
@@ -502,6 +514,11 @@ impl App {
         }
     }
 
+    /// Whether `agent` runs, or can be shown all the same.
+    pub(crate) fn has_a_screen(agent: &UiAgent) -> bool {
+        agent.alive || agent.background || agent.preparation.is_some()
+    }
+
     /// The agent the keys act on: the one whose work is open, else the
     /// selection.
     pub(crate) fn acted_on(&self) -> Option<&UiAgent> {
@@ -540,7 +557,12 @@ impl App {
             });
         }
         self.acted_on()
-            .filter(|agent| self.reading_work() || self.shown(agent))
+            // « For you » has lines of agents that ended and left the list.
+            .filter(|agent| {
+                self.reading_work()
+                    || self.shown(agent)
+                    || self.on_the_inbox() && self.inbox_item().is_some()
+            })
             .ok_or_else(|| "No agent is selected.".to_owned())
     }
 
@@ -773,9 +795,17 @@ mod tests {
         ),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
+        ('x', &["x It does not wait"], Do::NotWaiting),
         (
             'o',
-            &["o Open its card", "o whole", "o answer here"],
+            &[
+                "o Open its card",
+                "o whole",
+                " o answer",
+                " o detail",
+                " o result",
+                " o read",
+            ],
             Do::Open,
         ),
         ('A', &["A to resume"], Do::Again),
@@ -861,7 +891,8 @@ mod tests {
                 }
             }
         });
-        assert!(shown > 100 && refused > 100, "{shown} {refused}");
+        // Fewer keys are on screen while nothing is asked: the panel is not there.
+        assert!(shown > 80 && refused > 100, "{shown} {refused}");
     }
 
     #[test]

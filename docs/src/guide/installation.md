@@ -135,9 +135,9 @@ agents keep running.
 
 ### Going back to an older version
 
-A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0
-and 0.24.0 do), and an older one then refuses to start: `the database schema is version
-13, newer than the version 11 this volee supports`. 0.24.1 and later do not: 0.24.0 opens
+A newer volee may upgrade the database the first time it opens it (0.22.0, 0.23.0,
+0.24.0 and 0.26.0 do), and an older one then refuses to start: `the database schema is version
+15, newer than the version 13 this volee supports`. 0.24.1 to 0.25.0 do not: 0.24.0 opens
 their database. Avoid going back to a version before 0.25.0 while missions are open: they may lose their actions,
 and an agent it launches in one has none there. To be able to go back, copy the state **before** you install, with
 the daemon stopped and the windows of volee closed:
@@ -154,7 +154,8 @@ ones, and run the installer of the version you want
 What volee recorded since the copy is lost; your agents, repositories and
 branches are not touched. An older volee also ignores a whole `config.lua` that
 has a key it does not know, such as `prepare`, `disk` or `mouse` for 0.23.1,
-or `birds_after`, `claude.best`, `claude.light` and `repos.<name>.versions` for 0.24.3.
+`birds_after`, `claude.best`, `claude.light` and `repos.<name>.versions` for 0.24.3,
+or `sound.remind_after`, `sound.quiet_hours` and `sound.notify_unfocused` for 0.25.0.
 
 0.23.0 also erases hook events older than 14 days, a minute after its first
 start. To keep them, write `history = { days = 0 }` in `config.lua` before.

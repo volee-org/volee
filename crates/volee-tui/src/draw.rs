@@ -3,7 +3,7 @@
 //! terminal and write nothing when they are equal.
 
 pub(crate) mod cards;
-mod panel;
+pub(crate) mod panel;
 mod table;
 pub(crate) mod windows;
 pub(crate) mod zoom;
@@ -36,7 +36,7 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
-    app.talk_hits.clear();
+    app.inbox.hits.clear();
     app.still();
     app.act.whole = None;
     map::clear();
@@ -102,10 +102,10 @@ pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
         crate::aviary::draw(app, buffer);
         return;
     }
-    top(app, buffer, area);
+    app.inbox.low = top(app, buffer, area);
     let status_y = area.bottom() - 1;
     let body = Rect::new(area.x, area.y + 3, area.width, area.height - 4);
-    let asked = !app.snapshot.decisions.is_empty();
+    let asked = app.cards().next().is_some();
     let kept = !app.closed_missions().is_empty();
     if let Some(wizard) = &app.setup {
         let home = app.host.as_ref().map(|h| h.home()).unwrap_or_default();
@@ -153,11 +153,17 @@ pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     // What came of an action takes the place of the panel on a small screen.
     let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
-    let panel_height = if reads { 0 } else { panel_height(body.height) };
+    let chrome = crate::layout::chrome(app.view, !reads && panel::serves(app));
+    let panel_height = if chrome.panel {
+        panel::lines(app, body.width).min(panel_most(body.height))
+    } else {
+        0
+    };
+    app.zoom.panel = panel_height;
     let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
     let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
     let mut view = upper;
-    if body.width >= NARROW {
+    if chrome.rail && body.width >= NARROW {
         let width = if body.width >= WIDE { 32 } else { 26 };
         let left = Rect::new(upper.x, upper.y, width, upper.height);
         view = Rect::new(
@@ -181,7 +187,7 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
         cards::tree(app, buffer, view);
     }
     // The whole request is in the panel: the keys may decide from here.
-    if reads {
+    if !chrome.panel {
         return;
     }
     if let Some(id) = panel::action(app, buffer, lower) {
@@ -193,13 +199,9 @@ fn size(columns: usize) -> u16 {
     u16::try_from(columns).unwrap_or(u16::MAX)
 }
 
-fn panel_height(body: u16) -> u16 {
-    match body {
-        0..=14 => 5,
-        15..=21 => 7,
-        22..=35 => 9,
-        _ => 8,
-    }
+/// The most lines the panel takes of `body`: what is longer opens with `o`.
+fn panel_most(body: u16) -> u16 {
+    (body * 2 / 5).max(5)
 }
 
 /// Writes `text` from `x`, cut with an ellipsis to `width` columns; returns
@@ -318,7 +320,8 @@ pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) 
     Rect::new(area.x + 1, area.y + 1, area.width - 2, area.height - 2)
 }
 
-fn top(app: &App, buffer: &mut Buffer, area: Rect) {
+/// The three lines of the header; whether a banner took the second one.
+fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     let width = area.width;
     let mut x = put(buffer, area.x + 2, area.y, 7, "VOLEE", bold(theme::MAUVE)) + 3;
     for (index, view) in View::ALL.iter().enumerate() {
@@ -345,19 +348,45 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) {
     if at > x {
         put(buffer, at, area.y, width - at, &right, fg(theme::DIM));
     }
-    counters(app, buffer, Rect::new(area.x, area.y + 1, width, 1));
+    let line = Rect::new(area.x, area.y + 1, width, 1);
+    let bannered = banner(app, buffer, line);
+    if app.view == View::Messages && app.setup.is_none() {
+        // Its tabs and its counts go there.
+        if bannered {
+            return true;
+        }
+        let words = wrong(app).join(" · ");
+        if words.is_empty() {
+            return false;
+        }
+        put(
+            buffer,
+            line.x + 1,
+            line.y,
+            width,
+            &words,
+            bold(theme::YELLOW),
+        );
+        return true;
+    }
+    if !bannered {
+        counts(app, buffer, line);
+    }
     for x in area.x..area.right() {
         buffer[(x, area.y + 2)]
             .set_symbol("─")
             .set_style(fg(theme::FAINT));
     }
+    bannered
 }
 
-#[allow(clippy::too_many_lines)] // One line, read from left to right.
-fn counters(app: &App, buffer: &mut Buffer, area: Rect) {
-    if !banner(app, buffer, area) {
-        counts(app, buffer, area);
-    }
+/// What is wrong on this machine, said as long as it is.
+fn wrong(app: &App) -> Vec<String> {
+    let disk = app.snapshot.disk_low;
+    let disk = disk.map(|free| format!("only {free} GB free"));
+    disk.into_iter()
+        .chain(app.snapshot.unreadable.clone())
+        .collect()
 }
 
 /// What takes the place of the counts; `false` when nothing does.
@@ -479,8 +508,8 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {to_read} to read");
         x = put(buffer, x, area.y, area.width, &words, fg(theme::GREEN));
     }
-    if let Some(free) = app.snapshot.disk_low {
-        let words = format!(" · only {free} GB free");
+    for words in wrong(app) {
+        let words = format!(" · {words}");
         x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
     }
     x
@@ -618,6 +647,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         Status::Permission
         | Status::Question
         | Status::Waiting
+        | Status::InWords { .. }
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
         Status::Finished | Status::Result => theme::GREEN.into(),
@@ -1146,8 +1176,20 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         put(buffer, x, area.y, room, note, fg(theme::YELLOW));
         return;
     }
+    let here = app.message_keys(area.right().saturating_sub(x + 2));
     let subject = if app.filtering || !app.filter.is_empty() {
         format!("/{}{}", app.filter, if app.filtering { "▏" } else { "" })
+    } else if here.is_some() || app.conversing() {
+        // The request on screen says whose it is, and a conversation whose two.
+        String::new()
+    } else if let act::Mode::Write { session, .. } = &app.act.mode {
+        // Not always the agent selected: a message can be answered.
+        let agent = app
+            .snapshot
+            .agents
+            .iter()
+            .find(|a| a.session_id == *session);
+        agent.map(|agent| app.title(agent)).unwrap_or_default()
     } else if app.snapshot.agents.is_empty() {
         "no agent".to_owned()
     } else {
@@ -1155,6 +1197,13 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             .map(|agent| app.title(agent))
             .unwrap_or_default()
     };
+    let named = x;
+    // Without the panel, where the last message is is said here.
+    let news = app
+        .selected_agent()
+        .filter(|_| here.is_none() && acting.is_none() && !panel::serves(app))
+        .and_then(|agent| crate::write::news(agent, app.now));
+    let news = news.map(|letter| (format!("✉ {}", letter.words()), crate::write::color(letter)));
     x = put(buffer, x, area.y, area.width / 3, &subject, fg(theme::TEXT)) + 2;
     let mut keys: Vec<String> = Vec::new();
     if let Some((_, _, hint)) = acting {
@@ -1174,6 +1223,8 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         keys.push("esc close".to_owned());
     } else if app.filtering {
         keys.push("↵ keep   esc clear".to_owned());
+    } else if let Some(here) = here {
+        keys.push(here);
     } else if let Some(held) = asked
         && (newcomer || app.demo.is_some())
     {
@@ -1251,6 +1302,20 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     }
     let width = u16::try_from(keys.width()).unwrap_or(0);
     let at = area.right().saturating_sub(width + 2).max(x);
+    if let Some((words, color)) = news {
+        // The view shows which agent is selected: its name leaves the room.
+        let long = size(words.width());
+        let from = if x + long + 2 > at {
+            for column in named..at {
+                buffer[(column, area.y)].reset();
+            }
+            named
+        } else {
+            x
+        };
+        let room = at.saturating_sub(from + 2);
+        put(buffer, from, area.y, room, &words, fg(color));
+    }
     put(
         buffer,
         at,

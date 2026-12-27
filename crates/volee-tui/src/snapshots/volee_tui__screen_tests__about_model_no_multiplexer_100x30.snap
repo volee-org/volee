@@ -21,14 +21,14 @@ expression: model
 │    ║  directory  /work/shop-web                                                             ║    ┃
 │    ║  process    48000                                                                      ║    ┃
 │    ║  session    web-checkout                                                               ║    ┃
-╰─ ? ║                                                                                        ║ow ━┛
-╭─ ▸ ║  Edit: src/cart/CartPage.tsx                                                           ║in ─╮
-│ Edi║                                                                                        ║    │
-│    ║  esc close                                                                             ║    │
-│    ║                                                                                        ║    │
-│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    │
-│                                                                                                  │
-│ repo shop-web · branch feat/checkout · worker of checkout                                        │
-│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│    ║                                                                                        ║    ┃
+│    ║  Edit: src/cart/CartPage.tsx                                                           ║    ┃
+│    ║                                                                                        ║    ┃
+│    ║  esc close                                                                             ║    ┃
+│    ║                                                                                        ║    ┃
+│    ╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 4 hidden · . show ━┛
   TREE   web-checkout                                                                    esc close

@@ -148,8 +148,11 @@ pub struct Plan {
     /// Those that live and are not stopped, by session. The report names them,
     /// and the daemon refuses the close when another one lives.
     pub leaves: Vec<String>,
-    /// The sessions of those agents.
+    /// The sessions of those agents, those they had before too.
     pub sessions: Vec<String>,
+    /// The programs left in the terminals they were moved out of with the left
+    /// arrow: only the person closes those.
+    pub terminals: Vec<u32>,
     /// The worktrees of the mission's agents, those that stay too.
     pub places: Vec<PathBuf>,
     /// Programs tied to the mission, as far as the plan could see (set where
@@ -187,6 +190,9 @@ pub struct Report {
     /// Programs that seem left by the mission and still run: not proven its
     /// own, or that did not quit.
     pub left: Vec<Program>,
+    /// The mission is closed, and none of its agents stays with what was kept:
+    /// a second close would not find it.
+    pub adrift: bool,
 }
 
 /// The text Claude Code's listing gives for a session that ended.
@@ -327,7 +333,8 @@ pub fn plan(
         })
         .collect();
     plan.launches = gone.iter().filter_map(|a| a.launch.clone()).collect();
-    plan.sessions = gone.iter().map(|a| a.session_id.clone()).collect();
+    plan.sessions = gone.iter().flat_map(|a| sessions_of(a)).collect();
+    plan.terminals = gone.iter().flat_map(|a| terminals_of(a)).collect();
     let ended: Vec<String> = ended.into_iter().map(display_name).collect();
     let stopping: Vec<&str> = plan
         .stop
@@ -632,6 +639,7 @@ impl Plan {
                 .filter(|p| !p.proven)
                 .cloned()
                 .collect(),
+            adrift: false,
         }
     }
 }
@@ -702,7 +710,7 @@ impl Report {
                 "Kept the worktree of {}{branch}: {}.",
                 note.name, note.why
             ));
-            if let Some(word) = &note.consent {
+            if let Some(word) = note.consent.as_ref().filter(|_| !self.adrift) {
                 lines.push(format!(
                     "  To remove it anyway, and lose that: {} mission close {} --remove {word}",
                     volee_proto::command_name(),
@@ -722,7 +730,11 @@ impl Report {
         let stays = [&self.kept, &self.unknown, &self.untouched]
             .iter()
             .any(|notes| !notes.is_empty());
-        if stays && !self.dry_run {
+        if self.adrift {
+            lines.push(
+                "Worktrees is where to remove what was kept, once its reason is gone.".to_owned(),
+            );
+        } else if stays && !self.dry_run {
             lines.push(format!(
                 "What stays can be taken up later, once its reason is gone: {} mission close {}",
                 volee_proto::command_name(),
@@ -735,11 +747,22 @@ impl Report {
     /// Everything that was done, then the error that ended the close: what
     /// was stopped or removed is never lost with it.
     fn unfinished(&self, error: &str) -> String {
+        let nothing = self.stopped.is_empty()
+            && self.ended.is_empty()
+            && self.tidied.is_empty()
+            && self.unknown.is_empty()
+            && self.decided.is_empty();
+        if nothing {
+            let stay = self.untouched.iter();
+            let stay = stay.map(|note| format!("\nNot touched: {}: {}", note.name, note.why));
+            return error.to_owned() + &stay.collect::<String>();
+        }
+        // The daemon speaks of its own part: something changed before it.
+        let error = error
+            .strip_prefix(volee_proto::mission::NOT_CLOSED)
+            .map_or(error, str::trim_start);
         // The first line says that the mission is closed: it is not.
         let mut lines: Vec<String> = self.lines().into_iter().skip(1).collect();
-        if lines.is_empty() {
-            return error.to_owned();
-        }
         lines.insert(0, "Done before the close failed:".to_owned());
         lines.push(format!("The close is not finished: {error}"));
         lines.push("Close it again to take up the rest.".to_owned());
@@ -933,6 +956,19 @@ pub(crate) fn one_worktree(folder: &Path, name: &str, reach: &Reach) -> Result<T
     }
 }
 
+/// The session of `agent` and those it had before: what it started carries the
+/// one it had then.
+fn sessions_of(agent: &UiAgent) -> impl Iterator<Item = String> + '_ {
+    let before = agent.earlier.iter().map(|one| &one.session);
+    std::iter::once(&agent.session_id).chain(before).cloned()
+}
+
+/// The programs of its earlier sessions that are not its own.
+fn terminals_of(agent: &UiAgent) -> impl Iterator<Item = u32> + '_ {
+    let earlier = agent.earlier.iter().filter_map(|one| one.pid);
+    earlier.filter(|pid| agent.pid != Some(*pid))
+}
+
 /// The plan that ends one worker and removes its worktree. `Err` when a program
 /// that may be somebody else's runs in there.
 pub(crate) fn plan_of_one(
@@ -951,11 +987,11 @@ pub(crate) fn plan_of_one(
             .into_iter()
             .collect(),
         launches: vec![record.id.clone()],
-        sessions: agent
-            .map(|agent| agent.session_id.clone())
-            .or_else(|| record.session_id.clone())
-            .into_iter()
-            .collect(),
+        sessions: agent.map_or_else(
+            || record.session_id.clone().into_iter().collect(),
+            |agent| sessions_of(agent).collect(),
+        ),
+        terminals: agent.into_iter().flat_map(terminals_of).collect(),
         // Only its own folder: the one of the mission has other workers.
         places: tidy.iter().map(|tidy| tidy.path.clone()).collect(),
         stop: stop.into_iter().collect(),
@@ -969,7 +1005,11 @@ pub(crate) fn plan_of_one(
         .filter(|program| !program.proven)
         .cloned()
         .collect();
-    if let Some(note) = plan.tidy.iter().find_map(|tidy| occupied(tidy, &foreign)) {
+    if let Some(note) = plan
+        .tidy
+        .iter()
+        .find_map(|tidy| occupied(tidy, &foreign, &plan.terminals))
+    {
         return Err(note.why);
     }
     Ok(plan)
@@ -1001,7 +1041,7 @@ pub(crate) fn end_one(plan: &Plan, report: &mut Report, reach: &Reach) -> Result
 pub(crate) fn tidy_the_one(plan: &Plan, by: Option<&str>, report: &mut Report, reach: &Reach) {
     report.tidied.clear();
     for tidy in &plan.tidy {
-        if let Some(note) = occupied(tidy, &report.left) {
+        if let Some(note) = occupied(tidy, &report.left, &plan.terminals) {
             report.kept.push(note);
             continue;
         }
@@ -1226,7 +1266,7 @@ pub fn run(
             report.kept.push(tidy.stays(unread(why)));
             continue;
         }
-        if let Some(note) = occupied(tidy, &left) {
+        if let Some(note) = occupied(tidy, &left, &plan.terminals) {
             report.kept.push(note);
             continue;
         }
@@ -1244,6 +1284,7 @@ pub fn run(
             under_lead.push(name);
         }
     }
+    let adrift = under_lead.is_empty() && !(report.kept.is_empty() && report.unknown.is_empty());
     let params = CloseMissionParams {
         name: plan.mission.clone(),
         summary: closing.summary.clone(),
@@ -1260,6 +1301,7 @@ pub fn run(
     }
     blocking::call::<RecordsCloseMission>(&reach.socket, params, QUICK)
         .map_err(|error| report.unfinished(&error.to_string()))?;
+    report.adrift = adrift;
     // Only in the window: a person decided, and the daemon asks who.
     if closing.by.is_none() {
         decide::carry_out(plan, &mut report, reach, SETTLE.1);
@@ -1521,19 +1563,33 @@ const QUICK: Duration = Duration::from_secs(60);
 
 /// Keeps a worktree where a program that seems left by the mission still
 /// runs: removing it would pull the floor from under that program.
-fn occupied(tidy: &Tidy, left: &[Program]) -> Option<Note> {
-    let program = left.iter().find(|p| {
-        p.cwd
-            .as_deref()
-            .is_some_and(|cwd| cwd.starts_with(&tidy.path))
-    })?;
+fn occupied(tidy: &Tidy, left: &[Program], terminals: &[u32]) -> Option<Note> {
+    let inside = |program: &&Program| {
+        let cwd = program.cwd.as_deref();
+        cwd.is_some_and(|cwd| cwd.starts_with(&tidy.path))
+    };
+    // What runs under that terminal goes with it.
+    let first = left
+        .iter()
+        .filter(inside)
+        .find(|p| terminals.contains(&p.pid));
+    let why = if let Some(first) = first {
+        format!(
+            "the terminal it was in before the left arrow is still open there, on Claude Code's \
+             list of agents (process {}): quit it",
+            first.pid
+        )
+    } else {
+        let program = left.iter().find(inside)?;
+        format!(
+            "a program still runs in it, which seems left by the mission: {}",
+            program.line()
+        )
+    };
     Some(Note {
         name: tidy.name.clone(),
         branch: Some(tidy.branch.clone()),
-        why: format!(
-            "a program still runs in it, which seems left by the mission: {}",
-            program.line()
-        ),
+        why,
         ..Note::default()
     })
 }

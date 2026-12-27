@@ -133,6 +133,10 @@ pub(crate) fn step(snapshot: &Snapshot, letter: &StoredLetter, now: i64) -> Step
     if snapshot.error.is_some() || snapshot.updated_at.is_none() {
         return Step::Hold("Claude Code does not list its sessions now".to_owned());
     }
+    // Started again, there would be two of it (ADR 0063).
+    if let Some(why) = volee_proto::mission::doubt_of(agent) {
+        return Step::Hold(format!("{why}. Your message is kept until then"));
+    }
     match &agent.ended {
         Some(Ended::WithItsMission) => {
             return Step::Hold("its mission is being closed".to_owned());
@@ -421,7 +425,11 @@ impl Post {
     }
 
     fn lost(&self, letter: &StoredLetter, why: &str) -> Result<(), StoreError> {
-        if self.store().letter_lost(letter.id, why, now_ms())? {
+        let session = &letter.session_id;
+        if self
+            .store()
+            .letter_lost(letter.id, session, why, now_ms())?
+        {
             self.note(letter, false, &format!("NOT arrived: {why}"));
         }
         Ok(())
@@ -460,7 +468,15 @@ impl Post {
 
     /// Hands one message over, if it still can be.
     fn carry(&self, letter: &StoredLetter) -> Result<Carried, StoreError> {
-        // Looked at right before: the messages before this one took time.
+        // Looked at right before: the messages before this one took time, and its
+        // agent may have gone on in another session with it (ADR 0063).
+        let Some(letter) = &self
+            .store()
+            .letter(letter.id)?
+            .filter(|now| now.state == LetterState::Waiting && now.session_id == letter.session_id)
+        else {
+            return Ok(Carried::Next);
+        };
         let Some(snapshot) = self.ui.with_roles() else {
             return Ok(Carried::Later);
         };
@@ -517,7 +533,8 @@ impl Post {
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
         let handed = self.actions.hand(&subject, (&text, !is_reminder), || {
-            match self.store().claim_letter(letter.id, now_ms()) {
+            let session = &letter.session_id;
+            match self.store().claim_letter(letter.id, session, now_ms()) {
                 Ok(mine) => mine,
                 Err(error) => {
                     failed = Some(error);
@@ -747,7 +764,9 @@ pub(crate) async fn send(
         )));
     }
     let (caller, snapshot) = caller_of(shared, peer, params.by).await;
-    let agent = match addressee(&snapshot, &params.to) {
+    // An interface may still show the session it was in before (ADR 0063).
+    let ways = crate::follow::Ways::read(&post.store());
+    let agent = match addressee(&snapshot, ways.end(&params.to)) {
         Ok(agent) => agent,
         Err(why) => return Ok(refused(why)),
     };

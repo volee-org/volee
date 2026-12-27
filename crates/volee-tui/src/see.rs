@@ -109,7 +109,7 @@ impl Going<'_> {
         if self.info.background {
             // No adapter is asked: a pane found by directory is a guess, and
             // the session is not in it.
-            let short: String = self.session.chars().take(8).collect();
+            let short = self.info.attach_id(self.session);
             words = Some(vec![self.claude.to_owned(), "attach".to_owned(), short]);
         } else {
             let whereabouts = whereabouts(self.info);
@@ -276,7 +276,7 @@ fn whereabouts_in_words(
         ];
     }
     if info.background {
-        let short: String = session.chars().take(8).collect();
+        let short = info.attach_id(session);
         return vec![
             "It runs in Claude Code's background: it has no pane.".to_owned(),
             "↵ opens it here, in volee. In another terminal:".to_owned(),
@@ -407,6 +407,12 @@ mod tests {
             ..PaneInfo::default()
         };
         assert!(report(none(), &background).contains("claude attach 7c31e0b2"));
+        // Cleared there, it keeps the name of its first session.
+        let cleared = PaneInfo {
+            handle: Some("1a2b3c4d".to_owned()),
+            ..background
+        };
+        assert!(report(none(), &cleared).contains("claude attach 1a2b3c4d"));
         let mut tmux = PaneInfo::default();
         tmux.env.insert("TMUX".into(), "/tmp/t,1,0".into());
         tmux.env.insert("TMUX_PANE".into(), "%12".into());

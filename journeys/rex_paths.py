@@ -113,8 +113,8 @@ def run(j):
     base = git("rev-parse", "main").stdout.strip()
     K.clear_filter(ui)
     ui.keys("3")
-    j.require("Messages shows the finished work to read", ui.sees("TO READ", timeout=40))
-    ui.keys("1")
+    j.require("Messages shows the finished work to read", ui.sees("1 to read", timeout=40))
+    ui.keys("q")  # The Tree again: a digit is an answer in Messages.
     j.require("the worker is selected", select(work))
     ui.keys("o")
     j.require("o opens the work: its summary, and where it goes",

@@ -11,6 +11,9 @@ use volee_proto::methods::{AgentCard, AgentsView, ViewAgents, ViewParams};
 use crate::connect::connect_or_start;
 use crate::text;
 
+/// How much the table shows of what an agent waits for, in characters.
+const WHY_WIDTH: usize = 60;
+
 /// Prints the agents as a table, or as JSON with `--json`. Sessions whose
 /// process ended are left out unless `all`.
 pub(crate) async fn run(json: bool, all: bool) -> Result<()> {
@@ -91,6 +94,22 @@ fn name(card: &AgentCard) -> String {
 }
 
 fn state(card: &AgentCard) -> String {
+    if let Some(wait) = &card.waits_for_person {
+        let says = if wait.declared {
+            "waits for you"
+        } else {
+            "seems to wait for you"
+        };
+        let ended = if card.alive { "" } else { "ended, " };
+        let why = text::one_line(&wait.why);
+        let short: String = why.chars().take(WHY_WIDTH).collect();
+        let more = if short.len() < why.len() {
+            "\u{2026}"
+        } else {
+            ""
+        };
+        return format!("{ended}{says}: {short}{more}");
+    }
     let label = match &card.state {
         AgentState::Launching => "launching",
         AgentState::Working => "working",
@@ -201,11 +220,13 @@ mod tests {
             session_id: "0123456789abcdef".into(),
             name: Some(name.into()),
             background: false,
+            handle: None,
             alive: true,
             pid: Some(1),
             cwd: PathBuf::from("/work/alpha"),
             started_at: None,
             waiting_for: None,
+            waits_for_person: None,
             state,
             repo: None,
             git: None,
@@ -330,6 +351,37 @@ mod tests {
             table.contains("needs input: an answer to a question"),
             "{table}"
         );
+    }
+
+    #[test]
+    fn one_that_waits_in_its_words_is_not_called_idle() {
+        let of = |declared, alive, why: &str| {
+            let mut card = card("taxes", AgentState::Idle);
+            card.alive = alive;
+            card.waits_for_person = Some(volee_proto::ui::WaitsForPerson {
+                since: 1,
+                why: why.to_owned(),
+                declared,
+            });
+            // The state Claude Code gives stays what it was.
+            let json = serde_json::to_value(&card).unwrap();
+            assert_eq!(json["state"], serde_json::json!(AgentState::Idle));
+            assert_eq!(json["waits_for_person"]["declared"], declared);
+            render(&AgentsView {
+                agents: vec![card],
+                ..AgentsView::default()
+            })
+        };
+        let said = of(true, true, "your go");
+        assert!(said.contains("  waits for you: your go"), "{said}");
+        assert!(!said.contains("idle"), "{said}");
+        let guess = of(false, true, &"long ".repeat(40));
+        assert!(guess.contains("seems to wait for you: long "), "{guess}");
+        assert!(guess.contains('\u{2026}'), "{guess}");
+        let ended = of(false, false, "your go");
+        assert!(ended.contains("ended, seems to wait for you"), "{ended}");
+        let plain = serde_json::to_value(card("a", AgentState::Idle)).unwrap();
+        assert!(plain.get("waits_for_person").is_none());
     }
 
     #[test]

@@ -21,13 +21,13 @@ expression: "screen(&mut app, width, height)"
 │   ● nightly-deps     ● │ ┃  ▾ ON THEIR OWN                                                       ┃
 │   ○ try-ratatui      ○ │ ┃      ● nightly-deps   working    1 h    shop     38%                  ┃
 │                        │ ┃      ○ try-ratatui    idle       52 min sandbox  ?                    ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
 ╰─ ? keys ───────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ╭─ ▸ worker · old-under · finished ─────────────────────────────────────────────────────── 26 min ─╮
 │ +40 −0 ↑1 in 2 files · 1 commits                                                                 │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
 │ repo shop-docs · branch docs/orders · worker · no mission                                        │
 │ d diff   o read the work   f ask for a fix   w write   ↵ view                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

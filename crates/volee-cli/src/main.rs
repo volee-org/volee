@@ -122,6 +122,19 @@ enum Command {
     /// else delivers, and never into another branch. Refused, with what to
     /// do, when somebody delivered before you or is changing the same file.
     Deliver,
+    /// Say that only the person's word unblocks you, and what you wait for.
+    /// Typed by an agent, from its own session, right before it ends its turn:
+    /// the person sees it, hears it, and answers from volee. For an agent that
+    /// has no tool to ask a question with, and that volee lists: a session of
+    /// Claude Code.
+    Waits {
+        /// What you wait for, in one line.
+        #[arg(required_unless_present = "over", conflicts_with = "over")]
+        why: Option<String>,
+        /// You no longer wait for what you said.
+        #[arg(long)]
+        over: bool,
+    },
     /// Say that the action you do is done, and what came of it. Typed by the
     /// agent that does it, from its own session. The next one asked reaches it
     /// by itself; what it proposes waits for the person or the lead above. For
@@ -948,6 +961,7 @@ fn async_main(command: Command) -> ExitCode {
                 model,
                 effort,
             } => cmd::work::fix(repo, words, model, effort).await,
+            Command::Waits { why, over: _ } => cmd::lead_acts::waits(why).await,
             Command::Done {
                 result,
                 next,

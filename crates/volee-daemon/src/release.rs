@@ -12,6 +12,7 @@ use volee_proto::mission::display_name;
 use volee_proto::records::{EndingParams, LaunchRecord, Seat};
 use volee_proto::trees::{Looking, Release, ReleaseParams, ReleaseStep};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::waits::{Unanswered, unanswered};
 use volee_store::NewJournalEntry;
 
 use crate::delegation::{self, Caller};
@@ -87,14 +88,31 @@ pub(crate) fn may(
     }
 }
 
+/// What the person did not answer to it, in words. It holds the worker back even
+/// when its session ended: the answer would start it again.
+fn waits(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
+    let said = match unanswered(snapshot, agent)? {
+        Unanswered::Asked(_) => {
+            return Some("it asks something that nobody answered yet".to_owned());
+        }
+        Unanswered::InWords(wait) if wait.declared => "it says that it waits for the person",
+        Unanswered::InWords(_) => {
+            return Some(
+                "it seems to wait for the person, who answers it or sets that aside (`x` in For \
+                 you)"
+                    .to_owned(),
+            );
+        }
+    };
+    Some(said.to_owned())
+}
+
 /// Why the session must not be ended now, from what the interfaces show.
 fn busy(snapshot: &Snapshot, agent: &UiAgent) -> Option<String> {
-    let asked = snapshot
-        .decisions
-        .iter()
-        .any(|card| card.session_id == agent.session_id);
     let state = agent.state.as_ref();
-    if asked || matches!(state, Some(AgentState::NeedsInput { .. })) {
+    if let Some(why) = waits(snapshot, agent) {
+        Some(why)
+    } else if matches!(state, Some(AgentState::NeedsInput { .. })) {
         Some("it asks something that nobody answered yet".to_owned())
     } else if matches!(state, Some(AgentState::Working | AgentState::Launching)) {
         Some("it is working".to_owned())
@@ -159,6 +177,7 @@ pub(crate) async fn release(
     let store = crate::ui::launch_store(shared)?;
     let launches = blocking(move || store.open()).await?;
     let launches = launches.map_err(DaemonError::Unavailable)?;
+    let launches = crate::trees::with_links(launches, &snapshot);
     let refused = |message: String| {
         Ok(Release {
             message,
@@ -170,6 +189,13 @@ pub(crate) async fn release(
         .or_else(|| called(&launches, &params.session_id))
         .cloned()
     else {
+        if crate::trees::opened_by_hand(&launches, &snapshot, &params.session_id).is_some() {
+            return refused(
+                "refused: volee did not launch this session, the person opened it: only the \
+                 person ends it. What it delivered is in the mission"
+                    .to_owned(),
+            );
+        }
         return refused(
             "refused: only a worker of a mission with a branch of its own is released. The \
              others leave when the mission is closed"
@@ -235,6 +261,12 @@ pub(crate) async fn release(
             }
             _ => {}
         }
+    }
+    let mut record = record;
+    // Launched for a mission of its own and linked to this one since: that
+    // worktree is of the first mission, and stays.
+    if let Some(seat) = &mut record.seat {
+        seat.own &= !crate::trees::is_of_a_mission(&launches, &seat.folder);
     }
     Ok(Release {
         ok: true,
@@ -302,7 +334,15 @@ async fn holds(
         return Ok(Some(why));
     }
     let agent = snapshot.agents.iter().find(|a| a.session_id == session);
-    let running = agent.filter(|agent| agent.alive && step != ReleaseStep::Done);
+    // Taken for ended, it would run on with its worktree gone.
+    if let Some(why) = agent.and_then(volee_proto::mission::doubt_of) {
+        return Ok(Some(why));
+    }
+    let there = agent.filter(|_| step != ReleaseStep::Done);
+    if let Some(why) = there.and_then(|agent| waits(snapshot, agent)) {
+        return Ok(Some(why));
+    }
+    let running = there.filter(|agent| agent.alive);
     if let Some(agent) = running {
         if let Some(why) = busy(snapshot, agent) {
             return Ok(Some(why));
@@ -437,4 +477,58 @@ async fn done(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::ui::WaitsForPerson;
+
+    use super::*;
+
+    #[test]
+    fn a_worker_that_waits_for_the_person_is_not_released() {
+        let of = |alive: bool, waits: Option<bool>| {
+            let agent = UiAgent {
+                session_id: "api".to_owned(),
+                alive,
+                state: Some(AgentState::Idle),
+                waits_for_person: waits.map(|declared| WaitsForPerson {
+                    since: 1,
+                    why: "I wait for your go.".to_owned(),
+                    declared,
+                }),
+                ..UiAgent::default()
+            };
+            waits_of(&agent)
+        };
+        for alive in [true, false] {
+            assert_eq!(of(alive, None), None);
+            assert!(of(alive, Some(true)).unwrap().contains("it says"));
+            assert!(of(alive, Some(false)).unwrap().contains("it seems"));
+        }
+        // Its hold ended with its session, and the answer goes as a message.
+        let card = serde_json::json!({
+            "id": "q", "kind": "question", "session_id": "api", "tool_name": "AskUserQuestion",
+            "summary": "Which?", "tool_input": {}, "suggestions": [], "questions": [],
+            "created_at": 1, "expires_at": 0
+        });
+        let late = serde_json::json!({"card": card, "at": 2});
+        let snapshot = Snapshot {
+            lapsed: vec![serde_json::from_value(late).unwrap()],
+            ..Snapshot::default()
+        };
+        let agent = UiAgent {
+            session_id: "api".to_owned(),
+            ..UiAgent::default()
+        };
+        assert!(
+            waits(&snapshot, &agent)
+                .unwrap()
+                .contains("nobody answered")
+        );
+    }
+
+    fn waits_of(agent: &UiAgent) -> Option<String> {
+        waits(&Snapshot::default(), agent)
+    }
 }

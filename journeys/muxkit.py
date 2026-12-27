@@ -291,7 +291,7 @@ def steps(j, mux):
             agent.listed() is not None and there in mux.panes())
 
     # ---- p: in the multiplexer ----------------------------------------------------------
-    j.check("the panel offers p", ui.sees("p view in " + mux.name))
+    j.check("the bottom line offers p", ui.sees("p view in " + mux.name))
     ui.keys("p")
     j.check("p shows the agent's pane", j.wait(lambda: mux.focused() == there, 10), mux.focused())
     mux.focus(volee)

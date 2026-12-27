@@ -99,7 +99,7 @@ pub enum RunError {
     Terminal(#[from] io::Error),
 }
 
-enum Message {
+pub(crate) enum Message {
     Input(Event),
     /// What a look asked by `p` found.
     Answered(String, Result<live::Sight, String>),
@@ -329,6 +329,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
     let mut selection = Select::default();
+    let mut focus = crate::focus::Focus::new(options.socket.clone());
     let copies = clipboard(&options.mouse, &env, &sender);
     let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
@@ -348,6 +349,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         for message in pending.into_iter().chain(receiver.try_iter()) {
             let app_now = now();
             app.now = app_now;
+            focus.heard(&message);
             let typed = matches!(message, Message::Input(_));
             // What is typed goes to the demo while it is open.
             if let Some(demo) = demo.as_deref_mut() {
@@ -642,10 +644,15 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     release();
                 }
                 ratatui::restore();
-                let ran = Command::new(&here.argv[0])
-                    .args(&here.argv[1..])
-                    .current_dir(&here.cwd)
-                    .status();
+                let ran = app.step_aside(
+                    |asked| call(asked, &options.socket, &sender),
+                    || {
+                        Command::new(&here.argv[0])
+                            .args(&here.argv[1..])
+                            .current_dir(&here.cwd)
+                            .status()
+                    },
+                );
                 terminal = match ratatui::try_init() {
                     Ok(terminal) => terminal,
                     Err(error) => break 'interface Err(error.into()),
@@ -682,15 +689,18 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 call(&asked, &options.socket, &sender);
             }
         }
-        for next in [app.next_read(), app.next_work()] {
+        for next in [app.next_read(), app.next_work(), app.answer_due()] {
             if let Some(Effect::Call(asked)) = next {
                 call(&asked, &options.socket, &sender);
             }
         }
         let shown = front(&mut demo, &mut app);
         shown.now = now();
-        if let Some(Effect::Call(asked)) = shown.idles() {
-            call(&asked, &options.socket, &sender);
+        let due = shown.answer_due();
+        for next in [shown.idles(), shown.played(due)] {
+            if let Some(Effect::Call(asked)) = next {
+                call(&asked, &options.socket, &sender);
+            }
         }
         shown.sample();
         let size = match terminal.size() {
@@ -768,6 +778,13 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
             Err(RecvTimeoutError::Disconnected) => break Ok(()),
         };
     };
+    // What was answered in the last seconds leaves before the interface does.
+    while let Some(Effect::Call(Call::Decide(id, decision))) = app.answer_left() {
+        let answer = DecideParams { id, decision };
+        if let Err(error) = blocking::call::<Decide>(&options.socket, answer, LAST_ANSWER) {
+            tracing::warn!("an answer did not leave: {error}");
+        }
+    }
     live::io::tell_keys_apart(false, tmux);
     drop(viewed);
     drop(tool);
@@ -1034,6 +1051,9 @@ fn fetch_settings(socket: &Path, sender: &Sender<Message>) {
     });
 }
 
+/// How long the last answers may take to leave when the interface quits.
+const LAST_ANSWER: Duration = Duration::from_secs(5);
+
 /// Asks the daemon, off the loop.
 #[allow(clippy::too_many_lines)]
 fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
@@ -1197,6 +1217,14 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
                 .map_err(|error| error.to_string());
                 Ok(Reply::Letter(session, key, sent))
             }
+            Call::NotWaiting(session_id, since) => acted(
+                "wait",
+                blocking::call::<volee_proto::waits::WaitsSetAside>(
+                    &socket,
+                    volee_proto::waits::SetWaitAside { session_id, since },
+                    quick,
+                ),
+            ),
             Call::TakeBack(session, id, text) => {
                 blocking::call::<LettersTakeBack>(&socket, LetterRef { id, by: None }, quick)
                     .map(|acted| Reply::LetterBack(session, text, acted))

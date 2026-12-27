@@ -35,14 +35,18 @@ use volee_proto::act::{QUESTION_EXTENSION_SECS, QUESTION_STEP_SECS};
 /// How long each kind of request is held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HoldSettings {
-    /// A permission request: the hook's own timeout is the same value.
+    /// A permission request.
     pub permission_timeout: Duration,
+    /// A question: the hook's own timeout is the same value. One written with
+    /// a shorter one ends earlier, and the question is then kept as lapsed.
+    pub question_timeout: Duration,
 }
 
 impl Default for HoldSettings {
     fn default() -> Self {
         Self {
             permission_timeout: Duration::from_secs(volee_config::DEFAULT_PERMISSION_TIMEOUT),
+            question_timeout: Duration::from_secs(volee_config::DEFAULT_QUESTION_TIMEOUT),
         }
     }
 }
@@ -50,6 +54,8 @@ impl Default for HoldSettings {
 pub(crate) use volee_proto::act::Decision;
 pub(crate) use volee_proto::ui::{DecisionCard, DecisionKind, Settled, Suggestion};
 
+/// How a request ends whose session is gone.
+const UNHEARD: &str = "left without an answer: its session ended";
 /// How many ended requests are remembered.
 const SETTLED: usize = 30;
 
@@ -175,9 +181,8 @@ impl Decisions {
     /// to say", an empty `200`.
     pub(crate) async fn hold(self: &Arc<Self>, held: Held) -> Option<Value> {
         let limit = match (held.origin, held.kind) {
-            (Origin::PermissionRequest, _) | (_, DecisionKind::Permission) => {
-                self.settings.permission_timeout
-            }
+            (_, DecisionKind::Permission) => self.settings.permission_timeout,
+            (Origin::PermissionRequest, DecisionKind::Question) => self.settings.question_timeout,
             (Origin::PreToolUse, DecisionKind::Question) => held
                 .delay
                 .unwrap_or_else(|| volee_rules::Settings::default().held_question_timeout()),
@@ -318,10 +323,11 @@ impl Decisions {
         decision: Decision,
         lead: Option<&str>,
     ) -> Result<String, DecideError> {
-        let how = lead.map_or_else(
-            || "answered by the person in volee".to_owned(),
-            |name| format!("answered by the lead {name}"),
-        );
+        let how = match (lead, &decision) {
+            (_, Decision::Terminal) => "left to its terminal, which asks now".to_owned(),
+            (None, _) => "answered by the person in volee".to_owned(),
+            (Some(name), _) => format!("answered by the lead {name}"),
+        };
         let mut pending = self.lock();
         let position = pending
             .iter()
@@ -330,11 +336,42 @@ impl Decisions {
         // Checked before the card leaves: a wrong decision keeps it open.
         let outcome = outcome_of(&pending[position], decision, lead)?;
         let taken = pending.remove(position);
-        self.remember(&taken.card, &how);
+        // Given only once the hook has it.
+        let given = taken.reply.send(outcome).is_ok();
+        self.remember(&taken.card, if given { &how } else { UNHEARD });
         drop(pending);
         self.changed();
-        taken.reply.send(outcome).map_err(|_| DecideError::Gone)?;
-        Ok(how)
+        if given {
+            Ok(how)
+        } else {
+            Err(DecideError::Gone)
+        }
+    }
+
+    /// Drops what is held for the sessions that are `gone`: the hook of a
+    /// session that was killed goes on, and would take an answer for nobody.
+    pub(crate) fn let_go(&self, gone: impl Fn(&DecisionCard) -> bool) {
+        let mut left = Vec::new();
+        {
+            let mut pending = self.lock();
+            let mut index = 0;
+            while index < pending.len() {
+                if gone(&pending[index].card) {
+                    let taken = pending.remove(index);
+                    self.remember(&taken.card, UNHEARD);
+                    left.push(taken);
+                } else {
+                    index += 1;
+                }
+            }
+        }
+        if left.is_empty() {
+            return;
+        }
+        self.changed();
+        for taken in left {
+            let _ = taken.reply.send(Outcome::HandBack);
+        }
     }
 
     /// Drops the held requests a hook event shows to be pointless: the
@@ -499,15 +536,7 @@ fn outcome_of(
             }))
         }
         (DecisionKind::Question, Decision::Answer { answers }) => {
-            let asked = question_texts(&card.questions);
-            for text in &asked {
-                if answers.get(text).is_none_or(|a| a.trim().is_empty()) {
-                    return Err(DecideError::Invalid(format!("no answer to: {text}")));
-                }
-            }
-            if answers.keys().any(|key| !asked.contains(key)) {
-                return invalid("an answer names a question that was not asked");
-            }
+            whole(&card.questions, &answers).map_err(DecideError::Invalid)?;
             let answers: std::collections::BTreeMap<_, _> = answers
                 .into_iter()
                 .map(|(question, answer)| (question, signed(answer, lead)))
@@ -538,8 +567,25 @@ fn outcome_of(
     }
 }
 
+/// Whether `answers` answers each of `questions`, and nothing else.
+pub(crate) fn whole(
+    questions: &Value,
+    answers: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    let asked = question_texts(questions);
+    for text in &asked {
+        if answers.get(text).is_none_or(|a| a.trim().is_empty()) {
+            return Err(format!("no answer to: {text}"));
+        }
+    }
+    if answers.keys().any(|key| !asked.contains(key)) {
+        return Err("an answer names a question that was not asked".to_owned());
+    }
+    Ok(())
+}
+
 /// The text of each question, as the agent wrote it.
-fn question_texts(questions: &Value) -> Vec<String> {
+pub(crate) fn question_texts(questions: &Value) -> Vec<String> {
     questions
         .as_array()
         .into_iter()
@@ -699,6 +745,7 @@ mod tests {
     fn settings(permission_ms: u64) -> HoldSettings {
         HoldSettings {
             permission_timeout: Duration::from_millis(permission_ms),
+            question_timeout: Duration::from_millis(permission_ms),
         }
     }
 
@@ -822,6 +869,24 @@ mod tests {
             decisions.decide(&id, Decision::Terminal),
             Err(DecideError::Gone)
         );
+    }
+
+    #[tokio::test]
+    async fn what_nobody_took_is_not_said_to_be_answered() {
+        let decisions = Decisions::new(settings(600_000));
+        let how = |decisions: &Decisions| decisions.settled().last().unwrap().how.clone();
+        let _left = spawn_hold(&decisions, permission("s1", "ls")).await;
+        let id = decisions.cards()[0].id.clone();
+        decisions.decide(&id, Decision::Terminal).unwrap();
+        assert!(!how(&decisions).starts_with("answered by the "));
+        // Its session was killed.
+        let waiting = spawn_hold(&decisions, question("s2")).await;
+        decisions.let_go(|card| card.session_id == "other");
+        assert_eq!(decisions.cards().len(), 1);
+        decisions.let_go(|card| card.session_id == "s2");
+        assert_eq!(decisions.cards(), []);
+        assert_eq!(how(&decisions), UNHEARD);
+        assert_eq!(waiting.await.unwrap(), None);
     }
 
     #[tokio::test]

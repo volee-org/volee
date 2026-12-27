@@ -103,7 +103,7 @@ def run(j):
     ui.keys("Enter")
     j.check("↵ sends it, and it arrives: its prompt hook shows it", arrived("word pear")
             and letter(j, "word pear").get("via") == "its prompt hook", letter(j, "word pear"))
-    j.check("the panel says that it arrived", ui.sees("arrived (its prompt hook)", timeout=30))
+    j.check("volee says that it arrived", ui.sees("arrived (its prompt hook)", timeout=30))
     ui.show("the agent, after")
     j.check("the agent has it once, on its two lines",
             once(j, rest, "word pear\nand nothing else."), rest.prompts()[-2:])

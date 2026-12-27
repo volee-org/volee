@@ -17,12 +17,12 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · search-cart · to close ─────────────────────────────────────────╮
-│ 2 ended                                                                      │
-│ Mission: Search inside the cart                                              │
-│ 2 done                                                                       │
-│ repo shop-api · 2 agents                                                     │
-│ space a c Close mission    / Filter                                          │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ space a c close · + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   search-cart                                  ␣ menu   ? help   q quit

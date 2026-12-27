@@ -35,6 +35,14 @@ expression: shown
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
+│                              │ ┃                                                                                                                                                           ┃
 │                              │ ┃  NEXT                                                                                                                                                     ┃
 │                              │ ┃  1  End the other sessions when the password changes   new agent · opus ‹ high ›                                                                          ┃
 │                              │ ┃  2  Say in the settings how long a login lasts         same agent · opus medium                                                                           ┃
@@ -43,12 +51,4 @@ expression: shown
 │                              │ ┃  c  Close the mission                                  nothing was written, nothing is lost                                                               ┃
 │                              │ ┃  ← → change   tab model or effort   ↑↓ line   ↵ done                                                                                                      ┃
 ╰──────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · login-times · idle ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 6 min ─╮
-│ Waits for its next instruction.                                                                                                                                                            │
-│ Mission: How long does a login last?                                                                                                                                                       │
-│ 1 done · 3 next                                                                                                                                                                            │
-│                                                                                                                                                                                            │
-│ repo shop-web · one agent                                                                                                                                                                  │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter                                                                                                      │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   RESULT   login-times                                                                                                                                                    esc later   ? help

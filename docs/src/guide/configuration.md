@@ -97,10 +97,12 @@ merged by itself on it, and a refused merge asks you to set `base`.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `port` | unset | The port on `127.0.0.1` where the daemon receives Claude Code's hooks. Unset, the daemon takes `47835` or, when that is taken, a free port, and remembers the choice in `hook-port` in the state directory so that it stays the same across restarts. `volee doctor` says which port is in use and why. Set it to choose; a port you set that is taken stops the daemon. |
-| `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. |
+| `permission_timeout` | `3600` | Seconds a permission request waits for your decision; afterwards only Claude Code's own dialog remains. A question waits for a day, or for this when it is longer. |
 
 Both are written into the hook entries by `volee agents setup`: run it again
-after a change. A question is held for as long as a permission.
+after a change. A connection written before 0.26 says an hour for a question too:
+until you accept the update volee offers when it starts, Claude Code ends the hold
+after that hour ([what happens then](interface.md#a-question-volee-no-longer-holds)).
 
 ## review
 
@@ -205,7 +207,7 @@ or with `volee prepare`, and volee keeps your answer.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open. |
+| `enabled` | `true` | A system notification (`osascript` on macOS, `notify-send` elsewhere) when an agent starts waiting for you and no volee interface is open, or none has the focus (`sound.notify_unfocused`). |
 
 ## sound
 
@@ -231,9 +233,12 @@ return {
 | `enabled` | `true` | `false`: never a sound. |
 | `volume` | `70` | 0 to 100. `0` is silence. |
 | `name` | per kind | The sound of every kind that names none: a system sound (`volee sound ls`) or the path of a file (`~/` works). |
-| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI). `{ enabled, name }`. |
+| `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI), and an agent that [waits for you in its words](interface.md#an-agent-that-waits-in-its-words). `{ enabled, name }`. |
 | `permission` | off | A permission request. `{ enabled, name }`. |
 | `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
+| `remind_after` | `30` | Minutes after which the sound plays once more, and only once, for what still waits. `0`: never. A kind that is off has no reminder. |
+| `quiet_hours` | none | Hours such as `"22:00-08:00"`, in local time, with neither sound nor system notification, whatever the kind. What waits stays on the screen, as always. At their end, one sound and one notification for all that still waits: see [below](#the-end-of-the-quiet-hours). |
+| `notify_unfocused` | `true` | The system notification also shows while volee is open in a terminal you are not looking at. It needs a terminal that reports its focus; one that does not counts as looked at. |
 | `player` | the system's | A command line that plays instead of the system's player. It gets the sound file and the volume (0 to 100) as its last two arguments. `"none"` plays nothing. |
 
 The system's player is `afplay` on macOS, then `paplay`, `pw-play` or
@@ -250,6 +255,27 @@ already finished when the daemon started plays nothing either.
 `volee sound set` and the sound window write `sound.json` beside `config.lua`;
 a key that `config.lua` sets wins, key by key. The daemon reads both at each
 sound, so a change applies without a restart.
+
+A value of `sound.json` that cannot be read costs no other key:
+
+- a wrong `enabled` or `quiet_hours`, or a whole file that cannot be read (`config.lua` too): no
+  sound, since you may have asked for silence. A wrong `enabled` of one kind silences that kind;
+- any other key: its default;
+- the system notification keeps its defaults: `notify_unfocused` on, no quiet hours.
+
+volee says so beside the counts at the top of the screen until it is fixed, for example
+`sound.json: "enabled" unreadable, no sound`, and so does `volee doctor`. `"quiet_hours": "none"`
+means none.
+
+### The end of the quiet hours
+
+One sound and one notification, each by its own settings, however many things wait, and
+nothing when nothing does:
+
+- what had its reminder before these hours does not ring at their end;
+- what came during them rings at their end only, with no reminder after;
+- work that finished during them is not told at their end, even with `finished` on;
+- with `remind_after = 0`, their end tells only what came during them.
 
 ## diff and editors
 

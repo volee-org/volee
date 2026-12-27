@@ -407,3 +407,24 @@ fn drawing_costs() {
         }
     }
 }
+
+#[test]
+fn a_line_is_as_wide_as_what_it_shows() {
+    use unicode_width::UnicodeWidthStr;
+
+    let text = format!(
+        "echo \"{}\" && rm -rf src été 👍🏽 e\u{301}",
+        "字é".repeat(40)
+    );
+    let plain = |text: &str| text.replace([' ', '\u{200b}', '\u{2060}'], "");
+    for width in 2..90 {
+        let lines = super::wrap(&text, width);
+        for line in &lines {
+            assert!(line.width() <= width, "{width}: {line}");
+        }
+        assert_eq!(plain(&lines.concat()), plain(&text), "{width}");
+    }
+    // Even where a character has no room, it ends.
+    assert_eq!(super::wrap("字字", 1).len(), 2);
+    assert_eq!(super::wrap("字字", 0), ["字字"]);
+}

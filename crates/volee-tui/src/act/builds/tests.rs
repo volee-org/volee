@@ -178,3 +178,18 @@ fn a_disk_nearly_full_is_said_on_every_view() {
         }
     }
 }
+
+/// The sound is off for a mistake in a file: the person would not know.
+#[test]
+fn a_sound_setting_that_cannot_be_read_is_said_on_every_view() {
+    let mut app = app();
+    let words = "sound.json: \"quiet_hours\" unreadable, no sound";
+    app.snapshot.unreadable = Some(words.to_owned());
+    for (width, height) in [(80, 24), (100, 30), (190, 50)] {
+        for view in ["1", "2", "3", "4", "5"] {
+            keys(&mut app, view);
+            let shown = screen(&mut app, width, height);
+            assert!(shown.contains(words), "{view} {width}\n{shown}");
+        }
+    }
+}

@@ -130,6 +130,7 @@ struct World {
     agents: Vec<UiAgent>,
     digest: Digest,
     conversation: Option<bool>,
+    doubt: Option<String>,
     life: Lifetime,
 }
 
@@ -175,6 +176,7 @@ impl World {
             agents: Vec::new(),
             digest,
             conversation: Some(true),
+            doubt: None,
             life: RESTARTED,
             dir,
         }
@@ -198,6 +200,7 @@ impl World {
             digest: &|_| Arc::clone(&digest),
             awaited: &|_| awaited,
             ended: &|_, _| false,
+            doubt: &|_| self.doubt.clone(),
             conversation: &|_, _| self.conversation,
             life: self.life,
             now: NOW,
@@ -287,6 +290,28 @@ fn what_cannot_go_on_says_why() {
         world.cannot(),
         "its directory /nowhere/api no longer exists"
     );
+}
+
+/// Nothing proves whether it goes on in another session: "all" leaves it, and
+/// the person starts it again knowing why.
+#[test]
+fn one_in_doubt_is_for_the_person_with_the_real_reason() {
+    let mut world = World::new();
+    world.doubt = Some("it may go on in the session x".to_owned());
+    let (row, _) = world.rows().remove(0);
+    let why = "it may go on in the session x".to_owned();
+    assert_eq!(row.hold, Some(Hold::Ask(why.clone())));
+    // The other one has its name and its folder: it is the one to look at.
+    world.agents = vec![world.agent("s-other", true)];
+    assert_eq!(world.cannot(), why);
+    world.agents.clear();
+    world.digest.left.as_mut().unwrap().reason = Some("prompt_input_exit".to_owned());
+    assert!(world.rows().is_empty(), "the person typed /exit");
+    // A `/clear` whose other half volee did not hear.
+    world.digest.left.as_mut().unwrap().reason = Some("clear".to_owned());
+    assert_eq!(world.rows().remove(0).0.hold, Some(Hold::Ask(why)));
+    world.doubt = None;
+    assert!(world.rows().is_empty(), "it went on, or its terminal ended");
 }
 
 #[test]

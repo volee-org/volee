@@ -47,6 +47,34 @@ pub(crate) fn record_of<'a>(
         .find(|record| record.kind == Place::Mission && record.mission.as_deref() == Some(mission))
 }
 
+/// What the agent of `session` does now in its mission, for a conversation that
+/// remembers nothing of it: the last action it got, with no result yet.
+pub(crate) fn in_progress(
+    launches: &[LaunchRecord],
+    session: &str,
+    program: &str,
+) -> Option<String> {
+    let its = |id: &String| {
+        let mut all = launches.iter();
+        all.any(|l| l.id == *id && l.session_id.as_deref() == Some(session) && l.done_at.is_none())
+    };
+    let all = launches
+        .iter()
+        .flat_map(|mission| mission.actions.iter().map(move |action| (mission, action)));
+    let doing = all.filter(|(_, action)| {
+        action.state == Step::Doing && action.agent.as_ref().is_some_and(its)
+    });
+    let (mission, action) = doing.max_by_key(|(_, action)| action.started_at)?;
+    let name = mission.mission.as_deref().unwrap_or(&mission.name);
+    Some(format!(
+        "You were on {} of the mission \"{name}\", which has no result yet: go on with it, \
+         unless the person asks for something else. When it is done, say so: {program} done \
+         \"<what came of it>\" --action {name}/{}.",
+        cited(action),
+        action.id
+    ))
+}
+
 /// Whether an open mission is called `name`: launched, or made by links alone.
 pub(crate) fn is_open(store: &LaunchStore, launches: &[LaunchRecord], name: &str) -> bool {
     record_of(launches, name).is_some() || store.is_linked(name)

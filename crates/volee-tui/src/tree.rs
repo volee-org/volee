@@ -168,6 +168,18 @@ pub(crate) fn subtree<'a>(app: &'a App, agent: &'a UiAgent) -> Vec<&'a UiAgent> 
     found
 }
 
+/// The agents of the zoom on `on`, itself first: all those under it, or the
+/// missions of a lead, each with its workers on its card, and the workers it
+/// has of its own.
+pub(crate) fn zoomed<'a>(app: &'a App, on: &'a UiAgent) -> Vec<&'a UiAgent> {
+    if on.place != Place::Lead {
+        return subtree(app, on);
+    }
+    let mut found = vec![on];
+    found.extend(children(app, on));
+    found
+}
+
 pub(crate) fn rows(app: &App) -> Vec<Row> {
     let mut rows = Vec::new();
     for root in roots(app) {

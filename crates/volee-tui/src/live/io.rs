@@ -102,7 +102,7 @@ fn target(
     // adapter is asked: a pane found by directory is a guess, and the session
     // is not in it.
     if info.background {
-        let short: String = session.chars().take(8).collect();
+        let short = info.attach_id(session);
         return Err(Not::Attach(
             crate::terminal::attach_background(
                 &opening.claude,
@@ -319,6 +319,7 @@ mod tests {
             cwd: PathBuf::from("/code/volee"),
             env: BTreeMap::new(),
             background,
+            handle: None,
         }
     }
 

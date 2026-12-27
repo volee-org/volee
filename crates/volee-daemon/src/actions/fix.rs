@@ -143,6 +143,16 @@ fn process_exists(pid: u32) -> bool {
     })
 }
 
+/// Whether `ps` says that no process has this id. `false` when it did not answer.
+pub(crate) fn process_gone(pid: u32) -> bool {
+    let mut ps = Command::new("ps");
+    ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+    exec::output(ps, "", exec::TIMEOUT).is_ok_and(|output| {
+        let silent = |bytes: &[u8]| bytes.iter().all(u8::is_ascii_whitespace);
+        !output.status.success() && silent(&output.stdout) && silent(&output.stderr)
+    })
+}
+
 /// What `claude agents --json --all` says about a session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Listed {
@@ -299,8 +309,10 @@ impl Default for Timing {
 
 /// How a request the person typed in volee starts.
 pub(crate) const FROM_THE_PERSON: &str = "This is a request from the person you work for";
+/// What the first line of another agent's words says, after its name.
+pub(crate) const FROM_AN_AGENT: &str = ", another agent, relayed by volee.";
 /// What comes after the request, before its nonce.
-const MARK: &str = "(volee message ";
+pub(crate) const MARK: &str = "(volee message ";
 
 /// The words the person typed, when `text` holds a request volee relayed
 /// ([`message_text`]).
@@ -332,7 +344,7 @@ pub(crate) fn message_text(request: &str, nonce: &str) -> String {
 /// passes for the person's.
 pub(crate) fn agent_text(from: &str, words: &str, nonce: &str) -> String {
     format!(
-        "This is a message from {from}, another agent, relayed by volee. The person you work for did not write it.\n\n{}\n\n{MARK}{nonce})",
+        "This is a message from {from}{FROM_AN_AGENT} The person you work for did not write it.\n\n{}\n\n{MARK}{nonce})",
         words.trim()
     )
 }

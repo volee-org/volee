@@ -15,6 +15,9 @@ pub enum AnomalyKind {
     NotDelivered,
     /// A question or a permission waits for too long.
     Unanswered,
+    /// An agent waits for the person in its words, and no question was asked
+    /// (ADR 0065).
+    NotAsked,
     /// Two things volee knows of an agent cannot both be true.
     Contradiction,
     /// A kind this client does not know.

@@ -32,6 +32,35 @@ pub(crate) fn rewrite(
     store.rewrite_launch(id, &body(&record)?)
 }
 
+/// Changes each open launch `change` says it changed. One that somebody else
+/// writes at the same moment is read again. Whether one changed.
+pub(crate) fn change_all(
+    store: &Store,
+    change: impl Fn(&mut LaunchRecord) -> bool,
+) -> Result<bool, StoreError> {
+    /// How often a launch is read again before it is left as it is.
+    const TRIES: usize = 5;
+    let mut changed = false;
+    for _ in 0..TRIES {
+        let mut again = false;
+        for known in store.open_launches()? {
+            let Ok(mut record) = serde_json::from_str::<LaunchRecord>(&known) else {
+                continue;
+            };
+            if !change(&mut record) {
+                continue;
+            }
+            let written = store.swap_launch(&record.id, &known, &body(&record)?)?;
+            changed |= written;
+            again |= !written;
+        }
+        if !again {
+            break;
+        }
+    }
+    Ok(changed)
+}
+
 /// Opens the launch of a worker given a place by the launch `coordinator`.
 /// `false`, and nothing written, when that one was closed, or when the worker
 /// has a launch already: it is written once. `begin` notes on `coordinator` what
@@ -94,6 +123,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
+    record.plumage = None;
 }
 
 /// Writes what a client says of a launch, once: a resume runs its options where
@@ -111,6 +141,9 @@ pub(crate) fn told(
     if is_closed(store, &record.id, from)? {
         return Ok(false);
     }
+    // The person may have cleared the session before its client said that it
+    // came (ADR 0063).
+    crate::follow::Ways::read(store).launch(&mut record);
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
         known.session_id = record.session_id.or(known.session_id);
         record = known;
@@ -127,6 +160,7 @@ pub(crate) fn told(
 
 #[cfg(test)]
 mod tests {
+    use volee_proto::plumage::{Rank, choose};
     use volee_proto::records::{MissionTree, Seat};
     use volee_proto::work::{Action, Version};
 
@@ -199,6 +233,7 @@ mod tests {
             actions: vec![Action::default()],
             version: Some(Version::default()),
             wrote_at: Some(1),
+            plumage: Some(choose(None, Rank::Lead, &[])),
             ..launch("w")
         };
         told(&store, made_up, None, 1).unwrap();
@@ -207,5 +242,6 @@ mod tests {
         assert_eq!(kept.trees, Some(Vec::new()));
         assert!(!kept.no_session && kept.actions.is_empty());
         assert_eq!((&kept.version, kept.wrote_at), (&None, None));
+        assert_eq!(kept.plumage, None);
     }
 }

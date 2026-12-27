@@ -25,7 +25,7 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Aside, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{AgainClaim, ClaimParams};
 use volee_proto::client::Client;
@@ -385,6 +385,7 @@ async fn start() -> World {
         git: Some(Arc::new(volee_git::GitCli::new())),
         ui: UiFiles {
             roles_file: Some(paths.state_dir.join("roles.json")),
+            projects: Some(projects.clone()),
             ..UiFiles::default()
         },
         fix: FixSources {
@@ -1381,6 +1382,64 @@ async fn a_mission_goes_under_the_lead_its_only_agent_is_linked_to() {
     world.snapshot(|s| s.agents.iter().any(alone)).await;
 }
 
+/// The person opened it, and linked it to a mission: it says what it did, and
+/// nobody but the person ends it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_opened_by_hand_and_linked_says_what_it_did() {
+    let world = start().await;
+    let coordinator = common::a_process();
+    let put = LaunchRecord {
+        kind: Place::Mission,
+        mission: Some("refunds".to_owned()),
+        objective: Some("refund".to_owned()),
+        trees: Some(Vec::new()),
+        ..world.worker("coord")
+    };
+    world.client.call::<RecordsPut>(put).await.unwrap();
+    world.list("coord", &world.repo, AgentState::Idle, coordinator);
+    let hand = common::a_process();
+    world.list("hand", &world.repo, AgentState::Idle, hand);
+    let seen = |s: &Snapshot| s.agents.iter().filter(|a| a.alive).count() == 2;
+    world.snapshot(seen).await;
+    assert!(world.act("refunds", ask("Send the refunds")).await.ok);
+    let action = world.mission("refunds", |m| !m.actions.is_empty()).await;
+    let id = action.actions[0].id;
+    let as_hand = |result: &'static str, action: Option<(&'static str, u32)>| {
+        let by = common::run_by(hand);
+        let world = &world;
+        async move {
+            let said = world.done(result, &[], action).await;
+            drop(by);
+            said
+        }
+    };
+    let said = as_hand("Sent", Some(("refunds", id))).await;
+    assert!(!said.ok, "nobody linked it: {}", said.message);
+    let link = LinkParams {
+        session: "hand".to_owned(),
+        role: Role::Worker {
+            mission: Some("refunds".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    // volee gave it nothing: it says which one it did.
+    let said = as_hand("Sent", None).await;
+    let how = format!("--action refunds/{id}");
+    assert!(!said.ok && said.message.contains(&how), "{}", said.message);
+    let said = as_hand("Sent", Some(("refunds", id))).await;
+    assert!(said.ok, "{}", said.message);
+    let card = world
+        .mission("refunds", |m| step(m, id) == Some(Step::Done))
+        .await;
+    let done_by = card.actions[0].done_by.as_ref();
+    assert_eq!(done_by.and_then(|by| by.session.as_deref()), Some("hand"));
+    let (ok, why) = world.release("hand", ReleaseStep::Check).await;
+    assert!(!ok && why.contains("the person opened it"), "{why}");
+}
+
 /// The table of ADR 0061: any other agent has `volee fix`, and nothing else.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stranger_starts_no_work_in_a_coordinated_mission() {
@@ -1957,6 +2016,106 @@ async fn no_mission_is_closed_while_an_agent_is_launched_in_it() {
         .unwrap();
 }
 
+/// Its session is gone, a copy of it runs, and nothing tells whether the person
+/// moved it there: taken for ended, it would run on alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_mission_is_closed_on_an_agent_that_may_go_on_elsewhere() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = serde_json::json!({"type": "derived-from", "sessionId": "copy",
+        "sessions": [{"id": "cart", "via": "fork"}]});
+    std::fs::write(dir.join("copy.jsonl"), format!("{from}\n")).unwrap();
+    world.sessions.lock().unwrap().clear();
+    world.list("copy", &folder, AgentState::Idle, common::a_process());
+    let doubt = |a: &UiAgent| {
+        let doubt = a.doubt.as_ref().and_then(|d| d.session.as_deref());
+        a.session_id == "cart" && doubt == Some("copy")
+    };
+    world.snapshot(|s| s.agents.iter().any(doubt)).await;
+    let close = || CloseMissionParams {
+        name: "cart".to_owned(),
+        undone: vec![1],
+        leaves: Some(Vec::new()),
+        ..CloseMissionParams::default()
+    };
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    let said = said.unwrap_err().to_string();
+    assert!(said.contains("may go on in the session copy"), "{said}");
+    let (ok, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(
+        !ok && why.contains("may go on in the session copy"),
+        "{why}"
+    );
+    // The person says that the copy is another conversation.
+    let link = LinkParams {
+        session: "copy".to_owned(),
+        role: Role::Alone,
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let settled = |a: &UiAgent| a.session_id == "cart" && a.doubt.is_none();
+    world.snapshot(|s| s.agents.iter().any(settled)).await;
+    let said = world.client.call::<RecordsCloseMission>(close()).await;
+    assert!(said.is_ok(), "{said:?}");
+}
+
+/// The same doubt, and the person says that the copy is the agent: one agent is
+/// left, with its worktree.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_person_says_that_the_other_session_is_the_same_agent() {
+    let world = start().await;
+    let given = world.launched("cart", None, common::a_process()).await;
+    let folder = given.seat.unwrap().folder;
+    let dir = world.projects.join("any");
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = serde_json::json!({"type": "derived-from", "sessionId": "copy",
+        "sessions": [{"id": "cart", "via": "fork"}]});
+    std::fs::write(dir.join("copy.jsonl"), format!("{from}\n")).unwrap();
+    world.sessions.lock().unwrap().clear();
+    world.list("copy", &folder, AgentState::Idle, common::a_process());
+    let doubt = |a: &UiAgent| a.session_id == "cart" && a.doubt.is_some();
+    world.snapshot(|s| s.agents.iter().any(doubt)).await;
+    // Started again for a fix request, there would be two of it.
+    let fix = volee_proto::act::FixParams {
+        session_id: "cart".to_owned(),
+        text: "Rename it.".to_owned(),
+    };
+    let said = world.client.call::<Fix>(fix).await.unwrap();
+    assert!(!said.ok);
+    let same = "NOT delivered: cart may go on in the session copy";
+    assert!(said.message.contains(same), "{}", said.message);
+    let command = "`volee link copy worker --mission cart`";
+    assert!(said.message.contains(command), "{}", said.message);
+    let link = LinkParams {
+        session: "copy".to_owned(),
+        role: Role::Worker {
+            mission: Some("cart".to_owned()),
+            lead: None,
+        },
+        source: RoleSource::Linked,
+        by: None,
+    };
+    world.client.call::<RolesLink>(link).await.unwrap();
+    let one = |s: &Snapshot| {
+        let its = |a: &&UiAgent| a.mission.as_deref() == Some("cart");
+        let its: Vec<&UiAgent> = s.agents.iter().filter(its).collect();
+        matches!(its.as_slice(), [a] if a.session_id == "copy" && a.alive && a.doubt.is_none())
+    };
+    world.snapshot(one).await;
+    let launches = world.store.open_launches().unwrap();
+    let launches: Vec<LaunchRecord> = launches
+        .iter()
+        .map(|body| serde_json::from_str(body).unwrap())
+        .collect();
+    let copy = |l: &&LaunchRecord| l.session_id.as_deref() == Some("copy");
+    let its = launches.iter().find(copy).unwrap();
+    assert_eq!(its.seat.as_ref().unwrap().folder, folder);
+}
+
 /// The person takes its session up again while the mission closes, and Claude
 /// Code does not list it yet: neither its worktree nor its mission goes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2193,10 +2352,15 @@ async fn an_action_its_agent_missed_is_to_do_again_and_said() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let letter = letter.expect("no letter").id;
+    let letter = letter.expect("no letter");
     world
         .store
-        .letter_lost(letter, "its session ended before it read it", 1)
+        .letter_lost(
+            letter.id,
+            &letter.session_id,
+            "its session ended before it read it",
+            1,
+        )
         .unwrap();
     let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
     assert_eq!(step(&card, 2), Some(Step::Next));
@@ -2868,6 +3032,19 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     };
     assert!(world.act("a", asked).await.launch.is_some());
     assert!(!finished_work(&world, false).await, "something waits");
+    let refused = merge().await;
+    assert!(refused.message.contains("action 2, asked"), "{refused:?}");
+    // Its agent did not get it: nothing starts it again by itself, so what is committed
+    // is there to read, and the merge still says what to do with it.
+    for body in world.store.open_launches().unwrap() {
+        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+        if let Some(action) = record.actions.iter_mut().find(|a| a.id == 2) {
+            action.missed = Some("its session ended".to_owned());
+            let body = serde_json::to_string(&record).unwrap();
+            world.store.put_launch(&record.id, &body, 1).unwrap();
+        }
+    }
+    assert!(finished_work(&world, true).await, "it was not received");
     let refused = merge().await;
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
     assert!(world.act("a", Change::Drop { id: 2 }).await.ok);

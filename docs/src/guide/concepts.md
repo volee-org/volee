@@ -149,7 +149,8 @@ lead, its mission goes under that lead with it.
 | --- | --- |
 | `permission` | A tool waits for your permission |
 | `question` | It asked you something |
-| `waits for you` | Something else in its terminal waits for you |
+| `waits for you` | It says that only your word unblocks it, or something else in its terminal waits for you |
+| `seems to wait` | It ended its turn with words that wait for you and asked nothing: volee's guess ([more](interface.md#an-agent-that-waits-in-its-words)) |
 | `failed` | It stopped on an error, such as a rate limit, and needs you |
 | `working` | Running a turn |
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |
