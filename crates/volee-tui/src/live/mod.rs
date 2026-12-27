@@ -504,7 +504,10 @@ impl App {
         // What is open under the conversation may be about another agent.
         let kept = self.act.put_aside();
         let effect = match self.can(Do::Diff) {
-            Ok(()) => self.work_key('d'),
+            Ok(()) => {
+                self.hold_the_rest();
+                self.work_key('d')
+            }
             Err(why) => {
                 self.mention(why);
                 None

@@ -267,6 +267,8 @@ impl App {
     }
 
     pub(crate) fn open_asks(&mut self) {
+        // `n` may be the first letter of a word that has a `y`.
+        self.hold_the_rest();
         let waiting = self.asks_waiting();
         let kept = self.act.put_aside();
         self.asks = Some(Asks {

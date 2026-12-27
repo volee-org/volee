@@ -130,10 +130,15 @@ pub(crate) struct Guard {
     last: Option<(KeyEvent, i64)>,
     run: Run,
     /// Until when a letter is the end of the word whose first one closed a
-    /// conversation.
+    /// conversation, or opened a window over it.
     rest: i64,
     /// What was dropped last, when, and why.
     dropped: Option<(&'static str, i64, Why)>,
+}
+
+/// Whether `key` is a letter that only moves.
+fn moves(key: KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l'))
 }
 
 /// Whether both are the same list or text, on another row. The end of a filter
@@ -354,11 +359,14 @@ impl App {
             return false;
         }
         let surface = self.surface();
-        // The first key after it tells: later ones have their own burst.
-        let rest = std::mem::take(&mut self.guard.rest);
-        if self.now < rest && !self.starts_a_word() && !self.passes(key, Held::Screen) {
-            self.hold_the_burst(key, BURST_MS);
-            return self.dropped("key");
+        // The rest of a word goes with its first letter, however long it is.
+        if self.now >= self.guard.rest || self.guard.run.letters <= 1 {
+            self.guard.rest = 0;
+        } else {
+            self.guard.rest = self.now + BURST_MS;
+            if !moves(key) {
+                return self.dropped("key");
+            }
         }
         let in_burst = self.now < self.guard.burst;
         let same = self
@@ -391,10 +399,9 @@ impl App {
         }
         // A key held down repeats: that is no word.
         let held = last.is_some_and(|(before, _)| before == key) && self.guard.run.letters == 1;
-        let moves = matches!(key.code, KeyCode::Char('h' | 'j' | 'k' | 'l'));
         let run = &mut self.guard.run;
         run.letters += u32::from(!held);
-        run.words += u32::from(run.words > 0 || !moves);
+        run.words += u32::from(run.words > 0 || !moves(key));
     }
 
     /// Whether the last key is the first letter after a pause, or the same one

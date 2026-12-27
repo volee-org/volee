@@ -948,3 +948,51 @@ fn help_and_the_diff_open_over_the_conversation_and_give_it_back() {
     );
     assert_eq!(mode(&app), Some(ViewMode::Normal));
 }
+
+#[test]
+fn a_word_that_starts_with_a_command_answers_nothing_in_what_it_opened() {
+    let long = "no, i would not say yes to any of this, why do you ask, y y y yes".to_owned();
+    for (every, birds) in [(1, false), (120, false), (240, false), (120, true)] {
+        let mut app = reading(80, 24);
+        app.selected = Some("lead-shop".to_owned());
+        app.live = None;
+        if birds {
+            app.open_birds();
+        } else {
+            app.view_agent("lead-shop".to_owned(), ViewMode::Normal);
+            app.live_said(Said::Own);
+            app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 22)))));
+        }
+        assert!(!app.asks_waiting().is_empty(), "one waits in the fixture");
+        pause(&mut app);
+        for c in long.chars() {
+            app.now += every;
+            screen(&mut app, 100, 30);
+            assert_eq!(
+                press(&mut app, KeyCode::Char(c), KeyModifiers::NONE),
+                None,
+                "{c} every {every} ms"
+            );
+        }
+        assert!(app.asks.is_some(), "only the first letter did something");
+    }
+    // `d` opens the diff, and nothing is typed in its tool.
+    let mut app = reading(80, 24);
+    pause(&mut app);
+    let open = press(&mut app, KeyCode::Char('d'), KeyModifiers::NONE);
+    assert!(matches!(open, Some(Effect::Open(_))));
+    app.open_tool(crate::popup::Tool::for_tests());
+    for c in "o it, do not discard".chars() {
+        app.now += 100;
+        assert_eq!(
+            press(&mut app, KeyCode::Char(c), KeyModifiers::NONE),
+            None,
+            "{c}"
+        );
+    }
+    pause(&mut app);
+    assert!(matches!(
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::NONE),
+        Some(Effect::ToTool(_))
+    ));
+}
