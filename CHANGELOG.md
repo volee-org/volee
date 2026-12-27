@@ -16,6 +16,7 @@ Upgrading:
 - **Restart the daemon, then quit and run volee again in every window**: `volee daemon stop && volee daemon start`. Your agents keep running. An open window says `STALE` until you do.
 - **Agents launched before this version stay where they are**: those that had no mission are listed under **No mission**, and that section goes with the last of them.
 - **volee now chooses the model and the effort when you name none**, from the words of the task, and says why: `opus` for code or a review, `haiku` for tidying. `--model` and `--effort` always win, and `best` and `light` in `config.lua` change the two models.
+- **If your rules merge by themselves** (`auto_merge`, in the repositories of `auto_merge_repos`): they now wait until each action asked of the mission has a result, given with `volee done`. An agent that forgets to say it leaves its work for you to merge.
 - **Scripts: a program with no terminal can no longer add a worker to a mission.** It may still open one with `volee launch worker`. A scheduled job or a launcher is concerned; a command you type, through `ssh` too, is not.
 - **Scripts: `volee launch worker --mission X` is refused when no open mission is called X**, and the refusal lists those that are open.
 - **The database keeps its version**: 0.24.3 can still open it, and shows your missions, their agents and branches.
@@ -37,6 +38,7 @@ Upgrading:
 - **tui**: Show a mission of one agent as one card, one line and one bird. Its branch is shown once something is written on it
 - **tui**: Take a mission that is over out of the Tree and the birds. It stays in the rail and in All, `to close`
 - **cli**: Name what was asked and has no result before a mission closes: `volee mission close` refuses until you pass `--undone` with the numbers
+- **daemon**: Let no rule of `config.lua` merge the work of a mission by itself while something asked of it has no result (`volee done`). 0.24.3 merged as soon as the agent rested, at times only a first part of the work. When only the word of the agent is missing, you can still read its work and merge it yourself
 - **daemon**: Close no mission while an agent of it runs that the close does not stop
 - **launch**: Tell agents to ask you with the question tool when only you can unblock them, never in a text nobody shows you
 - **daemon**: Take the mission of an agent along when you link that agent, its only one, to a lead

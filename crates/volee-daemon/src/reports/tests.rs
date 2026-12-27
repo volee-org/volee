@@ -1311,6 +1311,68 @@ fn a_turn_that_ended_without_a_result_is_reported_after_the_reminder() {
     assert!(said(Some(NOW - 80_000), NOW - 90_000).is_some());
 }
 
+/// A worker without a result is about to be reminded, and to work again: its
+/// mission does not rest yet, even when its coordinator rested last.
+#[test]
+fn a_mission_rests_after_the_reminder_of_its_workers() {
+    let tree = |worker: AgentState, alive: bool, action: Action| {
+        let mut tree = coordinator_tree(10_000, 10_500);
+        tree.agents[2].launch = Some("l".to_owned());
+        (tree.agents[2].state, tree.agents[2].alive) = (Some(worker), alive);
+        tree.missions.push(MissionCard {
+            name: "refunds".to_owned(),
+            actions: vec![Action {
+                id: 1,
+                agent: Some("l".to_owned()),
+                started_at: Some(NOW - 900_000),
+                ..action
+            }],
+            ..MissionCard::default()
+        });
+        tree
+    };
+    let doing = |reminded_at, silent_at| Action {
+        state: ActionStep::Doing,
+        reminded_at,
+        silent_at,
+        ..Action::default()
+    };
+    let rests = |tree: &Snapshot, after: i64, tasks: usize| {
+        let stop = |at, background_tasks| StopFacts {
+            at: Some(at),
+            turn: Some(4),
+            background_tasks,
+            ..StopFacts::default()
+        };
+        let stops = HashMap::from([
+            ("coord".to_owned(), stop(NOW - 10_000, 0)),
+            ("api".to_owned(), stop(NOW - 10_500, tasks)),
+        ]);
+        let found = events(tree, &stops, &HashSet::new(), "volee", NOW + after);
+        found.iter().any(|e| e.what == What::MissionRests)
+    };
+    let idle = |action| tree(AgentState::Idle, true, action);
+    // The reminder is about to go, then it is on its way.
+    assert!(!rests(&idle(doing(None, None)), 0, 0));
+    assert!(!rests(&idle(doing(Some(NOW - 1000), None)), 0, 0));
+    // It never arrived: a minute, and no more.
+    assert!(rests(&idle(doing(Some(NOW - 1000), None)), 60_000, 0));
+    // None is to come: the turn after it ended, the action is done or without a
+    // result, the worker failed or ended, or left something running.
+    assert!(rests(&idle(doing(Some(NOW - 20_000), None)), 0, 0));
+    assert!(rests(&idle(doing(None, Some(NOW - 1000))), 0, 0));
+    let done = Action {
+        state: ActionStep::Done,
+        ..Action::default()
+    };
+    assert!(rests(&idle(done), 0, 0));
+    let failed = tree(AgentState::Failed, true, doing(None, None));
+    assert!(rests(&failed, 0, 0));
+    let ended = tree(AgentState::Stopped, false, doing(None, None));
+    assert!(rests(&ended, 0, 0));
+    assert!(rests(&idle(doing(None, None)), 0, 1));
+}
+
 /// The window or the command that closes is killed half-way: nobody says that it
 /// is over.
 #[test]
