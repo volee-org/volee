@@ -152,11 +152,16 @@ fn screen(app: &mut App, buffer: &mut Buffer) {
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     // What came of an action takes the place of the panel on a small screen.
     let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
-    let panel_height = if reads { 0 } else { panel_height(body.height) };
+    let chrome = crate::layout::chrome(app.view, !reads);
+    let panel_height = if chrome.panel {
+        panel_height(body.height)
+    } else {
+        0
+    };
     let upper = Rect::new(body.x, body.y, body.width, body.height - panel_height);
     let lower = Rect::new(body.x, upper.bottom(), body.width, panel_height);
     let mut view = upper;
-    if body.width >= NARROW {
+    if chrome.rail && body.width >= NARROW {
         let width = if body.width >= WIDE { 32 } else { 26 };
         let left = Rect::new(upper.x, upper.y, width, upper.height);
         view = Rect::new(
@@ -180,7 +185,7 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
         cards::tree(app, buffer, view);
     }
     // The whole request is in the panel: the keys may decide from here.
-    if reads {
+    if !chrome.panel {
         return;
     }
     if let Some(id) = panel::action(app, buffer, lower) {

@@ -1276,9 +1276,14 @@ impl App {
         }
     }
 
+    /// Whether the rail is on screen, for the keys to go to.
+    fn has_rail(&self) -> bool {
+        self.width >= crate::draw::NARROW && crate::layout::chrome(self.view, true).rail
+    }
+
     fn zones(&self) -> Vec<Zone> {
         let mut zones = Vec::new();
-        if self.width >= crate::draw::NARROW {
+        if self.has_rail() {
             zones.push(Zone::Rail);
         }
         zones.push(Zone::View);
@@ -1991,7 +1996,7 @@ impl App {
             KeyCode::Char('g') => self.jump(false),
             KeyCode::Char('G') => self.jump(true),
             // Under 100 columns the rail is a panel: `tab` opens it, as `esc`.
-            KeyCode::Tab | KeyCode::BackTab if self.width < crate::draw::NARROW => {
+            KeyCode::Tab | KeyCode::BackTab if !self.has_rail() => {
                 self.overlay = Some(Overlay::Rail);
             }
             KeyCode::Tab => self.next_zone(1),
@@ -2008,7 +2013,7 @@ impl App {
                     self.filter.clear();
                 } else if self.view == View::Tree && !self.zoom.on.is_empty() {
                     self.zoom_out();
-                } else if self.width < crate::draw::NARROW {
+                } else if !self.has_rail() {
                     self.overlay = Some(Overlay::Rail);
                 } else {
                     self.zone = Zone::Rail;
