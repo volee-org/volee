@@ -328,7 +328,10 @@ fn several_questions_are_steps() {
     let mut app = app_with(question(json!([asking(false), second])));
     keys(&mut app, "o");
     assert_eq!(key(&mut app, KeyCode::Enter), None);
+    // The second one is read before it is answered.
+    assert_eq!(key(&mut app, KeyCode::Enter), None);
     assert!(screen(&mut app).contains("QUESTION 2 of 2"));
+    app.now += GUARD_MS;
     assert_eq!(
         key(&mut app, KeyCode::Enter),
         answers(&[("Which format?", "JSON"), ("And the name?", "JSON")])

@@ -4,6 +4,7 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use unicode_width::UnicodeWidthStr;
 
 use super::Click;
 use super::header::{self, many};
@@ -12,7 +13,7 @@ use super::spans::{
     Line, Span, cut, fill, high_ground, lines, low_ground, soft, span, width, write, write_right,
 };
 use crate::act::Mode;
-use crate::act::draw::honest;
+use crate::act::draw::{honest, wrapped};
 use crate::app::App;
 use crate::draw::{age, place_of, put, role_in};
 use crate::portrait::{self, Crop};
@@ -29,7 +30,8 @@ const OLD_MS: i64 = 3_600_000;
 /// How much room a request takes, from airy to tight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Room {
-    /// What goes round the request is cut to a line.
+    /// What goes round the question is cut to a line, which says where the
+    /// rest is. What an answer does never is: it is what the person accepts.
     Cut,
     /// No portrait.
     Tight,
@@ -61,6 +63,7 @@ impl Kind {
             }
             Self::Permission => ("!", theme::PEACH.into(), "permission"),
             Self::Failed => ("✗", theme::PEACH.into(), "stopped"),
+            Self::Unstarted => ("?", theme::YELLOW.into(), "did not start yet"),
             Self::ToRead => ("✓", theme::GREEN.into(), "finished"),
         }
     }
@@ -621,10 +624,14 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     if room >= Room::Wide && !item.why.is_empty() {
         blank(&mut out);
     }
-    if room == Room::Cut {
-        if !item.why.is_empty() {
-            out.push(Line::of(vec![span(cut(&item.why, width), soft())]));
-        }
+    if room == Room::Cut && item.card.is_some() && lines(&item.why, width).len() > 1 {
+        let opens = " whole request";
+        let left = width.saturating_sub(opens.width() + 3);
+        out.push(Line::of(vec![
+            span(cut(&item.why, left), soft()),
+            span("  o", bold(theme::LAVENDER)),
+            span(opens, fg(theme::DIM)),
+        ]));
     } else {
         text(&mut out, &item.why, soft());
     }
@@ -632,17 +639,15 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
         if room >= Room::Wide {
             blank(&mut out);
         }
-        for (at, line) in lines(command, width.saturating_sub(4))
-            .into_iter()
-            .enumerate()
-        {
+        // As in the window of the request: its indentation says something.
+        let mut written = Vec::new();
+        let strong = bold(theme::TEXT);
+        wrapped(&mut written, command, width.saturating_sub(4), strong);
+        for (at, (line, style)) in written.into_iter().enumerate() {
             let mark = if at == 0 { " $ " } else { "   " };
             out.push(Line {
                 ground: Some(low_ground()),
-                ..Line::of(vec![
-                    span(mark, fg(theme::DIM)),
-                    span(line, bold(theme::TEXT)),
-                ])
+                ..Line::of(vec![span(mark, fg(theme::DIM)), span(line, style)])
             });
         }
         if let Some(effect) = &item.effect {
@@ -770,7 +775,7 @@ fn head(app: &App, item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
     };
     let indent = crop.size().0 + 2;
     let inner = width.saturating_sub(usize::from(indent));
-    let fits = |words: &str| words.chars().count() <= inner;
+    let fits = |words: &str| words.width() <= inner;
     let line = |spans: Vec<Span>, right: Vec<Span>| Line {
         indent,
         right,
@@ -800,7 +805,7 @@ fn head(app: &App, item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
     } else {
         let title = name(inner);
         let beside = self::width(&title) + self::width(&state) + 2 <= inner;
-        let place = long.chars().count() + self::width(&side) + 2 <= inner;
+        let place = long.width() + self::width(&side) + 2 <= inner;
         let place = vec![span(if place { long } else { role }, fg(theme::DIM))];
         let last = self::width(&place) + self::width(&side) + 2 <= inner;
         out.push(Line {
@@ -827,7 +832,7 @@ fn choices(item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
             None => "",
         };
         let label = lines(&choice.label, width.saturating_sub(5 + tick.len()));
-        let advised = choice.advised && choice.label.chars().count() + 17 < width;
+        let advised = choice.advised && choice.label.width() + 17 < width;
         for (row, line) in label.into_iter().enumerate() {
             let mut spans = if row == 0 {
                 // No digit answers past nine.
@@ -856,12 +861,7 @@ fn choices(item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
             });
         }
         if !choice.effect.is_empty() {
-            let inner = width.saturating_sub(7);
-            let effect = if room == Room::Cut {
-                vec![cut(&choice.effect, inner)]
-            } else {
-                lines(&choice.effect, inner)
-            };
+            let effect = lines(&choice.effect, width.saturating_sub(7));
             for (row, line) in effect.into_iter().enumerate() {
                 let mark = if row == 0 { "     → " } else { "       " };
                 out.push(Line {

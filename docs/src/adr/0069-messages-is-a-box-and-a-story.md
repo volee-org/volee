@@ -26,9 +26,13 @@ real night, and kept one shape for each tab.
 3. **An answer can be taken back for three seconds, by not sending it.** Nothing sent
    to an agent can be taken back, so the answer waits in the interface. The screen says
    that the agent still waits. A refusal never waits. Nor does the answer to a request
-   that would end first. Another answer, another screen and quitting send what waits. If
-   the request left meanwhile, the person is told that the answer was not given.
+   that would end first. Another answer, another screen, a program that takes the
+   terminal (an editor) and quitting send what waits. If the request left meanwhile, the
+   person is told that the answer was not given. Words the person typed for an
+   answer that did not leave are given back to them.
 4. **What is typed as a request arrives answers nothing**, as everywhere (ADR 0057).
+   Each part of a question counts as a request that arrives, and so does each line
+   without one, such as an agent that seems to wait.
 5. **« Between agents » is told in steps.** A step is what one mission wrote until ten
    minutes of silence. Its title is the `summary` its author gave to the last message
    that goes up to who leads, else the first sentence of that message. **No AI writes a
