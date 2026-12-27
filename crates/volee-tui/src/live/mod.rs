@@ -153,6 +153,40 @@ impl LiveView {
     pub(crate) fn unsent(&self) -> bool {
         self.waiting && !self.on()
     }
+
+    /// Whether leaving it now loses what was typed.
+    fn loses(&self) -> bool {
+        self.waiting && self.phase == Phase::Opening
+    }
+}
+
+/// What is for the agent until its screen is reached. It is kept on this side:
+/// closing the view then drops it, and what volee says was not sent never was.
+#[derive(Debug, Default)]
+pub(crate) struct Early(Vec<Input>);
+
+impl Early {
+    pub(crate) fn push(&mut self, input: Input) {
+        self.0.push(input);
+    }
+
+    /// Another view opens: what waited was not for its agent.
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// What can go now, in order: nothing while `view` is being reached, and
+    /// never again once it ended.
+    pub(crate) fn ready(&mut self, view: Option<&LiveView>) -> Vec<Input> {
+        match view.map(|view| &view.phase) {
+            Some(Phase::Opening) => Vec::new(),
+            Some(Phase::Live) => std::mem::take(&mut self.0),
+            _ => {
+                self.clear();
+                Vec::new()
+            }
+        }
+    }
 }
 
 /// What the view's thread says.
@@ -361,7 +395,7 @@ impl App {
             if view.typing() {
                 view.mode = ViewMode::Normal;
             } else {
-                self.live = None;
+                self.leave_view(key);
             }
             return None;
         }
@@ -468,7 +502,9 @@ impl App {
     /// Closes the conversation; the end of a word whose `q` closed it is not
     /// for what is under it.
     fn leave_view(&mut self, key: KeyEvent) {
-        self.live = None;
+        if self.live.take().is_some_and(|view| view.loses()) {
+            self.mention(NOT_SENT.to_owned());
+        }
         if key.code == KeyCode::Char('q') {
             self.hold_the_rest();
         }
@@ -577,7 +613,8 @@ impl App {
             self.mention("The setup is not over: esc goes back to it.".to_owned());
             return None;
         }
-        let here = self.live.as_ref()?.session.clone();
+        let left = self.live.as_ref()?;
+        let (here, lost) = (left.session.clone(), left.loses());
         let all = self.with_a_screen();
         let count = isize::try_from(all.len()).ok()?;
         let at = all.iter().position(|id| *id == here);
@@ -598,7 +635,34 @@ impl App {
         if let Some(view) = &mut self.live {
             view.fresh = false;
         }
+        if lost {
+            self.mention(NOT_SENT.to_owned());
+        }
         opened
+    }
+
+    /// Moves the conversation in front from the session `from` to `to`, which
+    /// goes on with the same agent (Claude Code started again, for instance).
+    /// Nothing happens when another one is in front, or none. It opens in
+    /// NORMAL and no key goes with it: what is being typed is for the old one,
+    /// so it is held (ADR 0059), and what the old one never got is said.
+    /// A window open over the conversation stays. The effect opens the new
+    /// screen, which closes the old one.
+    #[allow(dead_code)] // For the settings of an agent.
+    pub(crate) fn move_the_view(&mut self, from: &str, to: &str) -> Option<Effect> {
+        let view = self.live.as_ref().filter(|view| view.session == from)?;
+        let lost = view.loses();
+        let opened = LiveView::opening(to, &view.name);
+        let before = self.before();
+        self.live = Some(opened);
+        if self.selected.as_deref() == Some(from) {
+            self.selected = Some(to.to_owned());
+        }
+        self.arrived(&before);
+        if lost {
+            self.mention(NOT_SENT.to_owned());
+        }
+        Some(Effect::View(to.to_owned()))
     }
 
     pub(crate) fn live_paste(&mut self, text: &str) -> Option<Effect> {

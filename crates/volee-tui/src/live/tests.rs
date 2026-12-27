@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, Mou
 use ratatui::layout::Rect;
 use volee_live::{Cell, Code, Frame, History, Input, Key, Update};
 
-use super::{NOT_SENT, Said, Sight, ViewMode};
+use super::{Early, NOT_SENT, Said, Sight, ViewMode};
 use crate::app::{App, Effect, Overlay, Report};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
@@ -995,4 +995,111 @@ fn a_word_that_starts_with_a_command_answers_nothing_in_what_it_opened() {
         press(&mut app, KeyCode::Char('q'), KeyModifiers::NONE),
         Some(Effect::ToTool(_))
     ));
+}
+
+#[test]
+fn a_conversation_moved_to_another_session_takes_no_key_with_it() {
+    let moved = |app: &mut App| {
+        let effect = app.move_the_view("api-orders", "api-orders-2");
+        assert_eq!(effect, Some(Effect::View("api-orders-2".to_owned())));
+        let view = app.live.as_ref().unwrap();
+        assert_eq!(view.session, "api-orders-2");
+        assert_eq!(view.name, "api-orders", "the same agent");
+        assert_eq!(view.mode, ViewMode::Normal);
+        assert_eq!(app.selected.as_deref(), Some("api-orders-2"));
+    };
+    // In the middle of a sentence: the rest is neither sent nor a command.
+    let mut app = viewing(80, 24);
+    for c in "please ".chars() {
+        app.now += 100;
+        assert!(press(&mut app, KeyCode::Char(c), KeyModifiers::NONE).is_some());
+    }
+    moved(&mut app);
+    for c in "fix it and quit, no d ] [ i".chars() {
+        app.now += 100;
+        assert_eq!(
+            press(&mut app, KeyCode::Char(c), KeyModifiers::NONE),
+            None,
+            "{c}"
+        );
+        assert_eq!(mode(&app), Some(ViewMode::Normal), "{c}");
+        assert!(app.asks.is_none() && app.overlay.is_none(), "{c}");
+    }
+    assert_eq!(app.paste("the end"), None);
+    assert!(app.dropped_words().is_some(), "it is said");
+    // After a pause, an `i` writes to the new one.
+    pause(&mut app);
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    assert_eq!(mode(&app), Some(ViewMode::Insert));
+
+    // What waited for the old one is lost with it, and that is said.
+    let mut app = self::app();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+    moved(&mut app);
+    assert_eq!(app.note.as_deref(), Some(NOT_SENT));
+
+    // Not the one in front, or none: nothing moves.
+    let mut app = viewing(80, 24);
+    assert_eq!(app.move_the_view("lead-shop", "other"), None);
+    assert_eq!(app.live.as_ref().unwrap().session, "api-orders");
+    app.live = None;
+    assert_eq!(app.move_the_view("api-orders", "other"), None);
+    assert!(app.live.is_none());
+}
+
+#[test]
+fn what_is_typed_before_the_agent_is_reached_waits_for_it_or_is_said_lost() {
+    let typed = || {
+        let mut app = app();
+        let mut early = Early::default();
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        for c in "yes".chars() {
+            let sent = press(&mut app, KeyCode::Char(c), KeyModifiers::NONE);
+            let Some(Effect::Relay(input)) = sent else {
+                panic!("{sent:?}");
+            };
+            early.push(input);
+            assert_eq!(early.ready(app.live.as_ref()), [], "not reached yet");
+        }
+        (app, early)
+    };
+    // Reached: all of it, in order, once.
+    let (mut app, mut early) = typed();
+    app.live_said(Said::Found("Rex"));
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
+    let sent: Vec<_> = early
+        .ready(app.live.as_ref())
+        .into_iter()
+        .map(|input| Some(Effect::Relay(input)))
+        .collect();
+    let keys = ['y', 'e', 's'].map(|c| key(Code::Char(c), false, false));
+    assert_eq!(sent, keys);
+    assert_eq!(early.ready(app.live.as_ref()), []);
+    assert_ne!(app.note.as_deref(), Some(NOT_SENT));
+    // Left before: lost, and said, by the back key or by `q`.
+    for (code, held) in [
+        (KeyCode::Char('q'), KeyModifiers::CONTROL),
+        (KeyCode::Char('q'), KeyModifiers::NONE),
+        (KeyCode::Esc, KeyModifiers::NONE),
+        (KeyCode::Char(']'), KeyModifiers::NONE),
+    ] {
+        let (mut app, mut early) = typed();
+        press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+        assert_eq!(mode(&app), Some(ViewMode::Normal));
+        pause(&mut app);
+        let opened = press(&mut app, code, held);
+        assert_eq!(app.note.as_deref(), Some(NOT_SENT), "{code:?}");
+        if matches!(opened, Some(Effect::View(_))) {
+            early.clear();
+            app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
+        }
+        assert_eq!(early.ready(app.live.as_ref()), [], "{code:?}");
+    }
+    // Never reached.
+    let (mut app, mut early) = typed();
+    app.live_said(Said::Update(Update::Unreachable("no".to_owned())));
+    assert_eq!(early.ready(app.live.as_ref()), []);
+    app.live_said(Said::Update(Update::Frame(Box::new(frame(80, 24)))));
+    assert_eq!(early.ready(app.live.as_ref()), [], "it does not come back");
 }

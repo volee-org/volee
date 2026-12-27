@@ -310,6 +310,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     // The view that is open, numbered so that a closed one is not heard.
     let mut view: Option<volee_live::Handle> = None;
     let mut views = 0u64;
+    let mut early = live::Early::default();
     // The tabs `p` opened, for agents with no pane.
     let tabs = see::Tabs::default();
     // The tool in the popup, numbered the same way.
@@ -439,6 +440,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         .unwrap_or_default();
                     views += 1;
                     let (number, feed) = (views, sender.clone());
+                    early.clear();
                     view = Some(live::io::open(
                         &options.socket,
                         &home,
@@ -456,6 +458,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 Some(Effect::Terminal(attach, then)) => {
                     views += 1;
                     let (number, feed) = (views, sender.clone());
+                    early.clear();
                     view = Some(live::io::open_program(
                         attach.program,
                         view_size(terminal.size().ok(), app.kept.full),
@@ -467,11 +470,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         set_up(host, ask, &sender);
                     }
                 }
-                Some(Effect::Relay(input)) => {
-                    if let Some(view) = &view {
-                        view.send(input);
-                    }
-                }
+                Some(Effect::Relay(input)) => early.push(input),
                 Some(Effect::Tool(started)) => {
                     // The choice made is remembered with the tool it opened.
                     let shown = app.act.shown;
@@ -636,6 +635,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     ));
                 }
                 drafts.clone_from(&app.drafts);
+            }
+            for input in early.ready(app.live.as_ref()) {
+                if let Some(view) = &view {
+                    view.send(input);
+                }
             }
             // A view that was left closes, with its connection.
             if app.live.is_none() && view.take().is_some() {
