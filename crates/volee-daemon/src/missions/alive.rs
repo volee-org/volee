@@ -68,7 +68,9 @@ pub(crate) fn harness(shared: &Shared) -> Option<Arc<dyn Harness>> {
 }
 
 /// Why `mission` cannot be closed by whoever knows of the agents `known` only:
-/// another one of it lives. It would run on, in no mission.
+/// another one of it lives. It would run on, in no mission. One that a link put
+/// elsewhere since its launch is not of it any more; one that the snapshot does
+/// not show, or shows with no place, still is.
 pub(crate) fn another_lives(
     all: &Launches<'_>,
     mission: &str,
@@ -80,10 +82,19 @@ pub(crate) fn another_lives(
     let there = there
         .filter(|agent| agent.place != Place::Lead)
         .map(|agent| (agent.session_id.as_str(), display_name(agent)));
+    let elsewhere = |session: &str| {
+        let mut agents = all.snapshot.agents.iter();
+        agents.any(|a| {
+            a.session_id == session
+                && a.role_source.is_some()
+                && ![&a.mission, &a.left_by].contains(&&Some(mission.to_owned()))
+        })
+    };
     let given = launches
         .iter()
         .filter(|l| l.mission.as_deref() == Some(mission) && !l.no_session)
-        .filter_map(|l| Some((l.session_id.as_deref()?, l.name.clone())));
+        .filter_map(|l| Some((l.session_id.as_deref()?, l.name.clone())))
+        .filter(|(session, _)| !elsewhere(session));
     Ok(there
         .chain(given)
         .find(|(session, _)| !known.iter().any(|k| k == session) && alive.has(session))
