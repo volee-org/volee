@@ -111,6 +111,8 @@ pub(crate) enum Click {
 
 /// The state of « For you ».
 #[derive(Clone, Debug, Default)]
+// Independent facts of the screen.
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Inbox {
     answers: VecDeque<Answer>,
     gone: Vec<Gone>,
@@ -122,6 +124,8 @@ pub(crate) struct Inbox {
     /// How far the request on screen is scrolled, and which one it is.
     pub(crate) scroll: usize,
     pub(crate) scrolled: Option<String>,
+    /// The person's last key moved the cursor: what is there is what they chose.
+    walked: bool,
     pub(crate) hits: Vec<(Rect, Click)>,
     /// A banner has the first line under the header: the tabs are one lower.
     pub(crate) low: bool,
@@ -455,6 +459,11 @@ impl App {
         if !self.on_the_inbox() {
             return None;
         }
+        let walks = matches!(
+            key.code,
+            KeyCode::Up | KeyCode::Down | KeyCode::Char('j' | 'k')
+        );
+        let walked = std::mem::replace(&mut self.inbox.walked, walks);
         if key.code == KeyCode::Enter && self.selected.as_deref() == Some(SETTLED) {
             self.inbox.unfolded = !self.inbox.unfolded;
             return Some(None);
@@ -465,7 +474,12 @@ impl App {
             KeyCode::Char('i') => return Some(self.reply_in_words()),
             KeyCode::Char(c @ '1'..='9') => {
                 let item = self.inbox_item().filter(|item| !item.choices.is_empty())?;
-                return Some(self.choose(&item, usize::from(c as u8 - b'1')));
+                let digit = usize::from(c as u8 - b'0');
+                let Some(at) = digit.checked_sub(item.first) else {
+                    self.say("It ended: it has no conversation to open.".to_owned());
+                    return Some(None);
+                };
+                return Some(self.choose(&item, at));
             }
             KeyCode::Enter => {
                 let item = self.inbox_item()?;
@@ -474,10 +488,9 @@ impl App {
                     .iter()
                     .any(|choice| choice.ticked == Some(true))
                 {
-                    // The next part was just drawn: `↵` was for the one before,
-                    // and does not open the agent.
-                    let ticks = item.choices.iter().any(|choice| choice.ticked.is_some());
-                    let early = ticks && !self.armed(&item.subject());
+                    // What is there was just drawn: `↵` was for what was there
+                    // before, and does not open the agent.
+                    let early = !walked && !self.armed(&item.subject());
                     return early.then(|| {
                         self.dropped("key");
                         None
@@ -524,11 +537,12 @@ impl App {
             let item = self.inbox_item();
             if let Some(item) = &item {
                 let verb = if item.waits() { "answer" } else { "choose" };
+                let from = item.first;
                 match item.choices.len().min(9) {
                     0 => {}
-                    1 if item.choices[0].go == Go::Open => key(1, "1 open"),
-                    1 => key(1, &format!("1 {verb}")),
-                    n => key(1, &format!("1-{n} {verb}")),
+                    1 if item.choices[0].go == Go::Open => key(1, &format!("{from} open")),
+                    1 => key(1, &format!("{from} {verb}")),
+                    n => key(1, &format!("{from}-{} {verb}", from + n - 1)),
                 }
                 if !matches!(item.kind, Kind::Elsewhere | Kind::Failed | Kind::Unstarted) {
                     key(3, "i write");
