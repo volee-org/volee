@@ -816,7 +816,6 @@ impl Actions {
         let Some(_held) = self.handing.take(&subject.session_id) else {
             return Err("its settings are being changed".to_owned());
         };
-        let _held = self.handing.take(&subject.session_id);
         if let Some(why) = self.went_on(&subject.session_id) {
             return Err(why);
         }
