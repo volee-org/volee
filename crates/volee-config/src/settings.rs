@@ -70,6 +70,19 @@ pub struct Spec {
     /// Whether it spends the person's quota when on: it is then off when
     /// nobody can tell what was chosen.
     pub costly: bool,
+    /// Whether it is changed also when nobody can tell who asks: how volee looks
+    /// and sounds, which a script of the person's may set without a terminal.
+    /// What decides, spends or warns is not: in doubt it is not the person (ADR
+    /// 0059). An agent volee knows changes none of them.
+    pub harmless: bool,
+}
+
+/// One that is changed also when nobody can tell who asks.
+const fn harmless(spec: Spec) -> Spec {
+    Spec {
+        harmless: true,
+        ..spec
+    }
 }
 
 const fn spec(key: &'static str, kept: Kept, at: &'static str, kind: Kind, or: Literal) -> Spec {
@@ -81,6 +94,7 @@ const fn spec(key: &'static str, kept: Kept, at: &'static str, kind: Kind, or: L
         default: or,
         guarded: false,
         costly: false,
+        harmless: false,
     }
 }
 
@@ -156,40 +170,50 @@ pub const ROWS: &[Row] = &[
         spec("reports.enabled", Kept::Settings, "reports.enabled", Kind::Switch, ON),
         spec("reports.wake", Kept::Settings, "reports.wake", Kind::Switch, ON),
     ] },
-    row(Group::Tells, &[spec("sound.enabled", Kept::Sound, "enabled", Kind::Switch, ON)]),
-    row(Group::Tells, &[spec("sound.volume", Kept::Sound, "volume", Kind::UpTo(100), Literal::Number(70))]),
+    row(Group::Tells, &[harmless(spec("sound.enabled", Kept::Sound, "enabled", Kind::Switch, ON))]),
+    row(Group::Tells, &[harmless(spec("sound.volume", Kept::Sound, "volume", Kind::UpTo(100), Literal::Number(70)))]),
     Row { key: "sound.question", group: Group::Tells, shape: Shape::Sound, parts: &[
-        spec("sound.question.enabled", Kept::Sound, "question.enabled", Kind::Switch, ON),
-        spec("sound.question.name", Kept::Sound, "question.name", Kind::Sound, Literal::Word("")),
+        harmless(spec("sound.question.enabled", Kept::Sound, "question.enabled", Kind::Switch, ON)),
+        harmless(spec("sound.question.name", Kept::Sound, "question.name", Kind::Sound, Literal::Word(""))),
     ] },
     Row { key: "sound.permission", group: Group::Tells, shape: Shape::Sound, parts: &[
-        spec("sound.permission.enabled", Kept::Sound, "permission.enabled", Kind::Switch, OFF),
-        spec("sound.permission.name", Kept::Sound, "permission.name", Kind::Sound, Literal::Word("")),
+        harmless(spec("sound.permission.enabled", Kept::Sound, "permission.enabled", Kind::Switch, OFF)),
+        harmless(spec("sound.permission.name", Kept::Sound, "permission.name", Kind::Sound, Literal::Word(""))),
     ] },
     Row { key: "sound.finished", group: Group::Tells, shape: Shape::Sound, parts: &[
-        spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF),
-        spec("sound.finished.name", Kept::Sound, "finished.name", Kind::Sound, Literal::Word("")),
+        harmless(spec("sound.finished.enabled", Kept::Sound, "finished.enabled", Kind::Switch, OFF)),
+        harmless(spec("sound.finished.name", Kept::Sound, "finished.name", Kind::Sound, Literal::Word(""))),
     ] },
     row(Group::Tells, &[spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON)]),
-    row(Group::Looks, &[spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto"))]),
-    row(Group::Looks, &[spec("animations", Kept::Settings, "animations", Kind::Switch, ON)]),
-    row(Group::Looks, &[spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5))]),
+    row(Group::Looks, &[harmless(spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")))]),
+    row(Group::Looks, &[harmless(spec("animations", Kept::Settings, "animations", Kind::Switch, ON))]),
+    row(Group::Looks, &[harmless(spec("birds_after", Kept::Interface, "birds_after", Kind::OneOf(BIRDS_AFTER), Literal::Number(5)))]),
 ];
 
 /// The keys that no row shows: a command changes them, under the same rules.
 /// The one that is missing on purpose is `sound.player`, a program volee runs:
 /// it is written in a file, by hand.
-const UNLISTED: &[Spec] = &[spec(
+const UNLISTED: &[Spec] = &[harmless(spec(
     "sound.name",
     Kept::Sound,
     "name",
     Kind::Sound,
     Literal::Word(""),
-)];
+))];
 
 /// Every key, of the rows and of the commands.
 pub fn all() -> impl Iterator<Item = &'static Spec> {
     ROWS.iter().flat_map(|row| row.parts).chain(UNLISTED)
+}
+
+/// Whether the row or the key `key` is changed also when nobody can tell who
+/// asks.
+pub fn is_harmless(key: &str) -> bool {
+    let parts = row_of(key).map_or_else(
+        || find(key).map(std::slice::from_ref).unwrap_or_default(),
+        |row| row.parts,
+    );
+    !parts.is_empty() && parts.iter().all(|spec| spec.harmless)
 }
 
 /// The key named `key`.

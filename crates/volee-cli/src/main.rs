@@ -637,8 +637,9 @@ enum ConfigCommand {
     /// List the settings you can change in volee, their value and where each
     /// comes from.
     Ls,
-    /// Choose a setting: `config.lua` wins over it. Only you can, in a
-    /// terminal of yours; an agent is refused.
+    /// Choose a setting: `config.lua` wins over it. An agent is refused. What
+    /// decides, spends or warns asks for a terminal of yours, and who answers
+    /// for you is chosen in the interface only.
     Set {
         /// Its name, as `ls` prints it.
         key: String,

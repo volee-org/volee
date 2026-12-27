@@ -24,6 +24,7 @@ use volee_proto::settings::{Group, Line, SetParams, Setting, Source};
 use volee_store::{NewJournalEntry, Store};
 
 use crate::acts::acted;
+use crate::delegation::Caller;
 use crate::error::DaemonError;
 use crate::server::Shared;
 use crate::support::blocking;
@@ -201,7 +202,7 @@ impl Live {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let stamps = self.stamps();
         if state.as_ref().is_none_or(|state| state.stamps != stamps) {
-            *state = Some(self.read(state.take(), stamps, false));
+            *state = Some(self.read(state.take(), stamps, None));
         }
         state
     }
@@ -219,8 +220,8 @@ impl Live {
             .unwrap_or_default()
     }
 
-    /// Reads the files. `by_person`: what changed was just chosen in volee.
-    fn read(&self, before: Option<State>, stamps: Vec<Stamp>, by_person: bool) -> State {
+    /// Reads the files. `by`: who just changed something through the daemon.
+    fn read(&self, before: Option<State>, stamps: Vec<Stamp>, by: Option<By>) -> State {
         let (last, memory) = match before {
             Some(state) => (state.written, state.memory),
             None => (Written::default(), self.remembered()),
@@ -301,7 +302,7 @@ impl Live {
             // or a theme.
             let ours = rules::row_of(&row.key)
                 .is_some_and(|row| row.parts.iter().all(|spec| spec.kept == Kept::Settings));
-            if !ours && !by_person {
+            if !ours && by.is_none() {
                 continue;
             }
             let held = kept.held.insert(row.key.clone(), row.value.clone());
@@ -310,8 +311,8 @@ impl Live {
             let Some(was) = held.filter(|was| *was != row.value) else {
                 continue;
             };
-            let (file, how) = if by_person {
-                ("settings", "by you, in volee")
+            let (file, how) = if let Some(by) = by {
+                ("settings", by.words())
             } else if row.source == Source::ConfigLua || !moved && row.problem.is_none() {
                 ("config.lua", "in config.lua")
             } else {
@@ -351,9 +352,9 @@ impl Live {
         kept.told = wrong;
     }
 
-    /// Changes the setting `key` for the person, or puts its default back.
-    /// Whoever calls this checked that it is them.
-    pub(crate) fn set(&self, key: &str, value: Option<&Value>) -> Acted {
+    /// Changes the setting `key`, or puts its default back. Whoever calls this
+    /// checked who asks.
+    pub(crate) fn set(&self, key: &str, value: Option<&Value>, by: By) -> Acted {
         let mut state = self.state();
         // A line of the settings, or one of the keys it is made of.
         let part = rules::find(key);
@@ -411,7 +412,7 @@ impl Live {
             }
             self.remember(&state.memory);
         }
-        *state = Some(self.read(state.take(), self.stamps(), true));
+        *state = Some(self.read(state.take(), self.stamps(), Some(by)));
         let now = state.as_ref().and_then(find);
         let now = now.map_or_else(String::new, |row| shown(&row.value));
         acted(
@@ -514,14 +515,54 @@ fn setting(
     }
 }
 
-/// Why who calls does not change `key`; `None` when they may.
-fn not_theirs(caller: &crate::delegation::Caller, key: &str) -> Option<String> {
+/// Who changes a setting through the daemon, for the Journal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum By {
+    /// The person, in the interface.
+    Interface,
+    /// The person, with a command.
+    Command,
+    /// Nobody can tell: a script without a terminal, or an agent volee does not
+    /// know.
+    Unknown,
+}
+
+impl By {
+    fn words(self) -> &'static str {
+        match self {
+            Self::Interface => "by you, in volee",
+            Self::Command => "by you, with a command",
+            Self::Unknown => "from a command, caller unknown",
+        }
+    }
+}
+
+/// Who changes `key`, or why who calls does not. An agent changes none of them.
+/// When nobody can tell who calls, only how volee looks and sounds changes.
+fn who_changes(caller: &Caller, key: &str, command: bool) -> Result<By, String> {
+    match caller {
+        Caller::Person if command && key == ANSWERS => Err(
+            "refused: lead.answers is changed in the settings of volee's interface, or in \
+             config.lua, never by a command"
+                .to_owned(),
+        ),
+        Caller::Person if command => Ok(By::Command),
+        Caller::Person => Ok(By::Interface),
+        Caller::Unknown(_) if rules::is_harmless(key) => Ok(By::Unknown),
+        _ => Err(refusal(caller, key)),
+    }
+}
+
+/// Why who calls does not change `key`.
+fn refusal(caller: &Caller, key: &str) -> String {
     let what = if key == ANSWERS {
         "says whether a lead answers for them, in volee's settings"
     } else {
         "changes the settings of volee"
     };
-    crate::delegation::person_only(caller, what).err()
+    crate::delegation::person_only(caller, what)
+        .err()
+        .unwrap_or_default()
 }
 
 /// `settings.list`.
@@ -533,32 +574,26 @@ pub(crate) async fn list(
     let live = Arc::clone(&shared.live);
     let mut rows = blocking(move || live.rows().to_vec()).await?;
     for row in &mut rows {
-        if let Some(why) = not_theirs(&caller, &row.key) {
+        if let Err(why) = who_changes(&caller, &row.key, false) {
             row.refused = Some(why);
         }
     }
     Ok(rows)
 }
 
-/// `settings.set`: the person's only, whatever the setting (ADR 0066).
+/// `settings.set`: never an agent's, whatever the setting (ADR 0066).
 pub(crate) async fn set(
     shared: &Arc<Shared>,
     peer: Option<u32>,
     params: SetParams,
 ) -> Result<Acted, DaemonError> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
-    if let Some(why) = not_theirs(&caller, &params.key) {
-        return Ok(acted(false, why));
-    }
-    if params.command && params.key == ANSWERS {
-        return Ok(acted(
-            false,
-            "refused: lead.answers is changed in the settings of volee's interface, or in \
-             config.lua, never by a command",
-        ));
-    }
+    let by = match who_changes(&caller, &params.key, params.command) {
+        Ok(by) => by,
+        Err(why) => return Ok(acted(false, why)),
+    };
     let live = Arc::clone(&shared.live);
-    let done = blocking(move || live.set(&params.key, params.value.as_ref())).await?;
+    let done = blocking(move || live.set(&params.key, params.value.as_ref(), by)).await?;
     if done.ok
         && let Some(ui) = shared.ui.get()
     {
@@ -572,7 +607,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::delegation::{Caller, Doubt};
+    use crate::delegation::Doubt;
 
     /// A folder with volee's files, and the database that outlives a daemon.
     struct Bench {
@@ -626,16 +661,19 @@ mod tests {
         let bench = Bench::new();
         let live = bench.live();
         assert!(live.on("review.auto") && !live.on(ANSWERS));
-        assert!(live.set("review.auto", Some(&json!(false))).ok);
+        assert!(
+            live.set("review.auto", Some(&json!(false)), By::Interface)
+                .ok
+        );
         assert!(!live.on("review.auto"));
         assert_eq!(row(&live, "review.auto").source, Source::Chosen);
-        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
         let again = bench.live();
         assert!(again.on(ANSWERS) && !again.on("review.auto"));
-        assert!(again.set("review.auto", None).ok);
+        assert!(again.set("review.auto", None, By::Interface).ok);
         assert_eq!(row(&again, "review.auto").source, Source::Default);
         assert_eq!(bench.text("settings.json").matches("review").count(), 0);
-        assert!(again.set(ANSWERS, None).ok);
+        assert!(again.set(ANSWERS, None, By::Interface).ok);
         assert_eq!(
             bench.journal(),
             [
@@ -668,7 +706,7 @@ mod tests {
         assert_eq!(said.len(), 1, "{said:?}");
         assert!(said[0].contains("not chosen in volee"), "{said:?}");
         // The person says it too: it counts.
-        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
         assert!(live.on(ANSWERS) && row(&live, ANSWERS).problem.is_none());
         // Taken away by hand, it does not come back by hand.
         bench.write("settings.json", "{}");
@@ -701,12 +739,12 @@ mod tests {
         assert_eq!(reports.source, Source::ConfigLua);
         assert_eq!(reports.lines[0].number, 2);
         assert_eq!(reports.lines[0].text, "reports = { wake = false },");
-        let refused = live.set("reports", Some(&json!(WAKE)));
+        let refused = live.set("reports", Some(&json!(WAKE)), By::Interface);
         assert!(
             !refused.ok && refused.message.contains("line 2"),
             "{refused:?}"
         );
-        assert!(!live.set("reports", None).ok);
+        assert!(!live.set("reports", None, By::Interface).ok);
         assert_eq!(bench.text("config.lua"), lua);
         // Changed there, it holds at once.
         bench.write("config.lua", "return { reports = { enabled = false } }");
@@ -714,7 +752,7 @@ mod tests {
         assert_eq!(bench.journal(), ["reports: wait → none, in config.lua"]);
         // The line is gone: it is chosen here again.
         bench.write("config.lua", "return {}");
-        assert!(live.set("reports", Some(&json!(WAIT))).ok);
+        assert!(live.set("reports", Some(&json!(WAIT)), By::Interface).ok);
         assert!(!live.reports().wake);
     }
 
@@ -722,14 +760,14 @@ mod tests {
     fn a_broken_file_gives_no_right_loses_nothing_and_is_said() {
         let bench = Bench::new();
         let live = bench.live();
-        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
-        assert!(live.set("reports", Some(&json!(WAIT))).ok);
+        assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
+        assert!(live.set("reports", Some(&json!(WAIT)), By::Interface).ok);
         let before = bench.journal().len();
         bench.write("settings.json", "{ \"lead\": ");
         assert!(!live.on(ANSWERS));
         assert!(!live.reports().wake, "what was chosen is remembered");
         assert!(row(&live, "notifications.enabled").problem.is_some());
-        let refused = live.set("review.auto", Some(&json!(false)));
+        let refused = live.set("review.auto", Some(&json!(false)), By::Interface);
         assert!(
             !refused.ok && refused.message.contains("repair or"),
             "{refused:?}"
@@ -747,7 +785,7 @@ mod tests {
         // A config.lua that does not load may say that the lead answers nothing.
         let bench = Bench::new();
         let live = bench.live();
-        assert!(live.set(ANSWERS, Some(&json!(true))).ok);
+        assert!(live.set(ANSWERS, Some(&json!(true)), By::Interface).ok);
         bench.write("config.lua", "return {");
         assert!(!live.on(ANSWERS));
     }
@@ -763,18 +801,32 @@ mod tests {
             row(&live, "sound.question").default,
             row(&live, "sound.question").value
         );
-        assert!(live.set("sound.permission", Some(&json!(usual))).ok);
-        assert!(live.set("sound.volume", Some(&json!(40))).ok);
-        assert!(!live.set("sound.volume", Some(&json!(140))).ok);
+        assert!(
+            live.set("sound.permission", Some(&json!(usual)), By::Interface)
+                .ok
+        );
+        assert!(live.set("sound.volume", Some(&json!(40)), By::Interface).ok);
+        assert!(
+            !live
+                .set("sound.volume", Some(&json!(140)), By::Interface)
+                .ok
+        );
         assert_eq!(row(&live, "sound.permission").value, json!(usual));
         let kept: Value = serde_json::from_str(&bench.text("sound.json")).unwrap();
         assert_eq!(kept["later"], json!(1));
         assert_eq!(kept["volume"], json!(40));
         assert!(!bench.dir.path().join("settings.json").exists());
         // What no row shows goes the same way, and a program never does.
-        assert!(live.set("sound.name", Some(&json!("Hero"))).ok);
+        assert!(
+            live.set("sound.name", Some(&json!("Hero")), By::Interface)
+                .ok
+        );
         assert!(bench.text("sound.json").contains("\"name\": \"Hero\""));
-        assert!(!live.set("sound.player", Some(&json!("/tmp/x"))).ok);
+        assert!(
+            !live
+                .set("sound.player", Some(&json!("/tmp/x")), By::Interface)
+                .ok
+        );
         // The interface writes this file itself: no line for each try.
         let before = bench.journal();
         bench.write("sound.json", r#"{"volume": 10}"#);
@@ -784,16 +836,53 @@ mod tests {
 
     #[test]
     fn an_agent_changes_none_of_them() {
-        let bench = Bench::new();
-        for row in bench.live().rows().iter() {
-            assert_eq!(not_theirs(&Caller::Person, &row.key), None);
-            for caller in [
-                Caller::Agent("s-lead".to_owned()),
-                Caller::Unknown(Doubt::NoTerminal),
-            ] {
-                let why = not_theirs(&caller, &row.key).expect("refused");
+        for row in Bench::new().live().rows().iter() {
+            assert_eq!(
+                who_changes(&Caller::Person, &row.key, false),
+                Ok(By::Interface)
+            );
+            for command in [false, true] {
+                let agent = Caller::Agent("s-lead".to_owned());
+                let why = who_changes(&agent, &row.key, command).unwrap_err();
                 assert!(why.contains("only the person"), "{why}");
             }
         }
+    }
+
+    #[test]
+    fn a_caller_nobody_knows_changes_how_volee_looks_and_sounds_and_nothing_else() {
+        let bench = Bench::new();
+        let live = bench.live();
+        let script = Caller::Unknown(Doubt::NoTerminal);
+        let theirs: Vec<String> = (live.rows().iter())
+            .filter(|row| who_changes(&script, &row.key, true) == Ok(By::Unknown))
+            .map(|row| row.key.clone())
+            .collect();
+        assert_eq!(
+            theirs,
+            [
+                "sound.enabled",
+                "sound.volume",
+                "sound.question",
+                "sound.permission",
+                "sound.finished",
+                "theme",
+                "animations",
+                "birds_after",
+            ]
+        );
+        assert_eq!(who_changes(&script, "sound.name", true), Ok(By::Unknown));
+        for key in ["lead.answers", "reports.wake", "notifications.enabled", "x"] {
+            let why = who_changes(&script, key, true).unwrap_err();
+            assert!(why.contains("cannot tell who asks"), "{why}");
+        }
+        // The person's own command: not for who answers for them.
+        assert!(who_changes(&Caller::Person, "theme", true) == Ok(By::Command));
+        assert!(who_changes(&Caller::Person, ANSWERS, true).is_err());
+        assert!(live.set("animations", Some(&json!(false)), By::Unknown).ok);
+        assert_eq!(
+            bench.journal(),
+            ["animations: on → off, from a command, caller unknown"]
+        );
     }
 }
