@@ -191,7 +191,9 @@ fn without_a_worktree_the_session_goes_on_under_its_id() {
     let (end, noted) = run(&fake, Way::Same, Stage::Untouched);
     assert_eq!(end, End::Back("first000".to_owned()));
     assert_eq!(fake.did(), "stop first000, rm first000, start new");
-    assert_eq!(noted, [Stage::Stopping, Stage::Starting]);
+    // The second time with the id of the session it was started in.
+    let steps = [Stage::Stopping, Stage::Starting, Stage::Starting];
+    assert_eq!(noted, steps);
 }
 
 #[test]

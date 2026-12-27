@@ -502,11 +502,10 @@ impl Tuner {
     /// that is new.
     fn progress(&self, session: &str, name: &str, progress: Progress) {
         let said = match &progress {
-            Progress::Waiting { .. } => None,
             Progress::AskAgain { why } => Some((true, format!("it needs a new yes: {why}"))),
             Progress::Dropped { why } => Some((true, format!("let go: {why}"))),
             Progress::Failed { why, restored } => Some((false, failed(why, *restored))),
-            Progress::Stopped | Progress::Back { .. } => None,
+            Progress::Waiting { .. } | Progress::Stopped | Progress::Back { .. } => None,
         };
         let noted = kept::update(&self.path, |kept| {
             // Cancelled, or asked anew, since it was read.
@@ -639,13 +638,12 @@ impl Tuner {
         let runs = plan::current(record, &known.digest.runs_with, given);
         // An undo puts back what was written right before the stop: what it runs
         // with now is what was wrong, and is never given again.
-        let (now, new) = match &entry.undo {
-            Some(undo) => (undo.to.clone(), undo.to.clone()),
-            None => {
-                let now = plan::granted(record, &runs, given);
-                let new = plan::changed(&now, &entry.change.wanted);
-                (now, new)
-            }
+        let (now, new) = if let Some(undo) = &entry.undo {
+            (undo.to.clone(), undo.to.clone())
+        } else {
+            let now = plan::granted(record, &runs, given);
+            let new = plan::changed(&now, &entry.change.wanted);
+            (now, new)
         };
         let folder = record.seat.as_ref().map(|seat| seat.folder.clone());
         let folder = folder.unwrap_or_else(|| known.agent.folder().to_owned());

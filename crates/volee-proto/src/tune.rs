@@ -409,7 +409,7 @@ mod tests {
         };
         assert_eq!(own.fields(), [Field::LeadAnswers]);
         assert!(!own.restarts());
-        assert!(Wanted::default().fields().is_empty());
+        assert_eq!(Wanted::default().fields(), []);
     }
 
     #[test]
