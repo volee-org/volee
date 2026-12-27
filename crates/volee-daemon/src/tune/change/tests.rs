@@ -13,6 +13,8 @@ struct Fake {
     /// Starting without a problem of its own never runs.
     dead: Cell<bool>,
     missing: Option<String>,
+    /// It is not to run any more once this many things were done.
+    let_go_after: Option<usize>,
     /// The listing says this many times that it runs, whatever was done.
     slow: Cell<usize>,
     /// The listing answers nothing this many times, once something was done.
@@ -90,6 +92,12 @@ impl Fake {
 impl Hands for Fake {
     fn missing(&self, _: &Plan) -> Option<String> {
         self.missing.clone()
+    }
+
+    fn let_go(&self, _: &Plan) -> Result<Option<String>, String> {
+        let done = self.did.borrow().len();
+        let gone = self.let_go_after.is_some_and(|after| done >= after);
+        Ok(gone.then(|| "its mission is closed".to_owned()))
     }
 
     fn listed(&self) -> Result<Vec<Row>, String> {
@@ -262,6 +270,21 @@ fn nothing_is_stopped_when_it_cannot_be_written_down() {
     let end = make(&fake, &mut plan(Way::Same), Stage::Untouched, full);
     assert!(matches!(end, End::Untouched(_)), "{end:?}");
     assert_eq!(fake.did(), "");
+}
+
+#[test]
+fn an_agent_let_go_is_neither_stopped_nor_started_again() {
+    let end_of = |after: usize, refuses: bool| {
+        let mut fake = Fake::with("first000", true);
+        (fake.let_go_after, fake.refuses) = (Some(after), refuses);
+        let (end, _) = run(&fake, Way::Copy, Stage::Untouched);
+        assert_eq!(end, End::LetGo("its mission is closed".to_owned()));
+        fake.did()
+    };
+    assert_eq!(end_of(0, false), "");
+    // While it was stopped, then while it was to be put back.
+    assert_eq!(end_of(1, false), "stop first000");
+    assert_eq!(end_of(2, true), "stop first000, start new");
 }
 
 #[test]

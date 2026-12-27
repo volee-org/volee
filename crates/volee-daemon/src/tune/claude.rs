@@ -32,6 +32,8 @@ pub(crate) struct Claude {
     /// Where Claude Code writes the conversations.
     pub(crate) projects: Option<PathBuf>,
     pub(crate) launches: Launches,
+    /// Whether the person, or an agent that may, ended a session since then.
+    pub(crate) ended: Box<dyn Fn(&str, i64) -> bool + Send + Sync>,
 }
 
 /// The start of a session id, as `claude stop` and `claude rm` take it.
@@ -171,6 +173,14 @@ impl Hands for Claude {
         self.run(&["--version"], Path::new("/"))
             .err()
             .map(|why| format!("{} does not run: {why}", self.program))
+    }
+
+    fn let_go(&self, plan: &Plan) -> Result<Option<String>, String> {
+        let launches = (self.launches)()?;
+        let of = |record: &LaunchRecord| record.id == plan.launch;
+        let ended =
+            || (self.ended)(&plan.session, plan.asked_at).then(|| "it was ended".to_owned());
+        Ok(super::taken_back(&launches, of).or_else(ended))
     }
 
     fn listed(&self) -> Result<Vec<Row>, String> {

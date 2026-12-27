@@ -353,6 +353,17 @@ pub(crate) struct Agreed<'a> {
     pub(crate) claimed: bool,
 }
 
+/// Why the agent whose launch is `of` is not to be started again: once its mission
+/// is closed, or it is released, that launch is no open one any more, and Claude Code
+/// can go on listing the session.
+pub(crate) fn taken_back(
+    launches: &[LaunchRecord],
+    of: impl Fn(&LaunchRecord) -> bool,
+) -> Option<String> {
+    let open = |record: &LaunchRecord| record.left_by.is_none() && of(record);
+    (!launches.iter().any(open)).then(|| "its mission is closed, or it was released".to_owned())
+}
+
 /// What becomes of a request that stops the agent.
 pub(crate) fn next(snapshot: &Snapshot, agreed: Agreed<'_>) -> Next {
     let wait = |why: &str| Next::Wait(why.to_owned());

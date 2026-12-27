@@ -193,6 +193,13 @@ struct CachedMeta {
 }
 
 impl Ui {
+    /// Whether somebody ended `session` since `at`.
+    pub(crate) fn was_ended(&self, session: &str, at: i64) -> bool {
+        self.sources
+            .reports()
+            .is_some_and(|reports| reports.was_ended(session, at))
+    }
+
     /// Something the snapshot shows moved outside the hooks: a message
     /// (ADR 0051), an agent resumed or left ended (ADR 0052).
     pub(crate) fn look_again(&self) {

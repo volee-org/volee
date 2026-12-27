@@ -1264,6 +1264,11 @@ impl File {
         moved
     }
 
+    /// Whether `session` was ended by somebody since `since`.
+    pub(crate) fn was_ended(&self, session: &str, since: i64) -> bool {
+        self.ended.get(session).is_some_and(|at| *at >= since)
+    }
+
     /// Whether the person ended `session` and it did nothing since; `sign` is
     /// the last its hooks said.
     pub(crate) fn ended_by_person(&self, session: &str, sign: Option<i64>) -> bool {
