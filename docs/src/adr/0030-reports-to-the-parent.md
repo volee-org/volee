@@ -85,11 +85,13 @@ and chose to have volee wake the parent.
   in its own terminal, until it is opened again: `/exit`, ctrl+c twice and ctrl+d
   give `SessionEnd` a reason that nothing else has (`prompt_input_exit`, measured on
   Claude Code 2.1.358). The report goes up instead: a
-  coordinator's to its lead. A lead has nobody above it, so its reports wait
-  for it, a day at most. A session that stopped another way, by Claude Code
+  coordinator's to its lead. A lead has nobody above it, nor has a coordinator that
+  the person started, so its reports wait for it, a day at most. A session that stopped another way, by Claude Code
   itself, by `claude stop` or with its terminal, is resumed as before: they all say
   `other`, and volee cannot tell that the person meant it. In `claude attach` the same
-  keys only leave the view: the session goes on. The same rule, at one place in the code, holds for
+  keys only leave the view: the session goes on. Known limit: after `←`, which moves the
+  conversation to a new session, or `/clear`, volee still resumes the old conversation
+  of a coordinator for a report. The same rule, at one place in the code, holds for
   the messages of agents ([0051](0051-writing-to-an-agent.md)) and for actions
   ([0061](0061-all-work-is-a-mission.md)).
 - **Nobody is woken about a mission being closed.** Whoever closes it tells the

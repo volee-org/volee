@@ -2001,7 +2001,8 @@ fn round(
         let stops: HashMap<String, StopFacts> = whole
             .agents
             .iter()
-            .filter(|a| a.parent.is_some() || a.place == Place::Lead)
+            // Everyone who has a place: one with nobody above it is a parent too.
+            .filter(|a| a.parent.is_some() || a.place != Place::Own)
             .map(|a| {
                 (
                     a.session_id.clone(),
