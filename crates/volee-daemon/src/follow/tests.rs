@@ -1078,3 +1078,23 @@ fn a_copy_of_an_ended_coordinator_is_it_once_the_person_says_so() {
     assert_eq!(desk.boss(), "b");
     assert_eq!(desk.launched("w1").session_id.as_deref(), Some("s-w1"));
 }
+
+/// Cleared again while the daemon was down, before anybody spoke to it: it has the
+/// work, and nothing proves where that went.
+#[test]
+fn one_cleared_that_nobody_spoke_to_is_in_doubt_as_any_other() {
+    let desk = Desk::new();
+    desk.mission();
+    desk.clear("a", "b", 10, T + 1000);
+    assert_eq!(desk.boss(), "b");
+    let eyes = Fake::default().runs(10, T - 500);
+    let mut memory = Memory::default();
+    desk.look(&mut memory, &[], &eyes, T + 60_000);
+    assert_eq!(memory.doubt("b").and_then(|doubt| doubt.pid), Some(10));
+    let store = &desk.store;
+    let digest = Digests::default().of(store, "b");
+    let ran = || Some(HashMap::from([(10, T - 500)]));
+    assert_eq!(proof::may_be_moving(&digest, true, ran), Some(true));
+    assert_eq!(proof::may_be_moving(&digest, false, ran), Some(false));
+    assert_eq!(proof::may_be_moving(&digest, true, || None), None);
+}

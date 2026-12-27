@@ -92,7 +92,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    daemon was down when the new session began.
    Before there is a doubt, in the seconds a step takes, nothing is handed to a session
    that Claude Code stopped listing while its program runs, and the work of its mission is
-   not finished while another session works in its folder.
+   not finished while another session works in its folder. When the programs cannot be read,
+   nothing is handed to it for thirty seconds, no more: a broken `ps` never keeps a session
+   from starting for good.
 5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
    once it is listed brings the notice of its role, its mission and its lead: its first
    request, as a rule. After the left arrow it still knows. The notice names the action it

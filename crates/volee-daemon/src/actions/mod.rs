@@ -22,6 +22,7 @@ use volee_store::{JournalEntry, NewJournalEntry, Store};
 
 use crate::agents_view::Agents;
 use crate::assess::Assessments;
+use crate::follow::proof;
 use crate::review::Target;
 
 /// Where fix requests go and are confirmed, when it is not where Claude
@@ -129,7 +130,30 @@ pub(crate) struct Actions {
     /// The sessions a text is being handed to: two resumes of one session at
     /// the same time would start a copy of it.
     handing: Handing,
+    /// Since when the program of each of these sessions cannot be read.
+    unread: Mutex<HashMap<String, i64>>,
     counter: AtomicU64,
+}
+
+/// How long a session that may go on elsewhere is not started again, when nothing
+/// else says it: Claude Code lists the new one well before.
+const FOLLOWED_MS: i64 = 30_000;
+
+/// Whether `session` may go on elsewhere, from what was `seen` of its program. When
+/// the programs cannot be read it may, for a moment: a `ps` that is broken keeps no
+/// session from starting for good. `unread` holds since when, for each session.
+fn may_move(
+    unread: &mut HashMap<String, i64>,
+    session: &str,
+    seen: Option<bool>,
+    now: i64,
+) -> bool {
+    let Some(moving) = seen else {
+        let since = *unread.entry(session.to_owned()).or_insert(now);
+        return now - since < FOLLOWED_MS;
+    };
+    unread.remove(session);
+    moving
 }
 
 /// One hand at a time on each session.
@@ -330,6 +354,7 @@ impl Actions {
             projects: parts.projects,
             merging: Mutex::new(()),
             handing: Handing::default(),
+            unread: Mutex::default(),
             counter: AtomicU64::new(0),
         })
     }
@@ -699,8 +724,6 @@ impl Actions {
     /// in another one (ADR 0063), or may in a moment. Asked once the session is
     /// held: it can go on elsewhere while another hand has it. Blocking.
     fn went_on(&self, subject: &fix::Subject) -> Option<String> {
-        /// Claude Code lists the new session well before.
-        const FOLLOWED_MS: i64 = 30_000;
         let session = subject.session_id.as_str();
         let store = self.lock();
         let ways = crate::follow::Ways::read(&store);
@@ -721,10 +744,18 @@ impl Actions {
         }
         // Moved to the background, it says nothing: started again, there would
         // be two of it.
-        (crate::follow::proof::may_be_moving(&digest) && !self.runs(subject)).then(|| {
-            "its program runs, and Claude Code does not list it: it may go on in another session. \
-             Try again in a moment"
-                .to_owned()
+        let follows = ways.follows(session);
+        let seen = proof::may_be_moving(&digest, follows, proof::programs);
+        let mut unread = self.unread.lock().unwrap_or_else(PoisonError::into_inner);
+        let moving = may_move(&mut unread, session, seen, crate::acts::now_ms());
+        drop(unread);
+        (moving && !self.runs(subject)).then(|| {
+            let what = if seen.is_none() {
+                "whether its program still runs cannot be read"
+            } else {
+                "its program runs, and Claude Code does not list it"
+            };
+            format!("{what}: it may go on in another session. Try again in a moment")
         })
     }
 

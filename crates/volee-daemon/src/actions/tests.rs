@@ -121,6 +121,22 @@ impl fix::Resumer for Noted {
     }
 }
 
+/// A `ps` that is broken for good must not keep a session from starting for good.
+#[test]
+fn a_program_that_cannot_be_read_holds_its_session_for_a_moment_only() {
+    let mut unread = HashMap::new();
+    let mut may = |session: &str, seen, now| may_move(&mut unread, session, seen, now);
+    assert!(may("a", None, 1000));
+    assert!(may("a", None, 999 + FOLLOWED_MS));
+    assert!(!may("a", None, 1000 + FOLLOWED_MS));
+    assert!(!may("a", None, 900_000));
+    assert!(may("b", None, 900_000), "each has its own moment");
+    // Read again, it is what it is, and the next moment is a new one.
+    assert!(!may("a", Some(false), 900_001));
+    assert!(may("a", None, 900_002));
+    assert!(may("a", Some(true), 9_000_000));
+}
+
 /// The left arrow: Claude Code does not list it any more, its hooks say
 /// nothing, and its program is still there. Nothing proves yet where it went.
 #[tokio::test]

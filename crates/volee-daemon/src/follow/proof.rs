@@ -185,19 +185,29 @@ fn cleared_into(
     ends.find(|id| digests.of(store, id).program() == Some(pid))
 }
 
-/// Whether the program that a session started in still runs, read now, while
-/// the session itself said no end: when Claude Code does not list it, the person
-/// moved it a moment ago, and the listing does not prove where yet.
-pub(crate) fn may_be_moving(digest: &Digest) -> bool {
-    let (None, Some(_)) = (&digest.left, digest.prompted) else {
-        return false;
-    };
+/// Whether the program that a session started in still runs, read now by
+/// `programs`, while the session itself said no end: when Claude Code does not
+/// list it, the person moved it a moment ago, and the listing does not prove where
+/// yet. `None` when the programs cannot be read. `follows` tells that it has the
+/// work of a session before it: it counts even when nobody spoke to it yet.
+pub(crate) fn may_be_moving(
+    digest: &Digest,
+    follows: bool,
+    programs: impl FnOnce() -> Option<HashMap<u32, i64>>,
+) -> Option<bool> {
+    if digest.left.is_some() || digest.prompted.is_none() && !follows {
+        return Some(false);
+    }
     let (Some(pid), Some(at)) = (digest.program(), Memory::ran_at(digest)) else {
-        return false;
+        return Some(false);
     };
-    let programs = Machine { projects: None }.programs();
-    let began = programs.and_then(|programs| programs.get(&pid).copied());
-    began.is_some_and(|began| began <= at + STARTED_MS)
+    let began = programs()?.get(&pid).copied();
+    Some(began.is_some_and(|began| began <= at + STARTED_MS))
+}
+
+/// Each program of this machine and when it started.
+pub(crate) fn programs() -> Option<HashMap<u32, i64>> {
+    Machine { projects: None }.programs()
 }
 
 /// Whether nothing volee knows of `from` is against a `/clear` of it in the
@@ -472,7 +482,9 @@ impl Memory {
                 cleared && now - left.at >= LISTED_MS
             });
             let early = || Self::ran_at(&digest).is_none_or(|at| now - at < STARTS_MS);
-            if !cleared.unwrap_or_else(|| digest.prompted.is_some() && !early())
+            // One nobody spoke to leaves nothing, unless it had the work of another.
+            let counts = || digest.prompted.is_some() || ways.follows(session);
+            if !cleared.unwrap_or_else(|| counts() && !early())
                 || self.runs(eyes, session, &digest) != Some(true)
             {
                 continue;
