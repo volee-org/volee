@@ -150,8 +150,8 @@ What Claude Code does, measured with 2.1.358 on real agents (`haiku`, then
 ## Consequences
 
 Each change of a worker leaves one more stopped session in Claude Code's list. `ctrl+x` on an
-old one, with a commit that is on no remote, was refused four times in a row, with the reason,
-and the folder stayed (measured on 2.1.358). With everything pushed it was not measured: it is
+old one, with a commit that is on no remote: the first press warned of uncommitted changes, the
+next three removed nothing and said why, and the folder stayed (measured on 2.1.358). With everything pushed it was not measured: it is
 not known whether the folder of the agent stays.
 
 A file of settings the agent was launched with and that is gone is not given again, nor is
