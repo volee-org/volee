@@ -42,7 +42,7 @@ def run(j):
     J.write_text(os.path.join(app, ".gitignore"), "node_modules\n.env*\nmade.txt\n.claude\n")
     J.write_text(os.path.join(app, "package.json"), "{}\n")
     git("add", "-A")
-    script("sleep 6 && echo made > made.txt", "feat: a bun project")
+    script("sleep 12 && echo made > made.txt", "feat: a bun project")
     done = j.run(["bun", "install", "--lockfile-only"], env=j.env, cwd=app)
     j.require("bun writes the lock file", os.path.isfile(os.path.join(app, "bun.lock")),
               done.stderr)
@@ -81,7 +81,7 @@ def run(j):
     j.require("p shows the exact command", ui.sees("COMMANDS", "bun install --frozen-lockfile"))
     sizes("what prepares the project", "bun install", "y agree")
     j.check("it runs no script, and names the one the project has",
-            ui.sees("--ignore-scripts", "do not run", "postinstall: sleep 6 && echo made > made.txt")
+            ui.sees("--ignore-scripts", "do not run", "postinstall: sleep 12 && echo made > made.txt")
             and "THAT RUN WITH THEM" not in ui.screen(), ui.screen())
     ui.keys("i")
     j.check("i adds it, and says what that trusts",
@@ -147,7 +147,7 @@ def run(j):
               ui.sees("preparing", "bun install", timeout=30), ui.screen())
     ui.keys("Escape", "1")
     j.check("no agent runs meanwhile", listed_session(j, one) is None)
-    sizes("the card that is prepared", one, " prep ")
+    sizes("the card that is prepared", one, " prep")
     session = j.wait(lambda: listed_session(j, one), 90, 0.5)
     j.require("then its agent starts", session, ui.screen())
     j.ids.append(session.get("sessionId"))
