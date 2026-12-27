@@ -245,7 +245,7 @@ pub fn line(scene: &Scene) -> Line {
         badge: None,
         head: None,
         whole: "m whole message".to_owned(),
-        answer: "f2 answer".to_owned(),
+        answer: "n answer".to_owned(),
     }
 }
 

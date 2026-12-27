@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/zoom/tests.rs
+expression: shown
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                                             daemon ok
+ ◉ 1 waits for you     leads 1  ·  missions 1  ·  workers 8  ·  launched 1
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃             ┏━ cart ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓              ┃│ ◉ WAITING FOR YOU · 1              │
+│   ◆ lead                   ◉ │ ┃             ┃ ◉ 1 waits · 4 min                                                                                ┃              ┃│ cart-tests    waits for you 12 min │
+│                              │ ┃             ┃ Make the cart of 0.27.0 fast on a slow network.                                                  ┃              ┃│                                    │
+│ ▾ MISSIONS ───────────────── │ ┃             ┃ Last said: The two halves work together. The page of the orders comes next, once cart-tests      ┃              ┃│                                    │
+│▸  ◆ cart                   ◉ │ ┃             ┃ knows the currency.                                                                              ┃              ┃│ ✓ TO READ · 0                      │
+│                              │ ┃             ┃ cart-tests waits for you: Which currency do the refunds use?                                     ┃              ┃│                                    │
+│                              │ ┃             ┃ Not published yet.                                                                               ┃              ┃│                                    │
+│                              │ ┃             ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛              ┃│                                    │
+│                              │ ┃ ┌─────────────────────┬───────────────────────────────────────┼─────────────────────────────────────────┐                     ┃│                                    │
+│                              │ ┃ │  ╭─ cart-api ──────────────────────────╮  ╭─ cart-docs ─────────────────────────╮  ╭─ cart-images ───────────────────────╮  ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃ │  │ ● working · 12 min                  │  │ ○ idle · 12 min                     │  │ ● working · 12 min                  │  ┃│                                    │
+╭─ mission · cart ─────────────╮ ┃ │  │ Does its part: cart-api             │  │ Writes the guide of the cart        │  │ Does its part: cart-images          │  ┃│                                    │
+│ repo     shop-api            │ ┃ │  │ Last said: The cart reads its       │  ╰─────────────────────────────────────╯  ╰─────────────────────────────────────╯  ┃│                                    │
+│ branch   main                │ ┃ │  │ products in one query, which takes  │                                                                                    ┃│                                    │
+│ model    Opus 5.5            │ ┃ │  │ 12 ms instead of 480 on the largest │                                                                                    ┃│                                    │
+│ ctx      38%                 │ ┃ │  │ cart we have. The page of the       │                                                                                    ┃│                                    │
+│ state    ◉ 1 waits 4 min     │ ┃ │  │ orders still reads them one by one. │                                                                                    ┃│                                    │
+│ mission  cart                │ ┃ │  │ 11 commits delivered to the         │                                                                                    ┃│                                    │
+│ role     mission             │ ┃ │  │ mission, 2 not delivered yet.       │                                                                                    ┃│                                    │
+│ where    a terminal          │ ┃ │  │ ◇ subagent: reads the page    2 min │                                                                                    ┃│                                    │
+│                              │ ┃ │  │   of the orders                     │                                                                                    ┃│                                    │
+│                              │ ┃ │  ╰─────────────────────────────────────╯                                                                                    ┃│                                    │
+│                              │ ┃ ├─────────────────────┬────────────────────────────────────────┬────────────────────────────────────────┐                     ┃│                                    │
+│                              │ ┃ │  ╭─ cart-linked ───────────────────────╮  ╭─ cart-prices ───────────────────────╮  ╭─ cart-taxes ────────────────────────╮  ┃│                                    │
+│                              │ ┃ │  │ ○ idle · 12 min                     │  │ ○ idle · 12 min                     │  │ ○ idle · 12 min                     │  ┃│                                    │
+│                              │ ┃ │  │ Does its part: cart-linked          │  │ Does its part: cart-prices          │  │ Does its part: cart-taxes           │  ┃│                                    │
+│                              │ ┃ │  │ 1 commit, not in main yet.          │  ╰─────────────────────────────────────╯  ╰─────────────────────────────────────╯  ┃│                                    │
+│                              │ ┃ │  ╰─────────────────────────────────────╯                                                                                    ┃│                                    │
+│                              │ ┃ └─────────────────────┬────────────────────────────────────────┐                                                              ┃│                                    │
+│                              │ ┃    ╭─ cart-tests ────────────────────────╮  ╭─ cart-web ──────────────────────────╮                                           ┃│                                    │
+│                              │ ┃    │ ◉ waits for you · 12 min            │  │ ● working · 12 min                  │                                           ┃│                                    │
+│                              │ ┃    │ Does its part: cart-tests           │  │ Does its part: cart-web             │                                           ┃│                                    │
+│                              │ ┃    │ Last said: The refunds are tested   │  │ Now: writes to cart-api.            │                                           ┃│                                    │
+│                              │ ┃    │ in euros only.                      │  ╰─────────────────────────────────────╯                                           ┃│                                    │
+│                              │ ┃    │ Waits for you: Which currency do    │                                                                                    ┃│                                    │
+│                              │ ┃    │ the refunds use?                    │                                                                                    ┃│                                    │
+│                              │ ┃    ╰─────────────────────────────────────╯                                                                                    ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+│                              │ ┃                                                                                                                               ┃│                                    │
+╰──────────────────────────────╯ ┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰────────────────────────────────────╯
+  TREE   cart                                                                                                                       . 1 hidden   ↵ view   o open   / filter   ␣ menu   ? help   q quit

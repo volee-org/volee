@@ -2,7 +2,7 @@
 
 Two haiku sessions, one of them in a worktree of its own. In the tree, both have a bird; a commit is
 made, a message goes from one to the other and is read in the bubble, then whole with `m`; a request
-turns the badge on and `f2` answers it over the tree; Enter opens the conversation and `ctrl+q`
+turns the badge on and `n` opens it over the tree; Enter opens the conversation and `ctrl+q`
 gives the tree back. `esc` closes it, and volee writes nothing more. volee is closed and opened: the
 film of the time since then is empty, the one of the last hour stops on the commit, the message
 and the request, and Enter opens the message. What the agents did is read from their transcripts.
@@ -18,6 +18,7 @@ import threading
 
 import journey as J
 import livekit as K
+import nomux as N
 from animations import written
 from common import listed, rest_for_good, say_done, state
 
@@ -141,8 +142,8 @@ def run(j):
     ui.show("a request")
     # A person reads first; the film leaves out what was answered at once.
     j.wait(lambda: False, 4)
-    ui.keys("F2")
-    j.require("f2 opens it over the tree", ui.sees("touch trials/" + name, timeout=10), ui.screen())
+    ui.keys("n")
+    j.require("n opens it over the tree", ui.sees("touch trials/" + name, timeout=10), ui.screen())
     ui.keys("y")
     j.check("y allows it: the command ran",
             j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 40))
@@ -154,10 +155,10 @@ def run(j):
 
     ui.keys("Enter")
     j.require("Enter opens the conversation of the chosen bird",
-              j.wait(lambda: " BIRDS " not in ui.screen() and "ctrl+q" in ui.screen(), 20),
-              ui.screen())
+              N.opened(ui, "", 20), ui.screen())
     ui.keys("C-q")
-    j.check("ctrl+q gives the tree back", ui.sees(" BIRDS ", timeout=10), ui.screen())
+    j.check("ctrl+q gives the tree back", N.closed(ui) and ui.sees(" BIRDS ", timeout=10),
+            ui.screen())
     ui.keys("Escape")
     j.require("esc gives the views back", ui.lacks(" BIRDS ") and ui.sees(writer.name[:18]))
     j.wait(lambda: False, 6)

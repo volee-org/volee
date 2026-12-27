@@ -90,7 +90,7 @@ pub enum Screen {
 pub enum Gesture {
     /// A key, whatever it is.
     Key,
-    /// The key that opens what waits (`f2`).
+    /// The key that opens what waits (`n`).
     Requests,
     Paste,
     /// A button of the mouse went down.

@@ -82,7 +82,7 @@ takes the disk is npm, and what is built: `target`, `.next`.
   coordinator is refused.
 - **Never agreed: as before.** The agent starts without a preparation and volee
   says that it could have one. **Agreed, then changed: the agent waits.** It is
-  a request like another: the badge, `f2`, the sound. The agent above it hears
+  a request like another: the badge, the key that opens it, the sound. The agent above it hears
   that its worker did not start, and why. One the person stopped waits for their
   answer too, and rings nobody.
 - **A failure is seen and the agent does not start.** The card has the reason and

@@ -166,6 +166,7 @@ fn the_views_and_their_actions_stay_inside() {
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
+    assert!(told(&demo).contains("i writes to it, ctrl+q stops writing"));
     press(&mut demo, KeyCode::Esc);
     keys(&mut demo, "p");
     assert!(told(&demo).contains("agent's own screen"));
@@ -298,4 +299,19 @@ fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
     demo.now += 10_000;
     keys(&mut demo, "y");
     assert_eq!(demo.over(), Vec::<String>::new());
+}
+
+#[test]
+fn a_word_typed_after_i_neither_acts_nor_leaves_the_demo() {
+    let mut demo = demo();
+    demo.selected = Some("docs-fix".to_owned());
+    assert_eq!(press(&mut demo, KeyCode::Char('i')), None);
+    let shown = told(&demo);
+    for c in "quit, no y d m".chars() {
+        demo.now += 100;
+        let effect = demo.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        assert_eq!(effect, None, "{c}");
+        assert_eq!(told(&demo), shown, "{c}");
+    }
+    assert_eq!(demo.act.mode, Mode::None);
 }

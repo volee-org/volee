@@ -1032,10 +1032,23 @@ fn deliver_from(
         )
     });
     Ok(Moved {
-        message: format!("Delivered into {branch}: {moved}"),
+        message: format!("{}{moved}", delivered_into(branch)),
         tip,
         tell,
     })
+}
+
+fn delivered_into(branch: &str) -> String {
+    format!("Delivered into {branch}: ")
+}
+
+/// How many commits an entry of the journal says that `name` delivered into
+/// `branch`: `cart-api: Delivered into mission/cart: 3 commits, 5 files`. None
+/// for another agent, and when all was there already.
+pub(crate) fn commits_said(entry: &str, name: &str, branch: &str) -> Option<u32> {
+    let said = entry.strip_prefix(name)?.strip_prefix(": ")?;
+    let said = said.strip_prefix(&delivered_into(branch))?;
+    said.split(' ').next()?.parse().ok()
 }
 
 /// The first names of a list.
@@ -1400,6 +1413,17 @@ mod tests {
         commit(&folder(&world), "b.rs", "b\n");
         let why = world.launch("cart").unwrap_err();
         assert!(why.contains("mission/refunds is already"), "{why}");
+    }
+
+    #[test]
+    fn the_journal_says_how_many_commits_who_delivered() {
+        let entry = "cart-api: Delivered into mission/cart: 12 commits, 5 files";
+        let said = |name, branch| commits_said(entry, name, branch);
+        assert_eq!(said("cart-api", "mission/cart"), Some(12));
+        assert_eq!(said("cart", "mission/cart"), None);
+        assert_eq!(said("cart-api", "mission/car"), None);
+        let nothing = "cart-api: mission/cart has all your commits already";
+        assert_eq!(commits_said(nothing, "cart-api", "mission/cart"), None);
     }
 
     #[test]

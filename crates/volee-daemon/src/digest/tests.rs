@@ -432,6 +432,33 @@ fn the_tool_in_progress_is_the_main_threads_newest() {
         ),
     ]);
     assert_eq!(digest.doing.as_deref(), Some("Bash: cargo test"));
+    assert_eq!(digest.doing_for, None);
+    // What a command is for is beside it, never in its place.
+    let digest = of(&[event(
+        1,
+        "PreToolUse",
+        &json!({"tool_name":"Bash","tool_input":{"command":"cd $J; make","description":"Build the guide"}}),
+    )]);
+    assert_eq!(digest.doing.as_deref(), Some("Bash: cd $J; make"));
+    assert_eq!(digest.doing_for.as_deref(), Some("Build the guide"));
+}
+
+#[test]
+fn an_empty_answer_gives_way_to_what_was_said_before_for_some_turns() {
+    let stop =
+        |seq: i64, words: &str| event(seq, "Stop", &json!({"last_assistant_message": words}));
+    let told = "The cart reads its products in one query.";
+    let mut events = vec![stop(1, told)];
+    for seq in 2..=5 {
+        events.push(stop(seq, "Received."));
+        assert_eq!(of(&events).last_said().as_deref(), Some(told), "{seq}");
+    }
+    events.push(stop(6, "Nothing new."));
+    assert_eq!(of(&events).last_said(), None, "too long ago");
+    // A summary an older volee kept.
+    let mut digest = of(&[stop(1, told)]);
+    digest.told = None;
+    assert_eq!(digest.last_said().as_deref(), Some(told));
 }
 
 #[test]

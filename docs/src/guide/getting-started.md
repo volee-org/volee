@@ -5,8 +5,8 @@ This takes a few minutes. You need volee installed
 Prefer to look first? [Take the tour](tour.md), one GIF per step.
 
 > [!TIP]
-> No multiplexer is needed. What volee starts opens inside volee, and `ctrl+q`
-> goes back to volee.
+> No multiplexer is needed. What volee starts opens inside volee: `i` to write to
+> it, `ctrl+q` to stop, and once more to close it.
 
 To look before touching anything:
 
@@ -43,14 +43,14 @@ where you are.
    holding only these choices is written when there is none. `o` reads the
    files in full; `↵` then `y` writes, `esc` writes nothing.
 4. **Your AI** (`4 of 4`). The AIs of the machine; only Claude Code can be used
-   in this version. `↵` opens a session of it inside volee (`ctrl+q` comes back to the setup, which keeps
+   in this version. `↵` opens a session of it inside volee (`i` answers it; `ctrl+q` twice comes back to the setup, which keeps
    following the session), with a prompt that gives it what volee found. It reads your home without
    asking each time (it cannot write anything), asks when it hesitates, and
    hands over the **whole list at once**, with a reason per project and the
    test or scratch folders it suggests to ignore. When it has
    handed the list over, the session says that it has finished, gives a short
    report (what it proposed, what it set aside and why, what is left) and ends
-   with the one step to take, which depends on where it runs: `ctrl+q` (your
+   with the one step to take, which depends on where it runs: `ctrl+q` twice (your
    `view.back`) to return to volee when it runs inside volee, `/exit` when you
    started it with `volee setup` in a terminal, or going back to volee's tab
    or window in a multiplexer. It waits for nothing. volee follows the session
@@ -86,7 +86,7 @@ deletes nothing without your yes, whatever AI runs the session. **You're set**
 then says where to write to it: in its own terminal (`↵` on it opens it).
 
 While the AI session works (**your AI is working**), `↵` goes back into it
-(`ctrl+q` comes back to the setup), and `n` shows its result now.
+(`ctrl+q` twice comes back to the setup), and `n` shows its result now.
 
 The setup ends on a **you're set** screen, before the main screen: what is set
 (theme, AI, projects, whether volee is connected to your agents), then four

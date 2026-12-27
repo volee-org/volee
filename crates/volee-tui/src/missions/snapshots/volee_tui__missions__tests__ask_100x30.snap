@@ -7,7 +7,7 @@ expression: shown
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ─────────────────╮ ┏━ TREE · checkout-slow · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────── │ ┃  checkout-slow · Why is the checkout slow?       asked by you, 07:46  ┃
-│   ◆ lead             ○ │ ┃  mission/checkout-slow  +36 −8 ↑1                    shop-api → main  ┃
+│   ◆ lead             ○ │ ┃  mission/checkout-slow  Not published yet.           shop-api → main  ┃
 │                        │ ┃                                                                       ┃
 │ ▾ MISSIONS ─────────── │ ┃    ✓ 1  Find why the checkout is slow           opus medium    9 min  ┃
 │▸ ╔═ one more action for checkout-slow ════════════════════════════════════════════════════════╗  ┃

@@ -22,7 +22,7 @@ mod risk;
 mod store;
 mod went_on;
 
-pub use actions::{JournalEntry, NewJournalEntry};
+pub use actions::{Delivery, JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
 pub use descriptions::StoredDescription;
 pub use error::StoreError;

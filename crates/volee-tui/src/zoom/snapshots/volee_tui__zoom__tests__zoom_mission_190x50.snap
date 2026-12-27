@@ -6,23 +6,23 @@ expression: "screen(&mut app, size)"
  ✓ 3 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 3  ·  workers 9  ·  launched 18  ·  on their own 2
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭─ RAIL ───────────────────────╮ ┏━ TREE · mission-search · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
-│ ▾ LEADS ──────────────────── │ ┃                                   ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                    ┃│ ◉ WAITING FOR YOU · 0              │
-│   ◆ lead-shop              ● │ ┃                                   ┃ ○ idle · 9 min                             ┃                                    ┃│                                    │
-│                              │ ┃                                   ┃ Coordinates search                         ┃                                    ┃│ ✓ TO READ · 3                      │
-│ ▾ MISSIONS ───────────────── │ ┃                                   ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━┛                                    ┃│ push-notices  finished      6 min  │
+│ ▾ LEADS ──────────────────── │ ┃        ┏━ mission-search ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓         ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ● │ ┃        ┃ ○ idle · 9 min                                                                                   ┃         ┃│                                    │
+│                              │ ┃        ┃ Coordinates search                                                                               ┃         ┃│ ✓ TO READ · 3                      │
+│ ▾ MISSIONS ───────────────── │ ┃        ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛         ┃│ push-notices  finished      6 min  │
 │   ◆ mission-billing        ○ │ ┃                   ┌──────────────────────────────────────┼──────────────────────────────────────┐                   ┃│   +172 −18 ↑2                      │
 │   ◆ mission-mobile         ○ │ ┃ ╭─ index ───────────────────────────╮  ╭─ results-page ────────────────────╮  ╭─ typo-tolerance ──────────────────╮ ┃│ results-page  finished      6 min  │
 │▸  ◆ mission-search         ○ │ ┃ │ ● working · 2 min                 │  │ ✓ finished · 6 min                │  │ ● working · 10 min                │ ┃│   +172 −18 ↑2                      │
-│                              │ ┃ │ Builds the index of search        │  │ Builds the results-page of search │  │ Builds the typo-tolerance of sea… │ ┃│ taxes         finished      6 min  │
-│ ▾ ON THEIR OWN ───────────── │ ┃ │ +212 −18 ↑2                       │  │ +172 −18 ↑2                       │  │ +132 −18 ↑2                       │ ┃│   +172 −18 ↑2                      │
-│   ○ nightly-deps           ○ │ ┃ │ ◇ reads part 0 of index     2 min │  │ ◇ reads part 0 of results…  2 min │  │ ◇ reads part 0 of typo-to…  2 min │ ┃│                                    │
-│   ○ try-ratatui            ○ │ ┃ │ ✓ 1 done                          │  │ ◇ reads part 2 of results…  4 min │  │ ◇ reads part 2 of typo-to…  4 min │ ┃│                                    │
-│                              │ ┃ ╰───────────────────────────────────╯  │ ✓ 2 done                          │  │ ◇ reads part 4 of typo-to…  6 min │ ┃│                                    │
-│                              │ ┃                                        ╰───────────────────────────────────╯  │ ✓ 3 done                          │ ┃│                                    │
-╰─ ? keys ─────────────────────╯ ┃                                                                               ╰───────────────────────────────────╯ ┃│                                    │
-╭─ mission · mission-search ───╮ ┃                                                                                                                     ┃│                                    │
-│ repo     shop                │ ┃                                                                                                                     ┃│                                    │
-│ branch   main                │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃ │ Builds the index of search        │  │ Builds the results-page of search │  │ Builds the typo-tolerance of      │ ┃│ taxes         finished      6 min  │
+│ ▾ ON THEIR OWN ───────────── │ ┃ │ 2 commits, not in main yet.       │  │ 2 commits, not in main yet.       │  │ search                            │ ┃│   +172 −18 ↑2                      │
+│   ○ nightly-deps           ○ │ ┃ │ ◇ subagent: reads part 0    2 min │  │ ◇ subagent: reads part 0    2 min │  │ 2 commits, not in main yet.       │ ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃ │   of index                        │  │   of results-page                 │  │ ◇ subagent: reads part 0    2 min │ ┃│                                    │
+│                              │ ┃ ╰───────────────────────────────────╯  │ ◇ subagent: reads part 2    4 min │  │   of typo-tolerance               │ ┃│                                    │
+│                              │ ┃                                        │   of results-page                 │  │ ◇ subagent: reads part 2    4 min │ ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃                                        ╰───────────────────────────────────╯  │   of typo-tolerance               │ ┃│                                    │
+╭─ mission · mission-search ───╮ ┃                                                                               │ ◇ subagent: reads part 4    6 min │ ┃│                                    │
+│ repo     shop                │ ┃                                                                               │   of typo-tolerance               │ ┃│                                    │
+│ branch   main                │ ┃                                                                               ╰───────────────────────────────────╯ ┃│                                    │
 │ model    Opus 5.5            │ ┃                                                                                                                     ┃│                                    │
 │ ctx      38%                 │ ┃                                                                                                                     ┃│                                    │
 │ state    ○ idle 9 min        │ ┃                                                                                                                     ┃│                                    │
