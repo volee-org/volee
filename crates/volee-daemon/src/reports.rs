@@ -530,6 +530,8 @@ fn is_reminded_first(
         a.state == ActionStep::Doing
             && a.agent.is_some()
             && a.agent == child.launch
+            // Noted: nothing more is asked of it.
+            && a.silent_at.is_none()
             && a.reminded_at.is_none_or(|at| at >= ended)
             && a.started_at.is_some_and(|at| at < ended)
     };
@@ -934,7 +936,13 @@ pub(crate) fn events(
                 }
                 continue;
             }
-            let all_rest = workers.iter().all(|w| !busy(w.state.as_ref()));
+            // One that volee reminds now works again in a moment.
+            let reminded = |w: &UiAgent| {
+                settled(w) && is_reminded_first(snapshot, w, stops.get(&w.session_id), now)
+            };
+            let all_rest = workers
+                .iter()
+                .all(|w| !busy(w.state.as_ref()) && !reminded(w));
             let latest = workers.iter().map(|w| ended(w)).max().unwrap_or_default();
             if all_rest && mine > latest {
                 let said: Vec<String> = workers
