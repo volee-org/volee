@@ -9,10 +9,14 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 
 use super::settings::{Background, Settings};
-use super::{Appearance, Look, Palette, Theme, all, from_colorfgbg, palettes, rex, settings};
+use super::{
+    Appearance, Look, Palette, RED, Theme, activate, all, from_colorfgbg, hue, palettes, rex,
+    settings,
+};
 use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::fixture::{NOW, snapshot};
+use volee_proto::plumage::Hue;
 
 fn app() -> App {
     let mut app = App::new("volee");
@@ -474,4 +478,19 @@ fn without_rex_its_three_entries_are_one_line_that_cannot_be_chosen() {
     assert!(!said[0].available);
     assert!(rows.iter().all(|r| !r.text.starts_with("Rex:")));
     assert_eq!(rows.len(), all.len() - 2);
+}
+
+#[test]
+fn every_colour_of_an_agent_is_told_from_the_others_and_from_the_red() {
+    for theme in all(&[]) {
+        let palette = theme.palette(Appearance::Dark);
+        activate(palette);
+        let mut seen: Vec<Color> = vec![RED.into()];
+        for worn in Hue::ALL {
+            let color = hue(worn);
+            assert!(!seen.contains(&color), "{}: {worn:?} twice", theme.id);
+            seen.push(color);
+        }
+    }
+    activate(Palette::default());
 }
