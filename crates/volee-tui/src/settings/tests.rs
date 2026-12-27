@@ -249,7 +249,7 @@ fn app_without() -> App {
 fn the_window_at_three_sizes() {
     for (width, height) in [(190, 50), (120, 40), (80, 24)] {
         let mut app = with(rows());
-        let mut shot = |app: &mut App, name: &str| {
+        let shot = |app: &mut App, name: &str| {
             insta::assert_snapshot!(
                 format!("settings_{name}_{width}x{height}"),
                 screen(app, width, height)

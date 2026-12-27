@@ -1634,7 +1634,7 @@ fn lazygit_is_offered_when_it_is_there_and_never_chosen_for_the_person() {
     let place = app.setup.as_ref().unwrap().items.iter();
     let row = place
         .clone()
-        .position(|(i, _)| *i == crate::setup::Item::Lazygit)
+        .position(|(i, _)| *i == Item::Lazygit)
         .unwrap();
     for _ in 0..row {
         press(&mut app, &[KeyCode::Down]);

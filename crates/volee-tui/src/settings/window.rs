@@ -124,8 +124,12 @@ impl App {
             KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Up | KeyCode::Char('k') => window.at = (window.at + count - 1) % count,
             KeyCode::Down | KeyCode::Char('j') => window.at = (window.at + 1) % count,
-            KeyCode::Left | KeyCode::Char('h') => return self.step(window, &setting, false),
-            KeyCode::Right | KeyCode::Char('l' | ' ') => return self.step(window, &setting, true),
+            KeyCode::Left | KeyCode::Char('h') => {
+                return self.settings_step(window, &setting, false);
+            }
+            KeyCode::Right | KeyCode::Char('l' | ' ') => {
+                return self.settings_step(window, &setting, true);
+            }
             KeyCode::Char('r') if setting.source == Source::Chosen => {
                 return self.set(window, &setting, None);
             }
@@ -151,7 +155,12 @@ impl App {
     }
 
     /// The next value of the line, or the one before.
-    fn step(&mut self, mut window: Window, setting: &Setting, forward: bool) -> Option<Effect> {
+    fn settings_step(
+        &mut self,
+        mut window: Window,
+        setting: &Setting,
+        forward: bool,
+    ) -> Option<Effect> {
         if setting.refused.is_some() {
             window.said = Some((false, locked(setting)));
             self.overlay = Some(Overlay::Settings(window));
