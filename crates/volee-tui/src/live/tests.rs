@@ -245,6 +245,10 @@ fn a_view_that_lost_the_agent_says_so_and_sends_nothing() {
             None
         );
         assert_eq!(app.paste("x"), None);
+        // In the middle of a word, an Enter closes nothing.
+        press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(app.live.is_some(), "{name}");
+        pause(&mut app);
         press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
         assert!(app.live.is_none(), "{name}");
     }
@@ -254,6 +258,7 @@ fn a_view_that_lost_the_agent_says_so_and_sends_nothing() {
 fn an_unreachable_multiplexer_can_be_tried_again() {
     let mut app = viewing(80, 24);
     app.live_said(Said::Update(Update::Unreachable("down".into())));
+    pause(&mut app);
     assert_eq!(
         press(&mut app, KeyCode::Char('r'), KeyModifiers::NONE),
         Some(Effect::View("api-orders".to_owned()))
@@ -457,6 +462,7 @@ fn a_program_that_ended_in_volee_s_own_terminal_says_so() {
     )));
     insta::assert_snapshot!("live_own_ended_100x30", screen(&mut app, 100, 30));
     assert_eq!(key_effect(&mut app, 'a'), None);
+    pause(&mut app);
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     assert!(app.live.is_none());
 }
@@ -1184,4 +1190,77 @@ fn what_waits_gives_the_conversation_back_in_the_mode_it_had() {
         assert!(app.asks.is_none());
         assert_eq!(mode(&app), Some(kind), "{open:?}");
     }
+}
+
+#[test]
+fn a_word_typed_once_the_view_ended_does_one_thing_at_most() {
+    // `r` tries again, and the `i` after it writes to nobody.
+    let ended = |update| {
+        let mut app = viewing(80, 24);
+        app.live_said(Said::Update(update));
+        pause(&mut app);
+        app
+    };
+    let mut app = ended(Update::Unreachable("down".to_owned()));
+    let mut opened = 0;
+    for c in "rien, quit it".chars() {
+        app.now += 60;
+        match press(&mut app, KeyCode::Char(c), KeyModifiers::NONE) {
+            Some(Effect::View(_)) => opened += 1,
+            None => {}
+            other => panic!("{c}: {other:?}"),
+        }
+        assert_eq!(mode(&app), Some(ViewMode::Normal), "{c}");
+    }
+    assert_eq!(opened, 1);
+    // In the middle of a word none of its keys acts.
+    let mut app = ended(Update::Unreachable("down".to_owned()));
+    assert_eq!(burst(&mut app, "so quit\nr", 60), "");
+    assert!(app.live.is_some());
+    // An Enter closes it, and what follows is not for the tree.
+    let mut app = ended(Update::Gone("closed".to_owned()));
+    assert_eq!(burst(&mut app, "\nquit, 2 of them", 60), "");
+    assert!(app.live.is_none() && app.view == crate::app::View::Tree);
+}
+
+#[test]
+fn a_terminal_of_volee_s_own_is_not_resized_to_the_size_it_starts_at() {
+    let size = |columns, rows| volee_live::Size { columns, rows };
+    let mut app = app();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    app.live.as_mut().unwrap().started(size(95, 26));
+    app.live_said(Said::Own);
+    let view = app.live.as_mut().unwrap();
+    assert_eq!(view.new_size(size(95, 26)), None, "it has it");
+    assert_eq!(view.new_size(size(100, 28)), Some(size(100, 28)));
+    assert_eq!(view.new_size(size(100, 28)), None, "told once");
+    // A Rex pane was there before: it is told, and tmux never is.
+    for (multiplexer, told) in [("Rex", Some(size(95, 26))), ("tmux", None), ("tuios", None)] {
+        let mut app = self::app();
+        press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+        app.live.as_mut().unwrap().started(size(95, 26));
+        app.live_said(Said::Found(multiplexer));
+        let view = app.live.as_mut().unwrap();
+        assert_eq!(view.new_size(size(95, 26)), told, "{multiplexer}");
+    }
+}
+
+#[test]
+fn what_is_typed_for_a_program_that_ends_without_a_screen_is_said_not_sent() {
+    let mut app = app();
+    let mut early = Early::default();
+    press(&mut app, KeyCode::Char('i'), KeyModifiers::NONE);
+    app.live_said(Said::Own);
+    for c in "hello".chars() {
+        let sent = press(&mut app, KeyCode::Char(c), KeyModifiers::NONE);
+        let Some(Effect::Relay(input)) = sent else {
+            panic!("{sent:?}");
+        };
+        early.push(input);
+        assert!(early.ready(app.live.as_ref()).is_empty());
+    }
+    let gone = Update::Gone("the program ended (exit status: 1)".to_owned());
+    app.by_itself(|app| app.live_said(Said::Update(gone)));
+    assert!(early.ready(app.live.as_ref()).is_empty());
+    assert!(screen(&mut app, 100, 30).contains(NOT_SENT));
 }

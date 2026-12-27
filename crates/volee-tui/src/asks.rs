@@ -346,7 +346,6 @@ impl App {
             return None;
         }
         let back = !typing && matches!(key.code, KeyCode::Esc | KeyCode::Char('q'));
-        let viewed = self.live.as_ref().map(|view| view.session.clone());
         let effect = self.act_key(key).flatten();
         // What it says is said in this window.
         let said = match self.overlay.take() {
@@ -359,13 +358,18 @@ impl App {
         if let Some(asks) = &mut self.asks {
             asks.said = said;
         }
-        let moved = self.live.as_ref().map(|view| view.session.clone()) != viewed;
+        // The one in front may be the one that asked: it opens again.
+        let opened = matches!(effect, Some(Effect::View(_) | Effect::Terminal(..)));
         let listed = if dead {
             !self.asks_waiting().is_empty()
         } else {
             back && self.asks.as_ref().is_some_and(|asks| !asks.direct)
         };
-        if moved || (matches!(self.act.mode, Mode::None) && !listed) {
+        if opened {
+            self.close_asks();
+            // What is typed next, however fast, is for the agent just opened.
+            self.watch.closed = None;
+        } else if matches!(self.act.mode, Mode::None) && !listed {
             self.close_asks();
         }
         effect
@@ -401,7 +405,11 @@ impl App {
                 } else {
                     let session = ask.session.clone();
                     self.close_asks();
-                    return self.view_agent(session, ViewMode::Normal);
+                    let opened = self.view_agent(session, ViewMode::Normal);
+                    if opened.is_some() {
+                        self.watch.closed = None;
+                    }
+                    return opened;
                 }
             }
             _ => {}

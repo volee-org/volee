@@ -295,9 +295,14 @@ fn no_key_reaches_the_agent_while_the_window_is_open() {
                 assert!(!relayed(effect.as_ref()), "{before:?} {code:?} {held:?}");
                 assert_ne!(effect, Some(Effect::Quit), "{before:?} {code:?}");
                 assert!(!matches!(effect, Some(Effect::See(_) | Effect::Where(_))));
-                // Nor the next one, when that one closed the window.
+                // Nor the next one, when that one closed the window. After an
+                // `i` it is for the agent it opened, which is the one that asks.
                 if app.asks.is_none() {
-                    assert_eq!(press(&mut app, KeyCode::Char('x')), None);
+                    let view = app.live.as_ref().expect("a conversation");
+                    let opened = view.typing() && view.session != "lead-shop";
+                    assert!(!opened || (code == KeyCode::Char('i') && held.is_empty()));
+                    let next = press(&mut app, KeyCode::Char('x'));
+                    assert_eq!(next, opened.then(|| typed('x')), "{before:?} {code:?}");
                 }
             }
         }
@@ -476,4 +481,34 @@ fn an_agent_just_answered_is_not_counted_while_claude_code_still_says_it_asks() 
     // Handed to its own terminal instead, it still waits there.
     app.now += ANSWERED_MS;
     assert!(bottom(&mut app, 100).contains("● 1 FOR YOU"));
+}
+
+#[test]
+fn an_i_on_a_request_writes_to_the_agent_that_asks_from_the_first_letter() {
+    let sentence = "yes, but keep the old cache until quite sure of it";
+    // Typed at once or slowly, for longer than any wait of the window closed.
+    // The agent in front may be the one that asks.
+    let asks = ["api-orders", "lead-shop"];
+    for (session, every) in asks.into_iter().flat_map(|s| [1, 40, 120, 400].map(|e| (s, e))) {
+        let mut app = viewing(vec![permission("p1", session)]);
+        press(&mut app, F2);
+        screen(&mut app, 100, 30);
+        app.now += GUARD_MS;
+        assert_eq!(
+            press(&mut app, KeyCode::Char('i')),
+            Some(Effect::View(session.to_owned()))
+        );
+        assert!(app.asks.is_none());
+        for c in sentence.chars() {
+            app.now += every;
+            assert_eq!(press(&mut app, KeyCode::Char(c)), Some(typed(c)));
+        }
+    }
+    // A paste too.
+    let mut app = viewing(vec![permission("p1", "api-orders")]);
+    press(&mut app, F2);
+    screen(&mut app, 100, 30);
+    app.now += GUARD_MS;
+    press(&mut app, KeyCode::Char('i'));
+    assert!(relayed(app.paste("all of it").as_ref()));
 }

@@ -89,8 +89,8 @@ pub(crate) struct LiveView {
     /// Whether the terminal is volee's own (ADR 0024): it is as big as the
     /// view, and closing the view closes it.
     pub(crate) own: bool,
-    /// The size last told to volee's own terminal.
-    pub(crate) sized: Option<volee_live::Size>,
+    /// The size last told to the terminal shown.
+    sized: Option<volee_live::Size>,
     /// The last screen read.
     pub(crate) frame: Option<Box<Frame>>,
     pub(crate) placed: Placed,
@@ -137,6 +137,21 @@ impl LiveView {
     /// command of its own (ADR 0037). tmux is not resized.
     pub(crate) fn takes_the_size(&self) -> bool {
         self.own || matches!(self.multiplexer, "Rex" | "tuios" | "herdr")
+    }
+
+    /// The view was asked for at `size`: a terminal of volee's own starts at it.
+    pub(crate) fn started(&mut self, size: volee_live::Size) {
+        self.sized = Some(size);
+    }
+
+    /// The size to tell the terminal, now that the view has room for `wanted`:
+    /// nothing when it has it already, or takes none.
+    pub(crate) fn new_size(&mut self, wanted: volee_live::Size) -> Option<volee_live::Size> {
+        if !self.takes_the_size() || self.sized == Some(wanted) {
+            return None;
+        }
+        self.sized = Some(wanted);
+        self.sized
     }
 
     /// Whether the pane is there, or on its way.
@@ -425,10 +440,20 @@ impl App {
     fn ended_key(&mut self, key: KeyEvent) -> Option<Effect> {
         let view = self.live.as_ref()?;
         match key.code {
-            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
+            KeyCode::Esc => self.leave_view(key),
+            // A letter of a word meant for something else, or its Enter.
+            KeyCode::Enter | KeyCode::Char('q' | 'r') if !self.starts_a_word() => {
+                self.dropped("key");
+            }
+            KeyCode::Enter | KeyCode::Char('q') => self.leave_view(key),
             KeyCode::Char('r') if matches!(view.phase, Phase::Unreachable(_)) => {
                 let session = view.session.clone();
-                return self.view_agent(session, ViewMode::Normal);
+                let opened = self.view_agent(session, ViewMode::Normal);
+                // The `i` of a word that starts with this `r` writes nothing.
+                if let Some(view) = &mut self.live {
+                    view.fresh = false;
+                }
+                return opened;
             }
             _ => {}
         }
@@ -499,13 +524,13 @@ impl App {
         None
     }
 
-    /// Closes the conversation; the end of a word whose `q` closed it is not
-    /// for what is under it.
+    /// Closes the conversation; what follows at once the `q` or the Enter that
+    /// closed it is not for what is under it.
     fn leave_view(&mut self, key: KeyEvent) {
         if self.live.take().is_some_and(|view| view.loses()) {
             self.mention(NOT_SENT.to_owned());
         }
-        if key.code == KeyCode::Char('q') {
+        if matches!(key.code, KeyCode::Char('q') | KeyCode::Enter) {
             self.hold_the_rest();
         }
     }
@@ -770,6 +795,11 @@ impl App {
         match said {
             Said::Found(multiplexer) => {
                 view.multiplexer = multiplexer;
+                // A Rex pane was there before, at a size of its own: it has to
+                // be told. The others are shown on a terminal just started.
+                if multiplexer == "Rex" {
+                    view.sized = None;
+                }
                 self.panes.insert(view.session.clone(), multiplexer);
             }
             Said::Own => {

@@ -307,10 +307,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         watch_versions(&options.socket, &options.command, &env, &sender);
     }
 
-    // The view that is open, numbered so that a closed one is not heard.
-    let mut view: Option<volee_live::Handle> = None;
-    let mut views = 0u64;
-    let mut early = live::Early::default();
+    let mut viewed = Viewed::default();
     // The tabs `p` opened, for agents with no pane.
     let tabs = see::Tabs::default();
     // The tool in the popup, numbered the same way.
@@ -386,7 +383,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 continue;
             }
             let snapshot = matches!(message, Message::Snapshot(_));
-            let effect = received(&mut app, &mut demo, message, (views, tools));
+            let effect = received(&mut app, &mut demo, message, (viewed.number, tools));
             if snapshot && app.act.settings.editors.is_empty() {
                 fetch_settings(&options.socket, &sender);
             }
@@ -438,17 +435,16 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         .as_ref()
                         .map(|view| view.name.clone())
                         .unwrap_or_default();
-                    views += 1;
-                    let (number, feed) = (views, sender.clone());
-                    early.clear();
-                    view = Some(live::io::open(
+                    let size = view_size(terminal.size().ok(), app.kept.full);
+                    let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
+                    viewed.handle = Some(live::io::open(
                         &options.socket,
                         &home,
                         live::io::Opening {
                             session,
                             name,
                             claude: app.launching.claude.clone(),
-                            size: view_size(terminal.size().ok(), app.kept.full),
+                            size,
                         },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
@@ -456,12 +452,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     ));
                 }
                 Some(Effect::Terminal(attach, then)) => {
-                    views += 1;
-                    let (number, feed) = (views, sender.clone());
-                    early.clear();
-                    view = Some(live::io::open_program(
+                    let size = view_size(terminal.size().ok(), app.kept.full);
+                    let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
+                    viewed.handle = Some(live::io::open_program(
                         attach.program,
-                        view_size(terminal.size().ok(), app.kept.full),
+                        size,
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
@@ -470,7 +465,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                         set_up(host, ask, &sender);
                     }
                 }
-                Some(Effect::Relay(input)) => early.push(input),
+                Some(Effect::Relay(input)) => viewed.early.push(input),
                 Some(Effect::Tool(started)) => {
                     // The choice made is remembered with the tool it opened.
                     let shown = app.act.shown;
@@ -636,13 +631,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 }
                 drafts.clone_from(&app.drafts);
             }
-            for input in early.ready(app.live.as_ref()) {
-                if let Some(view) = &view {
-                    view.send(input);
-                }
-            }
-            // A view that was left closes, with its connection.
-            if app.live.is_none() && view.take().is_some() {
+            if viewed.settle(app.live.as_ref()) {
                 looked_at = None;
             }
             if app.popup.is_none() {
@@ -723,14 +712,11 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         }
         // A terminal of volee's own is as big as the view, and follows it;
         // so does a Rex pane while the view is open (ADR 0026).
-        if let (Some(handle), Some(live)) = (&view, app.live.as_mut())
-            && live.takes_the_size()
+        let wanted = view_size(Some(size), app.kept.full);
+        if let (Some(handle), Some(live)) = (&viewed.handle, app.live.as_mut())
+            && let Some(new) = live.new_size(wanted)
         {
-            let wanted = view_size(Some(size), app.kept.full);
-            if live.sized != Some(wanted) {
-                live.sized = Some(wanted);
-                handle.resize(wanted);
-            }
+            handle.resize(new);
         }
         if let (Some(handle), Some(popup)) = (&tool, app.popup.as_mut()) {
             let wanted = crate::popup::size(size.width, size.height);
@@ -786,7 +772,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         };
     };
     live::io::tell_keys_apart(false, tmux);
-    drop(view);
+    drop(viewed);
     drop(tool);
     if mouse {
         release();
@@ -883,6 +869,39 @@ fn handed(app: &mut App, done: select::desk::Done) {
         }
     };
     app.mention(said);
+}
+
+/// The view that is open, on the side of the loop.
+#[derive(Default)]
+struct Viewed {
+    /// Its number: a closed one is not heard.
+    number: u64,
+    handle: Option<volee_live::Handle>,
+    early: live::Early,
+}
+
+impl Viewed {
+    /// Another view opens, at `size`: its number. Nothing typed for the one
+    /// before goes to it.
+    fn next(&mut self, live: Option<&mut live::LiveView>, size: volee_live::Size) -> u64 {
+        if let Some(live) = live {
+            live.started(size);
+        }
+        self.early.clear();
+        self.number += 1;
+        self.number
+    }
+
+    /// After each message: gives the agent what can go now, and closes a view
+    /// that was left, with its connection. Whether it closed one.
+    fn settle(&mut self, live: Option<&live::LiveView>) -> bool {
+        for input in self.early.ready(live) {
+            if let Some(handle) = &self.handle {
+                handle.send(input);
+            }
+        }
+        live.is_none() && self.handle.take().is_some()
+    }
 }
 
 /// The size of a terminal of volee's own: the room of a conversation, exactly.
@@ -2110,5 +2129,90 @@ mod tests {
         app.live = None;
         received(&mut app, &mut None, key(KeyCode::Char('/')), (3, 0));
         assert!(app.filtering && !app.guarded());
+    }
+
+    /// A program that shows `ready`, then writes what it is typed in `kept`.
+    fn keeps(kept: &Path) -> volee_live::Program {
+        let script = "stty raw -echo; printf ready; exec cat > \"$1\"";
+        let kept = kept.display().to_string();
+        let argv = ["sh", "-c", script, "sh", &kept];
+        volee_live::Program {
+            argv: argv.map(str::to_owned).to_vec(),
+            cwd: std::env::temp_dir(),
+            env: Vec::new(),
+            unset: Vec::new(),
+        }
+    }
+
+    /// The hand-over as the loop does it, with programs on real terminals.
+    #[test]
+    fn what_is_typed_reaches_the_program_of_its_view_whole_and_no_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let (first, second) = (dir.path().join("first"), dir.path().join("second"));
+        let (sender, receiver) = mpsc::channel();
+        let mut viewed = Viewed::default();
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(snapshot());
+        let open = |app: &mut App, viewed: &mut Viewed, session: &str, kept: &Path| {
+            app.view_agent(session.to_owned(), live::ViewMode::Insert);
+            let size = view_size(None, false);
+            let number = viewed.next(app.live.as_mut(), size);
+            let feed = sender.clone();
+            viewed.handle = Some(live::io::open_program(keeps(kept), size, move |said| {
+                let _ = feed.send(Message::Live(number, said));
+            }));
+        };
+        // What the loop does of a message.
+        let hears = |app: &mut App, viewed: &mut Viewed, message: Message| {
+            app.now += 20;
+            let effect = received(app, &mut None, message, (viewed.number, 0));
+            match effect {
+                Some(Effect::Relay(input)) => viewed.early.push(input),
+                None => {}
+                other => panic!("{other:?}"),
+            }
+            viewed.settle(app.live.as_ref())
+        };
+        let next = || receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+        let wait = Duration::from_millis(20);
+        let read = |path: &Path| std::fs::read_to_string(path).unwrap_or_default();
+
+        // Typed before its screen is there, then after: all of it, in order.
+        open(&mut app, &mut viewed, "lead-shop", &first);
+        for c in "before ".chars() {
+            hears(&mut app, &mut viewed, key(KeyCode::Char(c)));
+        }
+        while app.live.as_ref().is_some_and(|view| view.phase != live::Phase::Live) {
+            let message = next();
+            assert_eq!(read(&first), "", "nothing goes before the screen");
+            hears(&mut app, &mut viewed, message);
+        }
+        for c in "after".chars() {
+            hears(&mut app, &mut viewed, key(KeyCode::Char(c)));
+        }
+        let came = (0..500).any(|_| {
+            thread::sleep(wait);
+            read(&first) == "before after"
+        });
+        assert!(came, "{:?}", read(&first));
+
+        // The next one, left before it is reached though its program is there:
+        // nothing goes, neither to it nor to the first.
+        open(&mut app, &mut viewed, "api-orders", &second);
+        for c in "lost".chars() {
+            hears(&mut app, &mut viewed, key(KeyCode::Char(c)));
+        }
+        while !matches!(next(), Message::Live(2, live::Said::Update(Update::Frame(_)))) {}
+        for _ in 0..2 {
+            let back = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+            let back = Message::Input(Event::Key(back));
+            hears(&mut app, &mut viewed, back);
+        }
+        assert!(app.live.is_none() && viewed.handle.is_none());
+        assert_eq!(app.note.as_deref(), Some(live::NOT_SENT));
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(&second), "");
+        assert_eq!(read(&first), "before after");
     }
 }

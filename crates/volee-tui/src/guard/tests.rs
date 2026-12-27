@@ -309,6 +309,25 @@ fn what_was_being_typed_to_an_agent_is_not_a_command_when_its_view_ends() {
 }
 
 #[test]
+fn a_long_sentence_whose_view_closed_by_itself_never_reaches_the_tree() {
+    let report = Report {
+        title: "view".to_owned(),
+        lines: vec!["Not here.".to_owned()],
+    };
+    let mut app = viewing("web-checkout", vec![permission("p1", "web-checkout")]);
+    assert!(press(&mut app, KeyCode::Char('a')).is_some());
+    app.by_itself(|app| app.live_said(Said::Instead(report)));
+    assert!(app.live.is_none());
+    // Fourteen seconds of it.
+    let long = "quit, then merge 2 of them if you may do it today ".repeat(2);
+    typing_does_nothing(&mut app, &long);
+    assert_eq!(app.view, View::Tree);
+    assert_eq!(app.snapshot.decisions.len(), 1);
+    assert!(matches!(app.act.mode, Mode::None));
+    assert!(app.live.is_none() && !app.filtering);
+}
+
+#[test]
 fn an_agent_that_opens_by_itself_gets_no_end_of_a_sentence_without_its_beginning() {
     let mut app = app("lead-shop", Vec::new());
     app.by_itself(|app| app.view_agent("lead-shop".to_owned(), crate::live::ViewMode::Insert));
@@ -356,15 +375,25 @@ fn the_keys_that_leave_are_never_dropped() {
 
 #[test]
 fn keys_are_not_dropped_for_ever() {
-    // A sentence is waited for, but not past three seconds.
-    let mut app = just_ended("web-checkout");
-    let since = app.now;
-    while app.guarded() {
-        assert!(app.now - since <= 3_000);
-        app.now += 100;
-        press(&mut app, KeyCode::Char('x'));
+    // A sentence is waited for as long as it goes on, slowly typed too, and
+    // said all along; a pause ends it.
+    for every in [100, 300, 450] {
+        let mut app = just_ended("web-checkout");
+        for key in "quit it\nr y 2 m d ".chars().cycle().take(100) {
+            app.now += every;
+            let code = match key {
+                '\n' => KeyCode::Enter,
+                key => KeyCode::Char(key),
+            };
+            assert_eq!(press(&mut app, code), None, "{key} every {every} ms");
+            assert!(app.live.is_some() && app.guarded(), "every {every} ms");
+        }
+        assert!(app.dropped_words().is_some());
+        app.now += GUARD_MS;
+        assert!(!app.guarded());
+        press(&mut app, KeyCode::Enter);
+        assert!(app.live.is_none(), "a key on its own acts again");
     }
-    assert!(app.now - since >= 2_900);
     // A key that writes nothing is not a sentence.
     let mut app = just_ended("web-checkout");
     app.now += 400;
