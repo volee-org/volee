@@ -6,7 +6,8 @@ a burst with no pause: all of it is the agent's, once. The same when `i` opens t
 from the list and the text does not wait for its screen. Then the history, up by keys and by the
 wheel, and `i` that goes back to the end; `f`, which volee remembers; the next agent with `]`;
 the whole screen by itself at 80x24; and the way back. In the second one the terminal volee holds
-is asked its size, while the person changes the size of theirs. What the agent received is read in its
+is asked its size, while the person changes the size of theirs; then `claude attach` ends under a
+sentence: what follows stays a text, and Enter opens the agent again. What the agent received is read in its
 transcript, turn by turn, whole: a stray letter in its prompt would be in the next turn.
 
 In `live-modes` the agent is in a tmux pane; in `live-modes-nomux` it is a background session,
@@ -17,12 +18,14 @@ which volee, in no multiplexer, shows in a terminal of its own.
 """
 import os
 import re
+import signal
 import time
 
 import journey as J
 import livekit as K
 import mousekit as M
 import nomux as N
+import ours
 
 # It starts with a letter that commands nothing: the first letter of a text is a key like any
 # other, volee cannot know yet that more follows.
@@ -100,6 +103,54 @@ def follows(j, ui, agent):
     j.require("the agent answers", rests(j, agent))
     ui.keys("ctrl+q")
     j.require("NORMAL after it", N.opened(ui, agent.name, 5))
+    return text
+
+
+def cut(j, ui, agent):
+    """The program that shows the agent ends in the middle of a sentence, the agent goes on: what
+    is typed stays a text, whatever the pause, and Enter opens the same agent again after `esc`."""
+    name, before = agent.name, len(agent.prompts())
+    j.require("i writes the start of a sentence", N.write(ui, name))
+    ui.type("Look at the total first, ")
+    j.require("the agent has it", ui.sees("Look at the total first,", timeout=10))
+    session = {"sessionId": agent.session_id}
+    found = [ours.known(pid, j.workdir) for pid, _ in N.attach_processes(session)]
+    j.require("the `claude attach` of this run is found", any(found), found)
+    for process in filter(None, found):
+        ours.send(process, signal.SIGTERM)
+    j.require("volee says that it ended", ui.sees("the program ended", "nothing you type is sent",
+                                                  "What you type now is not sent", timeout=20),
+              ui.screen())
+    time.sleep(4)
+    rest = "then quit and delete the old one"
+    for letter in rest:
+        ui.type(letter, pause=0.05)
+    time.sleep(3)
+    ui.keys("Enter", "d", "Enter", "q")
+    shown = r"{} *║.*\n.*║  d *║.*\n.*║  q *║".format(re.escape(rest))
+    j.check("after a pause too, letters and Enter are a text, that is not sent",
+            ui.sees("Not sent, select it to copy it:") and re.search(shown, ui.screen()), ui.screen())
+    ui.show("cut under a sentence")
+    j.check("nothing acted: the agent goes on, and got no other turn",
+            N.session_alive(j, name) and len(agent.prompts()) == before, agent.prompts()[before:])
+    j.check("volee says how to open it again", ui.sees("esc closes, then ↵ opens it again"),
+            ui.screen()[-300:])
+    ui.keys("Escape", pause=0)
+    j.check("esc, once, gives the list back",
+            ui.lacks("the program ended", timeout=3) and ui.sees("1 Tree"))
+    time.sleep(1)
+    ui.keys("Enter")
+    j.require("Enter opens it again, in NORMAL", N.opened(ui, name, 30))
+    j.require("i writes to it once more", N.write(ui, name))
+    ui.keys("ctrl+u")  # What the agent kept of the sentence, if it did.
+    text = "Reply OK only, no tools. After the cut"
+    ui.type(text)
+    ui.keys("Enter")
+    j.check("and it gets what is typed, nothing of what was not sent",
+            j.wait(lambda: agent.prompts()[before:] == [text], 30), agent.prompts()[before:])
+    j.require("the agent answers", rests(j, agent))
+    ui.keys("ctrl+q")
+    j.require("NORMAL after it", N.opened(ui, name, 5))
     return text
 
 
@@ -245,6 +296,9 @@ def run(j, nomux=False):
 
     # ---- other sizes: a terminal of volee's own follows, a tmux pane is never resized ------------
     asked = [first, second, COUNT] + ([follows(j, ui, agent)] if nomux else [])
+    if nomux:
+        # ---- the program that shows the agent ends under a sentence --------------------------------
+        asked.append(cut(j, ui, agent))
 
     # ---- a small screen -------------------------------------------------------------------------
     K.tmux_window_size(j, ui, 80, 24)
