@@ -11,7 +11,7 @@ of the coordinator twice, once more in the middle of a turn, once more while the
 stopped; goes back to an earlier conversation with `/resume`; and moves it to the background
 too. Each time the new session has the place, the mission, the agent above, the agents under and
 the colours, once Claude Code lists it. A report of the worker reaches that one, which is told
-its role at its first turn. The session before is not listed by volee, nor running, nor started
+its role at its first turn; that of a turn that ended a moment before a clear too, once. The session before is not listed by volee, nor running, nor started
 again by a report, a message or `volee resume`. Then the person ends the last one: the report
 waits, and nobody is started. Last, a session that was launched for a mission of its own and
 linked since as a worker of another one delivers there and is released from it.
@@ -77,8 +77,17 @@ def take(j, session):
 
 def told(j, session, role):
     """Whether `session` was told its role: a hook's words, in its transcript."""
-    words = "now follows this session as " + role
+    words = "volee still follows it as " + role
     return any(words in json.dumps(entry) for entry in J.Agent(j, "", session, None).transcript())
+
+
+def reports(j):
+    """The reports volee wrote for the agents above."""
+    try:
+        with open(os.path.join(j.workdir, "state", "child-reports.json"), encoding="utf-8") as file:
+            return json.load(file).get("reports", [])
+    except (OSError, json.JSONDecodeError):
+        return []
 
 
 def start(j):
@@ -233,6 +242,31 @@ def run(j):
             told(j, two, "the coordinator of the mission"))
     j.check("and so was the worker, at its own", told(j, hand, "a worker of the mission"))
     ui.show("the coordinator, cleared twice")
+
+    # ---- the worker, cleared right after its turn, before volee says that it ended ---------------
+    ends = [r["key"] for r in reports(j) if r["key"].startswith("e:" + hand + ":")]
+    j.check("the clear alone was reported as the end of no turn",
+            ends and not [key for key in ends if ":at" in key], ends)
+    rests(worker)
+    new = J.Agent(j, boss.name, two, None)
+    had = len(turns_with(new, REPORT))
+    sent = j.volee("tell", worker.name, "Reply with the single word lime.", "--wait", "60")
+    j.require("the worker does a turn, and is cleared at once", sent.returncode == 0,
+              sent.stderr[-300:])
+    clear(worker)
+    again = cleared(worker)
+    at = lambda name: max([e["received_at"] for e in j.events() if e["event"] == name
+                           and e["session_id"] == hand] or [0])
+    gap = at("SessionEnd") - at("Stop")
+    if gap < 6000:
+        j.check("the turn that ended {} ms before the clear is reported".format(gap), j.wait(
+            lambda: len(turns_with(new, REPORT)) > had, 90, 2), reports(j)[-3:])
+        time.sleep(8)
+        said = [r for r in reports(j) if r["child"] == again and "lime" in json.dumps(r).lower()]
+        j.check("once", len(said) == 1, said)
+    else:
+        j.say("NOT CHECKED: a turn that ended right before a clear ({} ms)".format(gap))
+    hand = again
 
     # ---- in the middle of a turn -----------------------------------------------------------------
     pane = boss.pane
