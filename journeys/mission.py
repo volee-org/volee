@@ -125,13 +125,15 @@ def run(j):
     j.require("m asks for a confirmation", ui.sees("merge " + branch + " into main?"))
     time.sleep(1)
     ui.keys("y")
-    j.check("the card reads merged into main", ui.sees("merged → main", timeout=90))
+    j.check("its finished work reads merged", ui.sees("merged · " + mission, timeout=90))
     j.check("git says the tip of the mission is in main",
             git("merge-base", "--is-ancestor", tip, "main").returncode == 0)
     j.check("the coordinator was not asked for a report: it is still idle",
             state(listed(j).get(mission)) in REST)
     ui.show("merged from the screen")
-    ui.keys("Escape", "Escape")
+    # The window, the work, then out of Messages: only what waits is listed there.
+    ui.keys("Escape", "Escape", "q", "2")
+    j.check("All reads merged into main", ui.sees("merged → main", timeout=20))
 
     # ---- a worker that delivered everything ends: it leaves the list -----------
     ui.keys("/")
@@ -147,7 +149,7 @@ def run(j):
             j.wait(lambda: worker not in listed(j), 60), listed(j).get(worker))
     j.check("the worktree of the mission stays", os.path.isdir(os.path.dirname(os.path.dirname(done))))
     j.check("the mission is still open", mission in j.volee("mission", "ls").stdout)
-    ui.keys("Escape", "Escape", "2")  # The filter, then Messages, where a digit is an answer.
+    ui.keys("Escape", "2")
     ui.keys("/")
     ui.keys(*(["BSpace"] * 40))
     ui.type(mission)
