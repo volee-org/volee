@@ -24,7 +24,13 @@ volee repos rm <name>             # forget one added that way
 volee config init [--repo <dir>]... [--no-auto-review]
 volee config check
 volee config path
+volee config ls                   # the settings, their value, where each comes from
+volee config set <name> <value>   # choose one, as `,` does in the interface
+volee config reset <name>         # back to its default
 ```
+
+The names and who may change them are in
+[Settings chosen in volee](configuration.md#settings-chosen-in-volee).
 
 ## Connecting Claude Code
 
@@ -394,7 +400,7 @@ The keys are `enabled`, `volume`, `name` and `<kind>.<enabled|name>`; see
 
 ```sh
 volee theme ls
-volee theme set nord
+volee theme set nord     # at once in every open interface; config.lua wins
 volee completions fish    # bash, elvish, fish, powershell, zsh
 ```
 

@@ -173,11 +173,22 @@ and stores nothing.
 says who may answer a held question: the caller is found from the process at
 the other end of the socket and its ancestors, against the processes of the
 listed agents. No agent is the person. The lead above the agent that asks
-passes when `lead.answers` is set, read again each time `config.lua` changes;
+passes when `lead.answers` is set, which `settings.rs` says at that moment;
 any other agent is refused.
 
 The same module says who may merge and tidy besides the person: a lead, for
 what is under it ([ADR 0036](../adr/0036-the-lead-merges-and-tidies-on-request.md)).
+
+## Settings
+
+`settings.rs` ([ADR 0066](../adr/0066-settings-volee-writes.md)) holds the settings of
+the moment: `config.lua`, then what was chosen in volee, then the defaults. It looks
+at the files each time a value is needed and reads them again when one changed. The
+reports, the reviews, the notifications and the rights ask it, never the
+configuration read at the start. It is what writes `settings.json`, for the person
+only, and remembers in the database what it accepted: a right found in the file and
+not there does not count. The table of the settings, their order and their
+defaults are in `volee-config` (`settings.rs`), without any file.
 
 ## Leads and missions
 

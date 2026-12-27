@@ -211,6 +211,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
+| `,` | [The settings](#settings) |
 | `space n` | Messages |
 | `space q` | Quit |
 
@@ -907,6 +908,29 @@ certificates are never copied, even when you ask. volee never shows what a file
 holds, and never overwrites one. The commands run as you, without a sandbox: agree
 to what you would have typed. The whole list of what the yes covers is in
 [ADR 0053](../adr/0053-preparing-a-worktree.md).
+
+## Settings
+
+`,` opens the settings of volee from any screen, when no text is being typed. One
+line each: its value, and where it comes from (`default`, `chosen here` or
+`config.lua`). What the line does is on its right, or under the list on a narrow
+screen.
+
+| Keys | Effect |
+| --- | --- |
+| `↑↓` | Another line |
+| `←→`, `space` | Change it. It holds at once, in every open interface. |
+| `r` | Back to its default, when you chose it |
+| `p` | Hear the sound of the line |
+| `e` | Open `config.lua` at the line that sets it |
+| `esc`, `,` | Close |
+
+A line that `config.lua` sets does not change here: the window shows what is written
+there, to remove or to edit. Letting the lead answer for you asks `y` first, and says
+what the lead can never do. Everything else is in
+[Settings chosen in volee](configuration.md#settings-chosen-in-volee).
+
+`volee demo` opens the window too, and keeps nothing.
 
 ## Themes
 

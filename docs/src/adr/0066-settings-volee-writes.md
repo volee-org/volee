@@ -1,0 +1,100 @@
+# 0066. Settings volee writes
+
+- Status: Accepted. Amends [0031](0031-the-lead-answers-for-the-person.md) (where
+  `lead.answers` is set) and [0032](0032-sound-when-an-agent-needs-you.md) (who
+  writes `sound.json`).
+- Date: 2026-12-27
+
+## Context
+
+To let their lead answer for them, or to stop the reviews that use their quota, the
+person had to know the name of a key, edit `config.lua` and, for most keys, restart
+the daemon. The interface could change four things: the theme, the birds, their
+delay and the sounds.
+
+`config.lua` is a program the person writes, with their own comments and
+conditions. volee has never written it once it is there and will not: rewriting a
+program loses what it means.
+
+A setting changed by volee is also a setting an agent can ask volee to change, and
+one of them gives a lead a right of the person's.
+
+## Decision
+
+**A file of its own.** What the person chooses in volee goes to `settings.json`,
+beside `config.lua`, unless it already has a file: the theme and the birds stay in
+`tui.json`, the sounds in `sound.json`. Each is written whole and put in place at
+once, what volee does not know in it is kept, and a file that cannot be read is
+left as it is: a change is then refused and says so.
+
+**One order.** For each setting, `config.lua`, then what was chosen in volee, then
+the default. One pure function (`volee_config::settings`) decides, and says where
+the value comes from. What `config.lua` sets cannot be changed in volee: the window
+shows the line and opens it.
+
+**The daemon changes them.** The interface and the commands ask it
+(`settings.list`, `settings.set`). It reads the files again when one of them
+changes, whoever changed it, so every value holds without a restart: reports,
+reviews, notifications, the right of the lead. The settings are part of the
+snapshot, so every open interface follows. The theme picker, the sound window and the
+window of the birds still write their own file: they try things out before they keep
+one.
+
+**Who may change one.** The daemon looks at who calls, as in
+[0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says.
+
+| | An agent volee knows | Nobody can tell | The person, with a command | The person, in the interface |
+| --- | --- | --- | --- | --- |
+| How volee looks and sounds: the theme, the animations, the birds, the sounds | no | yes | yes | yes |
+| What decides, spends or warns: the reviews, the reports, the notifications | no | no | yes | yes |
+| Whether the lead answers for the person | no | no | no | yes |
+| The program that plays the sounds | no | no | no | no: by hand only |
+
+A script without a terminal still changes the theme at night: nothing is lost if an
+agent did it. The last right of the third row is asked twice in the window, which
+says what the lead can never do.
+
+**A right counts only when volee wrote it.** The daemon keeps in its own database
+what the person chose. `lead.answers` written in `settings.json` by anything else
+does not count, before or after a restart, and the window and the Journal say so.
+Another setting changed in the file counts, since a person may edit it, and the
+Journal says it did not go through volee.
+
+**What cannot be read gives nothing away.** When a file cannot be read, or
+`config.lua` does not load, the lead does not answer. The other settings keep what
+the daemon remembers of the person's choice. When it remembers nothing, the reviews
+are off, since they spend a quota, and the rest is at its default: volee does not
+go silent because of a broken file.
+
+**Every change is in the Journal**: what, from what, to what, and by whom. The
+tries of a sound or of a theme, which the interface keeps itself, are not.
+
+## Consequences
+
+- The window lists what the daemon lists. A setting added to the table is there with
+  its key as its name, even in an interface that is older.
+- The names of the keys are the ones of `config.lua`: what is chosen in the window
+  can be moved there word for word.
+- `volee theme set` and `volee sound set` go through the daemon, and start it when
+  none runs.
+- **This guards against an agent that oversteps, not against a program built to
+  deceive.** An agent with a shell runs as the user. It can write `lead.answers =
+  true` in `config.lua`, which is the person's word: it counts, and the Journal says
+  it came from there. It can write the daemon's database, and nothing says so. Once
+  detached and with a terminal of its own, it passes for the person
+  ([0059](0059-in-doubt-it-is-not-the-person.md)). It can write the player in
+  `sound.json`, a program the daemon then runs, which it could as well run itself.
+  What closes this is the permission mode and the sandbox of the agent, not volee.
+
+## Alternatives considered
+
+- **Write `config.lua`.** One place to look at, but a program cannot be edited by
+  another without losing what its author meant.
+- **Let `settings.json` win over `config.lua`.** What is chosen last would always
+  hold, but the person who wrote a line would find it without effect.
+- **One file for everything**, `tui.json` and `sound.json` moved into it. Tidier, at
+  the price of a migration, and an older volee would no longer read them.
+- **Keep everything in the database.** Nothing an agent edits by hand, but nothing
+  the person can read, copy to another machine or keep with their other files
+  either.
+- **Sign the file.** The key would be readable by whoever can write the file.
