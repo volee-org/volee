@@ -436,7 +436,7 @@ impl App {
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
         // An open request has its own keys, whatever the view under it.
         let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
-        if self.on_the_talk() && !request && what.needs_the_agent_in_front() {
+        if self.talking() && !request && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {

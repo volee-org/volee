@@ -86,7 +86,7 @@ impl App {
     }
 
     /// The color behind `agent`: the one of its mission, else its own.
-    fn ground_of(&self, agent: &UiAgent) -> Color {
+    pub(crate) fn ground_of(&self, agent: &UiAgent) -> Color {
         let scarf = agent.plumage.and_then(|worn| worn.scarf);
         scarf.map_or_else(|| self.color_of(agent), theme::hue)
     }
@@ -120,34 +120,43 @@ pub(crate) fn draw(
     crop: Crop,
     dim: f32,
 ) {
+    for part in 0..crop.size().1 {
+        line(app, buffer, (at.0, at.1 + part), session, crop, part, dim);
+    }
+}
+
+/// Draws the line `part` of that portrait at `at`: a list that scrolls shows
+/// some of them only.
+pub(crate) fn line(
+    app: &App,
+    buffer: &mut Buffer,
+    at: (u16, u16),
+    session: &str,
+    crop: Crop,
+    part: u16,
+    dim: f32,
+) {
     let Some(agent) = app.agent(session) else {
         return;
     };
-    let (width, height) = crop.size();
+    let (width, _) = crop.size();
     let (x, y) = at;
-    if x + width > buffer.area.right() || y + height > buffer.area.bottom() {
+    if x + width > buffer.area.right() || y >= buffer.area.bottom() {
         return;
     }
-    let state = app.bird_state(agent);
     let ground = mix(app.ground_of(agent), theme::BASE, 0.75);
     let ground = mix(ground, theme::BASE, dim);
     let color = mix(app.color_of(agent), theme::BASE, dim);
-    for row in y..y + height {
-        for column in x..x + width {
-            buffer[(column, row)].set_symbol(" ").set_bg(ground);
-        }
+    for column in x..x + width {
+        buffer[(column, y)].set_symbol(" ").set_bg(ground);
     }
-    let style = bold(color).bg(ground);
+    let words = match part {
+        0 => face(app.bird_state(agent)).to_owned(),
+        1 => initials(&app.title(agent)),
+        _ => return,
+    };
     let middle = x + (width - 2) / 2;
-    put(buffer, middle, y, 2, face(state), style);
-    put(
-        buffer,
-        middle,
-        y + 1,
-        2,
-        &initials(&app.title(agent)),
-        style,
-    );
+    put(buffer, middle, y, 2, &words, bold(color).bg(ground));
 }
 
 #[cfg(test)]

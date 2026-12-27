@@ -399,8 +399,8 @@ pub(crate) type Hits = Vec<(Rect, String)>;
 #[derive(Clone, Debug)]
 struct Pressed {
     at: Position,
-    /// A message between agents, by its id.
-    message: Option<String>,
+    /// What it does on Messages.
+    click: Option<crate::messages::Click>,
     /// A row, by the session it is about.
     row: Option<String>,
 }
@@ -467,8 +467,6 @@ pub struct App {
     pub(crate) talk: crate::talk::Talk,
     /// The first tab of Messages.
     pub(crate) inbox: crate::messages::Inbox,
-    /// Where a click chooses a message of it, by its place in the page.
-    pub(crate) talk_hits: Vec<(Rect, usize)>,
     /// What was under the button when it went down: the click is for that,
     /// even when the list moves before the button is up.
     pressed: Option<Pressed>,
@@ -2050,11 +2048,10 @@ impl App {
     /// A click selects, the wheel moves; in the view, the wheel goes to the
     /// agent.
     fn hit(&self, at: Position) -> Pressed {
-        let talk = self.talk_hits.iter().find(|(r, _)| r.contains(at));
         let row = self.hits.iter().rev().find(|(r, _)| r.contains(at));
         Pressed {
             at,
-            message: talk.and_then(|(_, place)| self.talk_id(*place)),
+            click: self.inbox_hit(at),
             row: row.map(|(_, id)| id.clone()),
         }
     }
@@ -2086,23 +2083,21 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 let at = Position::new(mouse.column, mouse.row);
                 let pressed = pressed.filter(|pressed| pressed.at == at);
-                if let Some(effect) = self.inbox_click(at) {
+                let Pressed { click, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
+                if let Some(effect) = click.and_then(|click| self.inbox_click(click)) {
                     self.arm();
                     return self.played(effect);
-                }
-                let Pressed { message, row, .. } = pressed.unwrap_or_else(|| self.hit(at));
-                if let Some(message) = message {
-                    self.talk_choose(message);
                 }
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
                 }
             }
-            MouseEventKind::ScrollUp if self.on_the_talk() => self.talk_step(-1),
-            MouseEventKind::ScrollDown if self.on_the_talk() => self.talk_step(1),
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
                 let down = mouse.kind == MouseEventKind::ScrollDown;
+                if self.wheel(down) {
+                    return None;
+                }
                 if self.view == View::Tree
                     && self.zone == Zone::View
                     && matches!(self.level(), Level::Overview | Level::Zoom)

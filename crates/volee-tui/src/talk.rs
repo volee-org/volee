@@ -1,11 +1,14 @@
-//! « Between agents », the second tab of Messages: what the agents wrote to
-//! one another. Read only, and asked of the daemon only while it is open.
+//! What the agents wrote to one another, as « Between agents » shows it
+//! ([`crate::messages`]): asked of the daemon only while something shows it.
+
+use std::collections::HashSet;
 
 use chrono::DateTime;
 use volee_proto::between::{AgentMessage, AgentMessages, DEFAULT_LIMIT, Delivery};
 
 use crate::act::{Call, Mode};
-use crate::app::{App, Effect, View, Zone};
+use crate::app::{App, Effect, View};
+use crate::messages::steps::{Filter, Node};
 
 /// The shortest time between two reads.
 pub(crate) const PACE_MS: i64 = 2_000;
@@ -28,28 +31,26 @@ pub(crate) struct Talk {
     pub(crate) page: Option<Page>,
     /// Why there is none, or no newer one.
     pub(crate) why: Option<String>,
-    /// The message under the cursor.
-    at: Option<String>,
+    /// What is under the cursor: the newest step until something is chosen.
+    pub(crate) at: Option<Node>,
+    /// The steps and the reports that are unfolded.
+    pub(crate) open: HashSet<String>,
+    /// The only messages shown.
+    pub(crate) filter: Option<Filter>,
+    /// The line under the cursor in the list of the filters, while it is open.
+    pub(crate) picking: Option<usize>,
+    /// How far the story is scrolled.
+    pub(crate) skip: usize,
+    /// The conversation on screen went to the message it was opened on.
+    pub(crate) found: bool,
+    /// The conversation writes to its other agent.
+    pub(crate) other: bool,
     /// A read is on its way.
     asked: bool,
     read_at: i64,
     /// Something moved since the last read.
     stale: bool,
 }
-
-/// A line of the tab.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Row {
-    /// A thread: a mission, or what is outside of them.
-    Thread(String),
-    /// The day of the messages under it.
-    Day(String),
-    /// The message at this place of the page.
-    Message(usize),
-}
-
-/// The name of the thread of what belongs to no mission.
-const OUTSIDE: &str = "outside a mission";
 
 impl Page {
     fn local(&self, at: i64, place: usize) -> Option<chrono::NaiveDateTime> {
@@ -71,51 +72,21 @@ impl Page {
             .map_or_else(String::new, |t| t.format("%-d %b").to_string())
     }
 
-    /// The threads, the one that spoke last first and what is outside a
-    /// mission at the end; in each, the oldest message first. A day is said
-    /// when it is not `now`'s, or when it follows another.
-    pub(crate) fn rows(&self, now: i64) -> Vec<Row> {
-        let messages = &self.said.messages;
-        let mut threads: Vec<(Option<&str>, Vec<usize>)> = Vec::new();
-        for (place, message) in messages.iter().enumerate() {
-            let mission = message.mission.as_deref();
-            match threads.iter_mut().find(|(name, _)| *name == mission) {
-                Some((_, places)) => places.push(place),
-                None => threads.push((mission, vec![place])),
-            }
-        }
-        // The last place is the newest: the page is in time order.
-        threads.sort_by_key(|(name, places)| {
-            (name.is_none(), std::cmp::Reverse(places.last().copied()))
-        });
-        let today = self
-            .local(now, messages.len())
-            .map_or_else(String::new, |t| t.format("%-d %b").to_string());
-        let mut rows = Vec::new();
-        for (name, places) in threads {
-            rows.push(Row::Thread(name.unwrap_or(OUTSIDE).to_owned()));
-            let mut day = today.clone();
-            for place in places {
-                let its = self.day(place);
-                if its != day {
-                    rows.push(Row::Day(if its == today {
-                        "today".to_owned()
-                    } else {
-                        its.clone()
-                    }));
-                    day = its;
-                }
-                rows.push(Row::Message(place));
-            }
-        }
-        rows
+    /// The day `at` was, on the clock this machine has now.
+    pub(crate) fn day_at(&self, at: i64) -> String {
+        self.local(at, self.said.messages.len())
+            .map_or_else(String::new, |t| t.format("%-d %b").to_string())
     }
-}
 
-/// The first line of a message that says something.
-pub(crate) fn first_line(message: &AgentMessage) -> &str {
-    let mut lines = message.text.lines().map(str::trim);
-    lines.find(|line| !line.is_empty()).unwrap_or_default()
+    pub(crate) fn today(&self, now: i64) -> String {
+        self.day_at(now)
+    }
+
+    /// The time `at` was, on the clock this machine has now.
+    pub(crate) fn clock(&self, at: i64) -> String {
+        self.local(at, self.said.messages.len())
+            .map_or_else(String::new, |t| t.format("%H:%M").to_string())
+    }
 }
 
 /// What is known of the delivery, for the window of a message.
@@ -131,7 +102,7 @@ pub(crate) fn delivery(message: &AgentMessage) -> &'static str {
 }
 
 /// The window of the message at `place`.
-fn whole(page: &Page, place: usize) -> Mode {
+pub(crate) fn whole(page: &Page, place: usize) -> Mode {
     Mode::Message {
         message: Box::new(page.said.messages[place].clone()),
         when: format!("{} {}", page.day(place), page.time(place)),
@@ -142,11 +113,6 @@ impl App {
     /// Whether « Between agents » is on screen.
     pub(crate) fn talking(&self) -> bool {
         self.view == View::Messages && self.talk.on
-    }
-
-    /// Whether the keys are those of « Between agents ».
-    pub(crate) fn on_the_talk(&self) -> bool {
-        self.talking() && self.zone == Zone::View
     }
 
     /// Shows one tab of Messages or the other.
@@ -201,72 +167,6 @@ impl App {
                 self.talk.page = Some(page);
             }
             Err(why) => self.talk.why = Some(why),
-        }
-    }
-
-    /// The messages in the order of the screen.
-    fn walked_talk(&self) -> Vec<usize> {
-        let Some(page) = &self.talk.page else {
-            return Vec::new();
-        };
-        let rows = page.rows(self.now).into_iter();
-        rows.filter_map(|row| match row {
-            Row::Message(place) => Some(place),
-            _ => None,
-        })
-        .collect()
-    }
-
-    /// The message under the cursor: the one chosen, else the newest of the
-    /// first thread.
-    pub(crate) fn talk_at(&self) -> Option<usize> {
-        let messages = &self.talk.page.as_ref()?.said.messages;
-        let chosen = self.talk.at.as_ref();
-        messages
-            .iter()
-            .position(|m| Some(&m.id) == chosen)
-            .or_else(|| {
-                let missions = messages.iter().rposition(|m| m.mission.is_some());
-                missions.or_else(|| messages.len().checked_sub(1))
-            })
-    }
-
-    /// Moves the cursor of the tab.
-    pub(crate) fn talk_step(&mut self, by: isize) {
-        let places = self.walked_talk();
-        let Some(last) = places.len().checked_sub(1) else {
-            return;
-        };
-        let at = self.talk_at();
-        let row = places.iter().position(|p| Some(*p) == at).unwrap_or(0);
-        let to = places[row.saturating_add_signed(by).min(last)];
-        if let Some(id) = self.talk_id(to) {
-            self.talk_choose(id);
-        }
-    }
-
-    /// The message on the row `place`.
-    pub(crate) fn talk_id(&self, place: usize) -> Option<String> {
-        let message = self.talk.page.as_ref()?.said.messages.get(place)?;
-        Some(message.id.clone())
-    }
-
-    /// Puts the cursor on a message, if it is still there.
-    pub(crate) fn talk_choose(&mut self, id: String) {
-        let page = self.talk.page.as_ref();
-        if page.is_some_and(|page| page.said.messages.iter().any(|m| m.id == id)) {
-            self.talk.at = Some(id);
-        }
-    }
-
-    /// `↵`: the whole of the message, kept as it is while it is read.
-    pub(crate) fn open_talk(&mut self) {
-        if let Some(place) = self.talk_at()
-            && let Some(page) = &self.talk.page
-        {
-            let mode = whole(page, place);
-            self.act.scroll = 0;
-            self.act.mode = mode;
         }
     }
 

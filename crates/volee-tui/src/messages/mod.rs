@@ -6,10 +6,16 @@
 //! - `spans`: lines of text in several colours, and what a click on them does.
 //! - `header`: the two tabs and the answer just given.
 //! - `for_you`: the drawing.
+//! - `steps`: the story of the work, cut into steps.
+//! - `story`: « Between agents », its keys and its drawing.
+//! - `bubbles`: a message beside the portrait of its writer.
+//! - `conversation`: all that two agents wrote to each other, in a window.
 //!
 //! An answer given here leaves three seconds later, so that `u` takes it back.
 //! Meanwhile the agent waits, and the screen says so. A refusal leaves at once.
 
+mod bubbles;
+pub(crate) mod conversation;
 mod effect;
 pub(crate) mod for_you;
 pub(crate) mod header;
@@ -17,6 +23,8 @@ mod items;
 #[cfg(test)]
 pub(crate) mod night;
 pub(crate) mod spans;
+pub(crate) mod steps;
+pub(crate) mod story;
 
 use std::collections::VecDeque;
 
@@ -84,6 +92,16 @@ pub(crate) enum Click {
     Reply(String),
     /// Folds what was settled, or unfolds it.
     Settled,
+    /// A step or a message of the story.
+    Node(steps::Node),
+    /// The list of the filters.
+    Pick,
+    /// Shows only this.
+    Only(Option<steps::Filter>),
+    /// Writes to an agent of the conversation.
+    Write,
+    /// What is behind a window.
+    Nothing,
 }
 
 /// The state of « For you ».
@@ -369,12 +387,18 @@ impl App {
         if self.view != View::Messages || self.act.mode != Mode::None || typing || !plain {
             return None;
         }
+        if self.talk.picking.is_some() && self.talk.on {
+            return self.story_key(key);
+        }
         match key.code {
+            KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
+            KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
             KeyCode::Tab | KeyCode::BackTab => return Some(self.turn_to(!self.talk.on)),
             KeyCode::Char('u') => {
                 self.undo();
                 return Some(None);
             }
+            _ if self.talk.on => return self.story_key(key),
             KeyCode::Esc | KeyCode::Char('q') if self.filter.is_empty() => {
                 self.view = View::Tree;
                 self.settle_inbox();
@@ -431,6 +455,17 @@ impl App {
             key(0, "u undo");
         }
         if self.talk.on {
+            match self.node() {
+                Some(steps::Node::Message(_)) => key(1, "↵ conversation"),
+                Some(steps::Node::Step(id)) if !self.talk.open.contains(&id) => {
+                    key(1, "↵ unfold");
+                }
+                Some(_) => key(1, "↵ fold"),
+                None => {}
+            }
+            if let Some(party) = self.story_writer() {
+                key(3, &format!("i write to {}", bubbles::flat(&party.name)));
+            }
             key(6, "h for you");
         } else {
             let item = self.inbox_item();
@@ -459,7 +494,8 @@ impl App {
         }
         key(8, &format!("{} menu", crate::gestures::MENU.label()));
         key(5, "? help");
-        key(9, "q tree");
+        let filtered = self.talk.on && self.talk.filter.is_some();
+        key(9, if filtered { "q show all" } else { "q tree" });
         let line = |keys: &[(u8, String)]| {
             let words: Vec<&str> = keys.iter().map(|(_, words)| words.as_str()).collect();
             words.join("   ")
@@ -471,18 +507,38 @@ impl App {
         Some(line(&keys))
     }
 
-    /// A click on the screen; `None` when it is on nothing of it.
-    #[allow(clippy::option_option)] // As every key handler here.
-    pub(crate) fn inbox_click(&mut self, at: Position) -> Option<Option<Effect>> {
-        if self.view != View::Messages || self.act.mode != Mode::None || self.overlay.is_some() {
+    /// What a click at `at` does; `None` when it is on nothing of this screen.
+    pub(crate) fn inbox_hit(&self, at: Position) -> Option<Click> {
+        let free = self.act.mode == Mode::None || self.conversing();
+        if self.view != View::Messages || !free || self.overlay.is_some() {
             return None;
         }
-        let hits = self.inbox.hits.iter().rev();
-        let click = hits.clone().find(|(area, _)| area.contains(at))?.1.clone();
+        let mut hits = self.inbox.hits.iter().rev();
+        hits.find(|(area, _)| area.contains(at))
+            .map(|(_, click)| click.clone())
+    }
+
+    /// Does what was clicked, as it was when the button went down.
+    #[allow(clippy::option_option)] // As every key handler here.
+    pub(crate) fn inbox_click(&mut self, click: Click) -> Option<Option<Effect>> {
         Some(match click {
             Click::Tab(between) => self.turn_to(between),
             Click::Undo => {
                 self.undo();
+                None
+            }
+            Click::Node(node) => {
+                self.node_click(node);
+                None
+            }
+            Click::Pick => self.story_key(KeyCode::Char('f').into()).flatten(),
+            Click::Only(filter) => {
+                self.filter_story(filter);
+                None
+            }
+            Click::Write => self.conversation_key(KeyCode::Char('i').into()).flatten(),
+            Click::Nothing => {
+                self.talk.picking = None;
                 None
             }
             Click::Settled => {
@@ -500,6 +556,37 @@ impl App {
                 self.reply_in_words()
             }
         })
+    }
+
+    /// The wheel over Messages; `false` when it moves what it moves elsewhere.
+    pub(crate) fn wheel(&mut self, down: bool) -> bool {
+        if !self.talking() || self.overlay.is_some() {
+            return false;
+        }
+        let key = if down { KeyCode::Down } else { KeyCode::Up };
+        if self.conversing() {
+            for _ in 0..3 {
+                self.act_key(key.into());
+            }
+        } else if self.act.mode == Mode::None {
+            self.story_key(key.into());
+        }
+        true
+    }
+
+    /// Opens the window that writes to `session`; what is open comes back after
+    /// it.
+    pub(crate) fn write_to_agent(&mut self, session: &str) {
+        let Some(agent) = self.agent(session) else {
+            return;
+        };
+        if let Err(why) = self.can_write(agent) {
+            self.say(why);
+            return;
+        }
+        let back = Box::new(std::mem::take(&mut self.act.mode));
+        let session = session.to_owned();
+        self.act.mode = Mode::Write { session, back };
     }
 
     /// Whether the request of `item` may be answered by a key now: it has been

@@ -36,7 +36,6 @@ pub fn draw(app: &mut App, buffer: &mut Buffer) {
     let area = buffer.area;
     app.width = area.width;
     app.hits.clear();
-    app.talk_hits.clear();
     app.inbox.hits.clear();
     app.still();
     app.act.whole = None;
