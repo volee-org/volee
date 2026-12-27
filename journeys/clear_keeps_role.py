@@ -10,7 +10,7 @@ the left arrow, before volee heard anything new of it, beside a copy of its conv
 person made by hand and works in: that one never takes the place. Then the person clears the conversation
 of the coordinator twice, once more in the middle of a turn, once more while the daemon is
 stopped; goes back to an earlier conversation with `/resume`; and moves it to the background
-too. Each time the new session has the place, the mission, the agent above, the agents under and
+too, then closes its terminal at once. Each time the new session has the place, the mission, the agent above, the agents under and
 the colours, once Claude Code lists it. A report of the worker reaches that one, which is told
 its role at its first turn; that of a turn that ended a moment before a clear too, once. The
 session before is not listed by volee, nor running, nor started again by a report, a message or
@@ -186,9 +186,11 @@ def run(j):
                   agent.pane.screen()[-600:])
         return take(j, found)
 
+    into_ready = []
+
     def moved(agent, before=None):
-        """The session the left arrow gave. With `before`, the session it leaves, a program that
-        was ready takes it: the usual case of who uses the background."""
+        """The session the left arrow gave. With `before`, the session it leaves, Claude
+        Code has a program ready, and may take it or start another one."""
         rests(agent)
         ready = j.wait(lambda: spares(j), 60, 1) if before else []
         agent.pane.keys("Left")
@@ -202,8 +204,7 @@ def run(j):
                                      capture_output=True, text=True, check=False).stdout.strip()
             j.say("{} is in {}, {}: {}".format(agent.name, pid, "a program that was ready"
                   if pid in (ready or []) else "not one that was ready " + str(ready), command[:240]))
-            if agent is lead:
-                j.check("a program that was ready took it", pid in (ready or []), (pid, ready))
+            into_ready.append(pid in (ready or []))
             far, ago = measured(j, before, found)
             j.check("its first hook says when the last answer was: {} s ago, {} ms from the end "
                     "of the turn".format(ago, far), far is not None and far <= 3000)
@@ -375,6 +376,10 @@ def run(j):
 
     # ---- the left arrow --------------------------------------------------------------------------
     last = moved(boss, two)
+    if not any(into_ready):
+        j.say("NOT CHECKED: an agent that a program of Claude Code that was ready takes")
+    # Its program says the end of the session it left, which goes on.
+    j.tmux("kill-window", "-t", pane.window)
     boss_follows(last, two, "moved to the background")
     hears(last, two, "moved to the background")
     ui.show("the coordinator, in the background")
@@ -411,9 +416,10 @@ def run(j):
             report_of(j, boss.name))
     started = j.wait(lambda: [s for s in (*before, last) if running(j, s)], WAKE, 3)
     j.check("and nobody is started for it, the last one nor those before", not started, started)
-    j.check("the lead is told that it ended", j.wait(lambda: [
-        text for text in turns_with(J.Agent(j, lead.name, away, None), REPORT)
-        if boss.name in json.dumps(text)], 60, 2), J.Agent(j, lead.name, away, None).prompts()[-3:])
+    texts = lambda: [t for t in J.Agent(j, lead.name, away, None).prompts() if REPORT in t]
+    j.check("the lead hears in its place what the worker did", j.wait(
+        lambda: [t for t in texts() if 'could not reach the coordinator "' + boss.name in t
+                 and worker.name in t], 90, 2), texts()[-1:])
 
     # ---- linked elsewhere than where it was launched ---------------------------------------------
     launched_elsewhere(j, mission)
@@ -445,14 +451,19 @@ def launched_elsewhere(j, mission):
     link = j.volee("link", row["session_id"], "worker", "--mission", host)
     j.require("the person links it as a worker of the other mission", link.returncode == 0,
               link.stderr[-300:])
-    with open(os.path.join(folder, "guest.txt"), "w", encoding="utf-8") as work:
-        work.write("work of the guest\n")
-    for words in (["add", "guest.txt"], ["commit", "-q", "-m", "feat: work of the guest"]):
-        subprocess.run(["git", "-C", folder, *words], check=True, capture_output=True)
+    # Its own work: it delivers nothing that it did not do.
+    sent = j.volee("tell", guest, "Create the file guest.txt with the text: work of the guest. "
+                   "Commit it with the message `feat: work of the guest`. Do not deliver it yet.",
+                   "--wait", "120")
+    j.require("it is asked for some work", sent.returncode == 0, sent.stderr[-300:])
+    made = lambda: subprocess.run(["git", "-C", folder, "log", "-1", "--format=%s"], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+    j.require("it commits it", j.wait(lambda: made() == "feat: work of the guest", 120, 2), made())
+    j.wait(lambda: state(listed(j).get(guest)) in REST, 60, 1)
     early = j.volee("release", guest)
     j.check("it is not released before it delivered", early.returncode != 0
             and "deliver" in early.stderr + early.stdout, (early.stdout, early.stderr))
-    sent = j.volee("tell", guest, "Your work is committed. Deliver it to the branch of your "
+    sent = j.volee("tell", guest, "Good. Now deliver that commit to the branch of your "
                    "mission with the `volee deliver` command of your instructions.",
                    "--wait", "120")
     j.require("it is asked to deliver", sent.returncode == 0, sent.stderr[-300:])
