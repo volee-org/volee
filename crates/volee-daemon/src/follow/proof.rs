@@ -123,6 +123,21 @@ fn cleared_into(
     ends.find(|id| digests.of(store, id).program() == Some(pid))
 }
 
+/// Whether the program that a session started in still runs, read now, while
+/// the session itself said no end: when Claude Code does not list it, the person
+/// moved it a moment ago, and the listing does not prove where yet.
+pub(crate) fn may_be_moving(digest: &Digest) -> bool {
+    let (None, Some(_)) = (&digest.left, digest.prompted) else {
+        return false;
+    };
+    let (Some(pid), Some(at)) = (digest.program(), Memory::ran_at(digest)) else {
+        return false;
+    };
+    let programs = Machine { projects: None }.programs();
+    let began = programs.and_then(|programs| programs.get(&pid).copied());
+    began.is_some_and(|began| began <= at + STARTED_MS)
+}
+
 /// Whether nothing volee knows of `from` is against a `/clear` of it in the
 /// program `pid`. When the daemon was down, it did not hear the end.
 fn may_be_cleared(from: &Digest, pid: Option<u32>) -> bool {

@@ -671,7 +671,7 @@ impl Actions {
         };
         let _held = self.handing.take(&agent.session_id);
         // The notice went with its work.
-        if let Some(why) = self.went_on(&agent.session_id) {
+        if let Some(why) = self.went_on(&subject_of(agent)) {
             return refuse(&format!("{why}; the notice waits for its next turn"));
         }
         let nonce = self.nonce();
@@ -695,12 +695,13 @@ impl Actions {
         )
     }
 
-    /// Why `session` is not started again, nor told anything: its work goes on
-    /// in another one (ADR 0063). Asked once the session is held: it can go on
-    /// elsewhere while another hand has it.
-    fn went_on(&self, session: &str) -> Option<String> {
+    /// Why a session is not started again, nor told anything: its work goes on
+    /// in another one (ADR 0063), or may in a moment. Asked once the session is
+    /// held: it can go on elsewhere while another hand has it. Blocking.
+    fn went_on(&self, subject: &fix::Subject) -> Option<String> {
         /// Claude Code lists the new session well before.
         const FOLLOWED_MS: i64 = 30_000;
+        let session = subject.session_id.as_str();
         let store = self.lock();
         let ways = crate::follow::Ways::read(&store);
         if ways.left(session) {
@@ -711,10 +712,20 @@ impl Actions {
         }
         // The program that ran it runs another one already.
         let digest = self.agents.digests().of(&store, session);
-        let left = digest.left.as_ref()?;
-        let cleared = left.reason.as_deref() == Some("clear");
-        (cleared && crate::acts::now_ms() - left.at < FOLLOWED_MS)
-            .then(|| "its conversation was cleared a moment ago: try again".to_owned())
+        // Claude Code takes a moment to answer.
+        drop(store);
+        if let Some(left) = &digest.left {
+            let cleared = left.reason.as_deref() == Some("clear");
+            return (cleared && crate::acts::now_ms() - left.at < FOLLOWED_MS)
+                .then(|| "its conversation was cleared a moment ago: try again".to_owned());
+        }
+        // Moved to the background, it says nothing: started again, there would
+        // be two of it.
+        (crate::follow::proof::may_be_moving(&digest) && !self.runs(subject)).then(|| {
+            "its program runs, and Claude Code does not list it: it may go on in another session. \
+             Try again in a moment"
+                .to_owned()
+        })
     }
 
     /// Hands `text` to a session, once (ADR 0051). `claim` is asked right
@@ -727,7 +738,7 @@ impl Actions {
         claim: impl FnOnce() -> bool,
     ) -> Option<fix::Handed> {
         let _held = self.handing.unless_claimed(&subject.session_id)?;
-        if self.went_on(&subject.session_id).is_some() {
+        if self.went_on(subject).is_some() {
             return None;
         }
         claim().then(|| fix::hand(subject, (text, again), &self.timing, self.resumer.as_ref()))
@@ -801,7 +812,7 @@ impl Actions {
         let nonce = self.nonce();
         let words = text(&nonce);
         let _held = self.handing.take(&subject.session_id);
-        if let Some(why) = self.went_on(&subject.session_id) {
+        if let Some(why) = self.went_on(subject) {
             return Err(why);
         }
         let mut confirmed =
@@ -850,7 +861,7 @@ impl Actions {
         let nonce = self.nonce();
         let subject = subject_of(agent);
         let _held = self.handing.take(&agent.session_id);
-        if let Some(why) = self.went_on(&agent.session_id) {
+        if let Some(why) = self.went_on(&subject) {
             return Done {
                 ok: false,
                 message: format!("Fix request NOT delivered: {why}"),

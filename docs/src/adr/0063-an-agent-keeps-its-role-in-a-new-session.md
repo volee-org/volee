@@ -79,6 +79,9 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
    refusal names the session to look at, or the terminal. `volee resume` says the same
    reason, and lets the person decide. Linking that session, `alone` or to a role, settles
    it: the person said what it is.
+   Before there is a doubt, in the seconds a step takes, nothing is handed to a session
+   that Claude Code stopped listing while its program runs, and the work of its mission is
+   not finished while another session works in its folder.
 5. **A cleared conversation is told what it is.** It remembers nothing, so its first hook
    once it is listed brings the notice of its role, its mission and its lead: its first
    request, as a rule. After the left arrow it still knows.
