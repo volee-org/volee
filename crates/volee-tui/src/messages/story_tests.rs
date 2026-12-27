@@ -8,7 +8,7 @@ use super::night_talk::{big_night, talked};
 use super::steps::{Filter, Node};
 use super::tests::{SIZES, inbox, key, screen};
 use super::*;
-use crate::act::Reply;
+use crate::act::{GUARD_MS, Reply};
 use crate::fixture::minutes;
 use crate::talk::Page;
 
@@ -71,6 +71,19 @@ fn it_opens_on_the_newest_step_folded_and_told_by_what_went_up() {
         assert!(shown.contains(told), "{told}\n{shown}");
     }
     assert!(!shown.contains("733 tests pass"), "{shown}");
+}
+
+#[test]
+fn what_is_behind_the_story_holds_none_of_its_keys() {
+    let mut app = inbox(night());
+    app.selected = Some(SETTLED.to_owned());
+    key(&mut app, KeyCode::Char('l'));
+    app.reply(Reply::Between(Ok(talked())));
+    app.now += GUARD_MS;
+    // Nothing changes on this screen.
+    app.by_itself(|app| app.take(night()));
+    key(&mut app, KeyCode::Enter);
+    assert!(app.talk.open.contains("m13"), "{:?}", app.dropped_words());
 }
 
 #[test]

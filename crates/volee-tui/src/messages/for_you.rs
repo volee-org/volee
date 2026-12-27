@@ -30,8 +30,8 @@ const OLD_MS: i64 = 3_600_000;
 /// How much room a request takes, from airy to tight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Room {
-    /// What goes round the question is cut to a line, which says where the
-    /// rest is. What an answer does never is: it is what the person accepts.
+    /// What the agent says of its command is cut to a line, which says where the
+    /// rest is. Neither a question nor what an answer does ever is.
     Cut,
     /// No portrait.
     Tight,
@@ -624,7 +624,7 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     if room >= Room::Wide && !item.why.is_empty() {
         blank(&mut out);
     }
-    if room == Room::Cut && item.card.is_some() && lines(&item.why, width).len() > 1 {
+    if room == Room::Cut && item.kind == Kind::Permission && lines(&item.why, width).len() > 1 {
         let opens = " whole request";
         let left = width.saturating_sub(opens.width() + 3);
         out.push(Line::of(vec![
@@ -697,6 +697,17 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
                 span(reply, soft()),
             ])
         });
+    }
+    // The digits of a question are its answers: this one is a letter only.
+    let ended = app
+        .agent(&item.session)
+        .filter(|_| item.kind == Kind::Lapsed);
+    if ended.is_some_and(|agent| app.may_set_aside(agent).is_some()) {
+        out.push(Line::of(vec![
+            span(" x ", bold(theme::TEXT).bg(theme::FAINT.into())),
+            span("  ", soft()),
+            span("It does not wait for me", soft()),
+        ]));
     }
     out
 }
@@ -836,8 +847,8 @@ fn choices(item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
         for (row, line) in label.into_iter().enumerate() {
             let mut spans = if row == 0 {
                 // No digit answers past nine.
-                let digit = if at < 9 {
-                    format!(" {} ", at + 1)
+                let digit = if item.first + at <= 9 {
+                    format!(" {} ", item.first + at)
                 } else {
                     "   ".to_owned()
                 };

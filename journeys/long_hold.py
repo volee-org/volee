@@ -20,6 +20,22 @@ ASK = ("Use the AskUserQuestion tool exactly once, with one question \"Which tre
        "Do nothing else, whatever the answer.")
 
 
+def let_go(j, agent, ui, call, waited):
+    """The hook was cut before its time: what the person has then (ADR 0065, point 5)."""
+    j.say("the hold ended after {:.0f} to {:.0f} minutes".format(max(0, waited - 1), waited))
+    time.sleep(15)
+    ui.show("volee, once the hold ended")
+    agent.pane.show("the agent, once the hold ended")
+    j.check("the question is still shown in volee", ui.sees("Which tree?"))
+    j.check("its dialog is still open in its terminal", agent.pane.sees("Which tree?", DIALOG))
+    j.check("and nothing answered it", call().get("result") is None, call())
+    agent.pane.keys("2")
+    j.check("the answer given there is the result of the tool, Pine",
+            j.wait(lambda: "Pine" in str(call().get("result")), 40), call())
+    j.check("and volee no longer shows it as waiting",
+            j.wait(lambda: "Which tree?" not in ui.screen(), 40), ui.screen()[-800:])
+
+
 def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     settings = J.read_text(j.hook_settings())
@@ -28,15 +44,16 @@ def run(j):
     ui = j.interface()
     j.require("the question shows in the panel", ui.card("Which tree?", "Pine"))
     call = lambda: next(iter(agent.tool_calls("AskUserQuestion")), {})
-    until = time.time() + MINUTES * 60
-    while time.time() < until:
+    began = time.time()
+    until = began + MINUTES * 60
+    held = lambda: ui.sees("Which tree?", "answer here", timeout=5)
+    while time.time() < until and call().get("result") is None and held():
         time.sleep(min(60, max(1, until - time.time())))
-        if call().get("result") is not None or not ui.sees("Which tree?", timeout=5):
-            break
-    waited = MINUTES - (until - time.time()) / 60
-    j.require("after {:.0f} minutes volee still holds it".format(waited),
-              time.time() >= until and ui.sees("Which tree?", "answer here", timeout=5),
-              ui.screen()[-800:])
+    waited = (time.time() - began) / 60
+    if not j.check("after {:.0f} minutes volee still holds it".format(waited),
+                   time.time() >= until and held()):
+        let_go(j, agent, ui, call, waited)
+        return
     j.check("and its dialog is still open", agent.pane.sees("Which tree?", DIALOG))
     ui.keys("o")
     j.require("o opens it", ui.sees("Oak", "Pine", "Other answer"))

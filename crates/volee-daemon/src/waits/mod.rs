@@ -11,6 +11,7 @@
 //! [`mark`] puts them on the agents of a snapshot. Nothing is typed, and what
 //! answers them is a message of the person (ADR 0051).
 
+pub(crate) mod unlisted;
 pub(crate) mod words;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -344,6 +345,8 @@ pub(crate) struct Scene<'a> {
     /// Whether a mission is closed.
     pub(crate) closed: &'a dyn Fn(&str) -> bool,
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
+    /// When the process of a session started, when Claude Code says it.
+    pub(crate) started: &'a dyn Fn(&str) -> Option<i64>,
     /// The message left with a key.
     pub(crate) letter: &'a dyn Fn(&str) -> Option<Letter>,
     pub(crate) now: i64,
@@ -370,7 +373,17 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
         if held || agent.preparation.is_some() || is_over(agent, closed) {
             continue;
         }
-        let digest = (scene.digest)(session);
+        let mut digest = (scene.digest)(session);
+        // It started again while no daemon was there to hear it: its dialog is gone.
+        let started = (scene.started)(session);
+        if digest
+            .asked
+            .as_ref()
+            .is_some_and(|asked| !asked.cut && started.is_some_and(|started| started > asked.at))
+            && let Some(asked) = &mut Arc::make_mut(&mut digest).asked
+        {
+            asked.cut = true;
+        }
         let question = lapsed_of(agent, scene.settled, &digest, scene.now);
         if let Some(mut question) = question {
             let at = question.card.created_at;
@@ -719,7 +732,8 @@ async fn send(
 }
 
 /// Whether `view` says that the session of `card` ended, though a hook still
-/// holds it. One that just asked may not be listed yet.
+/// holds it. One that just asked may not be listed yet: `view` says when its listing
+/// was asked for.
 pub(crate) fn left_behind(card: &DecisionCard, view: &AgentsView) -> bool {
     let read = view.updated_at.filter(|_| view.error.is_none());
     let read = read.is_some_and(|at| at.as_millis() - card.created_at >= SETTLES_MS);
@@ -744,7 +758,10 @@ pub(crate) async fn is_gone(shared: &Arc<Shared>, card: &DecisionCard) -> bool {
                 .unwrap_or(false),
             None => false,
         },
-        Some(_) => now_ms() - card.created_at >= SETTLES_MS,
+        Some(_) => snapshot
+            .as_ref()
+            .and_then(|now| now.updated_at.filter(|_| now.error.is_none()))
+            .is_some_and(|listed| listed - card.created_at >= SETTLES_MS),
         None => false,
     }
 }

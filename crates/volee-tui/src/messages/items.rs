@@ -87,6 +87,8 @@ pub(crate) struct Item {
     pub(crate) command: Option<String>,
     pub(crate) effect: Option<Effect>,
     pub(crate) choices: Vec<Choice>,
+    /// The digit of the first choice: the others keep theirs when one is gone.
+    pub(crate) first: usize,
     pub(crate) since: Option<i64>,
     /// When its terminal asks instead.
     pub(crate) ends: Option<i64>,
@@ -108,7 +110,8 @@ impl Item {
     pub(crate) fn subject(&self) -> String {
         self.card.clone().unwrap_or_else(|| {
             let since = self.since.unwrap_or_default();
-            format!("{} {:?} {since}", self.session, self.kind)
+            let does: Vec<Go> = self.choices.iter().map(|choice| choice.go).collect();
+            format!("{} {:?} {since} {does:?}", self.session, self.kind)
         })
     }
 }
@@ -193,6 +196,7 @@ impl App {
             command: None,
             effect: None,
             choices: Vec::new(),
+            first: 1,
             since: agent.and_then(|a| a.since),
             ends: None,
             delta: None,
@@ -249,6 +253,9 @@ impl App {
             item.why = late.only_there.clone().unwrap_or_default();
             let does = "Its own terminal takes the answer.";
             item.choices = open("Open its conversation", does);
+            if let Some(agent) = agent {
+                self.aside(&mut item, agent);
+            }
             return Some(item);
         }
         let agent = agent?;
@@ -264,12 +271,8 @@ impl App {
                 if !declared {
                     "volee thinks so from its last message: it did not say it."
                         .clone_into(&mut item.why);
-                    item.choices.push(choice(
-                        "It does not wait for me",
-                        "This line goes, until its next turn ends.",
-                        Go::NotWaiting(wait.since),
-                    ));
                 }
+                self.aside(&mut item, agent);
             }
             Status::Failed => {
                 item.kind = Kind::Failed;
@@ -290,6 +293,19 @@ impl App {
             _ => return None,
         }
         Some(item)
+    }
+
+    /// The line that sets a wait aside, when the person may. It is `2`, with a
+    /// conversation to open or not.
+    fn aside(&self, item: &mut Item, agent: &UiAgent) {
+        if let Some(since) = self.may_set_aside(agent) {
+            item.first = 2 - item.choices.len();
+            item.choices.push(choice(
+                "It does not wait for me",
+                "This line goes, until its next turn ends.",
+                Go::NotWaiting(since),
+            ));
+        }
     }
 
     fn question_item(&self, item: &mut Item, card: &DecisionCard) {

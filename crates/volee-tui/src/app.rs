@@ -651,12 +651,29 @@ impl App {
         self.cards().find(|d| d.session_id == session)
     }
 
-    /// Since when `agent` waits for the person, when volee only reads it in its
-    /// last words. What it declares, a question or a permission is no guess.
-    pub(crate) fn guessed_wait(&self, agent: &UiAgent) -> Option<i64> {
-        let guessed = self.own_status(agent) == Status::InWords { declared: false };
+    /// Since when `agent` waits for the person, when they may say that it does not:
+    /// volee only read it in its last words, or its session ended, and the agent
+    /// may never be there again to take an answer. What a living agent declares, a
+    /// question or a permission is answered.
+    pub(crate) fn may_set_aside(&self, agent: &UiAgent) -> Option<i64> {
+        let session = &agent.session_id;
+        if self
+            .snapshot
+            .decisions
+            .iter()
+            .any(|d| d.session_id == *session)
+        {
+            return None;
+        }
+        let mut late = self.snapshot.lapsed.iter();
+        if let Some(late) = late.find(|late| late.card.session_id == *session) {
+            return (!agent.alive).then_some(late.card.created_at);
+        }
+        let Status::InWords { declared } = self.own_status(agent) else {
+            return None;
+        };
         let wait = agent.waits_for_person.as_ref()?;
-        guessed.then_some(wait.since)
+        (!declared || !agent.alive).then_some(wait.since)
     }
 
     /// Every request that can be answered here: those volee holds, then the

@@ -45,8 +45,8 @@ pub(crate) struct Ask {
     since: Option<i64>,
     /// Whether it can be answered here.
     held: bool,
-    /// Since when it waits, when volee only guesses it: `x` sets that aside.
-    guessed: Option<i64>,
+    /// Since when it waits, when `x` sets that aside.
+    aside: Option<i64>,
 }
 
 /// The window, while it is open.
@@ -146,7 +146,9 @@ impl App {
                 summary: card.summary.clone(),
                 since: Some(card.created_at),
                 held: true,
-                guessed: None,
+                aside: self
+                    .agent(&card.session_id)
+                    .and_then(|agent| self.may_set_aside(agent)),
             });
         // Those volee does not hold are asked in the agent's own terminal.
         let elsewhere = self.snapshot.agents.iter().filter_map(|agent| {
@@ -191,7 +193,7 @@ impl App {
                     .as_ref()
                     .map_or(agent.since, |w| Some(w.since)),
                 held: false,
-                guessed: self.guessed_wait(agent),
+                aside: self.may_set_aside(agent),
             })
         });
         held.chain(elsewhere).collect()
@@ -413,8 +415,9 @@ impl App {
                     return None;
                 }
                 let ask = waiting.get(at)?;
-                let Some(since) = ask.guessed else {
-                    let why = "Only what volee guesses is set aside: this one asks for you.";
+                let Some(since) = ask.aside else {
+                    let why = "Only a guess, or what an ended session asked, is set aside: this \
+                               one is there for your answer.";
                     asks.said = Some(why.to_owned());
                     return None;
                 };
@@ -468,7 +471,7 @@ fn list(app: &App, buffer: &mut Buffer, body: Rect) {
     } else {
         let on = waiting.iter().find(|ask| Some(&ask.id) == asks.on.as_ref());
         let aside = match on.or(waiting.first()) {
-            Some(ask) if ask.guessed.is_some() => "   x it does not wait for me",
+            Some(ask) if ask.aside.is_some() => "   x it does not wait for me",
             _ => "",
         };
         format!("↑↓ choose   ↵ open{aside}   esc back to {to}")

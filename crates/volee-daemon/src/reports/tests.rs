@@ -117,7 +117,7 @@ fn a_report_says_that_the_worker_waits_for_the_person() {
     assert!(!of(None, false).contains("the person"));
     assert!(of(None, true).contains("nobody answered yet"));
     assert!(of(Some(true), false).contains("It says that it waits for the person"));
-    assert!(of(Some(false), false).contains("It seems to wait for the person"));
+    assert!(of(Some(false), false).contains("volee thinks that it waits for the person"));
 }
 
 #[test]

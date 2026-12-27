@@ -94,8 +94,9 @@ def run(j):
             j.sandbox.git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + wname])
 
-    # The Journal lists what was decided, newest first.
-    ui.keys("4")
+    # The Journal lists what was decided, newest first. From the Tree: a digit is an
+    # answer in Messages.
+    ui.keys("q", "4")
     j.require("the Journal lists the three decisions",
               ui.sees("Allowed: mkdir -p trials", "Denied: touch trials/" + xname,
                       'Answered "Which letter?": Alpha'))
@@ -108,7 +109,7 @@ def run(j):
     j.check("the cursor is on the newest line", "▸" in newest, newest.strip()[:80])
     ui.keys("3")
     j.check("back in Messages the same state shows", ui.sees("1 to read"))
-    ui.keys("q")
+    ui.keys("q", "q")  # The Tree, then out.
     j.check("q quits", ui.sees("volee-ended 0"))
 
 

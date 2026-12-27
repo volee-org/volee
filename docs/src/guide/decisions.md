@@ -42,7 +42,7 @@ wrote about it; when it wrote nothing, nothing is said.
 | `1` to `9` | Give that answer, and go to the next request |
 | `u` | Take the last answer back, during three seconds |
 | `i` | Answer in your own words |
-| `x` | The agent does not wait for you: only where volee guessed it from its text |
+| `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended. The line says so, and `2` does it too where no answer is left to give |
 | `j` `k`, `J` `K` | Move; scroll a long request |
 | `l` | [What the agents wrote to one another](interface.md#between-agents) |
 
@@ -54,8 +54,9 @@ wrote about it; when it wrote nothing, nothing is said.
 - What you type as a request arrives never answers it. The next part of a question
   counts as one that arrives.
 - A request that is not whole on the screen is not answered: `J` goes down to its
-  end. On a very small screen, only the text around a question is cut to a line, and
-  `o` opens all of it. A command, and what an answer does, are never cut.
+  end. On a very small screen, only what an agent says of its command is cut to a
+  line, and `o` opens the whole request. A question, a command, and what an answer
+  does, are never cut.
 - A question whose time ran out stays there. It is answered the same way, unless
   only the agent's terminal can still take the answer: the line then opens it.
 - `y`, `a`, `n`, `r`, `t` and the keys of finished work below do here what they do

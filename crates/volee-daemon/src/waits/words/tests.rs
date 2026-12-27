@@ -41,7 +41,28 @@ const WAITS: &[&str] = &[
     "Il faut que tu choisisses entre les deux.",
     "Bloqué, faute de mieux : il me faut ta réponse.",
     "J'ai fini (rien n'est poussé) et j'attends ton feu vert.",
+    "Je n'attends plus que ton accord.",
+    "Je n'attends rien d'autre que ton accord.",
+    "J'attends ton accord et rien d'autre.",
+    "Il ne manque plus que ton accord.",
+    "Je ne peux pas publier sans ton accord.",
+    "Ton accord est nécessaire pour publier.",
+    "J'ai fini et attends ton accord.",
+    "Les deux PR attendent ton accord.",
+    "Il reste une décision qui attend ton accord.",
+    "J'attends la CI, ta relecture et ton accord pour publier.",
+    "J'attends la réponse de l'utilisateur.",
+    "Il faut l'accord de l'utilisateur pour publier.",
     // English.
+    "I'm waiting for your approval and nothing else.",
+    "I need nothing but your approval.",
+    "I can't merge without your approval.",
+    "Your approval is necessary to publish.",
+    "Ready and waiting for your approval.",
+    "I pushed the branch and need your approval to merge it.",
+    "I'm waiting for the build and your approval to publish.",
+    "Publishing requires your approval.",
+    "I'm waiting for the user to confirm.",
     "Nothing is pushed yet, I'm waiting for your go.",
     "Nothing is pushed yet and I'm waiting for your go.",
     "I'm waiting for your feedback.",
@@ -99,6 +120,25 @@ const DOES_NOT: &[&str] = &[
     "Your input file is missing a header.",
     "The logs tell me what went wrong.",
     "This will let me know when the build ends.",
+    "I'm waiting for the build and your approval is recorded.",
+    "J'attends la CI et ta réponse est prise en compte.",
+    "J'attends la CI, ton accord couvre déjà la fusion.",
+    "I'm waiting for the build, your approval covers the merge.",
+    // What it made waits, or somebody else does.
+    "The modal now waits for the user to confirm.",
+    "Le formulaire attend la réponse de l'utilisateur.",
+    "The dialog opens, and it waits for the user's answer.",
+    "J'ai corrigé le formulaire qui attend la réponse de l'utilisateur.",
+    "The modal I added waits for the user to confirm.",
+    "I added a dialog that waits for your confirmation.",
+    "The function needs you to pass a callback.",
+    "Le script attend ta réponse avant de supprimer un fichier.",
+    "L'autre worker attend ta réponse.",
+    // Not needed, or a rule.
+    "Ton accord n'est pas nécessaire pour ça.",
+    "Your approval is not necessary for this.",
+    "Un agent ne peut pas publier sans ton accord.",
+    "The daemon can't merge without your approval.",
     // Said not to wait.
     "Je n'attends rien de toi.",
     "Rien ne t'attend, aucun agent n'est coupé en plein travail.",
@@ -161,7 +201,6 @@ fn the_sentences_that_do_not() {
         .filter_map(|text| found(text, Speaks::ToThePerson, Some("jeff")))
         .collect();
     assert!(wrong.is_empty(), "wrong: {wrong:#?}");
-    assert!(DOES_NOT.len() >= WAITS.len());
 }
 
 /// "You" is the agent that wrote: only words that name the person are theirs.

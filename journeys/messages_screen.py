@@ -3,7 +3,7 @@
 Two haiku sessions. The first asks a question: a digit answers it, `u` takes the answer back
 before it left, and the agent has nothing; the digit again, and it leaves by itself three
 seconds later. It then asks a permission: `2` refuses it at once. It asks another one while
-the digit `1` is held down: nothing is answered by what was typed as it came. Then it writes
+the digit `3` is held down: nothing is answered by what was typed as it came. Then it writes
 to the second one, and `i` in their conversation writes to it. What an agent received is read
 in its transcript and in the sandbox, never in what it says.
 
@@ -31,6 +31,8 @@ def run(j):
     other = j.agent("reader")
     agent = j.agent("writer", QUESTION, extra=("--allowedTools", "SendMessage,ToolSearch,ListAgents"))
     ui = j.interface(cols=190, rows=50)
+    # A key typed before the interface is there is lost.
+    j.require("volee lists them", ui.sees(agent.name[:18], other.name[:18], timeout=60), ui.screen())
 
     def call(tool, words):
         return next((c for c in agent.tool_calls(tool) if words in str(c["input"])), None)
@@ -91,15 +93,18 @@ def run(j):
     arrived = None
     until = time.time() + 60
     while time.time() < until and not arrived:
-        ui.keys("1", pause=0)
+        # `3` is this screen as long as nothing is asked, then a yes for good.
+        ui.keys("3", pause=0)
         arrived = "$ touch trials/" + allowed in ui.screen()
     j.require("a request comes under a key held down", arrived, ui.screen())
-    j.check("and that key did not answer it", "u undo" not in ui.screen(), ui.screen())
+    j.check("and that key is one of its answers", ui.sees("3   Allow, and do not ask again", timeout=5),
+            ui.screen())
+    j.check("which it did not give", "u undo" not in ui.screen(), ui.screen())
     time.sleep(UNDO + 1)
     j.check("nor later: the command has not run", not os.path.exists(path(allowed))
             and result("Bash", allowed) is None)
     ui.keys("1")
-    j.check("the same key, now that it was read, allows it",
+    j.check("a digit, now that it was read, allows it",
             j.wait(lambda: os.path.exists(path(allowed)), 20), ui.screen())
 
     # ---- between agents ------------------------------------------------------------------------
@@ -108,9 +113,10 @@ def run(j):
     ui.keys("l")
     j.require("the step has the words its author gave", ui.sees("The fruit is chosen", timeout=20),
               ui.screen())
-    j.check("and not the text", "HELLO-FRUIT" not in ui.screen())
+    to_other = " → " + other.name
+    j.check("and its message is not under it yet", to_other not in ui.screen(), ui.screen())
     ui.keys("Enter")
-    j.require("Enter unfolds it", ui.sees("HELLO-FRUIT"), ui.screen())
+    j.require("Enter unfolds it", ui.sees("HELLO-FRUIT", to_other), ui.screen())
     ui.keys("Down", "Enter")
     j.require("Enter again opens the conversation", ui.sees("⇄"), ui.screen())
     ui.show("a conversation")

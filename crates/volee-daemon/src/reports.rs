@@ -567,8 +567,9 @@ fn waits_on(snapshot: &Snapshot, child: &UiAgent) -> &'static str {
              nothing else until then."
         }
         Some(Unanswered::InWords(_)) => {
-            " It seems to wait for the person, who sees it in For you: give it nothing else \
-             until they answer or set that aside."
+            " volee thinks that it waits for the person, from its last words: it did not say \
+             it. It gets no action until then. If that is wrong, write to it and it is \
+             free; the person frees it too, with an answer or with `x` in For you."
         }
         None => "",
     }

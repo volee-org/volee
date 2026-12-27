@@ -2,9 +2,10 @@
 
 Two haiku sessions in windows of their own: the first sends a message to the second, whose
 transcript has it, then one to a session that does not exist. A mission is launched too: its
-worker ends, and volee reports it to the coordinator. The tab shows them as steps: Enter
-unfolds one into its messages, the lost one as not delivered, the report as a grey line of
-volee; Enter again opens the conversation; `volee ls` never carries a text. What was sent is read from the
+worker ends, and volee reports it to the coordinator. The tab shows them as steps, one for each
+pair of agents and one for the mission: Enter unfolds one into its messages, the lost one as not
+delivered, the report as a grey line of volee; Enter again opens the conversation; `volee ls`
+never carries a text. What was sent is read from the
 transcripts, never from what an agent says of it.
 
     python3 journeys/between_agents.py
@@ -61,27 +62,26 @@ def run(j):
               ui.sees("h for you", "↵ unfold", timeout=20), ui.screen())
     ui.show("between agents")
     j.check("the step says that a message did not arrive", "1 not delivered" in ui.screen(), ui.screen())
-    j.check("and does not show the texts", SECOND not in ui.screen())
+    # Outside a mission, each pair of agents has a step of its own: two steps here.
+    to_reader, to_nobody = " → " + reader.name, " → " + j.prefix + "-nobody"
+    j.check("and the messages are not under it yet",
+            to_nobody not in ui.screen() and to_reader not in ui.screen(), ui.screen())
     ui.keys("Enter")
-    j.require("Enter unfolds the messages, whole", ui.sees("HELLO-READER", "HELLO-NOBODY", SECOND),
-              ui.screen())
-    ui.show("the step unfolded")
-    lines = ui.screen().splitlines()
-
-    def said(words):
-        """The line above `words` that says who wrote to whom."""
-        at = next(i for i, row in enumerate(lines) if words in row)
-        return next((row for row in reversed(lines[:at]) if "→" in row), "")
-
-    row = said("HELLO-READER")
-    j.check("it says who wrote to whom, and does not call it lost",
-            writer.name in row and reader.name in row and "not delivered" not in row, row)
-    j.check("the message to nobody says not delivered", "not delivered" in said("HELLO-NOBODY"),
-            said("HELLO-NOBODY"))
+    j.require("Enter unfolds it into its message", ui.sees("HELLO-NOBODY", to_nobody), ui.screen())
+    ui.show("the last step unfolded")
+    row = line(ui, to_nobody)
+    j.check("which says who wrote to whom, and not delivered",
+            writer.name in row and "not delivered" in row, row)
+    ui.keys("Up", "Enter")
+    j.require("the step before unfolds the same way", ui.sees("HELLO-READER", to_reader), ui.screen())
+    row = line(ui, to_reader)
+    j.check("who wrote to whom, and it is not called lost",
+            writer.name in row and "not delivered" not in row, row)
     ui.keys("Down", "Enter")
     j.check("Enter on a message opens the conversation of the two",
-            ui.sees("⇄", SECOND, "tab"), ui.screen())
+            ui.sees("⇄", "HELLO-READER", SECOND, "tab"), ui.screen())
     ui.show("the conversation")
+    j.check("with the lines of the message", "HELLO-READER" not in line(ui, SECOND), line(ui, SECOND))
     ui.keys("Escape")
     j.check("esc closes it", ui.lacks("⇄"), ui.screen())
     j.check("`volee ls --json` carries no text", "HELLO-" not in j.volee("ls", "--json").stdout)

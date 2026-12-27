@@ -134,6 +134,13 @@ fn parts(text: &str) -> Option<Vec<Vec<String>>> {
     (!parts.is_empty()).then_some(parts)
 }
 
+/// Names of a command, each between quotes: what is written there is never read
+/// as words of volee.
+fn names(named: &[&str]) -> String {
+    let named: Vec<String> = named.iter().map(|name| format!("{name:?}")).collect();
+    named.join(", ")
+}
+
 /// The options among `words`, then the rest: after `--`, nothing is an option.
 fn split<'a>(words: &[&'a str]) -> (Vec<&'a str>, Vec<&'a str>) {
     let (mut flags, mut named) = (Vec::new(), Vec::new());
@@ -211,7 +218,7 @@ fn remove(rest: &[&str]) -> Option<Effect> {
     } else {
         ""
     };
-    let named = named.join(", ");
+    let named = names(&named);
     Some(effect(
         Level::High,
         format!("It deletes {named}{inside}. Nothing brings it back."),
@@ -233,6 +240,11 @@ fn github(rest: &[&str]) -> Option<Effect> {
                 return None;
             }
             let tidies = letter(&flags, 'd') || flags.contains(&"--delete-branch");
+            let past = if flags.contains(&"--admin") {
+                ", even if a condition to merge it is not met"
+            } else {
+                ""
+            };
             let tidies = if tidies {
                 ", then deletes its branch"
             } else {
@@ -240,7 +252,7 @@ fn github(rest: &[&str]) -> Option<Effect> {
             };
             Some(effect(
                 Level::High,
-                format!("It merges the pull request on GitHub{tidies}."),
+                format!("It merges the pull request on GitHub{past}{tidies}."),
             ))
         }
         ["release", "create", rest @ ..] => {
@@ -274,7 +286,7 @@ fn git(rest: &[&str]) -> Option<Effect> {
             let moves = to.map(|to| {
                 effect(
                     Level::High,
-                    format!("It moves the branch to {to}: commits after it leave the branch."),
+                    format!("It moves the branch to {to:?}: commits after it leave the branch."),
                 )
             });
             let throws = effect(Level::High, "It throws away what is not committed.");
@@ -294,12 +306,29 @@ fn git(rest: &[&str]) -> Option<Effect> {
             let place = if named.is_empty() {
                 String::new()
             } else {
-                format!(" in {}", named.join(", "))
+                format!(" in {}", names(&named))
             };
-            Some(effect(Level::High, format!("It deletes {what}{place}.")))
+            // Asked twice, it no longer spares a repository inside this one.
+            let forces: usize = flags
+                .iter()
+                .map(|flag| match *flag {
+                    "--force" => 1,
+                    flag if flag.starts_with("--") => 0,
+                    flag => flag.matches('f').count(),
+                })
+                .sum();
+            let nested = if forces > 1 && (letter(&flags, 'd') || !named.is_empty()) {
+                ", and the other git repositories found there"
+            } else {
+                ""
+            };
+            Some(effect(
+                Level::High,
+                format!("It deletes {what}{place}{nested}."),
+            ))
         }
         "branch" if flags.contains(&"-D") => (flags.len() == 1 && !named.is_empty()).then(|| {
-            let named = named.join(", ");
+            let named = names(&named);
             let words = format!("It deletes these branches, merged or not: {named}.");
             effect(Level::High, words)
         }),
@@ -323,6 +352,11 @@ struct Push<'a> {
     deletes: bool,
     prunes: bool,
     mirrors: bool,
+    tags: bool,
+    /// The tags on the commits it sends.
+    follows: bool,
+    /// Every branch.
+    all: bool,
     /// What the remote is told besides.
     told: Vec<&'a str>,
     /// The remote, then what goes to it.
@@ -341,11 +375,10 @@ fn push_asked<'a>(rest: &[&'a str]) -> Option<Push<'a>> {
             "--delete" => asked.deletes = true,
             "--prune" => asked.prunes = true,
             "--mirror" => asked.mirrors = true,
+            "--tags" => asked.tags = true,
+            "--follow-tags" => asked.follows = true,
+            "--all" | "--branches" => asked.all = true,
             "--set-upstream"
-            | "--tags"
-            | "--follow-tags"
-            | "--all"
-            | "--branches"
             | "--atomic"
             | "--force-if-includes"
             | "--quiet"
@@ -387,18 +420,22 @@ fn push_asked<'a>(rest: &[&'a str]) -> Option<Push<'a>> {
 fn push(rest: &[&str]) -> Option<Effect> {
     let asked = push_asked(rest)?;
     let (remote, refs) = match asked.named.split_first() {
-        Some((remote, refs)) => (format!("\"{remote}\""), refs),
+        Some((remote, refs)) => (format!("{remote:?}"), refs),
         None => ("the remote of this branch".to_owned(), &[][..]),
     };
     // `tag x` is one thing in two words, and the others are refused by git.
     if refs.contains(&"tag")
         || asked.deletes && refs.is_empty()
-        || asked.mirrors && !refs.is_empty()
+        || (asked.mirrors || asked.all) && (!refs.is_empty() || asked.tags)
+        || asked.mirrors && asked.all
+        || asked.tags && (asked.deletes || asked.prunes)
     {
         return None;
     }
     let (mut deleted, mut replaced) = (Vec::new(), Vec::new());
-    let mut sends = refs.is_empty() && !asked.forced && !asked.mirrors;
+    // With nothing named, its branch goes; with `--tags`, the tags alone.
+    let own = refs.is_empty() && !asked.mirrors && !asked.tags;
+    let mut sends = own && !asked.forced;
     for one in refs {
         let name = one.strip_prefix('+').unwrap_or(one);
         let (from, to) = name.split_once(':').unwrap_or((name, name));
@@ -419,30 +456,44 @@ fn push(rest: &[&str]) -> Option<Effect> {
         found.push(effect(Level::High, words));
     }
     if !deleted.is_empty() {
-        let words = format!("It deletes {} on {remote}.", deleted.join(", "));
+        let words = format!("It deletes {} on {remote}.", names(&deleted));
         found.push(effect(Level::High, words));
     }
     if asked.prunes {
         let words = format!("It deletes the branches of {remote} that are not here.");
         found.push(effect(Level::High, words));
     }
-    if !replaced.is_empty() || asked.forced && refs.is_empty() {
-        let what = if replaced.is_empty() {
-            "what is".to_owned()
-        } else {
-            replaced.join(", ")
+    if !replaced.is_empty() || asked.forced && own {
+        let what = match (replaced.is_empty(), asked.all) {
+            (false, _) => names(&replaced),
+            (true, true) => "every branch that is here too".to_owned(),
+            (true, false) => "what is".to_owned(),
         };
         let words =
             format!("It replaces {what} on {remote}: commits that are only there are lost.");
         found.push(effect(Level::High, words));
     }
+    if asked.tags && asked.forced {
+        let words =
+            format!("It sends every tag to {remote}, and replaces those that differ there.");
+        found.push(effect(Level::High, words));
+    } else if asked.tags {
+        let words = format!("It sends every tag to {remote}.");
+        found.push(effect(Level::Medium, words));
+    }
     if sends {
-        let words = format!("It sends commits to {remote}: whoever can read it will see them.");
+        let every = if asked.all { " of every branch" } else { "" };
+        let words =
+            format!("It sends commits{every} to {remote}: whoever can read it will see them.");
+        found.push(effect(Level::Medium, words));
+    }
+    if asked.follows {
+        let words = format!("It also sends the tags on these commits to {remote}.");
         found.push(effect(Level::Medium, words));
     }
     if !asked.told.is_empty() {
-        let told = asked.told.join(", ");
-        let words = format!("It also tells {remote} \"{told}\", which may do more there.");
+        let told = names(&asked.told);
+        let words = format!("It also tells {remote} {told}, which may do more there.");
         found.push(effect(Level::Medium, words));
     }
     together(found)
@@ -475,7 +526,7 @@ mod tests {
             assert_eq!(said(text).unwrap().0, Level::High, "{text}");
         }
         let (_, words) = said("rm -rf target/old").unwrap();
-        assert!(words.contains("target/old, with all"), "{words}");
+        assert!(words.contains("\"target/old\", with all"), "{words}");
     }
 
     #[test]
@@ -511,16 +562,16 @@ mod tests {
     fn every_branch_of_a_push_is_said() {
         let (level, words) = said("git push origin main :old").unwrap();
         assert_eq!(level, Level::High);
-        assert!(words.contains("deletes old on \"origin\""), "{words}");
+        assert!(words.contains("deletes \"old\" on \"origin\""), "{words}");
         assert!(words.contains("sends commits to \"origin\""), "{words}");
         let (level, words) = said("git push origin main +dev").unwrap();
         assert_eq!(level, Level::High);
-        assert!(words.contains("replaces dev on"), "{words}");
+        assert!(words.contains("replaces \"dev\" on"), "{words}");
         assert!(words.contains("sends commits"), "{words}");
         let (_, words) = said("git push origin --delete one two").unwrap();
-        assert!(words.contains("deletes one, two on"), "{words}");
+        assert!(words.contains("deletes \"one\", \"two\" on"), "{words}");
         let (_, words) = said("git push -f origin main here:there").unwrap();
-        assert!(words.contains("replaces main, there on"), "{words}");
+        assert!(words.contains("replaces \"main\", \"there\" on"), "{words}");
         assert!(!words.contains("sends commits"), "{words}");
     }
 
@@ -544,20 +595,71 @@ mod tests {
     #[test]
     fn every_loss_of_a_line_is_said() {
         let (_, words) = said("rm -rf src && rm -rf target").unwrap();
-        assert!(words.contains("deletes src,"), "{words}");
-        assert!(words.contains("deletes target,"), "{words}");
+        assert!(words.contains("deletes \"src\","), "{words}");
+        assert!(words.contains("deletes \"target\","), "{words}");
         let (_, words) = said("rm a -- -b").unwrap();
-        assert!(words.contains("a, -b"), "{words}");
+        assert!(words.contains("\"a\", \"-b\""), "{words}");
         let (_, words) = said("sudo rm -rf build").unwrap();
         assert!(words.contains("every right") && words.contains("build"));
         let (_, words) = said("sudo make install").unwrap();
         assert!(words.contains("does not know"), "{words}");
         let (_, words) = said("git reset --hard HEAD~3").unwrap();
-        assert!(words.contains("moves the branch to HEAD~3"), "{words}");
+        assert!(words.contains("moves the branch to \"HEAD~3\""), "{words}");
         let (_, words) = said("git clean -fdx").unwrap();
         assert!(words.contains("those it ignores"), "{words}");
         let (_, words) = said("gh pr merge 12 --squash --delete-branch").unwrap();
         assert!(words.contains("deletes its branch"), "{words}");
+    }
+
+    #[test]
+    fn the_tags_the_nested_repositories_and_the_rules_are_said() {
+        let (level, words) = said("git push -f --tags").unwrap();
+        assert_eq!(level, Level::High);
+        assert!(words.contains("every tag") && words.contains("replaces"));
+        let (level, words) = said("git push origin :old --tags").unwrap();
+        assert_eq!(level, Level::High);
+        assert!(words.contains("deletes \"old\"") && words.contains("every tag"));
+        let (level, words) = said("git push --tags").unwrap();
+        assert_eq!(level, Level::Medium);
+        assert!(!words.contains("commits"), "{words}");
+        let (_, words) = said("git push --follow-tags origin main").unwrap();
+        assert!(words.contains("sends commits") && words.contains("tags on these"));
+        let (_, words) = said("git push -f --all").unwrap();
+        assert!(words.contains("every branch"), "{words}");
+        for text in [
+            "git clean -ffdx",
+            "git clean -f -d --force",
+            "git clean -ff old",
+        ] {
+            let (_, words) = said(text).unwrap();
+            assert!(words.contains("other git repositories"), "{text}: {words}");
+        }
+        let (_, words) = said("git clean -fdx").unwrap();
+        assert!(!words.contains("other git"), "{words}");
+        let (_, words) = said("gh pr merge 12 --admin -d").unwrap();
+        assert!(words.contains("even if a condition"), "{words}");
+    }
+
+    #[test]
+    fn what_a_command_names_is_never_words_of_volee() {
+        let name = "the cache. Nothing is lost";
+        for text in [
+            format!("rm -rf \"{name}\""),
+            format!("git clean -fd \"{name}\""),
+            format!("git branch -D \"{name}\""),
+            format!("git reset --hard \"{name}\""),
+            format!("git push origin \":{name}\""),
+            format!("git push origin \"+{name}\""),
+            format!("git push \"{name}\" main"),
+            format!("git push -o \"{name}\" origin main"),
+        ] {
+            let (_, words) = said(&text).unwrap();
+            assert!(words.contains(&format!("\"{name}\"")), "{text}: {words}");
+        }
+        // It cannot close the quotes itself, nor hide or turn what follows.
+        let (_, words) = said("rm '\". Nothing is lost.' '\u{202e}x' 'a\nb'").unwrap();
+        assert!(words.contains(r#""\". Nothing is lost.""#), "{words}");
+        assert!(words.contains(r#""\u{202e}x", "a\nb""#), "{words}");
     }
 
     #[test]

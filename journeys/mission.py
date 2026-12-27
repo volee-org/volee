@@ -147,7 +147,7 @@ def run(j):
             j.wait(lambda: worker not in listed(j), 60), listed(j).get(worker))
     j.check("the worktree of the mission stays", os.path.isdir(os.path.dirname(os.path.dirname(done))))
     j.check("the mission is still open", mission in j.volee("mission", "ls").stdout)
-    ui.keys("Escape", "2")
+    ui.keys("Escape", "Escape", "2")  # The filter, then Messages, where a digit is an answer.
     ui.keys("/")
     ui.keys(*(["BSpace"] * 40))
     ui.type(mission)

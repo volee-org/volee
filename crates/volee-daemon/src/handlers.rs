@@ -35,9 +35,9 @@ pub(crate) async fn dispatch(
 ) -> Result<Value, RpcError> {
     match method {
         Status::NAME => respond(status(shared, &parse::<Status>(params)?)),
+        // The connection asks for the stop itself, once the answer is on its way.
         Shutdown::NAME => {
             parse::<Shutdown>(params)?;
-            shared.request_shutdown();
             respond(Ok(Empty {}))
         }
         Ask::NAME => respond(shared.questions.ask(&parse::<Ask>(params)?, shared.now())),

@@ -34,12 +34,15 @@ even behind other windows.
      not. It prefers to miss one than to call for nothing: a courtesy, a build, another
      agent are not the person. The screen says "seems to". "You" is the person only when
      the person started the turn; in an answer to an agent, only words that name the
-     person count. A question that ends the report of an agent under another is for
+     person count. The one who waits must be the agent, or its own work: a form that waits for
+     the user is something it tells about. A question that ends the report of an agent under another is for
      that one. Who started a turn is read from the envelope of the message before its words: an
      agent may quote the person.
 3. **What ends a wait** is the word of the person, from volee or in the terminal. `x` sets a
-   guess aside, until a later turn says it again, and only a guess: what an agent
-   says, a question and a permission are answered. Besides:
+   guess aside, until a later turn says it again. What an agent says, a question and a
+   permission are answered, while the agent is there. Once its session ended, `x` also sets
+   aside what it said or asked: it may never start again (its folder is gone, each resume
+   fails), and its line would stay for ever, and hold its mission open. Besides:
    - a guess comes from the last message only. Another agent that speaks ends it, and so does
      a turn that ends with other words, a report of volee included. The same sentence
      after a report is the same wait; another one is a new wait;
@@ -58,13 +61,17 @@ even behind other windows.
    the terminal can, and never types there. A session that starts again shows no dialog:
    its question is answered by message.
 
-   Only the person's answer or a turn they started ends it. A message that does not arrive
+   Only the person's answer, a turn they started or `x` once its session ended ends it. One they
+   closed with `esc` is over when Claude Code says that it waits at its prompt. A message that does not arrive
    brings it back, with the answer to send again.
 
-   A session that is killed says nothing, and the hook that held its question goes on without
-   it. `volee hook` looks for its parent every second and ends with it, and the
-   daemon lets go of a card whose session is no longer listed, or whose process is gone when the
-   person answers. An answer is recorded as given only once the hook has taken it.
+   A session that is killed says nothing, and the hook that held its question may go on without
+   it. `volee hook` looks for its parent every second and ends with it, but its parent may be a
+   shell that outlives the agent. So the daemon also lets go of a card whose session ended, or
+   whose process is gone when the person answers. Claude Code lists a session opened by hand
+   only while it runs: volee keeps the process of each one that asks, and once it is listed no
+   more **and** its process is gone, shows it as ended, with its question. A listing says who
+   ended as of the moment it was asked for, not of the moment git was read. An answer is recorded as given only once the hook has taken it.
 6. **The sound comes back once**, after `sound.remind_after` (30 minutes), for what still
    waits.
 
@@ -104,9 +111,18 @@ even behind other windows.
     whatever way it asked and even when its session ended: the next action of its mission
     ([0061](0061-all-work-is-a-mission.md)) stays in the list, goes to no other agent in its
     place, and reaches it after the answer. It is not reminded, not released, and the
-    report to the agent above says what it waits for. A question whose hold ended, and what an
-    agent says itself, also keep its mission from closing. A guess does not: "shall I close
-    the mission?" is answered by closing it.
+    report to the agent above says what it waits for. Two choices go with it:
+
+    - a guess holds the next action too, although it can be wrong. The report to the
+      coordinator says that it is a guess, and that it frees the agent when it writes to it;
+      the person frees it with an answer or with `x`;
+    - only that agent waits. Another agent of the mission that is free, or an action started
+      with `now`, goes on beside an unanswered question: volee does not know which actions
+      depend on the answer, and who does says so with what an action waits for.
+
+    A question whose hold ended, and what an agent says itself, also keep its mission from
+    closing; the refusal says to answer, or to set it aside when its session ended. A guess
+    does not: "shall I close the mission?" is answered by closing it.
 
 ## The day, and the connections already written
 
@@ -141,9 +157,10 @@ nothing lets volee answer a hook that has ended.
 - volee does not list Codex, OpenCode and the others: they give it no last message, and it
   refuses their `volee waits`, saying why. Only `ask_human` says that they wait. Their
   question is not held either.
-- A question whose hold ended is shown on its agent. A session the person opened by hand and that
-  is killed leaves Claude Code's listing: volee lists it no more, nor its question. An agent
-  volee launched stays, with its question.
+- A question whose hold ended is shown on its agent. One opened by hand, killed before volee
+  ever listed it (within seconds of its start), is not known, nor is its question.
+- A session that starts again while no daemon runs is told from the time Claude Code gives for
+  its start. When it gives none, its question shows again only once that session ends.
 - A turn the person cuts with `esc` has no `Stop`. Claude Code says that it waits at its prompt
   a minute later. Before that, a message of another agent is taken for a part of the
   turn that was cut, and its answer for one to the person: a call for nothing is possible,
