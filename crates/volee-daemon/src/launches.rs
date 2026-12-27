@@ -94,6 +94,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
+    record.plumage = None;
 }
 
 /// Writes what a client says of a launch, once: a resume runs its options where
@@ -127,6 +128,7 @@ pub(crate) fn told(
 
 #[cfg(test)]
 mod tests {
+    use volee_proto::plumage::{Rank, choose};
     use volee_proto::records::{MissionTree, Seat};
     use volee_proto::work::{Action, Version};
 
@@ -199,6 +201,7 @@ mod tests {
             actions: vec![Action::default()],
             version: Some(Version::default()),
             wrote_at: Some(1),
+            plumage: Some(choose(None, Rank::Lead, &[])),
             ..launch("w")
         };
         told(&store, made_up, None, 1).unwrap();
@@ -207,5 +210,6 @@ mod tests {
         assert_eq!(kept.trees, Some(Vec::new()));
         assert!(!kept.no_session && kept.actions.is_empty());
         assert_eq!((&kept.version, kept.wrote_at), (&None, None));
+        assert_eq!(kept.plumage, None);
     }
 }

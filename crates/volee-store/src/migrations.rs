@@ -229,6 +229,17 @@ const MIGRATIONS: &[&str] = &[
         at       INTEGER NOT NULL
     ) WITHOUT ROWID;
     ",
+    // 14: the colours of the sessions volee did not launch (ADR 0062).
+    "
+    CREATE TABLE plumages (
+        session_id TEXT    PRIMARY KEY,
+        mission    TEXT,
+        rank       TEXT    NOT NULL,
+        body       TEXT    NOT NULL,
+        at         INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX plumages_at ON plumages (at);
+    ",
 ];
 
 /// The newest schema version this build understands.
@@ -401,6 +412,7 @@ mod tests {
         assert_eq!(count("launch_records"), 1);
         assert_eq!(count("closed_missions"), 1);
         assert_eq!(count("agent_descriptions"), 0);
+        assert_eq!(count("plumages"), 0);
     }
 
     #[test]

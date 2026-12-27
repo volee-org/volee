@@ -118,6 +118,11 @@ impl Store {
                 mission.closed_at
             ],
         )?;
+        // Its colours are free; whoever stays keeps its coat (ADR 0062).
+        transaction.execute(
+            "UPDATE plumages SET mission = NULL WHERE mission = ?1",
+            [&mission.name],
+        )?;
         for id in launches {
             transaction.execute(
                 "UPDATE launch_records SET closed_at = ?2 WHERE id = ?1 AND closed_at IS NULL",

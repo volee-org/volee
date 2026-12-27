@@ -273,6 +273,7 @@ impl App {
         let mut snapshot = self.snapshot.clone();
         snapshot.revision += 1;
         change(&mut snapshot, self.now);
+        volee_proto::plumage::dress(&mut snapshot);
         self.take(snapshot)
     }
 

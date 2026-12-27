@@ -5,6 +5,7 @@
 //! One task keeps the last snapshot and publishes a new one only when it
 //! differs, so that an interface has nothing to redraw while nothing changes.
 
+mod plumage;
 pub(crate) mod programs;
 mod records;
 mod registry;
@@ -1617,6 +1618,8 @@ impl Sources {
                 || agent.place_guessed
                 || agent.folder().is_dir()
         });
+        // Who stays and what each is are known: the colours are chosen for that.
+        self.dress(&mut agents);
         if let Some(store) = self.store() {
             crate::letters::show(&store, &mut agents, crate::acts::now_ms());
         }
