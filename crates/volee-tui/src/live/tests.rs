@@ -1440,6 +1440,9 @@ fn goes_on(app: &mut App, from: &str, to: &str, pid: u32, proven: Option<u32>) {
         pid: Some(was),
     });
     agent.earlier = earlier.into_iter().collect();
+    // It waits for nobody: the list has others to select first.
+    agent.state = Some(volee_core::state::AgentState::Idle);
+    agent.waits_for_person = None;
     app.by_itself(|app| app.take(next));
 }
 
