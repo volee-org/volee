@@ -156,7 +156,15 @@ impl App {
             {
                 return None;
             }
-            let elsewhere = || "asked in its own terminal: ↵ opens it".to_owned();
+            let elsewhere = || {
+                let there = "asked in its own terminal: ↵ opens it";
+                let mut lapsed = self.snapshot.lapsed.iter();
+                let asked = lapsed.find(|l| l.card.session_id == agent.session_id);
+                asked.map_or_else(
+                    || there.to_owned(),
+                    |lapsed| format!("{} ({there})", lapsed.card.summary),
+                )
+            };
             let (what, summary) = match self.own_status(agent) {
                 Status::Question => ("question", elsewhere()),
                 Status::Permission => ("permission", elsewhere()),

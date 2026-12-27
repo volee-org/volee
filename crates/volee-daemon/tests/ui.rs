@@ -141,6 +141,7 @@ async fn an_interface_follows_the_agents_and_asks_where_one_is() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -386,6 +387,7 @@ async fn a_mission_keeps_its_ended_agents_until_it_is_closed() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -677,6 +679,7 @@ async fn finished_work_stays_listed_after_its_agent_ended() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -799,6 +802,7 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -1084,6 +1088,7 @@ async fn an_agent_is_described_from_its_launch_task() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {
@@ -1242,6 +1247,7 @@ async fn a_detached_script_is_listed_under_its_agent_until_it_ends() {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {

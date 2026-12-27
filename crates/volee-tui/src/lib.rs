@@ -30,6 +30,7 @@ pub mod close;
 mod demo;
 pub mod draw;
 mod end;
+mod focus;
 mod gestures;
 mod hear;
 pub mod idle;

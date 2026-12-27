@@ -72,6 +72,7 @@ async fn start(permission_ms: u64, question_ms: u64) -> Running {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_millis(permission_ms),
+                question_timeout: Duration::from_millis(permission_ms),
             },
         }),
         agents_view: Some(AgentsViewConfig {

@@ -286,3 +286,50 @@ fn who_started_a_turn() {
         Opener::Machine
     );
 }
+
+#[test]
+fn an_answer_or_a_message_on_its_way_ends_the_wait() {
+    let mut session = Session::default();
+    session.prompt(PERSON).says(WAITS);
+    let mut agent = session.agent(AgentState::Idle);
+    let letter = |from: Option<&str>, state| volee_proto::letters::Letter {
+        from: from.map(str::to_owned),
+        state,
+        ..Default::default()
+    };
+    let waits = |agent: &UiAgent| session.marked(agent.clone(), &Kept::default()).0.is_some();
+    for (from, state, still) in [
+        (None, LetterState::Waiting, false),
+        (None, LetterState::Sent, false),
+        (None, LetterState::NotArrived, true),
+        (Some("api"), LetterState::Waiting, true),
+    ] {
+        agent.letter = Some(letter(from, state));
+        assert_eq!(waits(&agent), still);
+    }
+}
+
+#[test]
+fn a_lapsed_question_is_answered_in_words_that_say_what_was_asked() {
+    let mut session = Session::default();
+    session.prompt(PERSON).asks();
+    let gone = UiAgent {
+        alive: false,
+        ..session.agent(AgentState::Stopped)
+    };
+    let lapsed = session.marked(gone.clone(), &Kept::default()).1;
+    let answer = |text: &str| Decision::Answer {
+        answers: BTreeMap::from([("Publish?".to_owned(), text.to_owned())]),
+    };
+    assert_eq!(
+        reply(&lapsed[0].card, answer("Yes")).unwrap(),
+        "You asked: Publish?\nMy answer: Yes"
+    );
+    assert!(reply(&lapsed[0].card, answer(" ")).is_err());
+    let refused = reply(&lapsed[0].card, Decision::Deny { message: None }).unwrap();
+    assert!(refused.ends_with("Go on without an answer."));
+    // Once answered, it is not asked again.
+    let mut kept = Kept::default();
+    kept.aside.insert("s".to_owned(), lapsed[0].card.created_at);
+    assert!(session.marked(gone, &kept).1.is_empty());
+}

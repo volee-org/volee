@@ -551,7 +551,11 @@ impl App {
 
     /// Takes a new snapshot; the first one selects what is most urgent. What
     /// it returns reads again what is on screen and no longer true.
-    pub fn take(&mut self, snapshot: Snapshot) -> Option<Effect> {
+    pub fn take(&mut self, mut snapshot: Snapshot) -> Option<Effect> {
+        // A question whose hold ended is a request like another wherever it can
+        // be answered: the daemon sends the answer as a message (ADR 0065).
+        let here = snapshot.lapsed.extract_if(.., |l| l.only_there.is_none());
+        snapshot.decisions.extend(here.map(|lapsed| lapsed.card));
         // Nothing is polled: the worktrees are read when an agent that
         // could be in one, or could change one, moved.
         let moved = in_worktrees(&self.snapshot) != in_worktrees(&snapshot);
@@ -767,8 +771,12 @@ impl App {
     /// unread: the numbers every view shows.
     pub(crate) fn counts(&self) -> (usize, usize) {
         let agents = &self.snapshot.agents;
-        let there =
-            |a: &UiAgent| a.alive || a.preparation.is_some() || a.waits_for_person.is_some();
+        let there = |a: &UiAgent| {
+            a.alive
+                || a.preparation.is_some()
+                || a.waits_for_person.is_some()
+                || self.decision(&a.session_id).is_some()
+        };
         let waiting = agents
             .iter()
             .filter(|a| there(a) && self.status(a).waits_for_you());

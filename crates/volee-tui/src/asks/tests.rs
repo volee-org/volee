@@ -511,3 +511,48 @@ fn an_agent_that_waits_in_its_text_is_counted_listed_and_called() {
     assert_eq!(app.counts().0, before + 1);
     assert_eq!(app.asks_waiting().len(), 1);
 }
+
+/// A question whose hold ended is answered with the same keys, wherever volee
+/// can still carry the answer.
+#[test]
+fn a_question_whose_hold_ended_is_answered_like_another() {
+    let mut app = viewing(Vec::new());
+    let session = {
+        let agents = &app.snapshot.agents;
+        let other = |a: &&volee_proto::ui::UiAgent| a.session_id != "lead-shop" && a.alive;
+        agents.iter().find(other).unwrap().session_id.clone()
+    };
+    let before = app.counts().0;
+    let lapsed = |only_there: Option<&str>| volee_proto::waits::Lapsed {
+        card: DecisionCard {
+            expires_at: 0,
+            ..question("lapsed:x:1", &session)
+        },
+        at: NOW - 1_000,
+        only_there: only_there.map(str::to_owned),
+    };
+    let mut next = app.snapshot.clone();
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    agent.unwrap().alive = false;
+    next.lapsed = vec![lapsed(None)];
+    app.take(next.clone());
+    assert_eq!(app.counts().0, before + 1);
+    let waiting = app.asks_waiting();
+    assert!(waiting.len() == 1 && waiting[0].held);
+    app.open_asks();
+    assert!(matches!(&app.act.mode, Mode::Request(id) if id == "lapsed:x:1"));
+    app.close_asks();
+    // Its dialog is still open in its terminal: only that one closes it.
+    let agent = next.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.alive = true;
+    agent.state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    next.lapsed = vec![lapsed(Some("its dialog is open"))];
+    app.take(next);
+    app.now += ANSWERED_MS;
+    let waiting = app.asks_waiting();
+    assert!(waiting.len() == 1 && !waiting[0].held);
+    assert!(waiting[0].summary.starts_with("Which color? (asked in"));
+}

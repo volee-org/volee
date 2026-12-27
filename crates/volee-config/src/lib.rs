@@ -588,6 +588,15 @@ impl Default for HooksFile {
     }
 }
 
+impl Hooks {
+    /// How long, in seconds, a question is held, and the timeout of the hook
+    /// that holds both: a day, for the person may be away for hours, and its
+    /// dialog stays open in the terminal meanwhile (ADR 0065).
+    pub fn question_timeout(&self) -> u64 {
+        self.permission_timeout.max(DEFAULT_QUESTION_TIMEOUT)
+    }
+}
+
 impl From<HooksFile> for Hooks {
     fn from(file: HooksFile) -> Self {
         Self {
@@ -600,6 +609,8 @@ impl From<HooksFile> for Hooks {
 
 /// The default hold of a permission request, in seconds.
 pub const DEFAULT_PERMISSION_TIMEOUT: u64 = 3600;
+/// How long, in seconds, a question is held: a day.
+pub const DEFAULT_QUESTION_TIMEOUT: u64 = 24 * 60 * 60;
 
 /// The default hook port.
 pub const DEFAULT_HOOK_PORT: u16 = 47835;
