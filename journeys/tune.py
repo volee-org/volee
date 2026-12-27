@@ -32,6 +32,11 @@ Real leads, coordinators and workers, launched by volee in the background (haiku
 - typed: words typed in `claude attach` and not sent, when the change is made: are they still in the
   prompt after it? A measure.
 - cache: the effort alone, on opus, a short conversation: how much of it is read again. A measure.
+- mode: a mode taken in the session is left as it is by a change, another change and a resume, and
+  volee says each time which one the person had chosen.
+- gone: an agent nobody can find after a change: the person is told where to look, says that it is
+  gone, and nothing starts it again nor hands it what was written to it.
+- pushed: ctrlx again, with all of its work pushed, the copy running, then stopped. A measure.
 Proved by `claude agents`, the hooks, the transcripts, the Journal and the disk, never by what an
 agent says of itself.
 
@@ -50,7 +55,8 @@ from common import listed, state
 
 READY = "Remember the word heron. Reply with the single word ready. Launch nothing."
 RECALL = "At the start I gave you one word to keep in mind. Which one? Answer with that word alone."
-CASES = "proof,lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,window,ctrlx,typed,cache"
+CASES = "proof,lead,coordinator,worker,busy,letter,killed,unknown,stranger,rights,window,ctrlx,typed,cache,"
+CASES += "mode,gone,pushed"
 
 
 def rows(j, query, *values):
@@ -607,18 +613,35 @@ def window(j, repo, n):
         j.check("{}: it answers to {}".format(what, name), done.returncode == 0, done.stderr)
 
 
-def ctrlx(j, repo, n):
+def pushed(j, repo, n):
+    """ctrl+x on the old session with everything committed and pushed, the copy running, then
+    another one stopped: Claude Code has nothing to warn of. A measure, never a failure."""
+    far = os.path.join(j.workdir, "far{}.git".format(n))
+    for args in (["init", "-q", "--bare", far], ["-C", repo, "remote", "remove", "origin"],
+                 ["-C", repo, "remote", "add", "origin", far], ["-C", repo, "push", "-q", "origin", "main"]):
+        j.run(["git", *args], env=j.env)
+    for stopped in (False, True):
+        ctrlx(j, repo, n, "pushed{}-{}".format(n, "stopped" if stopped else "running"), stopped, True)
+
+
+def ctrlx(j, repo, n, label=None, stopped=True, push=False):
     """A measure for ADR 0067, on throwaway agents."""
-    agent = worker(j, repo, "ctrlx{}".format(n))
+    label = label or "ctrlx{}".format(n)
+    agent = worker(j, repo, label)
     path = os.path.join(agent.cwd, "new.txt")
-    J.write_text(path, "not committed\n")
+    J.write_text(path, "a file of the agent\n")
+    if push:
+        for args in (["add", "-A"], ["commit", "-q", "-m", "work"], ["push", "-q", "-u", "origin", "HEAD"]):
+            done = j.run(["git", "-C", agent.cwd, *args], env=j.env)
+            j.require("{}: git {}".format(label, args[0]), done.returncode == 0, done.stderr)
     agent.tune("--effort", "high", "--yes")
     agent.becomes("back", "failed")
     copy = agent.now().session_id
-    j.require("ctrlx {}: it went on in a copy".format(n), copy != agent.first, copy)
-    j.run([j.claude_program, "stop", copy[:8]])
+    j.require("{}: it went on in a copy".format(label), copy != agent.first, copy)
+    if stopped:
+        j.run([j.claude_program, "stop", copy[:8]])
     time.sleep(7)
-    pane = j.window([j.claude_program, "agents"], cwd=repo, name="agents{}".format(n))
+    pane = j.window([j.claude_program, "agents"], cwd=repo, name="agents-" + label)
     time.sleep(6)
     # Both have the name: what is left afterwards says which one it was.
     seen = 0
@@ -639,8 +662,95 @@ def ctrlx(j, repo, n):
         pane.show("ctrl+x " + time_)
     left = [s.get("sessionId") for s in j.claude_sessions(unfiltered=True)
             if s.get("name") == agent.name]
-    j.say("MEASURE ctrlx {}: old one listed {}, copy listed {}, folder there {}, file there {}".format(
-        n, agent.first in left, copy in left, os.path.isdir(agent.cwd), os.path.exists(path)))
+    # The copy comes first in the list: that the old one was taken out is what makes it a measure.
+    j.say("MEASURE {}: old one listed {}, copy listed {}, copy runs {}, folder there {}, file there "
+          "{}".format(label, agent.first in left, copy in left,
+                      any(s.get("sessionId") == copy for s in agent.running()),
+                      os.path.isdir(agent.cwd), os.path.exists(path)))
+
+
+def gone(j, repo, n):
+    """The daemon is killed right after the start, and what `claude` answered names a session that
+    does not exist: nobody knows where the agent is. The person looks, and says that it is gone."""
+    what, word = "gone {}".format(n), "sparrow{}".format(n)
+    agent = worker(j, repo, "gone{}".format(n))
+    j.daemon_status()
+    agent.tune("--effort", "high", "--yes")
+    j.require(what + ": the daemon is killed right then", reached(j, agent, "answered"))
+    copy = j.wait(agent.running, 30, 0.5)
+    j.require(what + ": the copy runs", copy, agent.running())
+    copy = copy[0]["sessionId"]
+    j.ids.append(copy)
+    j.run([j.claude_program, "stop", copy[:8]])
+    j.wait(lambda: not agent.running(), 30, 0.5)
+    file = entry(j, agent.first)["plan"]["answers"][-1]
+    J.write_text(file, J.read_text(file).replace(copy[:8], "deadbee0"))
+    j.require(what + ": another daemon starts", j.start_daemon())
+    doubt = j.wait(lambda: (agent.read().get("change") or {}).get("doubt"), 200, 1)
+    j.require(what + ": volee says that it does not know where it is", doubt, agent.read())
+    j.say("MEASURE {}: the person reads: {}".format(what, doubt))
+    j.check(what + ": nothing was started in its place", not agent.running(), agent.running())
+    said = agent.tune().stdout
+    j.check(what + ": it says how to let it go", "--cancel" in said, said)
+    j.volee("tell", agent.name, "Reply with the single word " + word)
+    ended = agent.tune("--cancel")
+    j.check(what + ": the person lets it go", ended.returncode == 0, ended.stdout + ended.stderr)
+    end = agent.becomes("failed", "back", timeout=30)
+    j.check(what + ": the change ends as failed", end.get("state") == "failed", end)
+    time.sleep(20)
+    j.check(what + ": nobody started it again", not agent.running(), agent.running())
+    j.check(what + ": what was written to it was handed to nobody", rows(
+        j, "SELECT COUNT(*) FROM hook_events WHERE event = 'UserPromptSubmit' AND payload LIKE ?",
+        "%" + word + "%")[0][0] == 0)
+    j.check(what + ": the Journal says it", any("said that it is gone" in m for m in journal(j)),
+            journal(j)[-4:])
+
+
+def mode(j, repo, n):
+    """The person chose a mode, then takes another one in the session: a change, another change and a
+    resume leave it, and volee says it each time."""
+    what, name = "mode {}".format(n), "{}-mode{}".format(j.prefix, n)
+    launch(j, "lead", name, READY, "--repo", repo)
+    agent = Tuned(j, name, repo)
+    agent.tune("--permission-mode", "acceptEdits", "--yes")
+    j.require(what + ": it is back", agent.becomes("back", "failed").get("state") == "back")
+    agent.recalls(what)
+    agent.ran_with(what, mode="acceptEdits")
+    pane = j.window([j.claude_program, "attach", agent.now().session_id[:8]], cwd=repo,
+                    name="mode{}".format(n))
+    time.sleep(6)
+    pane.keys("BTab")
+    pane.show("another mode is taken in the session")
+    pane.keys("ctrl+z")
+    agent.recalls(what + ", in the session")
+    ends = "SELECT payload FROM hook_events WHERE session_id = ? AND event = 'Stop' ORDER BY seq"
+    taken = json.loads(rows(j, ends, agent.now().session_id)[-1][0]).get("permission_mode")
+    j.require(what + ": the session is in another mode", taken not in (None, "acceptEdits"), taken)
+    for effort in ("medium", "high"):
+        step = "{}, effort {}".format(what, effort)
+        moved = agent.read().get("mode_moved") or {}
+        j.check(step + ": volee says that the mode was changed",
+                (moved.get("chosen"), moved.get("now")) == ("acceptEdits", taken), moved)
+        agent.tune("--effort", effort, "--yes")
+        j.require(step + ": it is back", agent.becomes("back", "failed").get("state") == "back")
+        agent.recalls(step)
+        agent.ran_with(step, effort=effort, mode=taken)
+    session = agent.now().session_id
+    # The second time, Claude Code does not know the session any more: as after a restart of the
+    # machine, it is started from its conversation. A lead has no worktree to lose.
+    for how in ("stopped", "taken out"):
+        j.run([j.claude_program, "stop", session[:8]])
+        j.wait(lambda: not agent.running(), 30, 0.5)
+        if how == "taken out":
+            j.run([j.claude_program, "rm", session[:8]])
+        time.sleep(7)
+        done = j.volee("resume", session)
+        back = j.wait(agent.running, 40, 1)
+        j.say("MEASURE {}, {}: volee resume -> {} {}".format(
+            what, how, done.returncode, (done.stdout + done.stderr).strip()[:200]))
+        if back:
+            agent.recalls("{}, {} and resumed".format(what, how))
+            agent.ran_with("{}, {} and resumed".format(what, how), effort="high", mode=taken)
 
 
 def typed(j, repo, n):
@@ -684,7 +794,8 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     cases = {"proof": proof, "lead": lead, "coordinator": coordinator, "worker": worker_changes,
              "busy": busy, "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
-             "rights": rights, "window": window, "ctrlx": ctrlx, "typed": typed, "cache": cache}
+             "rights": rights, "window": window, "ctrlx": ctrlx, "typed": typed, "cache": cache,
+             "pushed": pushed, "gone": gone, "mode": mode}
     for name in os.environ.get("CASES", CASES).split(","):
         for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
             j.say("######## {} {}".format(name, n))
