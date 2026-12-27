@@ -4,6 +4,7 @@
 //! fit back in one piece.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use ratatui::layout::{Position, Rect};
 use unicode_width::UnicodeWidthStr;
@@ -40,6 +41,11 @@ pub(crate) struct Map {
     /// What volee drew inside a panel that is not its text, with the number of
     /// panels noted before it: one that came later covers it.
     marks: Vec<(usize, Rect)>,
+    /// The panels that show the screen of a program, and the column after the
+    /// last one of that screen: it may be narrower than its panel.
+    screens: Vec<(Panel, u16)>,
+    /// Where the program says a cell leads.
+    links: Vec<(Position, Arc<str>)>,
 }
 
 impl Map {
@@ -69,6 +75,19 @@ impl Map {
             .find(|(at, _)| at.y == y && panel.inner.contains(*at) && self.top(*at) == Some(panel))
             .map(|(_, joint)| *joint)
     }
+
+    /// The column after the last one a line of `panel` can reach.
+    pub(super) fn edge(&self, panel: Panel) -> u16 {
+        let of = |(screen, _): &&(Panel, u16)| *screen == panel;
+        let screen = self.screens.iter().rev().find(of);
+        screen.map_or(panel.inner.right(), |(_, edge)| *edge)
+    }
+
+    /// Where the program says the cell `at` of `panel` leads.
+    pub(super) fn link(&self, panel: Panel, at: Position) -> Option<&Arc<str>> {
+        let link = self.links.iter().rev().find(|(cell, _)| *cell == at)?;
+        (panel.inner.contains(at) && self.top(at) == Some(panel)).then_some(&link.1)
+    }
 }
 
 thread_local! {
@@ -94,6 +113,24 @@ pub(crate) fn framed(outer: Rect, inner: Rect) {
 /// Notes a panel with no frame.
 pub(crate) fn bare(area: Rect) {
     framed(area, area);
+}
+
+/// Notes a panel with no frame that shows the screen of a program, `columns`
+/// wide.
+pub(crate) fn screen(area: Rect, columns: u16) {
+    bare(area);
+    let edge = area.x + columns.min(area.width);
+    let panel = Panel {
+        outer: area,
+        inner: area,
+    };
+    DRAWN.with_borrow_mut(|map| map.screens.push((panel, edge)));
+}
+
+/// Notes that the program says the cell at `x`, `y` leads to `target` (OSC 8).
+pub(crate) fn link(x: u16, y: u16, target: &Arc<str>) {
+    let link = (Position::new(x, y), Arc::clone(target));
+    DRAWN.with_borrow_mut(|map| map.links.push(link));
 }
 
 /// Notes something of volee's own inside a panel that shows another

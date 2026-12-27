@@ -9,12 +9,15 @@
 //! click it always was, with one it was a selection. Meanwhile the panel is
 //! shown as it was at the press, so that what is copied is what is seen.
 
+mod address;
 pub(crate) mod desk;
 pub(crate) mod map;
 mod text;
 
 #[cfg(test)]
 mod tests;
+
+use std::borrow::Cow;
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -26,6 +29,11 @@ use text::{Picture, Range, Region, before};
 
 /// How far apart two presses are still a double click.
 const DOUBLE_MS: i64 = 400;
+/// Two presses this close are one: the contact of a button that bounces.
+const BOUNCE_MS: i64 = 30;
+/// What a right click on an address says. Some terminals call ctrl+click one,
+/// and keep the ctrl to themselves.
+const RIGHT: &str = "this terminal sent a right click: alt+click opens an address";
 
 /// What a mouse event comes to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +47,7 @@ pub(crate) enum Act {
     /// This web address was asked for.
     Open(String),
     /// Why nothing was opened.
-    Say(&'static str),
+    Say(Cow<'static, str>),
 }
 
 /// What a selection grows by.
@@ -62,6 +70,8 @@ struct Held {
     range: Option<Range>,
     /// The pointer left the cell of the press: this is no click.
     moved: bool,
+    /// The press is the bounce of the one before, whose click was done.
+    again: bool,
 }
 
 /// What was selected, still lit.
@@ -86,6 +96,8 @@ pub(crate) struct Select {
     held: Option<Held>,
     lit: Option<Lit>,
     tap: Option<Tap>,
+    /// What the release of the right button comes to.
+    right: Option<Act>,
 }
 
 fn place(mouse: MouseEvent) -> Position {
@@ -99,7 +111,25 @@ fn asks(mouse: MouseEvent) -> bool {
         .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
 }
 
+/// Whether the pointer is where it was, but for a hand that trembles.
+fn near(a: Position, b: Position) -> bool {
+    a.x.abs_diff(b.x) <= 1 && a.y.abs_diff(b.y) <= 1
+}
+
 impl Held {
+    /// Whether the pointer going to `at` makes a selection of the press. A
+    /// click on an address is held to less: next to nothing can be selected
+    /// that close, and the address is what was asked for.
+    fn leaves(&self, at: Position) -> bool {
+        let from = place(self.down);
+        self.moved
+            || if asks(self.down) {
+                !near(from, at)
+            } else {
+                from != at
+            }
+    }
+
     /// Takes the pointer to `at`: the selection goes there, and stops at the
     /// edges of its panel.
     fn reach(&mut self, at: Position) {
@@ -138,7 +168,7 @@ impl Select {
             MouseEventKind::Down(MouseButton::Left) => self.press(mouse, now),
             MouseEventKind::Drag(MouseButton::Left) => {
                 if let Some(held) = &mut self.held
-                    && (held.moved || place(held.down) != place(mouse))
+                    && held.leaves(place(mouse))
                 {
                     held.moved = true;
                     held.reach(place(mouse));
@@ -146,6 +176,12 @@ impl Select {
                 Act::Kept
             }
             MouseEventKind::Up(MouseButton::Left) => self.release(Some(place(mouse))),
+            // On macOS a terminal may report ctrl+click as the right button.
+            MouseEventKind::Down(MouseButton::Right) if self.held.is_none() => self.right(mouse),
+            MouseEventKind::Drag(MouseButton::Right) if self.right.is_some() => Act::Kept,
+            MouseEventKind::Up(MouseButton::Right) if self.right.is_some() => {
+                self.right.take().unwrap_or(Act::Kept)
+            }
             // No button is down any more: its release was lost, outside the
             // window for one.
             MouseEventKind::Moved if self.held.is_some() => self.release(None),
@@ -159,16 +195,43 @@ impl Select {
         }
     }
 
+    /// The right button on an address: the click of a terminal that calls
+    /// ctrl+click so. Anywhere else it is the interface's.
+    fn right(&mut self, mouse: MouseEvent) -> Act {
+        let at = place(mouse);
+        let Some(found) = self.drawn.as_ref().and_then(|picture| {
+            let region = picture.region(at)?;
+            Some(picture.address_at(region, at))
+        }) else {
+            return Act::Pass(mouse);
+        };
+        if !asks(mouse) && found.is_err() {
+            return Act::Pass(mouse);
+        }
+        self.lit = None;
+        self.right = Some(if asks(mouse) {
+            opened(found)
+        } else {
+            Act::Say(RIGHT.into())
+        });
+        Act::Kept
+    }
+
     fn press(&mut self, mouse: MouseEvent, now: i64) -> Act {
         self.lit = None;
+        self.right = None;
         let at = place(mouse);
         let Some(picture) = self.drawn.clone() else {
             return Act::Pass(mouse);
         };
+        let bounce = self
+            .tap
+            .filter(|tap| near(tap.at, at) && (0..=BOUNCE_MS).contains(&(now - tap.when)));
         let again = self
             .tap
             .filter(|tap| tap.at == at && (0..=DOUBLE_MS).contains(&(now - tap.when)));
-        let count = again.map_or(1, |tap| tap.count % 3 + 1);
+        let count =
+            bounce.map_or_else(|| again.map_or(1, |tap| tap.count % 3 + 1), |tap| tap.count);
         self.tap = Some(Tap {
             at,
             when: now,
@@ -198,6 +261,7 @@ impl Select {
             anchor,
             range,
             moved: false,
+            again: bounce.is_some(),
         });
         Act::Kept
     }
@@ -207,13 +271,16 @@ impl Select {
             return Act::Kept;
         };
         if let Some(at) = at
-            && (held.moved || place(held.down) != at)
+            && held.leaves(at)
         {
             held.reach(at);
         }
         if held.moved {
             // A press after a drag starts over.
             self.tap = None;
+        }
+        if held.again && !held.moved && held.unit == Unit::Character {
+            return Act::Kept;
         }
         if let (Some(region), Some(range)) = (held.region, held.range) {
             let text = held.picture.text(region, range);
@@ -235,16 +302,9 @@ impl Select {
         if !asks(held.down) {
             return Act::Pass(held.down);
         }
-        let found = held
-            .region
-            .and_then(|region| held.picture.address_at(region, place(held.down)));
-        match found {
-            None => Act::Say("no web address here"),
-            Some((_, true)) => Act::Say("this address may be cut at the edge: not opened"),
-            Some((address, false)) => match text::checked(&address) {
-                Ok(address) => Act::Open(address),
-                Err(why) => Act::Say(why),
-            },
+        match held.region {
+            Some(region) => opened(held.picture.address_at(region, place(held.down))),
+            None => Act::Say("no web address here".into()),
         }
     }
 
@@ -313,6 +373,14 @@ impl Select {
             light(buffer, &lit.cells, &drawn, lit.region);
         }
         self.drawn = Some(drawn);
+    }
+}
+
+/// Opens the address found, if it is a safe one.
+fn opened(found: Result<String, address::Why>) -> Act {
+    match found.and_then(|address| text::checked(&address).map_err(Cow::Borrowed)) {
+        Ok(address) => Act::Open(address),
+        Err(why) => Act::Say(why),
     }
 }
 

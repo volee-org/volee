@@ -1,0 +1,326 @@
+//! The web address under a click, or why none opens (ADR 0048): what opens is
+//! what is seen, whole. A program may break an address over two rows itself,
+//! and nothing on the screen says so: the first row alone would lead
+//! elsewhere. Two rows are one address only when the program says where they
+//! lead (OSC 8) and that is what they read together. When a text reads
+//! anything else than where it leads, nothing opens and volee says where.
+
+use std::borrow::Cow;
+
+use ratatui::layout::Position;
+use unicode_width::UnicodeWidthStr;
+
+use super::text::{Glyph, Picture, Region, address, encoded, in_address};
+
+/// What is said when nothing opens.
+pub(super) type Why = Cow<'static, str>;
+
+const NONE: &str = "no web address here";
+const CUT: &str = "this address may be cut at the edge: not opened";
+const SPLIT: &str = "this address may go on on another row: not opened";
+const BARE: &str = "no http:// or https:// before it: not opened";
+const ODD: &str = "this address has a character that ends it early: not opened";
+
+/// How far from the edge a program may break its lines: its margin.
+const MARGIN: u16 = 8;
+/// The most rows one address is looked for on.
+const ROWS: u16 = 40;
+
+/// The place on a row where one text can be: between two borders, or two
+/// columns of a table.
+#[derive(Clone, Copy)]
+struct Slot {
+    y: u16,
+    left: u16,
+    right: u16,
+}
+
+/// A piece of a row with no blank in it.
+#[derive(Clone, Copy)]
+struct Token {
+    y: u16,
+    first: u16,
+    /// The column after its last cell.
+    end: u16,
+}
+
+fn border(text: &str) -> bool {
+    text.starts_with(|c| ('\u{2500}'..='\u{259f}').contains(&c))
+}
+
+fn text_of(glyphs: &[Glyph<'_>]) -> String {
+    glyphs.iter().map(|glyph| glyph.text).collect()
+}
+
+/// Whether a program may also break a line after this character.
+fn breaks(text: &str) -> bool {
+    text.ends_with(['-', '/', '?', '&', '=', '.', '_', '%', '#', ',', ';', ':'])
+}
+
+impl Picture {
+    /// The address to open for a click on `at`, or why there is none.
+    pub(super) fn address_at(&self, region: Region, at: Position) -> Result<String, Why> {
+        let at = self.whole(region, at);
+        if let Some(target) = self.map.link(region.panel, at) {
+            return self
+                .linked(region, at, target)
+                .ok_or_else(|| format!("it leads to {}: not opened", encoded(target)).into());
+        }
+        self.plain(region, at).map_err(Cow::Borrowed)
+    }
+
+    /// The address written under `at`, of which the program says nothing.
+    fn plain(&self, region: Region, at: Position) -> Result<String, &'static str> {
+        let line = self.line(region, at.y);
+        let here = line.iter().position(|glyph| glyph.at == Some(at));
+        let here = here.ok_or(NONE)?;
+        let Some(found) = address(&line, here) else {
+            return Err(if self.is_a_tail(region, at) {
+                SPLIT
+            } else if bare(&word(&line, here)) {
+                BARE
+            } else {
+                NONE
+            });
+        };
+        let last = &line[found.reach];
+        let end = last.at.ok_or(CUT)?;
+        let wide = u16::try_from(last.text.width()).unwrap_or(1);
+        let next = Position::new(end.x + wide, end.y);
+        let edge = self.map.edge(region.panel).min(region.area.right());
+        match line.get(found.reach + 1).map(|glyph| glyph.text) {
+            Some("…") => Err(CUT),
+            Some("{") => Err(ODD),
+            None if next.x >= edge || self.map.marked(next) => Err(CUT),
+            _ if self.may_go_on(region, end, next.x) => Err(SPLIT),
+            _ => Ok(text_of(&line[found.start..=found.end])),
+        }
+    }
+
+    /// The address read around `at` by a text that leads to `target`, on as
+    /// many rows as it takes, when it is that target.
+    fn linked(&self, region: Region, at: Position, target: &str) -> Option<String> {
+        let area = region.area;
+        let leads = |x: u16, y: u16| {
+            self.map
+                .link(region.panel, Position::new(x, y))
+                .is_some_and(|link| &**link == target)
+        };
+        // The runs of a row that lead there, from left to right.
+        let runs = |y: u16| {
+            let mut runs: Vec<(u16, u16)> = Vec::new();
+            for x in (area.x..area.right()).filter(|x| leads(*x, y)) {
+                match runs.last_mut() {
+                    Some((_, last)) if *last + 1 == x => *last = x,
+                    _ => runs.push((x, x)),
+                }
+            }
+            runs
+        };
+        let read = |y: u16, (first, last): (u16, u16)| -> String {
+            (first..=last)
+                .map(|x| Position::new(x, y))
+                .filter(|at| !self.half(area, *at))
+                .map(|at| self.own(region, at).unwrap_or(" "))
+                .collect()
+        };
+        let run = runs(at.y)
+            .into_iter()
+            .find(|(first, last)| (*first..=*last).contains(&at.x))?;
+        // The scheme alone may be missing from what is read.
+        let (scheme, rest) = target.split_once("://")?;
+        let whole = |text: &str| {
+            let (said, text) = text.split_once("://").unwrap_or((scheme, text));
+            let same = text == rest || rest.strip_suffix('/') == Some(text);
+            (same && said.eq_ignore_ascii_case(scheme)).then(|| format!("{scheme}://{text}"))
+        };
+        // The rows above that can be a part of it: each leads there up to its
+        // last run, and is all of it but for the first.
+        let mut head = read(at.y, run);
+        let mut y = at.y;
+        for _ in 0..ROWS {
+            let mut text = head.clone();
+            let mut below = at.y;
+            for _ in 0..ROWS {
+                if let Some(address) = whole(&text) {
+                    return Some(address);
+                }
+                below += 1;
+                match runs(below).first() {
+                    Some(run) if below < area.bottom() && text.len() < target.len() => {
+                        text.push_str(&read(below, *run));
+                    }
+                    _ => break,
+                }
+            }
+            if y == area.y || head.len() >= target.len() {
+                break;
+            }
+            y -= 1;
+            head.insert_str(0, &read(y, *runs(y).last()?));
+        }
+        None
+    }
+
+    /// The text of a cell, a blank for what is not the panel's.
+    fn said(&self, region: Region, x: u16, y: u16) -> &str {
+        self.own(region, Position::new(x, y)).unwrap_or(" ")
+    }
+
+    fn blank(&self, region: Region, x: u16, y: u16) -> bool {
+        let at = Position::new(x, y);
+        !self.half(region.area, at) && self.said(region, x, y).trim().is_empty()
+    }
+
+    /// The token over the column `x`, which is not blank, inside `slot`.
+    fn token(&self, region: Region, x: u16, slot: Slot) -> Token {
+        let y = slot.y;
+        let part = |x: &u16| !self.blank(region, *x, y) && !border(self.said(region, *x, y));
+        let first = (slot.left..=x).rev().take_while(part).last().unwrap_or(x);
+        let end = (x..slot.right).take_while(part).last().unwrap_or(x) + 1;
+        Token { y, first, end }
+    }
+
+    /// Where the text that ends before the column `after` of the row `y` could
+    /// have gone on; `None` when something follows it on its own line.
+    fn slot(&self, region: Region, y: u16, first: u16, after: u16) -> Option<Slot> {
+        let edge = self.map.edge(region.panel).min(region.area.right());
+        let follows = (after..edge).find(|x| !self.blank(region, *x, y));
+        let right = match follows {
+            None => edge,
+            Some(x) if border(self.said(region, x, y)) => x,
+            // Two blanks at least: another column.
+            Some(x) if x >= after + 2 => x,
+            Some(_) => return None,
+        };
+        let left = (region.area.x..first)
+            .rev()
+            .find(|x| border(self.said(region, *x, y)))
+            .map_or(region.area.x, |x| x + 1);
+        Some(Slot { y, left, right })
+    }
+
+    /// Whether the token that ends at `end` stops where a program may have
+    /// broken it, the next one being `next` cells wide.
+    fn broken(&self, region: Region, slot: Slot, end: u16, next: Option<u16>) -> bool {
+        let room = slot.right.saturating_sub(end);
+        room <= MARGIN
+            || (breaks(self.said(region, end - 1, slot.y))
+                && next.is_some_and(|next| room <= next.saturating_add(MARGIN)))
+    }
+
+    /// Whether the address whose last cell is `last` may go on under itself.
+    fn may_go_on(&self, region: Region, last: Position, after: u16) -> bool {
+        let y = last.y;
+        let Some(slot) = self.slot(region, y, last.x, after) else {
+            return false;
+        };
+        if y + 1 >= region.area.bottom() {
+            // What is under it is out of sight.
+            return self.broken(region, slot, after, None);
+        }
+        let under = Slot { y: y + 1, ..slot };
+        let start = self.token(region, last.x, slot).first;
+        self.first_under(region, under, start)
+            .is_some_and(|token| self.broken(region, slot, after, Some(token.end - token.first)))
+    }
+
+    /// What may be the rest, on the row of `under`, of a text that starts at
+    /// the column `start`: right under it, or the first of the row.
+    fn first_under(&self, region: Region, under: Slot, start: u16) -> Option<Token> {
+        let y = under.y;
+        let starts = |x: u16| {
+            !self.blank(region, x, y)
+                && in_address(self.said(region, x, y))
+                && (x == under.left || self.blank(region, x - 1, y))
+        };
+        let first = (under.left..under.right).find(|x| !self.blank(region, *x, y));
+        [Some(start), first]
+            .into_iter()
+            .flatten()
+            .find(|x| (under.left..under.right).contains(x) && starts(*x))
+            .map(|x| self.token(region, x, under))
+    }
+
+    /// Whether `at` is on what may be the rest of an address broken above.
+    fn is_a_tail(&self, region: Region, at: Position) -> bool {
+        if self.blank(region, at.x, at.y) || !in_address(self.said(region, at.x, at.y)) {
+            return false;
+        }
+        let all = |y: u16| Slot {
+            y,
+            left: region.area.x,
+            right: region.area.right(),
+        };
+        let mut below = self.token(region, at.x, all(at.y));
+        for _ in 0..ROWS {
+            if below.y == region.area.y {
+                return false;
+            }
+            let y = below.y - 1;
+            // The rows above whose rest this may be: what ends over it, or on
+            // its right.
+            let mut ends = (below.first..region.area.right())
+                .filter(|x| !self.blank(region, *x, y) && !border(self.said(region, *x, y)))
+                .map(|x| self.token(region, x, all(y)));
+            let Some(above) = ends.find(|token| {
+                self.slot(region, y, token.first, token.end)
+                    .is_some_and(|slot| {
+                        let under = Slot { y: below.y, ..slot };
+                        self.first_under(region, under, token.first)
+                            .is_some_and(|rest| rest.first == below.first)
+                            && self.broken(region, slot, token.end, Some(below.end - below.first))
+                    })
+            }) else {
+                return false;
+            };
+            let line = self.line(region, y);
+            let last = Position::new(above.end - 1, y);
+            let here = line.iter().position(|glyph| glyph.at == Some(last));
+            if here.is_some_and(|here| {
+                (0..=here)
+                    .rev()
+                    .any(|from| address(&line, from).is_some_and(|found| found.reach == here))
+            }) {
+                return true;
+            }
+            below = above;
+        }
+        false
+    }
+}
+
+/// The word around `here`, as it is written.
+fn word(line: &[Glyph<'_>], here: usize) -> String {
+    let part = |glyph: &&Glyph<'_>| in_address(glyph.text);
+    let before = line[..here].iter().rev().take_while(part).count();
+    let after = line[here..].iter().take_while(part).count();
+    text_of(&line[here - before..here + after])
+}
+
+/// Whether `text` looks like an address that lacks its `http://`: a host with
+/// a path, `www.`, or a port of this machine.
+fn bare(text: &str) -> bool {
+    let text = text.trim_start_matches(['(', '[', '\'']);
+    let (host, path) = text
+        .split_once('/')
+        .map_or((text, false), |(h, _)| (h, true));
+    let (name, port) = host.split_once(':').map_or((host, false), |(name, port)| {
+        (name, port.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    let here = name.eq_ignore_ascii_case("localhost")
+        || name.split('.').count() == 4 && name.split('.').all(|part| part.parse::<u8>().is_ok());
+    if here {
+        return path || port;
+    }
+    let labels: Vec<&str> = name.trim_end_matches('.').split('.').collect();
+    let plain = |label: &&str| {
+        !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
+    labels.len() > 1
+        && labels.iter().all(plain)
+        && labels
+            .last()
+            .is_some_and(|last| last.len() > 1 && last.chars().all(|c| c.is_ascii_alphabetic()))
+        && (path || labels[0].eq_ignore_ascii_case("www"))
+}
