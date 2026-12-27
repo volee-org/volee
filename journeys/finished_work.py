@@ -50,7 +50,7 @@ def run(j):
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
     ui.keys("3")
     j.require("Messages shows the finished work to read",
-              ui.sees("TO READ · 1", agent.name, "+1 −0", timeout=30))
+              ui.sees("1 to read", agent.name, "+1 −0", timeout=30))
     ui.keys("1")
     ui.keys("o")
     j.require("o opens the work: summary, files and the commit",

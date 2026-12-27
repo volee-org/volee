@@ -67,6 +67,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0060](0060-one-frame-for-every-window.md) | Every window has one frame, over a screen that fades |
 | [0061](0061-all-work-is-a-mission.md) | All work is a mission, and a mission is a list of actions |
 | [0062](0062-one-colour-per-agent.md) | Each agent has one colour, chosen once by the daemon |
+| [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.
