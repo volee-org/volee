@@ -72,7 +72,6 @@ fn asked(effect: Option<Effect>) -> (String, Option<serde_json::Value>) {
     let Some(Effect::Setting(params)) = effect else {
         panic!("not a change: {effect:?}");
     };
-    assert!(!params.command, "the interface is no command");
     (params.key, params.value)
 }
 

@@ -1212,7 +1212,18 @@ async fn a_version_released_elsewhere_is_not_the_one_of_the_mission() {
     let more = world.fix("The tax is wrong").await;
     assert!(more.ok && !more.opened, "{more:?}");
     assert!(more.message.contains("or take 1.2.3"), "{more:?}");
-    assert!(world.act(name, to("1.2.3")).await.ok);
+    // `origin` does not answer: it is taken, and the person reads that.
+    let gone = world.repo.with_file_name("gone.git");
+    std::fs::rename(&origin, &gone).unwrap();
+    let said = world.act(name, to("1.2.3")).await;
+    assert!(said.ok, "{said:?}");
+    assert!(
+        said.message.contains("the version is 1.2.3 now")
+            && said.message.contains("origin does not say whether v1.2.3")
+            && said.message.contains("volee mission version shop-1.2.1"),
+        "{said:?}"
+    );
+    std::fs::rename(&gone, &origin).unwrap();
     let is = |m: &MissionCard| m.version.as_ref().unwrap().version.number == "1.2.3";
     let card = world.mission(name, is).await;
     assert_eq!(card.actions.len(), 3);
@@ -3294,6 +3305,11 @@ async fn a_renamed_mission_keeps_all_it_has() {
         .map(|line| line.message.as_str())
         .collect();
     assert_eq!(said.len(), 2, "{said:?}");
+    let mut renames = journal.iter().filter(|line| line.kind == "rename");
+    assert!(
+        renames.all(|line| line.branch == "proto"),
+        "the first name is the one that stays"
+    );
     assert!(
         said.iter()
             .any(|s| s.contains("from proto to v28") && s.contains("boss"))

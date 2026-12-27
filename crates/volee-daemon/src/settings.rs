@@ -107,15 +107,47 @@ impl Remembered {
     }
 }
 
+/// What holds, as it was read at one moment.
+#[derive(Debug, Default)]
+pub(crate) struct Now {
+    values: BTreeMap<&'static str, Settled>,
+    /// The rows, as the person sees them.
+    rows: Vec<Setting>,
+    /// The sounds, every name filled in.
+    loud: volee_sound::Settings,
+}
+
+impl Now {
+    /// Whether the switch `key` is on.
+    pub(crate) fn on(&self, key: &str) -> bool {
+        self.values.get(key).is_some_and(Settled::on)
+    }
+
+    /// The reports to the agent above.
+    pub(crate) fn reports(&self) -> volee_config::Reports {
+        volee_config::Reports {
+            enabled: self.on("reports.enabled"),
+            wake: self.on("reports.wake"),
+        }
+    }
+
+    /// What cannot be read of the sounds and of the notification, and what that
+    /// cuts, on one line.
+    pub(crate) fn trouble(&self) -> Option<String> {
+        self.loud.trouble()
+    }
+
+    /// Every setting, as the person sees them.
+    pub(crate) fn rows(&self) -> &[Setting] {
+        &self.rows
+    }
+}
+
 /// The settings as they were last read.
 struct State {
     stamps: Vec<Stamp>,
     memory: Remembered,
-    values: BTreeMap<&'static str, Settled>,
-    /// The rows, as the person sees them.
-    rows: Arc<Vec<Setting>>,
-    /// The sounds, every name filled in.
-    loud: volee_sound::Settings,
+    now: Arc<Now>,
 }
 
 /// The settings, read again when a file changes.
@@ -176,35 +208,24 @@ impl Live {
         }
     }
 
-    /// Whether the switch `key` is on, now.
-    pub(crate) fn on(&self, key: &str) -> bool {
+    /// What holds now, for who may wait: it may load `config.lua` and write the
+    /// Journal. In async code, [`Self::now`].
+    pub(crate) fn read_now(&self) -> Arc<Now> {
         let state = self.state();
-        state
-            .as_ref()
-            .and_then(|state| state.values.get(key))
-            .is_some_and(Settled::on)
+        let now = state.as_ref().map(|state| Arc::clone(&state.now));
+        now.unwrap_or_default()
     }
 
-    /// The reports to the agent above, now.
-    pub(crate) fn reports(&self) -> volee_config::Reports {
-        volee_config::Reports {
-            enabled: self.on("reports.enabled"),
-            wake: self.on("reports.wake"),
-        }
+    /// What holds now, read where it holds nobody up. Nothing is on when it could
+    /// not be read at all: the daemon stops.
+    pub(crate) async fn now(self: &Arc<Self>) -> Arc<Now> {
+        let live = Arc::clone(self);
+        blocking(move || live.read_now()).await.unwrap_or_default()
     }
 
-    /// What cannot be read of the sounds and of the notification, and what that
-    /// cuts, on one line.
-    pub(crate) fn trouble(&self) -> Option<String> {
-        self.state().as_ref().and_then(|state| state.loud.trouble())
-    }
-
-    /// Every setting, as the person sees them.
-    pub(crate) fn rows(&self) -> Arc<Vec<Setting>> {
-        self.state()
-            .as_ref()
-            .map(|state| Arc::clone(&state.rows))
-            .unwrap_or_default()
+    /// Whether the switch `key` is on, for who may wait.
+    pub(crate) fn on(&self, key: &str) -> bool {
+        self.read_now().on(key)
     }
 
     /// Returns once a file is not what it was at `read`. An edit by hand wakes
@@ -272,7 +293,7 @@ impl Live {
         };
         let chosen = Chosen::read(&self.config_file);
         kept.read(&chosen);
-        let mut values: BTreeMap<&'static str, Settled> = rules::all()
+        let mut values: BTreeMap<_, Settled> = rules::all()
             .map(|spec| {
                 let said = written.as_ref().and_then(|written| written.get(spec));
                 let config = match said.or_else(|| self.given.get(spec)) {
@@ -326,9 +347,7 @@ impl Live {
         State {
             stamps,
             memory: kept,
-            values,
-            rows: Arc::new(rows),
-            loud,
+            now: Arc::new(Now { values, rows, loud }),
         }
     }
 
@@ -384,7 +403,7 @@ impl Live {
             let (file, how) = match (&row.problem, by) {
                 (_, Some(change)) => {
                     told = true;
-                    ("settings", change.by.words().to_owned())
+                    ("settings", change.how.to_owned())
                 }
                 // A file that broke: nobody chose this.
                 (Some(problem), None) => ("settings", problem.clone()),
@@ -414,17 +433,16 @@ impl Live {
             && let Some(now) = values.get(change.key).filter(|now| now.value != change.was)
         {
             let (was, now) = (shown(&change.was), shown(&now.value));
-            let by = change.by.words();
-            note(
-                "settings",
-                true,
-                &format!("{}: {was} → {now}, {by}", change.key),
-            );
+            let line = format!("{}: {was} → {now}, {}", change.key, change.how);
+            note("settings", true, &line);
         }
-        let wrong: BTreeSet<String> = rows
-            .iter()
-            .filter_map(|row| {
-                let problem = row.problem.as_ref()?;
+        let each = ROWS.iter().flat_map(|row| {
+            let of =
+                |spec: &'static Spec| Some((spec.key, values.get(spec.key)?.problem.as_ref()?));
+            row.parts.iter().filter_map(of)
+        });
+        let wrong: BTreeSet<String> = each
+            .filter_map(|(key, problem)| {
                 // The sounds say it in their words: the other settings said it.
                 if problem.starts_with("config.lua unreadable") {
                     return None;
@@ -434,7 +452,7 @@ impl Live {
                 Some(if whole {
                     problem.split([':', ',']).next()?.to_owned()
                 } else {
-                    format!("{}: {problem}", row.key)
+                    format!("{key}: {problem}")
                 })
             })
             .collect();
@@ -442,6 +460,12 @@ impl Live {
             note("settings", false, problem);
         }
         kept.told = wrong;
+    }
+
+    /// Whether `name` is a sound of this system, or the usual one.
+    fn is_a_known_sound(&self, name: &str) -> bool {
+        let mut known = volee_sound::available(&self.home).into_iter();
+        name.is_empty() || known.any(|sound| sound.eq_ignore_ascii_case(name))
     }
 
     /// Changes the setting `key`, or puts its default back. Whoever calls this
@@ -463,10 +487,11 @@ impl Live {
             );
         };
         let find = |state: &State| {
-            let known = state.rows.iter().find(|row| row.key == key).cloned();
+            let now = &state.now;
+            let known = now.rows.iter().find(|row| row.key == key).cloned();
             known.or_else(|| {
                 let text = std::fs::read_to_string(&self.config_file).unwrap_or_default();
-                Some(setting(&row, &state.values, &text, &[], &state.loud))
+                Some(setting(&row, &now.values, &text, &[], &now.loud))
             })
         };
         let Some(before) = state.as_ref().and_then(find) else {
@@ -498,6 +523,21 @@ impl Live {
             };
             row.parts.iter().map(|spec| (spec, default(spec))).collect()
         };
+        if by == By::Unknown
+            && let Some(name) = parts.iter().find_map(|(spec, value)| {
+                let name = value.as_ref()?.as_str()?;
+                (spec.kind == rules::Kind::Sound && !self.is_a_known_sound(name)).then_some(name)
+            })
+        {
+            return acted(
+                false,
+                format!(
+                    "refused: \"{name}\" is no sound of this system (`volee sound ls` lists them), \
+                     and volee cannot tell who asks. The person names a file in the interface or \
+                     in a terminal of theirs"
+                ),
+            );
+        }
         let kept = row.parts[0].kept;
         let file = kept.beside(&self.config_file);
         let written: Vec<(&Spec, Option<&Value>)> =
@@ -521,7 +561,7 @@ impl Live {
         let change = Change {
             key,
             was: before.value.clone(),
-            by,
+            how: by.words(key),
         };
         *state = Some(self.read(state.take(), self.stamps(), Some(&change)));
         let now = state.as_ref().and_then(find);
@@ -648,9 +688,32 @@ fn setting(
         choices,
         up_to,
         refused,
-        problem: parts.iter().find_map(|part| part.problem.clone()),
+        problem: problems(&parts),
         lines,
         read_from: None,
+    }
+}
+
+/// What is wrong with a row: with each of its keys, named, when it is not the same
+/// for all.
+fn problems(parts: &[&Settled]) -> Option<String> {
+    let mut all: Vec<(&str, &str)> = Vec::new();
+    for part in parts {
+        if let Some(problem) = part.problem.as_deref()
+            && !all.iter().any(|(_, known)| *known == problem)
+        {
+            all.push((part.spec.key, problem));
+        }
+    }
+    match all.as_slice() {
+        [] => None,
+        [(_, one)] => Some((*one).to_owned()),
+        many => {
+            let each = many
+                .iter()
+                .map(|(key, problem)| format!("{key}: {problem}"));
+            Some(each.collect::<Vec<_>>().join("; "))
+        }
     }
 }
 
@@ -667,15 +730,16 @@ struct Change<'a> {
     key: &'a str,
     /// Its value before.
     was: Value,
-    by: By,
+    /// From where, for the Journal.
+    how: &'static str,
 }
 
-/// Who changes a setting through the daemon, for the Journal.
+/// Where a change made through the daemon comes from, for the Journal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum By {
-    /// The person, in the interface.
+    /// An open interface, in a terminal with no agent above it.
     Interface,
-    /// The person, with a command.
+    /// Another program, in such a terminal: a command.
     Command,
     /// Nobody can tell: a script without a terminal, or an agent volee does not
     /// know.
@@ -683,26 +747,31 @@ pub(crate) enum By {
 }
 
 impl By {
-    fn words(self) -> &'static str {
-        match self {
-            Self::Interface => "by you, in volee",
-            Self::Command => "by you, with a command",
-            Self::Unknown => "from a command, caller unknown",
+    /// A terminal with no agent above is taken for the person's, and proves nothing:
+    /// what matters is not said to come from them.
+    fn words(self, key: &str) -> &'static str {
+        match (self, rules::is_harmless(key)) {
+            (Self::Interface, true) => "in volee",
+            (Self::Command, true) => "with a command",
+            (Self::Interface, false) => "in volee, from a terminal, not proven to be you",
+            (Self::Command, false) => "with a command, from a terminal, not proven to be you",
+            (Self::Unknown, _) => "from a command, caller unknown",
         }
     }
 }
 
 /// Who changes `key`, or why who calls does not. An agent changes none of them.
 /// When nobody can tell who calls, only how volee looks and sounds changes.
-fn who_changes(caller: &Caller, key: &str, command: bool) -> Result<By, String> {
+/// `interface`: the process that calls has an open interface, as the daemon sees it.
+fn who_changes(caller: &Caller, key: &str, interface: bool) -> Result<By, String> {
     match caller {
-        Caller::Person if command && key == ANSWERS => Err(
+        Caller::Person if !interface && key == ANSWERS => Err(
             "refused: lead.answers is changed in the settings of volee's interface, or in \
              config.lua, never by a command"
                 .to_owned(),
         ),
-        Caller::Person if command => Ok(By::Command),
-        Caller::Person => Ok(By::Interface),
+        Caller::Person if interface => Ok(By::Interface),
+        Caller::Person => Ok(By::Command),
         Caller::Unknown(_) if rules::is_harmless(key) => Ok(By::Unknown),
         _ => Err(refusal(caller, key)),
     }
@@ -726,10 +795,9 @@ pub(crate) async fn list(
     peer: Option<u32>,
 ) -> Result<Vec<Setting>, DaemonError> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
-    let live = Arc::clone(&shared.live);
-    let mut rows = blocking(move || live.rows().to_vec()).await?;
+    let mut rows = shared.live.now().await.rows().to_vec();
     for row in &mut rows {
-        if let Err(why) = who_changes(&caller, &row.key, false) {
+        if let Err(why) = who_changes(&caller, &row.key, true) {
             row.refused = Some(why);
         }
     }
@@ -743,7 +811,8 @@ pub(crate) async fn set(
     params: SetParams,
 ) -> Result<Acted, DaemonError> {
     let caller = crate::acts::caller_of(shared, peer, None).await.0;
-    let by = match who_changes(&caller, &params.key, params.command) {
+    let interface = shared.ui.get().is_some_and(|ui| ui.is_open_in(peer));
+    let by = match who_changes(&caller, &params.key, interface) {
         Ok(by) => by,
         Err(why) => return Ok(acted(false, why)),
     };
@@ -808,8 +877,10 @@ mod tests {
     }
 
     fn row(live: &Live, key: &str) -> Setting {
-        let rows = live.rows();
-        volee_proto::settings::find(&rows, key).unwrap().clone()
+        let now = live.read_now();
+        volee_proto::settings::find(now.rows(), key)
+            .unwrap()
+            .clone()
     }
 
     #[test]
@@ -833,11 +904,11 @@ mod tests {
         assert_eq!(
             bench.journal(),
             [
-                "review.auto: on → off, by you, in volee",
-                "lead.answers: off → on, by you, in volee. The lead may answer the questions of \
+                "review.auto: on → off, in volee, from a terminal, not proven to be you",
+                "lead.answers: off → on, in volee, from a terminal, not proven to be you. The lead may answer the questions of \
                  its agents for you",
-                "review.auto: off → on, by you, in volee",
-                "lead.answers: on → off, by you, in volee. Only you answer the questions of the \
+                "review.auto: off → on, in volee, from a terminal, not proven to be you",
+                "lead.answers: on → off, in volee, from a terminal, not proven to be you. Only you answer the questions of the \
                  agents",
             ]
         );
@@ -875,9 +946,9 @@ mod tests {
     fn another_setting_changed_in_the_file_counts_and_is_said() {
         let bench = Bench::new();
         let live = bench.live();
-        assert!(live.reports().wake);
+        assert!(live.read_now().reports().wake);
         bench.write("settings.json", r#"{"reports": {"wake": false}}"#);
-        assert!(!live.reports().wake && live.reports().enabled);
+        assert!(!live.read_now().reports().wake && live.read_now().reports().enabled);
         assert_eq!(
             bench.journal(),
             [
@@ -903,18 +974,18 @@ mod tests {
         assert_eq!(
             said[..4],
             [
-                "theme: auto → nord, by you, with a command".to_owned(),
+                "theme: auto → nord, with a command".to_owned(),
                 format!("sound.enabled: on → off, in sound.json, {who}"),
                 format!("theme: nord → dracula, in tui.json, {who}"),
-                "sound.volume: 70 → 40, by you, in volee".to_owned(),
+                "sound.volume: 70 → 40, in volee".to_owned(),
             ]
         );
         let theirs = said[4..]
             .iter()
-            .all(|line| line.ends_with("→ Hero, by you, with a command"));
+            .all(|line| line.ends_with("→ Hero, with a command"));
         assert!(said.len() > 4 && theirs, "{said:?}");
         // After a restart, nothing is said twice.
-        assert_eq!(bench.live().rows().len(), ROWS.len());
+        assert_eq!(bench.live().read_now().rows().len(), ROWS.len());
         assert_eq!(bench.journal(), said);
     }
 
@@ -928,7 +999,7 @@ mod tests {
         assert!(!bench.live().on("review.auto"));
         bench.write("config.lua", "return {");
         let live = bench.live();
-        assert!(!live.on("review.auto") && !live.reports().enabled);
+        assert!(!live.on("review.auto") && !live.read_now().reports().enabled);
         let review = row(&live, "review.auto");
         assert!(review.problem.unwrap().contains("said before"));
         // It may ask for silence: the sounds stop, and that is said once.
@@ -946,7 +1017,7 @@ mod tests {
         let other = Bench::new();
         other.write("config.lua", "return {");
         let live = other.live();
-        assert!(!live.on("review.auto") && live.reports().enabled);
+        assert!(!live.on("review.auto") && live.read_now().reports().enabled);
         let why = row(&live, "review.auto").problem.unwrap();
         assert!(why.contains("may say no"), "{why}");
     }
@@ -971,12 +1042,12 @@ mod tests {
         assert_eq!(bench.text("config.lua"), lua);
         // Changed there, it holds at once.
         bench.write("config.lua", "return { reports = { enabled = false } }");
-        assert!(!live.reports().enabled);
+        assert!(!live.read_now().reports().enabled);
         assert_eq!(bench.journal(), ["reports: wait → none, in config.lua"]);
         // The line is gone: it is chosen here again.
         bench.write("config.lua", "return {}");
         assert!(live.set("reports", Some(&json!(WAIT)), By::Interface).ok);
-        assert!(!live.reports().wake);
+        assert!(!live.read_now().reports().wake);
     }
 
     #[test]
@@ -988,7 +1059,10 @@ mod tests {
         let before = bench.journal().len();
         bench.write("settings.json", "{ \"lead\": ");
         assert!(!live.on(ANSWERS));
-        assert!(!live.reports().wake, "what was chosen is remembered");
+        assert!(
+            !live.read_now().reports().wake,
+            "what was chosen is remembered"
+        );
         assert!(row(&live, "notifications").problem.is_some());
         let refused = live.set("review.auto", Some(&json!(false)), By::Interface);
         assert!(
@@ -1004,7 +1078,7 @@ mod tests {
         other.write("settings.json", "{");
         let live = other.live();
         assert!(!live.on("review.auto") && !live.on(ANSWERS));
-        assert!(live.on("notifications.enabled") && live.reports().wake);
+        assert!(live.on("notifications.enabled") && live.read_now().reports().wake);
         // A config.lua that does not load may say that the lead answers nothing.
         let bench = Bench::new();
         let live = bench.live();
@@ -1056,14 +1130,14 @@ mod tests {
 
     #[test]
     fn an_agent_changes_none_of_them() {
-        for row in Bench::new().live().rows().iter() {
+        for row in Bench::new().live().read_now().rows() {
             assert_eq!(
-                who_changes(&Caller::Person, &row.key, false),
+                who_changes(&Caller::Person, &row.key, true),
                 Ok(By::Interface)
             );
-            for command in [false, true] {
+            for interface in [false, true] {
                 let agent = Caller::Agent("s-lead".to_owned());
-                let why = who_changes(&agent, &row.key, command).unwrap_err();
+                let why = who_changes(&agent, &row.key, interface).unwrap_err();
                 assert!(why.contains("only the person"), "{why}");
             }
         }
@@ -1108,7 +1182,7 @@ mod tests {
         assert_eq!(row(&live, "sound.volume").value, json!(loud.volume));
         assert_eq!(row(&live, "sound.enabled").value, json!(loud.enabled));
         let volume = r#"sound.json: "volume" unreadable, default used"#;
-        assert_eq!(live.trouble().as_deref(), Some(volume));
+        assert_eq!(live.read_now().trouble().as_deref(), Some(volume));
         // What cuts the sounds is said where they are switched on.
         bench.write("sound.json", r#"{"quiet_hours": "night"}"#);
         let hours = r#"sound.json: "quiet_hours" unreadable, no sound"#;
@@ -1123,32 +1197,32 @@ mod tests {
         bench.write("sound.json", r#"{"notify_unfocused": "no"}"#);
         let live = bench.live();
         let old = r#"sound.json: "notify_unfocused" unreadable, default used"#;
-        assert_eq!(live.trouble().as_deref(), Some(old));
+        assert_eq!(live.read_now().trouble().as_deref(), Some(old));
         // Chosen since, what sound.json says cuts nothing.
         bench.write(
             "settings.json",
             r#"{"notifications": {"unfocused": false}}"#,
         );
-        assert_eq!(live.trouble(), None);
+        assert_eq!(live.read_now().trouble(), None);
         bench.write(
             "settings.json",
             r#"{"notifications": {"unfocused": "never"}}"#,
         );
         let kept =
             r#"settings.json: "notifications.unfocused" unreadable, what you chose before holds"#;
-        assert_eq!(live.trouble().as_deref(), Some(kept));
+        assert_eq!(live.read_now().trouble().as_deref(), Some(kept));
         assert!(!live.on(UNFOCUSED));
         // Nothing chosen before.
         let other = Bench::new();
         other.write("settings.json", r#"{"notifications": {"unfocused": 3}}"#);
-        let said = other.live().trouble().unwrap();
+        let said = other.live().read_now().trouble().unwrap();
         assert!(said.ends_with("unreadable, default used"), "{said}");
         // What config.lua says is not cut.
         other.write(
             "config.lua",
             "return { sound = { notify_unfocused = false } }",
         );
-        assert_eq!(other.live().trouble(), None);
+        assert_eq!(other.live().read_now().trouble(), None);
     }
 
     #[test]
@@ -1185,8 +1259,8 @@ mod tests {
         let bench = Bench::new();
         let live = bench.live();
         let script = Caller::Unknown(Doubt::NoTerminal);
-        let theirs: Vec<String> = (live.rows().iter())
-            .filter(|row| who_changes(&script, &row.key, true) == Ok(By::Unknown))
+        let theirs: Vec<String> = (live.read_now().rows().iter())
+            .filter(|row| who_changes(&script, &row.key, false) == Ok(By::Unknown))
             .map(|row| row.key.clone())
             .collect();
         assert_eq!(
@@ -1197,25 +1271,106 @@ mod tests {
                 "sound.question",
                 "sound.permission",
                 "sound.finished",
-                "sound.remind_after",
                 "theme",
                 "animations",
                 "birds_after",
                 "birds.feathers",
             ]
         );
-        assert_eq!(who_changes(&script, "sound.name", true), Ok(By::Unknown));
-        for key in ["lead.answers", "reports.wake", "notifications.enabled", "x"] {
-            let why = who_changes(&script, key, true).unwrap_err();
+        assert_eq!(who_changes(&script, "sound.name", false), Ok(By::Unknown));
+        for key in [
+            "lead.answers",
+            "reports.wake",
+            "sound.remind_after",
+            "sound.quiet_hours",
+            "x",
+        ] {
+            let why = who_changes(&script, key, false).unwrap_err();
             assert!(why.contains("cannot tell who asks"), "{why}");
         }
         // The person's own command: not for who answers for them.
-        assert_eq!(who_changes(&Caller::Person, "theme", true), Ok(By::Command));
-        assert!(who_changes(&Caller::Person, ANSWERS, true).is_err());
+        assert_eq!(
+            who_changes(&Caller::Person, "theme", false),
+            Ok(By::Command)
+        );
+        assert!(who_changes(&Caller::Person, ANSWERS, false).is_err());
         assert!(live.set("animations", Some(&json!(false)), By::Unknown).ok);
         assert_eq!(
             bench.journal(),
             ["animations: on → off, from a command, caller unknown"]
         );
+    }
+
+    #[test]
+    fn a_line_of_two_keys_says_what_is_wrong_with_each() {
+        let bench = Bench::new();
+        let live = bench.live();
+        bench.write(
+            "settings.json",
+            r#"{"reports": {"enabled": "x", "wake": 3}}"#,
+        );
+        let why = row(&live, "reports").problem.unwrap();
+        assert!(
+            why.contains("reports.enabled") && why.contains("reports.wake"),
+            "{why}"
+        );
+        let said = bench.journal();
+        assert_eq!(said.len(), 2, "{said:?}");
+        // Of the whole file, it is one thing.
+        bench.write("settings.json", "{");
+        let why = row(&live, "reports").problem.unwrap();
+        assert_eq!(why.matches("settings.json").count(), 1, "{why}");
+    }
+
+    #[test]
+    fn a_caller_nobody_knows_names_no_file_as_a_sound() {
+        let bench = Bench::new();
+        bench.write("mine.wav", "");
+        let mine = json!(bench.dir.path().join("mine.wav"));
+        let live = bench.live();
+        for key in ["sound.name", "sound.question", "sound.finished.name"] {
+            for name in [&mine, &json!("No such sound")] {
+                let done = live.set(key, Some(name), By::Unknown);
+                assert!(
+                    !done.ok && done.message.contains("cannot tell who asks"),
+                    "{key}: {done:?}"
+                );
+            }
+        }
+        assert!(!bench.dir.path().join("sound.json").exists());
+        // It still silences one, and takes a sound this system has.
+        assert!(
+            live.set("sound.question", Some(&json!(NONE)), By::Unknown)
+                .ok
+        );
+        if let Some(known) = volee_sound::available(&live.home).first() {
+            let done = live.set("sound.name", Some(&json!(known)), By::Unknown);
+            assert!(done.ok, "{done:?}");
+        }
+        assert!(live.set("sound.name", Some(&mine), By::Command).ok);
+    }
+
+    #[tokio::test]
+    async fn a_reading_that_lasts_holds_nobody_up() {
+        let bench = Bench::new();
+        let live = Arc::new(bench.live());
+        let (reads, reading) = std::sync::mpsc::channel();
+        let (end, ends) = std::sync::mpsc::channel();
+        let slow = Arc::clone(&live);
+        let thread = std::thread::spawn(move || {
+            let _state = slow.state();
+            reads.send(()).unwrap();
+            let _ = ends.recv_timeout(Duration::from_secs(20));
+        });
+        reading.recv().unwrap();
+        // One thread runs all of this: it goes on while the settings are read.
+        let mut now = Box::pin(live.now());
+        tokio::select! {
+            _ = &mut now => panic!("read while another reading lasts"),
+            () = tokio::time::sleep(Duration::from_millis(50)) => {}
+        }
+        end.send(()).unwrap();
+        assert!(now.await.on("review.auto"));
+        thread.join().unwrap();
     }
 }

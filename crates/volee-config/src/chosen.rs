@@ -1,11 +1,13 @@
 //! The files volee keeps beside `config.lua` for what is chosen in it
 //! (ADR 0066). `config.lua` is the person's and is never written.
 //!
-//! They are written whole or not at all, the keys volee does not know stay,
-//! and one that cannot be read is left as it is.
+//! They are written whole or not at all, by one volee at a time, the keys volee
+//! does not know stay, and one that cannot be read is left as it is.
 
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
@@ -45,51 +47,97 @@ impl Kept {
 /// What a file of volee's holds; nothing when it is not there. An error when
 /// it cannot be read, or is no table.
 pub fn read(path: &Path) -> io::Result<Map<String, Value>> {
-    match std::fs::read_to_string(path) {
+    match fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).map_err(io::Error::from),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
         Err(error) => Err(error),
     }
 }
 
-/// Writes a file of volee's, whole or not at all. One that is a link stays
-/// one: what it leads to is written.
-pub fn write(path: &Path, table: &Map<String, Value>) -> io::Result<()> {
-    let mut text = serde_json::to_string_pretty(table)?;
-    text.push('\n');
-    let path = match std::fs::canonicalize(path) {
+/// How long a change waits for the one another volee is writing.
+const TURN: Duration = Duration::from_secs(2);
+
+/// Changes a file of volee's: read, changed by `edit` and put back while no other
+/// volee writes beside it, so that two at once lose nothing. Whole or not at all, and
+/// not at all when nothing changes. One that is a link stays one: what it leads to is
+/// written, with the rights it had. A file that cannot be read is left as it is.
+pub fn change(path: &Path, edit: impl FnOnce(&mut Map<String, Value>)) -> io::Result<()> {
+    let path = match fs::canonicalize(path) {
         Ok(real) => real,
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
             path.to_owned()
         }
         Err(error) => return Err(error),
     };
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+    let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty());
+    let dir = dir.unwrap_or(Path::new("."));
+    fs::create_dir_all(dir)?;
+    let _turn = turn(dir)?;
+    let mut table = read(&path)?;
+    let before = table.clone();
+    edit(&mut table);
+    if table == before {
+        return Ok(());
     }
-    // Of this process: two that write at once do not share it.
+    let mut text = serde_json::to_string_pretty(&table)?;
+    text.push('\n');
     let half = path.with_extension(format!("json.{}.tmp", std::process::id()));
-    let written = std::fs::write(&half, text).and_then(|()| std::fs::rename(&half, &path));
+    let written = put_down(&half, &text, &path).and_then(|()| fs::rename(&half, &path));
     if written.is_err() {
-        let _ = std::fs::remove_file(&half);
+        let _ = fs::remove_file(&half);
     }
     written
+}
+
+/// Writes `text` in `half`, with the rights of `path` when it is there.
+fn put_down(half: &Path, text: &str, path: &Path) -> io::Result<()> {
+    let rights = match fs::metadata(path) {
+        Ok(meta) => Some(meta.permissions()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let file = File::create(half)?;
+    // Before a word is in it: it may be the person's alone.
+    if let Some(rights) = rights {
+        file.set_permissions(rights)?;
+    }
+    io::Write::write_all(&mut &file, text.as_bytes())
+}
+
+/// The turn to write in `dir`, until what this returns is dropped. It is held on
+/// the folder itself: a file of its own would stay in the person's configuration.
+fn turn(dir: &Path) -> io::Result<File> {
+    const STEP: Duration = Duration::from_millis(10);
+    let held = File::open(dir)?;
+    let mut waited = Duration::ZERO;
+    loop {
+        match held.try_lock() {
+            Err(TryLockError::WouldBlock) if waited < TURN => {
+                std::thread::sleep(STEP);
+                waited += STEP;
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "another volee is writing there: try again",
+                ));
+            }
+            // Some file systems have no such turns: it is written all the same.
+            Ok(()) | Err(TryLockError::Error(_)) => return Ok(held),
+        }
+    }
 }
 
 /// Keeps these values in the file at `path`, together; `None` takes away what
 /// was chosen. A file that cannot be read is left as it is.
 pub fn choose(path: &Path, values: &[(&Spec, Option<&Value>)]) -> io::Result<()> {
-    let mut table = read(path)?;
-    let before = table.clone();
-    for (spec, value) in values {
-        // No hours are written as none: whoever reads the file expects hours.
-        let none = |value: &&Value| matches!(spec.kind, Kind::Hours(_)) && **value == NONE;
-        put(&mut table, spec.at, value.filter(|value| !none(value)));
-    }
-    if table == before {
-        return Ok(());
-    }
-    write(path, &table)
+    change(path, |table| {
+        for (spec, value) in values {
+            // No hours are written as none: whoever reads the file expects hours.
+            let none = |value: &&Value| matches!(spec.kind, Kind::Hours(_)) && **value == NONE;
+            put(table, spec.at, value.filter(|value| !none(value)));
+        }
+    })
 }
 
 /// What volee's own files said when they were read.
@@ -159,7 +207,7 @@ mod tests {
         let file = Kept::Settings.beside(&config);
         let auto = find("review.auto").unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
-        std::fs::write(&file, r#"{"later": {"x": 1}, "review": {"new": 2}}"#).unwrap();
+        fs::write(&file, r#"{"later": {"x": 1}, "review": {"new": 2}}"#).unwrap();
         choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::This(&json!(false)));
         assert_eq!(
@@ -169,7 +217,7 @@ mod tests {
         choose(&file, &[(auto, None)]).unwrap();
         assert_eq!(Chosen::read(&config).said(auto), Said::Nothing);
         assert!(!config.exists(), "config.lua is never written");
-        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
+        let left: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
         assert_eq!(left.len(), 1, "nothing is left behind: {left:?}");
     }
 
@@ -180,7 +228,7 @@ mod tests {
         let old = Kept::Sound.beside(&config);
         let file = Kept::Settings.beside(&config);
         let spec = find("sound.notify_unfocused").unwrap();
-        std::fs::write(&old, r#"{"notify_unfocused": false}"#).unwrap();
+        fs::write(&old, r#"{"notify_unfocused": false}"#).unwrap();
         let chosen = Chosen::read(&config);
         assert_eq!(chosen.said(spec), Said::This(&json!(false)));
         assert_eq!(chosen.elsewhere(spec), Some(Kept::Sound));
@@ -189,9 +237,9 @@ mod tests {
         assert_eq!(chosen.said(spec), Said::This(&json!(true)));
         assert_eq!(chosen.elsewhere(spec), None);
         // What is no value there, or cannot be read, says nothing.
-        std::fs::remove_file(&file).unwrap();
+        fs::remove_file(&file).unwrap();
         for wrong in [r#"{"notify_unfocused": 3}"#, "{"] {
-            std::fs::write(&old, wrong).unwrap();
+            fs::write(&old, wrong).unwrap();
             let chosen = Chosen::read(&config);
             assert_eq!(chosen.said(spec), Said::Nothing);
             assert_eq!(chosen.elsewhere(spec), None);
@@ -204,7 +252,7 @@ mod tests {
         let config = dir.path().join("config.lua");
         let file = Kept::Sound.beside(&config);
         let hours = find("sound.quiet_hours").unwrap();
-        std::fs::write(&file, r#"{"volume": 30, "quiet_hours": "22:00-07:00"}"#).unwrap();
+        fs::write(&file, r#"{"volume": 30, "quiet_hours": "22:00-07:00"}"#).unwrap();
         choose(&file, &[(hours, Some(&json!(NONE)))]).unwrap();
         assert_eq!(Value::Object(read(&file).unwrap()), json!({ "volume": 30 }));
         assert_eq!(Chosen::read(&config).said(hours), Said::Nothing);
@@ -217,10 +265,61 @@ mod tests {
         let file = Kept::Settings.beside(&config);
         let auto = find("review.auto").unwrap();
         for broken in ["{ \"review\": ", "[]", ""] {
-            std::fs::write(&file, broken).unwrap();
+            fs::write(&file, broken).unwrap();
             assert_eq!(Chosen::read(&config).said(auto), Said::Unreadable);
             choose(&file, &[(auto, Some(&json!(true)))]).expect_err("not written over");
-            assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+            assert_eq!(fs::read_to_string(&file).unwrap(), broken);
+        }
+    }
+
+    #[test]
+    fn two_that_write_at_once_lose_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        std::thread::scope(|scope| {
+            for writer in 0..4 {
+                let file = &file;
+                scope.spawn(move || {
+                    for n in 0..25 {
+                        let key = format!("{writer}.{n}");
+                        change(file, |table| {
+                            table.insert(key, json!(n));
+                        })
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(read(&file).unwrap().len(), 100);
+        let left: Vec<_> = fs::read_dir(dir.path()).unwrap().collect();
+        assert_eq!(left.len(), 1, "nothing is left behind: {left:?}");
+    }
+
+    #[test]
+    fn one_that_never_ends_its_turn_is_not_waited_for_without_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let held = turn(dir.path()).unwrap();
+        let auto = find("review.auto").unwrap();
+        let why = choose(&file, &[(auto, Some(&json!(false)))]).unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::TimedOut);
+        drop(held);
+        choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_keeps_the_rights_it_had() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let auto = find("review.auto").unwrap();
+        fs::write(&file, "{}").unwrap();
+        for (mode, on) in [(0o600, false), (0o640, true)] {
+            fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+            choose(&file, &[(auto, Some(&json!(on)))]).unwrap();
+            let now = fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(now & 0o777, mode);
         }
     }
 
@@ -229,15 +328,15 @@ mod tests {
     fn a_file_that_is_a_link_stays_one() {
         let dir = tempfile::tempdir().unwrap();
         let real = dir.path().join("dotfiles.json");
-        std::fs::write(&real, "{}").unwrap();
+        fs::write(&real, "{}").unwrap();
         let file = dir.path().join("settings.json");
         std::os::unix::fs::symlink(&real, &file).unwrap();
         let auto = find("review.auto").unwrap();
         choose(&file, &[(auto, Some(&json!(false)))]).unwrap();
         assert!(file.is_symlink());
-        assert!(std::fs::read_to_string(&real).unwrap().contains("false"));
+        assert!(fs::read_to_string(&real).unwrap().contains("false"));
         // One that leads nowhere is not replaced by a file.
-        std::fs::remove_file(&real).unwrap();
+        fs::remove_file(&real).unwrap();
         choose(&file, &[(auto, Some(&json!(false)))]).expect_err("a link that leads nowhere");
         assert!(file.is_symlink());
     }

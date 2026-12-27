@@ -11,6 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
+use volee_proto::act::JournalLine;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
@@ -1234,6 +1235,23 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
     }
 }
 
+/// Who did what an entry says, in a word: volee by itself, or the person.
+fn done_by(entry: &JournalLine) -> &'static str {
+    match (entry.automatic, entry.kind.as_str()) {
+        // A mission an agent closed because the person asked it to.
+        (true, "close") => "agent",
+        // A question the lead answered for the person (ADR 0031), and
+        // what it did as the person asked it (ADR 0036).
+        (true, "answer" | "tidy" | "aside") => "lead",
+        (true, "merge") if entry.message.contains("by agent ") => "lead",
+        (true, _) => "auto",
+        // Nothing proves who did it: the message says from where (ADR 0066).
+        (false, "setting") => "",
+        (false, "rename") if !entry.message.ends_with(", by you") => "agent",
+        (false, _) => "you",
+    }
+}
+
 fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
     let inside = boxed(buffer, area, "JOURNAL", frame_of(app));
     if inside.height < 5 {
@@ -1260,17 +1278,7 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         let selected = skip + row == cursor;
         let repo = entry.repo.rsplit('/').next().unwrap_or_default();
-        // Who did it: volee by itself, or the person.
-        let by = match (entry.automatic, entry.kind.as_str()) {
-            // A mission an agent closed because the person asked it to.
-            (true, "close") => "agent",
-            // A question the lead answered for the person (ADR 0031), and
-            // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy" | "aside") => "lead",
-            (true, "merge") if entry.message.contains("by agent ") => "lead",
-            (true, _) => "auto",
-            (false, _) => "you",
-        };
+        let by = done_by(entry);
         let line = format!(
             "{} {:<7} {:<8.8} {by:<5} {repo:<12.12} {:<18.18} {}",
             if entry.ok { "✓" } else { "✗" },
@@ -1360,5 +1368,25 @@ mod key_tests {
             assert!(keys.ends_with("esc close"), "{keys}");
             assert!(keys.chars().count() <= width.max(9), "{keys}");
         }
+    }
+
+    #[test]
+    fn the_journal_says_you_only_of_what_is_known_to_be_yours() {
+        let by = |kind: &str, message: &str| {
+            super::done_by(&volee_proto::act::JournalLine {
+                id: 1,
+                at: 0,
+                repo: String::new(),
+                branch: String::new(),
+                kind: kind.to_owned(),
+                ok: true,
+                automatic: false,
+                message: message.to_owned(),
+            })
+        };
+        assert_eq!(by("setting", "lead.answers: off → on, in config.lua"), "");
+        assert_eq!(by("rename", "renamed from a to b, by boss"), "agent");
+        assert_eq!(by("rename", "renamed from a to b, by you"), "you");
+        assert_eq!(by("merge", "merged"), "you");
     }
 }

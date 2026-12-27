@@ -1416,16 +1416,15 @@ async fn a_coordinator_with_no_lead_opened_again_hears_its_workers() {
 async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_interface() {
     use volee_proto::settings::{SetParams, SettingsList, SettingsSet, Source, find};
     let mut running = start(AgentState::Working, false).await;
-    let set = |key: &str, on: bool, command: bool| SetParams {
+    let set = |key: &str, on: bool| SetParams {
         key: key.to_owned(),
         value: Some(on.into()),
-        command,
     };
     // The lead, its coordinator and the worker: none widens what an agent may do.
     for caller in ["s-lead", "s-coord", "s-api"] {
         called_by(&mut running, caller).await;
         for key in ["lead.answers", "animations"] {
-            let asked = running.client.call::<SettingsSet>(set(key, true, false));
+            let asked = running.client.call::<SettingsSet>(set(key, true));
             let refused = asked.await.unwrap();
             assert!(
                 !refused.ok && refused.message.contains("only the person"),
@@ -1435,15 +1434,36 @@ async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_inte
         let listed = running.client.call::<SettingsList>(Empty {}).await.unwrap();
         assert!(listed.iter().all(|s| s.refused.is_some()), "{listed:?}");
     }
-    // The person: not from a command, which an agent types too.
+    // The person: not from a program with no interface open, whatever it says.
     called_by(&mut running, "nobody").await;
-    let typed = running
-        .client
-        .call::<SettingsSet>(set("lead.answers", true, true));
-    assert!(!typed.await.unwrap().ok);
+    running.client = Client::connect(&running.socket).await.unwrap();
+    let mut refused = Vec::new();
+    for _ in 0..TRIES {
+        let typed = running
+            .client
+            .call::<SettingsSet>(set("lead.answers", true));
+        refused.push(typed.await.unwrap());
+        // The daemon hears a little later that the interface left.
+        if !refused.last().unwrap().ok {
+            break;
+        }
+        let back = running
+            .client
+            .call::<SettingsSet>(set("lead.answers", false));
+        back.await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let last = refused.last().unwrap();
+    assert!(
+        !last.ok && last.message.contains("never by a command"),
+        "{last:?}"
+    );
+    running.updates = running.client.take_notifications().unwrap();
+    running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let before = journal_of_settings(&running).await.len();
     let done = running
         .client
-        .call::<SettingsSet>(set("lead.answers", true, false));
+        .call::<SettingsSet>(set("lead.answers", true));
     let done = done.await.unwrap();
     assert!(done.ok, "{done:?}");
     let seen = until(&mut running.updates, |s| {
@@ -1452,16 +1472,19 @@ async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_inte
     .await;
     let row = find(&seen.settings, "lead.answers").unwrap();
     assert_eq!((row.source, &row.refused), (Source::Chosen, &None));
-    let journal = JournalParams {
+    let said = journal_of_settings(&running).await;
+    assert_eq!(said.len(), before + 1, "{said:?}");
+    let line = "lead.answers: off → on, in volee, from a terminal, not proven to be you";
+    assert!(said[0].starts_with(line), "{said:?}");
+}
+
+/// What the Journal says of the settings, the newest first.
+async fn journal_of_settings(running: &Running) -> Vec<String> {
+    let last = JournalParams {
         before: None,
-        limit: 20,
+        limit: 50,
     };
-    let journal = running.client.call::<JournalList>(journal).await.unwrap();
-    let said: Vec<_> = (journal.entries.iter().filter(|e| e.kind == "setting")).collect();
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0]
-            .message
-            .starts_with("lead.answers: off → on, by you")
-    );
+    let journal = running.client.call::<JournalList>(last).await.unwrap();
+    let of = journal.entries.into_iter().filter(|e| e.kind == "setting");
+    of.map(|entry| entry.message).collect()
 }

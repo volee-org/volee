@@ -83,20 +83,29 @@ pub(super) fn after(
     Ok(None)
 }
 
-/// The tag a call asks about, when `origin` has it already: that of a new
-/// number, or of a release that starts or is dropped. Asked before anything waits
-/// for it.
+/// What `origin` says of the tag a call asks about.
+#[derive(Debug, Default)]
+pub(super) struct OnOrigin {
+    /// The tag, when it is there already.
+    pub(super) out: Option<String>,
+    /// What the person reads when it did not say, and the number is taken all the
+    /// same.
+    pub(super) unsure: Option<String>,
+}
+
+/// Asks `origin` for the tag a call is about: that of a new number, or of a release
+/// that starts or is dropped. Asked before anything waits for it.
 pub(super) async fn out_on_origin(
     shared: &Arc<Shared>,
     params: &ActParams,
-) -> Result<Result<Option<String>, String>, DaemonError> {
+) -> Result<Result<OnOrigin, String>, DaemonError> {
     let store = crate::ui::launch_store(shared)?;
     let config = shared.settings.clone();
     let (mission, what) = (params.mission.clone(), params.what.clone());
     blocking(move || {
         let launches = store.open()?;
         let Some(record) = record_of(&launches, &mission) else {
-            return Ok(None);
+            return Ok(OnOrigin::default());
         };
         let first = || {
             // What is wrong is said where the change is made.
@@ -104,17 +113,18 @@ pub(super) async fn out_on_origin(
             gives.then(|| first_of(&config, record).ok()).flatten()
         };
         let Some(version) = record.version.clone().or_else(first) else {
-            return Ok(None);
+            return Ok(OnOrigin::default());
         };
         let starts = |id: u32| record.actions.iter().any(|a| a.id == id && a.release);
+        let given = matches!(what, Change::Version { .. });
         let (number, needed) = match what {
             Change::Version { number } => match parse(number.trim()) {
                 Some(number) => (written(number), false),
-                None => return Ok(None),
+                None => return Ok(OnOrigin::default()),
             },
             Change::Start { id, .. } if starts(id) => (version.number.clone(), true),
             Change::Drop { id } if starts(id) => (version.number.clone(), false),
-            _ => return Ok(None),
+            _ => return Ok(OnOrigin::default()),
         };
         let tag = Version {
             number,
@@ -122,12 +132,23 @@ pub(super) async fn out_on_origin(
         }
         .tag();
         match GitCli::new().tag_on_origin(&version.repo, &tag) {
-            Ok(there) => Ok(there.then_some(tag)),
-            // The start of the release asks again.
-            Err(_) if !needed => Ok(None),
-            Err(error) => Err(format!(
-                "origin does not say whether {tag} is released already: {error}"
-            )),
+            Ok(there) => Ok(OnOrigin {
+                out: there.then_some(tag),
+                unsure: None,
+            }),
+            Err(error) => {
+                let why = format!("origin does not say whether {tag} is released already: {error}");
+                if needed {
+                    return Err(why);
+                }
+                let unsure = given.then(|| {
+                    format!(
+                        "{why}. It is asked again when the release starts. To take another \
+                         number: volee mission version {mission} <x.y.z>"
+                    )
+                });
+                Ok(OnOrigin { out: None, unsure })
+            }
         }
     })
     .await

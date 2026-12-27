@@ -39,8 +39,8 @@ impl Setting {
         Self { live }
     }
 
-    /// Whether the lead may answer for the person, now. Files that do not
-    /// load leave it off.
+    /// Whether the lead may answer for the person, now, for who may wait: the
+    /// files may be read. Those that do not load leave it off.
     pub(crate) fn on(&self) -> bool {
         self.live.on(crate::settings::ANSWERS)
     }

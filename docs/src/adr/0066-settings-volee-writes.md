@@ -25,7 +25,9 @@ one of them gives a lead a right of the person's.
 beside `config.lua`, unless it already has a file: the theme and the birds stay in
 `tui.json`, the sounds in `sound.json`. Each is written whole and put in place at
 once, what volee does not know in it is kept, and a file that cannot be read is
-left as it is: a change is then refused and says so.
+left as it is: a change is then refused and says so. One volee at a time reads,
+changes and writes, held on the folder, so two at once lose nothing, and the file
+keeps its rights.
 
 **One order.** For each setting, `config.lua`, then what was chosen in volee, then
 the default. One pure function (`volee_config::settings`) decides, and says where
@@ -45,12 +47,14 @@ The guided start does the same for the review it asks about: a line it wrote in
 `config.lua` would win over whatever the person chooses later.
 
 **Who may change one.** The daemon looks at who calls, as in
-[0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says.
+[0059](0059-in-doubt-it-is-not-the-person.md), never at what the call says. "The
+person" is a program in a terminal with no agent above it, and "in the interface"
+one whose process has an interface open, as the daemon sees it.
 
 | | An agent volee knows | Nobody can tell | The person, with a command | The person, in the interface |
 | --- | --- | --- | --- | --- |
-| How volee looks and sounds: the theme, the animations, the birds, the sounds | no | yes | yes | yes |
-| What decides, spends or warns: the reviews, the reports, the notifications, the quiet hours | no | no | yes | yes |
+| How volee looks and sounds: the theme, the animations, the birds, the sounds | no | yes, among the sounds of the system | yes | yes |
+| What decides, spends or warns: the reviews, the reports, the notifications, the reminder, the quiet hours | no | no | yes | yes |
 | Whether the lead answers for the person | no | no | no | yes |
 | The program that plays the sounds | no | no | no | no: by hand only |
 
@@ -86,13 +90,20 @@ cuts nothing.
 it as seen: switched on again, they tell what comes from then on.
 
 **The automatic review follows at once, both ways.** Switched off, no review starts
-any more, one that waits for its turn included; one that runs ends. Switched on, it
+any more, one that waits for its turn included; one that runs already completes.
+Switched on, it
 covers what finishes from then on: the works that finished while it was off are
 remembered, so that a switch never spends the quota on all of them at once.
 
-**Every change is in the Journal**: what, from what, to what, and by whom. One found
-in a file is said without an author, since the daemon cannot tell who wrote it: that
-is also so for the theme, the sounds and the birds kept by their own windows.
+**Every change is in the Journal**: what, from what, to what, and from where. It
+never says that the person made it: for what decides, spends or warns, it says "from a
+terminal, not proven to be you". One found in a file is said without an author, since
+the daemon cannot tell who wrote it: that is also so for the theme, the sounds and the
+birds kept by their own windows.
+
+**A lead that answers for the person is on screen as long as it does.** The top line
+of every open interface says so, with the key that changes it. Nothing proves that
+the person gave this right, so they must see it without reading the Journal.
 
 ## Consequences
 
@@ -105,9 +116,11 @@ is also so for the theme, the sounds and the birds kept by their own windows.
 - **This guards against an agent that oversteps, not against a program built to
   deceive.** An agent with a shell runs as the user. It can write `lead.answers =
   true` in `config.lua`, which is the person's word: it counts, and the Journal says
-  it came from there. It can write the daemon's database, and nothing says so. Once
-  detached and with a terminal of its own, it passes for the person
-  ([0059](0059-in-doubt-it-is-not-the-person.md)). It can write the player in
+  it came from there. It can write the daemon's database, and nothing says so. In a
+  terminal of its own, such as a window it opens in the person's tmux, it passes for
+  the person ([0059](0059-in-doubt-it-is-not-the-person.md)), and an interface it
+  opens there passes for theirs: the parents of such a program are those of any other
+  window. The top line of the interface is what tells the person. It can write the player in
   `sound.json`, a program the daemon then runs, which it could as well run itself.
   What closes this is the permission mode and the sandbox of the agent, not volee.
 

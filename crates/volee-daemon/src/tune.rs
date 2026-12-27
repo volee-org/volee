@@ -29,7 +29,7 @@ use crate::server::Shared;
 use crate::transcript::model_label;
 pub(crate) use kept::FILE;
 use kept::Given;
-pub(crate) use service::{ask, cancel, hold, lead_answers, read, show, watch};
+pub(crate) use service::{ask, cancel, hold, lead_answers_now, read, show, watch};
 
 /// Moves the agent of the session `from` to `into`, with all that volee keeps
 /// for it (ADR 0063). Asked twice, it changes nothing more.

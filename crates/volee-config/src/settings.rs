@@ -228,7 +228,7 @@ pub const ROWS: &[Row] = &[
         spec("notifications.enabled", Kept::Settings, "notifications.enabled", Kind::Switch, ON),
         Spec { before: Some((Kept::Sound, "notify_unfocused")), ..spec("sound.notify_unfocused", Kept::Settings, "notifications.unfocused", Kind::Switch, ON) },
     ] },
-    row(Group::Tells, &[harmless(spec("sound.remind_after", Kept::Sound, "remind_after", Kind::Minutes(REMIND_AFTER), Literal::Number(30)))]),
+    row(Group::Tells, &[spec("sound.remind_after", Kept::Sound, "remind_after", Kind::Minutes(REMIND_AFTER), Literal::Number(30))]),
     row(Group::Tells, &[spec("sound.quiet_hours", Kept::Sound, "quiet_hours", Kind::Hours(QUIET_HOURS), Literal::Word(NONE))]),
     row(Group::Looks, &[harmless(spec("theme", Kept::Interface, "theme", Kind::Theme, Literal::Word("auto")))]),
     row(Group::Looks, &[harmless(spec("animations", Kept::Settings, "animations", Kind::Switch, ON))]),

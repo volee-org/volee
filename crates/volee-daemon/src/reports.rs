@@ -2085,7 +2085,7 @@ pub(crate) async fn watch(mut watcher: Watcher, mut stop: watch::Receiver<bool>)
     let mut were_off = false;
     loop {
         let snapshot = watcher.snapshots.borrow_and_update().clone();
-        let settings = watcher.live.reports();
+        let settings = watcher.live.now().await.reports();
         if settings.enabled && std::mem::take(&mut were_off) {
             // What happened while they were off is not told now.
             let written = update(&watcher.path, |file| {

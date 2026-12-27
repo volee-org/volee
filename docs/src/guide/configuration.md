@@ -61,7 +61,7 @@ does not answer for you, and nothing is reviewed by itself unless volee remember
 that you chose it. When it is `config.lua` that does not load, what it said last holds.
 
 The automatic review switched off starts nothing more, not even a review that was
-waiting; one that runs ends. Switched on again, it reads what finishes from then on: ask
+waiting; one that runs already completes. Switched on again, it reads what finishes from then on: ask
 with `r` for the rest.
 
 ```sh
@@ -71,9 +71,11 @@ volee config reset reports        # back to the default
 ```
 
 No agent changes a setting: the daemon looks at who calls. A script with no terminal
-may change the theme, the animations, the birds and the sounds, but not the quiet
-hours. The rest needs a terminal of yours, and `lead.answers` the window or
-`config.lua`. If something else writes `lead.answers` in `settings.json`, it does not
+may change the theme, the animations, the birds and the sounds, among those of the
+system (`volee sound ls`), but neither the reminder nor the quiet hours. The rest
+needs a terminal of yours, and `lead.answers` the window or `config.lua`. A program
+in a terminal is not proven to be you, and the Journal says so: while the lead answers
+for you, the top line of every open volee says it. If something else writes `lead.answers` in `settings.json`, it does not
 count, and the Journal says so. An agent that can run any command can still edit
 `config.lua` itself: see
 [ADR 0066](../adr/0066-settings-volee-writes.md).

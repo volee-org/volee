@@ -74,7 +74,6 @@ pub(crate) fn choose(key: &str, value: Option<Value>) -> Result<()> {
     let done = ask::<SettingsSet>(SetParams {
         key: key.to_owned(),
         value,
-        command: true,
     })?;
     if !done.ok {
         bail!("{}", printable(&done.message));

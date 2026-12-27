@@ -66,7 +66,6 @@ impl App {
         let params = SetParams {
             key: key.to_owned(),
             value: value.clone(),
-            command: false,
         };
         self.show_setting(Setting {
             value: value.unwrap_or_else(|| before.default.clone()),

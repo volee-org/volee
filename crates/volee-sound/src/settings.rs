@@ -344,13 +344,13 @@ fn each_key(mut table: Map<String, Value>) -> Chosen {
 /// may say more than `before` did, or something newer. One that cannot be read is
 /// left as it is.
 pub fn save_changes(path: &Path, before: &Sound, after: &Sound) -> io::Result<()> {
-    let mut table = chosen::read(path)?;
     let (before, after) = (serde_json::to_value(before)?, serde_json::to_value(after)?);
     let changed = |key: &&str| at(&before, key) != at(&after, key);
-    for key in KEYS.into_iter().filter(changed) {
-        put(&mut table, key, at(&after, key));
-    }
-    chosen::write(path, &table)
+    chosen::change(path, |table| {
+        for key in KEYS.into_iter().filter(changed) {
+            put(table, key, at(&after, key));
+        }
+    })
 }
 
 #[cfg(test)]

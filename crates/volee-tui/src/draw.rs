@@ -511,6 +511,13 @@ fn for_you(app: &App, buffer: &mut Buffer, area: Rect) -> u16 {
         let words = format!(" · {words}");
         x = put(buffer, x, area.y, area.width, &words, bold(theme::YELLOW));
     }
+    // A right of the person's, which nothing proves that they gave (ADR 0066): said
+    // as long as it is on, with the key that takes it back.
+    if app.snapshot.lead_answers {
+        let key = crate::gestures::SETTINGS.label();
+        let words = format!(" · the lead answers for you ({key} changes it)");
+        x = put(buffer, x, area.y, area.width, &words, fg(theme::PEACH));
+    }
     x
 }
 

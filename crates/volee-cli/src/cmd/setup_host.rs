@@ -189,7 +189,6 @@ impl SetupHost for Host {
             SetParams {
                 key: "review.auto".to_owned(),
                 value: Some(on.into()),
-                command: false,
             },
             std::time::Duration::from_secs(10),
         )

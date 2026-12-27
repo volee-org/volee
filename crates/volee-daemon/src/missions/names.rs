@@ -303,7 +303,8 @@ pub(crate) async fn rename(
         actions.note(&NewJournalEntry {
             at: crate::acts::now_ms(),
             repo: "",
-            branch: &wanted,
+            // The first name: what every other line about it says.
+            branch: &name,
             tip: "",
             kind: "rename",
             ok: true,

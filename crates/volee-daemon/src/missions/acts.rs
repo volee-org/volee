@@ -405,15 +405,19 @@ pub(crate) async fn act(
     params: ActParams,
 ) -> Result<Answer, DaemonError> {
     let says = params.by.clone();
-    let out = match super::version::out_on_origin(shared, &params).await? {
-        Ok(out) => out,
+    let origin = match super::version::out_on_origin(shared, &params).await? {
+        Ok(origin) => origin,
         Err(why) => return Ok(Did::refused(why).answer),
     };
     let config = shared.settings.clone();
-    alone(shared, peer, says, move |here| {
-        change(here, &config, params, out.as_deref())
-    })
-    .await
+    let done = alone(shared, peer, says, move |here| {
+        change(here, &config, params, origin.out.as_deref())
+    });
+    let mut answer = done.await?;
+    if let Some(unsure) = origin.unsure.filter(|_| answer.ok) {
+        answer.message = format!("{}. {unsure}", answer.message);
+    }
+    Ok(answer)
 }
 
 /// `out`: the tag this change needs, when `origin` has it already.

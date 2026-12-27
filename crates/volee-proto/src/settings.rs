@@ -106,10 +106,6 @@ pub struct SetParams {
     /// Its new value; `None` puts its default back.
     #[serde(default)]
     pub value: Option<Value>,
-    /// It comes from a command, not from the interface: a command never changes
-    /// who answers for the person.
-    #[serde(default)]
-    pub command: bool,
 }
 
 /// Changes a setting, for the person only. What was refused says why.

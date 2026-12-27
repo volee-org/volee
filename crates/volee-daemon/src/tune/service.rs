@@ -114,8 +114,8 @@ fn own_answers(kept: &kept::Kept, session: &str, record: Option<&LaunchRecord>) 
 }
 
 /// Whether the lead answers for `session` now. When what was said of it cannot
-/// be read, it does not.
-pub(crate) fn lead_answers(shared: &Shared, session: &str) -> bool {
+/// be read, it does not. It reads files: not for async code.
+fn lead_answers(shared: &Shared, session: &str) -> bool {
     let general = shared.delegation.on();
     let own = || -> Result<Option<bool>, String> {
         let path = file(shared).map_err(|error| error.to_string())?;
@@ -134,15 +134,25 @@ pub(crate) fn lead_answers(shared: &Shared, session: &str) -> bool {
     }
 }
 
+/// The same, for async code.
+pub(crate) async fn lead_answers_now(
+    shared: &Arc<Shared>,
+    session: String,
+) -> Result<bool, DaemonError> {
+    let shared = Arc::clone(shared);
+    blocking(move || lead_answers(&shared, &session)).await
+}
+
 /// `tune.read`.
 pub(crate) async fn read(shared: &Arc<Shared>, params: AgentRef) -> Result<Tuning, DaemonError> {
     let path = file(shared)?;
     let store = crate::ui::launch_store(shared)?;
     let ui = shared.ui.get();
     let snapshot = ui.and_then(|ui| ui.with_roles()).unwrap_or_default();
-    let general = shared.delegation.on();
+    let delegation = Arc::clone(&shared.delegation);
     let session = params.session_id;
     blocking(move || {
+        let general = delegation.on();
         let known = known(&store, &snapshot, &session)?;
         let kept = kept::read(&path)?;
         let (agent, record) = (&known.agent, known.record.as_ref());
@@ -198,9 +208,10 @@ pub(crate) async fn ask(
         Ok(lead) => lead.map(|lead| (lead.session_id.clone(), display_name(lead))),
         Err(why) => return Ok(acted(false, why)),
     };
-    let general = shared.delegation.on();
+    let delegation = Arc::clone(&shared.delegation);
     let asides = path.with_file_name(crate::asides::FILE);
     let done = blocking(move || {
+        let general = delegation.on();
         let known = known(&store, &snapshot, &session)?;
         let name = display_name(&known.agent);
         valid(&wanted, &known.models)?;

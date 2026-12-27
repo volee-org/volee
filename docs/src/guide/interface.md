@@ -67,7 +67,7 @@ See [the decision](../adr/0029-stale-window-warning.md).
 | `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
 | `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
 | `3` | **Messages** | Two tabs, `h` and `l` go from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
+| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)), nothing for a [setting](configuration.md): its line says from where it was changed |
 | `5` | **Worktrees** | The worktrees of your repositories |
 
 With no agent yet, the Tree shows how volee fits together, and `space u d` opens the

@@ -114,6 +114,11 @@ impl Open {
         !self.windows().open.is_empty()
     }
 
+    /// Whether one is open in the process `pid`.
+    fn is_in(&self, pid: u32) -> bool {
+        self.windows().open.values().any(|open| *open == Some(pid))
+    }
+
     /// What the terminal of `pid` says of its focus.
     fn focus(&self, pid: u32, focused: bool) {
         let mut windows = self.windows();
@@ -162,6 +167,12 @@ impl Ui {
     /// was given is among them.
     pub(crate) fn launches(&self) -> watch::Receiver<u64> {
         self.launched.subscribe()
+    }
+
+    /// Whether the process `peer` has an open interface: what the daemon sees, not
+    /// what the process says of itself.
+    pub(crate) fn is_open_in(&self, peer: Option<u32>) -> bool {
+        peer.is_some_and(|pid| self.open.is_in(pid))
     }
 }
 
@@ -451,16 +462,16 @@ async fn feed(
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
-            built.unreadable = settings.live.trouble();
-            built
+            let settled = settings.live.read_now();
+            built.unreadable = settled.trouble();
+            built.lead_answers = settled.on(crate::settings::ANSWERS);
+            built.settings = settled.rows().to_vec();
+            (built, settled)
         })
         .await;
         match built {
-            Ok(mut snapshot) => {
-                snapshot.lead_answers = shared.delegation.on();
-                snapshot.settings = shared.live.rows().to_vec();
-                snapshot.lead_first =
-                    crate::delegation::lead_first(&snapshot, shared.live.reports());
+            Ok((mut snapshot, settings)) => {
+                snapshot.lead_first = crate::delegation::lead_first(&snapshot, settings.reports());
                 // The time of the reading moves at every poll and is not a
                 // change.
                 let same = |a: &Snapshot, b: &Snapshot| {
@@ -488,7 +499,7 @@ async fn feed(
                 // lead has first (ADR 0031) becomes new to them when it is due.
                 let (calls, next) = crate::delegation::calls_the_person(
                     &published,
-                    shared.live.reports(),
+                    settings.reports(),
                     crate::acts::now_ms(),
                 );
                 let mut rung = Rung::default();
@@ -503,9 +514,9 @@ async fn feed(
                 }
                 rings_at = next.into_iter().chain(rung.next).min();
                 if let Some(notifier) = &notifier {
-                    let anywhere = shared.live.on(crate::settings::UNFOCUSED);
+                    let anywhere = settings.on(crate::settings::UNFOCUSED);
                     let watching = open.any() && (open.looked_at() || !anywhere);
-                    let silent = watching || !shared.live.on("notifications.enabled");
+                    let silent = watching || !settings.on("notifications.enabled");
                     told.tell(notifier, &calls, silent, rung.quiet);
                 }
             }

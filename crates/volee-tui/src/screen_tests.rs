@@ -1685,6 +1685,22 @@ fn finished_work_is_in_the_header_and_merged_work_says_so() {
 }
 
 #[test]
+fn a_lead_that_answers_for_the_person_is_said_as_long_as_it_does() {
+    let mut app = app();
+    let says = "the lead answers for you (, changes it)";
+    assert!(!screen(&mut app, 80, 24).contains(says));
+    let mut on = snapshot();
+    on.lead_answers = true;
+    app.take(on);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains(says), "{width}x{height}\n{shown}");
+    }
+    app.take(snapshot());
+    assert!(!screen(&mut app, 80, 24).contains(says));
+}
+
+#[test]
 fn a_second_repository_is_typed_right_after_the_first() {
     for (width, height) in SIZES {
         let mut app = app();

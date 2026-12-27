@@ -166,7 +166,7 @@ def run(j):
     one.keys("Escape", "4")
     one.show("the Journal")
     j.check("the Journal says who changed what",
-            one.sees("lead.answers: off → on, by you", timeout=20), one.screen())
+            one.sees("lead.answers: off → on, in volee", timeout=20), one.screen())
     j.check("and what did not go through volee", one.sees("not chosen in volee"), one.screen())
     two.keys("Escape")
     small.keys("Escape")
