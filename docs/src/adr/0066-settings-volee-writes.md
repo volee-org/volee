@@ -66,10 +66,17 @@ Journal says it did not go through volee.
 **What cannot be read gives nothing away.** When a file cannot be read, or
 `config.lua` does not load, the lead does not answer. The other settings keep what
 the daemon remembers of the person's choice. When it remembers nothing, the reviews
-are off, since they spend a quota, and the rest is at its default: volee does not
-go silent because of a broken file. The daemon also remembers what `config.lua` said
-when it last loaded: a "no" to the reviews written there still holds after a restart,
-and the window says why.
+are off, since they spend a quota, and the rest is at its default: a broken file
+never cuts the notifications nor the reports. The daemon also remembers what
+`config.lua` said when it last loaded: a "no" to the reviews written there still
+holds after a restart, and the window says why.
+
+**Only the sounds may fall silent, and never without a word.** Each key of
+`sound.json` is read apart, so a wrong one costs no other. Where a wrong one may have
+asked for silence, the sounds it is about are silent: someone who cut them is not
+woken by a typing mistake. The notification does not follow: a `notify_unfocused` or
+`quiet_hours` that cannot be read leaves it as it is by default. The screen names the
+file, the key and what it cuts, until it is corrected.
 
 **The automatic review follows at once, both ways.** Switched off, no review starts
 any more, one that waits for its turn included; one that runs ends. Switched on, it
