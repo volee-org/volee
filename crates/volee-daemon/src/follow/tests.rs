@@ -924,8 +924,11 @@ fn worker(mission: &str) -> Role {
     }
 }
 
+/// What happened, what volee kept, what Claude Code lists, and what else is seen.
+type Case = (&'static str, Desk, Vec<(&'static str, u32)>, Fake);
+
 /// The three ways to be in doubt about `a`, with the session it may go on in.
-fn doubts() -> Vec<(&'static str, Desk, Vec<(&'static str, u32)>, Fake)> {
+fn doubts() -> Vec<Case> {
     let killed = Desk::new();
     killed.mission();
     // Its hooks say that it ended another way than its copy does.

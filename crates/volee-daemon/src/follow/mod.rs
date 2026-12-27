@@ -262,11 +262,11 @@ pub(crate) fn go_on(
         return Ok(None);
     }
     let failed = |error: volee_store::StoreError| error.to_string();
-    let was = role_of(store, dir, from).0;
+    let before = role_of(store, dir, from).0;
     store.go_on(from, into, via.word(), at).map_err(failed)?;
     carry(store, dir)?;
-    if let Some(was) = was {
-        complete(dir, into, &was)?;
+    if let Some(before) = before {
+        complete(dir, into, &before)?;
     }
     let (role, name) = role_of(store, dir, into);
     if let Some(role) = role.filter(|role| *role != Role::Alone) {
