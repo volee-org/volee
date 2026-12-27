@@ -87,6 +87,7 @@ Everywhere:
 | `o` | Open: the whole request, the finished work, or the agent's card, which starts with a line on what the agent is for |
 | `b` | [The birds](birds.md): the same agents in a tree |
 | `w` | [Write](#writing-to-an-agent) to the selected agent, without opening it |
+| `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words) |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
@@ -96,12 +97,6 @@ Everywhere:
 
 The keys that answer a permission or a question, and those that act on finished
 work, are on [decisions and finished work](decisions.md).
-
-volee holds a question for an hour. When that ends, or when the session's hooks
-never reached volee, the agent still waits in Claude Code: it stays in For you,
-and its card and `o` sheet say that the question can only be answered in the
-agent's terminal now. `↵` opens the agent there (`claude attach` for a session
-of the background, the live view for a pane).
 
 A key is on screen only when it can act now: no `d` on an agent that changed
 nothing, no `m` on work that is not finished, no *view in* without a pane to go
@@ -127,6 +122,38 @@ than its window is read to its end first: `j` goes down, `G` to the end. See
 
 Quitting while `C` or `F` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
+
+### A question volee no longer holds
+
+volee holds a question for a day. The hold may end before: a connection to Claude Code
+written before 0.26 says an hour, and it ends when the daemon stops. The
+question stays in For you, and what `↵` does depends on its session:
+
+- it still shows its dialog: only its terminal takes the answer, and volee says so. `↵`
+  opens the agent there (`claude attach` for a session of the background, the live
+  view for a pane). The same holds when the session's hooks never reached volee;
+- it has ended (Claude Code can stop a session that rests): you answer as usual, and
+  volee sends your answer as your message, with the question, which starts the
+  session again.
+
+### An agent that waits in its words
+
+An agent sometimes ends its turn with "I wait for your go" and asks nothing. volee counts
+it among those that wait for you, in red, in every list, with its sentence, and calls
+you as for a question:
+
+| volee says | From where |
+| --- | --- |
+| `waits for you` | The agent said so itself, with [`volee waits`](cli.md) |
+| `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
+
+`w` answers it without opening it, `↵` opens its conversation. `x` says that it does not
+wait for you: the line goes, until the agent says it again in a later turn. `x` works only
+on a guess. A wait ends when you speak to the agent, from volee or in its terminal; a
+guess ends also when another agent speaks to it.
+
+volee reads these words from Claude Code's hooks. From another AI, only `volee waits` and
+[`ask_human`](../reference/mcp.md) say that it waits.
 
 ## Windows
 
@@ -885,7 +912,8 @@ with a sample of what the colors say.
 ## Sound
 
 `space u n` opens the sound window: whether a sound plays, the volume, and for a
-question, a permission request and finished work, whether it plays and which
+question (and an agent that waits for you in its words), a permission request and
+finished work, whether it plays and which
 sound. `↑↓` moves between lines, `←→` changes the line (the volume by 5, or the
 next system sound), `space` switches a line on or off, `p` plays the sound of the
 line at the volume shown, `↵` keeps what you chose and `esc` goes back.
@@ -895,10 +923,16 @@ whether or not an interface is open. A line `config.lua` sets is marked
 `(config.lua)` and does not change here. Only a question rings by default; see
 [`sound`](configuration.md#sound) for the keys and for what counts as one sound.
 
+What still waits after half an hour plays its sound once more, then never again:
+`remind_after`, and `quiet_hours` for the night, in
+[`config.lua`](configuration.md#sound).
+
 `volee sound` does the same from the command line.
 
 ## Notifications
 
-When an agent starts waiting for you and no volee interface is open, the daemon
-shows a system notification. See
-[`notifications`](configuration.md#notifications).
+When an agent starts waiting for you and no volee interface is open, or none of those
+open has the focus, the daemon shows a system notification: one for each, never
+repeated. volee knows the focus only from a terminal that reports it (in tmux, with
+`set -g focus-events on`); one that does not counts as looked at. See
+[`notifications`](configuration.md#notifications) and `sound.notify_unfocused`.

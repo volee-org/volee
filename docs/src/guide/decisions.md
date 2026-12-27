@@ -26,7 +26,8 @@ nothing in the terminal; volee offers to update it when it starts.
 
 If you answer in the agent's terminal first, the request leaves volee. Questions
 asked with [`ask_human`](../reference/mcp.md) appear among them and wait without
-limit.
+limit. What becomes of a question volee can no longer hold, and of an agent that waits
+without asking one, is in [the interface](interface.md#a-question-volee-no-longer-holds).
 
 ## Finished work
 

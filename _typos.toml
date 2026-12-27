@@ -10,6 +10,8 @@ extend-exclude = [
     "*.svg",
     "crates/*/tests/fixtures/",
     "**/snapshots/*.snap",
+    # French sentences, read by the daemon.
+    "crates/volee-daemon/src/waits/words/tests.rs",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]

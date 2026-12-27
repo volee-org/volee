@@ -1,6 +1,7 @@
 # 0045. volee lists what is wrong by itself, when asked
 
-- Status: Accepted
+- Status: Accepted. [0065](0065-an-agent-never-waits-in-silence.md) adds a fifth kind,
+  `not-asked`.
 - Date: 2026-12-24
 
 ## Context
