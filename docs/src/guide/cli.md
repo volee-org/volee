@@ -89,6 +89,7 @@ volee anomalies [--json]           # what volee finds wrong by itself
 volee agents [--all] [--json]      # Claude Code's sessions: repository, branch, distance from the base
 volee mission ls [--all] [--json]  # the open missions; --all adds the closed ones
 volee mission show <name> [--json] # what it has to do: each action, its state, its result
+volee mission rename <name> <new name> # another name to show; its branch keeps the old one
 volee mission close <name> [--summary <line>] [--dry-run] [--json]
 volee events [--session <id>] [--limit <n>] [--json]
 ```
@@ -104,6 +105,13 @@ session and the mission ([ADR 0045](../adr/0045-volee-lists-its-anomalies.md)).
 An answer given through volee is an `Answered` event, by you or by the lead.
 `volee events` reads the database, so it works with the daemon stopped. It has the
 last 14 days unless [`history.days`](configuration.md#history) says otherwise.
+
+`volee mission rename` gives a mission another name to show ([Another
+name](interface.md#another-name-for-a-mission)). Its agents, its branch, its folder and
+its journal stay as they are, and every command takes any name it had. It is
+for you and the lead above the mission, on a closed mission too. `volee mission ls`
+shows the name it was opened with beside, in parentheses; giving it that name again
+takes the other one away.
 
 `volee mission close` closes a mission exactly as `space a c` does, with the
 same refusal and the same tidying ([Closing a

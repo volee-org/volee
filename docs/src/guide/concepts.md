@@ -96,6 +96,8 @@ instead.
   known, and you may still release, once you read that. Tests that failed, even a
   part, hold the release back, and volee names the command that clears it; what
   agents proposed does not.
+- The name you gave the mission is shown first, its number beside (`space a n`,
+  [Another name](interface.md#another-name-for-a-mission)).
 - The number may change until the release (`volee mission version`), to one that
   is not released yet. The name of the mission and its branch stay. When a tag has its
   number and its release did not start in volee before, volee does not say whose it is:

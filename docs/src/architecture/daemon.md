@@ -205,6 +205,13 @@ whom, and which missions are closed. A mission is closed by you, or by an
 agent you asked ([ADR 0019](../adr/0019-closing-a-mission.md),
 [ADR 0028](../adr/0028-closing-a-mission-tidies.md)).
 
+A mission is told apart by the name it was opened with, everywhere and for good. The name
+it is shown with is a list of its own (`missions/names.rs`, kept under
+`mission-names` in the database): the snapshot says it on the card of the mission, and
+a request that names a mission by another of its names gets the first one before its
+handler reads it (`handlers.rs`). Nothing else in the daemon knows that a mission has
+two names ([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
+
 ## Store
 
 One SQLite database (`volee.db`, WAL) in the state directory: hook events (raw,

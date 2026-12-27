@@ -95,6 +95,7 @@
   - [0065. An agent never waits for the person in silence](adr/0065-an-agent-never-waits-in-silence.md)
   - [0066. Settings volee writes](adr/0066-settings-volee-writes.md)
   - [0067. The settings of an agent change while it lives](adr/0067-the-settings-of-one-agent.md)
+  - [0068. A mission is shown with another name, and keeps its own](adr/0068-a-mission-has-another-name.md)
   - [Template](adr/template.md)
 
 # Project

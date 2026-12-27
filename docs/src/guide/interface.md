@@ -238,6 +238,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space a a` | [Link](#roles-and-linking) the selected session (also `L`) |
 | `space a u` | Unlink it: back to *on its own* |
 | `space a t` | Tell it the role that waits, now |
+| `space a n` | [Give the mission another name](#another-name-for-a-mission) |
 | `space a c` | [Close the mission](#closing-a-mission) of the selected agent |
 | `space a z` | Put away what is over: [every mission that is to close](#the-missions-that-are-over), or [work nobody took](#work-nobody-took) |
 | `space a k` | [End the selected agent](#ending-an-agent) |
@@ -654,6 +655,24 @@ as an action in progress or asked does. An action, or a release, that its agent 
 `not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
 the number. When its tag is out, `y` opens the window that closes the mission. Nothing
 is released or closed by itself.
+
+## Another name for a mission
+
+A mission is named when it is opened, when the least is known of it. Select one of its
+agents and press `space a n`: type the new name (up to 40 letters, digits, `-`, `_`
+or `.`), then `↵`. It is on every screen at once. A mission that prepares a version shows
+your name first, then its number.
+
+Nothing else moves. Its agents go on, its branch is still `mission/<first name>`, its
+folder, its journal and its results are the same, and the session of its coordinator
+keeps its name: the card of an agent (`o`) says `opened as`. The first name, and any it had
+in between, still mean it, in a command and for its agents. So a name another
+mission has or had is refused. The first name, typed again, takes the other one away.
+
+Your lead may do the same with `volee mission rename <name> <new name>`, for the
+missions under it; its coordinator and its workers may not. A closed mission is named with that
+command. The Journal says who did it
+([ADR 0068](../adr/0068-a-mission-has-another-name.md)).
 
 ## Closing a mission
 
