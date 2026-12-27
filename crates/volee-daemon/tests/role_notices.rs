@@ -123,6 +123,7 @@ async fn start() -> Running {
             database: database.clone(),
             hold: HoldSettings {
                 permission_timeout: Duration::from_secs(600),
+                question_timeout: Duration::from_secs(600),
             },
         }),
         agents_view: Some(AgentsViewConfig {

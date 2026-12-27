@@ -958,6 +958,8 @@ fn a_mission_that_is_over_leaves_the_tree_and_the_birds_once_it_is_read() {
     app.selected = Some(node.clone());
     assert!(drawn(&app).starts_with(&["login-times".to_owned(), node]));
     look(&mut app, "over_tree");
+    // The card of a mission nobody leads says how to close it.
+    assert!(screen(&mut app, 80, 24).contains("space a c close"));
     key(&mut app, KeyCode::Char('2'));
     look(&mut app, "over_all");
 }

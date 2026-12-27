@@ -435,7 +435,7 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
-            "  w  L  A      write to the agent; link it; resume the cut ones",
+            "  w  L  A  x   write; link; resume the cut; not waiting for me",
             text,
         ),
         (

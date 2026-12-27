@@ -605,10 +605,8 @@ impl App {
             self.selected = next
                 .or_else(|| waiting.map(|a| a.session_id.clone()))
                 .or_else(|| {
-                    self.snapshot
-                        .decisions
-                        .first()
-                        .map(|d| d.session_id.clone())
+                    let first = self.cards().next();
+                    first.map(|d| d.session_id.clone())
                 });
         }
         // Opens once: on All until a lead or a mission exists.
@@ -650,10 +648,25 @@ impl App {
     }
 
     pub(crate) fn decision(&self, session: &str) -> Option<&DecisionCard> {
-        self.snapshot
-            .decisions
-            .iter()
-            .find(|d| d.session_id == session)
+        self.cards().find(|d| d.session_id == session)
+    }
+
+    /// Since when `agent` waits for the person, when volee only reads it in its
+    /// last words. What it declares, a question or a permission is no guess.
+    pub(crate) fn guessed_wait(&self, agent: &UiAgent) -> Option<i64> {
+        let guessed = self.own_status(agent) == Status::InWords { declared: false };
+        let wait = agent.waits_for_person.as_ref()?;
+        guessed.then_some(wait.since)
+    }
+
+    /// Every request that can be answered here: those volee holds, then the
+    /// questions whose hold ended, when the daemon can still send their answer as
+    /// a message (ADR 0065).
+    pub(crate) fn cards(&self) -> impl Iterator<Item = &DecisionCard> {
+        let late = self.snapshot.lapsed.iter();
+        let late = late.filter(|late| late.only_there.is_none());
+        let held = self.snapshot.decisions.iter();
+        held.chain(late.map(|late| &late.card))
     }
 
     pub(crate) fn own_status(&self, agent: &UiAgent) -> Status {
@@ -765,8 +778,12 @@ impl App {
     /// unread: the numbers every view shows.
     pub(crate) fn counts(&self) -> (usize, usize) {
         let agents = &self.snapshot.agents;
-        let there =
-            |a: &UiAgent| a.alive || a.preparation.is_some() || a.waits_for_person.is_some();
+        let there = |a: &UiAgent| {
+            a.alive
+                || a.preparation.is_some()
+                || a.waits_for_person.is_some()
+                || self.decision(&a.session_id).is_some()
+        };
         let waiting = agents
             .iter()
             .filter(|a| there(a) && self.status(a).waits_for_you());

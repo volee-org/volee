@@ -21,13 +21,13 @@ expression: "screen(&mut app, width, height)"
 │                        │ ┃       ║                                                              ║┃
 │                        │ ┃       ║  l new lead       a session you talk to                      ║┃
 │                        │ ┃       ║  w new mission    say what: one agent does it all            ║┃
-╰─ ? keys ───────────────╯ ┗━ + zoo║  m coordinated    its coordinator starts several agents      ║┛
-╭─ ▸ worker · api-orders · permissi║  s write to it    without opening it, and followed (also w)  ║╮
-│ Bash  pytest tests/orders -q     ║  a link…          put the selected one under a lead          ║│
-│       Run the order tests        ║  u unlink         back to: on its own                        ║│
-│ y allow once  n deny  r reason  t║  p prepare        what runs in a new worktree first          ║│
-│                                  ║  k end agent      asks first, never by typing                ║│
-│                                  ║                                                              ║│
+│                        │ ┃       ║  m coordinated    its coordinator starts several agents      ║┃
+│                        │ ┃       ║  s write to it    without opening it, and followed (also w)  ║┃
+╰─ ? keys ───────────────╯ ┗━ + zoo║  a link…          put the selected one under a lead          ║┛
+╭─ ▸ worker · api-orders · permissi║  u unlink         back to: on its own                        ║╮
+│ Bash  pytest tests/orders -q     ║  p prepare        what runs in a new worktree first          ║│
+│       Run the order tests        ║  k end agent      asks first, never by typing                ║│
+│ y allow once  n deny  r reason  t║                                                              ║│
 │ repo shop-api · branch feat/order║  esc close   ⌫ back                                          ║│
 │ ↵ View    w Write    d Diff    L ║                                                              ║│
 ╰──────────────────────────────────╚══════════════════════════════════════════════════════════════╝╯

@@ -17,12 +17,12 @@ expression: shown
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ on its own · try-ratatui · idle ───────────────────────────────── 52 min ─╮
-│ Waits for its next instruction.                                              │
-│                                                                              │
-│                                                                              │
-│ repo sandbox · branch main · on its own                                      │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
   ALL   try-ratatui    . 1 hidden   ↵ view   o open   ␣ menu   ? help   q quit

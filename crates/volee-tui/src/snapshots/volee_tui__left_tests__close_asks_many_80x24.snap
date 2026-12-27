@@ -17,12 +17,12 @@ expression: "screen(&mut app, 80, 24)"
 ┃  ║  worker-9: no proof that its work landed: no merged pull request       ║  ┃
 ┃  ║  holds it.                                                             ║  ┃
 ┃  ║  ▸ set aside: remove its worktree                                      ║  ┃
-┗━ ║                                                                        ║ ━┛
-╭─ ║  The mission is marked closed, with today's date and this line:        ║ ─╮
-│ W║  │ Sell more than one thing▏                                           ║  │
-│  ║  No other branch is deleted. A worker that stays is listed under this  ║  │
-│  ║  mission.                                                              ║  │
-│ r║                                                                        ║  │
-│ ↵║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  │
-╰──╚════════════════════════════════════════════════════════════════════════╝──╯
+┃  ║                                                                        ║  ┃
+┃  ║  The mission is marked closed, with today's date and this line:        ║  ┃
+┃  ║  │ Sell more than one thing▏                                           ║  ┃
+┃  ║  No other branch is deleted. A worker that stays is listed under this  ║  ┃
+┃  ║  mission.                                                              ║  ┃
+┃  ║                                                                        ║  ┃
+┃  ║  ↑↓ tab what becomes of each   ↵ close   ^u clear   esc cancel         ║  ┃
+┗━ ╚════════════════════════════════════════════════════════════════════════╝ ━┛
   CONFIRM   try-ratatui                                   ↵ close   esc cancel

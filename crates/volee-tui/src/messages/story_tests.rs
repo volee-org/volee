@@ -336,5 +336,8 @@ fn a_picture_of_a_big_night() {
         worst = worst.max(took);
         all += took;
     }
-    println!("first {first:?}, then {:?} each, {worst:?} at worst", all / 200);
+    println!(
+        "first {first:?}, then {:?} each, {worst:?} at worst",
+        all / 200
+    );
 }

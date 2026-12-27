@@ -17,12 +17,12 @@ expression: "screen(&mut app, size)"
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + cards ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ lead · lead-shop · working ────────────────────────────────────── 12 min ─╮
-│ working                                                                      │
-│                                                                              │
-│                                                                              │
-│ repo shop · branch main · lead                                               │
-│ ↵ View    w Write    L Link    o Open its card    / Filter                   │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   lead-shop                  ↵ view   o open   ␣ menu   ? help   q quit

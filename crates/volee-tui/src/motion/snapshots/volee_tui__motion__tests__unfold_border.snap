@@ -31,7 +31,7 @@ expression: text(&buffer)
 │ where    a terminal          │ ┃                                    ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │                          ●  ┃│                                    │
 │                              │ ┃                                    ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │                          ●  ┃│                                    │
 │ ◇ cart totals                │ ┃                                    ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │                          ●  ┃│                                    │
-│ ▷ cargo test --workspace     │ ┃                                    ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                             ┃│                                    │
+│ ▷ cargo test --workspace     │ ┃                                    ┗━ + zoom · o answer ━━━┛  ╰───────────────────────╯                             ┃│                                    │
 │ ◎ watch the build            │ ┃                                      ╰─◆ cart tota… ⠧ 2 min                                                         ┃│                                    │
 │ ▫ gate.sh                    │ ┃                                      ╰─◎ watch the… ⠧ 4 min                                                         ┃│                                    │
 │                              │ ┃                                      ╰─▶ cargo tes… ⠧ 5 min                                                         ┃│                                    │
@@ -42,12 +42,12 @@ expression: text(&buffer)
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
-╰──────────────────────────────╯ ┗━ + zoom · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛╰────────────────────────────────────╯
 ╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
 │ Bash  pytest tests/orders -q                                                                                                                                                               │
 │       Run the order tests                                                                                                                                                                  │
 │ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
-│                                                                                                                                                                                            │
 │ repo shop-api · branch feat/orders · worker of checkout                                                                                                                                    │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

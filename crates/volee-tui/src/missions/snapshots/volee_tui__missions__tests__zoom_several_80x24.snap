@@ -8,8 +8,9 @@ expression: shown
 ┏━ TREE · search-cart · zoom ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃  search-cart · Search inside the cart                  asked by lead, 07:40  ┃
 ┃  mission/search-cart                                        shop-api → main  ┃
-┃                                                                    ↓ 1 more  ┃
+┃                                                                              ┃
 ┃  ▸ ● 1  Index the cart lines                           opus medium   20 min  ┃
+┃    ● 2  Draw the search box                            opus medium   18 min  ┃
 ┃  n new action   esc back                                                     ┃
 ┃                              ▸◆ search-cart  ●                               ┃
 ┃                   ┌───────────────────┴──────────────────┐                   ┃
@@ -17,12 +18,11 @@ expression: shown
 ┃ │ ○ idle · 3 min                    │  │ ● working · 20 min                │ ┃
 ┃ │ shop-web                          │  │ shop-api                          │ ┃
 ┃ │ no commit                         │  │ no commit                         │ ┃
-┗━ esc back · 0 auto ━━ ▾ 2 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-╭─ ▸ mission · search-cart · working ──────────────────────────────────────────╮
-│ working                                                                      │
-│ Mission: Search inside the cart                                              │
-│ 2 doing                                                                      │
-│ repo shop-api · 2 agents                                                     │
-│ / Filter                                                                     │
-╰──────────────────────────────────────────────────────────────────────────────╯
+┃ ╰───────────────────────────────────╯  ╰───────────────────────────────────╯ ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┃                                                                              ┃
+┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   TREE   search-cart                                  ␣ menu   ? help   q quit

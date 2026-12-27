@@ -19,7 +19,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use volee_core::state::{AgentState, InputRequest};
-use volee_proto::act::Acted;
+use volee_proto::act::{Acted, DecideParams, Decision};
+use volee_proto::letters::{LetterState, SendLetter};
 use volee_proto::ui::{DecisionCard, DecisionKind, Settled, UiAgent, WaitsForPerson};
 use volee_proto::waits::{DeclareWait, Lapsed, MAX_WHY, SetWaitAside};
 use volee_store::{NewJournalEntry, Store, StoreError};
@@ -180,7 +181,9 @@ impl Kept {
             kept.declared.entry(end).or_insert(said);
         }
         for (session, since) in aside {
-            kept.aside.entry(ways.end(&session).to_owned()).or_insert(since);
+            kept.aside
+                .entry(ways.end(&session).to_owned())
+                .or_insert(since);
         }
         kept.write(store, now_ms())?;
         Ok(true)
@@ -224,6 +227,13 @@ fn rests(agent: &UiAgent) -> bool {
         )
 }
 
+/// Whether a message of the person is on its way to it.
+fn answered(agent: &UiAgent) -> bool {
+    agent.letter.as_ref().is_some_and(|letter| {
+        letter.from.is_none() && matches!(letter.state, LetterState::Waiting | LetterState::Sent)
+    })
+}
+
 /// Whether somebody ended it on purpose, or its work is over: nobody waits.
 fn is_over(agent: &UiAgent, closed: bool) -> bool {
     agent.ended.is_some() || agent.left_by.is_some() || closed
@@ -253,9 +263,13 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
             continue;
         }
         let digest = (scene.digest)(session);
-        if let Some(question) = lapsed_of(agent, scene.settled, &digest, scene.now) {
-            lapsed.push(question);
-        } else if rests(agent) {
+        let question = lapsed_of(agent, scene.settled, &digest, scene.now);
+        if let Some(question) = question {
+            // Answered, or set aside, already.
+            if scene.kept.aside.get(session) != Some(&question.card.created_at) {
+                lapsed.push(question);
+            }
+        } else if rests(agent) && !answered(agent) {
             agent.waits_for_person = scene.kept.wait(session, agent.parent.is_some(), &digest);
         }
     }
@@ -374,6 +388,78 @@ pub(crate) async fn declare(
     })
 }
 
+/// The person's words that answer the questions of `card`.
+fn reply(card: &DecisionCard, decision: Decision) -> Result<String, String> {
+    match decision {
+        Decision::Answer { answers } => {
+            crate::decisions::whole(&card.questions, &answers)?;
+            let lines = crate::decisions::question_texts(&card.questions)
+                .into_iter()
+                .map(|question| {
+                    let answer = answers.get(&question).map_or("", |a| a.trim());
+                    format!("You asked: {question}\nMy answer: {answer}")
+                });
+            Ok(lines.collect::<Vec<_>>().join("\n\n"))
+        }
+        Decision::Deny { message } => {
+            let why = message.filter(|m| !m.trim().is_empty());
+            let why = why.unwrap_or_else(|| "Go on without an answer.".to_owned());
+            Ok(format!(
+                "You asked: {}\nI do not answer it. {why}",
+                card.summary
+            ))
+        }
+        Decision::Allow { .. } => Err("a question is answered, not allowed".to_owned()),
+        Decision::Terminal => Err("its session no longer asks in its terminal".to_owned()),
+    }
+}
+
+/// `decisions.decide` on a question whose hold ended: the answer goes as a
+/// message of the person (ADR 0051), which starts the session again if need be.
+/// The caller was judged.
+pub(crate) async fn answer(
+    shared: &Arc<Shared>,
+    peer: Option<u32>,
+    params: DecideParams,
+) -> Result<Acted, DaemonError> {
+    let snapshot = shared.ui.get().and_then(|ui| ui.newest());
+    let lapsed = snapshot
+        .as_ref()
+        .and_then(|now| now.lapsed.iter().find(|l| l.card.id == params.id));
+    let Some(lapsed) = lapsed else {
+        return Ok(no(
+            "this question is gone: it was answered, or its agent went on",
+        ));
+    };
+    if let Some(why) = &lapsed.only_there {
+        return Ok(no(why.clone()));
+    }
+    let text = match reply(&lapsed.card, params.decision) {
+        Ok(text) => text,
+        Err(why) => return Ok(no(why)),
+    };
+    let (session, asked) = (lapsed.card.session_id.clone(), lapsed.card.created_at);
+    let letter = SendLetter {
+        to: session.clone(),
+        text,
+        // Answered twice, it is still one message.
+        key: params.id,
+        by: None,
+    };
+    let sent = crate::letters::send(shared, peer, letter).await?;
+    if let Some(why) = sent.refused {
+        return Ok(no(why));
+    }
+    change(shared, move |kept| {
+        kept.aside.insert(session, asked);
+    })
+    .await?;
+    Ok(Acted {
+        ok: true,
+        message: String::new(),
+    })
+}
+
 /// `waits.set_aside`: the person says that this agent does not wait for them.
 pub(crate) async fn set_aside(
     shared: &Arc<Shared>,
@@ -389,7 +475,11 @@ pub(crate) async fn set_aside(
         .iter()
         .find(|a| a.session_id == params.session_id);
     let waits = agent.and_then(|a| a.waits_for_person.as_ref());
-    if waits.is_none_or(|wait| wait.since != params.since) {
+    let lapsed = snapshot
+        .lapsed
+        .iter()
+        .any(|l| l.card.session_id == params.session_id && l.card.created_at == params.since);
+    if !lapsed && waits.is_none_or(|wait| wait.since != params.since) {
         return Ok(no("it no longer waits for that"));
     }
     note(shared, agent, "set aside: it does not wait for the person");

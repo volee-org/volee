@@ -9,16 +9,19 @@
 //! The daemon has no chime unless its caller gives one, so that a test never
 //! plays anything.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
-use volee_proto::ui::{DecisionKind, Snapshot};
+use chrono::Timelike as _;
+use volee_proto::ui::Snapshot;
 use volee_sound::{Kind, Settings};
+
+use crate::calls::{self, Call, Seen};
 
 /// The shortest time between two sounds: questions that come one after the
 /// other are one sound, not a burst.
-const GAP: Duration = Duration::from_secs(3);
+const GAP_MS: i64 = 3_000;
+const MINUTE_MS: i64 = 60_000;
 
 type ReadSettings = Arc<dyn Fn() -> Settings + Send + Sync>;
 type PlayKind = Arc<dyn Fn(Kind, &Settings) + Send + Sync>;
@@ -50,6 +53,11 @@ impl Chime {
         }
     }
 
+    /// Whether a notification shows while no open interface has the focus.
+    pub(crate) fn notifies_unfocused(&self) -> bool {
+        (self.settings)().notify_unfocused
+    }
+
     /// The system's: the player of the settings, else the first one found.
     /// `home` finds sounds named `~/...` and the person's own.
     pub fn system(
@@ -70,6 +78,33 @@ impl Chime {
     }
 }
 
+/// A time, as the clock and the calendar of the machine say it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moment {
+    /// Milliseconds since the Unix epoch.
+    pub(crate) at: i64,
+    /// The minute of the day, for the quiet hours.
+    pub(crate) minute: u16,
+}
+
+impl Moment {
+    pub(crate) fn now() -> Self {
+        let time = chrono::Local::now();
+        Self {
+            at: crate::acts::now_ms(),
+            minute: u16::try_from(time.hour() * 60 + time.minute()).unwrap_or_default(),
+        }
+    }
+}
+
+/// A call that was heard, or was there when the daemon started.
+#[derive(Clone, Copy, Debug)]
+struct Called {
+    at: i64,
+    /// It rang its second and last time.
+    reminded: bool,
+}
+
 /// What git said of the agents of a snapshot. Work that git has not shown yet
 /// is not work that is missing.
 #[derive(Debug, Default)]
@@ -87,20 +122,22 @@ pub(crate) struct GitRead {
 pub(crate) struct Heard {
     /// When the daemon started, in milliseconds since the Unix epoch.
     started: i64,
-    /// The requests of the last snapshot; `None` before the first.
-    requests: Option<HashSet<String>>,
+    seen_calls: Seen,
+    /// When each call first rang, for its one reminder.
+    called: HashMap<String, Called>,
     /// The agents that had finished; `None` before git was read.
     finished: Option<HashSet<String>>,
     /// The agents seen, and those among them git never answered for.
     seen: HashSet<String>,
     unread: HashSet<String>,
-    last: Option<Instant>,
+    last: Option<i64>,
 }
 
 impl Heard {
     pub(crate) fn new(started: i64) -> Self {
         Self {
             started,
+            seen_calls: Seen::new(started),
             ..Self::default()
         }
     }
@@ -141,19 +178,32 @@ impl Heard {
         news
     }
 
-    /// The kinds that are new in `snapshot`. All of its requests and finished
-    /// agents are remembered.
-    fn fresh(&mut self, snapshot: &Snapshot, git: &GitRead) -> Vec<Kind> {
-        let mut fresh = Vec::new();
-        for card in &snapshot.decisions {
-            if crate::notify::is_news(self.requests.as_ref(), card, self.started) {
-                fresh.push(match card.kind {
-                    DecisionKind::Question => Kind::Question,
-                    DecisionKind::Permission => Kind::Permission,
-                });
-            }
+    /// The kinds that are new in `snapshot`, whose calls are `calls`. All of
+    /// them and the finished agents are remembered.
+    fn fresh(
+        &mut self,
+        snapshot: &Snapshot,
+        calls: &[Call<'_>],
+        git: &GitRead,
+        now: i64,
+        delay: i64,
+    ) -> Vec<Kind> {
+        let new = self.seen_calls.fresh(snapshot, calls);
+        self.called.retain(|id, _| self.seen_calls.has(id));
+        for call in calls {
+            let is_new = new.contains(&call.id);
+            // One that was there before the daemon had its reminder, if its
+            // time went by.
+            self.called.entry(call.id.clone()).or_insert(Called {
+                at: if is_new { now } else { call.at },
+                reminded: !is_new && call.at + delay <= now,
+            });
         }
-        self.requests = Some(snapshot.decisions.iter().map(|c| c.id.clone()).collect());
+        let mut fresh: Vec<Kind> = calls
+            .iter()
+            .filter(|call| new.contains(&call.id))
+            .map(|call| call.kind)
+            .collect();
         if self.finishes(snapshot, git) {
             fresh.push(Kind::Finished);
         }
@@ -161,24 +211,64 @@ impl Heard {
     }
 
     /// Plays the sound `snapshot` calls for, if one: the most urgent of the
-    /// new kinds that are on, unless one just played.
-    pub(crate) fn hear(&mut self, chime: &Chime, snapshot: &Snapshot, git: &GitRead, now: Instant) {
-        let fresh = self.fresh(snapshot, git);
-        if fresh.is_empty() {
-            return;
-        }
+    /// kinds that are on, among what is new and what still waits since
+    /// `remind_after`. That reminder comes once, and not in the quiet hours: it
+    /// waits for their end. Gives when to come back for the next one.
+    pub(crate) fn hear(
+        &mut self,
+        chime: &Chime,
+        snapshot: &Snapshot,
+        git: &GitRead,
+        now: Moment,
+    ) -> Option<i64> {
+        let calls = calls::of(snapshot);
         let settings = (chime.settings)();
-        let Some(kind) = Kind::ALL
-            .into_iter()
-            .find(|kind| fresh.contains(kind) && settings.plays(*kind))
-        else {
-            return;
-        };
-        if self.last.is_some_and(|last| now.duration_since(last) < GAP) {
-            return;
+        let delay = i64::from(settings.remind_after) * MINUTE_MS;
+        let fresh = self.fresh(snapshot, &calls, git, now.at, delay);
+        let mut next = None::<i64>;
+        let mut later = |at: i64| next = Some(next.map_or(at, |n| n.min(at)));
+        let mut due = Vec::new();
+        for call in &calls {
+            let Some(called) = self.called.get(&call.id) else {
+                continue;
+            };
+            if delay == 0 || called.reminded || !settings.plays(call.kind) {
+                continue;
+            }
+            if called.at + delay > now.at {
+                later(called.at + delay);
+            } else {
+                due.push(call);
+            }
         }
-        self.last = Some(now);
+        if let Some(quiet) = settings.quiet_hours.filter(|q| q.holds(now.minute))
+            && !due.is_empty()
+        {
+            let left = (i64::from(quiet.to) - i64::from(now.minute)).rem_euclid(24 * 60);
+            later(now.at + left * MINUTE_MS);
+            due.clear();
+        }
+        let kind = Kind::ALL.into_iter().find(|kind| {
+            settings.plays(*kind)
+                && (fresh.contains(kind) || due.iter().any(|call| call.kind == *kind))
+        });
+        let Some(kind) = kind else {
+            return next;
+        };
+        if self.last.is_some_and(|last| (now.at - last).abs() < GAP_MS) {
+            if !due.is_empty() {
+                later(now.at + GAP_MS);
+            }
+            return next;
+        }
+        for call in due {
+            if let Some(called) = self.called.get_mut(&call.id) {
+                called.reminded = true;
+            }
+        }
+        self.last = Some(now.at);
         (chime.play)(kind, &settings);
+        next
     }
 }
 
@@ -188,7 +278,7 @@ mod tests {
 
     use serde_json::Value;
     use volee_config::{Sound, SoundKind};
-    use volee_proto::ui::{DecisionCard, UiAgent};
+    use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent, WaitsForPerson};
 
     use super::*;
 
@@ -227,6 +317,17 @@ mod tests {
         .expect("an agent")
     }
 
+    fn at(seconds: i64) -> Moment {
+        Moment {
+            at: 1_000_000 + seconds * 1000,
+            minute: 12 * 60,
+        }
+    }
+
+    fn fresh(heard: &mut Heard, snapshot: &Snapshot, git: &GitRead) -> Vec<Kind> {
+        heard.fresh(snapshot, &calls::of(snapshot), git, 0, 0)
+    }
+
     /// Git answered for every agent.
     fn read() -> GitRead {
         GitRead {
@@ -241,7 +342,7 @@ mod tests {
             agents,
             ..Snapshot::default()
         };
-        heard.fresh(&snapshot, git) == [Kind::Finished]
+        fresh(heard, &snapshot, git) == [Kind::Finished]
     }
 
     /// A chime that notes what it would have played.
@@ -272,10 +373,9 @@ mod tests {
     fn a_question_rings_once() {
         let (chime, played) = recording(&Sound::default());
         let mut heard = Heard::default();
-        let now = Instant::now();
         let asked = snapshot(vec![card("q1", DecisionKind::Question)]);
-        heard.hear(&chime, &asked, &read(), now);
-        heard.hear(&chime, &asked, &read(), now + Duration::from_secs(10));
+        heard.hear(&chime, &asked, &read(), at(0));
+        heard.hear(&chime, &asked, &read(), at(10));
         assert_eq!(*played.lock().expect("lock"), [Kind::Question]);
     }
 
@@ -283,8 +383,7 @@ mod tests {
     fn a_question_answered_before_the_snapshot_is_built_makes_no_sound() {
         let (chime, played) = recording(&Sound::default());
         let mut heard = Heard::default();
-        let now = Instant::now();
-        heard.hear(&chime, &snapshot(vec![]), &read(), now);
+        heard.hear(&chime, &snapshot(vec![]), &read(), at(0));
         assert!(played.lock().expect("lock").is_empty());
     }
 
@@ -292,23 +391,22 @@ mod tests {
     fn several_questions_at_once_are_one_sound() {
         let (chime, played) = recording(&Sound::default());
         let mut heard = Heard::default();
-        let now = Instant::now();
         let two = snapshot(vec![
             card("a", DecisionKind::Question),
             card("b", DecisionKind::Question),
         ]);
-        heard.hear(&chime, &two, &read(), now);
+        heard.hear(&chime, &two, &read(), at(0));
         // A third, a second later, is part of the same burst.
         let three = snapshot(vec![
             card("a", DecisionKind::Question),
             card("b", DecisionKind::Question),
             card("c", DecisionKind::Question),
         ]);
-        heard.hear(&chime, &three, &read(), now + Duration::from_secs(1));
+        heard.hear(&chime, &three, &read(), at(1));
         assert_eq!(played.lock().expect("lock").len(), 1);
         // Another one, well after, rings.
         let four = snapshot(vec![card("d", DecisionKind::Question)]);
-        heard.hear(&chime, &four, &read(), now + Duration::from_secs(20));
+        heard.hear(&chime, &four, &read(), at(20));
         assert_eq!(played.lock().expect("lock").len(), 2);
     }
 
@@ -316,19 +414,18 @@ mod tests {
     fn a_permission_and_finished_work_are_silent_unless_turned_on() {
         let (chime, played) = recording(&Sound::default());
         let mut heard = Heard::default();
-        let now = Instant::now();
         let mut first = snapshot(vec![]);
         first.agents = vec![agent("w", false)];
-        heard.hear(&chime, &first, &read(), now);
+        heard.hear(&chime, &first, &read(), at(0));
         let mut next = snapshot(vec![card("p", DecisionKind::Permission)]);
         next.agents = vec![agent("w", true)];
-        heard.hear(&chime, &next, &read(), now + Duration::from_secs(10));
+        heard.hear(&chime, &next, &read(), at(10));
         assert!(played.lock().expect("lock").is_empty());
 
         let (chime, played) = recording(&all_on());
         let mut heard = Heard::default();
-        heard.hear(&chime, &first, &read(), now);
-        heard.hear(&chime, &next, &read(), now + Duration::from_secs(10));
+        heard.hear(&chime, &first, &read(), at(0));
+        heard.hear(&chime, &next, &read(), at(10));
         // Both are new; the permission is the more urgent, and one sound.
         assert_eq!(*played.lock().expect("lock"), [Kind::Permission]);
     }
@@ -337,13 +434,12 @@ mod tests {
     fn finished_work_that_was_already_finished_when_volee_started_is_not_news() {
         let (chime, played) = recording(&all_on());
         let mut heard = Heard::default();
-        let now = Instant::now();
         let mut start = snapshot(vec![]);
         start.agents = vec![agent("old", true)];
-        heard.hear(&chime, &start, &read(), now);
+        heard.hear(&chime, &start, &read(), at(0));
         assert!(played.lock().expect("lock").is_empty());
         start.agents.push(agent("new", true));
-        heard.hear(&chime, &start, &read(), now + Duration::from_secs(10));
+        heard.hear(&chime, &start, &read(), at(10));
         assert_eq!(*played.lock().expect("lock"), [Kind::Finished]);
     }
 
@@ -399,16 +495,16 @@ mod tests {
         let mut asked = card("old", DecisionKind::Question);
         asked.created_at = 99;
         let mut snapshot = snapshot(vec![asked]);
-        assert_eq!(heard.fresh(&snapshot, &read()), []);
+        assert_eq!(fresh(&mut heard, &snapshot, &read()), []);
         let mut new = card("new", DecisionKind::Question);
         new.created_at = 100;
         snapshot.decisions.push(new);
-        assert_eq!(heard.fresh(&snapshot, &read()), [Kind::Question]);
+        assert_eq!(fresh(&mut heard, &snapshot, &read()), [Kind::Question]);
         // One its lead had first calls the person later: that is news.
         let mut late = card("late", DecisionKind::Question);
         late.created_at = 98;
         snapshot.decisions.push(late);
-        assert_eq!(heard.fresh(&snapshot, &read()), [Kind::Question]);
+        assert_eq!(fresh(&mut heard, &snapshot, &read()), [Kind::Question]);
     }
 
     #[test]
@@ -429,9 +525,110 @@ mod tests {
                 &chime,
                 &snapshot(vec![card("q", DecisionKind::Question)]),
                 &read(),
-                Instant::now(),
+                at(0),
             );
             assert!(played.lock().expect("lock").is_empty());
         }
+    }
+
+    fn waits(id: &str, since: i64) -> UiAgent {
+        UiAgent {
+            waits_for_person: Some(WaitsForPerson {
+                since,
+                why: "the key".to_owned(),
+                declared: false,
+            }),
+            ..agent(id, false)
+        }
+    }
+
+    #[test]
+    fn an_agent_that_waits_in_its_words_rings_like_a_question() {
+        let (chime, played) = recording(&Sound::default());
+        let mut heard = Heard::default();
+        let mut now = snapshot(vec![]);
+        now.agents = vec![waits("w", 5)];
+        heard.hear(&chime, &now, &read(), at(0));
+        assert_eq!(*played.lock().expect("lock"), [Kind::Question]);
+    }
+
+    #[test]
+    fn what_nobody_answers_rings_once_more_then_never() {
+        let (chime, played) = recording(&Sound::default());
+        let count = || played.lock().expect("lock").len();
+        let mut heard = Heard::default();
+        let asked = snapshot(vec![card("q", DecisionKind::Question)]);
+        let next = heard.hear(&chime, &asked, &read(), at(0));
+        assert_eq!(next, Some(at(1800).at));
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(1799)), next);
+        assert_eq!(count(), 1);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(1800)), None);
+        assert_eq!(count(), 2);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)), None);
+        assert_eq!(count(), 2);
+    }
+
+    /// A question that lost its hold, or was there before the daemon, rang.
+    #[test]
+    fn what_rang_before_is_reminded_only_when_its_time_comes() {
+        let (chime, played) = recording(&Sound::default());
+        let lapsed = |created_at: i64| {
+            let mut card = card("lapsed:s:1", DecisionKind::Question);
+            card.created_at = created_at;
+            let mut now = snapshot(vec![]);
+            now.lapsed = vec![volee_proto::waits::Lapsed {
+                card,
+                at: created_at,
+                only_there: None,
+            }];
+            now
+        };
+        let mut heard = Heard::default();
+        heard.hear(&chime, &snapshot(vec![]), &read(), at(0));
+        let old = lapsed(at(-3600).at);
+        assert_eq!(heard.hear(&chime, &old, &read(), at(1)), None);
+        let mut heard = Heard::default();
+        let recent = lapsed(at(-60).at);
+        let next = heard.hear(&chime, &recent, &read(), at(2));
+        assert_eq!(next, Some(at(1740).at));
+        assert!(played.lock().expect("lock").is_empty());
+    }
+
+    #[test]
+    fn a_reminder_waits_for_the_end_of_the_quiet_hours() {
+        let night = Sound {
+            quiet_hours: Some("22:00-08:00".parse().unwrap()),
+            ..Sound::default()
+        };
+        let (chime, played) = recording(&night);
+        let count = || played.lock().expect("lock").len();
+        let mut heard = Heard::default();
+        let asked = snapshot(vec![card("q", DecisionKind::Question)]);
+        let late = |seconds: i64, minute: u16| Moment {
+            minute,
+            ..at(seconds)
+        };
+        // The first sound is not a reminder: the person chose to be called.
+        heard.hear(&chime, &asked, &read(), late(0, 23 * 60));
+        assert_eq!(count(), 1);
+        let next = heard.hear(&chime, &asked, &read(), late(1800, 23 * 60 + 30));
+        assert_eq!(next, Some(at(1800 + 510 * 60).at));
+        assert_eq!(count(), 1);
+        heard.hear(&chime, &asked, &read(), late(1800 + 510 * 60, 8 * 60));
+        assert_eq!(count(), 2);
+    }
+
+    #[test]
+    fn no_reminder_when_it_is_off() {
+        let off = Sound {
+            remind_after: Some(0),
+            ..Sound::default()
+        };
+        let (chime, played) = recording(&off);
+        let mut heard = Heard::default();
+        let asked = snapshot(vec![card("q", DecisionKind::Question)]);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(0)), None);
+        assert_eq!(heard.hear(&chime, &asked, &read(), at(90_000)), None);
+        assert_eq!(played.lock().expect("lock").len(), 1);
     }
 }

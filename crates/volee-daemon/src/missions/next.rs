@@ -329,8 +329,8 @@ pub(crate) fn reminder(mission: &LaunchRecord, action: &Action, program: &str) -
         "From volee, said once: you rest, and action {id} of your mission \"{name}\" has no result \
          yet.\n\n{}\n\nIf it is done, say so: {program} done \"<what came of it>\" --action \
          {name}/{id}, with --next \"<goal>\" for each step you propose after it. If it is not, go \
-         on. What only the person can decide, ask it with the question tool; what you wait for \
-         from another agent, tell it by message, then end your turn.",
+         on. What only the person can decide, ask it with the question tool, never in your text; \
+         what you wait for from another agent, tell it by message, then end your turn.",
         quoted(&action.goal)
     )
 }

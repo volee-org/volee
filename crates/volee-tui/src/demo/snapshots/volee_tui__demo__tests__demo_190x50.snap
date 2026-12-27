@@ -31,12 +31,13 @@ expression: "screen(&mut demo, width, height)"
 │ role     worker              │ ┃                ┃ +184 −12 ↑2           ┃  │ +71 −5 ↑1             │                                                 ┃│                                    │
 │ changes  +184 −12 ↑2         │ ┃                ┃ Bash: make migrate    ┃  │ Edit: src/orders/Ref… │                                                 ┃│                                    │
 │ where    a terminal          │ ┃                ┃                       ┃  │                       │                                                 ┃│                                    │
-│                              │ ┃                ┗━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────╯                                                 ┃│                                    │
+│                              │ ┃                ┗━ + zoom · o answer ━━━┛  ╰───────────────────────╯                                                 ┃│                                    │
 │ ◇ how orders are paid        │ ┃                  ╰─◎ watch the… ● 1 min                                                                             ┃│                                    │
 │ ▷ cargo test --workspace     │ ┃                  ╰─▷ cargo tes… ● 2 min                                                                             ┃│                                    │
 │ ◎ watch the migration        │ ┃                  ╰─◇ how order… ● 3 min                                                                             ┃│                                    │
 │ ▫ gate.sh                    │ ┃                  ╰─▫ gate.sh    ● 40 min                                                                            ┃│                                    │
 │                              │ ┃                  ╰─✗ npm run l… ✗ 1 min                                                                             ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃                                                                                                                     ┃│                                    │
 │                              │ ┃  A mission is one line while one agent does it: + shows its actions.                                                ┃│                                    │
@@ -47,7 +48,6 @@ expression: "screen(&mut demo, width, height)"
 │ Bash  make migrate                                                                                                                                                                         │
 │       Apply the refunds table to the local database                                                                                                                                        │
 │ y allow once  a always  n deny  r reason  o whole                                                                                                                                          │
-│                                                                                                                                                                                            │
 │ repo api · branch refunds-api · worker of refunds                                                                                                                                          │
 │ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

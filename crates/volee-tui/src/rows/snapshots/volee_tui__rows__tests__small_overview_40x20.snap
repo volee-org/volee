@@ -13,12 +13,12 @@ expression: "screen(&mut app, width, height)"
 ┃ │    ├─ ● invoices ▷1                ┃
 ┃ │    ├─ ● receipts ▷3                ┃
 ┃ │    └─ ✓ taxes ▷2                   ┃
-┗━ + cards ━━ ▾ 8 more ━━━━━━━━━━━━━━━━┛
-╭─ ▸ lead · lead-shop · working ───────╮
-│ working                              │
-│                                      │
-│                                      │
-│ repo shop · branch main · lead       │
-│ ↵ View    w Write    L Link          │
-╰──────────────────────────────────────╯
+┃ ├───────────┐                        ┃
+┃ │  ◆ mission-mobile  ○               ┃
+┃ │    ├─ ● offline-cart ▷3            ┃
+┃ │    ├─ ● onboarding ▷1              ┃
+┃ │    └─ ✓ push-notices ▷2            ┃
+┃ └───────────┐                        ┃
+┃    ◆ mission-search  ○               ┃
+┗━ + cards · o detail ━━ ▾ 3 more ━━━━━┛
   TREE   This is the whole tree: + show…

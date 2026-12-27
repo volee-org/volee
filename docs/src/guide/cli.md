@@ -89,7 +89,8 @@ volee events [--session <id>] [--limit <n>] [--json]
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a
-permission that has waited ten minutes, and a state that the process or the hooks
+permission that has waited ten minutes, an agent that has waited for you for a quarter
+of an hour without asking a question, and a state that the process or the hooks
 contradict, the oldest first. It only looks: nothing is repaired, and it exits
 with 0 whatever it finds. `--json` gives an agent that repairs the same, with the
 session and the mission ([ADR 0045](../adr/0045-volee-lists-its-anomalies.md)).
@@ -223,6 +224,17 @@ gives it the command with `--action`, the action its words are about. Without it
 the command is taken for the only action the agent ever had there, and refused as
 soon as it had two. For the action of another agent, only you and the lead above say
 it.
+
+```sh
+volee waits "<why>"
+```
+
+is typed by an agent, in its own session, when only your word unblocks it and it has no
+tool to ask a question with (Codex, OpenCode and others without volee's
+[MCP server](../reference/mcp.md)). You see it among what waits for you, with the
+reason, and hear it when its turn ends. Your next message to it, or your next words
+in its terminal, end the wait. A question asked with a question tool is better: it has
+choices, and volee carries the answer back.
 
 ### Writing, resuming, tidying
 

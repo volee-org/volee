@@ -21,14 +21,14 @@ expression: shown
 │  ║      Kept the worktree of box: it has uncommitted changes.                                 ║  ┃
 │  ║                                                                                            ║  ┃
 │  ║  ␣ a c closes one of these, and asks about what it holds.                                  ║  ┃
-╰─ ║                                                                                            ║━━┛
-╭─ ║  y close 1   ↑↓ scroll   esc cancel                                                        ║ ─╮
-│ I║                                                                                            ║  │
-│ M╚════════════════════════════════════════════════════════════════════════════════════════════╝  │
-│ 1 done · 3 proposed                                                                              │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop-web · one agent                                                                        │
-│ w Write    L Link    o Open its card    space a z Close what is over    space a c Close mission  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│  ║                                                                                            ║  ┃
+│  ║  y close 1   ↑↓ scroll   esc cancel                                                        ║  ┃
+│  ║                                                                                            ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ space a z close · + zoom · o detail · - overview ━━━━━━━━━━━━━━━━━━━━┛
   CONFIRM   login-times                                                             y yes   esc no

@@ -21,14 +21,14 @@ expression: "screen(&mut app, 100, 30)"
 │  ║                                                                                            ║  ┃
 │  ║  ↵ close   ^u clear   esc cancel                                                           ║  ┃
 │  ║                                                                                            ║  ┃
-╰─ ╚════════════════════════════════════════════════════════════════════════════════════════════╝ ━┛
-╭─ ▸ mission · checkout · idle ─────────────────────────────────────────────────────────── 12 min ─╮
-│ Waits for its next instruction.                                                                  │
-│ Mission: Sell more than one thing per cart                                                       │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ repo shop · branch main · mission                                                                │
-│ ↵ View    w Write    L Link    o Open its card    space a c Close mission    / Filter            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+│                        │ ┃                                                                       ┃
+╰─ ? keys ───────────────╯ ┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━ 1 hidden · . show ━┛
   CONFIRM   checkout                                                          ↵ close   esc cancel

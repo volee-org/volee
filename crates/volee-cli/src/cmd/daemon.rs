@@ -125,6 +125,7 @@ fn hook_server(paths: &Paths) -> Result<volee_daemon::HookServerConfig> {
         database: paths.database(),
         hold: volee_daemon::HoldSettings {
             permission_timeout: Duration::from_secs(hooks.permission_timeout),
+            question_timeout: Duration::from_secs(hooks.question_timeout()),
         },
     })
 }

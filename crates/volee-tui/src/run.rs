@@ -99,7 +99,7 @@ pub enum RunError {
     Terminal(#[from] io::Error),
 }
 
-enum Message {
+pub(crate) enum Message {
     Input(Event),
     /// What a look asked by `p` found.
     Answered(String, Result<live::Sight, String>),
@@ -331,6 +331,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
     let mut looked_at: Option<String> = None;
     let mut on_screen: Option<Buffer> = None;
     let mut selection = Select::default();
+    let mut focus = crate::focus::Focus::new(options.socket.clone());
     let copies = clipboard(&options.mouse, &env, &sender);
     let mut cursor: Option<(u16, u16)> = None;
     let mut pending = first;
@@ -350,6 +351,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         for message in pending.into_iter().chain(receiver.try_iter()) {
             let app_now = now();
             app.now = app_now;
+            focus.heard(&message);
             let typed = matches!(message, Message::Input(_));
             // What is typed goes to the demo while it is open.
             if let Some(demo) = demo.as_deref_mut() {
