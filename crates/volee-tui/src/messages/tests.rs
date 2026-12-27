@@ -480,6 +480,28 @@ fn a_command_keeps_its_indentation() {
 }
 
 #[test]
+fn what_an_answer_does_is_never_cut() {
+    let size = (48, 24);
+    let mut app = inbox(night());
+    select(&mut app, "volee-0-25-0");
+    let shown = screen(&mut app, size);
+    // What goes round the question is, and the key that shows it is there.
+    assert!(shown.contains("o whole request"), "{shown}");
+    app.now += GUARD_MS;
+    app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
+    assert!(!app.can_undo(), "the last effect was not on screen");
+    let mut seen = shown;
+    for _ in 0..30 {
+        app.key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::NONE));
+        seen.push_str(&screen(&mut app, size));
+    }
+    // The last words of the longest one.
+    assert!(seen.contains("you again."), "{seen}");
+    app.key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
+    assert!(app.can_undo());
+}
+
+#[test]
 fn a_preparation_opens_its_own_window() {
     for phase in [Phase::Failed, Phase::Asks, Phase::Cancelled] {
         let mut snapshot = night();

@@ -53,8 +53,9 @@ wrote about it; when it wrote nothing, nothing is said.
   given back to you.
 - What you type as a request arrives never answers it. The next part of a question
   counts as one that arrives.
-- A command that is not whole on the screen is not allowed by the first key: that
-  key only shows the rest.
+- A request that is not whole on the screen is not answered: `J` goes down to its
+  end. On a very small screen, only the text around a question is cut to a line, and
+  `o` opens all of it. A command, and what an answer does, are never cut.
 - A question whose time ran out stays there. It is answered the same way, unless
   only the agent's terminal can still take the answer: the line then opens it.
 - `y`, `a`, `n`, `r`, `t` and the keys of finished work below do here what they do

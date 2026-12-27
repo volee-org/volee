@@ -30,7 +30,8 @@ const OLD_MS: i64 = 3_600_000;
 /// How much room a request takes, from airy to tight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Room {
-    /// What goes round the request is cut to a line.
+    /// What goes round the question is cut to a line, which says where the
+    /// rest is. What an answer does never is: it is what the person accepts.
     Cut,
     /// No portrait.
     Tight,
@@ -623,10 +624,14 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     if room >= Room::Wide && !item.why.is_empty() {
         blank(&mut out);
     }
-    if room == Room::Cut {
-        if !item.why.is_empty() {
-            out.push(Line::of(vec![span(cut(&item.why, width), soft())]));
-        }
+    if room == Room::Cut && item.card.is_some() && lines(&item.why, width).len() > 1 {
+        let opens = " whole request";
+        let left = width.saturating_sub(opens.width() + 3);
+        out.push(Line::of(vec![
+            span(cut(&item.why, left), soft()),
+            span("  o", bold(theme::LAVENDER)),
+            span(opens, fg(theme::DIM)),
+        ]));
     } else {
         text(&mut out, &item.why, soft());
     }
@@ -856,12 +861,7 @@ fn choices(item: &Item, width: usize, room: Room, out: &mut Vec<Line>) {
             });
         }
         if !choice.effect.is_empty() {
-            let inner = width.saturating_sub(7);
-            let effect = if room == Room::Cut {
-                vec![cut(&choice.effect, inner)]
-            } else {
-                lines(&choice.effect, inner)
-            };
+            let effect = lines(&choice.effect, width.saturating_sub(7));
             for (row, line) in effect.into_iter().enumerate() {
                 let mark = if row == 0 { "     → " } else { "       " };
                 out.push(Line {
