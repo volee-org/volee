@@ -44,15 +44,14 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
   left arrow, only once something was said there.
 - **`/clear` inside a background session** changes its id, not the short id that
   `claude attach` and `claude stop` take: that one is no longer the start of the other.
+- **The terminal an agent left** says the end of the old session when the person closes it:
+  a `SessionEnd` with the reason `other`, 18 seconds after the left arrow.
 
 ### What was deduced, or not seen
 
 - That the path of the forked process ends with `<old id>.jsonl`: the line was read cut.
   When it does not, the link waits for the transcript.
 - What `/branch` does was not measured. It is taken for a copy, as below.
-
-- **The terminal an agent left** says the end of the old session when the person closes it:
-  a `SessionEnd` with the reason `other`, 18 seconds after the left arrow.
 
 ## Decision
 
