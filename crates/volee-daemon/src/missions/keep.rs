@@ -10,13 +10,13 @@ use std::time::Duration;
 use tokio::sync::watch;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{Ended, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
 use super::under_way::{STARTS_MS, runs};
-use super::{NEVER_CAME, begin, letter_key, received, record_of};
+use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is_told};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
 use crate::prepare::cards::{is_card_of, was_started};
@@ -569,12 +569,8 @@ impl Keeper {
                 }
             })
         };
-        let above = if mission.no_session {
-            &mission.parent
-        } else {
-            &mission.session_id
-        };
-        let say = |key: String, text: &str| match above.as_deref() {
+        let above = who_is_told(mission);
+        let say = |key: String, text: &str| match above {
             Some(above) => self
                 .leave(snapshot, above, (key, VOLEE), text.to_owned(), now)
                 .map(|_| ()),
@@ -590,32 +586,42 @@ impl Keeper {
                 }
                 return change(&|action| {
                     received(action, at);
-                    action.lost_at = None;
+                    (action.lost_at, action.nobody_at) = (None, None);
                 });
             }
             _ => return Ok(false),
         };
         let of_a_launch = agent.is_none_or(|l| l.action == Some(id));
-        // Whoever stopped its agent knows it: nothing failed.
-        let on_purpose = agent
-            .and_then(|l| next::agent_of(snapshot, l))
-            .is_some_and(|a| a.ended.is_some());
-        let text = if agent.is_none() || why == NEVER_CAME {
+        // Somebody stopped its agent: nothing failed, and whoever did knows it.
+        let ended = agent.and_then(|l| next::agent_of(snapshot, l)?.ended.as_ref());
+        let knows = match ended {
+            Some(Ended::ByAnAgent { session, .. }) => above == Some(session.as_str()),
+            Some(Ended::WithItsMission) => true,
+            Some(Ended::ByThePerson) | None => false,
+        };
+        let stopped = match ended {
+            Some(_) => Some("its agent was stopped"),
+            None => Some(why.as_str()).filter(|why| *why == GIVEN_UP),
+        };
+        let text = if agent.is_none() || stopped.is_some() || why == NEVER_CAME {
             // As it will be, for who could do it now.
             let mut mission = mission.clone();
             for action in mission.actions.iter_mut().filter(|a| a.id == id) {
                 action.agent = None;
             }
             let who = next::who(snapshot, &mission, action, launches, false);
-            next::nobody(&mission, action, why, &who, &self.program)
+            match stopped {
+                Some(why) => next::stopped(&mission, action, why, &who, &self.program),
+                None => next::nobody(&mission, action, why, &who, &self.program),
+            }
         } else {
             next::missed(mission, action, name, why, &self.program)
         };
-        if !on_purpose {
+        if !knows {
             say(key, &text)?;
         }
         let written = change(&|action| {
-            action.missed = Some(why.clone());
+            (action.missed, action.nobody_at) = (Some(why.clone()), Some(now));
             if of_a_launch {
                 action.lost_at = action.started_at;
             }

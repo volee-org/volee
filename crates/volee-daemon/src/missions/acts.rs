@@ -679,7 +679,7 @@ fn start(
             (action.started_by, action.chosen_at) = (Some(here.by.clone()), Some(here.now));
             // One that was missed goes again, to whoever is free.
             (action.agent, action.started_at) = (None, None);
-            (action.missed, action.lost_at) = (None, None);
+            (action.missed, action.lost_at, action.nobody_at) = (None, None, None);
             if let Some(version) = record.version.as_mut().filter(|_| action.release) {
                 version.began_at.get_or_insert(here.now);
             }

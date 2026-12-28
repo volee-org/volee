@@ -218,9 +218,10 @@ unless `repos.<name>.versions = false`.
   One whose preparation failed or was stopped waits for the person, who gives it up before
   the mission is closed.
 
-  No letter says that something failed when somebody stopped the agent of an action, gave up
-  its launch or is closing the mission: they know it, and the list of actions still says that
-  nobody received it, or that nobody has it.
+  No letter says that something failed when somebody stopped the agent of an action before it
+  read it, or gave up its launch. The coordinator, or the lead above, reads that the action
+  waits and why, unless they did it themselves; with nobody above, the person did it, and
+  nothing is sent. Nor is anything sent while the mission is being closed.
 
 ### Where it is kept
 

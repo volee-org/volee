@@ -64,6 +64,10 @@ pub struct Action {
     /// it is said once, and so is that its agent came after all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lost_at: Option<i64>,
+    /// When [`Self::missed`] was noted, and who is above told, if somebody is: they have
+    /// had since then to go on. `None` until it is, a few seconds after the loss.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nobody_at: Option<i64>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,

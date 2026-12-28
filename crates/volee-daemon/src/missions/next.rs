@@ -585,6 +585,34 @@ pub(crate) fn nobody(
     who: &Who<'_>,
     program: &str,
 ) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" did not start: {why}. It waits, and volee gives it \
+         to nobody by itself. {}",
+        cited(action),
+        name_of(mission),
+        ways_on(mission, action, who, program)
+    )
+}
+
+/// The same when somebody stopped its agent, or gave up its launch: nothing failed.
+pub(crate) fn stopped(
+    mission: &LaunchRecord,
+    action: &Action,
+    why: &str,
+    who: &Who<'_>,
+    program: &str,
+) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" waits: {why}. Nothing failed, and volee gives it \
+         to nobody by itself. {}",
+        cited(action),
+        name_of(mission),
+        ways_on(mission, action, who, program)
+    )
+}
+
+/// What may be done with an action nobody has. `who` would do it now.
+fn ways_on(mission: &LaunchRecord, action: &Action, who: &Who<'_>, program: &str) -> String {
     let (name, id) = (name_of(mission), action.id);
     let start = format!("{program} mission start {name} {id}");
     let how = match who {
@@ -600,11 +628,7 @@ pub(crate) fn nobody(
         ),
         Who::New(_) => format!("{start} launches a new agent for it"),
     };
-    format!(
-        "From volee: {} of the mission \"{name}\" did not start: {why}. It waits, and volee \
-         gives it to nobody by itself. {how}. {program} mission drop {name} {id} drops it.",
-        cited(action)
-    )
+    format!("{how}. {program} mission drop {name} {id} drops it.")
 }
 
 /// What who read [`nobody`], or [`missed`], reads once the agent came after all.

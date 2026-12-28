@@ -3689,11 +3689,7 @@ async fn two_at_work(world: &World) -> [PathBuf; 2] {
 
 /// The session `id` is stopped, and volee shows it.
 async fn stops(world: &World, id: &str, folder: &Path) {
-    let pid = {
-        let sessions = world.sessions.lock().unwrap();
-        sessions.iter().find(|s| s.id == id).unwrap().pid
-    };
-    world.list(id, folder, AgentState::Stopped, pid);
+    world.list(id, folder, AgentState::Stopped, pid_of(world, id));
     let is = |a: &UiAgent| a.session_id == id && !a.alive;
     world.snapshot(|s| s.agents.iter().any(is)).await;
 }
@@ -3703,6 +3699,32 @@ async fn nobody_is_told(world: &World) {
     tokio::time::sleep(Duration::from_secs(7)).await;
     let told = told(world);
     assert!(told.is_empty(), "{told:#?}");
+}
+
+/// What "boss" was told of an action that waits because somebody stopped its agent: once
+/// when `is_told`, else never. And of no failure.
+async fn told_that_it_waits(world: &World, is_told: bool, why: &str) {
+    nobody_is_told(world).await;
+    let letters = world.store.letters(Some("boss"), 50).unwrap();
+    let waits: Vec<_> = letters
+        .iter()
+        .filter(|l| l.text.contains("of the mission \"cart\" waits: "))
+        .collect();
+    assert_eq!(waits.len(), usize::from(is_told), "{letters:#?}");
+    if let Some(letter) = waits.first() {
+        assert!(letter.text.contains(why), "{}", letter.text);
+        assert!(
+            letter.text.contains("mission start cart"),
+            "{}",
+            letter.text
+        );
+    }
+}
+
+/// The process of the session `id`.
+fn pid_of(world: &World, id: &str) -> u32 {
+    let sessions = world.sessions.lock().unwrap();
+    sessions.iter().find(|s| s.id == id).unwrap().pid
 }
 
 /// The person stops an agent at work: what it began stays its own, and nobody who is free
@@ -3722,11 +3744,26 @@ async fn an_agent_the_person_stops_keeps_what_it_began() {
     assert_eq!(has, (Step::Doing, Some("b"), &None), "{card:?}");
 }
 
-/// The person stops the agent before the next action reaches it: they know it.
+/// The person stops the agent before the next action reaches it: its lead reads that the
+/// action waits, and of no failure.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_a_stopped_agent_did_not_get_is_no_failure() {
     let world = start().await;
-    let [folder, _] = two_at_work(&world).await;
+    stopped_before_it_reads(&world, false).await;
+    told_that_it_waits(&world, true, "its agent was stopped").await;
+}
+
+/// The lead stopped it: it knows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_stopped_an_agent_is_not_told_what_waits() {
+    let world = start().await;
+    stopped_before_it_reads(&world, true).await;
+    told_that_it_waits(&world, false, "").await;
+}
+
+/// "cart" is stopped, by its lead or by the person, before it reads the action 3.
+async fn stopped_before_it_reads(world: &World, by_boss: bool) {
+    let [folder, _] = two_at_work(world).await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
     assert!(world.act("cart", ask("Then the tax")).await.ok);
     let card = world.mission("cart", |m| of(m, 3).on_its_way()).await;
@@ -3741,16 +3778,18 @@ async fn what_a_stopped_agent_did_not_get_is_no_failure() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let letter = letter.expect("no letter");
-    let ends = EndingParams::ends("cart");
-    world.client.call::<RecordsEnding>(ends).await.unwrap();
+    {
+        let _by = by_boss.then(|| common::run_by(pid_of(world, "boss")));
+        let ends = EndingParams::ends("cart");
+        world.client.call::<RecordsEnding>(ends).await.unwrap();
+    }
     let ended = |a: &UiAgent| a.session_id == "cart" && a.ended.is_some();
     world.snapshot(|s| s.agents.iter().any(ended)).await;
     let why = "its session ended before it read it";
     let to = &letter.session_id;
     world.store.letter_lost(letter.id, to, why, 1).unwrap();
-    stops(&world, "cart", &folder).await;
+    stops(world, "cart", &folder).await;
     world.mission("cart", |m| of(m, 3).missed.is_some()).await;
-    nobody_is_told(&world).await;
 }
 
 /// Its agents are stopped, and what was asked is dropped: nothing failed, not even the
@@ -3801,11 +3840,27 @@ async fn an_agent_released_after_its_work_leaves_no_failure() {
     assert_eq!(steps, (Some(Step::Doing), Some(Step::Done)), "{card:?}");
 }
 
-/// The person gives up a launch that could not start: they know it. The action stays
-/// asked, and says so.
+/// The person gives up a launch that could not start: the lead reads that the action waits,
+/// and of no failure.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn what_the_person_gave_up_is_said_to_nobody() {
+async fn a_launch_the_person_gave_up_is_no_failure() {
     let world = start().await;
+    gives_up_the_launch(&world, false).await;
+    told_that_it_waits(&world, true, "given up").await;
+    assert!(world.act("cart", at_once(2)).await.launch.is_some());
+}
+
+/// The lead gave it up: it knows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_gave_up_a_launch_is_not_told_what_waits() {
+    let world = start().await;
+    gives_up_the_launch(&world, true).await;
+    told_that_it_waits(&world, false, "").await;
+}
+
+/// The new agent of the action 2 could not start, and its lead, or the person, gives its
+/// launch up. The action stays asked, and says so.
+async fn gives_up_the_launch(world: &World, by_boss: bool) {
     let boss = world.lead("boss").await;
     {
         let _by = common::run_by(boss);
@@ -3826,14 +3881,16 @@ async fn what_the_person_gave_up_is_said_to_nobody() {
         why: "no such program".to_owned(),
     };
     world.client.call::<PrepareUnstarted>(params).await.unwrap();
-    let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
-    let said = said.await.unwrap();
+    let said = {
+        let _by = by_boss.then(|| common::run_by(boss));
+        let said = world.client.call::<PrepareAbandon>(LaunchRef { launch });
+        said.await.unwrap()
+    };
     assert!(said.ok, "{said:?}");
-    nobody_is_told(&world).await;
-    let card = world.mission("cart", |_| true).await;
+    let noted = |m: &MissionCard| of(m, 2).nobody_at.is_some();
+    let card = world.mission("cart", noted).await;
     let why = of(&card, 2).nobody_has_it();
     assert!(why.is_some_and(|why| why.contains("given up")), "{card:?}");
-    assert!(world.act("cart", at_once(2)).await.launch.is_some());
 }
 
 /// Who was told that its agent never came would launch another one: it reads that the
