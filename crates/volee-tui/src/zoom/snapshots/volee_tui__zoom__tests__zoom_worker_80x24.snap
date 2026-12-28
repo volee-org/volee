@@ -5,7 +5,7 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
-┃                              ◆ mission-search  ○                             ┃
+┃                             ◆ mission-search  ○                              ┃
 ┃                                       │                                      ┃
 ┃   ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
 ┃   ┃ ● working · 10 min                                                   ┃   ┃
