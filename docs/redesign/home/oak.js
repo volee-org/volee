@@ -9,11 +9,12 @@ const SKIES = {
   dark: { sky: [0x15122c, 0x2b2350, 0x7a5583], hill: [0x372b57, 0x282049, 0x17142e], leaf: [0x101c22, 0x1a2d33, 0x26443f, 0x3a6152], bark: [0x1b1420, 0x35252f, 0x553c40, 0x805f52, 0xb08a6b] },
   light: { sky: [0x86c9ee, 0xc3e6f7, 0xfff1d8], hill: [0xa9d6c4, 0x7dbd9c, 0x4f9c78], leaf: [0x2b6a4c, 0x3f8b50, 0x66ad58, 0xa3cf68], bark: [0x46302c, 0x6a4738, 0x8d6146, 0xb18258, 0xdeb47f] },
 };
-/* Where each bird sits: a branch, and how far along it. */
-const SEATS = [['lead', 'top'], ['refunds', 0, .24], ['refunds-api', 0, .52], ['refunds-web', 0, .82], ['docs-fix', 1, .34], ['slow-cart', 1, .74], ['web-1.4.1', 3, .5], ['notes', 2, .78], ['search-spike', 2, .42]];
+/* Where each bird sits: a branch, and how far along it. Two birds a branch, so that no bird, nest or
+   bubble touches another bird, whatever it does. */
+const SEATS = [['lead', 'top'], ['refunds', 0, .34], ['refunds-api', 0, .76], ['refunds-web', 1, .27], ['docs-fix', 1, .76], ['search-spike', 2, .36], ['notes', 2, .8], ['slow-cart', 3, .28], ['web-1.4.1', 3, .76]];
 function plan() {
-  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 560, P = little ? 2 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P), k = little ? .86 : 1, tx = W * .5, top = 34;
-  return { P, W, H, f: 1.12, hero, small: false, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, top + 26, W * .43, 3.4], [1, top + 31, W * .42, 3.2], [-1, H - 15, W * .44, 4.2], [1, H - 9, W * .4, 3.8]] };
+  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 560, P = 2, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P), k = hero.width < 340 ? .72 : little ? .86 : 1.15, tx = W * .5, top = little ? 32 : 40, low = top + (little ? 40 : 46);
+  return { P, W, H, f: little ? 1.12 : 1.3, hero, small: false, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * .44, 3.4], [1, low + 4, W * .44, 3.2], [-1, H - 17, W * .45, 4.2], [1, H - 11, W * .44, 3.8]] };
 }
 const topline = (b, s) => b[1] + 7 * Math.max(0, 1 - s / 15) ** 2 - (s / b[2]) * 3 + Math.sin(s * .11 + b[1]) * .6;
 
@@ -94,5 +95,5 @@ function tick() {
   for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
   draw();
 }
-return { begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
+return { get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };
 })();
