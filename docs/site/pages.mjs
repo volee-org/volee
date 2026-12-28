@@ -63,15 +63,27 @@ export const COMPLETE = true;
     twin then stops the build. Until then, the French side shows the English one, with a notice. */
 export const TRANSLATED = false;
 /** How volee is built and how to take part: one page each, in English, for both sides. */
-export const englishOnly = (slug) => KEPT.includes(slug.split('/')[0]) || ['project/roadmap', 'project/contributing'].includes(slug);
+export const englishOnly = (slug) => KEPT.includes(slug.split('/')[0]) || ['project/roadmap', 'project/contributing'].includes(slug.replace(/\/$/, ''));
 /** The address of a page, for a reader of that language. */
 export const pageIn = (lang, slug) => `${BASE}${lang === 'fr' && !englishOnly(slug) ? 'fr/' : ''}${slug}${slug && '/'}`;
 export const written = (slug) => existsSync(`${DOCS}${slug}.md`) || existsSync(`${DOCS}${slug}.mdx`);
 
+/** French puts a space before these signs: it never ends a line. */
+export const tied = (text) => text.replace(/ (?=[!?:;»])/g, '\u00a0').replace(/« /g, '«\u00a0');
+/** The same in a page, outside its code, its keys and its drawings. */
+export function tiedPage(html) {
+  let deep = 0;
+  return html.split(/(<[^>]*>)/).map((part) => {
+    const tag = /^<(\/?)(pre|code|kbd|svg|script|style)\b/.exec(part);
+    if (tag) deep += tag[1] ? -1 : 1;
+    return deep || part.startsWith('<') ? part : tied(part);
+  }).join('');
+}
+
 /** The first line `# Title` of a page that has no header of its own. */
 export const titleOf = (file) => /^# +(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1].replace(/`/g, '') ?? '';
 
-const link = ([slug, label, fr]) => ({ slug, label, translations: { fr } });
+const link = ([slug, label, fr]) => ({ slug, label, translations: { fr: tied(fr) } });
 const decisions = () => readdirSync(SRC + 'adr').filter((f) => /^\d{4}-/.test(f)).sort();
 
 export function sidebar() {
