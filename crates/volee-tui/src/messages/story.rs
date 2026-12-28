@@ -17,7 +17,7 @@ use super::header::many;
 use super::spans::{Span, cut, fill, high_ground, lines, soft, span, width, write, write_right};
 use super::steps::{Filter, Node, Step, rest, steps, title};
 use crate::act::draw::honest;
-use crate::app::{App, Effect, View};
+use crate::app::{App, Effect};
 use crate::draw::put;
 use crate::draw::windows::{keys, window};
 use crate::portrait::Crop;
@@ -294,7 +294,7 @@ impl App {
             }
             // `esc` clears the filter of the agents first.
             KeyCode::Esc if !self.filter.is_empty() => return None,
-            KeyCode::Esc | KeyCode::Char('q') => self.view = View::Tree,
+            KeyCode::Esc | KeyCode::Char('q') => self.close_drawer(),
             // The card of who wrote it.
             KeyCode::Char('o') => {
                 let session = self.story_writer()?.session_id.clone()?;

@@ -2,7 +2,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::facts::is_node;
 use crate::act::{Call, Mode};
-use crate::app::{App, Effect, Section, Status, View};
+use crate::app::{App, Effect, Section, Status};
+use crate::drawer::{Drawer, Shape};
 use crate::fixture::{NOW, missions};
 use crate::screen_tests::screen;
 use volee_proto::ui::MissionCard;
@@ -16,7 +17,7 @@ fn app(on: &str) -> App {
     app.now = NOW;
     app.take(missions());
     app.now += crate::act::GUARD_MS;
-    app.view = View::Tree;
+    app.put_shape(Shape::Tree);
     app.selected = Some(on.to_owned());
     app
 }
@@ -43,9 +44,9 @@ fn look(app: &mut App, what: &str) {
 fn a_mission_with_one_agent_is_one_line_everywhere() {
     let mut app = app("checkout-slow");
     look(&mut app, "tree");
-    app.view = View::All;
+    app.put_shape(Shape::List);
     look(&mut app, "all");
-    app.view = View::Messages;
+    app.put_drawer(Drawer::Messages);
     look(&mut app, "messages");
     let rail = app.section(Section::Missions);
     let titles: Vec<String> = rail.iter().map(|a| app.title(a)).collect();

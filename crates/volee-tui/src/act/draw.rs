@@ -14,10 +14,11 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
-use crate::app::{App, Status, View, Zone};
+use crate::app::{App, Status, Zone};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
 use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
+use crate::drawer::Drawer;
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
 
@@ -981,7 +982,7 @@ pub(crate) fn takes_view(app: &App) -> bool {
     matches!(
         app.act.mode,
         Mode::Work(_) | Mode::Merge { .. } | Mode::Fix { .. } | Mode::Next(_)
-    ) || matches!(app.view, View::Messages | View::Journal | View::Worktrees)
+    ) || app.drawer().is_some()
 }
 
 pub(super) fn frame_of(app: &App) -> Frame {
@@ -1003,7 +1004,7 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
             let next = next.clone();
             crate::missions::window::draw_next(app, buffer, area, &next);
         }
-        _ if app.view == View::Messages => {
+        _ if app.drawn(Drawer::Messages) => {
             let area = crate::messages::for_you::top(app, buffer, area);
             if app.talk.on {
                 crate::messages::story::draw(app, buffer, area);
@@ -1011,11 +1012,9 @@ pub(crate) fn view(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 crate::messages::for_you::draw(app, buffer, area);
             }
         }
-        _ => match app.view {
-            View::Journal => journal(app, buffer, area),
-            View::Worktrees => super::trees::view(app, buffer, area),
-            View::Tree | View::All | View::Messages => {}
-        },
+        _ if app.drawn(Drawer::Journal) => journal(app, buffer, area),
+        _ if app.drawn(Drawer::Worktrees) => super::trees::view(app, buffer, area),
+        _ => {}
     }
 }
 

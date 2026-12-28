@@ -9,6 +9,7 @@ use super::steps::{Filter, Node};
 use super::tests::{SIZES, inbox, key, screen, slowly};
 use super::*;
 use crate::act::{GUARD_MS, Reply};
+use crate::drawer::Shape;
 use crate::fixture::minutes;
 use crate::talk::Page;
 
@@ -247,7 +248,7 @@ fn a_filter_shows_one_mission_one_agent_or_what_was_lost() {
         "q shows all again"
     );
     key(&mut app, KeyCode::Char('q'));
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
 }
 
 #[test]

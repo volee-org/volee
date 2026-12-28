@@ -5,7 +5,7 @@ use volee_core::state::{AgentState, InputRequest};
 use volee_proto::ui::UiAgent;
 
 use super::*;
-use crate::app::View;
+use crate::drawer::Shape;
 use crate::fixture::{NOW, big, snapshot};
 
 fn on(selected: &str, snapshot: volee_proto::ui::Snapshot) -> App {
@@ -329,7 +329,7 @@ fn a_name_is_the_last_thing_a_narrow_screen_drops() {
 fn all_with_three_missions_and_twelve_agents_at_the_three_sizes() {
     for (width, height) in [(190, 50), (100, 30), (80, 24)] {
         let mut app = on("lead-shop", big());
-        assert_eq!(app.view, View::All);
+        assert!(app.uncovered(Shape::List));
         insta::assert_snapshot!(
             format!("all_big_{width}x{height}"),
             screen(&mut app, width, height)

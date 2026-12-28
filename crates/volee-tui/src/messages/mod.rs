@@ -36,8 +36,9 @@ use volee_proto::act::{Acted, Decision};
 use volee_proto::waits::Lapsed;
 
 use crate::act::{Call, Form, Mode, asked};
-use crate::app::{App, Connection, Effect, View};
+use crate::app::{App, Connection, Effect};
 use crate::can::{Do, UNREACHABLE};
+use crate::drawer::Drawer;
 use crate::live::ViewMode;
 pub(crate) use items::SETTLED;
 use items::{Go, Item, Kind};
@@ -148,7 +149,7 @@ impl Inbox {
 impl App {
     /// Whether « For you » is what the screen shows.
     pub(crate) fn on_the_inbox(&self) -> bool {
-        self.view == View::Messages
+        self.drawn(Drawer::Messages)
             && !self.talk.on
             && self.live.is_none()
             && self.asks.is_none()
@@ -192,7 +193,7 @@ impl App {
         if !self.on_the_inbox() {
             // Left there, it would move by itself later, under the keys of what
             // is on screen.
-            if on_settled && (self.view != View::Messages || self.talk.on) {
+            if on_settled && (!self.drawn(Drawer::Messages) || self.talk.on) {
                 self.selected = self.urgent().first().map(|a| a.session_id.clone());
             }
             return;
@@ -342,7 +343,7 @@ impl App {
     /// it can be taken back, none waits.
     pub fn answer_due(&mut self) -> Option<Effect> {
         let first = self.inbox.answers.front()?;
-        if first.due > self.now && self.view == View::Messages {
+        if first.due > self.now && self.drawn(Drawer::Messages) {
             return None;
         }
         self.answer_left()
@@ -435,7 +436,7 @@ impl App {
     pub(crate) fn inbox_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         let typing = self.act.form.as_ref().is_some_and(|f| f.typing.is_some());
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
-        if self.view != View::Messages || self.act.mode != Mode::None || typing || !plain {
+        if !self.drawn(Drawer::Messages) || self.act.mode != Mode::None || typing || !plain {
             return None;
         }
         if self.talk.picking.is_some() && self.talk.on {
@@ -453,7 +454,7 @@ impl App {
             // `esc` clears the filter first; `q` does what the bottom line says.
             KeyCode::Esc if !self.filter.is_empty() => {}
             KeyCode::Esc | KeyCode::Char('q') => {
-                self.view = View::Tree;
+                self.close_drawer();
                 self.settle_inbox();
                 return Some(None);
             }
@@ -521,7 +522,7 @@ impl App {
     /// The keys of the bottom line in `width` columns: only those that do
     /// something now, the least useful ones left out first.
     pub(crate) fn message_keys(&self, width: u16) -> Option<String> {
-        let free = self.view == View::Messages
+        let free = self.drawn(Drawer::Messages)
             && self.act.mode == Mode::None
             && self.overlay.is_none()
             && !self.filtering
@@ -595,7 +596,7 @@ impl App {
     /// What a click at `at` does; `None` when it is on nothing of this screen.
     pub(crate) fn inbox_hit(&self, at: Position) -> Option<Click> {
         let free = self.act.mode == Mode::None || self.conversing();
-        if self.view != View::Messages || !free || self.overlay.is_some() {
+        if !self.drawn(Drawer::Messages) || !free || self.overlay.is_some() {
             return None;
         }
         let mut hits = self.inbox.hits.iter().rev();

@@ -7,8 +7,9 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
-use crate::app::{App, View};
+use crate::app::App;
 use crate::draw::CARDS;
+use crate::drawer::Shape;
 use crate::kept::Detail;
 use crate::layout::{self, Way};
 use crate::tree;
@@ -62,13 +63,13 @@ impl App {
     /// The level on screen and what it is about; none while volee opens, when
     /// there is no level the person had time to read.
     pub(crate) fn depth(&self) -> Option<(Level, Option<String>)> {
-        (self.now >= self.zoom.opening && self.view == View::Tree)
+        (self.now >= self.zoom.opening && self.uncovered(Shape::Tree))
             .then(|| (self.level(), self.zoom.on.last().cloned()))
     }
 
     /// Whether `key` changes the level, just after it changed by itself.
     pub(crate) fn zoom_waits(&self, key: KeyEvent) -> bool {
-        self.view == View::Tree
+        self.uncovered(Shape::Tree)
             && self.now < self.zoom.waits
             && matches!(key.code, KeyCode::Char('+' | '=' | '-' | '_'))
     }
@@ -187,7 +188,7 @@ impl App {
     }
 
     fn on_the_tree(&self) -> Result<(), String> {
-        if self.view != View::Tree {
+        if !self.uncovered(Shape::Tree) {
             return Err("The zoom is in the Tree: 1 goes there.".to_owned());
         }
         if crate::act::draw::takes_view(self) {

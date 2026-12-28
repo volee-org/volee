@@ -17,8 +17,9 @@ use volee_proto::letters::LetterState;
 use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::act;
-use crate::app::{App, CLOSED, Connection, Section, Status, View, Zone};
+use crate::app::{App, CLOSED, Connection, Section, Status, Zone};
 use crate::can::Do;
+use crate::drawer::{Drawer, Shape};
 use crate::select::map;
 use crate::theme::{self, badge, bold, fg};
 
@@ -117,7 +118,7 @@ pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
         };
         crate::setup::view::draw(wizard, &context, buffer, body);
     } else if app.snapshot.agents.is_empty()
-        && app.view == View::Tree
+        && app.uncovered(Shape::Tree)
         && !asked
         && !kept
         && app.connection != Connection::Connecting
@@ -154,7 +155,7 @@ pub(crate) fn screen(app: &mut App, buffer: &mut Buffer) {
 fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     // What came of an action takes the place of the panel on a small screen.
     let reads = matches!(app.act.mode, act::Mode::Next(_)) && body.height < 36;
-    let chrome = crate::layout::chrome(app.view, !reads && panel::serves(app));
+    let chrome = crate::layout::chrome(app.drawer(), !reads && panel::serves(app));
     let panel_height = if chrome.panel {
         panel::lines(app, body.width).min(panel_most(body.height))
     } else {
@@ -174,7 +175,7 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
             upper.height,
         );
         rail_and_side(app, buffer, left);
-        if app.view == View::Tree && body.width >= WIDE && !act::draw::takes_view(app) {
+        if app.uncovered(Shape::Tree) && body.width >= WIDE && !act::draw::takes_view(app) {
             let column = Rect::new(view.right() - COLUMN, view.y, COLUMN, view.height);
             view.width -= COLUMN;
             columns(app, buffer, column);
@@ -182,7 +183,7 @@ fn main(app: &mut App, buffer: &mut Buffer, body: Rect) {
     }
     if act::draw::takes_view(app) {
         act::draw::view(app, buffer, view);
-    } else if app.view == View::All {
+    } else if app.shape == Shape::List {
         table::all(app, buffer, view);
     } else {
         cards::tree(app, buffer, view);
@@ -325,9 +326,12 @@ pub(crate) fn aside(buffer: &mut Buffer, area: Rect, title: &str, frame: Frame) 
 fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     let width = area.width;
     let mut x = put(buffer, area.x + 2, area.y, 7, "VOLEE", bold(theme::MAUVE)) + 3;
-    for (index, view) in View::ALL.iter().enumerate() {
-        let label = format!("{} {}", index + 1, view.name());
-        let (label, style) = if *view == app.view {
+    let shapes = [Shape::Tree, Shape::List];
+    let shapes = shapes.map(|shape| (shape.name(), app.uncovered(shape)));
+    let drawers = Drawer::ALL.map(|drawer| (drawer.name(), app.drawn(drawer)));
+    for (index, (name, on)) in shapes.into_iter().chain(drawers).enumerate() {
+        let label = format!("{} {name}", index + 1);
+        let (label, style) = if on {
             (format!("[{label}]"), bold(theme::LAVENDER))
         } else {
             (format!(" {label} "), fg(theme::DIM))
@@ -351,7 +355,7 @@ fn top(app: &App, buffer: &mut Buffer, area: Rect) -> bool {
     }
     let line = Rect::new(area.x, area.y + 1, width, 1);
     let bannered = banner(app, buffer, line);
-    if app.view == View::Messages && app.setup.is_none() {
+    if app.drawn(Drawer::Messages) && app.setup.is_none() {
         // Its tabs and its counts go there.
         if bannered {
             return true;
@@ -1153,7 +1157,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
             || match asked {
                 _ if app.demo.is_some() => ("DEMO".to_owned(), theme::YELLOW.into()),
                 Some(_) if newcomer => ("DECIDE".to_owned(), theme::RED.into()),
-                _ => (app.view.name().to_uppercase(), theme::LAVENDER.into()),
+                _ => (app.named().to_uppercase(), theme::LAVENDER.into()),
             },
             |(mode, color, _)| (mode.to_owned(), color),
         ),
@@ -1171,7 +1175,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
     let doing = app
         .act
         .busy
-        .filter(|_| matches!(app.act.mode, act::Mode::None) && app.view != View::Worktrees);
+        .filter(|_| matches!(app.act.mode, act::Mode::None) && !app.drawn(Drawer::Worktrees));
     if let Some(note) = app.note.as_deref().or(doing) {
         let room = area.right().saturating_sub(x);
         put(buffer, x, area.y, room, note, fg(theme::YELLOW));
@@ -1250,7 +1254,7 @@ fn status(app: &App, buffer: &mut Buffer, area: Rect) {
         };
         let line = app.offered(line);
         keys.extend(line.iter().chain(ends).map(|&key| key.to_owned()));
-    } else if app.snapshot.agents.is_empty() && app.view == View::Tree {
+    } else if app.snapshot.agents.is_empty() && app.uncovered(Shape::Tree) {
         let new = format!(
             "{} new",
             crate::leader::sequence(crate::leader::Act::NewWorker)
