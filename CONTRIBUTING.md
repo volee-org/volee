@@ -134,7 +134,9 @@ is built is in `docs/src/architecture`, and the decisions in `docs/src/adr`. Run
 `just docs-serve` to see your changes, then `just docs` and `typos` before you push: the
 build stops at a link that leads nowhere. Write a link as the path of the file, such
 as `../reference/keys.md#move`, so that it works on GitHub too. A new page also needs its
-line in `docs/site/pages.mjs`, which makes the menu. Small fixes are welcome as
+line in `docs/site/pages.mjs`, which makes the menu. The French pages of the site
+(`docs/src/content/docs/fr` and the French home page) translate their English page and
+change in the same pull request; everything else is in English. Small fixes are welcome as
 direct pull requests.
 
 ## Working with coding agents

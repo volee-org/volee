@@ -75,7 +75,9 @@ installs nothing, says what is missing, and runs no test.
 
 ## Code rules
 
-- English everywhere: code, comments, docs, interface text, commit messages.
+- English everywhere: code, comments, docs, interface text, commit messages. One
+  exception: the French pages of the site (`docs/src/content/docs/fr` and the French
+  home page) translate their English page, and change in the same pull request.
 - Errors: `thiserror` in library crates, `anyhow` only in `volee-cli`. No
   `unwrap()` or `expect()` outside tests unless the invariant is written next
   to it.
