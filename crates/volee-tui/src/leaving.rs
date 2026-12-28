@@ -591,8 +591,13 @@ impl App {
                     volee_proto::work::Change::Ask { words, .. } => words.as_str(),
                     _ => "",
                 };
-                Deed::asked(format!("what you asked of the mission {}", asked.mission))
-                    .with_text(text)
+                // The start of an action: the agent it needs is launched next.
+                let starts = matches!(asked.what, volee_proto::work::Change::Start { .. });
+                Deed {
+                    long: starts,
+                    ..Deed::asked(format!("what you asked of the mission {}", asked.mission))
+                }
+                .with_text(text)
             }
             Call::Rename(asked) => Deed::asked(format!("the new name of {}", asked.mission)),
         })

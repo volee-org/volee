@@ -1088,6 +1088,7 @@ an `out/` by hand. It looks for what makes them, beside them (`target` and a
 - **What shows no such sign is said**, and keeps the worktree until you agree to
   lose it, that worktree by name.
 - **A link** goes alone. What it points at stays where it is.
+- **A git repository inside a build** is said, since its commits may be nowhere else.
 - **A folder volee cannot read** keeps the worktree, whatever you agree to: nobody
   knows what it holds. Make it readable, or move it.
 - **What volee does not see**: a file of yours inside a real build, such as notes in

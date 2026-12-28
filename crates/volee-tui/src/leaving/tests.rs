@@ -294,9 +294,23 @@ fn what_is_better_slow_than_cut_is_waited_for_longer() {
         ..LONG
     };
     let tidy = Call::Tidy("/r".into(), "/r/birch".into(), false);
+    // Its answer launches the agent the action needs.
+    let start = Call::Act(Box::new(volee_proto::work::ActParams {
+        mission: "m".to_owned(),
+        what: volee_proto::work::Change::Start {
+            id: 1,
+            model: None,
+            effort: None,
+            now: false,
+            untested: false,
+        },
+        by: None,
+        key: String::new(),
+    }));
     for deed in [
         Some(Deed::here("the close of the mission m")),
         out.app.deed(&tidy),
+        out.app.deed(&start),
     ] {
         let carrier = out.way.carry(deed, &out.sender);
         thread::spawn(move || {

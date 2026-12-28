@@ -11,9 +11,11 @@
 //! The rule is the one of [`crate::builds`], with a few signs of its own below.
 //! A file kept by hand in a folder that passes goes with it, unsaid.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::num::NonZeroUsize;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use crate::GitCli;
@@ -109,7 +111,7 @@ pub struct Sensitive {
     pub untracked_total: usize,
     /// What git ignores, other than what a build makes again.
     pub ignored: Vec<Ignored>,
-    /// git did not answer: what is ignored is unknown, not empty.
+    /// git did not answer: what it holds is unknown, not empty.
     pub unread: bool,
     /// Folders that could not be read: what they hold is unknown, not empty.
     pub closed: Vec<String>,
@@ -138,7 +140,7 @@ impl Sensitive {
     #[must_use]
     pub fn unknown(&self) -> Option<String> {
         if self.unread {
-            return Some("volee could not read what git ignores in it".to_owned());
+            return Some("git did not say what it holds that no commit keeps".to_owned());
         }
         (!self.closed.is_empty()).then(|| {
             format!(
@@ -239,12 +241,16 @@ fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
 
 /// Whether the path is what mdBook builds from the `book.toml` beside it:
 /// `book`, or the folder its `build-dir` names.
-fn built_by_mdbook(dir: &Path, path: &str) -> bool {
+fn built_by_mdbook(dir: &Path, path: &Path) -> bool {
     let output = dir.join(path);
     let (Some(parent), Some(name)) = (output.parent(), output.file_name()) else {
         return false;
     };
-    let Ok(settings) = fs::read_to_string(parent.join("book.toml")) else {
+    let settings = parent.join("book.toml");
+    let Some(settings) = (builds::is_sign(&settings))
+        .then(|| fs::read_to_string(settings).ok())
+        .flatten()
+    else {
         return false;
     };
     let configured = settings.lines().find_map(|line| {
@@ -258,11 +264,13 @@ fn built_by_mdbook(dir: &Path, path: &str) -> bool {
 
 /// Whether losing the ignored `path` loses nothing: a tool makes it again, and
 /// says so by more than its name.
-fn made_again(dir: &Path, path: &str) -> bool {
-    let at = dir.join(path.trim_end_matches('/'));
+fn made_again(dir: &Path, path: &Path) -> bool {
+    let at = dir.join(path);
     let (Some(parent), Some(name)) = (at.parent(), at.file_name().and_then(|n| n.to_str())) else {
         return false;
     };
+    // Without the last `/` git writes, which would follow a link.
+    let at = parent.join(name);
     let Ok(meta) = fs::symlink_metadata(&at) else {
         return false;
     };
@@ -275,36 +283,58 @@ fn made_again(dir: &Path, path: &str) -> bool {
         return name == ".DS_Store" || at.extension().is_some_and(|e| e == "pyc");
     }
     let signed = signs.is_some_and(|(_, beside, inside)| {
-        beside.iter().any(|file| parent.join(file).is_file())
-            || inside.iter().any(|file| at.join(file).is_file())
+        beside
+            .iter()
+            .any(|file| builds::is_sign(&parent.join(file)))
+            || inside.iter().any(|file| builds::is_sign(&at.join(file)))
     });
-    // One that cannot be opened is not known, whatever its name.
-    (signed || builds::known(dir, path) || built_by_mdbook(dir, path)) && fs::read_dir(&at).is_ok()
+    signed || builds::known(dir, path) || built_by_mdbook(dir, path)
+}
+
+/// What of the ignored paths would be lost, and what could not be read.
+#[derive(Debug, Default)]
+struct Lost {
+    paths: Vec<PathBuf>,
+    closed: Vec<PathBuf>,
 }
 
 /// What of the ignored `paths`, sorted, no tool makes again, and whether that is
 /// all of them. git may give a folder that holds nothing else whole, then what is
 /// in it: a folder is said once, and by its parts when a build is one of them.
-fn would_go(dir: &Path, paths: &[String]) -> (Vec<String>, bool) {
-    let (mut found, mut all) = (Vec::new(), true);
+fn would_go(dir: &Path, paths: &[&[u8]]) -> (Lost, bool) {
+    let (mut lost, mut all) = (Lost::default(), true);
     let mut left = paths;
-    while let Some((path, after)) = left.split_first() {
-        let within = |other: &&String| path.ends_with('/') && other.starts_with(path.as_str());
+    while let Some((bytes, after)) = left.split_first() {
+        let within = |other: &&&[u8]| bytes.ends_with(b"/") && other.starts_with(bytes);
         let (inside, rest) = after.split_at(after.iter().take_while(within).count());
         left = rest;
+        // The bytes git gave: a name that is not text is one all the same.
+        let path = Path::new(OsStr::from_bytes(bytes));
         if made_again(dir, path) {
             all = false;
+            // No build makes a repository again, nor what was not pushed from it.
+            if bytes.ends_with(b"/") {
+                let at = dir.join(path);
+                match builds::repositories_in(&at) {
+                    Ok(found) => lost.paths.extend(found.iter().map(|one| {
+                        let one = one.strip_prefix(dir).unwrap_or(one);
+                        one.join("")
+                    })),
+                    Err(_) => lost.closed.push(at),
+                }
+            }
             continue;
         }
         let (parts, whole) = would_go(dir, inside);
         if whole {
-            found.push(path.clone());
+            lost.paths.push(path.to_owned());
         } else {
-            found.extend(parts);
+            lost.paths.extend(parts.paths);
             all = false;
         }
+        lost.closed.extend(parts.closed);
     }
-    (found, all)
+    (lost, all)
 }
 
 /// How much is somewhere, and what could not be read there.
@@ -317,32 +347,75 @@ struct Measure {
 }
 
 /// Counts the files under `path` and their size, stopping at the limit. A link is
-/// counted as itself, never followed.
+/// counted as itself, never followed. What is not found is not read either: git
+/// said that it is there.
 fn measure(path: &Path) -> Measure {
     let mut found = Measure::default();
     let mut visited = 0;
     let mut stack = vec![path.to_owned()];
     while let Some(next) = stack.pop() {
-        let Ok(meta) = fs::symlink_metadata(&next) else {
-            continue;
-        };
         visited += 1;
         if visited > VISIT_LIMIT {
             found.capped = true;
             return found;
         }
-        if meta.is_dir() {
-            match fs::read_dir(&next) {
-                Ok(entries) => stack.extend(entries.flatten().map(|e| e.path())),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(_) => found.closed.push(next),
+        match fs::symlink_metadata(&next) {
+            Ok(meta) if meta.is_dir() => {
+                let inside = fs::read_dir(&next).and_then(|all| {
+                    all.map(|one| Ok(one?.path()))
+                        .collect::<io::Result<Vec<_>>>()
+                });
+                match inside {
+                    Ok(inside) => stack.extend(inside),
+                    Err(_) => found.closed.push(next),
+                }
             }
-        } else {
-            found.files += 1;
-            found.bytes += meta.len();
+            Ok(meta) => {
+                found.files += 1;
+                found.bytes += meta.len();
+            }
+            Err(_) => found.closed.push(next),
         }
     }
     found
+}
+
+/// Judges the ignored paths git `listed` in `dir`.
+fn read_ignored(dir: &Path, listed: &[u8], found: &mut Sensitive) {
+    let mut paths: Vec<&[u8]> = (listed.split(|b| *b == 0))
+        .filter(|path| !path.is_empty())
+        .collect();
+    paths.sort_unstable();
+    let (lost, _) = would_go(dir, &paths);
+    let mut closed = lost.closed;
+    for path in lost.paths {
+        // Without the last `/`, which would follow a link.
+        let mut at = dir.join(&path);
+        if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+            at = dir.join(parent).join(name);
+        }
+        let there = measure(&at);
+        if !there.closed.is_empty() {
+            closed.extend(there.closed);
+            continue;
+        }
+        // Empty folders: read whole, and nothing there.
+        if there.files == 0 && !there.capped {
+            continue;
+        }
+        found.ignored.push(Ignored {
+            path: path.to_string_lossy().into_owned(),
+            files: there.files,
+            bytes: there.bytes,
+            capped: there.capped,
+        });
+    }
+    found.closed.extend(closed.iter().map(|at| {
+        let folder = fs::symlink_metadata(at).is_ok_and(|meta| meta.is_dir());
+        let at = at.strip_prefix(dir).unwrap_or(at).to_string_lossy();
+        let at = at.trim_end_matches('/');
+        format!("{at}{}", if folder { "/" } else { "" })
+    }));
 }
 
 /// Reads what the worktree at `dir` holds that would be lost with it. `base`
@@ -370,7 +443,9 @@ pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
     {
         found.ahead = String::from_utf8_lossy(&out).trim().parse().unwrap_or(0);
     }
-    if let Some(out) = git(dir, &["status", "--porcelain=v1", "-z"]) {
+    let status = git(dir, &["status", "--porcelain=v1", "-z"]);
+    found.unread = status.is_none();
+    if let Some(out) = status {
         for entry in out.split(|b| *b == 0).filter(|e| e.len() > 3) {
             let path = String::from_utf8_lossy(&entry[3..]).into_owned();
             if entry.starts_with(b"??") {
@@ -399,32 +474,7 @@ pub fn inspect(dir: &Path, base: Option<&str>) -> Sensitive {
         return found;
     };
     found.closed = closed;
-    let mut paths: Vec<String> = (listed.split(|b| *b == 0))
-        .filter(|path| !path.is_empty())
-        .map(|path| String::from_utf8_lossy(path).into_owned())
-        .collect();
-    paths.sort();
-    for path in would_go(dir, &paths).0 {
-        let there = measure(&dir.join(path.trim_end_matches('/')));
-        if !there.closed.is_empty() {
-            let inside = |at: &PathBuf| {
-                let at = at.strip_prefix(dir).unwrap_or(at);
-                format!("{}/", at.display())
-            };
-            found.closed.extend(there.closed.iter().map(inside));
-            continue;
-        }
-        // Empty folders: read whole, and nothing there.
-        if there.files == 0 && !there.capped {
-            continue;
-        }
-        found.ignored.push(Ignored {
-            path,
-            files: there.files,
-            bytes: there.bytes,
-            capped: there.capped,
-        });
-    }
+    read_ignored(dir, &listed, &mut found);
     found
 }
 
