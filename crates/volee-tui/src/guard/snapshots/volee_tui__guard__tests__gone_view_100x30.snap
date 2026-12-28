@@ -10,25 +10,25 @@ expression: "sized(&mut app, width, height)"
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
 │ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║  ┃
-│ ║   ╔═ gone ══════════════════════════════════════════════════════════════════════════════╗   ║  ┃
-│ ║   ║                                                                                     ║   ║  ┃
-│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║  ┃
-│ ║   ║  Nothing was sent.                                                                  ║   ║  ┃
-│ ║   ║  What you wrote is kept here until you close it.                                    ║   ║  ┃
-│ ║   ║  │ first no, ask me before you quit or remove any of my files▏                      ║   ║  ┃
+│ ║     │                                                                                │      ║╮ ┃
+│ ║   ╔═ gone ══════════════════════════════════════════════════════════════════════════════╗   ║│ ┃
+│ ║   ║                                                                                     ║   ║│ ┃
+│ ║   ║  That request is gone: it was answered elsewhere, or volee holds it no more.        ║   ║╯ ┃
+│ ║   ║  Nothing was sent.                                                                  ║   ║╮ ┃
+│ ║   ║  What you wrote is kept here until you close it.                                    ║   ║│ ┃
+│ ║   ║  │ first no, ask me before you quit or remove any of my files▏                      ║   ║╯ ┃
 ╰─║   ║                                                                                     ║   ║  ┃
-╭─║   ║  esc close                                                                          ║   ║  ┃
-│ ║   ║                                                                                     ║   ║  ┃
-│ ║   ╚═════════════════════════════════════════════════════════════════════════════════════╝   ║  ┃
-│ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║  ┃
-│ ║     │                                                                                │      ║  ┃
+╭─║   ║  esc close                                                                          ║   ║╮ ┃
+│ ║   ║                                                                                     ║   ║│ ┃
+│ ║   ╚═════════════════════════════════════════════════════════════════════════════════════╝   ║│ ┃
+│ ║     │                                                                                │      ║╯ ┃
+│ ║     │                                                                                │      ║╮ ┃
+│ ║     │                                                                                │      ║│ ┃
+│ ║     │                                                                                │      ║│ ┃
+│ ║     │                                                                                │      ║╯ ┃
 │ ║     │                                                                                │      ║  ┃
 │ ║     ╰────────────────────────────────────────────────────────────────────────────────╯      ║  ┃
 │ ║      its terminal is smaller: its new size is on its way                                    ║  ┃
 │ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   FOR YOU   keys answer here, none goes to lead-shop

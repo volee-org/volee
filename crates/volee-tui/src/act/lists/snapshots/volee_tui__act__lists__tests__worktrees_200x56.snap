@@ -43,7 +43,7 @@ expression: shown
 ╭─ api-orders ────────║                                                                                                                                                          ║                     ┃
 │ ◉ permission · 12 mi║                                                                                                                                                          ║                     ┃
 │ Bash  pytest tests/o║                                                                                                                                                          ║─────── ● working ─╮ ┃
-│ Run the order tests ║                                                                                                                                                          ║CartPage.tsx       │ ┃
+│ Run the order tests ║                                                                                                                                                          ║e.tsx              │ ┃
 │ repo     shop-api   ║                                                                                                                                                          ║                   │ ┃
 │ branch   feat/orders║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║eckout page        │ ┃
 │ changes  +212 −18 ↑3║  /w/shop-work-4                                                                                                                                          ║                   │ ┃

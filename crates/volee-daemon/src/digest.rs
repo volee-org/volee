@@ -20,10 +20,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use volee_core::finished::{Activity, HookKind, classify_hook};
 use volee_proto::methods::HookFacts;
-use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
+use volee_proto::ui::{Drone, DroneEnd, DroneSource, How, Sent};
 use volee_store::{HookEvent, Store, StoreError};
 
 use crate::waits::{self, Asked, Opener};
+
+pub(crate) mod lately;
+pub(crate) mod words;
 
 /// How many of the newest messages sent are kept.
 const SENDS: usize = 5;
@@ -106,6 +109,11 @@ struct Subagent {
     task: Option<String>,
     started_at: i64,
     ended_at: Option<i64>,
+    /// How it ended. `None` in a summary an older volee kept: nothing noted it.
+    #[serde(default)]
+    how: Option<How>,
+    #[serde(default)]
+    code: Option<i32>,
 }
 
 /// A background command or a monitor.
@@ -114,8 +122,14 @@ struct Task {
     id: String,
     monitor: bool,
     what: Option<String>,
+    /// Its clear name. `None` in a summary an older volee kept.
+    #[serde(default)]
+    name: Option<String>,
     command: Option<String>,
     started_at: i64,
+    /// The end of the first turn that did not list it, when none has listed it since.
+    #[serde(default)]
+    gone_at: Option<i64>,
 }
 
 /// What the notifications said of a background task so far.
@@ -126,6 +140,9 @@ struct Note {
     last: Option<String>,
     ended_at: Option<i64>,
     failed: bool,
+    /// `None` in a summary an older volee kept.
+    how: Option<How>,
+    code: Option<i32>,
 }
 
 /// The newest list of what still ran when a turn ended.
@@ -209,6 +226,8 @@ pub(crate) struct Digest {
     pub(crate) doing: Option<String>,
     /// What the agent says that call is for, when it is a command.
     pub(crate) doing_for: Option<String>,
+    /// Its last tool calls, the commands it waits for and what failed.
+    pub(crate) lately: lately::Lately,
     /// The turn that ended in an error, while nothing happened since.
     pub(crate) failed: Option<Failure>,
     pub(crate) sent: Vec<Sent>,
@@ -387,12 +406,14 @@ impl Digest {
                 }
                 self.left = Some(Left { at, reason });
                 for subagent in &mut self.subagents {
-                    subagent.ended_at.get_or_insert(at);
+                    if subagent.ended_at.is_none() {
+                        (subagent.ended_at, subagent.how) = (Some(at), Some(How::Unknown));
+                    }
                 }
             }
             "UserPromptSubmit" => self.prompt(&payload, main, at),
             "PreToolUse" => self.tool(&payload, main, event.seq, at),
-            "PostToolUse" if main => self.background(&payload, at),
+            "PostToolUse" => self.answered(&payload, main, at),
             "SubagentStart" => self.subagent(&payload, at),
             "SubagentStop" => {
                 // A stop without a start is one of Claude Code's own agents.
@@ -400,14 +421,22 @@ impl Digest {
                     && let Some(subagent) = self.subagents.iter_mut().find(|s| s.id == id)
                 {
                     subagent.ended_at = Some(at);
+                    // A notification says more.
+                    if matches!(subagent.how, None | Some(How::Unknown)) {
+                        subagent.how = Some(How::Done);
+                    }
                 }
             }
             "Stop" | "StopFailure" => self.stop(&event.event, &payload, main, event.seq, at),
             _ => {}
         }
+        if event.event == "PostToolUse" {
+            self.lately.finished(&event.payload, at);
+        }
         if !main {
             return;
         }
+        self.note_lately(&event.event, &payload, at);
         self.runs_with.take(event, &payload);
         self.note_waits(&event.event, &payload, event.seq, at);
         self.note_failure(&event.event, &payload, at);
@@ -416,6 +445,30 @@ impl Digest {
             "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
         ) {
             self.active = Some((event.seq, at));
+        }
+    }
+
+    /// What the main thread did last.
+    fn note_lately(&mut self, event: &str, payload: &Value, at: i64) {
+        let id = text(payload, "tool_use_id");
+        let input = payload.get("tool_input");
+        let command = input.and_then(|input| text(input, "command"));
+        match event {
+            "PreToolUse" => {
+                if let Some(tool) = text(payload, "tool_name") {
+                    self.lately.called(tool, input, id, at);
+                }
+            }
+            "PostToolUseFailure" => self.lately.failed(payload, at),
+            "PermissionRequest" => self.lately.asked(command),
+            "PermissionDenied" => self.lately.denied(id, command),
+            "Stop" | "StopFailure" | "SessionEnd" => self.lately.settle(at),
+            // In the middle of a turn, the conversation is only made shorter.
+            "SessionStart" if text(payload, "source") != Some("compact") => self.lately.settle(at),
+            "Notification" if text(payload, "notification_type") == Some("idle_prompt") => {
+                self.lately.settle(at);
+            }
+            _ => {}
         }
     }
 
@@ -604,17 +657,23 @@ impl Digest {
             });
             self.notes.len() - 1
         });
+        if notice.status.is_some() {
+            let (how, code) = notice.how();
+            self.lately.told(&notice.id, how);
+            // One that ran in the background says how it ended, or was stopped.
+            if let Some(subagent) = self.subagents.iter_mut().find(|s| s.id == notice.id) {
+                subagent.ended_at.get_or_insert(at);
+                (subagent.how, subagent.code) = (Some(how), code);
+            }
+        }
         let note = &mut self.notes[index];
         if let Some(said) = notice.event.as_deref() {
             note.last = Some(line(said));
         }
-        if let Some(status) = notice.status.as_deref() {
-            note.failed = status != "completed"
-                || notice
-                    .summary
-                    .as_deref()
-                    .and_then(exit_code)
-                    .is_some_and(|code| code != 0);
+        if notice.status.is_some() {
+            let (how, code) = notice.how();
+            (note.how, note.code) = (Some(how), code);
+            note.failed = how != How::Done;
             note.ended_at = Some(at);
             if notice.event.is_none() && note.last.is_none() {
                 note.last = notice.summary.as_deref().map(line);
@@ -677,6 +736,15 @@ impl Digest {
         }
     }
 
+    /// A tool answered: it may have started what runs in the background, or stopped it.
+    fn answered(&mut self, payload: &Value, main: bool, at: i64) {
+        if let Some(stopped) = stopped(payload) {
+            self.note(&stopped, at);
+        } else if main {
+            self.background(payload, at);
+        }
+    }
+
     /// A tool call that started a background command or a monitor.
     fn background(&mut self, payload: &Value, at: i64) {
         let (Some(input), Some(response)) =
@@ -690,6 +758,7 @@ impl Digest {
             _ => return,
         };
         let Some(id) = id else { return };
+        self.lately.left_behind(text(payload, "tool_use_id"));
         self.tasks.retain(|task| task.id != id);
         if self.tasks.len() >= KEPT {
             let ended = self
@@ -706,8 +775,10 @@ impl Digest {
             what: text(input, "description")
                 .or_else(|| text(input, "command"))
                 .map(line),
+            name: Some(words::name_of(input)),
             command: text(input, "command").map(str::to_owned),
             started_at: at,
+            gone_at: self.unlisted(id, at),
         });
     }
 
@@ -723,6 +794,7 @@ impl Digest {
             .iter()
             .position(|call| call.kind.as_ref().is_none_or(|wanted| *wanted == kind))
             .map(|index| self.calls.remove(index).task);
+        self.lately.starts(id);
         self.subagents.retain(|subagent| subagent.id != id);
         if self.subagents.len() >= KEPT {
             let ended = self.subagents.iter().position(|s| s.ended_at.is_some());
@@ -734,6 +806,8 @@ impl Digest {
             task: call,
             started_at: at,
             ended_at: None,
+            how: None,
+            code: None,
         });
     }
 
@@ -749,6 +823,12 @@ impl Digest {
                     .filter_map(|task| text(task, "id").map(str::to_owned))
                     .collect(),
             });
+            // The first turn that does not list a task is the nearest to its end.
+            for index in 0..self.tasks.len() {
+                let task = &self.tasks[index];
+                let gone = self.unlisted(&task.id, task.started_at);
+                self.tasks[index].gone_at = gone.map(|at| task.gone_at.unwrap_or(at));
+            }
         }
         if !main {
             return;
@@ -781,28 +861,70 @@ impl Digest {
     /// the notification says.
     fn end_of(&self, task: &Task) -> Option<i64> {
         let note = self.notes.iter().find(|note| note.id == task.id);
-        note.and_then(|note| note.ended_at).or_else(|| {
-            let running = self.running.as_ref()?;
-            (task.started_at < running.at && !running.ids.contains(&task.id)).then_some(running.at)
-        })
+        note.and_then(|note| note.ended_at)
+            .or_else(|| self.gone(task))
     }
 
-    /// What the session launched, the oldest first.
+    /// The same, when nothing told it. A summary an older volee kept has no moment.
+    fn gone(&self, task: &Task) -> Option<i64> {
+        task.gone_at
+            .or_else(|| self.unlisted(&task.id, task.started_at))
+    }
+
+    fn unlisted(&self, id: &str, started_at: i64) -> Option<i64> {
+        let running = self.running.as_ref()?;
+        let listed = running.ids.iter().any(|one| one == id);
+        (started_at < running.at && !listed).then_some(running.at)
+    }
+
+    /// Says of a background task, started here or in the session before (ADR 0063),
+    /// what the notifications of this one told.
+    pub(crate) fn settle(&self, task: &mut Drone) {
+        let note = self.notes.iter().find(|note| note.id == task.id);
+        if let Some(said) = note.and_then(|note| note.last.as_deref()) {
+            task.last = Some(said.to_owned());
+        }
+        if let Some(note) = note.filter(|note| note.ended_at.is_some()) {
+            let before = if note.failed { How::Failed } else { How::Done };
+            task.ended_at = note.ended_at;
+            (task.how, task.code) = (note.how.or(Some(before)), note.code);
+            task.end = if note.failed {
+                DroneEnd::Failed
+            } else {
+                DroneEnd::Done
+            };
+            task.stays = self.lately.stays(&task.id);
+        }
+    }
+
+    /// What the session launched, the oldest first. A command in front is among them
+    /// once it ended: before, only its process proves that it runs.
     pub(crate) fn drones(&self) -> Vec<Drone> {
         let subagents = self.subagents.iter().map(|subagent| Drone {
             id: subagent.id.clone(),
-            kind: subagent.kind.clone(),
+            kind: line(&subagent.kind),
             task: subagent.task.clone(),
+            name: subagent.task.clone().filter(|task| !task.is_empty()),
             started_at: subagent.started_at,
             ended_at: subagent.ended_at,
+            how: subagent
+                .ended_at
+                .map(|_| subagent.how.unwrap_or(How::Unknown)),
+            code: subagent.code,
+            end: if subagent.how == Some(How::Failed) {
+                DroneEnd::Failed
+            } else {
+                DroneEnd::Done
+            },
+            stays: subagent.ended_at.is_some() && self.lately.stays(&subagent.id),
             ..Drone::default()
         });
         let tasks = self.tasks.iter().map(|task| {
-            let note = self.notes.iter().find(|note| note.id == task.id);
-            Drone {
+            let mut drone = Drone {
                 id: task.id.clone(),
                 kind: if task.monitor { "monitor" } else { "bash" }.to_owned(),
                 task: task.what.clone(),
+                name: task.name.clone(),
                 source: if task.monitor {
                     DroneSource::Monitor
                 } else {
@@ -810,17 +932,18 @@ impl Digest {
                 },
                 command: task.command.clone(),
                 started_at: task.started_at,
-                ended_at: self.end_of(task),
-                end: if note.is_some_and(|note| note.failed) {
-                    DroneEnd::Failed
-                } else {
-                    DroneEnd::Done
-                },
-                last: note.and_then(|note| note.last.clone()),
-                uncertain: false,
+                ..Drone::default()
+            };
+            self.settle(&mut drone);
+            // An end that nothing told is not called a good one.
+            if drone.ended_at.is_none()
+                && let Some(at) = self.gone(task)
+            {
+                (drone.ended_at, drone.how) = (Some(at), Some(How::Unknown));
             }
+            drone
         });
-        let mut drones: Vec<Drone> = subagents.chain(tasks).collect();
+        let mut drones: Vec<Drone> = subagents.chain(tasks).chain(self.lately.ended()).collect();
         drones.sort_by_key(|drone| drone.started_at);
         drones
     }
@@ -851,6 +974,7 @@ fn worth_reading(event: &HookEvent) -> bool {
             "\"taskId\"",
             "\"agent_id\"",
             "\"AskUserQuestion\"",
+            "\"TaskStop\"",
         ]
         .iter()
         .any(|key| event.payload.contains(key))
@@ -866,6 +990,23 @@ struct Notice {
     summary: Option<String>,
     /// One line a monitor emitted.
     event: Option<String>,
+}
+
+impl Notice {
+    /// How the task ended, as far as its status and its exit code say it.
+    fn how(&self) -> (How, Option<i32>) {
+        let code = self.summary.as_deref().and_then(exit_code);
+        let how = match self.status.as_deref() {
+            // The left arrow gives a command to another program, which is not told its
+            // code: `completed (exit code -1)` (measured with Claude Code 2.1.358).
+            Some("completed") if code.is_some_and(|code| code < 0) => return (How::Unknown, None),
+            Some("completed") if code.is_none_or(|code| code == 0) => How::Done,
+            Some("completed" | "failed") => How::Failed,
+            Some("killed" | "stopped" | "cancelled") => How::Stopped,
+            _ => How::Unknown,
+        };
+        (how, code)
+    }
 }
 
 fn between(text: &str, tag: &str) -> Option<String> {
@@ -885,8 +1026,20 @@ fn notice(prompt: &str) -> Option<Notice> {
     })
 }
 
+/// What the agent stopped itself: for a command, no notification tells it (measured
+/// with Claude Code 2.1.358).
+fn stopped(payload: &Value) -> Option<Notice> {
+    text(payload, "tool_name").filter(|tool| *tool == "TaskStop")?;
+    let id = text(payload.get("tool_response")?, "task_id")?;
+    Some(Notice {
+        id: id.to_owned(),
+        status: Some("stopped".to_owned()),
+        ..Notice::default()
+    })
+}
+
 /// The exit code a summary names, as in `completed (exit code 2)`.
-fn exit_code(summary: &str) -> Option<i64> {
+fn exit_code(summary: &str) -> Option<i32> {
     let after = &summary[summary.rfind("exit code ")? + "exit code ".len()..];
     let digits: String = after
         .chars()
@@ -915,7 +1068,7 @@ fn doing(tool: &str, input: Option<&Value>) -> String {
 fn line(text: &str) -> String {
     let line = text.lines().next().unwrap_or_default().trim();
     line.chars()
-        .filter(|c| !c.is_control())
+        .filter(|c| !words::hides(*c))
         .take(LINE)
         .collect()
 }

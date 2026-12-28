@@ -17,6 +17,11 @@ fn event(seq: i64, name: &str, payload: &Value) -> HookEvent {
     }
 }
 
+/// Whether the person cut that call.
+pub(super) fn cut(event: &HookEvent) -> bool {
+    event.payload.contains("\"is_interrupt\":true")
+}
+
 fn of(events: &[HookEvent]) -> Digest {
     let mut digest = Digest::default();
     for event in events {
@@ -43,6 +48,7 @@ impl Dice {
 
 /// An event of any kind, about one of a few subagents and tasks, in an order
 /// no session would have: a stop before its start, a clock that goes back.
+#[allow(clippy::too_many_lines)] // One table of events.
 fn any(dice: &mut Dice, seq: i64) -> HookEvent {
     let id = dice.pick(&["a", "b", "c", "d"]);
     let name = dice.pick(&[
@@ -55,6 +61,8 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
         "PreToolUse",
         "PostToolUse",
         "PostToolUse",
+        "PostToolUseFailure",
+        "PermissionDenied",
         "SubagentStart",
         "SubagentStop",
         "Stop",
@@ -77,11 +85,11 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
                 <event>line {seq}</event></task-notification>")}),
             3 => json!({"prompt": format!("<task-notification><task-id>{id}</task-id>\
                 <status>completed</status><summary>x (exit code {})</summary>\
-                </task-notification>", dice.roll(2))}),
+                </task-notification>", dice.pick(&["0", "1", "-1"]))}),
             _ => json!({"prompt": format!("<task-notification><task-id>{id}</task-id>\
                 <status>killed</status></task-notification>")}),
         },
-        "PreToolUse" => match dice.roll(5) {
+        "PreToolUse" => match dice.roll(8) {
             0 => {
                 json!({"tool_name": "Agent", "tool_input": {"description": format!("task {seq}")}})
             }
@@ -90,11 +98,35 @@ fn any(dice: &mut Dice, seq: i64) -> HookEvent {
             2 => json!({"tool_name": "SendMessage", "tool_input":
                 {"to": id, "message": format!("words {seq}")}}),
             3 => json!({"tool_name": "SendMessage", "tool_input": {"to": id}}),
-            _ => json!({"tool_name": "Bash", "tool_input": {"command": format!("make {seq}")}}),
+            _ => json!({"tool_name": "Bash", "tool_use_id": format!("toolu_{seq}"), "tool_input":
+                {"command": dice.pick(&["make", "cargo test"]),
+                "run_in_background": dice.roll(4) == 0}}),
         },
-        "PostToolUse" => match dice.roll(3) {
+        // Of one of the last calls, whether it was a command or not.
+        "PostToolUseFailure" => {
+            let call = seq - 1 - i64::try_from(dice.roll(4)).unwrap();
+            let mut payload = json!({"tool_use_id": format!("toolu_{call}"),
+                "error": "Exit code 7\nwords", "is_interrupt": dice.roll(3) == 0});
+            if dice.roll(2) == 0 {
+                payload["duration_ms"] = json!(dice.roll(9000));
+            }
+            payload
+        }
+        "PermissionDenied" => json!({"tool_name": "Bash", "tool_input": {"command": "make"}}),
+        "PermissionRequest" if dice.roll(2) == 0 => {
+            json!({"tool_name": "Bash", "tool_input": {"command": "cargo test"}})
+        }
+        "PostToolUse" => match dice.roll(8) {
+            5 => json!({"tool_name": "TaskStop", "tool_input": {"task_id": id},
+                "tool_response": {"task_id": id}}),
             0 => json!({"tool_name": "Bash", "tool_input": {"command": format!("run {seq}")},
+                "tool_use_id": format!("toolu_{}", seq - 1),
                 "tool_response": {"backgroundTaskId": id}}),
+            2 | 3 | 6 | 7 => {
+                let call = seq - 1 - i64::try_from(dice.roll(4)).unwrap();
+                json!({"tool_name": "Bash", "tool_use_id": format!("toolu_{call}"),
+                    "tool_response": {"interrupted": dice.roll(4) == 0}})
+            }
             1 => json!({"tool_name": "Monitor", "tool_input": {"description": "watch"},
                 "tool_response": {"taskId": id}}),
             _ => json!({"tool_name": "Read", "tool_response": {"file": "words"}}),
@@ -135,6 +167,7 @@ fn assert_equals_a_reading(digest: &Digest, events: &[HookEvent], what: &str) {
         prompted_at: digest.prompted_at,
         sent: digest.sent.clone(),
         failed: digest.failed.clone(),
+        did: digest.lately.did(),
     };
     assert_eq!(seen, read, "{what}");
     assert_eq!(digest.facts(), reread::facts(events), "{what}");
@@ -160,6 +193,7 @@ fn assert_equals_a_reading(digest: &Digest, events: &[HookEvent], what: &str) {
 
 #[test]
 fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
+    let mut fronts: BTreeMap<String, usize> = BTreeMap::new();
     for seed in 1..=300 {
         let mut dice = Dice(seed * 7919);
         let events: Vec<HookEvent> = (1..=90).map(|seq| any(&mut dice, seq)).collect();
@@ -177,7 +211,18 @@ fn a_summary_made_event_by_event_equals_a_full_reading_in_any_order() {
                 assert_equals_a_reading(&digest, &events[..=index], &what);
             }
         }
+        for front in digest.drones().iter().filter(|drone| drone.front) {
+            *fronts.entry(format!("{:?}", front.how)).or_default() += 1;
+        }
     }
+    // The two readings would also agree on commands in front that never end.
+    let often = |how: How| {
+        fronts
+            .get(&format!("{:?}", Some(how)))
+            .is_some_and(|n| *n >= 10)
+    };
+    let ends = [How::Done, How::Failed, How::Stopped];
+    assert!(ends.into_iter().all(often), "{fronts:?}");
 }
 
 fn stored(store: &Store, event: &HookEvent) {
@@ -381,6 +426,368 @@ fn a_stop_that_does_not_list_a_task_ends_it_and_a_subagents_commands_are_not_the
     assert_eq!(seen[0].ended_at, None);
     let seen = of(&[start, own, stop(&json!([]))]).drones();
     assert_eq!(seen[0].ended_at, Some(5000));
+}
+
+fn call(seq: i64, id: &str, input: &Value) -> HookEvent {
+    event(
+        seq,
+        "PreToolUse",
+        &json!({"tool_name": "Bash", "tool_use_id": id, "tool_input": input}),
+    )
+}
+
+fn answered(seq: i64, id: &str) -> HookEvent {
+    event(
+        seq,
+        "PostToolUse",
+        &json!({"tool_name": "Bash", "tool_use_id": id, "tool_response": {"stdout": "x"}}),
+    )
+}
+
+fn broke(seq: i64, id: &str, code: i32) -> HookEvent {
+    event(
+        seq,
+        "PostToolUseFailure",
+        &json!({"tool_name": "Bash", "tool_use_id": id, "error": format!("Exit code {code}\nhunter2")}),
+    )
+}
+
+/// The only thing the session launched.
+fn only(events: &[HookEvent]) -> Drone {
+    let mut drones = of(events).drones();
+    assert_eq!(drones.len(), 1, "{drones:?}");
+    drones.remove(0)
+}
+
+#[test]
+fn the_last_five_calls_are_said_in_words_with_their_time_and_what_failed() {
+    let mut events: Vec<HookEvent> = (1..=7)
+        .map(|seq| {
+            let input = json!({"file_path": format!("/w/{seq}.rs")});
+            event(
+                seq,
+                "PreToolUse",
+                &json!({"tool_name": "Read", "tool_use_id": format!("t{seq}"), "tool_input": input}),
+            )
+        })
+        .collect();
+    events.push(broke(8, "t6", 2));
+    // Lost long ago, doubled, of a subagent: nothing changes.
+    events.push(broke(9, "t1", 2));
+    events.push(events[6].clone());
+    events.push(event(
+        10,
+        "PreToolUse",
+        &json!({"agent_id": "a", "tool_name": "Bash", "tool_input": {"command": "make"}}),
+    ));
+    let did = of(&events).lately.did();
+    let said: Vec<(i64, &str)> = did.iter().map(|d| (d.at, d.what.as_str())).collect();
+    assert_eq!(
+        said,
+        [
+            (3000, "reads 3.rs"),
+            (4000, "reads 4.rs"),
+            (5000, "reads 5.rs"),
+            (6000, "reads 6.rs"),
+            (7000, "reads 7.rs")
+        ]
+    );
+    let failed: Vec<(bool, Option<i32>)> = did.iter().map(|d| (d.failed, d.code)).collect();
+    assert_eq!(failed[3], (true, Some(2)));
+    assert_eq!(failed.iter().filter(|(failed, _)| *failed).count(), 1);
+}
+
+#[test]
+fn a_command_in_front_is_open_until_something_ends_it() {
+    let make = call(1, "t1", &json!({"command": "T=hunter2 make html"}));
+    let open = |events: &[HookEvent]| of(events).lately.open().count();
+    assert_eq!(open(std::slice::from_ref(&make)), 1);
+    assert_eq!(
+        of(std::slice::from_ref(&make)).drones(),
+        [],
+        "only its process proves it runs"
+    );
+    for end in [
+        answered(9, "t1"),
+        broke(9, "t1", 1),
+        event(9, "Stop", &json!({})),
+        event(9, "StopFailure", &json!({})),
+        event(9, "SessionEnd", &json!({})),
+        event(9, "SessionStart", &json!({"source": "resume"})),
+        event(
+            9,
+            "Notification",
+            &json!({"notification_type": "idle_prompt"}),
+        ),
+        event(9, "PermissionDenied", &json!({"tool_use_id": "t1"})),
+    ] {
+        let digest = of(&[make.clone(), end.clone()]);
+        assert_eq!(digest.lately.open().count(), 0, "{}", end.event);
+        // The command itself is not kept any longer than it is of use.
+        let lately = serde_json::to_string(&digest.lately).unwrap();
+        assert!(!lately.contains("hunter2"), "{lately}");
+    }
+    for other in [
+        answered(9, "t2"),
+        event(9, "Stop", &json!({"agent_id": "a"})),
+        event(9, "UserPromptSubmit", &json!({"prompt": "and the guide"})),
+        event(9, "SessionStart", &json!({"source": "compact"})),
+    ] {
+        assert_eq!(open(&[make.clone(), other.clone()]), 1, "{}", other.event);
+    }
+    let behind = json!({"command": "make", "run_in_background": true});
+    assert_eq!(open(&[call(1, "t1", &behind)]), 0);
+}
+
+#[test]
+fn how_a_command_in_front_ended_is_what_was_told_and_nothing_more() {
+    let make = call(
+        1,
+        "t1",
+        &json!({"command": "make html", "description": "Build the guide"}),
+    );
+    let after = |end: HookEvent| only(&[make.clone(), end]);
+    let done = after(answered(9, "t1"));
+    assert_eq!(done.name.as_deref(), Some("Build the guide"));
+    assert_eq!((done.how, done.code), (Some(How::Done), None));
+    assert_eq!((done.started_at, done.ended_at), (1000, Some(9000)));
+    assert!(done.front && !done.stays);
+    let failed = after(broke(9, "t1", 101));
+    assert_eq!((failed.how, failed.code), (Some(How::Failed), Some(101)));
+    assert_eq!(failed.end, DroneEnd::Failed);
+    assert!(failed.stays);
+    let cut = json!({"tool_use_id": "t1", "error": "Exit code 1", "is_interrupt": true});
+    let cut = after(event(9, "PostToolUseFailure", &cut));
+    assert_eq!(
+        (cut.how, cut.code, cut.stays),
+        (Some(How::Stopped), None, false)
+    );
+    // The person pressed `esc`, which no hook tells: the end of the next turn is not its end.
+    let lost = of(&[make.clone(), event(9, "Stop", &json!({}))]);
+    assert_eq!(lost.drones(), []);
+    assert!(lost.lately.nobody_said("t1"));
+    assert!(
+        !of(&[make.clone(), answered(9, "t1")])
+            .lately
+            .nobody_said("t1")
+    );
+    // One that failed at once was never shown: it is only among the last calls.
+    let digest = of(&[make.clone(), broke(2, "t1", 1)]);
+    assert_eq!(digest.drones(), []);
+    assert!(digest.lately.did()[0].failed);
+    // It went on in the background: one line, under its other id.
+    let input = json!({"command": "make html"});
+    let mut left = started(9, "Bash", &input, &json!({"backgroundTaskId": "b1"}));
+    left.payload = left.payload.replacen('{', "{\"tool_use_id\":\"t1\",", 1);
+    let behind = only(&[make.clone(), left]);
+    assert_eq!((behind.id.as_str(), behind.front), ("b1", false));
+    // The time the person took to answer is not the command's.
+    let asks = event(
+        2,
+        "PermissionRequest",
+        &json!({"tool_name": "Bash", "tool_input": {"command": "make html"}}),
+    );
+    assert_eq!(
+        of(&[make.clone(), asks.clone(), answered(900, "t1")]).drones(),
+        []
+    );
+    let mut timed = answered(900, "t1");
+    timed.payload = timed.payload.replacen('{', "{\"duration_ms\":4000,", 1);
+    let timed = only(&[make, asks, timed]);
+    assert_eq!((timed.started_at, timed.ended_at), (896_000, Some(900_000)));
+}
+
+/// The answer of a command in front is searched as text, never parsed: whoever stores
+/// or rewrites a payload keeps this form, without a space after a colon.
+#[test]
+fn the_end_of_a_command_in_front_is_found_in_the_text_as_it_is_stored() {
+    let make = call(1, "toolu_1", &json!({"command": "make html"}));
+    let stored = |payload: &str| {
+        let mut end = event(20, "PostToolUse", &json!({}));
+        payload.clone_into(&mut end.payload);
+        only(&[make.clone(), end])
+    };
+    let done = stored(
+        r#"{"tool_name":"Bash","tool_response":{"stdout":"\"interrupted\":true","interrupted":false},"tool_use_id":"toolu_1","duration_ms":4000}"#,
+    );
+    assert_eq!((done.how, done.started_at), (Some(How::Done), 16_000));
+    let cut = stored(
+        r#"{"tool_name":"Bash","tool_response":{"stdout":"","interrupted":true},"tool_use_id":"toolu_1","duration_ms":4000}"#,
+    );
+    assert_eq!(cut.how, Some(How::Stopped));
+}
+
+#[test]
+fn a_failure_stays_until_the_next_launch_or_the_end_of_the_turn() {
+    let input = json!({"command": "cargo test"});
+    let failed = [
+        started(1, "Bash", &input, &json!({"backgroundTaskId": "b1"})),
+        told(
+            5,
+            "<task-id>b1</task-id><status>failed</status><summary>x (exit code 101)</summary>",
+        ),
+    ];
+    let stays = |after: Option<HookEvent>| {
+        let mut events = failed.to_vec();
+        events.extend(after);
+        only(&events).stays
+    };
+    let tool = |tool: &str| {
+        event(
+            6,
+            "PreToolUse",
+            &json!({"tool_name": tool, "tool_input": {}}),
+        )
+    };
+    assert!(stays(None));
+    for goes_on in [
+        tool("Bash"),
+        tool("Agent"),
+        tool("Monitor"),
+        event(6, "Stop", &json!({"background_tasks": []})),
+        event(6, "StopFailure", &json!({})),
+        event(6, "SessionEnd", &json!({})),
+        event(
+            6,
+            "Notification",
+            &json!({"notification_type": "idle_prompt"}),
+        ),
+    ] {
+        assert!(!stays(Some(goes_on.clone())), "{goes_on:?}");
+    }
+    let of_subagent = json!({"agent_id": "a", "tool_name": "Bash", "tool_input": {}});
+    for same in [
+        tool("Read"),
+        tool("Edit"),
+        event(6, "PreToolUse", &of_subagent),
+        event(6, "UserPromptSubmit", &json!({"prompt": "go on"})),
+    ] {
+        assert!(stays(Some(same.clone())), "{same:?}");
+    }
+}
+
+#[test]
+fn an_end_nobody_told_is_unknown_never_done() {
+    let web = started(
+        1,
+        "Bash",
+        &json!({"command": "npm run dev"}),
+        &json!({"backgroundTaskId": "b1"}),
+    );
+    let after = |end: HookEvent| only(&[web.clone(), end]);
+    let missing = after(event(5, "Stop", &json!({"background_tasks": []})));
+    assert_eq!(
+        (missing.ended_at, missing.how),
+        (Some(5000), Some(How::Unknown))
+    );
+    // The turns that follow do not make it last longer, unless one lists it again.
+    let turn = |seq: i64, tasks: &Value| event(seq, "Stop", &json!({"background_tasks": tasks}));
+    let (none, there) = (json!([]), json!([{"id": "b1"}]));
+    let turns = |more: &[HookEvent]| {
+        let first = [web.clone(), turn(5, &none), turn(9, &none)];
+        only(&[&first, more].concat()).ended_at
+    };
+    assert_eq!(turns(&[]), Some(5000));
+    assert_eq!(turns(&[turn(11, &there)]), None);
+    assert_eq!(turns(&[turn(11, &there), turn(12, &none)]), Some(12_000));
+    // The agent stopped it: no notification comes.
+    let stop = json!({"tool_name": "TaskStop", "tool_response": {"task_id": "b1"}});
+    let stopped = only(&[web.clone(), event(3, "PostToolUse", &stop), turn(5, &none)]);
+    assert_eq!(
+        (stopped.ended_at, stopped.how),
+        (Some(3000), Some(How::Stopped))
+    );
+    for (status, how) in [
+        ("completed", How::Done),
+        ("failed", How::Failed),
+        ("killed", How::Stopped),
+        ("evicted", How::Unknown),
+    ] {
+        let end = told(
+            5,
+            &format!("<task-id>b1</task-id><status>{status}</status>"),
+        );
+        assert_eq!(after(end).how, Some(how), "{status}");
+    }
+    // After the left arrow, nobody knows its code.
+    let moved = "<task-id>b1</task-id><status>completed</status>\
+        <summary>x (exit code -1)</summary>";
+    let moved = after(told(5, moved));
+    assert_eq!((moved.how, moved.code), (Some(How::Unknown), None));
+    let start = event(1, "SubagentStart", &json!({"agent_id": "b1"}));
+    let ended = |events: &[HookEvent]| {
+        let all: Vec<HookEvent> = std::iter::once(&start).chain(events).cloned().collect();
+        let one = only(&all);
+        (one.ended_at, one.how)
+    };
+    let stop = event(5, "SubagentStop", &json!({"agent_id": "b1"}));
+    let killed = told(4, "<task-id>b1</task-id><status>killed</status>");
+    let gone = event(3, "SessionEnd", &json!({}));
+    assert_eq!(ended(&[]), (None, None));
+    assert_eq!(
+        ended(std::slice::from_ref(&stop)),
+        (Some(5000), Some(How::Done))
+    );
+    assert_eq!(
+        ended(std::slice::from_ref(&gone)),
+        (Some(3000), Some(How::Unknown))
+    );
+    // In any order, what says more is kept.
+    assert_eq!(ended(&[killed.clone(), stop.clone()]).1, Some(How::Stopped));
+    assert_eq!(ended(&[stop.clone(), killed]).1, Some(How::Stopped));
+    assert_eq!(ended(&[gone, stop]).1, Some(How::Done));
+}
+
+#[test]
+fn nothing_an_agent_wrote_commands_the_terminal() {
+    let nasty = "Tests\u{1b}]0;x\u{7} \u{202e}all\u{9b}2J";
+    let input = json!({"command": format!("make {nasty}"), "description": nasty});
+    let digest = of(&[
+        call(1, "t1", &input),
+        broke(9, "t1", 1),
+        started(10, "Monitor", &input, &json!({"taskId": "m1"})),
+        told(11, &format!("<task-id>m1</task-id><event>{nasty}</event>")),
+        event(
+            12,
+            "PreToolUse",
+            &json!({"tool_name": "Agent", "tool_input": input}),
+        ),
+        event(
+            13,
+            "SubagentStart",
+            &json!({"agent_id": "a", "agent_type": nasty}),
+        ),
+    ]);
+    let mut texts: Vec<String> = digest.lately.did().into_iter().map(|d| d.what).collect();
+    texts.extend(digest.doing.clone());
+    texts.extend(digest.doing_for.clone());
+    for drone in digest.drones() {
+        texts.push(drone.kind);
+        texts.extend([drone.task, drone.name, drone.last].into_iter().flatten());
+    }
+    assert!(texts.len() >= 10, "{texts:?}");
+    for text in texts {
+        assert!(!text.chars().any(words::hides), "{text:?}");
+    }
+}
+
+/// What 0.30.0 stored: none of the new fields.
+#[test]
+fn a_summary_an_older_volee_kept_still_loads_and_goes_on() {
+    let old = json!({"upto": 4, "events": 4, "doing": "Bash: make",
+        "subagents": [{"id": "a", "kind": "Explore", "task": "look", "started_at": 1, "ended_at": 2}],
+        "tasks": [
+            {"id": "b", "monitor": false, "what": "make", "command": "make", "started_at": 3},
+            {"id": "c", "monitor": false, "what": "make", "command": "make", "started_at": 4}],
+        "notes": [{"id": "b", "ended_at": 5, "failed": true}]});
+    let mut digest: Digest = serde_json::from_value(old).unwrap();
+    let drones = digest.drones();
+    let hows: Vec<Option<How>> = drones.iter().map(|d| d.how).collect();
+    assert_eq!(hows, [Some(How::Unknown), Some(How::Failed), None]);
+    assert_eq!(drones[2].name, None, "the interface shows what it showed");
+    assert_eq!(digest.lately.did(), []);
+    digest.take(&told(9, "<task-id>c</task-id><status>completed</status>"));
+    assert_eq!(digest.drones()[2].how, Some(How::Done));
 }
 
 #[test]

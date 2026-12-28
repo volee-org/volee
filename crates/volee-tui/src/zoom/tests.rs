@@ -225,7 +225,9 @@ fn a_zoom_lists_all_that_runs_and_scrolls_to_the_end() {
                 assert!(seen.contains(&task), "{size:?}: {task} {worker}");
             }
         }
-        assert!(!seen.contains("part 1"), "what ended is not there");
+        // What ended is only among what is over, when there is room.
+        let over = |line: &&str| line.contains("part 1") && !line.contains('✓');
+        assert_eq!(seen.lines().find(over), None, "{size:?}");
         assert!(!seen.contains(" done"), "nor counted: it is no result");
         // And back up to the first line.
         for _ in 0..200 {
@@ -489,6 +491,38 @@ fn a_mission_where_all_rests_says_who_says_what_comes_next() {
     let shown = flat(&screen(&mut app, ALONE));
     let next = "Everything rests: its coordinator says what comes next.";
     assert!(shown.contains(next), "{shown}");
+}
+
+/// Its question is with the agent above it: it does not rest, and all does not.
+#[test]
+fn who_asked_the_agent_above_is_not_said_to_rest() {
+    use volee_core::AgentState::Idle;
+    let asks = |count: usize| {
+        let mut machine = team(count, false);
+        for agent in &mut machine.agents {
+            agent.state = Some(Idle);
+            agent.last_said = None;
+            agent.waits_for_person = None;
+        }
+        let api = machine.agents.iter_mut();
+        let api = api.into_iter().find(|a| a.session_id == "cart-api");
+        api.unwrap().asks_above = Some(volee_proto::ui::AsksAbove {
+            since: NOW - 60_000,
+            why: "Do I keep the old totals?".to_owned(),
+            offer: false,
+        });
+        machine
+    };
+    for (count, size) in [(2, ALONE), (8, (80, 24))] {
+        let mut app = on("cart", asks(count), size);
+        zoom(&mut app);
+        let who = app.above_it(app.agent("cart-api").unwrap());
+        let shown = flat(&screen(&mut app, size));
+        let asked = format!("cart-api asked {who}: Do I keep the old totals?");
+        assert!(shown.contains(&asked), "{size:?} {shown}");
+        assert!(!shown.contains("Everything rests"), "{size:?} {shown}");
+        assert!(!shown.contains("cart-api rests"), "{size:?} {shown}");
+    }
 }
 
 /// The mission of `team` where all is done, committed and delivered: cart-api has
@@ -911,4 +945,211 @@ fn a_request_of_its_agent_goes_before_its_first_action() {
     assert!(matches!(app.act.mode, crate::act::Mode::None));
     let said = app.note.clone().unwrap_or_default();
     assert!(said.contains("M opens the request"), "{said}");
+}
+
+#[test]
+fn a_zoom_says_what_ended_and_the_last_calls_when_there_is_room() {
+    use volee_proto::ui::{Drone, How};
+    let mut machine = team(1, false);
+    let api = &mut machine.agents[2];
+    api.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+    api.did = vec![
+        crate::fixture::did(9, "reads query.rs"),
+        crate::fixture::did(1, "runs curl"),
+    ];
+    api.did[0].failed = true;
+    let ends = [How::Done, How::Failed, How::Stopped, How::Unknown];
+    api.drones = Vec::from_iter(ends.into_iter().zip(1..).map(|(how, n)| Drone {
+        id: n.to_string(),
+        name: Some(format!("part {n}")),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        started_at: NOW - 20 * 60_000,
+        ended_at: Some(NOW - n * 60_000),
+        how: Some(how),
+        code: (how == How::Failed).then_some(3),
+        ..Drone::default()
+    }));
+    api.more_ended = 7;
+    let mut app = on("cart-api", machine.clone(), WIDE);
+    press(&mut app, "+");
+    let shown = screen(&mut app, WIDE);
+    let found = |words: &str| {
+        let line = shown.lines().find(|line| line.contains(words));
+        line.unwrap_or_else(|| panic!("{words}: {shown}"))
+            .to_owned()
+    };
+    assert!(found("part 1").contains("✓"), "{shown}");
+    assert!(found("part 1").contains("19 min · 1 min ago"), "{shown}");
+    assert!(
+        found("part 2").contains("failed, exit 3 · 2 min ago"),
+        "{shown}"
+    );
+    assert!(found("part 3").contains("stopped · 3 min ago"), "{shown}");
+    assert!(found("part 4").contains("ended · 4 min ago"), "{shown}");
+    assert_eq!(shown.matches("✓ subagent").count(), 1, "{shown}");
+    found("7 more finished");
+    assert!(
+        found("reads query.rs").contains("failed · 9 min ago"),
+        "{shown}"
+    );
+    found("Now: runs curl.");
+    assert!(!shown.contains("TOKEN"), "{shown}");
+
+    // They never make it scroll: without the room, they are not there.
+    for height in 14..50 {
+        let mut app = on("cart-api", machine.clone(), (190, height));
+        press(&mut app, "+");
+        let shown = screen(&mut app, (190, height));
+        let plan = layout::zoomed(&app, app.room().0);
+        let more = shown.contains("FINISHED") || shown.contains("LAST ACTIONS");
+        assert!(!more || plan.height <= app.room().1, "{height}: {shown}");
+        assert!(!shown.contains("LAST ACTIONS") || shown.contains("FINISHED"));
+    }
+}
+
+/// Two missions of four agents each under one lead: some work and run things, one asks,
+/// some rest.
+fn two_missions() -> Snapshot {
+    use volee_core::AgentState::{Idle, Working};
+    use volee_proto::ui::{Drone, DroneSource, How, Place, WaitsForPerson};
+    let agent = |id: &str, place, above: Option<&str>, state, ago| {
+        let mut one = crate::fixture::agent(id, place, above, "shop", id, state, ago);
+        one.mission = above
+            .filter(|a| *a != "lead")
+            .or(Some(id))
+            .map(str::to_owned);
+        one
+    };
+    let run = |id: &str, name: &str, source, ago: i64| Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        name: Some(name.to_owned()),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        source,
+        started_at: NOW - ago * 60_000,
+        ..Drone::default()
+    };
+    let mut lead = agent("lead", Place::Lead, None, Idle, 3);
+    lead.mission = None;
+    let mut agents = vec![lead];
+    let missions = [
+        ("cart", ["cart-api", "cart-web", "cart-tests", "cart-docs"]),
+        ("search", ["index", "results", "typos", "speed"]),
+    ];
+    for (mission, crew) in missions {
+        let mut chief = agent(mission, Place::Mission, Some("lead"), Idle, 6);
+        chief.objective = Some(format!("Make the {mission} of the shop fast."));
+        chief.last_said = Some("Two parts are left.".to_owned());
+        agents.push(chief);
+        for name in crew {
+            agents.push(agent(name, Place::Worker, Some(mission), Working, 4));
+        }
+    }
+    let mut change = |id: &str, with: &dyn Fn(&mut volee_proto::ui::UiAgent)| {
+        with(agents.iter_mut().find(|a| a.session_id == id).unwrap());
+    };
+    let does = |a: &mut volee_proto::ui::UiAgent, what: &str| {
+        a.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+        a.did = vec![crate::fixture::did(1, what)];
+    };
+    change("cart-api", &|a| {
+        does(a, "changes query.rs");
+        a.drones = vec![
+            run("1", "Run the tests of the cart", DroneSource::Command, 3),
+            run("2", "watch the build", DroneSource::Monitor, 9),
+        ];
+    });
+    change("cart-web", &|a| does(a, "reads CartPage.tsx"));
+    change("cart-tests", &|a| {
+        a.state = Some(Idle);
+        a.waits_for_person = Some(WaitsForPerson {
+            why: "Which currency do the tests use?".to_owned(),
+            declared: true,
+            ..WaitsForPerson::default()
+        });
+    });
+    change("cart-docs", &|a| {
+        a.state = Some(Idle);
+        a.last_said = Some("The page of the cart is written.".to_owned());
+    });
+    change("index", &|a| {
+        does(a, "Build the index");
+        a.last_said = Some("The index is half its size.".to_owned());
+        a.drones = vec![run("1", "Build the index", DroneSource::Command, 2)];
+    });
+    change("results", &|a| {
+        does(a, "changes results.tsx");
+        let mut failed = run("1", "npm run lint", DroneSource::Command, 5);
+        (failed.ended_at, failed.how) = (Some(NOW - 60_000), Some(How::Failed));
+        (failed.code, failed.stays) = (Some(2), true);
+        a.drones = vec![failed];
+    });
+    change("typos", &|a| {
+        a.state = Some(Idle);
+        a.last_said = Some("Every typo of the list is found.".to_owned());
+    });
+    change("speed", &|a| {
+        does(a, "measures ten searches");
+        a.drones = vec![run("1", "how others do it", DroneSource::Subagent, 1)];
+    });
+    let mut machine = Snapshot {
+        agents,
+        updated_at: Some(NOW),
+        ..Snapshot::default()
+    };
+    volee_proto::plumage::dress(&mut machine);
+    machine
+}
+
+#[test]
+fn a_zoom_on_a_lead_says_what_each_agent_does_and_runs_while_there_is_room() {
+    let names = [
+        "cart-api",
+        "cart-web",
+        "cart-tests",
+        "cart-docs",
+        "index",
+        "results",
+        "typos",
+        "speed",
+    ];
+    let (mut does, mut runs, mut sizes) = (0, 0, 0);
+    for width in [80, 120, 200] {
+        for height in 16..60 {
+            let mut app = on("lead", two_missions(), (width, height));
+            press(&mut app, "+");
+            let shown = screen(&mut app, (width, height));
+            assert!(!shown.contains("TOKEN"), "{shown}");
+            let plan = layout::zoomed(&app, app.room().0);
+            let said = shown.contains("changes query.rs");
+            let run = shown.contains("▷ Run the tests");
+            // What they run goes first, then what they do, and nothing scrolls for it.
+            assert!(said || !run, "{width}x{height}: {shown}");
+            assert!(
+                !said || plan.height <= app.room().1,
+                "{width}x{height}: {shown}"
+            );
+            if plan.height <= app.room().1 {
+                let missing = names.iter().find(|name| !shown.contains(**name));
+                assert_eq!(missing, None, "{width}x{height}: {shown}");
+                // Who waits for the person comes first.
+                let at = |words: &str| shown.find(words);
+                assert!(at("cart-tests") < at("cart-web"), "{shown}");
+                // The words of whoever coordinates are above its agents.
+                assert!(at("Two parts are left") < at("cart-tests  "), "{shown}");
+            }
+            (does, runs) = (does + usize::from(said), runs + usize::from(run));
+            sizes += 1;
+        }
+    }
+    assert!(
+        runs > 0 && does > runs && does < sizes,
+        "{does} {runs} {sizes}"
+    );
+    for size in [(120, 40), (200, 56)] {
+        let mut app = on("lead", two_missions(), size);
+        press(&mut app, "+");
+        let name = format!("lead_of_two_{}x{}", size.0, size.1);
+        insta::assert_snapshot!(name, screen(&mut app, size));
+    }
 }

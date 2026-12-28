@@ -23,7 +23,7 @@ expression: "text(&cells(&mut app, 100, 30))"
 │ Bash  pytest        ║                                                      ║nts the orders en… │ ┃
 │ tests/orders -q     ║  b  background: the terminal's · b if the text is    ║───────────────────╯ ┃
 │ Run the order tests ║  hard to read                                        ║heckout ─ ● 3 min ─╮ ┃
-│ repo     shop-api   ║                                                      ║src/cart/CartPage… │ ┃
+│ repo     shop-api   ║                                                      ║s CartPage.tsx     │ ┃
 │ branch   feat/orders║  ↑↓ look   ↵ keep   esc back                         ║ ↑1            22% │ ┃
 │ changes  +212 −18 ↑3║                                                      ║───────────────────╯ ┃
 │ mission  checkout   ╚══════════════════════════════════════════════════════╝                     ┃

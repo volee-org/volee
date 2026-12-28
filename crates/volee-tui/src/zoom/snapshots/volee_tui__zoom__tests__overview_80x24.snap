@@ -5,19 +5,19 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  / ━━━━━┓
-┃                               ▸◆ lead-shop  ●                                ┃
-┃             ┌─────────────────────┬───┴────────────────────┐                 ┃
-┃   ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○        ┃
-┃     ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1            ┃
-┃     ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2     ┃
-┃     └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3   ┃
+┃                   ▸◆ lead-shop  ●                                            ┃
+┃ ┌─────────────┬────────────┴──────────┐                                      ┃
+┃ │  ◆ mission-billing  ○     ◆ mission-mobile  ○                              ┃
+┃ │    ├─ ● invoices ▷1         ├─ ● offline-cart ▷3                           ┃
+┃ │    ├─ ● receipts ▷3         ├─ ● onboarding ▷1                             ┃
+┃ │    └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2                           ┃
+┃ └────────────┐                                                               ┃
+┃    ◆ mission-search  ○                                                       ┃
+┃      ├─ ● index ▷1                                                           ┃
+┃      ├─ ✓ results-page ▷2                                                    ┃
+┃      └─ ● typo-tolerance ▷3                                                  ┃
 ┃                                                                              ┃
-┃  ○ nightly-deps   ○ try-ratatui                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
+┃  ○ nightly-deps     ○ try-ratatui                                            ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

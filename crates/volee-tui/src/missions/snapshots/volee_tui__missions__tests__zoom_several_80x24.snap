@@ -10,7 +10,7 @@ expression: shown
 ┃  ▸ ● 1  Index the cart lines                           opus medium   20 min  ┃
 ┃    ● 2  Draw the search box                            opus medium   18 min  ┃
 ┃  a add an action   V prepare a version   esc back                            ┃
-┃                              ▸◆ search-cart  ●                               ┃
+┃                             ▸◆ search-cart  ●                                ┃
 ┃                   ┌───────────────────┴──────────────────┐                   ┃
 ┃ ╭─ box ─────────────────────────────╮  ╭─ index ───────────────────────────╮ ┃
 ┃ │ ○ idle · 3 min                    │  │ ● working · 20 min                │ ┃

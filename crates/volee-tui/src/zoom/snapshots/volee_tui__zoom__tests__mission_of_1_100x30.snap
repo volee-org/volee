@@ -20,9 +20,9 @@ expression: shown
 ╭─ cart ───────────────────╮┃ │ the orders still reads them one by one.                          │ ┃
 │ ○ idle · 4 min           │┃ │ 11 commits delivered to the mission, 2 not delivered yet.        │ ┃
 │ repo     shop-api        │┃ │ ◇ subagent: reads the page of the orders                   2 min │ ┃
-│ branch   main            │┃ ╰──────────────────────────────────────────────────────────────────╯ ┃
-│ mission  cart            │┃                                                                      ┃
-│ role     mission         │┃                                                                      ┃
+│ branch   main            │┃ │ FINISHED                                                         │ ┃
+│ mission  cart            │┃ │ ✓ subagent: reads the cart                     3 min · 6 min ago │ ┃
+│ role     mission         │┃ ╰──────────────────────────────────────────────────────────────────╯ ┃
 │ model    Opus 5.5        │┃                                                                      ┃
 │ ctx      38%             │┃                                                                      ┃
 │ where    a terminal      │┃                                                                      ┃
@@ -30,5 +30,5 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  │ M Messages  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

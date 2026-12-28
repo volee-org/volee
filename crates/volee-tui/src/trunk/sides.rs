@@ -105,6 +105,9 @@ impl App {
     pub(crate) fn settle_sides(&mut self, mut keys: Vec<String>) {
         let mut sides = std::mem::take(&mut self.zoom.sides);
         self.follow_sides(&mut sides);
+        // The great oak may have shown one before the tree had it, and chosen: it does
+        // not cross the trunk there because the tree has it now.
+        sides.join(&of_the_oak(self.aviary.oak().as_deref()));
         let filter = std::mem::take(&mut self.filter);
         let selected = self.selected.take();
         let shown = tree::shown(self);
@@ -162,9 +165,13 @@ fn read(view: &Path) -> Option<Kept> {
 
 /// The sides of the tree of the birds, which volee 0.29 kept there.
 fn of_the_birds(view: &Path) -> Kept {
+    of_the_oak(crate::aviary::shape(view).as_deref())
+}
+
+/// The sides the missions have on that great oak.
+fn of_the_oak(tree: Option<&str>) -> Kept {
     let mut kept = Kept::default();
-    let tree = crate::aviary::shape(view);
-    for (side, key) in tree.iter().flat_map(|tree| crate::birds::sides(tree)) {
+    for (side, key) in tree.into_iter().flat_map(crate::birds::sides) {
         let side = Side::from_sign(side);
         match side {
             // The first ones say it for all the sessions on their own.

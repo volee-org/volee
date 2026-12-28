@@ -17,7 +17,7 @@ launched the agent). These are the agent's **drones**: each says what it is
 (`◇` subagent, `▷` command, `◎` monitor, `▫` program), how long it has run, how
 it ended (`✓` or `✗`) and, for a monitor, its last line. The last few that
 ended stay listed for five minutes, then fold into `N finished`. Drones are
-listed in the tree (`1`) and in the agent's sheet (`o`).
+listed in the tree and in the agent's sheet (`o`).
 
 ## Who works for whom
 

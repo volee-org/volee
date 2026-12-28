@@ -22,9 +22,9 @@ expression: "screen(&mut demo, width, height)"
 │                                │┃                                       │ docs                             │     │ Reading what the workers         │ ┊ ┃ Adds the refunds table and en… ┃ ┃
 │                                │┃                                       │ ctx ▰▱▱▱▱▱▱▱ 14%                 │     │ reported                         │ ┊ ┃ refunds-api                    ┃ ┃
 │                                │┃                                       │ Haiku 4.5                        │     │ 1 waits · 1 working              │ ┊ ┗━ + zoom · M answer · ↵ open ━━━┛ ┃
-│                                │┃                                       ╰──────────────────────────────────╯     │ api, web                         │ ┊   ✗ npm run lint           failed  ┃
+│                                │┃                                       ╰──────────────────────────────────╯     │ api, web                         │ ┊   ✗ Check the style of th… failed  ┃
 │                                │┃                                                                                │ ctx ▰▰▱▱▱▱▱▱ 22%                 │ ┊   ◎ watch the migration     1 min  ┃
-│                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ▷ cargo test --workspace  2 min  ┃
+│                                │┃                                                                                │ Sonnet 5.5                       │ ┊   ▷ Run all the tests       2 min  ┃
 │                                │┃                                                                                ╰──────────────────────────────────╯ ┊                                    ┃
 │                                │┃                                                                                                                     ┊ ╭─ refunds-web ────── ● working ─╮ ┃
 │                                │┃                                       ╭─ ◆ slow-cart ──────── ✓ to read ─╮                                          •┈│ Edit:                          │ ┃

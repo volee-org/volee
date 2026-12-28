@@ -4,8 +4,9 @@
 use std::collections::HashSet;
 
 use crate::app::{App, Left, SUBAGENT_LINGER_MS, Status};
+use crate::launched;
 use crate::trunk::{Kept, Team, Who};
-use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
+use volee_proto::ui::{Drone, Place, UiAgent};
 
 /// One agent of the tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -334,7 +335,10 @@ pub(crate) fn programs<'a>(app: &App, agent: &'a UiAgent) -> Vec<&'a Drone> {
         .iter()
         .filter(|drone| match drone.ended_at {
             None => true,
-            Some(end) => drone.end == DroneEnd::Failed && fresh(end),
+            Some(_) if !launched::failed(drone) => false,
+            // The daemon says it itself since 0.31.0.
+            Some(_) if drone.how.is_some() => drone.stays,
+            Some(end) => fresh(end),
         })
         .collect();
     kept.sort_by_key(|drone| (drone.ended_at.is_none(), -drone.started_at));

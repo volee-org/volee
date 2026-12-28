@@ -11,7 +11,7 @@ use volee_core::AgentState::{self, Idle, Working};
 use volee_core::state::InputRequest;
 use volee_proto::letters::Letter;
 use volee_proto::questions::FeedbackCard;
-use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot, WaitsForPerson};
+use volee_proto::ui::{DecisionCard, DecisionKind, DroneEnd, Snapshot, WaitsForPerson};
 
 use super::coat::{coat, faint, pale};
 use super::*;
@@ -71,6 +71,11 @@ fn draws(app: &mut App, (width, height): (u16, u16)) -> Buffer {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     crate::draw::draw(app, &mut buffer);
     buffer
+}
+
+fn text(buffer: &Buffer) -> String {
+    let rows = (0..buffer.area.height).map(|y| row(buffer, buffer.area, y));
+    rows.collect::<Vec<_>>().join("\n")
 }
 
 fn row(buffer: &Buffer, area: Rect, y: u16) -> String {
@@ -1389,4 +1394,128 @@ fn the_cost_of_a_frame() {
         }
         println!("{size:?}: {:?} a frame", from.elapsed() / 1_000);
     }
+}
+
+/// The name is what a person understands, everywhere but where a command is judged.
+#[test]
+fn what_an_agent_runs_has_its_clear_name_and_a_failure_its_code() {
+    use volee_proto::ui::How;
+    let drone = |id: &str, name: &str| Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        task: Some("TOKEN=abc curl x".to_owned()),
+        name: Some(name.to_owned()),
+        source: DroneSource::Command,
+        started_at: minutes(7),
+        ..Drone::default()
+    };
+    let mut machine = busy(1);
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    let hand = hand.unwrap();
+    hand.doing = Some("Bash: TOKEN=abc curl x".to_owned());
+    (hand.doing_for, hand.did) = (None, vec![crate::fixture::did(1, "changes query.rs")]);
+    let mut failed = drone("1", "make guide");
+    (failed.ended_at, failed.how) = (Some(minutes(3)), Some(How::Failed));
+    (failed.code, failed.stays) = (Some(2), true);
+    let mut gone = drone("2", "npm run lint");
+    (gone.ended_at, gone.how) = (Some(minutes(3)), Some(How::Unknown));
+    hand.drones = vec![failed, gone, drone("3", "Ask the server")];
+    for size in SIZES {
+        for selected in ["lead", "hand-00-0"] {
+            let mut app = on(selected, machine.clone());
+            let shown = text(&draws(&mut app, size));
+            assert!(!shown.contains("TOKEN"), "{size:?}: {shown}");
+            assert!(shown.contains("changes query.rs"), "{size:?}: {shown}");
+            assert!(!shown.contains("npm run lint"), "{size:?}: {shown}");
+        }
+    }
+    let mut app = on("lead", machine);
+    let shown = text(&draws(&mut app, (280, 84)));
+    for words in ["make guide", "failed, exit 2", "Ask the server", "7 min"] {
+        assert!(shown.contains(words), "{words}: {shown}");
+    }
+}
+
+#[test]
+fn what_it_does_is_not_said_twice_when_it_is_what_it_runs() {
+    let mut machine = busy(1);
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    let hand = hand.unwrap();
+    hand.doing = Some("Bash".to_owned());
+    hand.doing_for = Some("Test the cart".to_owned());
+    hand.last_said = Some("The cart has its tests.".to_owned());
+    hand.drones = vec![Drone {
+        id: "1".to_owned(),
+        name: hand.doing_for.clone(),
+        source: DroneSource::Command,
+        started_at: minutes(2),
+        front: true,
+        ..Drone::default()
+    }];
+    let mut app = on("lead", machine.clone());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert_eq!(shown.matches("Test the cart").count(), 1, "{shown}");
+    assert!(shown.contains("Last said"), "{shown}");
+    // Something else that runs leaves what it does where it is.
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    hand.unwrap().drones[0].name = Some("Build the guide".to_owned());
+    let mut app = on("lead", machine.clone());
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert_eq!(shown.matches("Test the cart").count(), 1, "{shown}");
+    assert!(!shown.contains("Last said"), "{shown}");
+    // Nor does a name too long for the line under the card: it is read whole above.
+    let long = "Test the cart with every currency";
+    let hand = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "hand-00-0");
+    let hand = hand.unwrap();
+    hand.doing_for = Some(long.to_owned());
+    hand.drones[0].name = hand.doing_for.clone();
+    let mut app = on("lead", machine);
+    let shown = text(&draws(&mut app, (200, 56)));
+    assert!(!shown.contains("Last said"), "{shown}");
+}
+
+#[test]
+fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
+    // The third mission has three agents.
+    let mut machine = busy(3);
+    let chief = |a: &&mut UiAgent| a.session_id == "chief-02";
+    machine.agents.iter_mut().find(chief).unwrap().state = Some(Idle);
+    let shown = |machine: &Snapshot, selected: &str, keys: &str| {
+        let mut app = on(selected, machine.clone());
+        draws(&mut app, (200, 56));
+        for c in keys.chars() {
+            key(&mut app, KeyCode::Char(c));
+        }
+        let buffer = draws(&mut app, (200, 56));
+        let tree = app.zoom.area;
+        let rows = (tree.y..tree.bottom()).map(|y| row(&buffer, tree, y));
+        rows.collect::<Vec<_>>().join("\n")
+    };
+    for (selected, keys) in [("lead", ""), ("lead", "+"), ("chief-02", "+")] {
+        let tree = shown(&machine, selected, keys);
+        assert_eq!(tree.matches("3 at work").count(), 1, "{keys}: {tree}");
+        assert!(!tree.contains("idle"), "{keys}: {tree}");
+    }
+    assert!(!shown(&machine, "lead", "-").contains('○'));
+    // Its agents at rest too, it is.
+    for agent in &mut machine.agents {
+        if agent.session_id.starts_with("hand-02") {
+            agent.state = Some(Idle);
+        }
+    }
+    let tree = shown(&machine, "lead", "");
+    assert!(!tree.contains("3 at work"), "{tree}");
+    assert!(tree.contains("○ idle"), "{tree}");
 }

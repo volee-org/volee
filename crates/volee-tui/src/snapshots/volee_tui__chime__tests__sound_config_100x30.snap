@@ -23,7 +23,7 @@ expression: screen(&mut app)
 │ Bash  pytest    ║  ↑↓ line   ←→ change   ␣ on/off   p hear it                  ║the orders en… │ ┃
 │ tests/orders -q ║  ↵ keep   esc back                                           ║───────────────╯ ┃
 │ Run the order te║                                                              ║out ─ ● 3 min ─╮ ┃
-│ repo     shop-ap╚══════════════════════════════════════════════════════════════╝cart/CartPage… │ ┃
+│ repo     shop-ap╚══════════════════════════════════════════════════════════════╝rtPage.tsx     │ ┃
 │ branch   feat/orders     │┃                                         │ +96 −4 ↑1            22% │ ┃
 │ changes  +212 −18 ↑3     │┃                                         ╰──────────────────────────╯ ┃
 │ mission  checkout        │┃                                                                      ┃

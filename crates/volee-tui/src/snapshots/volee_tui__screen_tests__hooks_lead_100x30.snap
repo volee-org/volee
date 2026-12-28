@@ -5,30 +5,30 @@ expression: shown
  VOLEE   ◉ 1 waits for you  web-checkout                                               ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor      ● │┃      ├─ ● api-orders                worker      ○ idle          38%  ┃
-│   ◆ checkout           ◉ │┃      ├─ ● docs-api                  worker      ✓ finished      38%  ┃
-│   ▸ closed (2)           │┃ ▸    ╰─ ● web-checkout              worker      ◉ permission    22%  ┃
-│                          │┃                                                                      ┃
-│ ▾ ON THEIR OWN ───────── │┃                                                                      ┃
-│   ● nightly-deps       ● │┃                                                                      ┃
-│   ○ try-ratatui        ○ │┃                                                                      ┃
-│                          │┃                                                                      ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
-╭─ web-checkout ───────────╮┃                                                                      ┃
-│ ◉ permission · 3 min     │┃                                                                      ┃
-│ Waits for permission, in │┃                                                                      ┃
-│ its terminal.            │┃                                                                      ┃
-│ Edit:                    │┃                                                                      ┃
-│ src/cart/CartPage.tsx    │┃                                                                      ┃
-│ Its hooks do not reach   │┃                                                                      ┃
-│ volee: they post to port │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮   ┃
+│   ◆ lead-shop          ◉ │┃   │ missions 2  workers 3                                    38% │   ┃
+│                          │┃   │ shop                                                         │   ┃
+│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
+│   ◆ checkout           ◉ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ╭─ ◆ checkout ──── ◉ 1 waits ─╮ ┃
+│   ▸ closed (2)           │┃  │ shop-api                    │┈┈┃┈┈│ Sell more than one thing p… │ ┃
+│                          │┃  │ ctx ▰▰▰▱▱▱▱▱ 38%            │     │ 1 waits · 1 finished · …    │ ┃
+│ ▾ ON THEIR OWN ───────── │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ● nightly-deps       ● │┃                                       ┊ ╭─ api-orders ──── ○ idle ─╮ ┃
+│   ○ try-ratatui        ○ │┃     ╭─ try-ratatui ─── ○ idle ─╮      •┈│ +212 −18 ↑3          38% │ ┃
+│                          │┃     │ Try ratatui widgets on … │      ┊ │ Builds the orders API b… │ ┃
+╰─ ? keys ─────────────────╯┃     │ main                     │      ┊ ╰──────────────────────────╯ ┃
+╭─ web-checkout ───────────╮┃     ╰──────────────────────────╯      ┊ ╭─ docs-api ── ✓ finished ─╮ ┃
+│ ◉ permission · 3 min     │┃     ╭─ nightly-deps ─── ● 1 h ─╮      •┈│ +40 −0 ↑1            38% │ ┃
+│ Waits for permission, in │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
+│ its terminal.            │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
+│ Edit:                    │┃     ╰──────────────────────────╯      ┊ ┏━ web-ch… ━ ◉ permission ━┓ ┃
+│ src/cart/CartPage.tsx    │┃                                       •┈┃ Last did: changes CartP… ┃ ┃
+│ Its hooks do not reach   │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
+│ volee: they post to port │┃                                         ┗━ + zoom · M answer ━━━━━━┛ ┃
 │ 52116, the daemon        │┃                                                                      ┃
 │ listens on 52200.        │┃                                                                      ┃
 │ Run volee agents setup:  │┃                                                                      ┃
 │ … M shows the whole of … │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 1 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  │ M Messages 2  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

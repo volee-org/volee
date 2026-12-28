@@ -3740,8 +3740,16 @@ async fn a_coordinator_is_told_once_after_the_letters_are_erased() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_is_sent_twice_is_done_once() {
     let world = start().await;
-    let given = world.seat(world.worker("cart")).await.unwrap();
-    assert_eq!(world.seat(world.worker("cart")).await.unwrap(), given);
+    // The daemon gives its colours to a new launch by itself, maybe between the two: all
+    // the rest is the same, its id and its place too.
+    let but_colours = |launch: LaunchRecord| LaunchRecord {
+        plumage: None,
+        ..launch
+    };
+    let given = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    let again = but_colours(world.seat(world.worker("cart")).await.unwrap());
+    assert!(given.seat.is_some(), "{given:?}");
+    assert_eq!(again, given);
     let other = LaunchRecord {
         task: Some("Something else".to_owned()),
         ..world.worker("cart")
@@ -3931,14 +3939,12 @@ async fn a_branch_is_finished_work_once_nothing_asked_waits() {
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
     // Its agent did not get it: nothing starts it again by itself, so what is committed
     // is there to read, and the merge still says what to do with it.
-    for body in world.store.open_launches().unwrap() {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
+    let missed = |record: &mut LaunchRecord| {
         if let Some(action) = record.actions.iter_mut().find(|a| a.id == 2) {
             action.missed = Some("its session ended".to_owned());
-            let body = serde_json::to_string(&record).unwrap();
-            world.store.put_launch(&record.id, &body, 1).unwrap();
         }
-    }
+    };
+    world.rewrite(missed).await;
     assert!(finished_work(&world, true).await, "it was not received");
     let refused = merge().await;
     assert!(refused.message.contains("action 2, asked"), "{refused:?}");
@@ -5025,6 +5031,25 @@ async fn post(addr: std::net::SocketAddr, event: &'static str, body: String) -> 
     answer
 }
 
+/// A program that really runs, until the end of the test. An answer goes only to an agent
+/// whose process is there, and `ps` is asked: on Linux it says of a number no machine has
+/// that nothing runs there, on a Mac only that it is too large.
+struct Running(std::process::Child);
+
+impl Running {
+    fn start() -> Self {
+        let mut sleeps = std::process::Command::new("sleep");
+        Self(sleeps.arg("600").spawn().unwrap())
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// An agent says that a session of the person is the one it launched (ADR 0059): that
 /// session gets no role, and nothing that comes with one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -5041,7 +5066,8 @@ async fn a_session_of_the_person_is_never_the_agent_another_one_says() {
     git(&world.repo, &["worktree", "add", "-q", "-b", "draft", path]);
     std::fs::write(folder.join("draft.rs"), "1\n").unwrap();
     // Listed later, under the name of the launch.
-    let pid = common::a_process();
+    let program = Running::start();
+    let pid = program.0.id();
     world.list_as(THEIRS, "theirs", Some(&folder), pid);
     let there = |s: &Snapshot| agent(s, THEIRS).is_some_and(|a| a.may_be.is_some());
     let shown = agent(&world.snapshot(there).await, THEIRS).unwrap();
@@ -5116,7 +5142,8 @@ async fn an_agent_is_the_one_of_its_launch_once_its_hook_says_so() {
     let given = world.launched("cart", None, common::a_process()).await;
     world.launched_long_ago(boss, &given, "till", ITS).await;
     let folder = given.seat.unwrap().folder;
-    let pid = common::a_process();
+    let program = Running::start();
+    let pid = program.0.id();
     world.list_as(ITS, "till", Some(&folder), pid);
     // Nothing proves it yet: it may be that one.
     world

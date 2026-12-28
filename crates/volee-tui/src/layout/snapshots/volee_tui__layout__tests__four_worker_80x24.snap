@@ -4,7 +4,7 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 12  waits for you 0  at work 7  to read 1  repo…  / ━━━━━┓
-┃                              ◆ mission-search  ○                             ┃
+┃                             ◆ mission-search  ○                              ┃
 ┃                                       │                                      ┃
 ┃   ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
 ┃   ┃ ● working · 10 min                                                   ┃   ┃
@@ -13,11 +13,11 @@ expression: "screen(&mut app, size)"
 ┃   ┃ ◇ subagent: reads part 0 of typo-tolerance                     2 min ┃   ┃
 ┃   ┃ ◇ subagent: reads part 2 of typo-tolerance                     4 min ┃   ┃
 ┃   ┃ ◇ subagent: reads part 4 of typo-tolerance                     6 min ┃   ┃
+┃   ┃ FINISHED                                                             ┃   ┃
+┃   ┃ ✓ subagent: reads part 1 of typo-tolerance         2 min · 1 min ago ┃   ┃
+┃   ┃ ✓ subagent: reads part 3 of typo-tolerance         2 min · 3 min ago ┃   ┃
+┃   ┃ ✓ subagent: reads part 5 of typo-tolerance         2 min · 5 min ago ┃   ┃
 ┃   ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

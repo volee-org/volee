@@ -813,9 +813,18 @@ mod tests {
             (judged.compared, judged.proof.clone())
         }
 
-        /// What a daemon that starts now knows.
+        /// What a daemon that starts now knows. Without a proof it looks for one on a
+        /// thread, which writes the file: that one is over when this returns, so what
+        /// a test writes there next stays.
         fn restarted(&self) -> Option<Proof> {
-            Landed::new(Some(self.file())).proof(&self.work, None, &Arc::default())
+            let landed = Landed::new(Some(self.file()));
+            let proof = landed.proof(&self.work, None, &Arc::default());
+            let started = Instant::now();
+            while lock(&landed.found).looking {
+                assert!(started.elapsed() < SEARCH * 6, "the search never ends");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            proof
         }
     }
 
