@@ -19,12 +19,18 @@ fn read(snapshot: &Snapshot) -> App {
 
 /// The agents the interface lists, the ones that need the person first, as the
 /// daemon said them: the lines the interface adds for the missions are no
-/// agents.
+/// agents. Without the words of their messages: what a command prints goes to
+/// files and to other programs, and they may quote anything.
 pub fn listed(snapshot: &Snapshot) -> Vec<UiAgent> {
     let app = read(snapshot);
     let said = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
     let rows = app.urgent().into_iter();
-    rows.filter_map(|a| said(&a.session_id)).cloned().collect()
+    let listed = rows.filter_map(|a| said(&a.session_id)).cloned();
+    let without = |agent| UiAgent {
+        last_said: None,
+        ..agent
+    };
+    listed.map(without).collect()
 }
 
 /// One line per listed agent. `command` is how this program is called.
@@ -170,6 +176,19 @@ mod tests {
             },
         ];
         snapshot
+    }
+
+    #[test]
+    fn a_command_prints_no_word_of_a_message() {
+        let mut snapshot = snapshot();
+        for agent in &mut snapshot.agents {
+            agent.last_said = Some("I told cart-api HELLO.".to_owned());
+        }
+        let listed = listed(&snapshot);
+        assert_ne!(listed, []);
+        let printed = serde_json::to_string(&listed).unwrap();
+        assert!(!printed.contains("HELLO"), "{printed}");
+        assert!(!agents(&snapshot, "volee").contains("HELLO"));
     }
 
     #[test]
