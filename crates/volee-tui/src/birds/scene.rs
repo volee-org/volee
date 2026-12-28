@@ -2646,8 +2646,13 @@ mod tests {
     fn a_new_name_in_the_middle_of_a_change_moves_nobody() {
         for (cols, rows) in [(80, 24), (120, 40), (190, 50)] {
             let mut flock = missions(3);
-            let new = flock.missions.pop().expect("a third one");
+            let mut new = flock.missions.pop().expect("a third one");
             let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+            // A work to read ends a tree drawn again: nobody would see it.
+            let workers = new.workers.iter_mut().map(|w| &mut w.member);
+            for m in new.coordinator.iter_mut().chain(workers) {
+                m.state = State::Working;
+            }
             let key = new.id.clone();
             flock.missions.push(new);
             s.update(flock.clone());

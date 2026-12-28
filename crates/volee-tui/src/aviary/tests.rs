@@ -1439,8 +1439,37 @@ fn a_mission_has_its_new_name_everywhere_and_its_bough_stays() {
         "{}",
         app.birds_said()
     );
-    app.selected = Some(chief);
+    app.selected = Some(chief.clone());
     assert_eq!(app.birds_said().matches("harbor").count(), 1);
+    // Beside a version too, it is said once.
+    let mut versioned = renamed(facts.clone(), &key, "harbor");
+    let mut cards = versioned.missions.iter_mut();
+    let card = cards.find(|m| m.name == key).expect("its card");
+    let mut version = volee_proto::work::VersionCard::default();
+    version.version.repo = "/work/shop".into();
+    version.version.number = "1.4.0".to_owned();
+    card.version = Some(version);
+    app.take(versioned);
+    let said = app.birds_said();
+    assert!(said.contains("shop 1.4.0"), "{said}");
+    assert_eq!(said.matches("harbor").count(), 1, "{said}");
+    app.take(renamed(facts.clone(), &key, "harbor"));
+    // In a film that holds.
+    let mut reel = film_of(&mut app);
+    for actor in &mut reel.film.actors {
+        actor.mission = Some(key.clone());
+    }
+    app.filmed(Ok(reel));
+    run(&mut app, 20);
+    app.aviary.film.as_mut().expect("a film").playing = false;
+    app.take(renamed(facts.clone(), &key, "marina"));
+    let screen = seen(&mut app, (190, 50));
+    assert!(
+        screen.contains("marina") && !screen.contains("harbor"),
+        "{screen}"
+    );
+    app.end_film();
+    app.take(renamed(facts.clone(), &key, "harbor"));
     // In words.
     app.aviary.taste.pixels = Pixels::Text;
     assert!(seen(&mut app, (100, 30)).contains("harbor"));
