@@ -33,8 +33,8 @@ pub(crate) struct Zoom {
     pub(crate) on: Vec<String>,
     /// The first line shown.
     pub(crate) top: i32,
-    /// Who was selected when the wheel last moved the view: until a key, or until
-    /// another one is selected, nothing brings the view back to it.
+    /// Who was selected when the wheel last moved the view: until a key of the
+    /// tree, or until another one is selected, nothing brings the view back to it.
     pub(crate) turned: Option<String>,
     /// Where the Tree was last drawn, its frame included.
     pub(crate) area: Rect,
@@ -391,6 +391,16 @@ impl App {
     fn in_view(&self) -> Option<&str> {
         let selected = self.selected.as_deref()?;
         (self.zoom.turned.as_deref() != Some(selected)).then_some(selected)
+    }
+
+    /// Whether nothing is open over the tree or the list: the keys are theirs.
+    pub(crate) fn bare(&self) -> bool {
+        self.drawer().is_none()
+            && self.overlay.is_none()
+            && self.act.mode == crate::act::Mode::None
+            && self.live.is_none()
+            && self.asks.is_none()
+            && self.popup.is_none()
     }
 
     /// The wheel in the Tree: it scrolls, and never moves the selection. Nothing

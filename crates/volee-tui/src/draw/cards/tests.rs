@@ -333,17 +333,33 @@ fn the_wheel_scrolls_and_the_view_stays_there_until_a_key() {
     draws(&mut app, size);
     assert_eq!(app.selected.as_ref(), Some(one));
     assert!(card(&app, one).is_some());
-    // A key acts on the selected agent: it is on screen again.
-    app.selected = Some("lead".to_owned());
+}
+
+/// What opens over the tree and closes gives back the same screen; an arrow is
+/// for the selected agent, and shows it.
+#[test]
+fn a_window_leaves_the_tree_where_the_wheel_put_it_and_an_arrow_does_not() {
+    let size = (120, 40);
+    let mut app = on("lead", busy(12));
     draws(&mut app, size);
-    wheel(&mut app, true);
-    wheel(&mut app, true);
-    wheel(&mut app, true);
-    draws(&mut app, size);
+    for _ in 0..200 {
+        wheel(&mut app, true);
+    }
+    let there = draws(&mut app, size);
     assert!(card(&app, "lead").is_none());
-    key(&mut app, KeyCode::Char('.'));
+    for opens in ['M', 'J', 'W', '?', ' '] {
+        key(&mut app, KeyCode::Char(opens));
+        assert!(!app.bare(), "{opens}");
+        draws(&mut app, size);
+        key(&mut app, KeyCode::Esc);
+        assert!(app.bare(), "{opens}");
+        assert_eq!(draws(&mut app, size), there, "{opens}");
+        assert_eq!(app.selected.as_deref(), Some("lead"), "{opens}");
+    }
+    key(&mut app, KeyCode::Down);
     draws(&mut app, size);
-    assert!(card(&app, "lead").is_some());
+    let selected = app.selected.clone().unwrap();
+    assert!(card(&app, &selected).is_some(), "{selected}");
 }
 
 /// A letter on its way to an agent, or a report to its lead, is not for the person.

@@ -1726,6 +1726,7 @@ impl App {
         if self.hasty(key) {
             return None;
         }
+        let bare = self.bare();
         let told = std::mem::take(&mut self.act.leaving);
         // The second one leaves: it does not only close what the first one said.
         if told && matches!(self.overlay, Some(Overlay::Told(_))) && key.code == KeyCode::Char('q')
@@ -1740,6 +1741,10 @@ impl App {
             self.act.leaving = true;
             self.told("still removing", &undone);
             effect = None;
+        }
+        // A window that opens or closes leaves the tree where the wheel put it.
+        if bare && self.bare() {
+            self.zoom.turned = None;
         }
         self.note_confirm();
         self.carry_the_hold();
@@ -2152,8 +2157,8 @@ impl App {
                 if self.list_wheel(down) || self.wheel(down) {
                     return None;
                 }
-                if self.uncovered(Shape::Tree) && self.zone == Zone::View {
-                    self.walk(if down { Way::Down } else { Way::Up });
+                if self.uncovered(Shape::Tree) {
+                    self.turn_tree(down);
                 } else {
                     self.step(if down { 1 } else { -1 });
                 }
