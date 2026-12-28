@@ -7,13 +7,13 @@ const WORDS = {
     agent: ['your agent', 'an AI'], you: 'you', volee: ['volee', 'a program, no AI'], main: ['your main branch'],
     does: [['writes the code,', 'commits in its own copy'], ['read the change,', 'and say yes'], ['checks the branch,', 'merges it;', 'on another yes, tidies up']],
     around: ['an agent can also run git itself,', 'without going through volee'],
-    alt: 'Your agent, an AI, writes the code and commits in its own copy. You read the change and say yes. volee, a program with no AI, checks the branch and merges it into your main branch; on another yes, it tidies up. A lead can say that yes too, and so can your rules if you turned automatic merge on. The exception: an agent can also run git itself, without going through volee.',
+    alt: 'Your agent, an AI, writes the code and commits in its own copy. You read the change and say yes. volee, a program with no AI, checks the branch and merges it into your main branch; on another yes, it tidies up. A lead you asked can give both of these too. Your automatic merging rules can give only the first, if you turned them on. The exception: an agent can also run git itself, without going through volee.',
   },
   fr: {
     agent: ['votre agent', 'une IA'], you: 'vous', volee: ['volee', 'un programme, sans IA'], main: ['votre branche principale'],
     does: [['écrit le code, fait', 'ses commits dans sa copie'], ['lisez le changement', 'et dites oui'], ['contrôle la branche,', 'la fusionne ;', 'après un autre oui, range']],
     around: ['un agent peut aussi lancer git lui-même,', 'sans passer par volee'],
-    alt: 'Votre agent, une IA, écrit le code et fait ses commits dans sa copie. Vous lisez le changement et dites oui. volee, un programme sans IA, contrôle la branche et la fusionne dans votre branche principale ; après un autre oui, il range. Un lead peut aussi dire ce oui, et vos règles aussi si la fusion automatique est activée. L’exception : un agent peut aussi lancer git lui-même, sans passer par volee.',
+    alt: 'Votre agent, une IA, écrit le code et fait ses commits dans sa copie. Vous lisez le changement et dites oui. volee, un programme sans IA, contrôle la branche et la fusionne dans votre branche principale ; après un autre oui, il range. Un lead à qui vous l’avez demandé peut aussi donner ces deux accords. Vos règles de fusion automatique ne peuvent donner que le premier, si vous les avez activées. L’exception : un agent peut aussi lancer git lui-même, sans passer par volee.',
   },
 };
 const text = (x, y, s, kind = '') => `<text x="${x}" y="${y}"${kind && ` class="${kind}"`}>${s}</text>`;
