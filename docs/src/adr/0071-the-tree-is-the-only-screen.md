@@ -85,7 +85,9 @@ when there is no room, and to see what is running in the tree, but not what has 
     are hidden on each side and how many of them wait.
 12. The arrows follow the drawing, and the points still run along the branches to who works.
     volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
-    gives the overview of ADR 0055.
+    gives the overview of ADR 0055, with every lead, one under the other: less detail never
+    shows fewer agents. An agent that is in no tree, such as what is left of a closed mission,
+    is shown with its group alone when it is selected, and the frame says so.
 
 ### What a card says
 
