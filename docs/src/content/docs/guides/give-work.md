@@ -11,7 +11,7 @@ description: Start an agent from volee, talk to it when you like, and give it th
 4. `↵` starts the agent. Its conversation opens inside volee.
 
 volee calls this a **mission**: something you want done, and the agent that does it. `tab` and
-the arrows change the rest: its name, its model, its effort.
+the arrows change the rest: its name, its model, its effort (how long it thinks).
 
 The first time in a project, your agent may ask whether you trust the folder. Answer it there.
 

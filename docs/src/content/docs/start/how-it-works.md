@@ -34,11 +34,17 @@ yourself counts as much as one volee started. The agent volee supports today is
 
 **Daemon.** The small program that listens, in the background, on your machine
 only. You never look at it. What you look at is volee's screen, in your terminal.
-Close that screen when you like: your agents and the daemon go on.
+
+- **It starts** when you type `volee`, if it does not run already.
+- **It goes on** when you close the screen, and so do your agents.
+- **It stops** with `volee daemon stop`, or with your computer. The next `volee` starts it again. To
+  have it start with your computer: `volee daemon install`.
+
+While it is stopped, your agents work, and ask you in their own terminals.
 
 **Decision.** Something that waits for you: a permission ("may I run this
 command?"), a question ("which of these two?") or finished work to read. volee
-gathers them in one place, so that nothing gets lost. You can answer there, or in the
+gathers them in one place, and keeps them there until they have an answer. You can answer there, or in the
 agent's own conversation: the first answer counts. An agent can also ask for your
 opinion, and go on without waiting.
 
@@ -60,8 +66,10 @@ That is all you need. When several agents work together, [the roles](../guides/r
    changed, how risky it looks by simple rules, what is not done.
 5. You ask for a correction. It comes. You merge the commit you read.
 
-At step 2, had you been at lunch, nothing would have been decided. The request would
-have waited, in the agent's own terminal and, for an hour, in volee too.
+At step 2, had you been at lunch, nothing would have been decided: the agent would still be waiting.
+For an hour, you can answer a permission from volee. After that, the request stays on volee's list, but
+only the agent's own conversation takes the answer: `o` opens it. A question can be answered from
+volee for a day.
 
 ## Two ideas behind it
 

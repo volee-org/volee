@@ -146,7 +146,7 @@ They send nothing: `↵` does.
 | `ctrl+d` `ctrl+u` | Moves faster |
 | `↵` | Unfolds a step. On a message, opens the whole conversation |
 | `i` | Writes to the one who wrote the message |
-| `h` `l` | In a conversation: writes to the other one |
+| `←` `→`, or `h` `l` | In a conversation: writes to the other one |
 | `/` | Shows one mission, one agent, or what did not arrive |
 | `o` | The card of who wrote it |
 | `tab` | Goes back to [For you](#messages-for-you) |
@@ -201,7 +201,8 @@ In the window of a result:
 | --- | --- |
 | `1` to `9` | Chooses a step that is proposed |
 | `↵` | Starts it |
-| `e` | Changes its model and its effort: `←` `→` changes, `tab` goes to the other |
+| `e` | Changes its model and its effort |
+| `←` `→`, or `h` `l` | After `e`: another value. `tab` goes to the other line |
 | `a` | Asks for something else |
 | `o` | Opens the conversation |
 | `i` | Opens it, to write |
@@ -225,7 +226,7 @@ A worktree is the copy of a project that an agent works in.
 | `↵` | Opens the line, with everything volee knows |
 | `/` | Finds a line |
 | `d` | The changes in it |
-| `e` | Opens it in your editor |
+| `e`, or `E` | Opens it in your editor |
 | `c`, then `y` | Removes it |
 | `C`, then `y` | Removes all those that can go |
 | `s`, then `y` | Puts away work that nobody took. Its branch stays |
@@ -299,7 +300,8 @@ The window of `A`.
 
 | Key | What it does |
 | --- | --- |
-| `j` `k`, `g` `G` | Reads what would run |
+| `↑` `↓`, or `k` `j` | Reads what would run |
+| `g` `G` | Its beginning, its end |
 | `y` | Agrees, once all of it was on the screen |
 | `i` | Adds the scripts that packages run when they are installed, or takes them away |
 | `e` | Writes the commands yourself |
@@ -323,7 +325,8 @@ On an agent whose preparation waits or failed, `↵` opens a window:
 | Key | What it does |
 | --- | --- |
 | `↑` `↓`, or `k` `j` | Another line |
-| `←` `→`, `h` `l`, or `space` | Changes it. It holds at once |
+| `←` `→`, `h` `l`, or `space` | Changes it, immediately |
+| `y` | Confirms *the lead answers for me*, the only one that asks |
 | `r` | Goes back to its default |
 | `p` | Plays the sound of the line |
 | `e` | Opens `config.lua` at the line that sets it |
@@ -347,6 +350,7 @@ On an agent whose preparation waits or failed, `↵` opens a window:
 | Key | What it does |
 | --- | --- |
 | `↑` `↓`, or `k` `j` | Another theme, shown at once |
+| `g` `G` | The first, the last |
 | `b` | Its background, or your terminal's |
 | `↵` | Keeps it |
 | `esc`, or `q` | Goes back to the one before |
@@ -393,6 +397,7 @@ the agent or the message of the moment.
 | `space` | Ticks |
 | `↑` `↓`, or `k` `j` | Moves |
 | `←` | The screen before |
+| `b` | On the colors: the background of the theme, or your terminal's |
 | `D` | Tries volee on invented agents |
 | `c` | Looks at your machine again |
 | `o` | On the choices: shows the whole file |

@@ -70,4 +70,4 @@ Do not go back to a version before 0.25.0 while missions are open: they may lose
 
 ## Remove volee
 
-[Everything volee wrote](../start/security.md#remove-everything), in five commands.
+[Everything volee wrote](../start/security.md#remove-everything), and how to take it away.

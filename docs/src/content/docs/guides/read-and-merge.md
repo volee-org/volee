@@ -60,7 +60,7 @@ What happens then depends on your project:
 | Your project | What `y` does | What it needs |
 | --- | --- | --- |
 | **On a code host** | Merges the pull request, if volee can merge on [that host](../reference/code-hosts.md). Today, that is GitHub; elsewhere it refuses, and [you merge there](../reference/code-hosts.md#hosted-elsewhere) | An open pull request that holds this commit |
-| **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, with nothing uncommitted |
+| **On your machine only** | Makes a merge commit in your main folder | That folder is on the base branch, and no file that git follows has a change to commit |
 
 volee does not show the state of the [checks of your code host](../reference/code-hosts.md): look at them there
 before you merge.
