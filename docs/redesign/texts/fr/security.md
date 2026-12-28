@@ -40,7 +40,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une IA | Quand vous la demandez. D'elle-même si vous avez coché ce choix la première fois, **ou si vous avez passé cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide la première fois | Dites non : vous faites la même chose à la main |
-| **Vers GitHub :** des questions sur vos pull requests | Pendant que des agents travaillent sur des branches | Sans `gh`, il n'y en a pas |
+| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission prépare une version | Pas de réglage |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. Une description est un

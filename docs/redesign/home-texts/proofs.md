@@ -205,9 +205,38 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | | *Not confirmed* | `daemon/actions/merge.rs:40`, `NotMerged::Unconfirmed` |
 | By itself | Off, by project, never high | `rules/settings.rs:125`; `rules/engine.rs:320` |
 
-**To look at in the program**: with a remote and no pull request yet, the merge window says "a
-merge commit on this machine" (`tui/act/draw.rs:326`), and the merge is then refused. The page
-says what is needed instead.
+**Two sentences to read again if the program changes.** Both were told to the project on 28
+December 2026.
+
+| What the program does today | The sentence that depends on it |
+| --- | --- |
+| With a remote and no open pull request, the merge window says "a merge commit on this machine" (`tui/act/draw.rs:326`), and `y` is then refused | "No pull request yet?" under "Merge", and its row under "When volee refuses to merge"; "Is the project on GitHub?" in First steps |
+| `f` opens an empty text (`tui/act/mod.rs:1208`), when the guide says that it holds the findings of the review | "`f`, write what is wrong, `↵`" under "Ask for a fix" |
+
+**The rule of the merge is the same everywhere**: a project with a remote is merged through an
+open pull request, by `gh`; one on the machine only, by a merge commit; one hosted elsewhere, not
+at all. It is said in "Install" (home), "What you need" (First steps), "What leaves your machine"
+(Is it safe?), "What a lead may do in your place", and in full on this page.
+
+## Give work to an agent
+
+[Its text](../texts/en/give-work.md), read at `ddc9a6935`.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Start one | `space a w`, the fields, `ctrl+o`, WILL RUN | `tui/snapshots/volee_tui__screen_tests__launch_100x30.snap`; guide/interface.md "New mission or lead" |
+| | Sessions you opened yourself show up | guide/troubleshooting.md, "Do agents have to be started by volee?" |
+| Where it works | `mission/<name>`, a worktree of its own | `daemon/trees.rs:463` |
+| | From the base branch, or `origin`'s when yours lacks some of it | `git/mission.rs:121` |
+| | No packages, no ignored file but those of `.worktreeinclude`; `p`, the exact commands | guide/interface.md "Preparing a project"; ADR 0053 |
+| Talk to it | The four cases, the `✉`, the draft kept | guide/interface.md "Writing to an agent" |
+| | `↵`, `i`, `ctrl+q` | guide/interface.md "The live view" |
+| The next step | A digit then `↵`, `a`, `+`; nothing proposed starts alone | guide/interface.md "The end of an action", "The actions of a mission"; ADR 0061 |
+| Its model | Rests, stops, starts again; what is lost | ADR 0067; "Is it safe?" above |
+| Too big | `space a m`, one branch by repository | ADR 0050 |
+| | Three at once: told, not checked | `tui/launch/together.rs:13` |
+| Folded | A name is never used twice, a free one is offered | guide/interface.md "New mission or lead"; `daemon/trees.rs:419` |
+| | The two commands | guide/cli.md "Launching", "Writing, resuming, tidying". Not run |
 
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 

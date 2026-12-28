@@ -12,8 +12,9 @@ request, given an agent something to do, and merged its work. You can stop after
 - Claude Code, the agent volee supports today, 2.1.330 or later. To see yours:
   `claude --version`.
 - git 2.40 or later.
-- For a project on GitHub: its command, `gh`, signed in. volee merges there, through a pull
-  request. A project that is on your machine only needs nothing more.
+- For a project on GitHub: its command, `gh`, signed in. volee merges it
+  through an open pull request, and no other way. A project that is on your machine only needs
+  nothing more. One hosted elsewhere, such as GitLab, cannot be merged from volee.
 
 You need no volee account, no key, and no tool such as tmux.
 

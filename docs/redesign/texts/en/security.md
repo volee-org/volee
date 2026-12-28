@@ -37,7 +37,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | **To Anthropic:** the changes of a finished work, for a review by an AI | When you ask. By itself if you ticked it the first time, **or if you skipped that question**: it is on until you choose | *automatic review*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent under it ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
 | **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
-| **To GitHub:** questions about your pull requests | While agents work on branches | Without `gh`, there are none |
+| **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub |
 | **To where your project is hosted:** a `git fetch`, and the list of its tags | Before volee starts an agent; while a mission prepares a version | No setting |
 
 All that goes to Anthropic uses your Claude quota. A description is one short call to a

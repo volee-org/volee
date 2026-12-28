@@ -31,4 +31,5 @@ in `~/.config/volee/config.lua`. It never answers a permission.
 today.
 
 You are not held to the lead's rules: volee shows you a failing check, and lets you
-merge.
+merge. One rule holds for both of you: a project on GitHub is merged [through an open pull
+request](read-and-merge.md#merge).

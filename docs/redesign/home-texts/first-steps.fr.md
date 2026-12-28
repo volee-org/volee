@@ -13,8 +13,10 @@ après n'importe quelle étape.
 - Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent. Pour voir
   votre version : `claude --version`.
 - git 2.40 ou plus récent.
-- Pour un projet sur GitHub : sa commande `gh`, connectée à votre compte. volee y fusionne, par
-  une pull request. Un projet qui n'est que sur votre machine n'a besoin de rien de plus.
+- Pour un projet sur GitHub : sa commande `gh`, connectée à votre compte. volee le
+  fusionne par une pull request ouverte, et pas autrement. Un projet qui n'est que sur votre
+  machine n'a besoin de rien de plus. Un projet hébergé ailleurs, comme sur GitLab, ne peut pas
+  être fusionné depuis volee.
 
 Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux.
 

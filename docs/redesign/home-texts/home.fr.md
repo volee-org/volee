@@ -148,7 +148,9 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 - **macOS**, Apple Silicon ou Intel.
 - **Linux**, x86_64 ou ARM64, avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12).
 - **git** 2.40 ou plus récent, et [votre agent](agents.md) (en anglais).
-- `gh`, connecté, si vos projets sont sur GitHub : volee y fusionne par une pull request.
+- `gh`, connecté, si vos projets sont sur GitHub : volee les fusionne par une pull request
+  ouverte, et pas autrement. Il ne sait pas fusionner un projet hébergé ailleurs, comme sur
+  GitLab.
 
 Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee demo` ouvre la
 vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien.
