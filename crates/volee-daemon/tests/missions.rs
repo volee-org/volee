@@ -40,7 +40,7 @@ use volee_proto::prepare::{
 use volee_proto::questions::{AskFeedback, FeedbackParams, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, FailedParams, LaunchRecord, LaunchStarts,
-    RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+    LaunchedFor, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
 use volee_proto::trees::{
@@ -2422,6 +2422,9 @@ async fn who_was_asked_not_to_give_an_action_again_is_told_when_it_may() {
     long_ago(&world).await;
     let first = told_again(&world, 1).await;
     assert!(first.contains(NEVER_CAME), "{first}");
+    // Its program may run, and then volee refuses to launch another one.
+    let look = "Look at its tab first. If no tab of it is open, ";
+    assert!(first.contains(look), "{first}");
     world.list("cart", &folder, AgentState::Idle, common::a_process());
     let second = told_again(&world, 2).await;
     assert!(second.contains(DO_NOT), "{second}");
@@ -3811,13 +3814,6 @@ async fn an_action_given_by_letter_stays_where_it_is() {
     let world = start().await;
     seated_and_lost(&world, "by-letter").await;
     world.late(&written(&world, "by-letter").0, "later");
-    world
-        .rewrite(|l| {
-            if l.id == "later" {
-                l.action = Some(2)
-            }
-        })
-        .await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
     assert!(world.act("cart", begin(2)).await.ok);
     is_of(&world, "cart").await;
@@ -3826,6 +3822,48 @@ async fn an_action_given_by_letter_stays_where_it_is() {
     assert!(world.done("Done", &[], Some(("cart", 2))).await.ok);
     let told = begins(&world, "later").await.unwrap();
     assert!(told.contains("is done already, by "), "{told}");
+}
+
+/// Its action is dropped while it comes: it is told so, whether its launch is open or was
+/// closed, and another action of the same number is not taken for its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_whose_action_was_dropped_changes_nothing() {
+    let world = start().await;
+    seated_and_lost(&world, "unwanted").await;
+    // One that is launched for the same, and whose launch is closed.
+    world.late(&written(&world, "unwanted").0, "closed");
+    assert!(world.store.close_launch("closed", 1).unwrap());
+    assert!(world.act("cart", Change::Drop { id: 2 }).await.ok);
+    let dropped = "action 2 of the mission \"cart\" was dropped. Do not do it";
+    let told = begins(&world, "unwanted").await.unwrap();
+    assert!(told.contains(dropped), "{told}");
+    assert!(world.act("cart", ask("Another")).await.ok);
+    let told = begins(&world, "closed").await.unwrap();
+    assert!(told.contains(dropped), "{told}");
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 2).agent, None, "{card:?}");
+}
+
+/// Two sessions of one launch read the same task. Cleared, and asked again by the person,
+/// it is the same agent, and nothing is said. Without a word of its end, it may have been
+/// started twice: it works, and who is above is told.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_session_with_the_same_task_is_not_stopped() {
+    let world = start().await;
+    about_to_start(&world, "again").await;
+    let task = written(&world, "again").0.task.unwrap();
+    let reads = |session: &'static str| common::reads(&world.client, "again", session, &task);
+    let first = || written(&world, "again").0.first_turn.unwrap().session;
+    assert_eq!(reads("one").await, None);
+    world.hook("one", "SessionEnd").await;
+    assert_eq!(reads("two").await, None);
+    assert_eq!(first(), "two");
+    let doubt = "goes on, and volee cannot tell";
+    assert!(said_to_boss(&world, doubt).await.is_empty());
+    assert_eq!(reads("three").await, None);
+    assert_eq!(said_to_boss(&world, doubt).await.len(), 1);
+    assert_eq!(first(), "two", "the first one stays");
+    is_of(&world, "again").await;
 }
 
 /// Its mission was closed meanwhile: nothing it was asked for is wanted.
@@ -4178,9 +4216,19 @@ async fn seated_and_lost(world: &World, id: &str) {
     world.late(&given, id);
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let at = i64::try_from(since.unwrap().as_millis()).unwrap() - 3 * 60_000;
+    let bodies = world.store.open_launches().unwrap();
+    let read = |body: &String| serde_json::from_str::<LaunchRecord>(body).unwrap();
+    let mission = bodies.iter().map(read).find(|l| l.kind == Place::Mission);
+    let mission = mission.unwrap();
+    let launched_for = LaunchedFor {
+        at: mission.actions.iter().find(|a| a.id == 2).unwrap().at,
+        mission: mission.id,
+        action: 2,
+    };
     let seated = |record: &mut LaunchRecord| {
         if record.id == id {
             record.action = Some(2);
+            record.launched_for = Some(launched_for.clone());
         }
         for action in record.actions.iter_mut().filter(|a| a.id == 2) {
             action.agent = Some(id.to_owned());

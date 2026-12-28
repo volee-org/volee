@@ -148,7 +148,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
-    (record.plumage, record.first_turn) = (None, None);
+    (record.plumage, record.first_turn, record.launched_for) = (None, None, None);
 }
 
 /// What a client says of the session of a launch, as it is kept. The word of the

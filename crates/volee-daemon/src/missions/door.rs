@@ -9,12 +9,12 @@ use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::oneshot;
-use volee_proto::records::{FirstTurn, FirstWords, LaunchRecord};
-use volee_proto::ui::{Place, Snapshot};
+use volee_proto::records::{FirstTurn, FirstWords, LaunchRecord, LaunchedFor};
+use volee_proto::ui::Snapshot;
 use volee_proto::work::{Action, Step};
 
 use super::under_way::is_seen;
-use super::{begin, next, record_of, who_is_told};
+use super::{begin, next, who_is_told};
 use crate::asides::{self, Aside};
 use crate::letters::{Post, VOLEE};
 use crate::server::Shared;
@@ -45,17 +45,25 @@ enum Verdict {
 /// What is known when it comes.
 struct Known<'a> {
     open: &'a [LaunchRecord],
-    /// The closed ones too, the oldest first. Read only when its mission is not open.
+    /// The closed ones too. Read only when its mission is not open.
     all: &'a [LaunchRecord],
     /// Whether links alone make a mission of its name.
     is_linked: bool,
+    /// Whether the session that read its first words before said that it ended.
+    has_left: bool,
     snapshot: &'a Snapshot,
 }
 
-/// Whether `action` was written after the agent of `launch` was started: it is of another
-/// mission of that name, and only has the same number.
-fn is_newer(action: &Action, launch: &LaunchRecord) -> bool {
-    launch.starts_at.is_some_and(|at| action.at > at)
+/// Why nobody can say whether an agent whose mission was closed is still wanted.
+const SAME_NAME: &str = "its mission was closed, and one of that name is open";
+
+/// The action a launch was for, not another that got its number since.
+fn is_it(of: &LaunchedFor, action: &Action) -> bool {
+    (action.id, action.at) == (of.action, of.at)
+}
+
+fn dropped(name: &str, id: u32) -> Verdict {
+    Verdict::Late(format!("action {id} of the mission \"{name}\" was dropped"))
 }
 
 fn done(name: &str, action: &Action) -> Verdict {
@@ -67,45 +75,43 @@ fn done(name: &str, action: &Action) -> Verdict {
     ))
 }
 
-/// Judges the agent of `launch`, which reads the words it was launched with in `session`.
-/// Nothing is read from git or from the running programs.
-fn judge(launch: &LaunchRecord, session: &str, known: &Known<'_>) -> Verdict {
-    let of = (launch.mission.as_deref(), launch.action);
-    let (Place::Worker, None, (Some(name), Some(id))) = (launch.kind, launch.done_at, of) else {
+/// Judges the agent of `launch`, which reads the words it was launched with. Nothing is
+/// read from git or from the running programs.
+fn judge(launch: &LaunchRecord, known: &Known<'_>) -> Verdict {
+    let (Some(of), Some(name)) = (&launch.launched_for, launch.mission.as_deref()) else {
         return Verdict::Goes;
     };
-    if let Some(first) = &launch.first_turn {
-        // Its launch was started twice. One that ended leaves the work to the other.
-        let mut agents = known.snapshot.agents.iter();
-        let works = first.session != session
-            && agents.any(|agent| agent.alive && agent.session_id == first.session);
-        return if works {
-            Verdict::Late(format!(
-                "action {id} of the mission \"{name}\" is in the hands of another session of this \
-                 agent"
-            ))
-        } else {
+    if launch.done_at.is_some() {
+        return Verdict::Goes;
+    }
+    if launch.first_turn.is_some() {
+        // Its launch was started twice, or the person cleared it and asks the same again.
+        return if known.has_left {
             Verdict::Goes
+        } else {
+            Verdict::Doubt(
+                "two sessions of it read the same task, and nothing says that the first one ended"
+                    .to_owned(),
+            )
         };
     }
-    let Some(mission) = record_of(known.open, name) else {
-        return of_a_closed_mission(launch, (name, id), known);
+    let Some(mission) = known.open.iter().find(|l| l.id == of.mission) else {
+        return of_a_closed_mission(name, of, known);
     };
-    let its = |a: &&Action| a.agent.as_ref() == Some(&launch.id) && a.state != Step::Done;
-    if mission.actions.iter().any(|a| its(&a)) {
+    let its = |a: &Action| a.agent.as_ref() == Some(&launch.id) && a.state != Step::Done;
+    if mission.actions.iter().any(its) {
         // This one, or another it was given in its place.
         return Verdict::Goes;
     }
-    let Some(action) = mission.actions.iter().find(|a| a.id == id) else {
-        return Verdict::Doubt(format!("the mission has no action {id} any more"));
+    let id = of.action;
+    let Some(action) = mission.actions.iter().find(|a| is_it(of, a)) else {
+        return dropped(name, id);
     };
-    if is_newer(action, launch) {
-        return Verdict::Doubt("its mission was closed, and one of that name is open".to_owned());
-    }
     if action.state == Step::Done {
         return done(name, action);
     }
     let Some(other) = &action.agent else {
+        // Put back without its yes, a release waits for another one.
         return if action.release && action.started_by.is_none() {
             Verdict::Late(format!(
                 "the release of the mission \"{name}\" waits for a new yes"
@@ -129,27 +135,19 @@ fn judge(launch: &LaunchRecord, session: &str, known: &Known<'_>) -> Verdict {
     ))
 }
 
-/// The same when no open launch makes its mission `name`, where it had the action `id`.
-fn of_a_closed_mission(
-    launch: &LaunchRecord,
-    (name, id): (&str, u32),
-    known: &Known<'_>,
-) -> Verdict {
-    if known.is_linked {
-        return Verdict::Doubt("its mission was closed, and one of that name is open".to_owned());
-    }
-    let its = |l: &LaunchRecord| {
-        let is_it = l.kind == Place::Mission && l.mission.as_deref() == Some(name);
-        let mut actions = l.actions.iter().filter(|_| is_it);
-        actions
-            .find(|a| a.id == id && !is_newer(a, launch))
-            .cloned()
-    };
-    let Some(action) = known.all.iter().rev().find_map(its) else {
+/// The same when its mission, called `name`, is not open any more.
+fn of_a_closed_mission(name: &str, of: &LaunchedFor, known: &Known<'_>) -> Verdict {
+    let Some(mission) = known.all.iter().find(|l| l.id == of.mission) else {
         return Verdict::Goes;
     };
+    let Some(action) = mission.actions.iter().find(|a| is_it(of, a)) else {
+        return dropped(name, of.action);
+    };
     if action.state == Step::Done {
-        return done(name, &action);
+        return done(name, action);
+    }
+    if known.is_linked || super::record_of(known.open, name).is_some() {
+        return Verdict::Doubt(SAME_NAME.to_owned());
     }
     let again = |l: &&LaunchRecord| l.actions.iter().any(|a| a.goal == action.goal);
     if let Some(other) = known.open.iter().find(again) {
@@ -219,9 +217,13 @@ impl Door {
             Some(first) if first.session == words.session || !is_opening => return Ok(None),
             _ => {}
         }
-        let name = launch.mission.as_deref();
-        let mission = name.and_then(|name| record_of(&open, name)).cloned();
-        let all = if mission.is_none() && name.is_some() && is_opening {
+        let of = launch.launched_for.as_ref();
+        let find = |all: &[LaunchRecord]| {
+            let of = of?;
+            all.iter().find(|l| l.id == of.mission).cloned()
+        };
+        let mission = find(&open);
+        let all = if mission.is_none() && of.is_some() && is_opening {
             self.store.all()?
         } else {
             Vec::new()
@@ -231,16 +233,17 @@ impl Door {
             let known = Known {
                 open: &open,
                 all: &all,
-                is_linked: name.is_some_and(|name| self.store.is_linked(name)),
+                is_linked: (launch.mission.as_ref()).is_some_and(|m| self.store.is_linked(m)),
+                has_left: (launch.first_turn.as_ref())
+                    .is_some_and(|first| self.store.has_left(&first.session)),
                 snapshot: &snapshot,
             };
-            judge(&launch, &words.session, &known)
+            judge(&launch, &known)
         } else {
             Verdict::Goes
         };
-        let closed = || name.and_then(|name| record_of(&all, name)).cloned();
         Ok(Some(Seen {
-            mission: mission.or_else(closed),
+            mission: mission.or_else(|| find(&all)),
             launch,
             is_open,
             is_opening,
@@ -303,8 +306,8 @@ impl Door {
             }
             (Verdict::Doubt(why), Some(mission)) => {
                 let text = format!(
-                    "\"{name}\" came late, and goes on: {why}, so volee cannot tell whether its \
-                     work is still wanted. Look at what it does"
+                    "\"{name}\" goes on, and volee cannot tell whether its work is still wanted: \
+                     {why}. Look at what it does"
                 );
                 self.say(launch, mission, &text, now)?;
             }
@@ -320,10 +323,10 @@ impl Door {
                 "the first words of an agent are not those it was launched with: it is not judged"
             );
         }
-        let is_late = matches!(seen.verdict, Verdict::Late(_));
+        let goes = seen.verdict == Verdict::Goes;
         self.store.rewrite(&launch.id, |record| {
-            // The one that works stays the one that is known.
-            if !is_late || record.first_turn.is_none() {
+            // The first one stays, until it is known to have ended.
+            if goes || record.first_turn.is_none() {
                 record.first_turn = Some(turn);
             }
         })
@@ -338,7 +341,7 @@ impl Door {
         turn: FirstTurn,
         now: i64,
     ) -> Result<bool, String> {
-        let Some(id) = launch.action else {
+        let Some(LaunchedFor { action: id, .. }) = launch.launched_for else {
             return Ok(false);
         };
         let back = |record: &mut LaunchRecord| {
@@ -417,7 +420,7 @@ pub(crate) async fn first_words(
 
 #[cfg(test)]
 mod tests {
-    use volee_proto::ui::UiAgent;
+    use volee_proto::ui::{Place, UiAgent};
     use volee_proto::work::Asker;
 
     use super::*;
@@ -430,7 +433,11 @@ mod tests {
             mission: Some("cart".to_owned()),
             session_id: Some(id.to_owned()),
             action: Some(action),
-            starts_at: Some(100),
+            launched_for: Some(LaunchedFor {
+                mission: "mission-cart".to_owned(),
+                action,
+                at: 50,
+            }),
             ..LaunchRecord::default()
         }
     }
@@ -473,9 +480,10 @@ mod tests {
             open: others,
             all: &[],
             is_linked: false,
+            has_left: false,
             snapshot: &snapshot,
         };
-        judge(launch, "a", &known)
+        judge(launch, &known)
     }
 
     /// The same, when the action is `of`, and "b" was launched for it.
@@ -562,8 +570,31 @@ mod tests {
         assert_eq!(finds(release(Some("b"), Some(Asker::person()))), theirs);
     }
 
+    /// Dropped while it came, with or without another one that got its number.
     #[test]
-    fn a_launch_started_twice_works_once() {
+    fn a_dropped_action_is_not_done_and_its_number_is_not_enough() {
+        let dropped = late("action 2 of the mission \"cart\" was dropped");
+        let of = |launch: &LaunchRecord, actions: Vec<Action>| {
+            comes(launch, &[mission("cart", actions)], &[])
+        };
+        // What drops an action takes it from the launch that is open.
+        let open = LaunchRecord {
+            action: None,
+            ..worker("a", 2)
+        };
+        assert_eq!(of(&open, vec![]), dropped);
+        assert_eq!(of(&worker("a", 2), vec![]), dropped);
+        let another = Action {
+            at: 200,
+            ..action(None, Step::Next)
+        };
+        assert_eq!(of(&worker("a", 2), vec![another]), dropped);
+    }
+
+    /// Two sessions of one launch read the same task: it was started twice, or cleared and
+    /// asked again. Neither is stopped, whatever the list still shows.
+    #[test]
+    fn a_second_session_of_a_launch_is_never_stopped() {
         let twice = LaunchRecord {
             first_turn: Some(FirstTurn {
                 session: "first".to_owned(),
@@ -572,9 +603,18 @@ mod tests {
             ..worker("a", 2)
         };
         let all = [mission("cart", vec![action(Some("a"), Step::Doing)])];
-        let verdict = comes(&twice, &all, &["first"]);
-        assert!(matches!(verdict, Verdict::Late(_)), "{verdict:?}");
-        assert_eq!(comes(&twice, &all, &[]), Verdict::Goes, "the first ended");
+        for alive in [&["first"][..], &[][..]] {
+            let verdict = comes(&twice, &all, alive);
+            assert!(matches!(verdict, Verdict::Doubt(_)), "{verdict:?}");
+        }
+        let left = Known {
+            open: &all,
+            all: &[],
+            is_linked: false,
+            has_left: true,
+            snapshot: &Snapshot::default(),
+        };
+        assert_eq!(judge(&twice, &left), Verdict::Goes, "the first ended");
     }
 
     #[test]
@@ -586,9 +626,9 @@ mod tests {
             comes(&launch, &[cart], &[])
         };
         assert!(matches!(none(&|_| ()), Verdict::Late(_)));
-        assert_eq!(none(&|l| l.action = None), Verdict::Goes);
+        assert_eq!(none(&|l| l.launched_for = None), Verdict::Goes);
         assert_eq!(none(&|l| l.mission = None), Verdict::Goes);
-        assert_eq!(none(&|l| l.kind = Place::Lead), Verdict::Goes);
+        assert_eq!(none(&|l| l.done_at = Some(1)), Verdict::Goes);
         // Nothing is known of its mission.
         assert_eq!(comes(&worker("a", 2), &[], &[]), Verdict::Goes);
     }
@@ -614,38 +654,33 @@ mod tests {
     /// Its mission was closed. Only when nothing took its place is that sure.
     #[test]
     fn in_a_closed_mission_nothing_is_changed_and_nothing_is_guessed() {
-        let of = |closed: Action, open: Vec<LaunchRecord>, is_linked: bool| {
-            let closed = [mission("cart", vec![closed])];
+        let of = |closed: Vec<Action>, open: Vec<LaunchRecord>, is_linked: bool| {
             let known = Known {
                 open: &open,
-                all: &closed,
+                all: &[mission("cart", closed)],
                 is_linked,
+                has_left: false,
                 snapshot: &Snapshot::default(),
             };
-            judge(&worker("a", 2), "a", &known)
+            judge(&worker("a", 2), &known)
         };
-        let left = || action(None, Step::Next);
+        let left = || vec![action(None, Step::Next)];
         let closed = late("the mission \"cart\" is closed");
         assert_eq!(of(left(), vec![], false), closed);
-        let is_done = of(action(None, Step::Done), vec![], false);
         let done = late("action 2 of the mission \"cart\" is done already");
-        assert_eq!(is_done, done);
+        assert_eq!(of(vec![action(None, Step::Done)], vec![], false), done);
+        let dropped = late("action 2 of the mission \"cart\" was dropped");
+        assert_eq!(of(vec![], vec![], false), dropped);
         let doubt = |verdict: &Verdict| matches!(verdict, Verdict::Doubt(_));
         // Another mission asks for the same.
-        let other = of(left(), vec![mission("till", vec![left()])], false);
+        let other = of(left(), vec![mission("till", left())], false);
         assert!(doubt(&other), "{other:?}");
         // One of that name is open again, by links or by a new launch.
         assert!(doubt(&of(left(), vec![], true)));
-        let newer = Action {
-            at: 200,
-            ..action(Some("b"), Step::Doing)
+        let again = LaunchRecord {
+            id: "another".to_owned(),
+            ..mission("cart", vec![])
         };
-        assert!(doubt(&of(
-            left(),
-            vec![mission("cart", vec![newer])],
-            false
-        )));
-        // The action was dropped.
-        assert!(doubt(&of(left(), vec![mission("cart", vec![])], false)));
+        assert!(doubt(&of(left(), vec![again], false)));
     }
 }
