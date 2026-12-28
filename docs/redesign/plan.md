@@ -48,7 +48,7 @@ Tasks, in the order one meets them. All in English, all after 0.30.0.
 
 | # | Page | The question | At the end, the reader | Comes from |
 | --- | --- | --- | --- | --- |
-| 7 | **Answer an agent** | It asks me something: what now? | Answers a permission and a question, and knows what silence does | decisions.md; facts 6 |
+| 7 | **Answer an agent** ([written](texts/en/answer-an-agent.md)) | It asks me something: what now? | Answers a permission and a question, and knows what silence does | decisions.md; facts 6 |
 | 8 | **Give work to an agent** | How do I start one? | Launches a mission, reads the command first, writes to the agent later | interface.md, tour.md |
 | 9 | **Read and merge its work** | Is it good, and how do I take it? | Reads the summary, the risk and the changes, asks for a fix, merges | decisions.md |
 | 10 | **Work with a lead** | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |

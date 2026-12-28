@@ -164,6 +164,27 @@ Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or abo
 | | What keeps a copy | `daemon/acts.rs:1587` `would_lose`; `git/cli.rs:626` |
 | | Agents go on without volee | `cli/connect.rs:91`. In the seconds of a change of settings, an agent is stopped: volee finishes when it starts again (ADR 0067) |
 
+## Answer an agent
+
+[Its text](../texts/en/answer-an-agent.md), read at `ddc9a6935`, like the pages after it.
+"The guide" is `docs/src/guide/` of that commit.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| The one that waits | `M`, a digit, `↵`, `u`, `n` | guide/decisions.md, first table; `tui/messages/outbox.rs:23` |
+| A command | The four answers and their words; the rule is the first one Claude Code suggests | `tui/messages/items.rs:722`, `:716` |
+| | What it does, only when that is certain | `tui/messages/effect.rs:214`, `:477`; guide/decisions.md "Only facts are said there" |
+| | `i` denies, with the reason | `tui/messages/snapshots/volee_tui__messages__tests__night_permission_120x40.snap` |
+| A question | Ticks, several questions, read again before they leave | guide/decisions.md; `tui/messages/snapshots/volee_tui__messages__tests__several_120x40.snap` |
+| | `o`, `c` | guide/decisions.md, first table |
+| An opinion | `e`, `x`, a message, never a permission | guide/decisions.md "An opinion"; ADR 0072 |
+| No answer | One hour, one day | `config/lib.rs:622`, `:624` |
+| | Afterwards its terminal only | guide/interface.md "A question volee no longer holds". Once its session ended, an answer goes as a message instead: left out |
+| | An agent that waits in its words, in English or French | guide/interface.md "An agent that waits in its words" |
+| | No key for a moment (0.7 s); read to its end | guide/decisions.md; `tui/messages/answer.rs:122` |
+| | At once when the request would end, and when volee is left | `tui/messages/outbox.rs:4`, `:26` |
+| | "Too late" | guide/troubleshooting.md, same title |
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence
