@@ -26,9 +26,9 @@ expression: "screen(&mut app, width, height)"
    ┃  To start: run claude in a repository, as you always do, or press ␣ a w to start an        ┃
    ┃  agent volee follows. A lead and missions can wait.                                        ┃
    ┃                                                                                            ┃
-   ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys                         ┃
+   ┃  M, J, W open Messages, Journal, Worktrees over this screen; esc closes.                   ┃
    ┃                                                                                            ┃
+   ┃  ␣ a w start an agent      ␣ u s setup      ␣ u d demo      ? keys                         ┃
    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-
 
  TREE   ␣ a w new  ␣ u s setup  │ M Messages  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
