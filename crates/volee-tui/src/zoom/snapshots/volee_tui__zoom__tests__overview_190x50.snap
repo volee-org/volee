@@ -7,11 +7,11 @@ expression: "screen(&mut app, size)"
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 │ ▾ LEADS ────────────────────── │┃                                                                    ▸◆ lead-shop  ●                                                                       ┃
 │▸  ◆ lead-shop                ● │┃                                                 ┌───────────────────────┬───┴──────────────────────┐                                                     ┃
-│                                │┃                                      ◆ mission-billing  ○     ◆ mission-mobile  ○        ◆ mission-search  ○                                             ┃
+│                                │┃                                      ◆ mission-billing  ●     ◆ mission-mobile  ●        ◆ mission-search  ●                                             ┃
 │ ▾ MISSIONS ─────────────────── │┃                                        ├─ ● invoices ▷1         ├─ ● offline-cart ▷3       ├─ ● index ▷1                                                 ┃
-│   ◆ mission-billing          ○ │┃                                        ├─ ● receipts ▷3         ├─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                          ┃
-│   ◆ mission-mobile           ○ │┃                                        └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2       └─ ● typo-tolerance ▷3                                        ┃
-│   ◆ mission-search           ○ │┃                                                                                                                                                          ┃
+│   ◆ mission-billing          ● │┃                                        ├─ ● receipts ▷3         ├─ ● onboarding ▷1         ├─ ✓ results-page ▷2                                          ┃
+│   ◆ mission-mobile           ● │┃                                        └─ ✓ taxes ▷2            └─ ✓ push-notices ▷2       └─ ● typo-tolerance ▷3                                        ┃
+│   ◆ mission-search           ● │┃                                                                                                                                                          ┃
 │                                │┃  ○ nightly-deps     ○ try-ratatui                                                                                                                        ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ○ nightly-deps             ○ │┃                                                                                                                                                          ┃

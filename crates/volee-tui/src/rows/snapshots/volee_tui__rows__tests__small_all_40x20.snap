@@ -8,7 +8,7 @@ expression: "screen(&mut app, width, height)"
 ┃ ┏━ ◆ lead-shop ━━━━━━━━ ● working ━┓ ┃
 ┃ ┃ missions 3  workers 9        38% ┃ ┃
 ┃ ┗━ + zoom · o detail · ↵ open ━━━━━┛ ┃
-┃  ╭─ ◆ mi… ─ ○ ─╮  ┃  ╭─ ◆ mi… ─ ○ ─╮ ┃
+┃  ╭─ ◆ mi… ─ ● ─╮  ┃  ╭─ ◆ mi… ─ ● ─╮ ┃
 ┃  │ Coordinate… │┈┈┃┈┈│ Coordinate… │ ┃
 ┃  ╰─────────────╯  ┃  ╰─────────────╯ ┃
 ┃  ╭─ o… ─ ● ─╮ ┊   ┃   ┊ ╭─ i… ─ ● ─╮ ┃

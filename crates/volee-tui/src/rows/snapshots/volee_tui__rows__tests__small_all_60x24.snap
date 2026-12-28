@@ -8,7 +8,7 @@ expression: "screen(&mut app, width, height)"
 ┃ ┏━ ◆ lead-shop ━━━━━━━━━━━━━━━━━━━ ● working · 12 min ━┓ ┃
 ┃ ┃ missions 3  workers 9                            38% ┃ ┃
 ┃ ┗━ + zoom · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
-┃  ╭─ ◆ mission-mobi… ─ ○ ─╮  ┃  ╭─ ◆ mission-bill… ─ ○ ─╮ ┃
+┃  ╭─ ◆ mission-mobi… ─ ● ─╮  ┃  ╭─ ◆ mission-bill… ─ ● ─╮ ┃
 ┃  │ Coordinates mobile    │┈┈┃┈┈│ Coordinates billing   │ ┃
 ┃  ╰───────────────────────╯  ┃  ╰───────────────────────╯ ┃
 ┃  ╭─ offline-… ─ ▷3 ● ─╮ ┊   ┃   ┊ ╭─ invoices ── ▷1 ● ─╮ ┃
@@ -20,7 +20,7 @@ expression: "screen(&mut app, width, height)"
 ┃  ╭─ push-not… ─ ▷2 ✓ ─╮ ┊   ┃   ┊ ╭─ taxes ───── ▷2 ✓ ─╮ ┃
 ┃  │ shop-api           │┈•   ┃   •┈│ shop-api           │ ┃
 ┃  ╰────────────────────╯     ┃     ╰────────────────────╯ ┃
-┃     ╭─ nightly-deps ─ ○ ─╮  ┃  ╭─ ◆ mission-sear… ─ ○ ─╮ ┃
+┃     ╭─ nightly-deps ─ ○ ─╮  ┃  ╭─ ◆ mission-sear… ─ ● ─╮ ┃
 ┃     │ main               │  ┃┈┈│ Coordinates search    │ ┃
 ┃     ╰────────────────────╯     ╰───────────────────────╯ ┃
 ┃     ╭─ try-ratatui ── ○ ─╮      ┊ ╭─ index ───── ▷1 ● ─╮ ┃

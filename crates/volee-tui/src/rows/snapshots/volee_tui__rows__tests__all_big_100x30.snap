@@ -9,9 +9,9 @@ expression: "screen(&mut app, width, height)"
 │▸  ◆ lead-shop          ● │┃                                                                      ┃
 │                          │┃▸ ▾ ◆ lead-shop       working    12 min shop     38%                  ┃
 │ ▾ MISSIONS ───────────── │┃    ▾ ◆ mission-bill… idle       9 min  shop     38%                  ┃
-│   ◆ mission-billing    ○ │┃        ✓ taxes       finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
-│   ◆ mission-mobile     ○ │┃        ● invoices    working    2 min  shop-api 38%  +212 −18 ↑2     ┃
-│   ◆ mission-search     ○ │┃        ● receipts    working    10 min shop-web 38%  +132 −18 ↑2     ┃
+│   ◆ mission-billing    ● │┃        ✓ taxes       finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
+│   ◆ mission-mobile     ● │┃        ● invoices    working    2 min  shop-api 38%  +212 −18 ↑2     ┃
+│   ◆ mission-search     ● │┃        ● receipts    working    10 min shop-web 38%  +132 −18 ↑2     ┃
 │                          │┃    ▾ ◆ mission-mobi… idle       9 min  shop     38%                  ┃
 │ ▾ ON THEIR OWN ───────── │┃        ✓ push-notic… finished   6 min  shop-api 38%  +172 −18 ↑2     ┃
 │   ○ nightly-deps       ○ │┃        ● onboarding  working    2 min  shop-ios 38%  +212 −18 ↑2     ┃
