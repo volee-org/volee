@@ -8,11 +8,15 @@ const beat = (page) => page.evaluate(() => voleeDemo.Play.beat);
 const screen = (page) => page.locator("#screen .rows").innerText();
 const selected = (page) => page.evaluate(() => voleeDemo.Demo.E.me.id);
 const done = (page) => page.locator("#guide .missions > li.is-done");
-/** To a place of the tour, from 0, its start, to 1, its end. */
-const goTo = (page, at) => page.evaluate((to) => {
+/** To a place of the tour, from 0, its start, to 1, its end. The page notes it a frame later. */
+const goTo = (page, at) => page.evaluate(async (to) => {
+  await document.fonts.ready;
   const show = document.querySelector("#demo").getBoundingClientRect();
   scrollTo({ top: scrollY + show.top + (show.height - innerHeight) * to, behavior: "instant" });
+  for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
 }, at);
+/** Where the screen of the demo is in the window: what somebody sees move. */
+const place = (page) => page.locator("#screen").evaluate((one) => one.getBoundingClientRect().top);
 
 /** Selects an agent with the keys: the list, its top, then down. */
 async function select(page, press, id) {
@@ -140,10 +144,10 @@ test("the demo is taken in the middle of the tour, and given back", async ({ pag
   await page.goto("");
   await goTo(page, 0.5);
   await settled(page);
-  const before = await page.evaluate(() => scrollY);
+  const before = await place(page);
   await page.locator("#try").click();
   await expect(page.locator("#screen")).toBeFocused();
-  expect(Math.abs((await page.evaluate(() => scrollY)) - before), "the page does not jump").toBeLessThan(3);
+  expect(Math.abs((await place(page)) - before), "the screen does not jump").toBeLessThan(3);
   await page.locator("#back").click();
   await settled(page);
   await expect(page.locator("#try")).toBeVisible();
