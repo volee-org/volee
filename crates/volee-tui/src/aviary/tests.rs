@@ -415,10 +415,10 @@ fn a_question_is_said_and_its_key_answers_it_here() {
     for size in SIZES {
         let mut app = app(facts.clone());
         let screen = seen(&mut app, size);
-        assert!(screen.contains("FOR YOU · f2"), "{screen}");
+        assert!(screen.contains("FOR YOU · n"), "{screen}");
         assert!(screen.contains("Which color?"), "{screen}");
         app.now += 1_000;
-        press(&mut app, KeyCode::F(2));
+        press(&mut app, KeyCode::Char('n'));
         assert!(app.asks.is_some());
         assert!(seen(&mut app, size).contains("blue"));
         press(&mut app, KeyCode::Esc);
@@ -472,6 +472,24 @@ fn a_new_message_flies_once_and_an_old_one_never() {
 }
 
 #[test]
+fn a_sentence_after_an_i_that_was_refused_does_nothing() {
+    let mut app = app(snapshot());
+    let (id, _) = worker(&app.snapshot);
+    let ended = agent(&mut app.snapshot, &id);
+    (ended.alive, ended.background) = (false, false);
+    app.selected = Some(id);
+    let taste = app.aviary.taste;
+    app.now += 1_000;
+    assert_eq!(press(&mut app, KeyCode::Char('i')), None);
+    for c in "quit, next, fix r".chars() {
+        app.now += 400;
+        assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
+    }
+    assert!(app.birds_shown() && app.asks.is_none());
+    assert_eq!(app.aviary.taste, taste);
+}
+
+#[test]
 fn messages_are_read_while_it_is_shown_only() {
     let mut app = app(snapshot());
     app.talked(Ok(Page::default()));
@@ -485,7 +503,7 @@ fn messages_are_read_while_it_is_shown_only() {
     app.now += 5_000;
     app.talk_is_old();
     let id = worker(&app.snapshot).0;
-    app.view_agent(id);
+    app.view_agent(id, crate::live::ViewMode::Insert);
     assert_eq!(app.next_read(), None, "an agent is in front");
 }
 

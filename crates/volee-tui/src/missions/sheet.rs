@@ -14,7 +14,7 @@ use crate::act::Mode;
 use crate::act::draw::{honest, wrapped};
 use crate::app::{App, Effect, View};
 use crate::can::Do;
-use crate::draw::{age, fit, put};
+use crate::draw::{age, fit, put, sentences};
 use crate::theme::{self, bold, fg};
 use crate::zoom::Level;
 
@@ -104,14 +104,7 @@ impl App {
     /// The open mission this line is, when it has actions to show: with a
     /// coordinator too.
     fn sheet_card(&self, agent: &UiAgent) -> Option<&MissionCard> {
-        let card = self.mission_shown(agent).or_else(|| {
-            let name = agent
-                .mission
-                .as_ref()
-                .filter(|_| agent.place == Place::Mission)?;
-            let mut open = self.snapshot.missions.iter();
-            open.find(|card| &card.name == name && card.closed_on.is_none())
-        })?;
+        let card = self.card_of(agent)?;
         (!card.actions.is_empty()).then_some(card)
     }
 
@@ -388,24 +381,43 @@ impl App {
         let worker = self.hand_of(card).filter(|_| is_node(agent));
         // Another one beside it only hands its work over there.
         let of = self.work_on(card).or(worker).unwrap_or(agent);
-        let tree = card.trees.first();
-        let branch = tree.filter(|tree| tree.shown).map(|tree| {
-            let changes = self.changes_of(of, 26);
-            // The branch is shown: somebody wrote something.
-            let changes = if changes == "no commit" { "" } else { &changes };
-            vec![
-                (tree.branch.clone(), fg(theme::LAVENDER)),
-                (format!("  {changes}"), fg(theme::TEXT)),
-            ]
-        });
-        let repo = tree.and_then(|tree| super::facts::folder_name(&tree.repo));
-        let into = of.base.as_deref().filter(|_| branch.is_some());
-        let place = match (repo.or_else(|| of.repo.clone()), into) {
-            (Some(repo), Some(base)) => format!("{repo} → {base}"),
-            (Some(repo), None) => repo,
-            (None, _) => String::new(),
+        let place = |repo: Option<String>, base: Option<&str>| {
+            let place = match (repo, base) {
+                (Some(repo), Some(base)) => format!("{repo} → {base}"),
+                (Some(repo), None) => repo,
+                (None, _) => String::new(),
+            };
+            vec![(place, fg(theme::DIM))]
         };
-        let nothing = || vec![("nothing written yet".to_owned(), fg(theme::DIM))];
+        // Each branch with its own state and its own repository.
+        let mut branches: Vec<Row> = Vec::new();
+        for tree in card.trees.iter().filter(|tree| tree.shown) {
+            // How much was written is in the diff.
+            let state = self.published_in(card, tree).unwrap_or_default();
+            let base = match self.reads(card, tree) {
+                Some(agent) => agent.base.as_deref(),
+                None if card.trees.len() == 1 => of.base.as_deref(),
+                None => None,
+            };
+            let base = base.filter(|base| *base != tree.branch);
+            branches.push(Row {
+                left: vec![
+                    (tree.branch.clone(), fg(theme::LAVENDER)),
+                    (format!("  {state}"), fg(theme::TEXT)),
+                ],
+                right: place(super::facts::folder_name(&tree.repo), base),
+                of: None,
+            });
+        }
+        if branches.is_empty() {
+            let repo = card.trees.first();
+            let repo = repo.and_then(|tree| super::facts::folder_name(&tree.repo));
+            branches.push(Row {
+                left: vec![("nothing written yet".to_owned(), fg(theme::DIM))],
+                right: place(repo.or_else(|| of.repo.clone()), None),
+                of: None,
+            });
+        }
         let mut rows = vec![Row {
             left,
             right: vec![(asked, fg(theme::DIM))],
@@ -415,11 +427,7 @@ impl App {
             left: vec![line],
             ..Row::default()
         }));
-        rows.push(Row {
-            left: branch.unwrap_or_else(nothing),
-            right: vec![(place, fg(theme::DIM))],
-            of: None,
-        });
+        rows.append(&mut branches);
         rows.push(Row::default());
         rows
     }
@@ -500,6 +508,16 @@ impl App {
             let right = right.split_whitespace().collect::<Vec<_>>().join(" ");
             rows.push(line(fit(&right, under), fg(theme::DIM)));
         }
+        let told = |words: Option<String>| {
+            let mut lines = Vec::new();
+            wrapped(
+                &mut lines,
+                &words.unwrap_or_default(),
+                under,
+                fg(theme::DIM),
+            );
+            lines
+        };
         let mut say = |text: &str, style| {
             let text = honest(
                 text.lines()
@@ -552,11 +570,15 @@ impl App {
             }
             Step::Doing if action.silent_at.is_some() => {
                 say("no result yet: its agent rests", fg(theme::YELLOW));
+                let said = self.agent_of(action).and_then(sentences::last_said);
+                for (text, style) in told(said) {
+                    say(text.trim_end_matches(crate::select::map::SPACE), style);
+                }
             }
             Step::Doing => {
-                let doing = self.agent_of(action).and_then(|a| a.doing.as_deref());
-                if let Some(doing) = doing {
-                    say(doing, fg(theme::DIM));
+                let agent = self.agent_of(action);
+                for (text, style) in told(agent.and_then(|agent| sentences::does(self, agent))) {
+                    say(text.trim_end_matches(crate::select::map::SPACE), style);
                 }
             }
             Step::Next if action.missed.is_some() => {
@@ -695,6 +717,29 @@ impl App {
 
     // ---- the drawing -------------------------------------------------------
 
+    /// Who waits, and what the agents do when their cards do not all fit; on
+    /// few lines, the room is for the actions, which say who does them. With no
+    /// action left to start, whoever coordinates says what comes next.
+    fn where_it_is(&self, on: &UiAgent, card: &MissionCard, width: u16, above: usize) -> Vec<Row> {
+        let out = self.zoom.lines() >= crate::layout::SHORT
+            && crate::layout::overflows(self, on, i32::from(width) - 2, above);
+        let mut said = Vec::from_iter(sentences::crew(self, on, out));
+        let to_start = card.actions.iter().any(|action| action.state == Step::Next);
+        if !to_start && on.place == Place::Mission && !is_node(on) {
+            said.extend(sentences::last_said(on).or_else(|| sentences::next(self, on)));
+        }
+        let mut lines = Vec::new();
+        for sentence in said {
+            let room = usize::from(width.saturating_sub(4));
+            wrapped(&mut lines, &sentence, room, fg(theme::TEXT));
+        }
+        let row = |line| Row {
+            left: vec![line],
+            ..Row::default()
+        };
+        lines.into_iter().map(row).collect()
+    }
+
     /// Draws the actions of the mission zoomed on, and returns the room left
     /// under them for the cards of its agents.
     pub(crate) fn draw_sheet(&mut self, buffer: &mut Buffer, inside: Rect) -> Option<Rect> {
@@ -703,10 +748,15 @@ impl App {
         let card = self.sheet()?.clone();
         let alone = crate::tree::subtree(self, &on).len() < 2;
         let room = usize::from(inside.width.saturating_sub(4));
-        let header = self.header(&on, &card, room);
+        let mut header = self.header(&on, &card, room);
         let mut rows = Vec::new();
         for action in listed(&card) {
             rows.extend(self.action_rows(&card, action, room));
+        }
+        if !alone {
+            let said = self.where_it_is(&on, &card, inside.width, header.len() + rows.len());
+            let end = header.len() - 1;
+            header.splice(end..end, said);
         }
         let mut foot = self.version_rows(&card, room);
         if self.request().is_some() && self.sheet_row().is_some() {

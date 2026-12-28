@@ -109,7 +109,7 @@ def run(j):
 
     # ---- its own screen -----------------------------------------------------------------------
     ui.keys("Escape", "Enter")
-    sizes("the view says whose screen it is", name + "  ·  mission  ·  repo shop")
+    sizes("the view says whose screen it is", name + "  ·  mission  ·  ", "repo shop")
     j.check("with its branch, now that it wrote", ui.sees("·  branch mission/" + name),
             ui.screen())
     ui.keys("C-q")

@@ -1,16 +1,18 @@
 //! An agent of the Tree on one line, for the overview, and as a larger card,
-//! for the zoom: what it is for, and what runs.
+//! for the zoom: what it is for, what it does or said, and what runs.
 
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_width::UnicodeWidthStr;
-use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
+use volee_proto::ui::{Drone, DroneSource, Place, UiAgent};
 
 use super::cards::{Window, border, leads_what, offer, subagent_line, subagent_mark};
-use super::{Frame, aside, color, glyph, place_of, put, since};
+use super::{Frame, aside, color, glyph, place_of, put, sentences, since};
+use crate::act::draw::wrapped;
 use crate::app::App;
-use crate::layout::{Look, Node};
+use crate::layout::Node;
+use crate::select::map;
 use crate::theme::{self, bold, fg};
 use crate::tree;
 
@@ -81,21 +83,26 @@ impl Said {
     }
 }
 
+/// Adds a sentence, whole, on as many lines of `room` columns as it takes.
+fn tell(lines: &mut Vec<Said>, sentence: Option<String>, room: usize, style: Style) {
+    let mut cut = Vec::new();
+    wrapped(&mut cut, &sentence.unwrap_or_default(), room, style);
+    lines.extend(cut.into_iter().map(|(text, style)| Said::of(text, style)));
+}
+
 /// The workers a mission names on its card in the zoom on its lead.
 const CREW: usize = 6;
 
-/// In the zoom on a lead, what the card of a mission says of it: what it is
-/// for, where it is, and who works there, who has no card of their own.
-fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
+/// Whether `agent` is a mission in the zoom on its lead: who works there has no
+/// card of their own.
+fn is_of_a_lead(app: &App, agent: &UiAgent) -> bool {
     let on = app.zoom.on.last().and_then(|id| app.agent(id));
-    let under = on.is_some_and(|on| on.place == Place::Lead && on.session_id != agent.session_id);
-    if !under {
-        return Vec::new();
-    }
+    on.is_some_and(|on| on.place == Place::Lead && on.session_id != agent.session_id)
+}
+
+/// What the card of a mission says there: how far it is, and who works in it.
+fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
     let mut lines = Vec::new();
-    let goal = app.mission_shown(agent);
-    let goal = goal.and_then(|card| card.objective.as_deref()?.lines().next());
-    lines.extend(goal.map(|goal| Said::of(goal, fg(theme::TEXT))));
     let counts = app.counts_of(agent, 26);
     if !counts.is_empty() {
         lines.push(Said::of(counts, fg(theme::DIM)));
@@ -123,8 +130,24 @@ fn of_a_lead(app: &App, agent: &UiAgent) -> Vec<Said> {
     lines
 }
 
-/// What a larger card says. All that runs is listed; what ended is counted.
-fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
+/// What something it launched is called: a card says what it is before what it
+/// was asked.
+fn named(drone: &Drone) -> String {
+    let what = match drone.source {
+        DroneSource::Subagent => "subagent",
+        DroneSource::Command => "command",
+        DroneSource::Monitor => "monitor",
+        DroneSource::Program => "program",
+    };
+    format!("{what}: {}", drone.task.as_ref().unwrap_or(&drone.kind))
+}
+
+/// What a larger card says, always in this order: the state, what it is for,
+/// what it does or said last, what it waits for, what became of its work, then
+/// all that still runs. A line that would teach nothing is not there.
+fn said(app: &App, agent: &UiAgent, width: i32) -> Vec<Said> {
+    let room = usize::try_from(width - 4).unwrap_or(0);
+    let (text, dim) = (fg(theme::TEXT), fg(theme::DIM));
     let status = app.status(agent);
     let mut state = format!("{} {}", glyph(app, status), app.words(agent, status));
     let age = since(app, agent);
@@ -132,21 +155,40 @@ fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
         state = format!("{state} · {age}");
     }
     let mut lines = vec![Said::of(state, fg(color(status)))];
-    // One line: the rest is in the card that `o` opens.
-    let task = agent
-        .description
-        .as_ref()
-        .map(|d| d.text.clone())
-        .or_else(|| agent.doing.clone())
-        .unwrap_or_else(|| place_of(agent));
-    lines.push(Said::of(task, fg(theme::TEXT)));
+    let mission = app.card_of(agent);
+    let goal = mission.and_then(|card| card.objective.as_deref());
+    let goal = goal.or(agent.objective.as_deref());
+    let goal = goal
+        .map(sentences::first_sentence)
+        .filter(|goal| !goal.is_empty());
+    let task = || agent.description.as_ref().map(|d| d.text.clone());
+    tell(&mut lines, goal.or_else(task), room, text);
     if agent.place == Place::Lead {
-        lines.push(Said::of(leads_what(app, agent), fg(theme::DIM)));
+        lines.push(Said::of(leads_what(app, agent), dim));
     }
-    lines.extend(of_a_lead(app, agent));
-    let changes = app.changes_of(agent, 26);
-    if !changes.is_empty() {
-        lines.push(Said::of(changes, fg(theme::TEXT)));
+    let of_lead = is_of_a_lead(app, agent);
+    if of_lead {
+        lines.extend(of_a_lead(app, agent));
+    }
+    tell(&mut lines, sentences::does(app, agent), room, dim);
+    if !crate::missions::facts::is_node(agent) {
+        let style = fg(color(app.own_status(agent)));
+        tell(&mut lines, sentences::waits(app, agent), room, style);
+    }
+    if app.is_mission(agent) && !of_lead {
+        let out = crate::layout::overflows(app, agent, app.room().0, lines.len() + 3);
+        tell(&mut lines, sentences::crew(app, agent, out), room, text);
+        if mission.is_none_or(|card| card.actions.is_empty()) {
+            tell(&mut lines, sentences::next(app, agent), room, text);
+        }
+    }
+    let work = match mission {
+        Some(card) => app.published(card),
+        None => sentences::commits(app, agent),
+    };
+    tell(&mut lines, work, room, text);
+    if lines.len() == 1 {
+        lines.push(Said::of(place_of(agent), text));
     }
     let mut runs: Vec<&Drone> = agent
         .drones
@@ -155,44 +197,37 @@ fn said(app: &App, agent: &UiAgent, look: Look) -> Vec<Said> {
         .collect();
     runs.sort_by_key(|d| -d.started_at);
     for (at, drone) in runs.iter().enumerate() {
-        let (what, state, style) = subagent_line(app, drone);
-        // A card is narrow: the task says more than the kind.
-        let what = match (&drone.task, look) {
-            (Some(task), Look::Large) => task.clone(),
-            _ => what,
-        };
+        let (_, state, style) = subagent_line(app, drone);
         // The mark says that it runs.
         let age = state.split_once(' ').map_or("", |(_, age)| age);
-        lines.push(Said {
-            left: (what, fg(theme::DIM)),
-            mark: Some((subagent_mark(app, drone, at), fg(style))),
-            right: Some((age.to_owned(), fg(style))),
-        });
-        if let Some(last) = drone.last.as_ref().filter(|_| look == Look::Whole) {
-            lines.push(Said::of(format!("  {last}"), fg(theme::DIM)));
+        let what = named(drone);
+        let mut words = Vec::new();
+        // The words of a task are whole; a command may have no end.
+        if matches!(drone.source, DroneSource::Subagent | DroneSource::Monitor) {
+            wrapped(&mut words, &what, room.saturating_sub(age.width() + 4), dim);
+        } else {
+            words.push((what, dim));
         }
-    }
-    let ended = agent.drones.len() - runs.len();
-    let failed = agent
-        .drones
-        .iter()
-        .filter(|d| d.ended_at.is_some() && d.end == DroneEnd::Failed)
-        .count();
-    if ended > failed {
-        lines.push(Said::of(
-            format!("✓ {} done", ended - failed),
-            fg(theme::GREEN),
-        ));
-    }
-    if failed > 0 {
-        lines.push(Said::of(format!("✗ {failed} failed"), fg(theme::RED)));
+        for (line, left) in words.into_iter().enumerate() {
+            let first = line == 0;
+            let mark = if first {
+                subagent_mark(app, drone, at)
+            } else {
+                " "
+            };
+            lines.push(Said {
+                left,
+                mark: Some((mark, fg(style))),
+                right: first.then(|| (age.to_owned(), fg(style))),
+            });
+        }
     }
     lines
 }
 
 /// The lines a larger card takes, its frame included.
-pub(crate) fn height(app: &App, agent: &UiAgent, look: Look) -> i32 {
-    2 + i32::try_from(said(app, agent, look).len()).unwrap_or(0)
+pub(crate) fn height(app: &App, agent: &UiAgent, width: i32) -> i32 {
+    2 + i32::try_from(said(app, agent, width).len()).unwrap_or(0)
 }
 
 pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
@@ -221,7 +256,8 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
         put(&mut own, 2, 0, room, &title, bold(theme::LAVENDER));
         offer(app, &mut own);
     }
-    for (y, line) in (1..height).zip(said(app, agent, node.look)) {
+    let mut joints = Vec::new();
+    for (y, line) in (1..height).zip(said(app, agent, node.width)) {
         let right = line.right.map_or(0, |(text, style)| {
             let long = size(i32::try_from(text.width()).unwrap_or(0)).min(room);
             put(&mut own, width - 2 - long, y, long, &text, style);
@@ -234,11 +270,19 @@ pub(super) fn card(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
         }
         let end = (width - 2).saturating_sub(right);
         let (text, style) = line.left;
-        put(&mut own, x, y, end.saturating_sub(x), &text, style);
+        // Drawn aside: where the line goes on is noted on the screen itself.
+        let (text, joint) = map::unmarked(&text);
+        let end = put(&mut own, x, y, end.saturating_sub(x), text, style);
+        joints.extend(joint.map(|joint| (i32::from(end) - 1, i32::from(y), joint)));
     }
     window.blit(buffer, &own, node.x, node.y);
+    for (x, y, joint) in joints {
+        if let Some(cell) = window.on_screen(node.x + x, node.y + y, 1, 1) {
+            map::joint(cell.x, cell.y, joint);
+        }
+    }
     if let Some(outer) = window.on_screen(node.x, node.y, node.width, node.height) {
         let inner = window.on_screen(node.x + 1, node.y + 1, node.width - 2, node.height - 2);
-        crate::select::map::framed(outer, inner.unwrap_or_default());
+        map::framed(outer, inner.unwrap_or_default());
     }
 }

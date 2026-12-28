@@ -136,6 +136,7 @@ impl App {
             program: volee_live::Program {
                 argv,
                 cwd: what.dir.clone(),
+                at_once: true,
                 ..volee_live::Program::default()
             },
         };

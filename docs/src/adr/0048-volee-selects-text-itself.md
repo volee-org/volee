@@ -1,6 +1,6 @@
 # 0048. volee selects text itself, panel by panel
 
-- Status: Accepted
+- Status: Accepted. Amended on 2026-12-27 for the addresses a program breaks (below).
 - Date: 2026-12-24
 
 ## Context
@@ -45,6 +45,33 @@ or gives the text to tmux, whose default ignores OSC 52 from a pane.
 characters; anything unusual in the path is percent-encoded. It is one argument
 of a program, with no shell. The visible text is what opens: the target
 of an OSC 8 link is not followed, because it can differ from what is read.
+
+**An address that may be broken is not opened** (2026-12-27). A program that wraps its
+own text, as Claude Code does, breaks a long address inside its margin, and nothing
+on the screen says so: volee opened the first row alone, which leads elsewhere.
+An address is now taken for whole only when the program had room to go on after
+it. The rows of a broken one are joined on one proof: the program names the target
+of the link, and the rows read together as that target, a missing scheme apart. The target is a proof there,
+never a destination of its own: when a text reads anything else than where it leads,
+nothing opens and volee says where.
+
+What the programs do, read and tried on 2026-12-27: Claude Code 2.1.358 names the whole
+target on each row of an address it breaks, in a terminal it does not know too (its
+changelog says so since 2.1.326), unless `FORCE_HYPERLINK` is `0`. For a session of its
+background, the environment of `claude attach` decides, not that of the session: volee's
+own terminal sets `FORCE_HYPERLINK=1` there, when the person set nothing. tmux keeps the
+targets and `capture-pane -e` gives them since 3.4. The engine inside Rex writes them in
+the format volee reads; that was read in its source, not tried.
+
+**What nothing proves takes two clicks.** When the program says nothing and the rows
+read together in one way only, the first click lights them and says the address, and
+opens nothing. The same click again, at the same place, from half a second to five
+seconds later, opens exactly what was said, after the checks any address goes through.
+What opens is still what is seen, and the person is who joined it. A button that
+bounces and a double click are not that second click, and anything that changes under
+the light, a key or another click cancels the first. Rows that could read together in two
+ways are not offered: a rest under the address and another at the start of the row, a
+row that may or may not end it, two addresses for one rest.
 
 ## Consequences
 

@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/guard/tests.rs
 expression: "sized(&mut app, width, height)"
 ---
-━━ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━ 80x22 ━━
 
 
 

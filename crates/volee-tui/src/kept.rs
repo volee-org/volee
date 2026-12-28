@@ -33,6 +33,8 @@ pub struct Kept {
     /// For each mission, when what the person last read of it was done, in
     /// milliseconds since the Unix epoch.
     pub read: BTreeMap<String, i64>,
+    /// Whether a conversation takes the whole screen, and not a window.
+    pub full: bool,
 }
 
 /// What the file says; nothing when it is missing or cannot be read.
@@ -64,6 +66,7 @@ pub fn load(path: &Path) -> Kept {
             .flatten()
             .filter_map(|(mission, at)| Some((mission.clone(), at.as_i64()?)))
             .collect(),
+        full: map.get("full").and_then(Value::as_bool).unwrap_or(false),
     }
 }
 
@@ -75,6 +78,7 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
     });
     let mut text = serde_json::to_string_pretty(&json!({
         "detail": detail, "folded": kept.folded, "read": kept.read,
+        "full": kept.full,
     }))?;
     text.push('\n');
     if let Some(dir) = path.parent() {
@@ -116,6 +120,7 @@ mod tests {
             let kept = Kept {
                 detail,
                 read: BTreeMap::from([("mission-a".to_owned(), 12)]),
+                full: detail.is_none(),
                 folded: ["lead".to_owned(), "mission".to_owned()].into(),
             };
             save(&file, &kept).unwrap();

@@ -5,7 +5,7 @@ every other journey sets to `0`: never). Left alone, volee shows the birds. The 
 screen back does nothing else, even `q`, nor does what is typed with it; the same for a key held
 down, the wheel, a click on a tab, two on a card, and, while a permission waits, `space a` at the
 pace of a hand and a paste of several lines. They do not come over a
-text being written. A request that arrives keeps them there, its bird calls, and `f2` opens it: `y`
+text being written. A request that arrives keeps them there, its bird calls, and `n` opens it: `y`
 runs the command. `space u b` keeps "never", still kept after a restart, and what `config.lua` says
 wins over it.
 
@@ -132,8 +132,8 @@ def run(j):
             not os.path.exists(file) and ui.sees("FOR YOU", timeout=2), ui.screen())
     j.require("the birds come back, with the request counted",
               ui.sees(BIRDS, "1 FOR YOU", timeout=WAIT + 15), ui.screen())
-    ui.keys("F2")
-    j.require("f2 opens it", ui.sees("touch trials/" + name, timeout=10), ui.screen())
+    ui.keys("n")
+    j.require("n opens it", ui.sees("touch trials/" + name, timeout=10), ui.screen())
     quiet(j, WAIT + 2)
     j.check("nothing comes over it", ui.sees("touch trials/" + name, "y allow", timeout=2)
             and "any key brings" not in ui.screen(), ui.screen())

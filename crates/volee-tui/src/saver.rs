@@ -178,6 +178,14 @@ impl App {
             // The end of a key that was already taken.
             Event::Key(key) if key.kind == KeyEventKind::Release => return self.saver.shown(),
             Event::Key(key) if is(self.requests_key(), *key) => Gesture::Requests,
+            // The badge of the birds says `n`: it is no letter for them.
+            Event::Key(key)
+                if self.saver.shown()
+                    && key.code == KeyCode::Char('n')
+                    && key.modifiers.is_empty() =>
+            {
+                Gesture::Requests
+            }
             Event::Key(_) => Gesture::Key,
             Event::Paste(_) => Gesture::Paste,
             Event::Mouse(mouse) => match mouse.kind {
@@ -407,7 +415,7 @@ mod tests {
         assert!(!app.asks_waiting().is_empty(), "one waits in the fixture");
         app.idles();
         assert!(app.birds_shown(), "the bird calls, the screen stays");
-        does(&mut app, &key(KeyCode::F(2)));
+        does(&mut app, &key(KeyCode::Char('n')));
         app.idles();
         let shown = screen(&mut app, 100, 30);
         assert!(shown.contains("y allow"), "{shown}");

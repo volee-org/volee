@@ -17,6 +17,7 @@ import time
 import uuid
 
 import journey as J
+import nomux as N
 import ours
 
 # Keys the harness does not name. A single character, or a name tmux or Rex knows as it
@@ -225,13 +226,19 @@ def clear_filter(ui):
 
 
 def open_view(j, ui, agent):
-    """Selects the agent in the list, by filter, and opens its live view with Enter."""
+    """Selects the agent in the list, by filter, and opens its conversation with Enter: in
+    NORMAL, where no key goes to the agent."""
     clear_filter(ui)
     ui.keys("/")
     ui.type(agent.name)
     ui.keys("Enter")
     ui.keys("Enter")
-    return ui.sees("keys go to " + agent.name, timeout=20)
+    return N.opened(ui, agent.name, 20)
+
+
+def talk_to(j, ui, agent):
+    """The same, then `i`: every key goes to the agent."""
+    return open_view(j, ui, agent) and N.write(ui, agent.name)
 
 
 def submitted(j, agent, text, timeout=30):

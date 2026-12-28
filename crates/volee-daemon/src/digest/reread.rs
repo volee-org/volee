@@ -280,12 +280,7 @@ fn reduce(life: &[HookEvent], tasks: &[HookEvent], tools: &[HookEvent]) -> Seen 
         }
         let tool = text(&payload, "tool_name")?;
         let input = payload.get("tool_input");
-        let what = input.and_then(|input| {
-            ["command", "file_path", "description", "pattern", "url"]
-                .iter()
-                .find_map(|key| text(input, key))
-        });
-        Some(what.map_or_else(|| tool.to_owned(), |what| format!("{tool}: {}", line(what))))
+        Some(doing(tool, input))
     });
     seen
 }

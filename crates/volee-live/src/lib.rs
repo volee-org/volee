@@ -12,6 +12,7 @@
 //! the agent is the program in front of the pane's terminal.
 
 mod encode;
+mod place;
 mod presence;
 mod pty;
 mod rex;
@@ -24,7 +25,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use volee_mux::{Endpoint, Pane};
 
 pub use pty::{Program, Size};
-pub use screen::{Cell, Color, Frame, Style};
+pub use screen::{Cell, Color, Frame, History, Style};
 
 /// The pane to view.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -104,6 +105,19 @@ pub enum Input {
         /// The row.
         row: u16,
     },
+    /// A move in the history (see [`History`]). [`History::Program`]: turns of
+    /// the wheel. [`History::Kept`]: the view moves in the lines the terminal
+    /// kept, and the pane hears nothing. [`History::None`]: nothing. It never
+    /// types a key.
+    Scroll {
+        /// Towards the older lines.
+        up: bool,
+        /// How many lines.
+        lines: u16,
+    },
+    /// Back to the end of the conversation, which the view follows again. Sent
+    /// when the person starts to type.
+    Follow,
 }
 
 /// What a view says while it runs. After anything but a frame, it has ended
@@ -188,6 +202,7 @@ pub fn run(inbox: Inbox, target: &Target, size: Size, emit: &mut dyn FnMut(Updat
                 cwd: std::env::temp_dir(),
                 env: env.clone(),
                 unset: unset.clone(),
+                at_once: false,
             };
             let watch = presence::Watch::new(&presence, tty);
             pty::serve(&program, size, Some(watch), &receiver, emit);
