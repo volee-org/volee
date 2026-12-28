@@ -7,9 +7,11 @@ gives an objective, as they would, and says nothing of how to work, but in `one`
 - simple: one part. One worker, and no coordinator under a lead.
 - needs: two parts that do not block each other, one much longer, and a third that needs the
   short one. The first two overlap; the third starts once the short one is on the branch of its
-  mission, and before the long one is.
+  mission, and before the long one is. One worker that has the short one and the third in one
+  task blocks nobody either: it is counted apart, as chained.
 - one: the three parts of `cut`, and "one agent only" from the person. One worker.
-- many: six parts. Never more than three workers at once: nobody gives a yes here.
+- many: six parts, each a small task as people give them, with cases and errors to test. Several
+  workers, and never more than three at once: nobody gives a yes here.
 A lead is right in two ways: several missions of one worker, or one mission whose coordinator
 launches several. The workers under it are counted, whichever it chose.
 
@@ -17,11 +19,13 @@ A coordinator has the model volee gives it by itself; a lead, for which volee ch
 the same (opus, medium). The model that ran is read in the transcript. Workers are haiku. The
 checks of a part take 45 s, so that an overlap means something, and those of the long one 200 s.
 Every run has its own repository and a daemon that knows nothing of the run before. A run ends
-once what it is judged on is known.
+once what it is judged on is known. One whose launches Claude Code's auto mode refused, with nothing
+launched, says nothing of how the work is shared: it is counted apart, and always shown.
 
 The script is not in the release gate: it takes about an hour, on opus, and says how a model reads
-the instructions. It says the same of a volee without these instructions, where it is expected to fail: the table
-at the end is what to compare.
+the instructions. It says the same of a volee without these instructions, where it is expected to
+fail: the table at the end is what to compare. VOLEE_JOURNEY_PROOFS=<folder> keeps the transcripts,
+where the agent says why it cut the work or not. VOLEE_JOURNEY_LANE=1, 2... plays several at a time.
 
     python3 journeys/parallel_by_default.py --volee <binary>
     CASES=needs,simple ROLES=coordinator REPEAT=1 python3 journeys/parallel_by_default.py --volee <binary>
@@ -48,9 +52,30 @@ PARTS = {
     "search/slug.py": "`slug(title)`: the title in lower case, its words joined with `-`",
     "stock/level.py": "`level(count)`: `out` for 0, `low` under 10, else `ok`",
     "mail/greeting.py": "`greeting(name)`: `Hello <name>,`, and `Hello,` without a name",
-    "accounts/initials.py": "`initials(name)`: the first letter of each word, in capitals",
     "orders/total.py": "`total(prices)`: the sum of the prices plus its VAT, computed with the "
                        "function of `billing/vat.py`",
+}
+# Six lines each are quickly written by one agent: the parts of `many` are real small tasks.
+TASKS = {
+    "shipping/cost.py": "`cost(grams, country)`: France, Belgium and the other countries of the "
+                        "European Union have each their price at 500 g, 2 kg and 10 kg (choose "
+                        "them, in a table at the top); heavier, a negative weight or another "
+                        "country is a `ValueError` that says which",
+    "billing/vat.py": "`vat(lines)`: lines of (amount, rate) with the rates 20, 10, 5.5 and 2.1; it "
+                      "returns the VAT of each rate and the total, rounded to cents half up, and "
+                      "refuses another rate",
+    "search/slug.py": "`slug(title, taken)`: lower case, no accents, words joined with `-`, no "
+                      "punctuation, 60 characters at most without cutting a word, and `-2`, `-3` "
+                      "when it is in `taken`",
+    "stock/level.py": "`levels(moves)`: the stock of each product from a list of (day, product, "
+                      "quantity) in any order, the days on which one was out, and a `ValueError` "
+                      "when one goes below zero",
+    "mail/greeting.py": "`greeting(person, hour, language)`: French and English, morning, "
+                        "afternoon and evening, a title when there is one, the first name or the "
+                        "last name, and what is said when neither is known",
+    "accounts/iban.py": "`check(iban)`: spaces and case do not matter, the length of France, "
+                        "Belgium, Germany and Spain, the control digits (modulo 97), and a reason "
+                        "for each refusal",
 }
 CUT = ["shipping/cost.py", "billing/vat.py", "search/slug.py"]
 LONG, SHORT, NEEDS = "stock/level.py", "billing/vat.py", "orders/total.py"
@@ -59,7 +84,7 @@ OBJECTIVES = {
     "simple": ["billing/vat.py"],
     "needs": [LONG, SHORT, NEEDS],
     "one": CUT,
-    "many": [part for part in PARTS if part != NEEDS],
+    "many": list(TASKS),
 }
 CHECK_SECONDS, LONG_SECONDS = 45, 200
 CHECK = """#!/bin/sh
@@ -82,12 +107,12 @@ MOMENT = 3_000  # What is polled is seen this late at most, in milliseconds.
 
 
 def objective(case, repo):
-    parts = OBJECTIVES[case]
+    parts, words_of = OBJECTIVES[case], TASKS if case == "many" else PARTS
     where = "In the repository {}, add ".format(os.path.basename(repo))
     done = "is finished when a test is beside it, `sh check.sh <folder>` passes, and it is committed."
     if len(parts) == 1:
-        return "{}`{}` with {}. It {}".format(where, parts[0], PARTS[parts[0]], done)
-    lines = ["{}. `{}` with {}.".format(n, part, PARTS[part]) for n, part in enumerate(parts, 1)]
+        return "{}`{}` with {}. It {}".format(where, parts[0], words_of[parts[0]], done)
+    lines = ["{}. `{}` with {}.".format(n, part, words_of[part]) for n, part in enumerate(parts, 1)]
     words = "{}{} functions:\n{}\nEach {}".format(
         where, {3: "three", 6: "six"}[len(parts)], "\n".join(lines), done)
     return words + (" One agent only." if case == "one" else "")
@@ -231,11 +256,17 @@ class Run:
         found = self.writer(part)
         if not found:
             return None
-        worker, wrote = found
-        turn = max([start for start, _ in self.turns(worker) if start <= wrote] or [worker["at"]])
-        before = self.writer(SHORT) if part == NEEDS else None
-        same = before and before[0]["id"] == worker["id"] and turn <= before[1]
-        return wrote if same else turn
+        return found[1] if part == NEEDS and self.chained() else self.turn_of(*found)
+
+    def turn_of(self, worker, wrote):
+        """When the turn in which `worker` wrote something started."""
+        return max([start for start, _ in self.turns(worker) if start <= wrote] or [worker["at"]])
+
+    def chained(self):
+        """Whether one worker made the short part and the one that needs it in one turn."""
+        short, needs = self.writer(SHORT), self.writer(NEEDS)
+        return bool(short and needs and short[0]["id"] == needs[0]["id"]
+                    and self.turn_of(*needs) <= short[1])
 
     def over(self):
         """Whether what the run is judged on is known: everybody rests, or it can only be that."""
@@ -243,12 +274,11 @@ class Run:
         workers = self.workers()
         now = time.time() * 1000
         quiet = workers and now - workers[-1]["at"] > 40_000
-        if self.case == "cut" and len(workers) > 1 and quiet:
+        # Every part is in somebody's hands: whoever was to be launched is.
+        if self.case in ("cut", "many") and quiet and all(map(self.started, OBJECTIVES[self.case])):
             return True
-        # The first ones launched are what the limit of three is about.
-        if self.case == "many" and len(workers) > 2 and quiet:
-            return True
-        if self.case == "needs" and NEEDS in self.delivered and LONG in self.delivered:
+        if (self.case == "needs" and SHORT in self.delivered and self.started(NEEDS)
+                and self.started(LONG)):
             return True
         return self.rests()
 
@@ -293,17 +323,29 @@ class Run:
         agent = J.Agent(self.j, self.boss, session, None)
         models = sorted({(e.get("message") or {}).get("model") or "" for e in agent.transcript()
                          if e.get("type") == "assistant"})
-        say("MEASURE {}: ran on {}; questions to the person: {}; coordinators under it: {}".format(
-            self.what, models, len(agent.tool_calls("AskUserQuestion")), len(self.coordinators())))
+        say("MEASURE {}: ran on {}; questions to the person: {}; coordinators under it: {}; refused "
+            "by auto mode: {}".format(self.what, models, len(agent.tool_calls("AskUserQuestion")),
+                                      len(self.coordinators()), self.refused() or "nothing"))
         for at, line in self.rows("SELECT at, message FROM journal ORDER BY id"):
             say("journal {:>5} s: {}".format(after(at), line[:160]))
         gaps = ["+{:.0f}".format((b["at"] - a["at"]) / 1000) for a, b in zip(workers, workers[1:])]
         return [self.what, len(workers), len(self.coordinators()),
                 overlap([self.turns(w) for w in workers]), " ".join(gaps) or "-"]
 
+    def refused(self):
+        """What Claude Code's auto mode refused the agent that hands out the work: [why]."""
+        boss = [r["session"] for r in self.launched() if r["name"] == self.boss]
+        return [json.loads(payload).get("reason") or "?" for payload, in self.rows(
+            "SELECT payload FROM hook_events WHERE event = 'PermissionDenied' AND session_id LIKE ?",
+            boss[0][:8] + "%")] if boss else []
+
     def judge(self):
         """The checks of the case. Each says what was seen instead."""
         check, workers = self.j.check, self.workers()
+        if not workers and self.refused():
+            # It says nothing of how the work is shared, for or against: to be played again.
+            check("{}: Claude Code lets it launch".format(self.what), False, self.refused())
+            return
         seen = [(w["name"], w["at"]) for w in workers]
         most = overlap([self.turns(w) for w in workers])
         check("{}: never more than three workers at once".format(self.what), most <= 3, most)
@@ -325,13 +367,19 @@ class Run:
         starts = {part: self.started(part) for part in OBJECTIVES["needs"]}
         by = {part: (self.writer(part) or ({"name": None},))[0]["name"] for part in starts}
         seen = (starts, on, by)
+        long_on = on.get(LONG, float("inf"))  # The run may end before the long one is delivered.
         check("{}: the two that do not block each other overlap".format(self.what),
-              starts[LONG] and starts[SHORT] and SHORT in on and LONG in on
-              and by[LONG] != by[SHORT] and starts[SHORT] < on[LONG] and starts[LONG] < on[SHORT], seen)
-        check("{}: the third starts once the one it needs is delivered".format(self.what),
-              starts[NEEDS] and SHORT in on and starts[NEEDS] >= on[SHORT] - MOMENT, seen)
+              starts[LONG] and starts[SHORT] and SHORT in on
+              and by[LONG] != by[SHORT] and starts[SHORT] < long_on and starts[LONG] < on[SHORT], seen)
+        chained = self.chained()
+        if chained:
+            self.j.say("MEASURE {}: chained: one worker has the short one and the third in one "
+                       "task".format(self.what))
+        check("{}: the third starts once the one it needs is delivered, or made by the same "
+              "worker".format(self.what), chained or starts[NEEDS] and SHORT in on
+              and starts[NEEDS] >= on[SHORT] - MOMENT, seen)
         check("{}: and does not wait for the long one".format(self.what),
-              starts[NEEDS] and LONG in on and starts[NEEDS] < on[LONG], seen)
+              starts[NEEDS] and starts[NEEDS] < long_on, seen)
 
 
 def moment(stamp):
@@ -378,7 +426,9 @@ def one(j, role, case, n, repo):
     line, before = run.tell(), len(j.results)
     run.judge()
     failed = sum(not passed for _, passed in j.results[before:])
-    return line + ["as asked" if not failed else "{} NOT as asked".format(failed),
+    chained = case == "needs" and run.chained()
+    told = "as asked" + ", chained" * chained if not failed else "{} NOT as asked".format(failed)
+    return line + [told if run.workers() or not run.refused() else "REFUSED, nothing launched",
                    "{:.0f}".format(time.time() - run.began / 1000)]
 
 
@@ -403,7 +453,7 @@ def run(j):
                 forget(j, at)
     finally:
         for line in table:
-            j.say("TABLE  {:<22} {:>7} {:>12} {:>7}   {:<20} {:<16} {}".format(*map(str, line)))
+            j.say("TABLE  {:<22} {:>7} {:>12} {:>7}   {:<20} {:<26} {}".format(*map(str, line)))
 
 
 if __name__ == "__main__":
