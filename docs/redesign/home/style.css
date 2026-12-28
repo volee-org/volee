@@ -41,7 +41,7 @@ h1 { font-size: 2.75rem; } .pitch .sub { margin: .75rem 0 1.25rem; max-width: 34
 .doors { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1rem; } .doors a { font-weight: 650; } .doors .play { padding: .5rem 1rem; background: var(--main); color: var(--on-main); text-decoration: none; } .play:hover { filter: brightness(1.08); } .pitch .free { margin-top: .75rem; font-size: .875rem; color: var(--soft); }
 .cmd { display: flex; background: var(--code); box-shadow: 0 0 0 1px var(--edge); } .cmd pre { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: .5rem .75rem; font-size: .8125rem; line-height: 1.25rem; } .cmd pre::-webkit-scrollbar { display: none; }
 .copy { flex: none; min-width: 4.5rem; border: 0; background: var(--raise); font-weight: 650; font-size: .875rem; } .copy:hover { background: var(--main); color: var(--on-main); }
-.oak { position: absolute; right: 0; top: 2.875rem; bottom: 0; width: 60%; overflow: hidden; } .oak canvas { position: absolute; left: 0; top: 0; } html:not(.js) .oak { display: none; }
+.oak { position: absolute; right: 0; top: 2.875rem; bottom: 0; width: 60%; overflow: hidden; } .oak canvas { position: absolute; left: 0; top: 0; } html:not(.js) .oak { background: url(oak.png) 30% 100% / cover; image-rendering: pixelated; } html:not(.js) :is(.lang, .icon, .copy, .piece, .tree-fig) { display: none; } /* a page without JavaScript shows no button that does nothing */
 #ask-bird { position: absolute; transform: translateY(-100%); padding: .4375rem .75rem; background: var(--raise); box-shadow: 0 0 0 2px var(--red); line-height: 1.35; white-space: nowrap; } #ask-bird b { display: block; font-size: 1rem; } #ask-bird i { display: block; font-style: normal; font-size: .8125rem; font-weight: 600; color: var(--red); }
 #ask-bird::after { content: ""; position: absolute; left: calc(var(--tail) - 4px); top: calc(100% + 2px); width: 8px; height: 6px; background: var(--red); }
 
@@ -68,7 +68,7 @@ h1 { font-size: 2.75rem; } .pitch .sub { margin: .75rem 0 1.25rem; max-width: 34
 
 [data-demo="still"] .show, html:not(.js) .show { max-width: calc(var(--w) + 3rem); margin: 0 auto; padding-block: 2rem 1.5rem; } [data-demo="still"] .show:not(.is-open) :is(.tv, #guide) { display: none; } [data-demo="still"] #screen { height: 38rem; flex: none; } [data-demo="still"] :is(.go-on, .again), html:not(.js) .bar { display: none !important; }
 [data-demo="still"] #guide { margin-top: .75rem; } [data-demo="still"] #cap, [data-demo="still"] #mark { display: none; } [data-demo="still"] .show.is-open { padding-bottom: 2rem; }
-.score { display: grid; gap: 2rem; } [data-demo="scroll"] .score { display: block; } html:not([data-demo="scroll"]) .score { margin-top: 1rem; } html:not([data-demo="scroll"]) .score > li { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; color: var(--ink); }
+.score { display: grid; gap: 2rem; } [data-demo="scroll"] .score { display: block; } html:not([data-demo="scroll"]) .score { margin-top: 1rem; } html:not([data-demo="scroll"]) .score > li { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; max-width: none; color: var(--ink); }
 .still { container-type: inline-size; overflow: hidden; padding: 6px 8px; background: var(--term); box-shadow: 0 0 0 1px var(--edge); } .cells { position: relative; font: 400 min(1rem, calc(100cqw / var(--c) / .6))/var(--l) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; width: calc(var(--c) * .6em); max-width: none; --sy: 1.25; } [data-theme="light"] .cells { color: #4c4f69; }
 .cells > div { height: var(--l); } .cells b { font-weight: inherit; } .cells i { display: inline-block; width: .6em; height: var(--l); vertical-align: top; font-style: normal; text-align: center; } .cells s { display: inline-block; text-decoration: none; transform: scaleY(var(--sy)); } .cells .by { transform: translateX(-.2em); } .cells u { position: absolute; background-size: 100% 100%; image-rendering: pixelated; }
 .narrow { display: none; }
@@ -84,16 +84,17 @@ h1 { font-size: 2.75rem; } .pitch .sub { margin: .75rem 0 1.25rem; max-width: 34
 @media (max-width: 1199px) { h1 { font-size: 2.25rem; } }
 @media (max-width: 999px) { .pitch { width: 48%; } .oak { width: 54%; } #guide { height: auto; } .hint { margin-top: .5rem; } }
 @media (max-width: 799px) {
-  h1 { font-size: 1.75rem; } .pitch { width: auto; min-height: 0; padding: .5rem 1.5rem 0; } .oak { position: relative; top: 0; width: auto; height: 20rem; margin-top: .5rem; }
+  h1 { font-size: 1.75rem; } .pitch { width: auto; min-height: 0; padding: .5rem 1.5rem 0; } .oak { position: relative; top: 0; width: auto; height: 23rem; margin-top: .5rem; }
   html:not([data-demo="scroll"]) .score > li { grid-template-columns: minmax(0, 1fr); } .broad { display: none; } .narrow { display: block; max-width: 28rem; }
 }
+@media (max-width: 359px) { #ask-bird { padding: .375rem .5rem; } }
 @media (max-width: 699px) {
   .top { padding: 0 .75rem; } .top nav { display: none; } .top .logo { margin-right: auto; } .pitch, .show { padding-inline: .75rem; } [data-demo="still"] #screen { height: min(35rem, 74svh); min-height: 27rem; }
   #guide button, .bar button { min-height: 2.75rem; } .bar a { padding: .75rem 0; } .lang button, .icon { min-width: 2.5rem; height: 2.75rem; } .cmd .copy { min-height: 2.75rem; } .cmd pre { padding: .75rem; } .doors .play { padding: .75rem 1rem; }
 }
 
 /* ---- a piece of the screen in the page ---- */
-#screen .rows, .piece .rows { font: 400 var(--px, 12.5px)/var(--ch, 15px) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; } [data-theme="light"] .piece .rows { color: #4c4f69; } .rows > div { height: var(--ch, 15px); }
+#screen .rows, .piece .rows { font: 400 var(--px, 12.5px)/var(--ch, 15px) var(--mono); font-variant-ligatures: none; white-space: pre; color: #cdd6f4; } [data-theme="light"] :is(#screen, .piece) .rows { color: #4c4f69; } .rows > div { height: var(--ch, 15px); }
 .piece { position: relative; padding: 8px 12px; overflow: hidden; background: var(--term); box-shadow: 0 0 0 1px var(--line); } .piece canvas { position: absolute; }
 /* volee puts ◐ in the cell right before the state: the two signs are wider than a cell here. */
 .rows .by { transform: translateX(-2.5px); }
@@ -114,6 +115,7 @@ h2 { font-size: 1.625rem; margin-bottom: .875rem; } main p + p, .prose p + p { m
 blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .foot { padding: 1.5rem 0; border-top: 1px solid var(--line); font-size: .875rem; color: var(--soft); } .foot .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; } .foot .fine { margin-right: auto; } .foot a { color: var(--ink); }
 @media (max-width: 1099px) { .problem, .split, #settings .split, .tables, .wide-left { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 359px) { #ask-bird { padding: .375rem .5rem; } }
 @media (max-width: 699px) { .wrap { padding-inline: .75rem; } main section.wrap { padding: 2.25rem .75rem; } main section { padding-block: 2.25rem; } .two, .faq { grid-template-columns: minmax(0, 1fr); } h2 { font-size: 1.4375rem; } .foot a { padding: .75rem 0; } .foot .wrap { gap: 0 1.5rem; } }
 
 /* ---- a page that is not written ---- */
@@ -133,4 +135,5 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 #guide kbd { font-size: .9em; } @media (max-width: 699px) { .doors a { padding: .75rem 0; } }
 .code.tall { position: relative; } .code.tall .copy { position: absolute; right: 0; top: 0; height: 2.25rem; }
 .sign-red { color: var(--red); } .sign-yellow { color: var(--yellow); } .sign-green { color: var(--green); } [class^="sign-"] { font-weight: 700; }
+@media (max-width: 359px) { #ask-bird { padding: .375rem .5rem; } }
 @media (max-width: 699px) { .code.tall .copy { height: 2.75rem; } .code.tall pre { padding-top: 3.25rem; } }

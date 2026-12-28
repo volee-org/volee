@@ -8,7 +8,7 @@ const Score = (() => {
      picture of the step, for who has no movement. */
   const STEPS = [
     [ // an agent waits
-      { at: .4, do: { pick: 'search-spike' }, show: ['click', 'search-spike'], still: true },
+      { at: .4, do: { pick: 'search-spike' }, show: ['click', 'search-spike'] },
     ],
     [ // you answer
       { at: .06, do: 'M', show: ['M', 'Messages'] },

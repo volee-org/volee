@@ -1,5 +1,7 @@
 'use strict';
 start();
+/* The theme of the system, as long as the reader chose none. */
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => { if (!store.get('theme')) setTheme(e.matches ? 'light' : 'dark'); });
 if ($('#screen')) { Demo.begin(); Play.begin(); Pieces.begin(); Branches.begin(); Oak.begin(); }
 
 /* A link to a page that is not written says so, where the reader is. */

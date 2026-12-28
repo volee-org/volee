@@ -24,8 +24,9 @@ const Play = (() => {
   /* The person has the keyboard: what is left to scroll is taken away under the screen, so
      that the page goes on at once. What is above does not move. */
   function hand(on) {
-    show.classList.toggle('is-hand', on); mark.hidden = true; cap.classList.remove('is-on');
-    show.style.height = on && playing() ? `calc(${(now() * STEP * 100).toFixed(3)}svh + 100svh)` : ''; $('#try').hidden = on; $('#back').hidden = !on;
+    const y = scrollY, left = on && playing() ? `calc(${(now() * STEP * 100).toFixed(3)}svh + 100svh)` : ''; root.style.overflowAnchor = 'none';
+    if (on) show.style.height = left; show.classList.toggle('is-hand', on); show.style.height = left; mark.hidden = true; cap.classList.remove('is-on'); $('#try').hidden = on; $('#back').hidden = !on;
+    if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' }); requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ''; }));
   }
   Demo.taken.push(hand);
   function back() { hand(false); place(); if (playing()) { n = -1; Demo.show(Score.states()[Score.at(now())]); follow(); point(); } else show.classList.remove('is-open'); }

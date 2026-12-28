@@ -14,7 +14,7 @@ const SKIES = {
    open sky: its question is written above it. */
 const SEATS = [['lead', 'top'], ['refunds', 0, .3], ['search-spike', 0, .78], ['refunds-web', 1, .27], ['refunds-api', 1, .76], ['slow-cart', 2, .28], ['notes', 2, .82], ['docs-fix', 3, .28], ['web-1.4.1', 3, .76]];
 function plan() {
-  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 560, P = little ? 2 : hero.height > 620 ? 4 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P);
+  const hero = cv.parentElement.getBoundingClientRect(), little = hero.width < 800, P = little ? 2 : hero.height > 620 ? 4 : 3, W = Math.ceil(hero.width / P), H = Math.ceil(hero.height / P);
   const k = W < 170 ? .72 : W < 215 ? .86 : W < 250 ? 1 : 1.12, tx = W * (little ? .5 : .55), top = Math.max(little ? 34 : 38, H * .24), low = top + (H - top) * .4, r = little ? .44 : .41;
   return { P, W, H, f: little ? 1.12 : 1.3, k, hero, small: false, side: !little, tx, top, u: [1.5 * k, 1.15 * k, 1.05 * k], br: [[-1, low, W * r, 3.4], [1, low + 4, W * r, 3.2], [-1, H - 20, W * r, 4.2], [1, H - 14, W * r, 3.8]] };
 }
