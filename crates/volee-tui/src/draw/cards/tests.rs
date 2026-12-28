@@ -407,11 +407,49 @@ fn the_percentage_never_cuts_the_count_of_the_agents() {
     }
     let mut app = on("lead", machine);
     draws(&mut app, (200, 56));
-    let counts = "1 waits · 1 idle · 1 working";
+    let counts = "1 waits · 1 working · 1 idle";
     for (width, both) in [(32, false), (35, false), (36, true), (52, true)] {
         let lines = card_of(&app, "chief-02", width, 3);
         assert!(lines[1].contains(counts), "{width}: {lines:?}");
         assert_eq!(lines[1].contains("38%"), both, "{width}: {lines:?}");
+    }
+}
+
+/// A count that does not fit loses its least urgent parts, each of them whole.
+#[test]
+fn a_count_too_long_for_its_card_keeps_whole_parts_the_most_urgent_first() {
+    let mut machine = busy(3);
+    for at in 3..5 {
+        let hand = machine.agents.iter().find(|a| a.session_id == "hand-02-0");
+        let mut hand = hand.unwrap().clone();
+        hand.session_id = format!("hand-02-{at}");
+        hand.name = Some(hand.session_id.clone());
+        machine.agents.push(hand);
+    }
+    let question = AgentState::NeedsInput {
+        request: InputRequest::Question,
+    };
+    // In the tree the one that waits is the last.
+    let states = [Idle, Idle, Working, Idle, question];
+    for (at, state) in states.into_iter().enumerate() {
+        let id = format!("hand-02-{at}");
+        let hand = machine.agents.iter_mut().find(|a| a.session_id == id);
+        let hand = hand.unwrap();
+        hand.state = Some(state);
+        hand.finished = at == 1;
+    }
+    let mut app = on("lead", machine);
+    draws(&mut app, (200, 56));
+    for (width, counts) in [
+        (60, "1 waits · 1 finished · 1 working · 2 idle"),
+        (44, "1 waits · 1 finished · 1 working · …"),
+        (32, "1 waits · 1 finished · …"),
+        (28, "1 waits · 1 finished · …"),
+        (26, "1 waits · …"),
+    ] {
+        let lines = card_of(&app, "chief-02", width, 3);
+        assert!(lines[1].contains(counts), "{width}: {lines:?}");
+        assert_eq!(lines[1].matches('…').count(), counts.matches('…').count());
     }
 }
 

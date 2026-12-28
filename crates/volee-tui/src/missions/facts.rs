@@ -1,6 +1,7 @@
 //! What a mission without a coordinator is on screen: with one agent, that
 //! agent's own card and line; with several, a line of its own above them.
 
+use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
@@ -645,11 +646,44 @@ impl App {
             .unwrap_or(Status::Idle)
     }
 
-    /// The same in words: `1 waits · 2 working · 1 idle`.
+    /// The same in words, the most urgent first: `1 waits · 2 working · 1 idle`.
     pub(crate) fn summary(&self, node: &UiAgent) -> String {
+        let parts = self.sums(node);
+        if parts.is_empty() {
+            return self.no_agent(node).to_owned();
+        }
+        parts.join(BETWEEN)
+    }
+
+    /// The same in `room` columns: a part that does not fit is left out whole,
+    /// the least urgent first, and `…` says that there is more.
+    pub(crate) fn summary_within(&self, node: &UiAgent, room: usize) -> String {
+        let parts = self.sums(node);
+        let Some(first) = parts.first() else {
+            return self.no_agent(node).to_owned();
+        };
+        let mut said = None;
+        for kept in 1..=parts.len() {
+            let mut words = parts[..kept].join(BETWEEN);
+            if kept < parts.len() {
+                words.push_str(BETWEEN);
+                words.push('…');
+            }
+            if words.width() > room {
+                break;
+            }
+            said = Some(words);
+        }
+        said.unwrap_or_else(|| first.clone())
+    }
+
+    /// How many agents under it are in each state, those that wait first.
+    fn sums(&self, node: &UiAgent) -> Vec<String> {
         let mut said: Vec<(String, usize)> = Vec::new();
         let mut waiting = 0;
-        for agent in self.under(&node.session_id) {
+        let mut under = self.under(&node.session_id);
+        under.sort_by_key(|agent| self.urgency(agent));
+        for agent in under {
             let status = self.own_status(agent);
             if status.waits_for_you() {
                 waiting += 1;
@@ -661,26 +695,27 @@ impl App {
                 None => said.push((words, 1)),
             }
         }
-        let mut parts = Vec::new();
-        if waiting > 0 {
-            parts.push(Status::Waits(waiting).words());
+        let first = (waiting > 0).then(|| Status::Waits(waiting).words());
+        let others = said.iter().map(|(words, n)| format!("{n} {words}"));
+        first.into_iter().chain(others).collect()
+    }
+
+    /// What is said of a mission nobody is under.
+    fn no_agent(&self, node: &UiAgent) -> &'static str {
+        let begun = |a: &Action| a.state != Step::Next;
+        let card = self.mission_of(node);
+        if card.is_some_and(|c| c.actions.iter().any(Action::on_its_way)) {
+            "its agent starts"
+        } else if card.is_some_and(|c| c.actions.iter().any(begun)) {
+            "no agent"
+        } else {
+            "no agent yet"
         }
-        parts.extend(said.iter().map(|(words, n)| format!("{n} {words}")));
-        if parts.is_empty() {
-            let begun = |a: &Action| a.state != Step::Next;
-            let card = self.mission_of(node);
-            return if card.is_some_and(|c| c.actions.iter().any(Action::on_its_way)) {
-                "its agent starts"
-            } else if card.is_some_and(|c| c.actions.iter().any(begun)) {
-                "no agent"
-            } else {
-                "no agent yet"
-            }
-            .to_owned();
-        }
-        parts.join(" · ")
     }
 }
+
+/// What is between two parts of a count.
+const BETWEEN: &str = " · ";
 
 /// Who runs for the mission `name`, in words, when somebody does.
 pub(crate) fn runs_again(snapshot: &Snapshot, name: &str) -> Option<String> {

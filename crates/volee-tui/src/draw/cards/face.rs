@@ -124,7 +124,7 @@ fn counts(app: &App, agent: &UiAgent, width: usize) -> String {
     // The line above the agents of a mission says it on its frame.
     let has_a_team = !tree::children(app, agent).is_empty();
     if has_a_team && !crate::missions::facts::is_node(agent) {
-        return app.summary(agent);
+        return app.summary_within(agent, width);
     }
     app.counts_of(agent, width)
 }
