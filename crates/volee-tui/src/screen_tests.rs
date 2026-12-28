@@ -1756,3 +1756,55 @@ fn a_second_repository_is_typed_right_after_the_first() {
         insta::assert_snapshot!(format!("one_more_repository_{width}x{height}"), shown);
     }
 }
+
+/// It may hold a secret (ADR 0071, point 14): the panel, the sheet and the zoom name it.
+#[test]
+fn a_command_as_it_was_typed_is_only_where_the_person_judges_it() {
+    let mut machine = snapshot();
+    let web = machine
+        .agents
+        .iter_mut()
+        .find(|a| a.session_id == "web-checkout");
+    let web = web.expect("in the fixture");
+    let typed = "TOKEN=abc curl https://shop.test/orders";
+    web.doing = Some(format!("Bash: {typed}"));
+    web.did = vec![crate::fixture::did(0, "runs curl")];
+    web.more_ended = 4;
+    let command = |id: &str, name: &str| volee_proto::ui::Drone {
+        id: id.to_owned(),
+        kind: "bash".to_owned(),
+        task: Some(typed.to_owned()),
+        name: Some(name.to_owned()),
+        source: volee_proto::ui::DroneSource::Command,
+        started_at: crate::fixture::minutes(5),
+        ..volee_proto::ui::Drone::default()
+    };
+    let mut gone = command("2", "npm test");
+    gone.ended_at = Some(crate::fixture::minutes(3));
+    gone.how = Some(volee_proto::ui::How::Unknown);
+    gone.last = Some(format!("Background command \"{typed}\" completed"));
+    web.drones = vec![command("1", "Ask the server for the orders"), gone];
+    for (width, height) in SIZES {
+        let mut app = app();
+        app.take(machine.clone());
+        app.selected = Some("web-checkout".to_owned());
+        let panel = screen(&mut app, width, height);
+        assert!(!panel.contains("TOKEN"), "{panel}");
+        press(&mut app, &[KeyCode::Char('o')]);
+        let sheet = screen(&mut app, width, height);
+        assert!(!sheet.contains("TOKEN"), "{sheet}");
+        if height > 40 {
+            assert!(panel.contains("▷ Ask the server for the"), "{panel}");
+            for words in [
+                "bash Ask the server for the orders  ·  running 5 min",
+                "bash npm test  ·  ended 3 min ago",
+                "4 finished",
+            ] {
+                assert!(sheet.contains(words), "{words}: {sheet}");
+            }
+        }
+        press(&mut app, &[KeyCode::Esc, KeyCode::Char('+')]);
+        let zoom = screen(&mut app, width, height);
+        assert!(!zoom.contains("TOKEN"), "{zoom}");
+    }
+}
