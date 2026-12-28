@@ -120,15 +120,29 @@ fn only_a_plain_web_address_is_shown() {
     let folder = Path::new("/work");
     for good in [
         "https://example.org/home?a=1#top",
-        "HTTP://localhost:3000",
+        "http://localhost:3000",
         "http://[::1]:8080/a@b",
         "https://example.org?next=a@b",
     ] {
         let shown = look(&format!(" {good} "), folder);
         assert_eq!(shown, Ok(Look::Address(good.to_owned())));
     }
-    let at_most = format!("https://example.org/{}", "a".repeat(MAX_LOOK - 20));
-    assert_eq!(at_most.len(), MAX_LOOK);
+    // Written as its bytes, a letter hides nothing.
+    for (given, kept) in [
+        ("HTTP://localhost:3000", "http://localhost:3000"),
+        (
+            "https://example.org/caf\u{e9}",
+            "https://example.org/caf%C3%A9",
+        ),
+        (
+            "https://example.org/\u{202e}gpj",
+            "https://example.org/%E2%80%AEgpj",
+        ),
+    ] {
+        assert_eq!(look(given, folder), Ok(Look::Address(kept.to_owned())));
+    }
+    let at_most = format!("https://example.org/{}", "a".repeat(MAX_ADDRESS - 20));
+    assert_eq!(at_most.len(), MAX_ADDRESS);
     assert!(look(&at_most, folder).is_ok());
     for bad in [
         "file:///etc/passwd",
@@ -141,7 +155,10 @@ fn only_a_plain_web_address_is_shown() {
         "https://ex\u{430}mple.org/",
         "https://example.org\\@evil.example/",
         "https://example.org/a b",
-        "https://example.org/caf\u{e9}",
+        "https://ex\u{e9}mple.org/",
+        "https://example.org\u{202e}/",
+        "https://example.org/a\u{85}b",
+        "https://example.org/a\u{a0}b",
         "https://example.org/a\u{1b}[2J",
         &format!("{at_most}a"),
     ] {

@@ -14,13 +14,13 @@ use volee_proto::methods::Method;
 use volee_proto::mission::display_name;
 use volee_proto::questions::{
     AnswerFeedback, AskFeedback, Asker, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
-    MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_LOOK, MAX_OPEN_FEEDBACK, MAX_OPTIONS,
-    MIN_OPTIONS, NOT_A_PERMISSION, OpenFeedback, SetFeedbackAside, WithdrawFeedback,
-    WithdrawParams,
+    MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_OPEN_FEEDBACK, MAX_OPTIONS, MIN_OPTIONS,
+    NOT_A_PERMISSION, OpenFeedback, SetFeedbackAside, WithdrawFeedback, WithdrawParams,
 };
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::ui::Snapshot;
 use volee_proto::waits::Lost;
+use volee_proto::web::{self, MAX_ADDRESS, NotOpened};
 use volee_store::{Asking, Ended, Feedback, NewFeedback, Store};
 
 use super::{MAX_OPTION, Questions, stored};
@@ -119,7 +119,7 @@ fn one_line(text: &str) -> String {
 /// What a demand shows.
 #[derive(Debug, PartialEq, Eq)]
 enum Look {
-    /// A web address, as it is.
+    /// A web address, as a browser gets it.
     Address(String),
     /// A file, which may not exist, from the folder of who asks.
     File(PathBuf),
@@ -138,9 +138,8 @@ fn look(shown: &str, folder: &Path) -> Result<Look, String> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
     });
-    if let Some((scheme, rest)) = scheme {
-        address(scheme, rest)?;
-        return Ok(Look::Address(shown.to_owned()));
+    if scheme.is_some() {
+        return address(shown).map(Look::Address);
     }
     let file = folder.join(shown);
     if !file.is_absolute() {
@@ -149,33 +148,21 @@ fn look(shown: &str, folder: &Path) -> Result<Look, String> {
     Ok(Look::File(file))
 }
 
-/// Whether the address leads where it seems to, by the rules of the interface
-/// that opens it.
-fn address(scheme: &str, rest: &str) -> Result<(), String> {
-    let web = ["http", "https"];
-    if !web.iter().any(|known| scheme.eq_ignore_ascii_case(known)) {
-        return Err(format!(
-            "`{scheme}://` is not shown: give an http or https address, or the path of a file"
-        ));
+/// The address as a browser gets it: checked here as where it opens, so nothing is
+/// shown that would be refused then.
+fn address(shown: &str) -> Result<String, String> {
+    // Two things, or a sentence: not one address.
+    if shown.contains(char::is_whitespace) {
+        return Err("this address has a space: percent-encode it".to_owned());
     }
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let host = &rest[..end];
-    if host.contains('@') {
-        return Err("this address has a name before its host: give it without".to_owned());
-    }
-    let plain = |c: char| c.is_ascii_alphanumeric() || "-._:[]".contains(c);
-    if !host.chars().any(|c| c.is_ascii_alphanumeric()) || !host.chars().all(plain) {
-        return Err("the host of this address is not plain letters".to_owned());
-    }
-    if !rest.chars().all(|c| c.is_ascii_graphic()) {
-        return Err(
-            "this address has a space or a letter that is not ASCII: percent-encode it".to_owned(),
-        );
-    }
-    if scheme.len() + "://".len() + rest.len() > MAX_LOOK {
-        return Err(format!("this address is longer than {MAX_LOOK} characters"));
-    }
-    Ok(())
+    web::address(shown).map_err(|why| match why {
+        NotOpened::Scheme => {
+            "only an http or https address is shown, or the path of a file".to_owned()
+        }
+        NotOpened::User => format!("{why}: give it without"),
+        NotOpened::Host => why.to_string(),
+        NotOpened::Long => format!("{why}: {MAX_ADDRESS} characters at most"),
+    })
 }
 
 /// The file to show, by its real path: a link changed later shows nothing else.
