@@ -122,6 +122,13 @@ fn touches(slot: &Slot, (x, y): Point) -> bool {
         .any(|p| on(slot, p))
 }
 
+/// The sides once everybody has one.
+fn seated(who: &Who, kept: &Kept) -> Kept {
+    let mut kept = kept.clone();
+    kept.seat(who);
+    kept
+}
+
 /// Many crowds, each in several views.
 fn many(mut check: impl FnMut(&Who, &Plan, i32, i32)) {
     let mut dice = Dice(0x9e37_79b9);
@@ -296,7 +303,7 @@ fn workers_go_under_their_coordinator_when_the_side_is_narrow() {
 #[test]
 fn a_new_team_goes_to_the_lighter_side_the_largest_first() {
     let crowd = Crowd::new(1, &[(true, 1), (true, 4), (true, 2), (true, 1)], 2);
-    let kept = plan(&crowd.who(), &Kept::default(), 200, 60).kept;
+    let kept = seated(&crowd.who(), &Kept::default());
     // 5 agents on the right, then 3 and 2 on the left. At 5 each, the turn is to the
     // right, and those on their own go to the left.
     assert_eq!(kept.right, ["t1", "t3"]);
@@ -307,7 +314,7 @@ fn a_new_team_goes_to_the_lighter_side_the_largest_first() {
 #[test]
 fn at_equal_weights_the_side_is_the_other_one() {
     let crowd = Crowd::new(1, &[(true, 1); 4], 0);
-    let kept = plan(&crowd.who(), &Kept::default(), 200, 60).kept;
+    let kept = seated(&crowd.who(), &Kept::default());
     assert_eq!(kept.right, ["t0", "t2"]);
     assert_eq!(kept.left, ["t1", "t3"]);
 }
@@ -318,36 +325,45 @@ fn who_comes_goes_under_and_who_goes_gives_its_room_back() {
     for _ in 0..300 {
         let mut crowd = Crowd::any(&mut dice);
         crowd.alone.clear();
-        let before = plan(&crowd.who(), &Kept::default(), 200, 300);
+        let kept = seated(&crowd.who(), &Kept::default());
+        let before = plan(&crowd.who(), &kept, 200, 300);
         // Room enough: only the sizes may change, not the order.
         let mut more = crowd.clone();
         more.teams.push(Crew::new("new", true, dice.below(5)));
-        let after = plan(&more.who(), &before.kept, 200, 300);
+        let grown = seated(&more.who(), &kept);
+        let after = plan(&more.who(), &kept, 200, 300);
+        assert_eq!(plan(&more.who(), &grown, 200, 300), after);
         let but_new = |keys: &[String]| -> Vec<String> {
             keys.iter().filter(|k| *k != "new").cloned().collect()
         };
-        assert_eq!(but_new(&after.kept.left), before.kept.left);
-        assert_eq!(but_new(&after.kept.right), before.kept.right);
-        let last = [&after.kept.left, &after.kept.right].map(|side| side.last());
+        assert_eq!(but_new(&grown.left), kept.left);
+        assert_eq!(but_new(&grown.right), kept.right);
+        let last = [&grown.left, &grown.right].map(|side| side.last());
         assert!(last.iter().flatten().any(|key| *key == "new"));
         // With cards of the same size, nobody has moved.
         let pairs = || before.slots.iter().map(|s| (s, after.slot(s.id).unwrap()));
         if pairs().all(|(a, b)| (a.width, a.height) == (b.width, b.height)) {
             assert!(pairs().all(|(a, b)| (a.x, a.y) == (b.x, b.y)));
         }
-        assert_eq!(plan(&crowd.who(), &after.kept, 200, 300), before);
+        assert_eq!(plan(&crowd.who(), &grown, 200, 300), before);
     }
 }
 
 #[test]
 fn the_same_people_in_the_same_view_have_the_same_places() {
     many(|who, before, width, height| {
-        assert_eq!(&plan(who, &before.kept, width, height), before);
+        assert_eq!(
+            &plan(who, &seated(who, &Kept::default()), width, height),
+            before
+        );
         // Whether a team could be reduced changes nothing while nobody has to be.
         if before.slots.iter().all(|s| !s.reduced()) && before.height <= height {
             let mut busy = who.clone();
             busy.teams.iter_mut().for_each(|t| t.rest = None);
-            assert_eq!(&plan(&busy, &before.kept, width, height), before);
+            assert_eq!(
+                &plan(&busy, &seated(who, &Kept::default()), width, height),
+                before
+            );
         }
     });
 }

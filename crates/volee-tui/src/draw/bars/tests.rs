@@ -176,10 +176,14 @@ fn under_a_diff_the_last_line_gives_the_keys_of_the_diff() {
             screen(&mut app, size.0, size.1);
             app.diff_asked(compared.clone(), act::diff::Installed::default());
             assert!(app.popup.is_some());
+            let shown = lines(&mut app, size);
+            let keys = shown.iter().filter(|line| line.contains("q closes it"));
+            assert_eq!(keys.count(), 1, "{size:?}: its key is said once");
             // Under 100 columns, the popup covers the last line with its own frame.
-            let last = lines(&mut app, size).pop().unwrap();
-            assert!(last.contains("q closes it"), "{size:?}: {last}");
-            assert!(last.contains("keys go to the diff"), "{size:?}: {last}");
+            let covered = size.0 < 100;
+            let last = shown.last().unwrap();
+            assert_eq!(last.contains("q closes it"), covered, "{size:?}: {last}");
+            assert!(last.contains("every key goes to"), "{size:?}: {last}");
             for tree in ["M Messages", "J Journal", "menu", "q quit", "back to"] {
                 assert!(!last.contains(tree), "{size:?}: {tree}: {last}");
             }

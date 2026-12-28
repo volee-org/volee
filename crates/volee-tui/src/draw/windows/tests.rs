@@ -431,3 +431,18 @@ fn a_line_is_as_wide_as_what_it_shows() {
     assert_eq!(super::wrap("字字", 1).len(), 2);
     assert_eq!(super::wrap("字字", 0), ["字字"]);
 }
+
+#[test]
+fn every_key_of_a_pair_stands_out_and_not_what_it_does() {
+    for (one, keys) in [
+        ("j k scroll back", "j k"),
+        ("] [ agents", "] ["),
+        ("y yes, I let it", "y"),
+        ("esc back to volee", "esc"),
+        ("ctrl+q again closes", "ctrl+q"),
+        ("↓ ↑ move", "↓ ↑"),
+        ("esc", "esc"),
+    ] {
+        assert_eq!(&one[..super::keys_end(one)], keys, "{one}");
+    }
+}

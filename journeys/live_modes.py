@@ -8,7 +8,9 @@ wheel, and `i` that goes back to the end; `f`, which volee remembers; the next a
 the whole screen by itself at 80x24; and the way back. In the second one the terminal volee holds
 is asked its size, while the person changes the size of theirs; then `claude attach` ends under a
 sentence: what follows stays a text, and Enter opens the agent again. What the agent received is read in its
-transcript, turn by turn, whole: a stray letter in its prompt would be in the next turn.
+transcript, turn by turn, whole: a stray letter in its prompt would be in the next turn. Last, an
+agent asks a question before a work of twenty seconds: answered in its conversation, then left, it
+works to the end; and `esc`, while the person writes, interrupts it, as the frame says.
 
 In `live-modes` the agent is in a tmux pane; in `live-modes-nomux` it is a background session,
 which volee, in no multiplexer, shows in a terminal of its own.
@@ -16,6 +18,7 @@ which volee, in no multiplexer, shows in a terminal of its own.
     python3 journeys/live_modes.py
     python3 journeys/live_modes_nomux.py
 """
+import json
 import os
 import re
 import signal
@@ -36,18 +39,31 @@ COUNT = ("Reply with exactly {0} lines and nothing else, no tool: line N is the 
          "and the number N, from row 1 to row {0}. Do not skip any.").format(ROWS)
 
 
-def background(j, label):
+# What the frame says while the person writes and the agent works.
+ESC_SAYS = "esc interrupts the agent"
+# A question, then a work of about twenty seconds.
+WORK = "echo begun; sleep 20; echo over"
+ASKS = ("Use the AskUserQuestion tool exactly once, with one question \"Which fruit?\" (header "
+        "\"Fruit\"), single choice, and exactly these three options: Apple, Banana, Cherry. Once it "
+        "is answered, whatever the answer, use the Bash tool to run exactly this command, once, in "
+        "the foreground: " + WORK + " . Then reply with the single word finished.")
+AGAIN = "Use the Bash tool to run exactly this command, once, in the foreground: " + WORK
+
+
+def background(j, label, prompt="Reply with exactly one word: ok. Use no tool.", allow=None):
     """A session of Claude Code's background, as an agent of the journey."""
     name = j.prefix + "-" + label
     done = j.run([os.path.join(j.workdir, "bin", "claude"), "--bg", "--model", j.model,
                   "--name", name, "--permission-mode", "manual", "--setting-sources",
-                  "project,local", "--settings", j.hook_settings(), "--",
-                  "Reply with exactly one word: ok. Use no tool."], cwd=j.sandbox.path)
+                  "project,local", "--settings", j.hook_settings()]
+                 + (["--allowedTools", allow] if allow else []) + ["--", prompt],
+                 cwd=j.sandbox.path)
     j.require("claude --bg starts " + name, done.returncode == 0, done.stdout + done.stderr)
     found = j.wait(lambda: N.find_session(j, name, j.sandbox.path), 90, 1)
     j.require("Claude Code lists it", found)
     N.adopt_id(j, found)
-    j.require("it rests", N.resting(j, name))
+    if not allow:
+        j.require("it rests", N.resting(j, name))
     return J.Agent(j, name, found["sessionId"], None)
 
 
@@ -153,6 +169,53 @@ def cut(j, ui, agent):
     ui.keys("ctrl+q")
     j.require("NORMAL after it", N.opened(ui, name, 5))
     return text
+
+
+def answers_and_leaves(j, ui, nomux):
+    """The person answers a question in the conversation itself, then goes back to volee: the turn
+    of the agent goes to its end. While they write, `esc` is the agent's: it cuts its turn, and
+    the frame of the window said so."""
+    agent = (background(j, "asks", ASKS, "Bash") if nomux
+             else K.start_agent(j, "asks", prompt=ASKS, allow="Bash"))
+    name = agent.name
+
+    def ran():
+        return agent.tool_calls("Bash")
+
+    def cut_short():
+        return "Request interrupted by user" in json.dumps(agent.transcript())
+
+    j.require("volee lists the one that asks", ui.sees(name, timeout=60), ui.screen())
+    j.require("its conversation opens on its question", K.open_view(j, ui, agent)
+              and ui.sees("Which fruit?", "Banana", timeout=90), ui.screen())
+    j.require("i, to answer there", N.write(ui, name), ui.screen())
+    ui.show("a question, in the conversation")
+    ui.keys("Down", "Enter")
+    asked = j.wait(lambda: next((c for c in agent.tool_calls("AskUserQuestion") if c["result"]), None), 30)
+    j.require("the agent has the answer, Banana", asked and "Banana" in asked["result"]
+              and not asked["error"], asked)
+    j.check("ctrl+q, then ctrl+q again, give volee back", N.leave(ui, name), ui.screen())
+    j.check("the turn was not over when the person left", not any(c["result"] for c in ran()), ran())
+    done = j.wait(lambda: next((c for c in ran() if c["result"]), None), 120, 1)
+    j.require("the work it does then goes to its end", done and "over" in done["result"]
+              and not done["error"], ran())
+    j.check("its turn too, and nothing interrupted it", rests(j, agent) and not cut_short(),
+            agent.transcript()[-3:])
+
+    # ---- esc, while the person writes ----------------------------------------------------------
+    before = len(ran())
+    j.require("the conversation opens again", K.open_view(j, ui, agent), ui.screen())
+    j.require("i writes to it", N.write(ui, name))
+    ui.type(AGAIN, pause=1)
+    ui.keys("Enter")
+    j.require("it runs its command again", j.wait(lambda: len(ran()) > before, 60), ui.screen())
+    j.check("the frame says that esc interrupts it", ui.sees(ESC_SAYS, timeout=5), ui.screen())
+    ui.show("writing, while the agent works")
+    time.sleep(1)
+    ui.keys("Escape")
+    j.check("esc does interrupt it", j.wait(cut_short, 20), ran()[-1:])
+    j.check("and the person still writes to it", N.mode(ui, name) == "INSERT", ui.screen())
+    j.check("ctrl+q, twice, gives the list back again", N.leave(ui, name), ui.screen())
 
 
 def run(j, nomux=False):
@@ -322,6 +385,8 @@ def run(j, nomux=False):
 
     # ---- the way back ------------------------------------------------------------------------------
     j.check("ctrl+q, twice, gives the list back", N.leave(ui, name) and C.up(ui))
+    K.tmux_window_size(j, ui, 150, 44)
+    answers_and_leaves(j, ui, nomux)
     j.check("the agent goes on", N.session_alive(j, name) if nomux else agent.listed() is not None)
     j.check("q quits", C.quits(ui))
 

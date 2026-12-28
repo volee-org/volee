@@ -208,47 +208,71 @@ fn side_room(width: i32) -> i32 {
     (trunk.min(width - 1 - trunk) + 1 - START).max(1)
 }
 
-/// The side of every team: the one it had, else the one with fewer agents, the
-/// largest team first. It is the rule of the great oak of the birds. A team that
-/// comes goes under those of its side.
-fn share<'a, 'w>(who: &'w Who<'a>, kept: &Kept) -> [Vec<Branch<'a, 'w>>; 2] {
-    let mut sides: [Vec<Branch>; 2] = [Vec::new(), Vec::new()];
-    let mut weights = [0usize; 2];
-    let mut left: Vec<&Team> = who.teams.iter().collect();
-    left.retain(|t| t.coordinator.is_some() || !t.workers.is_empty());
-    for (s, keys) in [&kept.left, &kept.right].into_iter().enumerate() {
-        for key in keys {
-            if let Some(i) = left.iter().position(|t| t.key == key) {
-                let team = left.remove(i);
-                weights[s] += 1 + team.workers.len();
-                sides[s].push(Branch::of(team));
+/// The teams that have a branch.
+pub(crate) fn branches<'a, 'w>(who: &'w Who<'a>) -> impl Iterator<Item = &'w Team<'a>> {
+    let teams = who.teams.iter();
+    teams.filter(|t| t.coordinator.is_some() || !t.workers.is_empty())
+}
+
+impl Kept {
+    /// Gives a side to every team that has none: the one with fewer agents, the
+    /// largest team first. It is the rule of the great oak of the birds. A team
+    /// that comes goes under those of its side, and nobody else moves.
+    pub(crate) fn seat(&mut self, who: &Who) {
+        let mut weights = [0usize; 2];
+        let mut new: Vec<&Team> = Vec::new();
+        for team in branches(who) {
+            match self.side_of(team.key) {
+                Some(side) => weights[index(side)] += 1 + team.workers.len(),
+                None => new.push(team),
             }
         }
-    }
-    let own = (!who.alone.is_empty()).then(|| 1 + who.alone.len());
-    let alone = kept.alone.filter(|_| own.is_some()).map(index);
-    if let (Some(s), Some(own)) = (alone, own) {
-        weights[s] += own;
-    }
-    left.sort_by_key(|t| std::cmp::Reverse(t.workers.len()));
-    let mut turn = 1;
-    let mut lighter = |weights: &mut [usize; 2], own: usize| {
-        let s = match weights[1].cmp(&weights[0]) {
-            std::cmp::Ordering::Less => 1,
-            std::cmp::Ordering::Greater => 0,
-            std::cmp::Ordering::Equal => turn,
+        let own = (!who.alone.is_empty()).then(|| 1 + who.alone.len());
+        if let (Some(side), Some(own)) = (self.alone, own) {
+            weights[index(side)] += own;
+        }
+        new.sort_by_key(|t| std::cmp::Reverse(t.workers.len()));
+        let mut turn = Side::Right;
+        let mut lighter = |weights: &mut [usize; 2], own: usize| {
+            let side = match weights[1].cmp(&weights[0]) {
+                std::cmp::Ordering::Less => Side::Right,
+                std::cmp::Ordering::Greater => Side::Left,
+                std::cmp::Ordering::Equal => turn,
+            };
+            turn = side.other();
+            weights[index(side)] += own;
+            side
         };
-        turn = 1 - s;
-        weights[s] += own;
-        s
-    };
-    for team in left {
-        let s = lighter(&mut weights, 1 + team.workers.len());
-        sides[s].push(Branch::of(team));
+        for team in new {
+            // Two coordinators of one mission are on the same side.
+            if self.side_of(team.key).is_some() {
+                continue;
+            }
+            let keys = match lighter(&mut weights, 1 + team.workers.len()) {
+                Side::Left => &mut self.left,
+                Side::Right => &mut self.right,
+            };
+            keys.push(team.key.to_owned());
+        }
+        if let (None, Some(own)) = (self.alone, own) {
+            self.alone = Some(lighter(&mut weights, own));
+        }
     }
-    if let Some(own) = own {
-        let s = alone.unwrap_or_else(|| lighter(&mut weights, own));
-        sides[s].push(Branch {
+}
+
+/// The branches of both sides, each from the top; the sessions on their own are
+/// under all the others.
+fn share<'a, 'w>(who: &'w Who<'a>, kept: &Kept) -> [Vec<Branch<'a, 'w>>; 2] {
+    let mut kept = kept.clone();
+    kept.seat(who);
+    let mut sides = [&kept.left, &kept.right].map(|keys| {
+        let teams = keys
+            .iter()
+            .flat_map(|key| branches(who).filter(move |t| t.key == key));
+        teams.map(Branch::of).collect::<Vec<_>>()
+    });
+    if let (Some(side), false) = (kept.alone, who.alone.is_empty()) {
+        sides[index(side)].push(Branch {
             team: None,
             coordinator: None,
             workers: &who.alone,
@@ -262,24 +286,6 @@ fn index(side: Side) -> usize {
     match side {
         Side::Left => 0,
         Side::Right => 1,
-    }
-}
-
-/// The sides, to be found again by the next plan.
-fn keep(sides: &[Vec<Branch>; 2]) -> Kept {
-    let keys = |side: &[Branch]| {
-        let teams = side.iter().filter_map(|b| b.team);
-        teams.map(|t| t.key.to_owned()).collect()
-    };
-    let alone = |side: &[Branch]| side.iter().any(|b| b.team.is_none());
-    Kept {
-        left: keys(&sides[0]),
-        right: keys(&sides[1]),
-        alone: if alone(&sides[0]) {
-            Some(Side::Left)
-        } else {
-            alone(&sides[1]).then_some(Side::Right)
-        },
     }
 }
 
@@ -358,8 +364,8 @@ impl View {
     }
 }
 
-/// Where everybody goes in a view of `width` by `height` cells. `kept` is what the
-/// plan before said, or the sides something else gives to the teams.
+/// Where everybody goes in a view of `width` by `height` cells. `kept` gives
+/// the teams their sides; one it does not know has the side it would be given.
 pub(crate) fn plan<'a>(who: &Who<'a>, kept: &Kept, width: i32, height: i32) -> Plan<'a> {
     let view = View {
         width,
@@ -367,7 +373,6 @@ pub(crate) fn plan<'a>(who: &Who<'a>, kept: &Kept, width: i32, height: i32) -> P
         crown: Crown::of(cells(who.leads.len()), width),
     };
     let mut sides = share(who, kept);
-    let kept = keep(&sides);
     let scale = if sides.iter().all(Vec::is_empty) {
         // The leads alone: a row joins those of a row to nothing.
         let rows = view.crown.rows.max(1);
@@ -402,7 +407,6 @@ pub(crate) fn plan<'a>(who: &Who<'a>, kept: &Kept, width: i32, height: i32) -> P
         height: slots.iter().map(Slot::bottom).max().unwrap_or(0),
         high: scale.high,
         slots,
-        kept,
     }
 }
 

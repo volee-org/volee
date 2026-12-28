@@ -39,6 +39,9 @@ pub(crate) struct Group {
     pub(crate) workers: Vec<String>,
     /// The scarf tied where the bough leaves the trunk; none for sessions on their own.
     pub(crate) ribbon: Option<Ink>,
+    /// The side it has on every screen, -1 or 1. Without one, that of the tree before, or the one with
+    /// fewer birds.
+    pub(crate) side: Option<i32>,
 }
 
 /// Everybody the tree has to seat. Ids are all different, coordinators and workers alike.

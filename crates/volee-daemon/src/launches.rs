@@ -2,9 +2,9 @@
 //! earlier is never written back whole: the mission may be closed since, or
 //! somebody else may have noted something on it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use volee_proto::records::LaunchRecord;
+use volee_proto::records::{LaunchRecord, SaidSession};
 use volee_store::{Store, StoreError};
 
 /// The open launches, the oldest first.
@@ -128,6 +128,53 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.plumage = None;
 }
 
+/// What a client says of the session of a launch, as it is kept. The word of the
+/// `person` is enough. That of anybody else only says which session to look for: it
+/// has the launch once something proves it (ADR 0059).
+pub(crate) fn from_client(record: &mut LaunchRecord, person: bool) {
+    record.said = None;
+    if !person && (record.session_id.is_some() || record.short_id.is_some()) {
+        record.said = Some(SaidSession {
+            session_id: record.session_id.take(),
+            short_id: record.short_id.take(),
+        });
+    }
+}
+
+/// Notes on `known`, a launch whose client speaks again, what it says of its session
+/// now. The id volee chose for a tab that was gone is forgotten when the person says
+/// so: the session that came in the background has another one. When somebody else
+/// does, both are kept, and the other needs its proof.
+fn hear(known: &mut LaunchRecord, said: LaunchRecord) {
+    let is_chosen = known.session_id.as_ref() == Some(&known.id);
+    let another =
+        |whole: &Option<String>, short: &Option<String>| whole.is_none() && short.is_some();
+    if said.session_id.is_some() || said.short_id.is_some() {
+        if is_chosen && another(&said.session_id, &said.short_id) {
+            known.session_id = None;
+        }
+        known.short_id = said.short_id.or(known.short_id.take());
+        known.session_id = said.session_id.or(known.session_id.take());
+        known.said = None;
+    } else if let Some(said) = said.said {
+        let started = another(&said.session_id, &said.short_id);
+        let is_beside = is_chosen && (started || known.said.is_some());
+        if known.session_id.is_some() && !is_beside {
+            return;
+        }
+        // Another start than the one of the session it named names another session.
+        let starts = |whole: &String| {
+            (said.short_id.as_ref()).is_none_or(|short| whole.starts_with(short.as_str()))
+        };
+        let mut before = known.said.take().unwrap_or_default();
+        before.session_id = before.session_id.filter(starts);
+        known.said = Some(SaidSession {
+            session_id: said.session_id.or(before.session_id),
+            short_id: said.short_id.or(before.short_id),
+        });
+    }
+}
+
 /// Writes what a client says of a launch, once: a resume runs its options where
 /// it says. On one already written, a client only adds the session that came,
 /// and whatever else it says, a field added later included, is not read. What
@@ -147,14 +194,7 @@ pub(crate) fn told(
     // came (ADR 0063).
     crate::follow::Ways::read(store).launch(&mut record);
     if let Some(mut known) = open(store)?.into_iter().find(|known| known.id == record.id) {
-        // The id volee chose for a tab that was gone: the session that came in
-        // the background has another one.
-        let chosen = known.session_id.as_ref() == Some(&known.id);
-        if chosen && record.session_id.is_none() && record.short_id.is_some() {
-            known.session_id = None;
-        }
-        known.short_id = record.short_id.or(known.short_id);
-        known.session_id = record.session_id.or(known.session_id);
+        hear(&mut known, record);
         record = known;
     } else {
         // An empty list says that its mission has one branch per repository.
@@ -167,17 +207,69 @@ pub(crate) fn told(
     Ok(true)
 }
 
-/// Writes down the whole id of the sessions Claude Code gave the start of, by
-/// launch, once they are `proven`. What follows a session reads that one.
-pub(crate) fn came(store: &Store, proven: &BTreeMap<String, String>) -> Result<bool, StoreError> {
+/// Whether the session of `record` is to be proven by a hook: nothing gives it one.
+pub(crate) fn waits_for_a_hook(record: &LaunchRecord) -> bool {
+    record.is_unproven() && !record.no_session && record.done_at.is_none()
+}
+
+/// Forgets what was said beside the tab of each launch of `came`: volee saw that tab, so
+/// the word of the person holds.
+pub(crate) fn tabs_came(store: &Store, came: &BTreeSet<String>) -> Result<bool, StoreError> {
     change_all(store, |record| {
-        let its = proven
-            .get(&record.id)
-            .filter(|session| record.session_id.is_none() && record.is_of(session));
+        let its = came.contains(&record.id) && record.another_was_said();
+        if its {
+            record.said = None;
+        }
+        its
+    })
+}
+
+/// Whether `session` is the one a client said for `record`, or the one that has its
+/// work since.
+pub(crate) fn is_said(record: &LaunchRecord, ways: &crate::follow::Ways, session: &str) -> bool {
+    let mut said = record.as_said();
+    ways.launch(&mut said);
+    said.is_of(session)
+}
+
+/// Writes down which session each launch started, by launch, once they are `proven`.
+/// What follows a session reads that one. They were judged on what was read earlier:
+/// one that is of another launch by now, or that somebody `linked`, stays what it is.
+pub(crate) fn came(
+    store: &Store,
+    proven: &BTreeMap<String, String>,
+    linked: &BTreeSet<String>,
+) -> Result<bool, StoreError> {
+    let has: BTreeSet<String> = open(store)?
+        .into_iter()
+        .filter_map(|record| record.session_id)
+        .collect();
+    let ways = crate::follow::Ways::read(store);
+    // The person may have given the start of its id: no hook is waited for then, and it
+    // has no session yet all the same.
+    let is_open = |record: &LaunchRecord| {
+        let has_none = record.session_id.is_none()
+            // The tab may have come since.
+            || record.another_was_said()
+                && matches!(store.sessions_starting(&record.id), Ok(heard) if heard.is_empty());
+        has_none && !record.no_session && record.done_at.is_none()
+    };
+    change_all(store, |record| {
+        let its = proven.get(&record.id).filter(|session| {
+            is_open(record)
+                && is_said(record, &ways, session)
+                && !has.contains(*session)
+                && !linked.contains(*session)
+        });
         let Some(session) = its else {
             return false;
         };
+        // Its client may not have said the whole id yet: it is still told that this is
+        // the one.
+        let short = record.as_said().short_id;
+        record.short_id = short.filter(|short| session.starts_with(short.as_str()));
         record.session_id = Some(session.clone());
+        record.said = None;
         true
     })
 }
@@ -191,6 +283,7 @@ pub(crate) fn is_it(store: &Store, id: &str, session: &str) -> Result<bool, Stor
         let its = record.id == id && (record.is_unproven() || open);
         if its {
             record.session_id = Some(session.to_owned());
+            record.said = None;
         }
         its
     })
@@ -260,6 +353,165 @@ mod tests {
         );
     }
 
+    /// What an agent says is kept apart, and the word of the person replaces it.
+    #[test]
+    fn what_an_agent_says_is_no_session_until_it_is_proven() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        let (_dir, store) = store();
+        // What is said of the launch `w`, and what is kept then.
+        let says = |session: Option<&str>, short: Option<&str>, person: bool| {
+            let mut said = LaunchRecord {
+                session_id: session.map(str::to_owned),
+                short_id: short.map(str::to_owned),
+                ..launch("w")
+            };
+            from_client(&mut said, person);
+            told(&store, said, None, 1).unwrap();
+            open(&store).unwrap().remove(0)
+        };
+        // The id chosen for a tab, which was gone: the background gives another one.
+        let kept = says(Some("w"), None, false);
+        assert!(kept.is_unproven() && !kept.is_of("w") && kept.as_said().is_of("w"));
+        let kept = says(None, Some("28ea197e"), false);
+        assert!(kept.is_unproven() && kept.as_said().is_of(SESSION));
+        let kept = says(Some(SESSION), Some("28ea197e"), false);
+        assert_eq!(kept.session_id, None);
+        assert_eq!(kept.as_said().session_id.as_deref(), Some(SESSION));
+        // What a client writes there itself is not read.
+        let forged = LaunchRecord {
+            said: Some(SaidSession::default()),
+            ..launch("w")
+        };
+        let mut read = forged;
+        from_client(&mut read, true);
+        assert_eq!(read.said, None);
+
+        // Once proven, or said by the person, no word of an agent changes it.
+        let kept = says(Some(SESSION), None, true);
+        assert_eq!(
+            (kept.session_id.as_deref(), kept.said),
+            (Some(SESSION), None)
+        );
+        let kept = says(Some("another"), None, false);
+        assert_eq!(
+            (kept.session_id.as_deref(), kept.said),
+            (Some(SESSION), None)
+        );
+    }
+
+    /// The person launched it in a tab that was gone when its worktree was ready, and
+    /// what started it in the background is nobody volee can tell.
+    #[test]
+    fn the_session_of_the_person_stays_until_another_one_is_proven() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        let world = || {
+            let (dir, store) = store();
+            let mut said = launch("w");
+            said.session_id = Some("w".to_owned());
+            from_client(&mut said, true);
+            told(&store, said, None, 1).unwrap();
+            for whole in [None, Some(SESSION.to_owned())] {
+                let mut said = launch("w");
+                (said.session_id, said.short_id) = (whole, Some("28ea197e".to_owned()));
+                from_client(&mut said, false);
+                told(&store, said, None, 2).unwrap();
+            }
+            (dir, store)
+        };
+        let (_dir, store) = world();
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!(kept.session_id.as_deref(), Some("w"), "{kept:?}");
+        assert!(kept.is_of("w") && !kept.is_of(SESSION) && kept.is_unproven());
+        assert!(kept.as_said().is_of(SESSION) && waits_for_a_hook(&kept));
+        // Its hook proves the other one.
+        let proven = BTreeMap::from([("w".to_owned(), SESSION.to_owned())]);
+        assert!(came(&store, &proven, &BTreeSet::new()).unwrap());
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!(
+            (kept.session_id.as_deref(), kept.said),
+            (Some(SESSION), None)
+        );
+
+        // Or the person says which one it is.
+        let (_dir, store) = world();
+        let mut said = launch("w");
+        said.short_id = Some("38ea197e".to_owned());
+        from_client(&mut said, true);
+        told(&store, said, None, 3).unwrap();
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!((kept.session_id, kept.said), (None, None));
+        assert_eq!(kept.short_id.as_deref(), Some("38ea197e"));
+    }
+
+    /// Whoever speaks last names one session: a wrong word before is no part of it.
+    #[test]
+    fn a_start_said_after_another_session_names_a_session_of_its_own() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        const WRONG: &str = "38ea197e-1111-4222-8333-444455556666";
+        let (_dir, store) = store();
+        told(&store, launch("w"), None, 1).unwrap();
+        let says = |whole: Option<&str>, short: &str| {
+            let mut said = launch("w");
+            said.session_id = whole.map(str::to_owned);
+            said.short_id = Some(short.to_owned());
+            from_client(&mut said, false);
+            told(&store, said, None, 2).unwrap();
+            open(&store).unwrap().remove(0).as_said()
+        };
+        assert!(says(Some(WRONG), "38ea197e").is_of(WRONG));
+        let now = says(None, "28ea197e");
+        assert!(now.is_of(SESSION) && !now.is_of(WRONG));
+        // The start of the one that was named changes nothing.
+        assert!(says(Some(SESSION), "28ea197e").is_of(SESSION));
+        assert_eq!(says(None, "28ea197e").session_id.as_deref(), Some(SESSION));
+    }
+
+    /// Judged a moment ago on what was read then: the word of the person, or another
+    /// launch, may have come since.
+    #[test]
+    fn a_session_that_became_something_else_meanwhile_is_not_written() {
+        const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
+        let proven = BTreeMap::from([("w".to_owned(), SESSION.to_owned())]);
+        let world = || {
+            let (dir, store) = store();
+            let mut said = launch("w");
+            said.short_id = Some("28ea197e".to_owned());
+            from_client(&mut said, false);
+            told(&store, said, None, 1).unwrap();
+            (dir, store)
+        };
+        let of = |store: &Store, id: &str| {
+            let mut all = open(store).unwrap().into_iter();
+            all.find(|record| record.id == id).unwrap().session_id
+        };
+        let nobody = BTreeSet::new();
+        let (_dir, store) = world();
+        let linked = BTreeSet::from([SESSION.to_owned()]);
+        assert!(!came(&store, &proven, &linked).unwrap());
+        assert_eq!(of(&store, "w"), None);
+        // The person said that it is the agent of another launch.
+        let mut other = launch("other");
+        other.session_id = Some(SESSION.to_owned());
+        told(&store, other, None, 2).unwrap();
+        assert!(!came(&store, &proven, &nobody).unwrap());
+        assert_eq!(of(&store, "w"), None);
+
+        // Or that another session is the one of this launch.
+        let (_dir, store) = world();
+        assert!(is_it(&store, "w", "another").unwrap());
+        assert!(!came(&store, &proven, &nobody).unwrap());
+        assert_eq!(of(&store, "w").as_deref(), Some("another"));
+
+        let (_dir, store) = world();
+        assert!(came(&store, &proven, &nobody).unwrap());
+        let kept = open(&store).unwrap().remove(0);
+        assert_eq!(
+            (kept.session_id.as_deref(), kept.said),
+            (Some(SESSION), None)
+        );
+        assert_eq!(kept.short_id.as_deref(), Some("28ea197e"));
+    }
+
     #[test]
     fn a_background_session_is_known_by_the_start_of_its_id_then_by_all_of_it() {
         const SESSION: &str = "28ea197e-1111-4222-8333-444455556666";
@@ -275,16 +527,17 @@ mod tests {
         assert_eq!(kept.session_id, None);
         assert!(kept.is_of(SESSION) && !kept.is_of("28ea1970") && !kept.is_unproven());
         // Not listed yet, then listed among others.
+        let nobody = BTreeSet::new();
         let proven = |session: &str| BTreeMap::from([("w".to_owned(), session.to_owned())]);
-        assert!(!came(&store, &proven("other")).unwrap());
+        assert!(!came(&store, &proven("other"), &nobody).unwrap());
         // Nothing proved it yet: the person says it of that one, and of no other.
         assert!(!is_it(&store, "w", "other").unwrap());
-        assert!(came(&store, &proven(SESSION)).unwrap());
+        assert!(came(&store, &proven(SESSION), &nobody).unwrap());
         assert_eq!(
             open(&store).unwrap()[0].session_id.as_deref(),
             Some(SESSION)
         );
-        assert!(!came(&store, &proven(SESSION)).unwrap());
+        assert!(!came(&store, &proven(SESSION), &nobody).unwrap());
         // The person cannot make it another one any more.
         assert!(!is_it(&store, "w", "other").unwrap());
     }
@@ -301,7 +554,7 @@ mod tests {
         let (_dir, store) = store();
         told(&store, launch("w"), None, 1).unwrap();
         let proven = BTreeMap::from([("w".to_owned(), "28ea197e".to_owned())]);
-        assert!(!came(&store, &proven).unwrap());
+        assert!(!came(&store, &proven, &BTreeSet::new()).unwrap());
         assert!(is_it(&store, "w", "s").unwrap());
         assert_eq!(open(&store).unwrap()[0].session_id.as_deref(), Some("s"));
     }

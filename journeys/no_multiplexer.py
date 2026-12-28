@@ -55,7 +55,7 @@ def run(j):
               N.opened(ui, SETUP, 90))
     ui.show("the setup session in volee")
     j.check("it opens in NORMAL, and the title names the session",
-            ui.sees("i writes to " + SETUP, "esc back to the setup"), ui.screen()[-300:])
+            ui.sees("i write", "reading " + SETUP, "esc back to the setup"), ui.screen()[-300:])
     j.check("volee does not say there is no multiplexer, nor that it opened a tab",
             N.OLD_REFUSAL not in ui.screen() and N.OLD_TAB_WORDS not in ui.screen())
     call = j.wait(lambda: N.named_call(j, SETUP), 30)

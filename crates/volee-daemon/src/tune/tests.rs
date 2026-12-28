@@ -134,6 +134,7 @@ fn what_cannot_be_changed_says_why() {
         place: Place::Worker,
         mission: Some("cart".to_owned()),
         went_from: None,
+        others: Vec::new(),
     });
     let unproven = why(&snapshot, None, Field::Model).unwrap();
     assert!(

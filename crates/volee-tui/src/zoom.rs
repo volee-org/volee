@@ -13,6 +13,7 @@ use crate::drawer::Shape;
 use crate::kept::Detail;
 use crate::layout;
 use crate::tree;
+use crate::trunk::sides::ALONE;
 use crate::trunk::{self, Kept, Way, Who};
 
 /// What the Tree is drawn as.
@@ -41,8 +42,13 @@ pub(crate) struct Zoom {
     /// Until when `+` and `-` wait: the level just changed by itself, and they
     /// would change another one than the person saw.
     pub(crate) waits: i64,
-    /// The side of the trunk each mission has, for as long as it is there.
+    /// The side of the trunk each mission has, for the cards and for the birds.
     pub(crate) sides: Kept,
+    /// The sides of the file, as this window read them or wrote them last.
+    pub(crate) written: Kept,
+    /// The branches of the birds that the tree of this snapshot has not: no side can
+    /// be given to them.
+    pub(crate) apart: Vec<String>,
     /// The mission at rest whose agents are shown, because one was selected.
     pub(crate) open: Option<String>,
     /// The actions of the mission zoomed on.
@@ -52,9 +58,9 @@ pub(crate) struct Zoom {
 /// The cards of the Tree, where they go.
 pub(crate) struct Cards<'a> {
     pub(crate) plan: trunk::Plan<'a>,
-    /// The sides are those the missions keep.
-    keeps: bool,
-    open: Option<String>,
+    pub(crate) open: Option<String>,
+    /// The branches that still have to be given a side.
+    pub(crate) new: Vec<String>,
 }
 
 /// What is on the canvas at a level: the arrows and the scrolling read what is
@@ -162,9 +168,16 @@ impl App {
             }
         }
         let sides = shown.spread.as_ref().unwrap_or(&self.zoom.sides);
+        let new = if shown.spread.is_some() {
+            Vec::new()
+        } else {
+            let alone = (!shown.who.alone.is_empty()).then_some(ALONE);
+            let keys = trunk::branches(&shown.who).map(|team| team.key);
+            self.without_a_side(keys.chain(alone))
+        };
         Cards {
             plan: trunk::plan(&shown.who, sides, width, height),
-            keeps: shown.spread.is_none(),
+            new,
             open,
         }
     }
@@ -178,21 +191,6 @@ impl App {
                 || team.coordinator == Some(id) && self.zoom.open.as_deref() == Some(team.key)
         });
         team.map(|team| team.key.to_owned())
-    }
-
-    /// What the next plan has to know of this one, once it is drawn.
-    pub(crate) fn remembers(&self, cards: &Cards) -> (Kept, Option<String>) {
-        // A mission behind a filter is still there.
-        let known = |key: &str| {
-            let mut agents = self.snapshot.agents.iter();
-            agents.any(|a| a.session_id == key || a.mission.as_deref() == Some(key))
-        };
-        let sides = if cards.keeps {
-            self.zoom.sides.after(&cards.plan.kept, known)
-        } else {
-            self.zoom.sides.clone()
-        };
-        (sides, cards.open.clone())
     }
 
     /// The first line of the cards in a view of `height` lines.
@@ -338,11 +336,11 @@ impl App {
         let Some((mission, was)) = on.filter(|(_, was)| self.selected.as_ref() == Some(was)) else {
             return;
         };
-        let there = self.agent(&was).is_some_and(|a| self.shown(a));
+        let there = self.agent(&was).is_some_and(|a| self.stands(a));
         if there || self.decision(&was).is_some() {
             return;
         }
-        if let Some(now) = self.line_of(&mission).filter(|a| self.shown(a)) {
+        if let Some(now) = self.line_of(&mission).filter(|a| self.stands(a)) {
             self.selected = Some(now.session_id.clone());
         }
     }
@@ -375,6 +373,8 @@ impl App {
 
     /// Leaves a zoom that has not the selection any more.
     pub(crate) fn settle_zoom(&mut self) {
+        // The tree may have them now.
+        self.zoom.apart.clear();
         // The selection of a drawer is not that of the tree under it.
         if self.drawer().is_some() {
             return;

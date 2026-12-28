@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 x╔═ What web-checkout asks you ═══════════════════════════════════════════════╗x
 x║                                                                            ║x
@@ -25,4 +25,4 @@ x║  ↑↓ 1-3 choose   i write   n next, it comes back   esc back to lead-sho
 x║                                                                            ║x
 x╚════════════════════════════════════════════════════════════════════════════╝x
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  FOR YOU   keys answer here, none goes to the agent  ctrl+q back to lead-shop
+  FOR YOU   keys answer here, none goes to lead-shop

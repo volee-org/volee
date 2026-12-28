@@ -240,6 +240,20 @@ pub(crate) fn put(
     end
 }
 
+/// What the tree and the list say when the filter shows nobody, and how to leave
+/// it: nothing would tell it from a machine where nobody is.
+fn nobody(app: &App, buffer: &mut Buffer, inside: Rect) {
+    let leave = if app.filtering {
+        ""
+    } else {
+        "esc shows everybody"
+    };
+    for (y, words) in (inside.y..inside.bottom()).zip(["The filter shows nobody.", leave]) {
+        let width = inside.width.saturating_sub(4);
+        put(buffer, inside.x + 3, y, width, words, fg(theme::DIM));
+    }
+}
+
 /// `text` on one line of at most `width` columns, without control characters:
 /// names and commands come from agents.
 pub(crate) fn fit(text: &str, width: usize) -> String {
@@ -341,6 +355,7 @@ pub(crate) fn color(status: Status) -> ratatui::style::Color {
         | Status::InWords { .. }
         | Status::Waits(_)
         | Status::Failed => theme::RED.into(),
+        Status::AsksAbove => theme::YELLOW.into(),
         Status::Finished | Status::Result => theme::GREEN.into(),
         Status::Working => theme::BLUE.into(),
         Status::Idle | Status::Merged | Status::Gone => theme::DIM.into(),
@@ -569,6 +584,8 @@ pub(crate) fn rail(app: &mut App, buffer: &mut Buffer, area: Rect) {
                     ("◉", app.pulse(theme::RED.into(), 1_000))
                 } else if status == Status::Working {
                     (app.spinner("●"), color(status))
+                } else if status == Status::AsksAbove {
+                    (status.glyph(), color(status))
                 } else {
                     ("○", color(status))
                 };

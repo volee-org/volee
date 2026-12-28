@@ -22,8 +22,12 @@ pub(crate) fn running(agent: &UiAgent) -> usize {
     agent.drones.iter().filter(|d| d.ended_at.is_none()).count()
 }
 
-/// `◆ mission  ●` or `● worker ◐ ▷2`: a mark, a name, that it would like an
-/// opinion, and what runs. The name of one that waits for the person is in red too.
+/// The columns of ` ◐` at the end of a line. They are always there: nothing moves
+/// when an agent asks for an opinion.
+pub(crate) const ASKS: usize = 2;
+
+/// `◆ mission  ●` or `● worker ▷2 ◐`: a mark, a name, what runs, and that it would
+/// like an opinion. The name of one that waits for the person is in red too.
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
     let status = app.status(agent);
@@ -37,9 +41,6 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     } else {
         state
     };
-    if app.opinion_of(agent).is_some() {
-        after.push((" ◐".to_owned(), bold(theme::YELLOW)));
-    }
     let runs = running(agent);
     if runs > 0 {
         after.push((format!(" ▷{runs}"), fg(theme::BLUE)));
@@ -47,6 +48,8 @@ pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node)
     if let Some(next) = app.next_of(agent) {
         after.push((format!(" {next}"), fg(theme::DIM)));
     }
+    let asks = app.opinion_of(agent).map_or("  ", |_| " ◐");
+    after.push((asks.to_owned(), bold(theme::YELLOW)));
     let width = u16::try_from(node.width).unwrap_or(0);
     let kept: usize = after.iter().map(|(text, _)| text.width()).sum();
     let kept = u16::try_from(kept).unwrap_or(0);

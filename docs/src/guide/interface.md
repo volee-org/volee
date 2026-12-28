@@ -31,7 +31,8 @@ as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
   other. The rail, the filter and the selected agent stay the same. On the frame,
   [what the filter shows](#the-filter), with how many there are of each.
 - **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
-  Messages has for you, then the menu, the help and `q`.
+  Messages has for you, then the settings (`,`) when there is room, the menu, the help
+  and `q`.
 
 A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
 rest whose work was merged says `merged` instead of `idle`.
@@ -102,6 +103,7 @@ Everywhere:
 | `x` | It does not wait for me: sets aside a wait volee [only guessed](#an-agent-that-waits-in-its-words), or what an agent asked before its session ended |
 | `L` | [Link](#roles-and-linking) the selected session to a lead or a mission |
 | `space` | [The menu](#the-menu): everything that creates, ranks, closes or ends |
+| `,` | [The settings](#settings) |
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
 | `?` | Help |
@@ -120,11 +122,13 @@ tree it chooses nothing, and says which keys open the windows.
 `/` lists what can be shown: everything, who waits for you, who is at work, what is to
 read, the opinions asked for, one repository, one mission, each with how many agents it
 holds. `↑` and `↓` choose, or type a word: it is searched in the names, the repositories,
-the branches and the missions. `↵` keeps it, `esc` gives back the one before. The same
-choices are on the frame of the tree, to click.
+the branches and the missions. When none has it, the first choice called so that shows
+somebody is taken: `waits` is *waits for you*. `↵` keeps it, `esc` gives back the one
+before. The same choices are on the frame of the tree, to click.
 
 The filter is the same for the tree and the list, and keeps what is above each match, so
-you still see who works for whom. `esc` on the tree removes it. Opening a window or
+you still see who works for whom. When it shows nobody, the tree and the list say so.
+`esc` on the tree removes it. Opening a window or
 answering never changes it, except to show an agent it hides.
 
 A key is on screen only when it can act now: no `d` on an agent that changed
@@ -152,7 +156,7 @@ opens a window with one letter and does not say yes with the next. A list longer
 than its window is read to its end first: `j` goes down, `G` to the end. See
 [ADR 0057](../adr/0057-a-yes-answers-what-was-read.md).
 
-Quitting while `C` or `F` still has worktrees to go through says how many are
+Quitting while `C` or `Z` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
 
 ### What you did right before quitting
@@ -206,6 +210,17 @@ again to take an answer. A wait ends when you speak to the agent, from volee or 
 comes from its last message only: it ends also when another agent speaks to it, or when a
 later turn ends with other words. What the agent said itself ends also with a later turn of
 the agent above it, or when it says that it is over.
+
+The question that ends a turn is for whoever reads it. Another agent never does: it gets
+only the messages sent to it. So volee takes that question for yours, even when another agent
+started the turn, unless the agent sent the same question to one, or names one in it.
+
+An agent under a lead or a coordinator asks that one first, which reads the question in the
+report. You see it at once, without a sound: its card says `asked <who>`, and Messages has it
+under `ANOTHER AGENT ANSWERS`. It becomes yours, with the sound, when nobody answers in five
+minutes, or when the one above has stopped. What an agent offers once its action is done only
+stays in the list, and `x` takes it away. It is yours from the start when it names you, when
+it asks for your approval, or when you spoke to that agent last and cut its answer with `esc`.
 
 Until you answer, or set it aside, the next action it would get stays in the list, and the
 agent is neither reminded nor released. Another agent of the mission that is free goes on with
@@ -333,7 +348,7 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
-| `,` | [The settings](#settings) |
+| `space ,` | [The settings](#settings) (also `,`) |
 | `space M`, `space J`, `space W` | Messages, Journal, Worktrees |
 | `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
@@ -363,8 +378,9 @@ From a script: `volee link <session> lead|alone|worker --lead L|mission NAME`.
 
 A role volee gave at a launch follows the id of the session, never its name: a session of
 yours with the same name, in the same folder, gets nothing from it. When volee does not
-know which session a launch started (Claude Code did not list it in time, or the daemon
-was not there to write it), the card says `may be the worker of checkout, not proven`.
+know which session a launch started (Claude Code did not list it in time, the daemon was
+not there to write it, or the hooks of Claude Code are switched off and an agent launched
+it), the card says `may be the worker of checkout, not proven`.
 The same is said of a session where an agent may go on after a `/clear` that volee could
 not prove. The agent volee was to start keeps its own card until you say which it is.
 volee then hands it no message from an agent, does not change its settings and does not
@@ -629,6 +645,22 @@ In INSERT, `esc` and `ctrl+c` go to the agent like the rest. Only `ctrl+q` is
 volee's ([`view.back`](configuration.md#view) changes the key): it goes back to
 NORMAL, and pressed again it closes the conversation.
 
+The bottom border gives the keys that do something now, and the last line of the screen
+says in words whose they are:
+
+```text
+╚═ i write   j k scroll back   d diff   esc back to volee   ? all keys ═══════════════════════╝
+  NORMAL   reading api-orders: your keys are volee's
+
+╚═ ctrl+q stop writing   esc interrupts the agent   ctrl+q again closes ══════════════════════╝
+  INSERT   writing to api-orders: every key goes to it
+```
+
+On a small screen `d` goes first, then `j k`, then `?`: the key to write and the key to
+leave are always there. While you write, `esc` is no way out: it goes to the agent, and
+interrupts it when it works. When the conversation has the whole screen, its last line gives
+the keys and its title says whose they are.
+
 The mode shows three times: its name, ` NORMAL ` or ` INSERT `, the colour of the
 frame, and the cursor, drawn only in INSERT. A click never changes it.
 
@@ -644,7 +676,7 @@ window stays, says why, and no letter becomes a command of volee, however long y
 stop. What was not sent is written there: what still waited for the agent, then all
 that you type or paste from then on, `enter` included. Select it with the mouse to
 copy it; the arrows and the wheel move in it when it is long. Only `esc` and `ctrl+q`
-close, and the bottom line says how to open the agent again from there. A request that
+close, and the bottom border says how to open the agent again from there. A request that
 waits can still be answered over it, but no other conversation opens in its place. The text goes
 with the window: volee writes it nowhere, and keeps 20,000 characters at most (it says
 when it cut). What you typed in the last moment may have gone to a program that never
@@ -688,7 +720,10 @@ pane, else a new tab.
 Its title says whose screen it is: the state, the name, the role, the mission
 with the action in progress, `repo`, `branch` and, for a pane, `in tmux`. The
 branch is there once the agent wrote code or left the base branch. On a narrow
-screen the end goes first, a whole piece at a time.
+screen the end goes first, a whole piece at a time. When the window shows only a part of
+the agent's screen, the title says so, with the key that shows more
+(`part of its screen · f shows more`), or `no room for more` when it has the whole screen
+already.
 
 The mouse stays volee's there, in both modes: a drag selects and copies the
 agent's text, the wheel moves in the history, a click does nothing to the agent.
@@ -698,7 +733,7 @@ agent's text, the wheel moves in the history, a click does nothing to the agent.
 While another agent waits for you, a red badge shows in the bottom line:
 
 ```text
- INSERT   keys go to boss    ● 2 FOR YOU  ctrl+q n opens  drones: question   ctrl+q back to NORMAL
+ INSERT   writing to boss: every key goes to it    ● 2 FOR YOU  ctrl+q n opens  drones: question
 ```
 
 It counts the permissions and the questions that need you. It does not count
@@ -741,12 +776,19 @@ which one to open, and the one opened last comes first:
 | Choice | What it shows |
 | --- | --- |
 | volee | The whole change against the base, with delta when it is installed |
-| lazygit | What is not committed, and the commits one by one |
+| lazygit | Only what is not committed |
+
+When everything is committed, lazygit has nothing to show: volee opens its own
+diff instead, and says so.
 
 Every key goes to the tool, and quitting it (`q` in both) gives volee back as it
 was. If a tool hangs, `ctrl+q` pressed twice ends it. A tool you set in
 [`diff`](configuration.md#diff-and-editors) opens the same way, with no
 question. The decision is [ADR 0039](../adr/0039-a-popup-for-the-diff.md).
+
+volee's own diff has the colors of your [theme](../reference/themes.md). If you
+chose colors for `delta`, or for git's diff when delta is not installed, in your
+git settings, yours are used instead.
 
 An editor opened from volee takes the whole terminal
 until it ends when there is no multiplexer to float it in, as git's editor
@@ -1087,8 +1129,8 @@ how many can go.
 | `c`, then `y` | Remove it |
 | `C`, then `y` | Remove all that can go |
 | `s`, then `y` | [Set aside](#work-nobody-took) work nobody took |
-| `f`, then `y` | Remove its builds |
-| `F`, then `y` | Remove the builds of all that no agent is in |
+| `z`, then `y` | Remove its builds |
+| `Z`, then `y` | Remove the builds of all that no agent is in |
 | `p` | [What prepares](#preparing-a-project) its project |
 | `←` `→` | Fold or unfold its group |
 
@@ -1174,7 +1216,7 @@ packages with a store on your disk, and sizes count them whole. Under
 [`disk.warn_below`](configuration.md#disk) the second line says how
 little is left, on every screen.
 
-`f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
+`z` and `Z` show the folders a tool makes again (`target`, `.next`, `dist`…) in
 worktrees no agent is in, with their sizes, and remove them on `y`. Packages are
 listed only when removing them gives room back, which is npm's case. Each folder
 goes whole. It stays when a program works in the worktree or runs from it, when it
@@ -1237,7 +1279,8 @@ to what you would have typed. The whole list of what the yes covers is in
 
 ## Settings
 
-`,` opens the settings of volee from any screen, when no text is being typed. One
+`,` opens the settings of volee from any screen, when no text is being typed, and so do
+`space ,` and a click on `, settings` in the bottom line. One
 line each: its value, and where it comes from (`default`, `chosen here` or
 `config.lua`). What the line does is on its right, or under the list on a narrow
 screen.

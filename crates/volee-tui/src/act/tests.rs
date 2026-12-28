@@ -1078,6 +1078,31 @@ fn z_ignores_a_project_only_after_a_yes_and_the_projects_window_takes_it_back() 
 }
 
 #[test]
+fn a_long_project_moves_no_column_and_one_session_is_said_as_one() {
+    use volee_proto::act::{ProjectList, ProjectRow};
+    let mut app = app();
+    key(&mut app, KeyCode::Esc);
+    keys(&mut app, "P");
+    let row = |name: &str, sessions| ProjectRow {
+        path: format!("/w/{name}").into(),
+        name: name.to_owned(),
+        ignored: false,
+        reason: None,
+        sessions,
+    };
+    app.reply(Reply::Projects(ProjectList {
+        projects: vec![row("shop", 1), row("a-project-with-a-long-name", 2)],
+    }));
+    let window = screen(&mut app);
+    let column = |words: &str| {
+        let mut lines = window.lines();
+        let before = lines.find_map(|line| Some(line.split_once(words)?.0));
+        before.unwrap_or_else(|| panic!("{window}")).chars().count()
+    };
+    assert_eq!(column("1 session "), column("2 sessions "), "{window}");
+}
+
+#[test]
 fn the_projects_window_says_an_ignored_folder_takes_the_projects_under_it() {
     use volee_proto::act::{ProjectList, ProjectRow};
     let mut app = app();

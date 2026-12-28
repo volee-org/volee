@@ -15,7 +15,7 @@ use volee_proto::methods::{
 use volee_proto::prepare;
 use volee_proto::questions::{Answers, Ask};
 use volee_proto::records::{
-    LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
+    LaunchCame, LaunchStarts, RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::tune;
@@ -127,6 +127,12 @@ pub(crate) async fn dispatch(
         LaunchStarts::NAME => {
             respond(missions::starts(shared, parse::<LaunchStarts>(params)?).await)
         }
+        LaunchCame::NAME => respond(Ok(crate::ui::came(
+            shared,
+            peer,
+            parse::<LaunchCame>(params)?,
+        )
+        .await)),
         act::Decide::NAME => {
             respond(acts::decide(shared, peer, parse::<act::Decide>(params)?).await)
         }

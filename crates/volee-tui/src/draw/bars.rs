@@ -378,6 +378,8 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
     });
     let mut ends = Vec::new();
     if open.is_none() {
+        let settings = crate::gestures::SETTINGS.label();
+        ends.push(Hint::new(&settings, "settings", key(',')));
         let menu = crate::gestures::MENU.label();
         ends.push(Hint::new(&menu, "menu", key(' ')));
     }
@@ -387,6 +389,39 @@ fn hints(app: &App) -> [Vec<Hint>; 3] {
         ends.push(Hint::new("q", leaves, key('q')));
     }
     [here, windows.collect(), ends]
+}
+
+/// Takes out of `groups` what has no room, the least useful first: how the tree is shown
+/// and the settings, which the menu has too, then what acts on the selection. The windows
+/// never leave, nor the first `kept` of what comes before them.
+fn trim(groups: &mut [Vec<Hint>; 3], room: u16, kept: usize) {
+    let one_of = |hint: &Hint, keys: &str| match hint.press {
+        Some(Press::Key(KeyCode::Char(key))) => keys.contains(key),
+        _ => false,
+    };
+    let wide = across(groups);
+    // The first that is enough.
+    let goes = ["", "/", "/v", ",", "/,"].into_iter().find(|keys| {
+        let hints = groups.iter().flatten().filter(|hint| one_of(hint, keys));
+        wide <= room + hints.map(|hint| hint.width() + 2).sum::<u16>()
+    });
+    let goes = goes.unwrap_or("/v,");
+    for group in groups.iter_mut() {
+        group.retain(|hint| !one_of(hint, goes));
+    }
+    while across(groups) > room {
+        let [here, _, ends] = &mut *groups;
+        let gone = if here.len() > kept {
+            here.pop()
+        } else if ends.len() + kept > 1 {
+            ends.pop()
+        } else {
+            None
+        };
+        if gone.is_none() {
+            break;
+        }
+    }
 }
 
 /// While Messages is closed, the answer that did not leave yet.
@@ -438,6 +473,8 @@ fn mode(app: &App) -> (String, Color) {
     let acting = act::draw::status(app).filter(|_| app.overlay.is_none());
     let (mode, color) = match (&app.connection, &app.overlay) {
         (Connection::Offline(_), _) => ("OFFLINE", theme::RED),
+        (_, Some(Overlay::Help)) => ("KEYS", theme::YELLOW),
+        (_, Some(Overlay::Card)) => ("DETAIL", theme::YELLOW),
         (_, Some(Overlay::Told(_))) => ("SEE", theme::YELLOW),
         (_, Some(Overlay::New(_))) => ("NEW", theme::YELLOW),
         (_, Some(Overlay::Themes(_))) => ("THEME", theme::YELLOW),
@@ -498,7 +535,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
         put(buffer, x, y, end.saturating_sub(x), note, fg(theme::YELLOW));
         return;
     }
-    if let Some((words, style)) = crate::popup::foot(app) {
+    if let Some((words, style)) = crate::popup::sentence(app) {
         put(buffer, x, y, end.saturating_sub(x), &words, style);
         return;
     }
@@ -537,20 +574,7 @@ pub(super) fn bottom(app: &mut App, buffer: &mut Buffer, area: Rect) {
     if let Some(hint) = leaving {
         groups[0].insert(0, hint);
     }
-    while x + across(&groups) > end + 4 {
-        // What is least useful first: the windows never leave.
-        let [here, _, ends] = &mut groups;
-        let goes = if here.len() > kept {
-            here.pop()
-        } else if ends.len() + kept > 1 {
-            ends.pop()
-        } else {
-            None
-        };
-        if goes.is_none() {
-            break;
-        }
-    }
+    trim(&mut groups, (end + 4).saturating_sub(x), kept);
     let mut first = true;
     for group in groups {
         if group.is_empty() {

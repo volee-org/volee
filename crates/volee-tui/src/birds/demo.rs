@@ -45,6 +45,7 @@ fn mission(name: &str, workers: &[(&str, State, u32)]) -> Mission {
         launched: Vec::new(),
         slot: 0,
         lead: Some("lead".into()),
+        side: None,
     }
 }
 

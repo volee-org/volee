@@ -31,4 +31,4 @@ expression: "screen(&mut app, 100, 30)"
 │ model    Opus║  FINISHED WORK                                                     ║              ┃
 │ ctx      38% ║  ↑↓ jk more keys   esc close                                       ║              ┃
 ╰ M answer  ↵ o╚════════════════════════════════════════════════════════════════════╝den · . show ━┛
- TREE   esc close
+ KEYS   esc close

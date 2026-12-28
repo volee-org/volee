@@ -10,25 +10,25 @@ expression: "screen(&mut app, 100, 30)"
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
-│ ║li║                                                                                        ║›║╮ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║╯ ┃
-│ ║li║                                                                                        ║›║┓ ┃
-│ ║li║                                                                                        ║›║┃ ┃
-│ ║li║                                                                                        ║›║┃ ┃
-╰─║li║                                                                                        ║›║┛ ┃
-╭─║li║                                                                                        ║›║╮ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║╯ ┃
-│ ║li║                                                                                        ║›║╮ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║│ ┃
-│ ║li║                                                                                        ║›║╯ ┃
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
 │ ║li║                                                                                        ║›║  ┃
-│ ╚══╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝═╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
-  DIFF   q closes it · keys go to the diff
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+╰─║li║                                                                                        ║›║  ┃
+╭─║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ║li║                                                                                        ║›║  ┃
+│ ╚══╚═ q closes it ══════════════════════════════════════════════════════════════════════════╝═╝  ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+  DIFF   in the diff: every key goes to it

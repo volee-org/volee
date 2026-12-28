@@ -230,7 +230,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     };
 
     // Asked before anything reads the terminal.
-    let terminal_is = theme::detect(env.get("COLORFGBG").map(String::as_str));
+    let (terminal_is, its_own) = theme::detect(env.get("COLORFGBG").map(String::as_str));
     let colorless = env.get("NO_COLOR").is_some_and(|set| !set.is_empty());
     app.look = Look::new(
         options.theme.clone(),
@@ -239,6 +239,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
         terminal_is,
     );
     app.look.colorless = colorless;
+    app.look.told = its_own;
     app.note = app.look.refused();
     let last = theme::settings::load_diff(&options.settings);
     app.act.shown = act::diff::Shown::read(last.as_deref());
@@ -264,6 +265,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     // The film of the birds starts where the person left.
     app.aviary.seen = crate::aviary::seen(&options.view_file, now());
     app.aviary.begin(crate::aviary::shape(&options.view_file));
+    crate::trunk::sides::begin(&mut app, &options.view_file);
     app.kept = crate::kept::load(&options.view_file);
     let mut kept = app.kept.clone();
     let drafts_file = options.view_file.with_file_name(crate::write::FILE);
@@ -430,18 +432,18 @@ fn interface(options: &Options, alone: bool) -> Closed {
                     base,
                     branch,
                     name,
-                })) => app.diff_asked(
-                    act::diff::Compared {
-                        dir,
-                        base,
-                        branch,
-                        name,
-                    },
-                    act::diff::Installed {
-                        lazygit: on_path("lazygit"),
-                        delta: on_path("delta"),
-                    },
-                ),
+                })) => {
+                    let installed = act::shades::installed(&dir);
+                    app.diff_asked(
+                        act::diff::Compared {
+                            dir,
+                            base,
+                            branch,
+                            name,
+                        },
+                        installed,
+                    )
+                }
                 other => other,
             };
             match effect {
@@ -481,13 +483,15 @@ fn interface(options: &Options, alone: bool) -> Closed {
                             name,
                             claude: app.launching.claude.clone(),
                             size,
+                            colours: app.look.colours(false),
                         },
                         move |said| {
                             let _ = feed.send(Message::Live(number, said));
                         },
                     ));
                 }
-                Some(Effect::Terminal(attach, then)) => {
+                Some(Effect::Terminal(mut attach, then)) => {
+                    attach.program.colours = app.look.colours(false);
                     let size = view_size(terminal.size().ok(), app.kept.full);
                     let (number, feed) = (viewed.next(app.live.as_mut(), size), sender.clone());
                     viewed.handle =
@@ -826,6 +830,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
             .map_or(wait, |ms| wait.min(Duration::from_millis(ms)));
         if !alone {
             crate::aviary::keep_tree(&mut app, &options.view_file, false);
+            crate::trunk::sides::keep(&mut app, &options.view_file, false);
         }
         pending = match receiver.recv_timeout(wait) {
             Ok(message) => Some(message),
@@ -841,6 +846,7 @@ fn interface(options: &Options, alone: bool) -> Closed {
     }
     if !alone {
         crate::aviary::keep_tree(&mut app, &options.view_file, true);
+        crate::trunk::sides::keep(&mut app, &options.view_file, true);
     }
     // Then what the person did, while the screen is still there to say it: the
     // answers of the last seconds leave, and nothing goes before its answer came.
@@ -2438,7 +2444,55 @@ mod tests {
             env: Vec::new(),
             unset: Vec::new(),
             at_once: false,
+            colours: volee_live::Colours::default(),
         }
+    }
+
+    /// An answer to a question of the agent, then the way back twice: its terminal gets
+    /// the bytes of the answer, and no other, not even when the view closes.
+    #[test]
+    fn the_way_back_after_an_answer_sends_no_byte_to_the_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = dir.path().join("kept");
+        let (sender, receiver) = mpsc::channel();
+        let mut app = App::new("volee");
+        app.now = NOW;
+        app.take(snapshot());
+        app.view_agent("lead-shop".to_owned(), live::ViewMode::Insert);
+        let mut viewed = Viewed::default();
+        let size = view_size(None, false);
+        let number = viewed.next(app.live.as_mut(), size);
+        viewed.handle = Some(live::io::open_program(keeps(&kept), size, move |said| {
+            let _ = sender.send(Message::Live(number, said));
+        }));
+        let hears = |app: &mut App, viewed: &mut Viewed, message: Message| {
+            app.now += 400;
+            if let Some(Effect::Relay(input)) = received(app, &mut None, message, (number, 0)) {
+                viewed.early.push(input);
+            }
+            viewed.settle(app.live.as_ref())
+        };
+        let live = |app: &App| app.live.as_ref().map(|view| view.phase.clone());
+        while live(&app) != Some(live::Phase::Live) {
+            let message = receiver.recv_timeout(Duration::from_secs(10)).unwrap();
+            hears(&mut app, &mut viewed, message);
+        }
+        for code in [KeyCode::Down, KeyCode::Enter] {
+            hears(&mut app, &mut viewed, key(code));
+        }
+        let read = || std::fs::read(&kept).unwrap_or_default();
+        let answer = b"\x1b[B\r";
+        let came = (0..500).any(|_| {
+            thread::sleep(Duration::from_millis(20));
+            read() == answer
+        });
+        assert!(came, "{:?}", read());
+        assert!(!hears(&mut app, &mut viewed, ctrl_q()), "still open");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the first one");
+        assert!(hears(&mut app, &mut viewed, ctrl_q()), "closed");
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(read(), answer, "the second one");
     }
 
     /// The hand-over as the loop does it, with programs on real terminals.

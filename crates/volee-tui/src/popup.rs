@@ -86,6 +86,10 @@ pub struct Tool {
     pub(crate) name: String,
     /// How the person quits it.
     pub(crate) quit: String,
+    /// Whether every color of it is the theme's: its ground is then the theme's too.
+    pub(crate) themed: bool,
+    /// Why it is open and not what was asked for.
+    pub(crate) why: Option<&'static str>,
 }
 
 #[cfg(test)]
@@ -99,6 +103,8 @@ impl Tool {
             title: "diff".to_owned(),
             name: "delta".to_owned(),
             quit: "q quits".to_owned(),
+            themed: false,
+            why: None,
         }
     }
 }
@@ -109,6 +115,8 @@ pub(crate) struct Popup {
     title: String,
     name: String,
     quit: String,
+    themed: bool,
+    why: Option<&'static str>,
     /// The last screen of the tool.
     frame: Option<Box<volee_live::Frame>>,
     placed: Placed,
@@ -132,8 +140,12 @@ impl Popup {
         }
     }
 
-    /// Where the tool's screen is on ours: what a theme must not color.
+    /// Where the tool's screen is on ours: what a theme must not color, unless every
+    /// color there is the theme's.
     pub(crate) fn pane(&self) -> Rect {
+        if self.themed {
+            return Rect::default();
+        }
         let rows = u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX);
         Rect::new(self.placed.at.0, self.placed.at.1, self.placed.width, rows)
     }
@@ -171,6 +183,8 @@ impl App {
             title: tool.title.clone(),
             name: tool.name.clone(),
             quit: tool.quit.clone(),
+            themed: tool.themed,
+            why: tool.why,
             frame: None,
             placed: Placed::default(),
             cursor: None,
@@ -253,11 +267,9 @@ impl App {
     }
 }
 
-/// Where the keys go while a popup is open and what closes it, on its frame and
-/// on the last line of the screen: none of them is a key of volee's.
-pub(crate) fn foot(app: &App) -> Option<(String, Style)> {
-    let popup = app.popup.as_ref()?;
-    Some(if popup.leaving {
+/// What closes the popup, for its frame.
+fn keys(app: &App, popup: &Popup) -> (String, Style) {
+    if popup.leaving {
         let words = format!(
             "{} again ends {} without saving · any other key stays",
             app.back_key(),
@@ -265,28 +277,65 @@ pub(crate) fn foot(app: &App) -> Option<(String, Style)> {
         );
         (words, bold(theme::YELLOW))
     } else {
-        let words = format!("{} · keys go to {}", popup.quit, popup.name);
-        (words, fg(theme::DIM))
+        (popup.quit.clone(), fg(theme::DIM))
+    }
+}
+
+/// Where the person is while a popup is open, for the last line of the screen: none of
+/// its keys is volee's, and its frame gives the one that closes it.
+pub(crate) fn sentence(app: &App) -> Option<(String, Style)> {
+    let popup = app.popup.as_ref()?;
+    Some(if popup.leaving {
+        let words = format!("ending {} loses what is not saved in it", popup.name);
+        (words, bold(theme::YELLOW))
+    } else if let Some(why) = popup.why {
+        (why.to_owned(), fg(theme::YELLOW))
+    } else {
+        let words = format!("in {}: every key goes to it", popup.name);
+        (words, fg(theme::TEXT))
     })
 }
 
 /// Draws the popup over what is on screen.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
-    let Some((foot, style)) = foot(app) else {
-        return;
-    };
-    let Some(popup) = &mut app.popup else {
+    let Some(popup) = &app.popup else {
         return;
     };
     let at = place(buffer.area);
-    // It may cover the bottom line, where this is said otherwise.
-    let foot = match &app.note {
-        Some(note) if app.now < app.note_until => note.clone(),
-        _ => foot,
+    let (mut foot, mut style) = keys(app, popup);
+    // The tool says itself how it is quit: only volee's own words start with a key.
+    let mut starts_with_key = !popup.leaving && !foot.starts_with("quit ");
+    if at.bottom() == buffer.area.bottom() {
+        // It covers the bottom line: its frame says what that line would.
+        match &app.note {
+            Some(note) if app.now < app.note_until => {
+                (foot, starts_with_key) = (note.clone(), false);
+                style = fg(theme::YELLOW);
+            }
+            _ if popup.leaving => {}
+            _ => {
+                let goes = format!("every key goes to {}", popup.name);
+                foot = format!("{foot}   {}", popup.why.unwrap_or(&goes));
+            }
+        }
+    }
+    let Some(popup) = &mut app.popup else {
+        return;
     };
     // What was not saved in the tool is lost.
     let title = windows::Title::asks(&popup.title, popup.leaving);
     let room = frame(buffer, at, title, &foot, style);
+    if starts_with_key && at.width > 6 {
+        let key = foot.split(' ').next().unwrap_or_default();
+        put(
+            buffer,
+            at.x + 3,
+            at.bottom() - 1,
+            at.width - 6,
+            key,
+            bold(theme::LAVENDER),
+        );
+    }
     popup.cursor = None;
     if let Some(screen) = &popup.frame {
         (popup.placed, popup.cursor) = exact(buffer, screen, room);
@@ -305,13 +354,16 @@ mod tests {
     use volee_live::{Cell, Code, Key};
 
     use super::*;
-    use crate::act::diff::{Compared, Installed, Shown};
+    use crate::act::diff::{Compared, Installed, Shown, Uncommitted};
     use crate::app::Overlay;
     use crate::fixture::{NOW, snapshot};
 
     const ALL: Installed = Installed {
         lazygit: true,
+        uncommitted: Uncommitted::Unknown,
         delta: true,
+        own_colors: false,
+        syntaxes: Vec::new(),
     };
 
     fn screen(app: &mut App, width: u16, height: u16) -> String {
@@ -421,6 +473,78 @@ mod tests {
     }
 
     #[test]
+    fn volees_own_diff_is_on_the_ground_of_the_theme_and_another_tool_is_not() {
+        let mut app = app();
+        // A light theme on a dark terminal: volee paints its ground.
+        app.look.theme = "catppuccin-latte".to_owned();
+        assert!(app.look.painted());
+        let light = (0xef, 0xf1, 0xf5);
+        let own = started(app.diff_asked(compared(), Installed::default()));
+        assert_eq!(own.program.colours.ground, light);
+        assert_eq!(app.popup.as_ref().unwrap().pane(), Rect::default());
+        // With colors of the person's, and for a tool of theirs, the terminal's.
+        app.popup = None;
+        let theirs = Installed {
+            own_colors: true,
+            ..Installed::default()
+        };
+        let own = started(app.diff_asked(compared(), theirs));
+        assert_ne!(own.program.colours.ground, light);
+        app.popup = None;
+        app.act.settings.diff = "nvim".to_owned();
+        app.act.settings.diff_set = true;
+        let tool = started(app.diff_asked(compared(), ALL));
+        assert!(!tool.themed);
+        assert_ne!(tool.program.colours.ground, light);
+    }
+
+    #[test]
+    fn lazygit_with_nothing_to_show_gives_way_to_volees_own_diff_and_says_so() {
+        let clean = || Installed {
+            uncommitted: Uncommitted::Nothing,
+            ..ALL
+        };
+        let mut app = app();
+        app.diff_asked(compared(), clean());
+        key(&mut app, KeyCode::Down);
+        let tool = started(key(&mut app, KeyCode::Enter));
+        assert_eq!(tool.name, "the diff");
+        assert!(
+            tool.program
+                .argv
+                .contains(&"main...feat/checkout".to_owned())
+        );
+        // The person chose lazygit: it stays first the next time.
+        assert_eq!(app.act.shown, Shown::Lazygit);
+        for (width, height) in [(80, 24), (120, 40)] {
+            app.popup_said(printed(width, height, &["src/cart.rs"]));
+            insta::assert_snapshot!(
+                format!("diff_for_lazygit_{width}x{height}"),
+                screen(&mut app, width, height)
+            );
+        }
+        // Set in `config.lua`, the same.
+        app.popup = None;
+        app.act.settings.diff = "lazygit".to_owned();
+        app.act.settings.diff_set = true;
+        assert_eq!(
+            started(app.diff_asked(compared(), clean())).name,
+            "the diff"
+        );
+        // With something to show, or when git did not say, it is lazygit.
+        for uncommitted in [Uncommitted::Something, Uncommitted::Unknown] {
+            app.popup = None;
+            let installed = Installed { uncommitted, ..ALL };
+            let tool = started(app.diff_asked(compared(), installed));
+            assert_eq!((tool.name.as_str(), tool.why), ("lazygit", None));
+        }
+        // A command line of the person's runs as it is written.
+        app.popup = None;
+        app.act.settings.diff = "lazygit log".to_owned();
+        assert_eq!(started(app.diff_asked(compared(), clean())).name, "lazygit");
+    }
+
+    #[test]
     fn without_lazygit_or_with_a_tool_set_nothing_is_asked() {
         let mut app = app();
         let none = Installed::default();
@@ -459,6 +583,31 @@ mod tests {
                 screen(&mut app, width, height)
             );
         }
+    }
+
+    #[test]
+    fn the_frame_gives_the_keys_and_the_last_line_says_what_they_do_there() {
+        let mut app = app();
+        app.act.settings.diff = "nvim".to_owned();
+        app.act.settings.diff_set = true;
+        started(app.diff_asked(compared(), ALL));
+        let shown = |app: &mut App| {
+            let screen = screen(app, 100, 30);
+            let frame = screen.lines().find(|line| line.contains("╚═"));
+            let last = screen.lines().last();
+            (frame.unwrap().to_owned(), last.unwrap().to_owned())
+        };
+        let (frame, last) = shown(&mut app);
+        assert!(frame.contains("╚═ :qa closes it ═"), "{frame}");
+        assert!(last.ends_with("in nvim: every key goes to it"), "{last}");
+        assert_eq!(back(&mut app), None);
+        let (frame, last) = shown(&mut app);
+        assert!(
+            frame.contains("again ends nvim without saving · any other"),
+            "{frame}"
+        );
+        assert!(last.contains("ending nvim loses what is not"), "{last}");
+        assert!(!last.contains("again ends"), "{last}");
     }
 
     #[test]

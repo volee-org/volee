@@ -6,23 +6,23 @@ expression: excerpt
  ◇ 2 without a role · L links them
 ┏ Tre╔═ try-ratatui ══════════════════════════════════════════════════════╗━━━━┓
 ┃    ║                                                                    ║    ┃
-┃    ║  about      Try ratatui widgets on a scratch project               ║    ┃
-┃    ║             first sentence of its task, no model                   ║    ┃
+┃ ▸ ●║  about      Try ratatui widgets on a scratch project               ║    ┃
+┃   ●║             first sentence of its task, no model                   ║8%  ┃
 ┃    ║  role       on its own · no lead or mission is tied to it          ║    ┃
-┃  ╭─║  state      ○ idle 52 min                                          ║ ─╮ ┃
-┃  │ ║  repo       sandbox                                                ║… │ ┃
-┃  ╰─║  branch     main                                                   ║──╯ ┃
-┃    ║  base       main                                                   ║ ─╮ ┃
-┃    ║  model      ?                                                      ║q │ ┃
-┃    ║  ctx        ?                                                      ║──╯ ┃
-┃    ║  directory  /work/sandbox                                          ║ ─╮ ┃
-┃    ║  process    48000                                                  ║% │ ┃
-┃    ║  session    try-ratatui                                            ║──╯ ┃
-┃    ║                                                                    ║ ─╮ ┃
-┃    ║  Waits for its next instruction.                                   ║  │ ┃
-┃    ║                                                                    ║──╯ ┃
+┃    ║  state      ○ idle 52 min                                          ║    ┃
+┃    ║  repo       sandbox                                                ║    ┃
+┃    ║  branch     main                                                   ║    ┃
+┃    ║  base       main                                                   ║    ┃
+┃    ║  model      ?                                                      ║    ┃
+┃    ║  ctx        ?                                                      ║    ┃
+┃    ║  directory  /work/sandbox                                          ║    ┃
+┃    ║  process    48000                                                  ║    ┃
+┃    ║  session    try-ratatui                                            ║    ┃
+┃    ║                                                                    ║    ┃
+┃    ║  Waits for its next instruction.                                   ║    ┃
+┃    ║                                                                    ║    ┃
 ┃    ║  esc close                                                         ║    ┃
 ┃    ║                                                                    ║    ┃
 ┃    ╚════════════════════════════════════════════════════════════════════╝    ┃
-┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- TREE   esc close
+┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+ DETAIL   esc close

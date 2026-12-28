@@ -78,10 +78,16 @@ def run(j):
             and (call("Bash", name) or {}).get("result") is None, ui.screen())
     ui.keys("Enter")
     j.check("the answer waits, over the conversation too", ui.sees("u undo", timeout=2), ui.screen())
+    j.check("the window says that it leaves",
+            ui.sees("Your answer to {} leaves".format(asker.name), timeout=2), ui.screen())
     result = answered("Bash", name)
     j.check("Enter allows it, and the command ran", result and not result["error"]
             and j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 10),
             result and result["result"][:120])
+    j.check("then that the agent has it",
+            ui.sees("{} has your answer".format(asker.name), "It arrived.", timeout=10)
+            and "Your answer to" not in ui.screen(), ui.screen())
+    ui.show("the agent has the answer")
     ui.keys("Enter")  # The window never closes by itself.
     j.check("Enter closes the window, the badge left, same conversation, in NORMAL as it was",
             N.opened(ui, talk.name, 10) and "FOR YOU" not in ui.screen())
@@ -94,8 +100,9 @@ def run(j):
     K.tmux_window_size(j, ui, 80, 24)
     j.require("the second agent rests", K.rest(j, asker))
     ask(CHOICE)
-    j.require("the badge says there is a question",
-              ui.sees("● 1 FOR YOU", asker.name + ": question", timeout=60))
+    # The keys of the conversation are on that line too: 80 columns cut the rest of the badge.
+    j.require("the badge says who asks", ui.sees("● 1 FOR YOU", asker.name[:10], timeout=60),
+              ui.screen())
     column, row = M.find(ui, "● 1 FOR YOU")
     M.click(ui, (column + 3, row))
     j.require("a click on the badge, in INSERT, shows its choices",

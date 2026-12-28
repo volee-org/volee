@@ -84,8 +84,9 @@ pub(crate) fn last_said(agent: &UiAgent) -> Option<String> {
     let said = agent.last_said.as_deref()?;
     // Its wait is said in the same words, with whom it waits for.
     let bare = |text: &str| text.trim_end_matches(['.', '…', ' ']).to_owned();
-    let wait = agent.waits_for_person.as_ref();
-    let again = wait.is_some_and(|wait| bare(&wait.why) == bare(said));
+    let wait = agent.waits_for_person.as_ref().map(|wait| &wait.why);
+    let wait = wait.or(agent.asks_above.as_ref().map(|asked| &asked.why));
+    let again = wait.is_some_and(|why| bare(why) == bare(said));
     (!again).then(|| format!("Last said: {said}"))
 }
 
@@ -95,10 +96,15 @@ enum Stuck {
     You,
     Stopped,
     Lead,
+    /// The agent above has its question.
+    Above,
 }
 
 fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
     let status = app.own_status(agent);
+    if status == Status::AsksAbove {
+        return Some(Stuck::Above);
+    }
     if !status.waits_for_you() {
         return None;
     }
@@ -116,6 +122,14 @@ fn stuck(app: &App, agent: &UiAgent) -> Option<Stuck> {
 /// What it waits for and from whom, after its name: `waits for you: Which
 /// port?`.
 fn waiting(app: &App, agent: &UiAgent) -> Option<String> {
+    if app.own_status(agent) == Status::AsksAbove {
+        let asked = agent.asks_above.as_ref()?;
+        return Some(ended(format!(
+            "asked {}: {}",
+            app.above_it(agent),
+            asked.why
+        )));
+    }
     let stuck = stuck(app, agent)?;
     let status = app.own_status(agent);
     if let Some(card) = app.decision(&agent.session_id) {
@@ -195,7 +209,7 @@ pub(crate) fn commits(app: &App, agent: &UiAgent) -> Option<String> {
 }
 
 /// Who works in a mission, when that teaches something its cards do not: who
-/// waits for the person, the first, and with `out`, because some of the cards
+/// waits for an answer, for that of the person first, and with `out`, because some of the cards
 /// are out of the screen, what the others do.
 pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
     let mut team = tree::subtree(app, on).split_off(1);
@@ -218,6 +232,11 @@ pub(crate) fn crew(app: &App, on: &UiAgent, out: bool) -> Option<String> {
         (Stuck::You, "waits for you", "wait for you"),
         (Stuck::Stopped, "stopped", "stopped"),
         (Stuck::Lead, "waits for its lead", "wait for their lead"),
+        (
+            Stuck::Above,
+            "asked the one above it",
+            "asked the one above them",
+        ),
     ] {
         match more.iter().filter(|(of, _)| *of == by).count() {
             0 => {}
@@ -268,11 +287,12 @@ fn what_they_do(app: &App, agents: &[&UiAgent], after_others: bool) -> String {
 }
 
 /// Who says what comes next, when nothing else does: nobody works, nobody
-/// waits, and the one that coordinates said nothing.
+/// waits for an answer, and the one that coordinates said nothing.
 pub(crate) fn next(app: &App, on: &UiAgent) -> Option<String> {
     let rests = |agent: &&UiAgent| {
         let status = app.own_status(agent);
-        status != Status::Working && !status.waits_for_you()
+        let waits = status.waits_for_you() || status == Status::AsksAbove;
+        status != Status::Working && !waits
     };
     let team = tree::subtree(app, on);
     if on.last_said.is_some() || !team.iter().filter(|a| !is_node(a)).all(rests) {

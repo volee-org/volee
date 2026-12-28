@@ -56,12 +56,20 @@ def run(j, nomux=False):
     j.require("o opens the whole question in Messages",
               C.request(ui, "Which fruit?", "1 Apple", "3 Cherry", "i answer in your own words"),
               ui.screen())
-    j.require("the second answer is chosen, then sent", C.answer(ui, "2"), ui.screen())
+    j.require("the second answer is chosen", C.pick(ui, "2"), ui.screen())
+    ui.keys("Enter")
+    j.check("Messages says that it leaves", ui.sees("your answer leaves", "leaves in", timeout=4), ui.screen())
+    j.check("and that the agent does not have it yet",
+            "has your answer" not in ui.screen() and (call() or {}).get("result") is None, ui.screen())
+    j.require("it is sent", C.left(ui), ui.screen())
     got = j.wait(lambda: (call() or {}).get("result") is not None and call(), 40)
     j.check("the agent's tool result carries the chosen option, Banana",
             got and "Banana" in got["result"] and "Apple" not in got["result"],
             got and got["result"][:160])
     j.check("the answer was not a refusal", got and not got["error"])
+    j.check("Messages says that the agent has it", ui.sees("✓ has your answer", "It arrived.", timeout=10),
+            ui.screen())
+    ui.show("the agent has the answer")
     j.check("nobody waits any more", C.nobody_waits(ui), ui.screen()[:200])
     j.check("and the dialog of the agent's terminal closes by itself",
             agent.pane.lacks(DIALOG, timeout=15), agent.pane.screen()[-400:])

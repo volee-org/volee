@@ -128,6 +128,14 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
                 theme::RED.into(),
             ));
         }
+        Status::AsksAbove => {
+            let why = agent.asks_above.as_ref().map(|w| w.why.as_str());
+            let who = app.above_it(agent);
+            lines.push((
+                format!("Asked {who}: {}", why.unwrap_or_default()),
+                theme::YELLOW.into(),
+            ));
+        }
         Status::Working => {
             let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());
             lines.push((doing, theme::TEXT.into()));
@@ -353,6 +361,7 @@ fn asks(app: &App, agent: &UiAgent, status: Status) -> Vec<Said> {
     let mut lines = Vec::new();
     if status.waits_for_you()
         || status.is_to_read()
+        || status == Status::AsksAbove
         || app.decision(&agent.session_id).is_some()
         || app.may_set_aside(agent).is_some()
     {

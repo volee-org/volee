@@ -238,6 +238,7 @@ def run(j):
     j.check("config.lua is still without a project", "path =" not in (J.read_text(j.config_file) or ""))
     j.check("the person's own account settings still did not change", J.account_left_alone(real))
 
+    time.sleep(1)  # The screen came by itself: a key of the first half second is not taken.
     ui.keys("Enter")
     j.check("Enter closes the setup on the tree", ui.lacks("you're set") and ui.sees("no agent yet"))
     j.require("q quits", C.quits(ui))

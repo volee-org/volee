@@ -248,6 +248,10 @@ fn of_one_done(
     if !over && !next::rests(snapshot, agent) {
         return None;
     }
+    // It asked the one above: a reminder would end that question.
+    if agent.asks_above.is_some() {
+        return None;
+    }
     let facts = stops.get(&agent.session_id);
     // The conversation before this one had the action: that this one did no turn
     // yet is no silence, and the next action waits (ADR 0063).
@@ -998,6 +1002,22 @@ mod tests {
             }
             assert_eq!(of(state, None).len(), 1, "as before, once answered");
         }
+        // A question the one above has first: a reminder would end it.
+        let agent = UiAgent {
+            session_id: "api".to_owned(),
+            alive: true,
+            state: Some(AgentState::Idle),
+            since: Some(NOW - 400_000),
+            asks_above: Some(volee_proto::ui::AsksAbove::default()),
+            ..UiAgent::default()
+        };
+        let snapshot = Snapshot {
+            agents: vec![agent],
+            ..Snapshot::default()
+        };
+        let m = mission(vec![doing(None, None)], true);
+        let needs = needs(&snapshot, &stops, &m, &[launch()], &HashMap::new(), NOW);
+        assert_eq!(needs, []);
     }
 
     /// Cleared, it has no turn; moved with the left arrow, it has those before.
@@ -1189,6 +1209,7 @@ mod tests {
                 place: Place::Worker,
                 mission: Some("cart".to_owned()),
                 went_from: None,
+                others: Vec::new(),
             }),
             ..UiAgent::default()
         }

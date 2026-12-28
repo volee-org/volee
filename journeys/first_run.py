@@ -152,6 +152,7 @@ def run(j):
             and not any(path in (J.read_text(repos_file) or "") for path in others))
     j.check("the person's own ~/.claude/settings.json still did not change", J.account_left_alone(real))
 
+    time.sleep(1)  # The screen came by itself: a key of the first half second is not taken.
     ui.keys("Enter")
     j.check("Enter closes the setup on the sessions",
             ui.lacks("you're set") and C.joined(ui) and ui.sees(agent.name))

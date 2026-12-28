@@ -18,7 +18,7 @@ use volee_mux::process::Line;
 use volee_proto::mission::display_name;
 use volee_proto::notice::NoticeState;
 use volee_proto::records::{EndingParams, LaunchRecord};
-use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent};
+use volee_proto::ui::{DecisionCard, DecisionKind, Place, Snapshot, UiAgent, WaitsForPerson};
 
 /// What turns it on, as the person writes it.
 pub(crate) const LINE: &str = "lead = { answers = true }";
@@ -27,6 +27,10 @@ pub(crate) const LINE: &str = "lead = { answers = true }";
 /// minute at most, and the time of a turn. Half of its hold when that is
 /// shorter: what nobody answers must ring while volee can still answer it.
 const LEAD_FIRST_MS: i64 = 2 * 60_000;
+
+/// How long the question that ends a turn is for the agent above: nothing holds it,
+/// so it has the time of a longer turn.
+pub(crate) const ABOVE_FIRST_MS: i64 = 5 * 60_000;
 
 /// Whether a lead may answer for the person, as the settings say now.
 #[derive(Debug)]
@@ -185,6 +189,50 @@ pub(crate) fn lead_above<'a>(snapshot: &'a Snapshot, session: &str) -> Option<&'
         .find(|agent| agent.place == Place::Lead)
 }
 
+/// Whether `above` is told now of what an agent under it asked at `since`: it is
+/// there, volee reached it, and the person's `reports` let volee tell it.
+fn hears(above: &UiAgent, since: i64, reports: volee_config::Reports) -> bool {
+    let gone = !above.alive || matches!(above.state, Some(AgentState::Stopped | AgentState::Lost));
+    let unreached = above.report.as_ref().is_some_and(|report| {
+        report.state == NoticeState::NotDelivered && report.created_at >= since
+    });
+    let rests = matches!(above.state, Some(AgentState::Idle | AgentState::Done));
+    reports.enabled && !gone && !unreached && (reports.wake || !rests)
+}
+
+/// Gives to the person the questions that ended a turn and that the agent above did
+/// not answer in time, or cannot (ADR 0065). When the next one is theirs, if any.
+pub(crate) fn hand_over(
+    snapshot: &mut Snapshot,
+    reports: volee_config::Reports,
+    now: i64,
+) -> Option<i64> {
+    let theirs_at = |agent: &UiAgent| {
+        let asked = agent.asks_above.as_ref()?;
+        let above = above(snapshot, &agent.session_id);
+        let hears = above
+            .first()
+            .is_some_and(|a| hears(a, asked.since, reports));
+        match hears {
+            // Its work is done: it offers more, and the one above may leave it there.
+            true if asked.offer => None,
+            true => Some(asked.since + ABOVE_FIRST_MS),
+            false => Some(now),
+        }
+    };
+    let due: Vec<Option<i64>> = snapshot.agents.iter().map(theirs_at).collect();
+    for (agent, at) in snapshot.agents.iter_mut().zip(&due) {
+        if at.is_some_and(|at| at <= now) {
+            agent.waits_for_person = agent.asks_above.take().map(|asked| WaitsForPerson {
+                since: asked.since,
+                why: asked.why,
+                declared: false,
+            });
+        }
+    }
+    due.into_iter().flatten().filter(|at| *at > now).min()
+}
+
 /// When the question of `card` starts to call the person, with a sound or a
 /// notification, if its lead has it first; `None` when it calls them at once:
 /// a permission, a question addressed to them (`ask_human`), no lead above, or
@@ -199,7 +247,6 @@ fn rings_at(
     let asks = agents.find(|agent| agent.session_id == card.session_id);
     let own = asks.and_then(|agent| agent.lead_answers);
     if !answers_for(snapshot.lead_answers, own)
-        || !reports.enabled
         || card.kind != DecisionKind::Question
         || card.id.starts_with(crate::questions::CARD_PREFIX)
         || card.id.starts_with(volee_proto::prepare::CARD_PREFIX)
@@ -208,12 +255,7 @@ fn rings_at(
         return None;
     }
     let lead = lead_above(snapshot, &card.session_id)?;
-    let gone = !lead.alive || matches!(lead.state, Some(AgentState::Stopped | AgentState::Lost));
-    let unreached = lead.report.as_ref().is_some_and(|report| {
-        report.state == NoticeState::NotDelivered && report.created_at >= card.created_at
-    });
-    let rests = matches!(lead.state, Some(AgentState::Idle | AgentState::Done));
-    if gone || unreached || rests && !reports.wake {
+    if !hears(lead, card.created_at, reports) {
         return None;
     }
     let hold = card.expires_at.saturating_sub(card.created_at).max(0);
@@ -335,6 +377,24 @@ fn is_called(agent: &UiAgent, launch: &LaunchRecord) -> bool {
     agent.alive && agent.name.as_ref() == Some(&launch.name) && agent.cwd.starts_with(&launch.cwd)
 }
 
+/// Why `agent` is known not to be the one `launch` started, in words. Claude Code may
+/// list a session before it gives its name: that says nothing against it.
+fn is_not_of(agent: &UiAgent, launch: &LaunchRecord) -> Option<String> {
+    let short: String = agent.session_id.chars().take(8).collect();
+    let name = agent.name.as_ref().filter(|name| **name != launch.name);
+    if agent.place == launch.kind {
+        None
+    } else if agent.place != Place::Own {
+        Some(format!("{short} has a place of its own"))
+    } else if let Some(name) = name {
+        Some(format!("{short} is called {name}, and not {}", launch.name))
+    } else if !agent.cwd.starts_with(&launch.cwd) {
+        Some(format!("{short} works in {}", agent.cwd.display()))
+    } else {
+        None
+    }
+}
+
 /// The listed session a launch is of: by its id or, without one, by its name
 /// where it was launched. The name of one that ended is free again.
 fn session_of<'a>(snapshot: &'a Snapshot, launch: &LaunchRecord) -> Option<&'a UiAgent> {
@@ -377,7 +437,8 @@ fn launched(snapshot: &Snapshot, caller: &Caller, launch: &LaunchRecord) -> bool
 /// person or a lead launches one (ADR 0015). A launch is written once, since a
 /// resume runs what it says: then the session that came is added to it, by who
 /// launched it. Nobody but the person writes one over a session that is there,
-/// or was.
+/// or was. What an agent says of that session gives it nothing until it is proven
+/// ([`crate::launches::from_client`]).
 pub(crate) fn may_put(
     snapshot: &Snapshot,
     caller: &Caller,
@@ -393,7 +454,7 @@ pub(crate) fn may_put(
         acting_lead(snapshot, caller, "launches another lead")?;
     }
     let listed = snapshot.agents.iter().find(|a| launch.is_of(&a.session_id));
-    let Some(known) = known else {
+    let Some(known) = known.map(LaunchRecord::as_said) else {
         if past.taken || listed.is_some() {
             return Err(THERE.to_owned());
         }
@@ -419,6 +480,7 @@ pub(crate) fn may_put(
         let mut said = LaunchRecord {
             session_id: None,
             short_id: None,
+            said: None,
             left_by: None,
             taken_by: None,
             trees: None,
@@ -429,11 +491,21 @@ pub(crate) fn may_put(
         crate::launches::not_said(&mut said);
         said
     };
-    if said(known) != said(launch) {
+    if said(&known) != said(launch) {
         return Err("refused: what was launched does not change".to_owned());
     }
     let same = |said: &Option<String>, had: &Option<String>| said.is_none() || said == had;
-    if same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id) {
+    // The hook of its agent may prove the session before its client says it again: the
+    // start of the id is then nothing new.
+    let is_known = known.session_id.as_ref().is_some_and(|id| {
+        let starts = |short: &String| {
+            volee_proto::records::is_short(short) && id.starts_with(short.as_str())
+        };
+        same(&launch.session_id, &known.session_id) && launch.short_id.as_ref().is_none_or(starts)
+    });
+    if is_known
+        || same(&launch.session_id, &known.session_id) && same(&launch.short_id, &known.short_id)
+    {
         return Ok(());
     }
     // The start of an id is said once, as Claude Code gives it, and the whole id
@@ -452,19 +524,18 @@ pub(crate) fn may_put(
     let never_came = known.session_id.as_ref() == Some(&known.id) && !past.came;
     // A worker whose worktree was prepared is started by a program with nothing
     // above it.
-    let starts = launched(snapshot, caller, known)
+    let starts = launched(snapshot, caller, &known)
         || known.kind == Place::Worker && matches!(caller, Caller::Unknown(_));
     if !starts || known.session_id.is_some() && !never_came {
         return Err("refused: only who launched it says which session came".to_owned());
     }
-    // Not who asks, nor one with a place of its own, nor one of another name or
-    // elsewhere.
-    let new = listed.is_none_or(|a| {
-        *caller != Caller::Agent(a.session_id.clone())
-            && (a.place == launch.kind || a.place == Place::Own && is_called(a, launch))
-    });
-    if past.taken || !new {
+    if past.taken || listed.is_some_and(|a| *caller == Caller::Agent(a.session_id.clone())) {
         return Err(THERE.to_owned());
+    }
+    if let Some(why) = listed.and_then(|agent| is_not_of(agent, launch)) {
+        return Err(format!(
+            "refused: that is not the session of this launch: {why}"
+        ));
     }
     if past.several {
         return Err(
@@ -1308,6 +1379,48 @@ mod tests {
         // Held for less: it rings while volee can still answer it.
         tree.decisions[0].expires_at = 60_000;
         assert!(!calls(&tree, 29_999) && calls(&tree, 30_000));
+    }
+
+    /// The question that ends a turn, read at `now`: that of `api`, whose coordinator
+    /// has it first.
+    fn asked_above(change: impl Fn(&mut Snapshot), now: i64) -> (bool, Option<i64>) {
+        let mut tree = tree();
+        let api = tree.agents.iter_mut().find(|a| a.session_id == "api");
+        api.expect("it asks").asks_above = Some(volee_proto::ui::AsksAbove {
+            since: 0,
+            why: "Shall I go on?".to_owned(),
+            offer: false,
+        });
+        change(&mut tree);
+        let next = hand_over(&mut tree, volee_config::Reports::default(), now);
+        let api = tree.agents.iter().find(|a| a.session_id == "api").unwrap();
+        assert_ne!(api.asks_above.is_some(), api.waits_for_person.is_some());
+        (api.waits_for_person.is_some(), next)
+    }
+
+    #[test]
+    fn a_question_the_one_above_has_becomes_the_persons_without_an_answer() {
+        let same = |_: &mut Snapshot| {};
+        assert_eq!(asked_above(same, 0), (false, Some(ABOVE_FIRST_MS)));
+        assert_eq!(
+            asked_above(same, ABOVE_FIRST_MS - 1),
+            (false, Some(ABOVE_FIRST_MS))
+        );
+        assert_eq!(asked_above(same, ABOVE_FIRST_MS), (true, None));
+        // What it offers, its work done, never rings.
+        let offer = |tree: &mut Snapshot| {
+            let mut asking = tree.agents.iter_mut().filter_map(|a| a.asks_above.as_mut());
+            asking.next().unwrap().offer = true;
+        };
+        assert_eq!(asked_above(offer, ABOVE_FIRST_MS * 9), (false, None));
+        // The one above is not there to read it: at once.
+        for change in [
+            |tree: &mut Snapshot| tree.agents[1].state = Some(AgentState::Stopped),
+            |tree: &mut Snapshot| tree.agents[1].alive = false,
+            |tree: &mut Snapshot| drop(tree.agents.remove(1)),
+        ] {
+            assert_eq!(asked_above(change, 1), (true, None));
+        }
     }
 
     #[test]

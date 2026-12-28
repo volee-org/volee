@@ -237,7 +237,7 @@ pub(super) fn place(
         Err(error) => return Err(format!("no agent was started: {error}")),
     }
     match plan.place {
-        Where::Tab(name) => in_tab(plan, adapters, name),
+        Where::Tab(name) => in_tab(plan, setup, adapters, name),
         Where::Background => in_background(plan, setup),
     }
 }
@@ -321,7 +321,12 @@ fn kind(plan: &Plan) -> &'static str {
 /// What a placed session says, and what to open for it in volee.
 pub(super) type Placed = (Vec<String>, Option<Attach>);
 
-fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<Placed, String> {
+fn in_tab(
+    plan: &Plan,
+    setup: &Setup,
+    adapters: &[Box<dyn Multiplexer>],
+    name: &str,
+) -> Result<Placed, String> {
     let adapter = adapters
         .iter()
         .find(|a| a.name() == name)
@@ -331,8 +336,12 @@ fn in_tab(plan: &Plan, adapters: &[Box<dyn Multiplexer>], name: &str) -> Result<
     } else {
         plan.record.name.clone()
     };
+    let own = Plan {
+        argv: with_own_settings(plan, setup)?,
+        ..plan.clone()
+    };
     let pane = adapter
-        .open_tab("", &tab, &plan.cwd, &plan.tab_argv())
+        .open_tab("", &tab, &plan.cwd, &own.tab_argv())
         .map_err(|error| error.to_string())?;
     thread::sleep(SETTLE);
     if adapter.exists(&pane) == Ok(false) {
@@ -431,16 +440,15 @@ fn background_command(
 /// environment it was itself started with: the launch of the first agent.
 /// Without the copy it would carry the launch of another agent, so it does not
 /// start: closing its mission could not prove what it left running, and
-/// nothing would say so.
+/// nothing would say so. The hook of that copy proves which session came (ADR
+/// 0059), in a tab too.
 pub(crate) fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String>, String> {
     let mut argv = plan.argv.clone();
     let Some(shared) = &setup.settings else {
         return Ok(argv);
     };
     let failed = |why: String| {
-        format!(
-            "cannot mark the background session with its own launch, so it is not started: {why}"
-        )
+        format!("cannot mark the session with its own launch, so it is not started: {why}")
     };
     let own = own_settings(plan, setup);
     let words = shared.display().to_string();
@@ -454,14 +462,75 @@ pub(crate) fn with_own_settings(plan: &Plan, setup: &Setup) -> Result<Vec<String
     let own_launch: Vec<_> = launch.cloned().collect();
     let text = fs::read_to_string(&*file)
         .map_err(|error| failed(format!("cannot read {file}: {error}")))?;
-    let text = settings_with(&text, &own_launch).map_err(failed)?;
+    let text = settings_with(&text, &own_launch, &plan.record.id, &setup.socket).map_err(failed)?;
     write_brief(&own, &text).map_err(failed)?;
     *file = own.display().to_string();
     Ok(argv)
 }
 
-/// The settings `text` with `env` added to the variables they set.
-fn settings_with(text: &str, env: &[(String, String)]) -> Result<String, String> {
+/// The events whose hook says which session the launch started: at once, and again
+/// while the daemon may not have heard it.
+const SAYS_IT_CAME: [&str; 3] = ["SessionStart", "UserPromptSubmit", "Stop"];
+
+/// Adds to the hooks of `settings` the one of the launch `id`, called as the others of
+/// volee are. It says it on `socket`, wherever its session runs: the background service
+/// of Claude Code has not got the variables of the client. Settings without hooks of
+/// volee get none: the person may have to say which session came.
+fn with_its_hook(settings: &mut serde_json::Value, id: &str, socket: &Path) {
+    let is_word = |c: char| c.is_ascii_alphanumeric() || c == '-';
+    if id.is_empty() || !id.chars().all(is_word) {
+        return;
+    }
+    for event in SAYS_IT_CAME {
+        let Some(entries) = settings
+            .get_mut("hooks")
+            .and_then(|hooks| hooks.get_mut(event))
+            .and_then(serde_json::Value::as_array_mut)
+        else {
+            continue;
+        };
+        let end = format!(" hook {event}");
+        let volee = entries
+            .iter()
+            .filter_map(|entry| entry.get("hooks")?.as_array())
+            .flatten()
+            .find_map(|hook| {
+                let start = hook.get("command")?.as_str()?.strip_suffix(&end)?;
+                Some((start.to_owned(), hook.get("timeout").cloned()))
+            });
+        let Some((volee, timeout)) = volee else {
+            continue;
+        };
+        // Right after the mark by which volee knows its own hooks.
+        let mark = volee_setup::hooks::MARKER;
+        let (mark, volee) = volee
+            .strip_prefix(mark)
+            .map_or(("", &*volee), |v| (mark, v));
+        let at = if socket.as_os_str().is_empty() {
+            String::new()
+        } else {
+            let socket = volee_mux::shell::quote(&socket.display().to_string());
+            format!("VOLEE_SOCKET={socket} ")
+        };
+        let mut hook = serde_json::json!({
+            "type": "command",
+            "command": format!("{mark}{at}{volee} hook came {id}"),
+        });
+        if let Some(timeout) = timeout {
+            hook["timeout"] = timeout;
+        }
+        entries.push(serde_json::json!({ "hooks": [hook] }));
+    }
+}
+
+/// The settings `text` with `env` added to the variables they set, and the hook of the
+/// launch `id`, which says it on `socket`.
+fn settings_with(
+    text: &str,
+    env: &[(String, String)],
+    id: &str,
+    socket: &Path,
+) -> Result<String, String> {
     let mut settings: serde_json::Value =
         serde_json::from_str(text).map_err(|error| error.to_string())?;
     let held = settings
@@ -474,6 +543,7 @@ fn settings_with(text: &str, env: &[(String, String)]) -> Result<String, String>
         env.iter()
             .map(|(name, value)| (name.clone(), value.clone().into())),
     );
+    with_its_hook(&mut settings, id, socket);
     serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())
 }
 
@@ -640,12 +710,37 @@ mod tests {
     #[test]
     fn the_settings_of_a_background_session_name_its_launch_and_keep_the_hooks() {
         let env = [(LAUNCH_VARIABLE.to_owned(), "own".to_owned())];
-        let text = settings_with(r#"{"hooks":{"Stop":[]},"env":{"A":"1"}}"#, &env).unwrap();
+        let written = r#"{"hooks": {
+            "SessionStart": [{"hooks": [{"type": "command", "timeout": 5,
+                "command": "VOLEE_HOOK=1 VOLEE_STATE_DIR='/a b' /bin/volee hook SessionStart"}]}],
+            "PreToolUse": [{"hooks": [{"type": "command", "command": "volee hook PreToolUse"}]}],
+            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "somebody else"}]}],
+            "Stop": []}, "env": {"A": "1"}}"#;
+        let socket = Path::new("/run/my volee.sock");
+        let text = settings_with(written, &env, "0c1d-2", socket).unwrap();
         let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+        // The hook that says which session came is called as the others are.
+        let hooks = |event: &str| settings["hooks"][event].as_array().unwrap().clone();
+        assert_eq!(hooks("SessionStart").len(), 2);
+        assert_eq!(
+            hooks("SessionStart")[1]["hooks"][0],
+            serde_json::json!({"type": "command", "timeout": 5,
+                "command": "VOLEE_HOOK=1 VOLEE_SOCKET='/run/my volee.sock' \
+                            VOLEE_STATE_DIR='/a b' /bin/volee hook came 0c1d-2"})
+        );
+        for (event, many) in [("PreToolUse", 1), ("UserPromptSubmit", 1), ("Stop", 0)] {
+            assert_eq!(hooks(event).len(), many, "{event}");
+        }
+        // Never a word a shell would read as something else.
+        assert!(
+            !settings_with(written, &env, "a; b", socket)
+                .unwrap()
+                .contains("hook came")
+        );
         assert_eq!(settings["env"]["VOLEE_LAUNCH"], "own");
         assert_eq!(settings["env"]["A"], "1");
         assert!(settings["hooks"]["Stop"].is_array());
-        assert!(settings_with("[]", &env).is_err());
+        assert!(settings_with("[]", &env, "own", socket).is_err());
     }
 
     #[test]

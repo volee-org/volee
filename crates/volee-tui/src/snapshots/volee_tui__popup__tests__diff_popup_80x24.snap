@@ -25,4 +25,4 @@ expression: "screen(&mut app, width, height)"
 ║                                                                              ║
 ║                                                                              ║
 ║                                                                              ║
-╚═ q closes it · keys go to the diff ══════════════════════════════════════════╝
+╚═ q closes it   every key goes to the diff ═══════════════════════════════════╝

@@ -128,6 +128,7 @@ struct World {
     roles: RolesFile,
     missions: Vec<MissionCard>,
     agents: Vec<UiAgent>,
+    whole: bool,
     digest: Digest,
     conversation: Option<bool>,
     doubt: Option<String>,
@@ -174,6 +175,7 @@ impl World {
                 ..MissionCard::default()
             }],
             agents: Vec::new(),
+            whole: true,
             digest,
             conversation: Some(true),
             doubt: None,
@@ -197,6 +199,7 @@ impl World {
             roles: &self.roles,
             missions: &self.missions,
             agents: &self.agents,
+            whole: self.whole,
             digest: &|_| Arc::clone(&digest),
             awaited: &|_| awaited,
             ended: &|_, _| false,
@@ -457,6 +460,23 @@ fn a_released_worker_is_not_there_even_linked_by_hand() {
         at: NOW,
     });
     assert_eq!(world.rows(), []);
+}
+
+/// git is still read: it may have nothing left to do, and "all" would start it.
+#[test]
+fn one_that_just_ended_is_proposed_once_git_was_read_for_it() {
+    let mut world = World::new();
+    world.agents = vec![UiAgent {
+        unread: true,
+        ..world.agent("s-api", false)
+    }];
+    assert_eq!(world.scene(false).len(), 0);
+    world.agents[0].unread = false;
+    assert_eq!(world.scene(false).len(), 1);
+    // A daemon that just started shows who was cut before git says anything.
+    world.agents[0].unread = true;
+    world.whole = false;
+    assert_eq!(world.scene(false).len(), 1);
 }
 
 /// A stopped worker with no commit whose last turn ended: each thing that may

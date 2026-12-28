@@ -315,6 +315,10 @@ pub struct UiAgent {
     /// asked nothing volee holds (ADR 0065).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits_for_person: Option<WaitsForPerson>,
+    /// Its turn ended with a question that the agent above it reads first, in the
+    /// report on it. With no answer it becomes [`Self::waits_for_person`] (ADR 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks_above: Option<AsksAbove>,
     /// Since when it has been in this state, in milliseconds since the Unix
     /// epoch, when known.
     pub since: Option<i64>,
@@ -529,6 +533,20 @@ pub struct WaitsForPerson {
     pub declared: bool,
 }
 
+/// The question that ended the turn of an agent, while the one above it has it
+/// (ADR 0065).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AsksAbove {
+    /// Since when, in milliseconds since the Unix epoch.
+    pub since: i64,
+    /// The question, on one line.
+    pub why: String,
+    /// It said in the same turn what came of its action: it offers something more,
+    /// and nothing waits for the answer.
+    #[serde(default)]
+    pub offer: bool,
+}
+
 /// Where an agent may go on, when nothing proves it (ADR 0063).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Doubt {
@@ -716,9 +734,18 @@ pub struct MayBe {
     /// The session that agent had, when it may go on in this one (ADR 0063).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub went_from: Option<String>,
+    /// The other launches it may be of as well: two missions may each have an agent of
+    /// one name in one repository.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Self>,
 }
 
 impl MayBe {
+    /// Every launch it may be of, the likeliest first.
+    pub fn all(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(&self.others)
+    }
+
     /// What it would be: `the worker of checkout`.
     pub fn what(&self) -> String {
         let place = match self.place {
@@ -744,8 +771,8 @@ impl MayBe {
             );
         }
         format!(
-            "it has the name and the folder of {} volee launched, and nothing proves that it is \
-             that one. The person says what it is with L in volee",
+            "it may be {} volee launched, and nothing proves that it is that one. The person \
+             says what it is with L in volee",
             self.what()
         )
     }

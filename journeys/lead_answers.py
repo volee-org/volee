@@ -16,6 +16,7 @@ what an agent says.
 """
 import json
 import os
+import re
 import time
 
 import common as C
@@ -42,6 +43,16 @@ def answers_run(agent):
     """The `volee answer` commands `agent` ran, with what volee printed."""
     return [c for c in agent.tool_calls("Bash") if " answer " in (c["input"].get("command") or "")
             or SCRIPT in (c["input"].get("command") or "")]
+
+
+# What `volee ls` says of an agent that calls the person, at the start of its state: a question, a
+# permission, a wait read in its last words. Each rings, as an opinion asked for does.
+CALLS = re.compile(r"  (question|permission|waits for you|seems to wait)\b|, would like your opinion\b")
+
+
+def calling(listing):
+    """The names of the agents that call the person, in what `volee ls` printed."""
+    return [line.split()[0] for line in listing.splitlines() if CALLS.search(line)]
 
 
 def rung_for(worker, sounds):
@@ -73,8 +84,7 @@ def run(j):
         """The sounds made for a question of `worker`, each as who asked then."""
         made = [os.path.join(played, n) for n in os.listdir(played) if n.endswith(".txt")]
         made.sort(key=lambda path: os.stat(path).st_mtime_ns)
-        return rung_for(worker, [[line.split()[0] for line in J.read_text(path).splitlines()
-                                  if " question " in line] for path in made])
+        return rung_for(worker, [calling(J.read_text(path)) for path in made])
     j.config(ON + sound)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()

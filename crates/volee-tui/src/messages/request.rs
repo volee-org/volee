@@ -57,6 +57,7 @@ impl Kind {
             Self::Elsewhere => ("◉", red, "asks in its own terminal"),
             Self::InWords { declared: true } => ("◉", red, "waits for you"),
             Self::InWords { declared: false } => ("◉", red, "seems to wait for you"),
+            Self::AsksAbove => ("◉", theme::YELLOW.into(), "asked the agent above it"),
             Self::Failed => ("◉", red, "stopped"),
             Self::Unstarted => ("◉", red, "did not start yet"),
             Self::ToRead => ("✓", theme::GREEN.into(), "has finished"),
@@ -794,7 +795,7 @@ fn answered(app: &mut App, buffer: &mut Buffer, area: Rect, given: &Given) {
         name.push(span(role, fg(theme::DIM)));
     }
     let state = match given.way {
-        Way::Waits(_) => ("◷ waits for your answer to leave", bold(theme::YELLOW)),
+        Way::Waits(_) => ("◷ your answer leaves", bold(theme::YELLOW)),
         Way::Left => ("◷ your answer is on its way", bold(theme::YELLOW)),
         Way::Arrived(_) => ("✓ has your answer", bold(theme::GREEN)),
         Way::Aside(_) => ("goes on without an answer", bold(theme::DIM)),

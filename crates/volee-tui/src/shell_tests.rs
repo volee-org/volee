@@ -290,6 +290,44 @@ fn the_bottom_line_always_names_the_windows_the_menu_the_keys_and_q() {
 }
 
 #[test]
+fn the_settings_are_named_at_the_bottom_and_in_the_menu() {
+    let settings = Press::Key(KeyCode::Char(','));
+    for (width, height) in SIZES {
+        for shape in [Shape::Tree, Shape::List] {
+            let mut app = three_wait();
+            let mut machine = app.snapshot.clone();
+            machine.settings = crate::settings::invented();
+            app.take(machine);
+            app.put_shape(shape);
+            let shown = screen(&mut app, width, height);
+            let last = shown.lines().last().unwrap();
+            let at = |word: &str| last.find(word);
+            // The first thing that goes in a narrow terminal: the menu has it.
+            assert_eq!(at(", settings").is_some(), width >= 100, "{width}: {last}");
+            if width >= 100 {
+                assert!(at("↵ open") < at("M Messages"), "{last}");
+                assert!(at("W Worktrees") < at(", settings"), "{last}");
+                assert!(at(", settings") < at("menu"), "{last}");
+                app.do_press(settings.clone());
+                assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+                app.overlay = None;
+            }
+            // In the menu at every size, with its key alone too.
+            letter(&mut app, ' ');
+            let menu = screen(&mut app, width, height);
+            let line = menu.lines().find(|line| line.contains(" settings "));
+            let line = line.unwrap_or_else(|| panic!("{width}x{height}\n{menu}"));
+            assert!(line.contains(", settings"), "{line}");
+            for end in ["␣ leader", "agents…", "quit", "esc close"] {
+                assert!(menu.contains(end), "{width}x{height} {end}\n{menu}");
+            }
+            letter(&mut app, ',');
+            assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+        }
+    }
+}
+
+#[test]
 fn as_many_are_at_work_on_the_top_line_as_on_the_filter() {
     let mut app = three_wait();
     app.take(snapshot());
@@ -490,6 +528,9 @@ fn a_on_a_mission_adds_an_action_and_answers_nothing() {
     }
     assert_eq!(letter(&mut app, 'a'), None);
     assert!(matches!(app.act.mode, Mode::Ask(_)), "{:?}", app.act.mode);
+    // The bottom line says what the window does.
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.contains("↵ ask") && !line.contains("send"), "{line}");
     assert_eq!(app.snapshot.decisions.len(), 1);
     // `n` goes to who waits, there as everywhere.
     key(&mut app, KeyCode::Esc);
@@ -903,6 +944,97 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
         let mark = sign(&head, "◐", crate::theme::YELLOW);
         assert!(mark.is_some(), "{size:?}: {}", words(&head));
     }
+}
+
+/// The overview has the mark too, at the end of the line, where nothing else goes:
+/// no sign of any line moves for it.
+#[test]
+fn the_overview_marks_an_opinion_and_moves_nothing() {
+    let long = "a-name-longer-than-its-room-".repeat(4);
+    for size in SIZES {
+        for name in ["nightly-deps", long.as_str()] {
+            let mut app = one_opinion(name);
+            app.selected = Some("nightly-deps".to_owned());
+            screen(&mut app, size.0, size.1);
+            letter(&mut app, '-');
+            screen(&mut app, size.0, size.1);
+            // The tree is drawn after the rail.
+            let line = app.hits.iter().rfind(|hit| hit.1 == "nightly-deps");
+            let line = line.unwrap().0;
+            let of = |app: &mut App| {
+                let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+                crate::draw::draw(app, &mut buffer);
+                let cells = (line.x..line.right()).map(|x| &buffer[(x, line.y)]);
+                let line = cells.map(|cell| (cell.symbol().to_owned(), cell.fg));
+                let line = line.collect::<Vec<_>>();
+                let inside = app.zoom.area.inner(ratatui::layout::Margin::new(1, 1));
+                let all = inside.positions().map(|at| buffer[at].symbol().to_owned());
+                (line, all.collect::<String>())
+            };
+            let (asks, all) = of(&mut app);
+            let text = words(&asks);
+            assert!(sign(&asks, "◐", crate::theme::YELLOW).is_some(), "{text}");
+            assert!(text.trim_end().ends_with(" ◐"), "{size:?}: {text}");
+            assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
+            app.opinions.clear();
+            let (quiet, still) = of(&mut app);
+            assert_eq!(words(&quiet), text.replace('◐', " "), "{size:?}");
+            assert_eq!(all.replace('◐', " "), still, "{size:?}");
+        }
+    }
+}
+
+#[test]
+fn the_list_has_the_changes_whole() {
+    for size in SIZES {
+        let mut app = app();
+        let mut agents = app.snapshot.agents.iter_mut();
+        let agent = agents.find(|a| a.session_id == "web-checkout").unwrap();
+        let mut changes = crate::fixture::changes(9, 212, 118, 3);
+        changes.dirty = true;
+        agent.changes = Some(changes);
+        app.put_shape(Shape::List);
+        let text = screen(&mut app, size.0, size.1);
+        assert!(text.contains("+212 −118 ↑3 dirty"), "{size:?}\n{text}");
+    }
+}
+
+#[test]
+fn the_bottom_line_names_the_keys_and_the_detail() {
+    let mut app = app();
+    letter(&mut app, '?');
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.starts_with(" KEYS "), "{line}");
+    key(&mut app, KeyCode::Esc);
+    app.overlay = Some(Overlay::Card);
+    let line = last_line(&mut app, (120, 40));
+    assert!(line.starts_with(" DETAIL "), "{line}");
+}
+
+#[test]
+fn the_menu_names_an_agent_only_where_it_acts_on_one() {
+    let mut app = app();
+    for (group, named) in [('a', true), ('u', false)] {
+        app.overlay = Some(Overlay::Leader(vec![group]));
+        let text = screen(&mut app, 120, 40);
+        assert_eq!(text.contains("applies to"), named, "{group}\n{text}");
+    }
+}
+
+/// Every line of the keys is whole at the least width.
+#[test]
+fn no_line_of_the_keys_is_cut() {
+    let mut app = app();
+    app.overlay = Some(Overlay::Help);
+    let text = screen(&mut app, 80, 84);
+    for said in [
+        "its version, its release",
+        "free its builds, all; its setup",
+    ] {
+        assert!(text.contains(said), "{said}\n{text}");
+    }
+    let at = |words: &str| text.find(words).unwrap();
+    assert!(at("free its builds") < at("ACTIONS (+"), "{text}");
 }
 
 /// After what is blocked, before what is to read, in the list and for `n`.

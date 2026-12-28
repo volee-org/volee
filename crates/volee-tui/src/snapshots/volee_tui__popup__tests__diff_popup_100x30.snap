@@ -5,30 +5,30 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 ╔═ diff · web-checkout · against main ═══════════════════════════════════════════════════╗
 ╭─ RA║src/cart.rs                                                                             ║━━━━┓
-│ ▾ L║+ let total = 3;                                                                        ║╮   ┃
-│   ◆║                                                                                        ║│   ┃
-│    ║                                                                                        ║│   ┃
-│ ▾ M║                                                                                        ║╯   ┃
-│   ◆║                                                                                        ║    ┃
-│   ◆║                                                                                        ║ ─╮ ┃
-│    ║                                                                                        ║… │ ┃
-│ ▾ O║                                                                                        ║  │ ┃
-│   ●║                                                                                        ║──╯ ┃
-│   ○║                                                                                        ║ ━┓ ┃
-│    ║                                                                                        ║  ┃ ┃
-│    ║                                                                                        ║  ┃ ┃
-╰─ ? ║                                                                                        ║━━┛ ┃
-╭─ ap║                                                                                        ║ ─╮ ┃
-│ ◉ p║                                                                                        ║% │ ┃
-│ Bas║                                                                                        ║… │ ┃
-│ tes║                                                                                        ║──╯ ┃
-│ Run║                                                                                        ║ ─╮ ┃
-│ rep║                                                                                        ║… │ ┃
-│ bra║                                                                                        ║% │ ┃
-│ cha║                                                                                        ║──╯ ┃
+│ ▾ L║+ let total = 3;                                                                        ║    ┃
+│   ◆║                                                                                        ║8%  ┃
+│    ║                                                                                        ║8%  ┃
+│ ▾ M║                                                                                        ║8%  ┃
+│   ◆║                                                                                        ║8%  ┃
+│   ◆║                                                                                        ║n   ┃
+│    ║                                                                                        ║n   ┃
+│ ▾ O║                                                                                        ║n   ┃
+│   ●║                                                                                        ║in  ┃
+│   ○║                                                                                        ║n   ┃
+│    ║                                                                                        ║8%  ┃
+│    ║                                                                                        ║2%  ┃
+╰─ ? ║                                                                                        ║    ┃
+╭─ ap║                                                                                        ║    ┃
+│ ◉ p║                                                                                        ║    ┃
+│ Bas║                                                                                        ║    ┃
+│ tes║                                                                                        ║    ┃
+│ Run║                                                                                        ║    ┃
+│ rep║                                                                                        ║    ┃
+│ bra║                                                                                        ║    ┃
+│ cha║                                                                                        ║    ┃
 │ mis║                                                                                        ║    ┃
 │ rol║                                                                                        ║    ┃
 │ mod║                                                                                        ║    ┃
-│ ctx╚═ q closes it · keys go to the diff ════════════════════════════════════════════════════╝    ┃
-╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
- DIFF   q closes it · keys go to the diff
+│ ctx╚═ q closes it ══════════════════════════════════════════════════════════════════════════╝    ┃
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+ DIFF   in the diff: every key goes to it

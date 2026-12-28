@@ -2,12 +2,12 @@
 source: crates/volee-tui/src/asks/tests.rs
 expression: shown
 ---
-━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━ 80x22 ━━
+━ INSERT  ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-x╔═ web-checkout has your answer ═════════════════════════════════════════════╗x
+x╔═ Your answer to web-checkout leaves ═══════════════════════════════════════╗x
 x║                                                                            ║x
 x║     O>     web-checkout · worker of checkout                               ║x
-x║     WC     ◷ waits for your answer to leave                                ║x
+x║     WC     ◷ your answer leaves                                            ║x
 x║                                                                            ║x
 x║                                                                            ║x
 x║  Your answer: “red”                                                        ║x
@@ -25,4 +25,4 @@ x║  ↵ go on   u undo   o its conversation   esc back to lead-shop           
 x║                                                                            ║x
 x╚════════════════════════════════════════════════════════════════════════════╝x
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  FOR YOU   keys answer here, none goes to the agent  ctrl+q back to lead-shop
+  FOR YOU   keys answer here, none goes to lead-shop

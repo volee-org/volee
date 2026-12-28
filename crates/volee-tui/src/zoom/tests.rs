@@ -491,6 +491,38 @@ fn a_mission_where_all_rests_says_who_says_what_comes_next() {
     assert!(shown.contains(next), "{shown}");
 }
 
+/// Its question is with the agent above it: it does not rest, and all does not.
+#[test]
+fn who_asked_the_agent_above_is_not_said_to_rest() {
+    use volee_core::AgentState::Idle;
+    let asks = |count: usize| {
+        let mut machine = team(count, false);
+        for agent in &mut machine.agents {
+            agent.state = Some(Idle);
+            agent.last_said = None;
+            agent.waits_for_person = None;
+        }
+        let api = machine.agents.iter_mut();
+        let api = api.into_iter().find(|a| a.session_id == "cart-api");
+        api.unwrap().asks_above = Some(volee_proto::ui::AsksAbove {
+            since: NOW - 60_000,
+            why: "Do I keep the old totals?".to_owned(),
+            offer: false,
+        });
+        machine
+    };
+    for (count, size) in [(2, ALONE), (8, (80, 24))] {
+        let mut app = on("cart", asks(count), size);
+        zoom(&mut app);
+        let who = app.above_it(app.agent("cart-api").unwrap());
+        let shown = flat(&screen(&mut app, size));
+        let asked = format!("cart-api asked {who}: Do I keep the old totals?");
+        assert!(shown.contains(&asked), "{size:?} {shown}");
+        assert!(!shown.contains("Everything rests"), "{size:?} {shown}");
+        assert!(!shown.contains("cart-api rests"), "{size:?} {shown}");
+    }
+}
+
 /// The mission of `team` where all is done, committed and delivered: cart-api has
 /// a branch of its own, cart-web works right on that of the mission.
 fn all_done() -> Snapshot {
