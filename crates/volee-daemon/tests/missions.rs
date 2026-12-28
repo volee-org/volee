@@ -5031,6 +5031,25 @@ async fn post(addr: std::net::SocketAddr, event: &'static str, body: String) -> 
     answer
 }
 
+/// A program that really runs, until the end of the test. An answer goes only to an agent
+/// whose process is there, and `ps` is asked: on Linux it says of a number no machine has
+/// that nothing runs there, on a Mac only that it is too large.
+struct Running(std::process::Child);
+
+impl Running {
+    fn start() -> Self {
+        let mut sleeps = std::process::Command::new("sleep");
+        Self(sleeps.arg("600").spawn().unwrap())
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// An agent says that a session of the person is the one it launched (ADR 0059): that
 /// session gets no role, and nothing that comes with one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -5047,7 +5066,8 @@ async fn a_session_of_the_person_is_never_the_agent_another_one_says() {
     git(&world.repo, &["worktree", "add", "-q", "-b", "draft", path]);
     std::fs::write(folder.join("draft.rs"), "1\n").unwrap();
     // Listed later, under the name of the launch.
-    let pid = common::a_process();
+    let program = Running::start();
+    let pid = program.0.id();
     world.list_as(THEIRS, "theirs", Some(&folder), pid);
     let there = |s: &Snapshot| agent(s, THEIRS).is_some_and(|a| a.may_be.is_some());
     let shown = agent(&world.snapshot(there).await, THEIRS).unwrap();
@@ -5122,7 +5142,8 @@ async fn an_agent_is_the_one_of_its_launch_once_its_hook_says_so() {
     let given = world.launched("cart", None, common::a_process()).await;
     world.launched_long_ago(boss, &given, "till", ITS).await;
     let folder = given.seat.unwrap().folder;
-    let pid = common::a_process();
+    let program = Running::start();
+    let pid = program.0.id();
     world.list_as(ITS, "till", Some(&folder), pid);
     // Nothing proves it yet: it may be that one.
     world
