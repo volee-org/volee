@@ -161,8 +161,7 @@ def run(j):
             .format(time.time() - asked), result and not result["error"],
             result and result["result"][:100])
     j.check("and the command ran", os.path.exists(os.path.join(j.sandbox.trials, held)))
-    C.back(ui)
-    ui.keys("q")
+    C.quits(ui)
 
     # c. No daemon.
     j.require("the daemon stops", j.stop_daemon())

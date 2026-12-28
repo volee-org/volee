@@ -130,8 +130,11 @@ def run(j):
 
     # ---- the view ends in the middle of a sentence ----------------------------------------
     time.sleep(3)
-    if "volee-ended" not in ui.screen() and not C.shape(ui):
-        ui.keys("Escape")  # The window that gives a text back, when its request left meanwhile.
+    for _ in texts:
+        if "volee-ended" in ui.screen() or C.shape(ui):
+            break
+        # A window gives each text back, when its request left meanwhile.
+        ui.keys("Escape", pause=1)
     C.to_tree(ui)
     j.require("the conversation opens again, to write", K.talk_to(j, ui, talk))
     burst("a", "a")

@@ -4,7 +4,6 @@
 """
 import os
 import re
-import time
 
 import common as C
 import journey as J
@@ -121,9 +120,7 @@ def run(j):
     j.check("the cursor is on the newest line", "▸" in newest.partition("║")[2], newest.strip()[:80])
     C.show(ui, "Messages")
     j.check("back in Messages the same state shows", ui.sees("1 to read"))
-    C.back(ui)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
