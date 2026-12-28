@@ -203,7 +203,7 @@ export const GUIDE = {
         ['Press <kbd>↵</kbd> to send it.', 'It leaves after five seconds: <kbd>u</kbd> takes it back until then.']],
         end: 'search-spike goes back to work. In volee, you could also have answered in its conversation.' },
       { name: 'Refuse a risky command', steps: [
-        ['Open <kbd>M</kbd>, then <b>search-spike</b>: it asks for a permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
+        ['Open <kbd>M</kbd>, then <b>search-spike</b>: it asks for permission.', 'It wants to delete the whole <code>data</code> folder to empty one index.'],
         ['Read the red line, then choose <kbd>2</kbd>, Deny.', 'volee says what the command does when it knows it. It stays silent when it does not.'],
         ['Press <kbd>↵</kbd> to send the refusal.', 'No answer is never a yes: if you do nothing, volee approves nothing.']],
         end: 'The command never ran. search-spike looks for another way.', wrong: 'You allowed it. Nothing is deleted here, but in a real project the folder would be gone.' },

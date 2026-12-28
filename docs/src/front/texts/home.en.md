@@ -53,7 +53,7 @@ has moved since, volee refuses. The branch stays, and the journal keeps the trac
 ## The problem
 
 One agent is easy to follow. With four, in three projects, you go from terminal to
-terminal. One stopped ten minutes ago to ask you something. Another has finished, and
+terminal. One has been waiting ten minutes for your answer. Another has finished, and
 you do not know what it changed. The last two may be editing the same file.
 
 The agents write fast. What runs short is your attention. volee answers three questions
@@ -92,12 +92,12 @@ Whatever you take, a permission comes straight to you, and you can open any agen
 
 ## A question, or just your opinion
 
-**A stopped agent**, red `◉`, cannot go on without you. It comes before everything else, and
+**A blocked agent**, red `◉`, cannot go on without you. It comes before everything else, and
 a question also plays a sound. Answer in its conversation, or in Messages, which gathers them
 all: the first answer counts. Your silence is never a yes.
 
 **An agent that would like your opinion**, yellow `◐`, goes on working. It can show you a
-page, a picture or a file. It comes after those that are stopped, with no sound unless you
+page, a picture or a file. It comes after those that are blocked, with no sound unless you
 want one. Here too, you can simply tell it.
 
 ## Before anything is merged or deleted
@@ -196,7 +196,7 @@ time if you turned automatic review on. Both can be switched off.
 Watching your agents: no. These use your Claude quota: that line about each agent (a short
 call to a small model), AI reviews, and the help of an AI at the first start if you accept
 it. And whatever reaches a resting agent starts it again: a message, a report from an agent
-under it, the next step of a mission. The first start leaves automatic review off unless you
+under it, the next action of a mission. The first start leaves automatic review off unless you
 tick it. If you skip that step, it is on.
 
 ### Do I need tmux, or another multiplexer?

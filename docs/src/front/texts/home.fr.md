@@ -24,7 +24,7 @@ rien.
 ### 2. Vous parlez à un agent
 
 Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille et ne vous attend
-pas. `↵` ouvre sa conversation, pour la lire. `i` permet de lui écrire, et il s'occupe de votre
+pas. `↵` ouvre sa conversation : vous pouvez la lire. `i` permet de lui écrire, et il s'occupe de votre
 demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
 ### 3. Vous voyez tout ce qui vous attend
@@ -53,15 +53,15 @@ branche a bougé depuis, volee refuse. La branche reste, et le journal garde la 
 ## Le problème
 
 Un agent, c'est facile à suivre. Avec quatre, dans trois projets, vous passez d'un terminal
-à l'autre. L'un s'est arrêté il y a dix minutes pour vous poser une question. Un autre a
+à l'autre. L'un attend depuis dix minutes que vous répondiez à sa question. Un autre a
 fini, et vous ne savez pas ce qu'il a changé. Les deux derniers modifient peut-être le même
 fichier.
 
 Les agents écrivent vite. Ce qui manque, c'est votre attention. volee répond à trois
 questions, à tout moment :
 
-- **Qui m'attend ?** Avec son nom, et depuis quand.
-- **Qu'est-ce qui est fini ?** Avec ce qui a changé, et ce qui reste à faire.
+- **Qui m'attend ?** Avec son nom et depuis quand.
+- **Qu'est-ce qui est fini ?** Avec ce qui a changé et ce qui reste à faire.
 - **Qui travaille sur quoi ?** Et pour qui.
 
 ## Une mission, une branche
@@ -85,21 +85,21 @@ où il y a plus à faire.
 2. **Plusieurs tâches sans lien.** Un **worker** pour chacune, dans sa propre copie du projet, pour
    qu'ils ne se gênent pas.
 3. **Trop de choses à suivre.** Un **lead**. Vous lui dites ce que vous voulez. Il lance les workers
-   et vous dit où en sont les choses. Lui-même ne code pas.
+   et vous tient au courant. Lui-même ne code pas.
 4. **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Une **mission** : son
    coordinateur partage l'objectif entre des workers et les suit jusqu'au bout.
 
-Dans tous les cas, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir n'importe quel
-agent pour lui parler. [Lequel prendre](guides/roles.md)
+Dans tous les cas, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir
+n'importe quel agent pour lui parler. [Lequel prendre](guides/roles.md)
 
 ## Une question, ou juste votre avis
 
-**Un agent arrêté**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
+**Un agent bloqué**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
 et une question déclenche aussi un son. Répondez dans sa conversation, ou dans Messages, qui
 les réunit toutes : la première réponse compte. Votre silence ne vaut jamais accord.
 
 **Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
-une page, une image ou un fichier. Il passe après ceux qui sont arrêtés et ne sonne que si
+une page, une image ou un fichier. Il passe après ceux qui sont bloqués et ne sonne que si
 vous le voulez. Là aussi, vous pouvez répondre dans sa conversation.
 
 ## Avant de fusionner ou d'effacer
@@ -124,7 +124,7 @@ demandez. [Est-ce sans danger ?](security.md) dit tout.
 rappel, des heures de silence. Ce qui décide à votre place ou utilise votre quota : la
 relecture automatique, et si un lead peut répondre aux questions pour vous. Et l'apparence :
 le thème, les animations. Un changement s'applique tout de suite. `tab` passe à l'agent
-sélectionné : son modèle, son niveau d'effort, son mode de permission.
+sélectionné : son modèle, son niveau d'effort, son mode d'autorisation.
 
 Vous préférez un fichier ? `config.lua` l'emporte toujours, et volee n'y touche plus une fois
 qu'il existe :
@@ -200,7 +200,7 @@ fois si vous avez activé la relecture automatique. Les deux se coupent.
 Suivre vos agents : non. Ce qui utilise votre quota Claude : cette ligne sur chaque agent (un
 appel court à un petit modèle), les relectures par IA, et l'aide d'une IA au premier démarrage
 si vous l'acceptez. De plus, tout ce qui parvient à un agent au repos le fait repartir : un
-message, le compte rendu d'un agent sous ses ordres, l'étape suivante d'une mission. Le premier
+message, le compte rendu d'un agent sous ses ordres, l'action suivante d'une mission. Le premier
 démarrage laisse la relecture automatique désactivée, sauf si vous la cochez. Si vous sautez
 cette étape, elle est activée.
 
