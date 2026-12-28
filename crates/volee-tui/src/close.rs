@@ -183,8 +183,6 @@ pub struct Report {
     pub unanswered: usize,
     /// Agents stopped.
     pub stopped: Vec<String>,
-    /// Why the daemon did not say whether they might be, when it did not.
-    pub unheard: Option<String>,
     /// Agents left alone, with why.
     pub untouched: Vec<Note>,
     /// Worktrees removed.
@@ -683,7 +681,6 @@ impl Plan {
             resumed: self.resumed,
             undone: self.undone.clone(),
             unanswered: self.unanswered,
-            unheard: None,
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
@@ -751,11 +748,6 @@ impl Report {
         lines.extend(self.action_lines());
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
-            if let Some(why) = &self.unheard {
-                lines.push(format!(
-                    "  Stopped without the word of the daemon, which was asked and did not say: {why}."
-                ));
-            }
         }
         for tidy in &self.tidied {
             if tidy.branches.is_empty() {
@@ -1194,18 +1186,27 @@ pub fn plan_for(
 /// then it wakes nobody about the mission's agents, and it never starts again
 /// the ones stopped here (ADR 0030).
 struct Announced<'a> {
-    /// Why the daemon did not answer, when it did not.
-    unheard: Option<String>,
     mission: &'a str,
     by: Option<&'a str>,
     socket: &'a Path,
 }
 
 impl<'a> Announced<'a> {
-    fn new(plan: &'a Plan, closing: &'a Closing, reach: &'a Reach) -> Result<Self, String> {
+    fn new(
+        plan: &'a Plan,
+        closing: &'a Closing,
+        reach: &'a Reach,
+        judged: Duration,
+    ) -> Result<Self, String> {
         let by = closing.by.as_deref();
+        // Taken back when it is dropped, even when nothing says that it was heard.
+        let told = Self {
+            mission: &plan.mission,
+            by,
+            socket: &reach.socket,
+        };
         let sessions = plan.stop.iter().map(|stop| stop.session.clone()).collect();
-        let unheard = end::allowed(
+        end::allowed(
             &reach.socket,
             EndingParams {
                 sessions,
@@ -1215,13 +1216,9 @@ impl<'a> Announced<'a> {
                 ends: true,
                 by: by.map(str::to_owned),
             },
+            judged,
         )?;
-        Ok(Self {
-            unheard,
-            mission: &plan.mission,
-            by,
-            socket: &reach.socket,
-        })
+        Ok(told)
     }
 }
 
@@ -1267,12 +1264,23 @@ const SETTLE: (u32, Duration) = (8, Duration::from_millis(1000));
 /// # Errors
 ///
 /// The daemon's refusal or failure to close the mission, in words.
-#[allow(clippy::too_many_lines)] // One story, told in order.
 pub fn run(
     plan: &Plan,
     closing: &Closing,
     reach: &Reach,
     say: &(dyn Fn(&str) + Sync),
+) -> Result<Report, String> {
+    run_within(plan, closing, reach, say, end::JUDGED)
+}
+
+/// The same, when the daemon has `judged` to say whether the agents may be stopped.
+#[allow(clippy::too_many_lines)] // One story, told in order.
+fn run_within(
+    plan: &Plan,
+    closing: &Closing,
+    reach: &Reach,
+    say: &(dyn Fn(&str) + Sync),
+    judged: Duration,
 ) -> Result<Report, String> {
     still_allowed(plan, closing, reach)?;
     let mut report = Report {
@@ -1289,13 +1297,12 @@ pub fn run(
     let mut under_lead = plan.under_lead.clone();
     let mut leaves = plan.leaves.clone();
     let mut all_stopped = true;
-    let held = Announced::new(plan, closing, reach).map_err(|why| {
+    let _closing = Announced::new(plan, closing, reach, judged).map_err(|why| {
         if why.starts_with(volee_proto::mission::NOT_CLOSED) {
             return why;
         }
         format!("{} {why}", volee_proto::mission::NOT_CLOSED)
     })?;
-    report.unheard.clone_from(&held.unheard);
     // Read again before the agents are stopped: afterwards the link is lost.
     let (before, mut blind) = match tied_now(plan, reach) {
         Ok(now) => (announced(plan, now), None),

@@ -117,6 +117,10 @@ pub(crate) async fn set_aside(
         .into_iter()
         .find(|row| acts::same(&row.path, &path) && acts::same(&row.repo, &repo));
     let Some(row) = row else {
+        if !list.silent.is_empty() {
+            let repo = repo.display();
+            return Ok(no(format!("git did not answer for {repo}, try again")));
+        }
         return Ok(no("volee does not list this worktree"));
     };
     let entire = match row.mission.clone() {

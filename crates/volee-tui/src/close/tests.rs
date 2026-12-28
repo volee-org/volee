@@ -374,7 +374,6 @@ fn the_report_says_what_was_stopped_tidied_and_kept() {
         dry_run: true,
         resumed: false,
         decided: Vec::new(),
-        unheard: None,
         stopped: vec!["api".to_owned()],
         untouched: vec![Note {
             name: "web".to_owned(),
@@ -621,10 +620,7 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_fails() {
     let lines: Vec<&str> = why.lines().collect();
     assert_eq!(lines[0], "Done before the close failed:");
     assert_eq!(lines[1], "Stopped: api, web.");
-    // The daemon was asked whether they might be, and gave no word.
-    let unheard = "  Stopped without the word of the daemon, which was asked and did not say: ";
-    assert!(lines[2].starts_with(unheard), "{why}");
-    assert!(lines[3].starts_with("Not touched: db: "), "{why}");
+    assert!(lines[2].starts_with("Not touched: db: "), "{why}");
     let failed = lines.len() - 2;
     assert!(
         lines[failed].starts_with("The close is not finished: "),
@@ -1380,10 +1376,10 @@ fn what_no_agent_of_the_mission_stays_with_is_not_to_close_again() {
 
 /// No agent works, and the rest fails.
 fn at_rest(method: &str) -> Result<Value, String> {
-    if method == "ui.subscribe" {
-        Ok(serde_json::to_value(snapshot(Vec::new())).unwrap())
-    } else {
-        Err("no such luck".to_owned())
+    match method {
+        "ui.subscribe" => Ok(serde_json::to_value(snapshot(Vec::new())).unwrap()),
+        "records.ending" => Ok(json!({})),
+        _ => Err("no such luck".to_owned()),
     }
 }
 
@@ -1756,4 +1752,63 @@ fn an_agent_that_went_back_to_work_is_not_stopped_by_the_close() {
     // One the person knows to be frozen says so too, and they agreed.
     stop_one(&stop, true, &reach, &|_| {}).unwrap();
     assert_eq!(fs::read_to_string(&stops).unwrap(), "stop id1\n");
+}
+
+/// Agents are stopped on the word of the daemon only: a no that takes its time is
+/// heard, and silence is no yes.
+#[test]
+fn a_close_waits_for_the_word_of_the_daemon_and_takes_no_silence_for_a_yes() {
+    use std::os::unix::fs::PermissionsExt;
+    let close = |takes: Option<Duration>, waits: Duration| {
+        let dir = tempfile::tempdir().unwrap();
+        let (claude, stops) = (dir.path().join("claude"), dir.path().join("stops"));
+        let script = format!(
+            "#!/bin/sh\n[ \"$1\" = agents ] && {{ echo '[{{\"sessionId\":\"w1\",\"kind\":\
+             \"background\",\"id\":\"id1\"}}]'; exit 0; }}\necho $1 $2 >> '{}'\n",
+            stops.display()
+        );
+        fs::write(&claude, script).unwrap();
+        fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
+        let reach = Reach {
+            claude: claude.to_string_lossy().into_owned(),
+            ..reach_of(dir.path())
+        };
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&asked);
+        fake_daemon(&reach.socket, move |method, params| {
+            if method != "records.ending" {
+                return Some(at_rest(method));
+            }
+            let ends = params["ends"] == json!(true);
+            log.lock().unwrap().push(ends);
+            if ends {
+                thread::sleep(takes?);
+                return Some(Err("api went back to work".to_owned()));
+            }
+            Some(Ok(json!({})))
+        });
+        let found = Plan {
+            mission: "m".to_owned(),
+            stop: vec![Stop {
+                name: "api".to_owned(),
+                session: "w1".to_owned(),
+                cwd: dir.path().to_owned(),
+                target: Target::Background {
+                    id: "id1".to_owned(),
+                    pid: None,
+                },
+            }],
+            ..Plan::default()
+        };
+        let why = run_within(&found, &Closing::default(), &reach, &|_| {}, waits).unwrap_err();
+        assert!(!stops.exists(), "an agent was stopped: {why}");
+        assert!(why.starts_with("Not closed, nothing changed: "), "{why}");
+        // The daemon may have heard: it is told that nothing ends.
+        assert_eq!(*asked.lock().unwrap(), [true, false], "{why}");
+        why
+    };
+    let late = close(Some(Duration::from_millis(500)), Duration::from_secs(30));
+    assert!(late.contains("api went back to work"), "{late}");
+    let silent = close(None, Duration::from_millis(200));
+    assert!(silent.contains("did not answer in time"), "{silent}");
 }

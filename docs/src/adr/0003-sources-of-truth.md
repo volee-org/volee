@@ -37,10 +37,12 @@ No single source knows everything about an agent:
   tidy, to set aside) waits for the reading that knows every state listed before
   it: it is judged on what the person saw, and never made on an agent that went
   back to work. When git does not answer in 30 seconds, or the sessions cannot be
-  listed, it is refused and says so. A fix request merges and removes nothing: it
-  waits for no git.
+  listed, it is refused, and names the repository git is silent for: repositories
+  are read in turn, so it may not be the one of the act. A fix request merges and
+  removes nothing: it waits for no git.
 - A close asks git before anything is stopped: when git is silent for a
-  repository of the mission, nobody is stopped. Once the agents are stopped the
+  repository of the mission, nobody is stopped. Nor is anybody without the word of
+  the daemon: it says yes or no in 8 seconds, and silence is no yes. Once the agents are stopped the
   close goes to its end; a worktree or a branch git does not answer for then
   stays, and the report names it.
 - Git and the forge are asked through the person's own `git`

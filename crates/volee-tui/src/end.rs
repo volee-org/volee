@@ -10,16 +10,15 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use volee_mux::{How, Multiplexer, Whereabouts, exec};
-use volee_proto::blocking::{self, BlockingError};
+use volee_proto::blocking;
 use volee_proto::records::{EndingParams, RecordsEnding};
-use volee_proto::rpc;
 use volee_proto::ui::PaneInfo;
 
 /// How long `claude` and `git` have to answer.
 const ANSWER: Duration = Duration::from_secs(10);
 /// How long the daemon has to say whether something may end: it lists the sessions
-/// itself before it says yes, which may take it 15 seconds.
-const JUDGED: Duration = Duration::from_secs(40);
+/// itself before it says yes, and an earlier one may take 15 seconds for it.
+pub(crate) const JUDGED: Duration = Duration::from_secs(40);
 /// How long a session has to quit.
 const QUIT: Duration = Duration::from_secs(10);
 
@@ -70,17 +69,14 @@ pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
     }
 }
 
-/// The same, when the daemon may say no: its refusal, in words. One that does
-/// not answer refuses nothing: why it did not is given, to be said.
-pub(crate) fn allowed(socket: &Path, params: EndingParams) -> Result<Option<String>, String> {
-    match blocking::call::<RecordsEnding>(socket, params, JUDGED) {
-        Err(BlockingError::Rpc(error)) if error.code == rpc::INVALID_PARAMS => Err(error.message),
-        Err(error) => {
-            tracing::warn!(%error, "the daemon was not told what ends");
-            Ok(Some(error.to_string()))
-        }
-        Ok(_) => Ok(None),
-    }
+/// Asks the daemon whether something may end, for at most `wait`.
+///
+/// # Errors
+///
+/// Its refusal, or why it did not answer: silence is no yes.
+pub(crate) fn allowed(socket: &Path, params: EndingParams, wait: Duration) -> Result<(), String> {
+    let said = blocking::call::<RecordsEnding>(socket, params, wait);
+    said.map(|_| ()).map_err(|error| error.to_string())
 }
 
 /// What `claude agents --json` prints now.

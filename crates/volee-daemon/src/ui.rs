@@ -1527,6 +1527,9 @@ fn nobody_left(
     }
 }
 
+/// How long the daemon takes at most to say whether a mission may end.
+const ENDING_SAID: Duration = Duration::from_secs(8);
+
 /// Whether nothing in `now` holds the mission open. What the person agreed to is said
 /// already. The error is the refusal.
 fn still_ends(now: &Snapshot, mission: &str) -> Result<(), String> {
@@ -1556,20 +1559,25 @@ pub(crate) async fn ending(
         .unwrap_or_default();
     // Before the first agent is stopped: once it is, it is late to refuse.
     if let Some(mission) = params.mission.as_ref().filter(|_| params.ends) {
-        may_drop(
-            shared,
-            &snapshot,
-            mission,
-            Known {
-                undone: params.undone.clone(),
-                knows: params
-                    .leaves
-                    .clone()
-                    .map(|leaves| [leaves, params.sessions.clone()].concat()),
-                stopped: false,
-            },
-        )
-        .await?;
+        let known = Known {
+            undone: params.undone.clone(),
+            knows: params
+                .leaves
+                .clone()
+                .map(|leaves| [leaves, params.sessions.clone()].concat()),
+            stopped: false,
+        };
+        // Said before anybody gives up waiting: an earlier interface takes silence for
+        // a yes, and a yes said to nobody would hold the mission as closing.
+        let patience = shared.agents.as_ref().map(|agents| agents.patience());
+        let within = ENDING_SAID.min(patience.unwrap_or(ENDING_SAID));
+        let judged = may_drop(shared, &snapshot, mission, known);
+        tokio::time::timeout(within, judged).await.map_err(|_| {
+            DaemonError::Unavailable(format!(
+                "Claude Code did not say in {} seconds which sessions run, try again",
+                within.as_secs().max(1)
+            ))
+        })??;
         // Looked at last: one may have gone back to work since the person was asked.
         let now = shared.ui.get().and_then(|ui| ui.with_roles());
         still_ends(&now.unwrap_or_default(), mission).map_err(DaemonError::InvalidParams)?;

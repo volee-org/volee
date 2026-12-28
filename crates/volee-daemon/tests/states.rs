@@ -29,6 +29,7 @@ use volee_proto::act::{
 use volee_proto::client::Client;
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::records::{EndingParams, RecordsEnding};
 use volee_proto::rpc::Notification;
 use volee_proto::trees::{MissionRelease, ReleaseParams};
 use volee_proto::ui::{Snapshot, UiAgent, UiSubscribe};
@@ -374,13 +375,10 @@ async fn nothing_is_merged_of_an_agent_that_went_back_to_work() {
     assert!(!world.has_landed());
 }
 
-/// git hangs, and what it said before is that the work is finished: nothing that
-/// merges, tidies, sets aside or releases is done on that, nor what a close removes
-/// once its agents are stopped.
-#[tokio::test]
-async fn while_git_does_not_answer_nothing_is_merged_removed_nor_released() {
+/// git hangs, and what it said before is that the work is finished.
+async fn silent() -> (World, Client, UnboundedReceiver<Notification>) {
     let world = start_with(Duration::from_millis(300), LONG, false);
-    let (_client, mut updates) = world.interface().await;
+    let (client, mut updates) = world.interface().await;
     world.stops(AFTER + 100, "Done.");
     until(&mut updates, |agent| agent.finished).await;
     world.hold_git();
@@ -388,42 +386,35 @@ async fn while_git_does_not_answer_nothing_is_merged_removed_nor_released() {
     until(&mut updates, works).await;
     world.stops(AFTER + 300, "Done.");
     until(&mut updates, rests).await;
+    (world, client, updates)
+}
 
-    let client = common::client(&world.socket).await;
+impl World {
+    /// The refusal says that git is silent, and for which repository.
+    fn refused_for_git(&self, said: &str) {
+        assert!(said.contains("git did not answer"), "{said}");
+        assert!(said.contains(&*self.repo.to_string_lossy()), "{said}");
+        assert!(said.contains("try again"), "{said}");
+        assert!(!self.has_landed() && self.worktree.is_dir());
+        let branch = git(&self.repo, &["branch", "--list", "feat/invoices"]);
+        assert!(!branch.is_empty());
+    }
+
+    fn tidying(&self) -> TidyWorktree {
+        TidyWorktree {
+            repo: self.repo.clone(),
+            path: self.worktree.clone(),
+            ..TidyWorktree::default()
+        }
+    }
+}
+
+#[tokio::test]
+async fn nothing_is_merged_while_git_does_not_answer_and_all_is_once_it_does() {
+    let (world, client, mut updates) = silent().await;
     let merged = world.merge().await;
     assert!(!merged.ok);
-    let tidied = client.call::<WorktreesTidy>(TidyWorktree {
-        repo: world.repo.clone(),
-        path: world.worktree.clone(),
-        ..TidyWorktree::default()
-    });
-    let aside = client.call::<WorktreesSetAside>(SetAside {
-        path: world.worktree.clone(),
-        ..SetAside::default()
-    });
-    let released = client.call::<MissionRelease>(ReleaseParams {
-        session_id: ID.to_owned(),
-        ..ReleaseParams::default()
-    });
-    let closing = client.call::<WorktreesTidy>(TidyWorktree {
-        repo: world.repo.clone(),
-        path: world.worktree.clone(),
-        delete_branches: true,
-        closing: Some("invoices".to_owned()),
-        ..TidyWorktree::default()
-    });
-    let said = [
-        ("merge", merged.message),
-        ("tidy", tidied.await.unwrap_err().to_string()),
-        ("set aside", aside.await.unwrap().message),
-        ("release", released.await.unwrap().message),
-        ("close", closing.await.unwrap_err().to_string()),
-    ];
-    for (act, said) in said {
-        assert!(said.contains("git did not answer"), "{act}: {said}");
-        assert!(said.contains("try again"), "{act}: {said}");
-    }
-    assert!(!world.has_landed() && world.worktree.is_dir());
+    world.refused_for_git(&merged.message);
 
     // Words of the person merge and remove nothing: git is not waited for.
     let fix = client.call::<Fix>(FixParams {
@@ -434,12 +425,91 @@ async fn while_git_does_not_answer_nothing_is_merged_removed_nor_released() {
     let fix = fix.expect("the fix request waited for git").unwrap();
     assert!(!fix.message.contains("git"), "{}", fix.message);
 
-    // git is back: the same act goes through.
     world.let_git_go();
     until(&mut updates, |agent| agent.finished).await;
     let merged = world.merge().await;
     assert!(merged.ok, "{merged:?}");
     assert!(world.has_landed());
+}
+
+#[tokio::test]
+async fn no_worktree_is_tidied_while_git_does_not_answer() {
+    let (world, client, _updates) = silent().await;
+    let tidied = client.call::<WorktreesTidy>(world.tidying()).await;
+    world.refused_for_git(&tidied.unwrap_err().to_string());
+}
+
+/// What a close removes once its agents are stopped.
+#[tokio::test]
+async fn no_worktree_nor_branch_goes_with_a_close_while_git_does_not_answer() {
+    let (world, client, _updates) = silent().await;
+    let closing = client.call::<WorktreesTidy>(TidyWorktree {
+        delete_branches: true,
+        closing: Some("invoices".to_owned()),
+        ..world.tidying()
+    });
+    world.refused_for_git(&closing.await.unwrap_err().to_string());
+}
+
+#[tokio::test]
+async fn no_work_is_set_aside_while_git_does_not_answer() {
+    let (world, client, _updates) = silent().await;
+    let aside = client.call::<WorktreesSetAside>(SetAside {
+        path: world.worktree.clone(),
+        ..SetAside::default()
+    });
+    world.refused_for_git(&aside.await.unwrap().message);
+}
+
+#[tokio::test]
+async fn no_worker_is_released_while_git_does_not_answer() {
+    let (world, client, _updates) = silent().await;
+    let released = client.call::<MissionRelease>(ReleaseParams {
+        session_id: ID.to_owned(),
+        ..ReleaseParams::default()
+    });
+    let released = released.await.unwrap();
+    assert!(!released.ok);
+    world.refused_for_git(&released.message);
+}
+
+/// git was stopped for taking too long, so the reading ended: without its numbers,
+/// and that is no permission either.
+#[tokio::test]
+async fn nothing_is_merged_once_git_was_stopped_for_being_silent() {
+    let world = start_with(LONG, Duration::from_secs(2), false);
+    let (_client, mut updates) = world.interface().await;
+    world.stops(AFTER + 100, "Done.");
+    until(&mut updates, |agent| agent.finished).await;
+    world.hold_git();
+    world.starts_again(AFTER + 200);
+    until(&mut updates, works).await;
+    let merged = world.merge().await;
+    assert!(!merged.ok);
+    let said = merged.message;
+    assert!(said.contains("git could not read"), "{said}");
+    assert!(said.contains("Try again"), "{said}");
+    assert!(!world.has_landed());
+    world.let_git_go();
+}
+
+/// Claude Code does not say which sessions run: the daemon says no before whoever
+/// asked gives up waiting.
+#[tokio::test]
+async fn no_mission_ends_while_nothing_says_who_runs() {
+    let world = start_with(Duration::from_millis(300), LONG, false);
+    let (client, _updates) = world.interface().await;
+    let stalled = world.harness.stall_listings();
+    let asked = client.call::<RecordsEnding>(EndingParams {
+        mission: Some("invoices".to_owned()),
+        leaves: Some(Vec::new()),
+        ..EndingParams::ends(ID)
+    });
+    let said = tokio::time::timeout(Duration::from_secs(10), asked).await;
+    let refused = said.expect("an answer in time").unwrap_err().to_string();
+    assert!(refused.contains("did not say"), "{refused}");
+    assert!(refused.contains("try again"), "{refused}");
+    drop(stalled);
 }
 
 #[tokio::test]

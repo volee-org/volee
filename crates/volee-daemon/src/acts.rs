@@ -82,7 +82,15 @@ fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
 /// acts on the state they see, and nothing is done to an agent that went back to
 /// work. Refused when git does not answer in time.
 async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
-    one_of(services(shared)?.agents.settled().await?, session)
+    let agent = one_of(services(shared)?.agents.settled().await?, session)?;
+    // Read, and git gave up on it: what its work is now is not known.
+    match &agent.git_error {
+        Some(why) => Err(DaemonError::Unavailable(format!(
+            "git could not read {}: {why}. Try again",
+            agent.cwd.display()
+        ))),
+        None => Ok(agent),
+    }
 }
 
 pub(crate) fn acted(ok: bool, message: impl Into<String>) -> Acted {

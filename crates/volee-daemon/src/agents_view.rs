@@ -130,6 +130,9 @@ struct Sources {
     settings: volee_config::Config,
     /// The projects the person asked volee to ignore: no card for them.
     ignored: Arc<crate::ignored::Ignored>,
+    /// The folder git is asked about now: when it does not answer, whose fault it is.
+    /// Folders are read one after the other.
+    asked: Mutex<Option<PathBuf>>,
 }
 
 impl Sources {
@@ -267,6 +270,7 @@ impl Agents {
                 rules,
                 settings,
                 ignored,
+                asked: Mutex::default(),
             }),
             inner: Arc::default(),
             listing: tokio::sync::Mutex::default(),
@@ -441,10 +445,17 @@ impl Agents {
         self.patience
     }
 
-    /// What is said of an act that waited so long for nothing.
+    /// What is said of an act that waited so long for nothing. It names the repository
+    /// that is silent, which may not be the one of the act: they are read in turn.
     pub(crate) fn no_answer(&self) -> DaemonError {
+        let asked = self.sources.asked.lock();
+        let asked = asked.unwrap_or_else(PoisonError::into_inner).clone();
+        let whose = asked.map_or_else(String::new, |folder| {
+            let repo = volee_git::main_checkout(&folder).unwrap_or(folder);
+            format!(" for {}", repo.display())
+        });
         DaemonError::Unavailable(format!(
-            "git did not answer in {} seconds, try again",
+            "git did not answer in {} seconds{whose}, try again",
             self.patience.as_secs().max(1)
         ))
     }
@@ -610,6 +621,7 @@ impl Agents {
             (cards, unseen)
         })
         .await;
+        *(self.sources.asked.lock()).unwrap_or_else(PoisonError::into_inner) = None;
         inner.memory = std::mem::take(&mut memory.lock().unwrap_or_else(PoisonError::into_inner));
         match built {
             Ok((mut cards, unseen)) => {
@@ -656,6 +668,7 @@ impl Agents {
             rules: None,
             settings: volee_config::Config::default(),
             ignored: Arc::clone(&self.sources.ignored),
+            asked: Mutex::default(),
         }
     }
 
@@ -1318,6 +1331,7 @@ fn cached_git_facts(
     cwd: &Path,
     memory: &mut Memory,
 ) -> Result<Option<(RepoFacts, Option<GitFacts>)>, String> {
+    *(sources.asked.lock()).unwrap_or_else(PoisonError::into_inner) = Some(top.to_owned());
     let Some(fingerprint) = git.fingerprint(top).map_err(|error| error.to_string())? else {
         return Ok(None);
     };
