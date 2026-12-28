@@ -41,6 +41,8 @@ const CATCH_UP: i64 = 20;
 const STILL: i64 = 600;
 /// The file that says when a window of volee was last there.
 const SEEN: &str = "seen";
+/// What `n` says when nobody asks.
+const NOTHING: &str = "nothing waits for you";
 /// The file that keeps the shape of the tree.
 const TREE: &str = "tree";
 /// A longer file is no tree of ours: hundreds of agents take less.
@@ -231,7 +233,7 @@ impl App {
                 }
             },
             KeyCode::Char('n') if self.asks_waiting().is_empty() => {
-                self.say("nothing waits for you".to_owned());
+                self.say(NOTHING.to_owned());
             }
             KeyCode::Char('n') => self.open_asks(),
             KeyCode::Char('m') => return self.whole_message(),
@@ -343,7 +345,10 @@ impl App {
         if self.saver.shown() {
             return Some("any key brings volee back".to_owned());
         }
-        if let Some(words) = self.dropped_words().or_else(|| self.note.clone()) {
+        // An answer to `n` is false as soon as somebody asks.
+        let stale = |note: &String| note == NOTHING && !self.asks_waiting().is_empty();
+        let note = || self.note.clone().filter(|note| !stale(note));
+        if let Some(words) = self.dropped_words().or_else(note) {
             return Some(words);
         }
         if let Some(player) = &self.aviary.film {

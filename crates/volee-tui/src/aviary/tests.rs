@@ -442,6 +442,44 @@ fn a_question_is_said_and_its_key_answers_it_here() {
     }
 }
 
+/// `n` said that nothing waits, then somebody asks: the line says it no more, in words either.
+#[test]
+fn nothing_waits_is_not_said_beside_somebody_who_asks() {
+    let mut quiet = snapshot();
+    quiet.decisions.clear();
+    for a in &mut quiet.agents {
+        if matches!(a.state, Some(AgentState::NeedsInput { .. })) {
+            a.state = Some(AgentState::Idle);
+        }
+    }
+    let (id, _) = worker(&quiet);
+    let mut facts = quiet.clone();
+    agent(&mut facts, &id).state = Some(AgentState::NeedsInput {
+        request: InputRequest::Question,
+    });
+    for size in SIZES {
+        for words in [false, true] {
+            let mut app = app(quiet.clone());
+            if words {
+                app.aviary.taste.pixels = Pixels::Text;
+            }
+            draw_at(&mut app, size);
+            press(&mut app, KeyCode::Char('n'));
+            let screen = seen(&mut app, size);
+            assert!(screen.contains(NOTHING), "{screen}");
+            app.now += 1_000;
+            app.take(facts.clone());
+            let screen = seen(&mut app, size);
+            assert_eq!(app.aviary.stage.is_none(), words);
+            assert!(screen.contains("1 FOR YOU · n"), "{screen}");
+            assert!(!screen.contains(NOTHING), "{screen}");
+            // What another key said is still said.
+            press(&mut app, KeyCode::Char('f'));
+            assert!(seen(&mut app, size).contains("feathers: "), "{size:?}");
+        }
+    }
+}
+
 #[test]
 fn a_new_message_flies_once_and_an_old_one_never() {
     let mut app = app(snapshot());
