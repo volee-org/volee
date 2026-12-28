@@ -175,6 +175,15 @@ fn nobody(app: &App) -> String {
 /// The counts at the right end, the most useful first.
 fn counts(app: &App, width: u16, waiting: usize, to_read: &[String]) -> Vec<Part> {
     let mut parts = Vec::new();
+    let lost: Vec<String> = app.unassigned().collect();
+    if let Some(first) = lost.first() {
+        let ends = if lost.len() == 1 { "" } else { "s" };
+        parts.push(Part::new(
+            format!("◌ {} action{ends} nobody does", lost.len()),
+            bold(theme::YELLOW),
+            Some(Press::Request(first.clone())),
+        ));
+    }
     if let Some(first) = app.opinions.first() {
         let names: Vec<&str> = app.opinions.iter().map(|c| c.asked_by.as_str()).collect();
         let asked = format!("◐ {}: your opinion", names.join(", "));

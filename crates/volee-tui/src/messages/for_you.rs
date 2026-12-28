@@ -31,6 +31,7 @@ const BIRD: u16 = 18;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Group {
     Waits,
+    Nobodys,
     Opinions,
     Above,
     ToRead,
@@ -41,6 +42,7 @@ impl Group {
     fn of(kind: Kind) -> Self {
         match kind {
             Kind::ToRead => Self::ToRead,
+            Kind::Unassigned => Self::Nobodys,
             Kind::Opinion => Self::Opinions,
             Kind::AsksAbove => Self::Above,
             _ => Self::Waits,
@@ -50,6 +52,7 @@ impl Group {
     fn title(self) -> (&'static str, Style) {
         match self {
             Self::Waits => ("TO ANSWER", bold(theme::RED)),
+            Self::Nobodys => ("NOBODY DOES IT", bold(theme::YELLOW)),
             Self::Opinions => ("YOUR OPINION", bold(theme::YELLOW)),
             Self::Above => ("ANOTHER AGENT ANSWERS", bold(theme::DIM)),
             Self::ToRead => ("FINISHED", bold(theme::GREEN)),

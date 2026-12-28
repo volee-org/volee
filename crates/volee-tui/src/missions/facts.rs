@@ -432,6 +432,14 @@ impl App {
         agents.find(|a| self.mission_shown(a).is_some_and(|c| c.name == mission))
     }
 
+    /// The same, with a coordinator too.
+    pub(crate) fn line_or_coordinator_of(&self, mission: &str) -> Option<&UiAgent> {
+        let mut agents = self.snapshot.agents.iter();
+        self.line_of(mission).or_else(|| {
+            agents.find(|a| a.place == Place::Mission && a.mission.as_deref() == Some(mission))
+        })
+    }
+
     /// Whether it was all of an open mission, wrote something, stopped, and has
     /// nobody that runs above it: the daemon judges the rest.
     pub(crate) fn left_whole(&self, agent: &UiAgent) -> bool {

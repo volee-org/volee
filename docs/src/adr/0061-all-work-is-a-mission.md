@@ -211,6 +211,10 @@ unless `repos.<name>.versions = false`.
   `--now` gives it to the one that is free. If the first agent comes after all while nobody
   took the action, it has it, and a second letter says that nobody is to be launched. An
   action whose agent was closed on it is said and given again the same way.
+  The person sees each of these actions in For you, under `NOBODY DOES IT`, and on the top
+  line, whoever is above: what was asked, why nobody has it, and the answers. They launch a
+  new agent, drop the action, or give it to an agent that is free, when one is; the release of a
+  version opens its own window. It is no wait: no agent is held by it, and it makes no sound.
 
   The agent is taken for not coming two minutes after it was to start. volee only knows that
   it was not heard, and says no more: its tab may be open on a question, such as whether its
