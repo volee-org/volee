@@ -5,56 +5,56 @@ expression: shown
  VOLEE   ◉ 3 wait for you  try-ratatui 52 min   api-orders 12 min   web-checkout 3 min                                                                            ✓ 1 to read   2 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 2  to read 1  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                           ╭─ lead-shop · Opus 5.5 ───────────────────╮                                                             ┃
-│   ◆ lead-shop                ◉ │┃                                                           │ ◉ 2 workers wait                         │                                                             ┃
-│                                │┃                                                           │ missions 2  workers 3                    │                                                             ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                           │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                             ┃
-│   ◆ auth-refactor            ● │┃                                                           │ shop                                     │                                                             ┃
-│   ◆ checkout                 ◉ │┃                                                           ╰──────────────────────────────────────────╯                                                             ┃
-│                                │┃                                                                                 ┊                                                                                  ┃
-│ ▾ ON THEIR OWN ─────────────── │┃                                         •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                                                 ┃
-│   ● nightly-deps             ● │┃                                         ┊                                                        ┊                                                                 ┃
-│   ◉ try-ratatui              ◉ │┃                         ╭─ auth-refactor · Opus 5.5 ───╮                         ╭─ checkout · Opus 5.5 ────────╮                                                  ┃
-│                                │┃                         │ ● working · 7 min            │                         │ ◉ 2 workers wait             │                                                  ┃
-│                                │┃                         │ shop-api                     │                         │ shop-api, shop-docs, shop-w… │                                                  ┃
-│                                │┃                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                         │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%         │                                                  ┃
-│                                │┃                         ╰──────────────────────────────╯                         ╰──────────────────────────────╯                                                  ┃
-│                                │┃                                                                                                  ┊                                                                 ┃
-│                                │┃                                                                       •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                      ┃
-│                                │┃                                                                       ┊                          ┊                          ┊                                      ┃
-│                                │┃                                                           ┏━ api-orders ━━━━━━━━━━┓  ╭─ docs-api ────────────╮  ╭─ web-checkout ────────╮                          ┃
-│                                │┃                                                           ┃ ◉ permission · 12 min ┃  │ ✓ finished · 26 min   │  │ ◉ permission · 3 min  │                          ┃
-│                                │┃                                                           ┃ feat/orders           ┃  │ docs/orders           │  │ feat/checkout         │                          ┃
-│                                │┃                                                           ┃ Opus 5.5              ┃  │ Haiku 4.5             │  │ Opus 5.5              │                          ┃
-│                                │┃                                                           ┃ ctx ▰▰▰▱▱▱▱▱ 38%      ┃  │ ctx ▰▰▰▱▱▱▱▱ 38%      │  │ ctx ▰▰▱▱▱▱▱▱ 22%      │                          ┃
-│                                │┃                                                           ┃ +212 −18 ↑3           ┃  │ +40 −0 ↑1             │  │ +96 −4 ↑1             │                          ┃
-│                                │┃                                                           ┃ Bash: pytest tests/o… ┃  │ Documents the orders… │  │ Bash: pytest tests/o… │                          ┃
-│                                │┃                                                           ┃                       ┃  │                       │  │                       │                          ┃
-│                                │┃                                                           ┗━ + zoom · M answer ━━━┛  ╰───────────────────────╯  ╰───────────────────────╯                          ┃
-│                                │┃                                                             ╰─◇ cart tota… ● 2 min                                                                                 ┃
-│                                │┃                                                             ╰─◎ watch the… ● 4 min                                                                                 ┃
-│                                │┃                                                             ╰─▷ cargo tes… ● 5 min                                                                                 ┃
-│                                │┃                                                             ╰─▫ gate.sh    ● 30 min                                                                                ┃
-│                                │┃                                                             ╰─◇ pytest or… ✓ 3 min                                                                                 ┃
-│                                │┃                                                             ╰─ 3 finished                                                                                          ┃
-│                                │┃                                                                                                                                                                    ┃
-│                                │┃                                                                                                                                                                    ┃
-╰─ ? keys ───────────────────────╯┃                                                                                                                                                                    ┃
-╭─ api-orders ───────────────────╮┃                                                                                                                                                                    ┃
-│ ◉ permission · 12 min          │┃                                                                                                                                                                    ┃
-│ Bash  pytest tests/orders -q   │┃                                                                                                                                                                    ┃
-│ Run the order tests            │┃                                                                                                                                                                    ┃
-│ repo     shop-api              │┃                                                                                                                                                                    ┃
-│ branch   feat/orders           │┃                                                                                                                                                                    ┃
-│ changes  +212 −18 ↑3           │┃                                                                                                                                                                    ┃
-│ mission  checkout              │┃                                                                                                                                                                    ┃
-│ role     worker                │┃                                                                                                                                                                    ┃
-│ model    Opus 5.5              │┃                                                                                                                                                                    ┃
+│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead-shop ───────────────────────────── ◉ 2 workers wait ─╮                                                  ┃
+│   ◆ lead-shop                ◉ │┃                                                  │ missions 2  workers 3                                        │                                                  ┃
+│                                │┃                                                  │ shop                                                         │                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
+│   ◆ auth-refactor            ● │┃                                                  │ Opus 5.5                                                     │                                                  ┃
+│   ◆ checkout                 ◉ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│ ▾ ON THEIR OWN ─────────────── │┃                                                                                  ┃                                                                                 ┃
+│   ● nightly-deps             ● │┃                                                                                  ┃                                                                                 ┃
+│   ◉ try-ratatui              ◉ │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                                                                  ┃                                                                                 ┃
+│                                │┃                                          ╭─ ◆ auth-refactor ────── ● working ─╮  ┃  ╭─ ◆ checkout ──── ◉ 2 workers wait ─╮   ┏━ api-orders ━━━━ ▷1 ◉ permission ━┓ ┃
+│                                │┃                                          │ shop-api                           │┈┈┃┈┈│ Sell more than one thing per cart  │┈•┈┃ Bash: pytest tests/orders -q      ┃ ┃
+│                                │┃                                          │ ctx ▰▰▰▱▱▱▱▱ 38%                   │     │ 2 wait · 1 finished                │ ┊ ┃ +212 −18 ↑3                       ┃ ┃
+│                                │┃                                          │ Opus 5.5                           │     │ shop-api, shop-docs, shop-web      │ ┊ ┃ Builds the orders API behind the… ┃ ┃
+│                                │┃                                          ╰────────────────────────────────────╯     │ ctx ▰▰▰▱▱▱▱▱ 38%                   │ ┊ ┃ feat/orders                       ┃ ┃
+│                                │┃                                                                                     │ Opus 5.5                           │ ┊ ┃ ctx ▰▰▰▱▱▱▱▱ 38%                  ┃ ┃
+│                                │┃                                                                                     ╰────────────────────────────────────╯ ┊ ┃ Opus 5.5                          ┃ ┃
+│                                │┃                                                                                                                            ┊ ┗━ + zoom · M answer · ↵ open ━━━━━━┛ ┃
+│                                │┃                                                                                                                            ┊   ◇ cart totals                2 min  ┃
+│                                │┃                                                                                                                            ┊   ◎ watch the build            4 min  ┃
+│                                │┃                                                                                                                            ┊   ▷ cargo test --workspace     5 min  ┃
+│                                │┃                                                                                                                            ┊                                       ┃
+│                                │┃                                                                                                                            ┊ ╭─ docs-api ── ✓ finished · 26 min ─╮ ┃
+│                                │┃   ╭─ nightly-deps ── ● working · 1 h ─╮   ╭─ try-ratatui ────── ◉ permission ─╮                                            •┈│ +40 −0 ↑1                         │ ┃
+│                                │┃   │ deps                              │   │ Bash: pytest tests/orders -q      │                                            ┊ │ Documents the orders endpoints    │ ┃
+│                                │┃   │ ctx ▰▰▰▱▱▱▱▱ 38%                  │   │ Try ratatui widgets on a scratch  │                                            ┊ │ docs/orders                       │ ┃
+│                                │┃   │ Opus 5.5                          │   │ project                           │                                            ┊ │ ctx ▰▰▰▱▱▱▱▱ 38%                  │ ┃
+│                                │┃   ╰───────────────────────────────────╯   │ main                              │                                            ┊ │ Haiku 4.5                         │ ┃
+│                                │┃                                           ╰───────────────────────────────────╯                                            ┊ ╰───────────────────────────────────╯ ┃
+│                                │┃                                                                                                                            ┊                                       ┃
+│                                │┃                                                                                                                            ┊                                       ┃
+╰─ ? keys ───────────────────────╯┃                                                                                                                            ┊                                       ┃
+╭─ api-orders ───────────────────╮┃                                                                                                                            ┊                                       ┃
+│ ◉ permission · 12 min          │┃                                                                                                                            ┊                                       ┃
+│ Bash  pytest tests/orders -q   │┃                                                                                                                            ┊ ╭─ web-checkout ───── ◉ permission ─╮ ┃
+│ Run the order tests            │┃                                                                                                                            •┈│ Bash: pytest tests/orders -q      │ ┃
+│ repo     shop-api              │┃                                                                                                                              │ +96 −4 ↑1                         │ ┃
+│ branch   feat/orders           │┃                                                                                                                              │ Rebuilds the checkout page        │ ┃
+│ changes  +212 −18 ↑3           │┃                                                                                                                              │ feat/checkout                     │ ┃
+│ mission  checkout              │┃                                                                                                                              │ ctx ▰▰▱▱▱▱▱▱ 22%                  │ ┃
+│ role     worker                │┃                                                                                                                              │ Opus 5.5                          │ ┃
+│ model    Opus 5.5              │┃                                                                                                                              ╰───────────────────────────────────╯ ┃
 │ ctx      38%                   │┃                                                                                                                                                                    ┃
 │ where    a terminal            │┃                                                                                                                                                                    ┃
 │ ◇ cart totals                  │┃                                                                                                                                                                    ┃
 │ ▷ cargo test --workspace       │┃                                                                                                                                                                    ┃
 │ ◎ watch the build              │┃                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                    ┃
-╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+╰ M answer  ↵ open  d diff ──────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   ↵ open  v list  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

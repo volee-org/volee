@@ -4,25 +4,25 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  repo…  / ━━━━━━┓
+┃       ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮       ┃
+┃       │ missions 4  workers 2                                    38% │       ┃
+┃       │ shop                                                         │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╔═ another name for checkout-slow ═══════════════════════════════════════╗╮ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  │ checkout-slow▏                                                      ║│ ┃
+┃  ║                                                                        ║╯ ┃
+┃  ║  Its agents, its journal, its folder and its branch                    ║╮ ┃
+┃  ║  mission/checkout-slow stay as they are.                               ║│ ┃
+┃  ║                                                                        ║│ ┃
+┃  ║  ↵ rename   ^u clear   esc cancel                                      ║╯ ┃
+┃  ║                                                                        ║╮ ┃
+┃  ╚════════════════════════════════════════════════════════════════════════╝│ ┃
+┃  ╭─ ◆ login-times ───── ✓ to read ─╮  ┃     │ Opus 5.5                     │ ┃
+┃  │ How long does a login last?     │┈┈┃     ╰──────────────────────────────╯ ┃
+┃  │ 1 done · 3 next             38% │                                         ┃
+┃  ╰─────────────────────────────────╯                                         ┃
 ┃                                                                              ┃
-┃   ◆ lead                                    lead        ○ idle          38%  ┃
-┃   ├─ ◆ search-cart  2 doing                 mission     ● working            ┃
-┃   │  ├─ ● box                               agent       ○ idle          38%  ┃
-┃   │  ╰─ ● index                             worker      ● working       38%  ┃
-┃ ▸╔═ another name for checkout-slow ═══════════════════════════════════════╗  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  │ checkout-slow▏                                                      ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  Its agents, its journal, its folder and its branch                    ║  ┃
-┃  ║  mission/checkout-slow stay as they are.                               ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ║  ↵ rename   ^u clear   esc cancel                                      ║  ┃
-┃  ║                                                                        ║  ┃
-┃  ╚════════════════════════════════════════════════════════════════════════╝  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o result · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  INSERT   ↵ rename   esc cancel

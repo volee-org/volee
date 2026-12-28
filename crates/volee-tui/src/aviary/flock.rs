@@ -230,7 +230,7 @@ fn little(session: &str, drone: &Drone) -> Little {
 }
 
 /// Everybody who has a bird now.
-pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
+pub(crate) fn of(app: &App, slots: &mut Slots) -> Flock {
     // Through a parent that is gone, a worker still finds its mission: the
     // records say it by name.
     let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));

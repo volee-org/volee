@@ -310,11 +310,18 @@ fn a_great_oak_without_room_moves_a_mission_for_itself_alone() {
     assert_eq!(cards(&app), before);
     // The next volee reads that tree too, and believes the file.
     let mut again = starts(&view, machine);
-    assert_eq!(again.zoom.sides, sides);
+    assert_eq!(missions(&again), missions(&app));
     assert_eq!(cards(&again), before);
     // With room again, the oak has them where the cards do.
     let oak = oak(&mut again, SIZE);
     assert_eq!(astray(&oak, &sides), Vec::<String>::new());
+}
+
+/// The missions of each side, from the top. Of the sessions on their own, the cards of this
+/// machine have none and the oak has a branch.
+fn missions(app: &App) -> [Vec<String>; 2] {
+    let sides = &app.zoom.sides;
+    [sides.left.clone(), sides.right.clone()]
 }
 
 /// The great oak of `app` in a window of this size, as it would be kept.
@@ -385,10 +392,12 @@ fn the_oak_of_0_29_is_drawn_again_as_it_was() {
     }
     story.push(machine.clone());
     let tree = left_by_0_29(&story, size, None);
-    let missions = crate::birds::sides(&tree).into_iter();
-    let missions: Vec<_> = missions.filter(|(_, key)| !key.starts_with(OWN)).collect();
-    assert!(missions.len() >= 2, "{missions:?}");
-    assert!(missions.iter().all(|(side, _)| *side > 0), "{missions:?}");
+    // Written by the program of 0.29.0 itself, which was shown the same story.
+    assert_eq!(tree, include_str!("tree-0.29.0"));
+    let there = crate::birds::sides(&tree).into_iter();
+    let there: Vec<_> = there.filter(|(_, key)| !key.starts_with(OWN)).collect();
+    assert!(there.len() >= 2, "{there:?}");
+    assert!(there.iter().all(|(side, _)| *side > 0), "{there:?}");
 
     for window in [SIZE, (280, 84), (120, 40), (80, 24)] {
         let dir = tempfile::tempdir().unwrap();
@@ -412,7 +421,7 @@ fn the_oak_of_0_29_is_drawn_again_as_it_was() {
 fn a_mission_with_another_name_keeps_its_side_on_both_screens() {
     let dir = tempfile::tempdir().unwrap();
     let (mut app, mut machine) = one_by_one(&view(&dir));
-    let (sides, before) = (app.zoom.sides.clone(), cards(&app));
+    let (sides, before) = (missions(&app), cards(&app));
     let tree = crate::birds::sides(&oak(&mut app, SIZE));
     assert!(tree.iter().any(|(_, key)| key == "zebra"), "{tree:?}");
     machine.missions.push(MissionCard {
@@ -427,7 +436,7 @@ fn a_mission_with_another_name_keeps_its_side_on_both_screens() {
     let mut again = starts(&view(&dir), machine);
     assert_eq!(cards(&again), before);
     assert_eq!(crate::birds::sides(&oak(&mut again, SIZE)), tree);
-    assert_eq!(again.zoom.sides, sides);
+    assert_eq!(missions(&again), sides);
 }
 
 /// The birds had it before the tree did: they do not move it when the tree has it.
@@ -509,7 +518,7 @@ fn a_session_that_goes_on_keeps_the_place_of_the_one_before() {
 #[test]
 fn nobody_is_looked_for_again_once_everybody_has_a_side() {
     let dir = tempfile::tempdir().unwrap();
-    for machine in [four_missions(), big(), crate::fixture::missions()] {
+    for machine in [four_missions(), big(), crate::fixture::team(3, false)] {
         let mut app = starts(&view(&dir), machine.clone());
         let new = |app: &App| {
             let (width, height) = app.room();
