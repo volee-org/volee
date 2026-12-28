@@ -121,7 +121,13 @@ def run(j):
     j.require("its agent rests again", j.wait(
         lambda: (N.resting(j, name, 5) and "doing" not in shown()), 180, 2), shown())
     ui.keys("Space", "a", "c")
-    j.require("closing says first what it does", ui.sees("close mission", timeout=20), ui.screen())
+    j.require("the closing window opens", ui.sees("close mission", timeout=20), ui.screen())
+
+    def window():
+        return "\n".join(line for line in ui.screen().splitlines() if "║" in line)
+    j.require("closing says first what it does", j.wait(lambda: "↵ close" in window(), 60),
+              ui.screen())
+    j.check("and that its commit is not in main yet", "commit" in window(), ui.screen())
     ui.show("the closing window")
     ui.keys("Escape")
 
