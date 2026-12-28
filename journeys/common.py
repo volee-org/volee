@@ -166,6 +166,120 @@ def rest_for_good(j, what, names, workers, timeout=300):
     j.require(what, done, rest.seen)
 
 
+# ---- the one screen, and the windows over it --------------------------------------
+
+# The key of each window: it opens it, and closes it when it is open.
+WINDOWS = {"Messages": "M", "Journal": "J", "Worktrees": "W"}
+
+
+def window(ui):
+    """The window that is open over the tree or the list, or None: by its frame, which stays
+    on the screen under the smaller windows that open over it."""
+    found = re.search(r"╔═ ({}) ═".format("|".join(WINDOWS)), ui.screen())
+    return found.group(1) if found else None
+
+
+def shape(ui):
+    """`tree` or `list` when nothing is over it, else None: the bottom line says which. The demo
+    says its own name there: the list is then told by the title of its columns."""
+    screen = ui.screen()
+    lines = [line for line in screen.splitlines() if line.strip()]
+    said = lines[-1].split()[0] if lines else ""
+    if said in ("TREE", "LIST"):
+        return said.lower()
+    if said == "DEMO" and window(ui) is None and "Tree  List" in screen:
+        return "list" if re.search(r"┃ +NAME +STATE", screen) else "tree"
+    return None
+
+
+def up(ui, timeout=15):
+    """Whether volee is on the screen, on its tree or its list, with nothing over it."""
+    return bool(ui.journey.wait(lambda: shape(ui), timeout))
+
+
+def _until(ui, what, there, timeout):
+    if not ui.journey.wait(there, timeout):
+        ui.journey.require(what, False, ui.screen())
+
+
+def show(ui, name, timeout=15):
+    """Opens a window by its key, unless it is open, and waits until it is there. The journey
+    ends if it does not come: nothing after it would mean anything."""
+    if window(ui) != name:
+        ui.keys(WINDOWS[name])
+        _until(ui, "{} opens {}".format(WINDOWS[name], name), lambda: window(ui) == name, timeout)
+
+
+def back(ui, timeout=15):
+    """Closes the window that is open, if one is, and waits for what is under it."""
+    name = window(ui)
+    if name:
+        ui.keys(WINDOWS[name])
+        _until(ui, "{} closes {}".format(WINDOWS[name], name), lambda: window(ui) is None, timeout)
+
+
+def again(ui, name, timeout=15):
+    """Opens a window anew: what it lists is read when it opens."""
+    back(ui, timeout)
+    show(ui, name, timeout)
+
+
+def _turn(ui, wanted, timeout):
+    back(ui, timeout)
+    _until(ui, "the tree or the list is on the screen", lambda: shape(ui), timeout)
+    if shape(ui) != wanted:
+        ui.keys("v")
+        _until(ui, "v gives the " + wanted, lambda: shape(ui) == wanted, timeout)
+
+
+def to_tree(ui, timeout=15):
+    """The tree, with no window over it."""
+    _turn(ui, "tree", timeout)
+
+
+def to_list(ui, timeout=15):
+    """The list, with no window over it: one line for each agent."""
+    _turn(ui, "list", timeout)
+
+
+def waiting(ui):
+    """How many the top line says wait for the person."""
+    found = re.search(r"◉ (\d+) waits? for you", ui.screen())
+    return int(found.group(1)) if found else 0
+
+
+def request(ui, *needles, timeout=90):
+    """Waits until somebody waits for the person, then opens Messages on what they ask. Whether
+    every needle is there: it was, then, for the time a person takes to read."""
+    if not ui.journey.wait(lambda: waiting(ui), timeout):
+        return False
+    show(ui, "Messages")
+    return ui.card(*needles, timeout=15)
+
+
+def pick(ui, *digits):
+    """Chooses in the request on the screen, once it was there long enough and was read to its
+    end, as volee asks. Nothing leaves: whether a choice waits for its Enter."""
+    ui.lacks("This just came", timeout=10)
+    ui.keys(*digits)
+    for _ in range(20):
+        if "Read it to its end" not in ui.screen():
+            break
+        ui.keys("ctrl+d")
+    return bool(ui.journey.wait(
+        lambda: any(" ↵ " + words in ui.screen() for words in ("Send", "Keep, and go on")), 5))
+
+
+def answer(ui, *digits, timeout=15):
+    """Answers the request on the screen, in Messages or over a conversation: the digits
+    choose, Enter sends, and the answer leaves 5 s later. Returns whether it left; what it did
+    is for the journey to prove, never a word of the screen."""
+    if not pick(ui, *digits):
+        return False
+    ui.keys("Enter")
+    return ui.sees("Your answer:", timeout=5) and ui.lacks("leaves in", timeout=timeout)
+
+
 def to_field(ui, label):
     """Presses tab until the dialog's cursor is on the field `label`. Each tab is seen to
     land before the next one: a long text just typed can hold the drawing back, and a tab
