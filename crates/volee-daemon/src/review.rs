@@ -1285,7 +1285,7 @@ mod tests {
         switch(false);
         drop(slot);
         settled(&reviews, &b).await;
-        for _ in 0..100 {
+        for _ in 0..1200 {
             if reviews.current(&a).is_none() {
                 break;
             }

@@ -928,9 +928,24 @@ async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
 
 /// The interface closes: nothing but a hook or a file wakes the daemon then.
 async fn closes(running: &mut Running) {
+    use volee_proto::settings::{SetParams, SettingsSet};
     running.client = Client::connect(&running.socket).await.unwrap();
     running.updates.close();
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    // The daemon hears it a little later: this is refused once no interface is open.
+    let mut said = String::new();
+    for _ in 0..TRIES {
+        let from_an_interface = SetParams {
+            key: "lead.answers".to_owned(),
+            value: Some(false.into()),
+        };
+        let asked = running.client.call::<SettingsSet>(from_an_interface).await;
+        said = asked.unwrap().message;
+        if said.contains("never by a command") {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the interface never closed: {said}");
 }
 
 /// The notifications shown, once `wanted` is among them.
@@ -978,9 +993,18 @@ async fn what_came_while_the_notifications_were_off_is_not_told_later() {
         let said = json!({"notifications": {"enabled": on}});
         std::fs::write(running.files.join("settings.json"), said.to_string()).unwrap();
     };
+    // The sound comes right before the notification: it says that the daemon saw it.
+    let sounds = json!({"permission": {"enabled": true}});
+    std::fs::write(running.files.join("sound.json"), sounds.to_string()).unwrap();
     write(false);
     let muted = asks_to_run(&running, "make muted");
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    for _ in 0..TRIES {
+        if running.rung.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
     assert!(!running.notified.exists(), "they are off");
     write(true);
     let heard = asks_to_run(&running, "make heard");
