@@ -74,6 +74,7 @@ never edited after it is accepted: a later ADR supersedes it.
 | [0067](0067-the-settings-of-one-agent.md) | The settings of an agent change while it lives |
 | [0068](0068-a-mission-has-another-name.md) | A mission is shown with another name, and keeps its own |
 | [0069](0069-messages-is-a-box-and-a-story.md) | Messages is a box to answer in, and a story to read |
+| [0070](0070-agents-share-the-work.md) | Agents work at the same time, in small deliveries, unless the person says otherwise |
 
 To propose a new decision, copy [the template](template.md), number it, and
 open a pull request.

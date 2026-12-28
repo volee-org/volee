@@ -98,6 +98,7 @@
   - [0067. The settings of an agent change while it lives](adr/0067-the-settings-of-one-agent.md)
   - [0068. A mission is shown with another name, and keeps its own](adr/0068-a-mission-has-another-name.md)
   - [0069. Messages is a box to answer in, and a story to read](adr/0069-messages-is-a-box-and-a-story.md)
+  - [0070. Agents work at the same time, in small deliveries, unless the person says otherwise](adr/0070-agents-share-the-work.md)
   - [Template](adr/template.md)
 
 # Project
