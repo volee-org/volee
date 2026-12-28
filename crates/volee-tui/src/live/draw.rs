@@ -510,7 +510,8 @@ fn mode_words(app: &App, view: &LiveView) -> (&'static str, theme::Role, String,
 }
 
 /// The bottom line: where the keys go, the badge of what waits elsewhere, the
-/// way back. On a narrow screen the badge stays and the words go.
+/// way back. On a narrow screen the badge stays and the words go. Under a popup,
+/// what closes the popup.
 fn bottom(app: &mut App, buffer: &mut Buffer) {
     let Some(view) = &app.live else {
         return;
@@ -521,6 +522,17 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         buffer[(x, y)].reset();
     }
     map::bare(Rect::new(area.x, y, area.width, 1));
+    // A popup has every key and every click: the line gives its own only.
+    if let Some((popup, (words, style))) = app.popup.as_ref().zip(crate::popup::foot(app)) {
+        let mode = format!(" {} ", popup.mode());
+        let x = put(buffer, 1, y, 12, &mode, badge(theme::YELLOW)) + 2;
+        let note = app.note.as_deref().filter(|_| app.now < app.note_until);
+        let (words, style) = note.map_or((words.as_str(), style), |note| (note, fg(theme::YELLOW)));
+        let room = area.right().saturating_sub(x + 1);
+        put(buffer, x, y, room, words, style);
+        app.watch.at = None;
+        return;
+    }
     let back = app.back_key();
     let (mode, tint, says, keys) = mode_words(app, view);
     let (says, selects) = said(app, view, says);
