@@ -32,7 +32,7 @@ step](../reference/agents.md#the-background) first. For everything about the cod
 volee speaks to other tools through *adapters*: each one knows how to talk to a single tool. volee finds by itself
 those you have.
 
-<!-- PICTURE: volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
+<!-- PICTURE: adapters, volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
 
 | What | Today | Without one of these |
 | --- | --- | --- |

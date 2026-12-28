@@ -32,7 +32,7 @@ manipulation](../reference/agents.md#larrière-plan). Pour tout ce qui touche au
 volee parle aux autres outils par des *adaptateurs* : chacun sait parler à un seul outil. volee trouve tout seul ceux
 que vous avez.
 
-<!-- PICTURE: volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
+<!-- PICTURE: adapters, volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
 
 | Quoi | Aujourd'hui | Sans l'un d'eux |
 | --- | --- | --- |
