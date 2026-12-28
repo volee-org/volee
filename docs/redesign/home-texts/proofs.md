@@ -282,6 +282,24 @@ proven under "Is it safe?" and in section 6 of [facts.md](../facts.md).
 **The guide disagrees with itself**: "The disk" says `f` and `F` for the builds, its table of keys
 and the code say `z` and `Z`. The page follows the code.
 
+## Make it yours
+
+[Its text](../texts/en/make-it-yours.md), read at `ddc9a6935`.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| Top | `volee demo` opens the settings and keeps nothing | guide/interface.md "Settings" |
+| Change a setting | `,`, the arrows, at once, `r` | same; `tui/settings/snapshots/volee_tui__settings__tests__settings_sound_120x40.snap` |
+| When it calls | Only a question rings; 30 minutes; the lines and their names | same snapshot; guide/configuration.md "Settings chosen in volee" |
+| | Quiet hours, one sound when they end | guide/interface.md "Sound" |
+| | *when unseen* | guide/interface.md "Notifications". A terminal that does not report its focus counts as looked at |
+| | With volee closed too | guide/interface.md "Sound": the daemon plays them |
+| Colors | `space u t`, `b`, follows the terminal | guide/interface.md "Themes" |
+| Birds | What they show, five minutes, `r`, `f`, `x`, `space u b` | guide/birds.md |
+| Who decides | The three lines and their defaults | guide/configuration.md "Settings chosen in volee" |
+| | No agent changes them; it can edit the file; the top line says it | same section; ADR 0066 |
+| Folded | The commands, what wins, `e` | guide/configuration.md; guide/interface.md "Settings" |
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence
