@@ -65,7 +65,8 @@ pub(crate) struct Team<'a> {
     pub(crate) coordinator: Option<&'a str>,
     pub(crate) workers: Vec<&'a str>,
     /// Since when it may be reduced to its coordinator: the smaller, the longer
-    /// ago. `None` when it may not, which the caller decides.
+    /// ago. `None` when it may not, which the caller decides: when someone in it
+    /// works, waits for the person, asked for an opinion or left something to read.
     pub(crate) rest: Option<i64>,
 }
 

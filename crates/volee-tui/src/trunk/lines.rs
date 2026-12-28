@@ -22,6 +22,8 @@ pub(crate) struct Known {
     pub(crate) mission: bool,
     /// Lines of the question that waits for the person; 0 without one.
     pub(crate) question: usize,
+    /// It asked the person for an opinion and goes on working (ADR 0072).
+    pub(crate) feedback: bool,
     /// Lines of what it does, or did last; 0 when nobody knows.
     pub(crate) doing: usize,
     /// Lines of what it works for, or of the goal of the mission.
@@ -44,6 +46,8 @@ pub(crate) struct Known {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum What {
     Question,
+    /// The opinion it asked for: unlike a question, what it does is still said.
+    Feedback,
     /// The goal of a mission.
     Goal,
     Doing,
@@ -104,7 +108,15 @@ fn ranking(known: &Known, percent_apart: bool) -> Vec<Line> {
     let shown = known.programs.min(PROGRAMS);
     let times = |line, n: usize| std::iter::repeat_n(line, n);
     let one = |what, there| times(Line::Inside(what), usize::from(there));
-    times(Line::Inside(What::Question), known.question.min(QUESTION))
+    let question = known.question.min(QUESTION);
+    // An opinion asked for is worth more than the rest of a question: both are there
+    // as soon as there are two lines.
+    one(What::Question, asks)
+        .chain(one(What::Feedback, known.feedback))
+        .chain(times(
+            Line::Inside(What::Question),
+            question.saturating_sub(1),
+        ))
         .chain(one(What::Goal, goal))
         .chain(one(What::Doing, soon > 0))
         .chain(times(Line::Program, shown.min(1)))

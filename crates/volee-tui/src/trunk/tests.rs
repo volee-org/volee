@@ -598,7 +598,13 @@ fn ranked(known: &Known) -> Vec<(What, usize)> {
     let mut all = Vec::new();
     let asks = known.question > 0;
     if asks {
-        all.push((What::Question, known.question.min(2)));
+        all.push((What::Question, 1));
+    }
+    if known.feedback {
+        all.push((What::Feedback, 1));
+    }
+    if known.question > 1 {
+        all.push((What::Question, 2));
     }
     let goal = known.mission && known.purpose > 0 && !asks;
     if goal {
@@ -642,13 +648,14 @@ fn ranked(known: &Known) -> Vec<(What, usize)> {
 
 /// Everything that can be known, in every mix.
 fn every(mut check: impl FnMut(&Known)) {
-    for bits in 0..1024u32 {
+    for bits in 0..2048u32 {
         let bit = |n: u32| bits >> n & 1 == 1;
         let texts = [0, 1, 3].map(|q| [0, 1, 2].map(|d| [0, 1, 3, 5].map(|p| (q, d, p))));
         for (question, doing, programs) in texts.into_iter().flatten().flatten() {
             check(&Known {
                 mission: bit(0),
                 question,
+                feedback: bit(10),
                 doing,
                 purpose: usize::from(bit(1)) + usize::from(bit(9)),
                 counts: bit(2),
@@ -687,6 +694,9 @@ fn a_question_is_never_left_out_and_no_row_is_lost() {
         for rows in 3..=13 {
             let card = said(known, rows);
             assert_eq!(card.has(What::Question), known.question > 0);
+            // At three rows, only a question goes before an opinion asked for.
+            let alone = rows == 3 && known.question > 0;
+            assert_eq!(card.has(What::Feedback), known.feedback && !alone);
             assert!(card.height() + card.under <= rows);
             assert!(card.inside.iter().all(|(_, lines)| *lines > 0));
             assert_eq!(card.under + card.counted, known.programs);
@@ -730,7 +740,9 @@ fn more_rows_never_say_less() {
 
 #[test]
 fn a_card_at_every_height() {
-    use What::{Branch, Counts, Curve, Diff, Doing, Gauge, Goal, Model, Purpose, Question};
+    use What::{
+        Branch, Counts, Curve, Diff, Doing, Feedback, Gauge, Goal, Model, Purpose, Question,
+    };
     let worker = Known {
         doing: 2,
         purpose: 2,
@@ -774,6 +786,20 @@ fn a_card_at_every_height() {
     assert_eq!(said(&asks, 3).inside, [(Question, 1)]);
     assert_eq!(said(&asks, 4).inside, [(Question, 2)]);
     assert_eq!(of(&asks, 6), (vec![Question, Diff], 1, 4));
+    let opinion = Known {
+        feedback: true,
+        ..worker
+    };
+    assert_eq!(of(&opinion, 3), (vec![Feedback], 0, 5));
+    assert_eq!(of(&opinion, 4), (vec![Feedback, Doing], 0, 5));
+    assert_eq!(of(&opinion, 6), (vec![Feedback, Doing, Diff], 1, 4));
+    let both = Known {
+        feedback: true,
+        ..asks
+    };
+    assert_eq!(said(&both, 3).inside, [(Question, 1)]);
+    assert_eq!(said(&both, 4).inside, [(Question, 1), (Feedback, 1)]);
+    assert_eq!(said(&both, 5).inside, [(Question, 2), (Feedback, 1)]);
 }
 
 // ---- drawings ----------------------------------------------------------------
