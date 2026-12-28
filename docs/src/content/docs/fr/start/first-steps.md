@@ -67,10 +67,12 @@ La première fois, quatre petits écrans se suivent. Rien n'est écrit sans votr
 travaillé. Continuez avec `↵`. Vous ajouterez le vôtre plus tard, depuis un terminal, en donnant son
 dossier : `volee repos add ~/practice`.
 
-Si des sessions tournent, ou si vous n'avez pas encore de lead, un dernier écran suit : **your
+Si des sessions tournent, ou si vous n'avez pas encore de lead, un autre écran suit : **your
 sessions** (vos sessions). La ligne *Create your lead* (créer votre lead) y est cochée. Un lead est un
 agent qui distribue le travail à d'autres, et il utilise votre quota. Vous n'en avez pas besoin
-aujourd'hui : décochez la ligne avec `espace`.
+aujourd'hui : décochez la ligne avec `espace`. Si rien n'est coché, c'est `esc` qui continue, pas `↵`.
+
+Le dernier écran dit *you're set* (tout est prêt). `↵` ouvre volee.
 
 **Vous verrez** l'écran principal, avec vos agents. Si aucun n'est ouvert, l'écran le dit et explique
 comment en lancer un.
@@ -92,7 +94,8 @@ où vous êtes.
 - **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. Si elle ne nomme personne,
   aucun agent n'est bloqué.
 - **À gauche**, vos agents, chacun avec son état.
-- **Au milieu**, l'arbre : qui travaille pour qui. `v` passe de l'arbre à une liste, et inversement.
+- **Au milieu**, vos agents encore : en arbre, qui montre qui travaille pour qui, ou en liste. volee commence par
+  la liste quand vous avez ouvert tous vos agents vous-même. `v` passe de l'un à l'autre.
 - **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
   Worktrees (les copies où travaillent les agents).
 
@@ -139,14 +142,15 @@ ouvre cette conversation, et `i` vous laisse y répondre.
 
 ## Confier un travail à un agent
 
-Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots, et vérifiez le projet : `←` `→` en
-changent. Si le vôtre n'y est pas, tapez son dossier, par exemple `~/practice`. volee trouve un nom et
+Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots. `tab` passe à la ligne `repository` (le
+projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `→` jusqu'à *a path* (un chemin), puis
+`tab`, et tapez son dossier, par exemple `~/practice`. volee trouve un nom et
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
-L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas.
-Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez-lui dans sa
+L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas. Cette copie est
+dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez-lui dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 
 **Vous verrez** son nom sous *MISSIONS* : c'est ainsi que volee appelle un travail que vous confiez. `●`
@@ -166,8 +170,10 @@ Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `1 to rea
 montre son travail sous **TO READ** (à lire). `1`, puis `↵`, l'ouvre. **Vous verrez :**
 
 - Le résumé, le risque estimé, les fichiers.
-- **Ce qui reste à faire** : une étape oubliée, des tests en échec ou que personne n'a lancés.
-- Avec `d`, les changements. Avec `f`, vous demandez une correction, dans vos mots.
+- **Ce qui reste à faire**, s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à
+  côté des fichiers, veut dire que volee n'a vu personne lancer les tests.
+- Avec `d`, les changements. `q` les ferme : aucune autre touche n'en sort. Si vous avez lazygit, volee demande
+  d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m`, puis `y`.
@@ -183,8 +189,9 @@ a besoin de `gh`, la commande de GitHub, connectée à votre compte.
 **Votre projet est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
 là-bas](../reference/code-hosts.md#sur-gitlab-ou-un-autre-hébergeur).
 
-**Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination, et `✓ merged` à côté de
-l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche. Et vos
+**Vous verrez** `Merged` (fusionné), avec le nom de la branche de destination. La ligne du haut peut encore dire
+`1 to read` : c'est maintenant le compte rendu de l'agent. Ouvrez-le avec `M`, `1`, `↵`, et `✓ merged` s'affiche
+à côté de l'agent. volee fusionne exactement ce que vous avez lu et n'efface aucune branche. Et vos
 fichiers à vous ?
 
 - **Projet sur votre machine seulement :** ils contiennent maintenant le changement. C'est la première

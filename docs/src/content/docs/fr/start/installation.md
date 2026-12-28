@@ -128,14 +128,31 @@ exactement](../reference/agents.md#ce-que-volee-écrit-dans-ses-réglages)
 
 ## Compléter les commandes avec tab
 
-Lancez la ligne qui correspond à votre shell. Relancez-la après chaque mise à jour, pour les nouvelles
-commandes :
+Lancez les deux lignes de votre shell. Relancez la seconde après chaque mise à jour, pour compléter aussi les
+nouvelles commandes :
 
 ```sh
+# fish
+mkdir -p ~/.config/fish/completions
 volee completions fish > ~/.config/fish/completions/volee.fish
-volee completions zsh > "${fpath[1]}/_volee"
+
+# zsh
+mkdir -p ~/.zfunc
+volee completions zsh > ~/.zfunc/_volee
+
+# bash
+mkdir -p ~/.local/share/bash-completion/completions
 volee completions bash > ~/.local/share/bash-completion/completions/volee
 ```
+
+**Avec zsh**, mettez aussi ceci au début de `~/.zshrc`, une seule fois, puis ouvrez un nouveau terminal :
+
+```sh
+fpath=(~/.zfunc $fpath)
+autoload -Uz compinit && compinit
+```
+
+**Avec bash**, il faut le paquet `bash-completion`.
 
 `elvish` et `powershell` marchent aussi.
 

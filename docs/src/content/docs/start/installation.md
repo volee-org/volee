@@ -125,13 +125,31 @@ open takes them at its next turn. [What it writes, exactly](../reference/agents.
 
 ## Complete the commands with tab
 
-Run the line of your shell, and run it again after an update, so that new commands complete too:
+Run the two lines of your shell, and the second one again after an update, so that new commands complete
+too:
 
 ```sh
+# fish
+mkdir -p ~/.config/fish/completions
 volee completions fish > ~/.config/fish/completions/volee.fish
-volee completions zsh > "${fpath[1]}/_volee"
+
+# zsh
+mkdir -p ~/.zfunc
+volee completions zsh > ~/.zfunc/_volee
+
+# bash
+mkdir -p ~/.local/share/bash-completion/completions
 volee completions bash > ~/.local/share/bash-completion/completions/volee
 ```
+
+**With zsh**, also put this at the top of `~/.zshrc`, once, then open a new terminal:
+
+```sh
+fpath=(~/.zfunc $fpath)
+autoload -Uz compinit && compinit
+```
+
+**With bash**, it needs the `bash-completion` package.
 
 `elvish` and `powershell` work too.
 
