@@ -56,6 +56,7 @@ fn opinion(session: &str) -> FeedbackCard {
         about: Some("The wording".to_owned()),
         since: minutes(3),
         lost: None,
+        typed: None,
     }
 }
 

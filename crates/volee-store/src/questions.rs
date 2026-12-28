@@ -5,6 +5,7 @@
 use rusqlite::{OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
 use crate::error::StoreError;
+use crate::letters::{NewLetter, StoredLetter};
 use crate::store::Store;
 
 /// Who asks: the same name, harness and directory is the same agent.
@@ -111,7 +112,8 @@ pub struct Feedback {
     pub asked: NewFeedback,
     /// How it ended and when, once it did.
     pub ended: Option<(Ended, i64)>,
-    /// The person's answer, when they gave one to it.
+    /// The person's answer, when they gave one to it. Of one that is open: the
+    /// answer that was lost on its way.
     pub answer: Option<String>,
 }
 
@@ -221,6 +223,48 @@ fn end(
         params![id, how.word(), at, answer],
     )?;
     Ok(changed == 1)
+}
+
+/// The message `letter` did not arrive: the demand it answers is open again, with
+/// those words. Not once its agent asked again on the same subject: the person
+/// answers the new one.
+pub(crate) fn letter_lost(connection: &rusqlite::Connection, letter: i64) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE questions SET ended = NULL, ended_at = NULL, answered_at = NULL, \
+         read_at = NULL WHERE letter = ?1 AND blocks = 0 AND ended = ?2 AND NOT EXISTS \
+         (SELECT 1 FROM questions AS other WHERE other.blocks = 0 AND other.ended IS NULL \
+         AND other.about IS questions.about AND other.session_id = questions.session_id)",
+        params![letter, Ended::Answered.word()],
+    )?;
+    Ok(())
+}
+
+/// The person took the message `letter` back: the same, and nothing was lost.
+pub(crate) fn letter_taken_back(
+    connection: &rusqlite::Connection,
+    letter: i64,
+) -> rusqlite::Result<()> {
+    letter_lost(connection, letter)?;
+    connection.execute(
+        "UPDATE questions SET letter = NULL WHERE letter = ?1",
+        [letter],
+    )?;
+    Ok(())
+}
+
+/// The message `letter` arrived, late or not: the demand it answers, when it is
+/// open, no longer is.
+pub(crate) fn letter_arrived(
+    connection: &rusqlite::Connection,
+    letter: i64,
+    at: i64,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE questions SET ended = ?2, ended_at = ?3, answered_at = ?3, read_at = ?3 \
+         WHERE letter = ?1 AND blocks = 0 AND ended IS NULL",
+        params![letter, Ended::Answered.word(), at],
+    )?;
+    Ok(())
 }
 
 fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
@@ -372,6 +416,41 @@ impl Store {
         )?)
     }
 
+    /// The same, handed over by `letter`: both are written, or none. Its agent
+    /// reads it there, so [`Store::take_answers`] does not give it again.
+    pub fn answer_feedback_by(
+        &self,
+        id: i64,
+        answer: &str,
+        letter: &NewLetter,
+    ) -> Result<Option<StoredLetter>, StoreError> {
+        let transaction =
+            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
+        if !end(&transaction, id, Ended::Answered, Some(answer), letter.at)? {
+            return Ok(None);
+        }
+        let kept = crate::letters::put(&transaction, letter)?;
+        transaction.execute(
+            "UPDATE questions SET read_at = ?2, letter = ?3 WHERE id = ?1",
+            params![id, letter.at, kept.id],
+        )?;
+        transaction.commit()?;
+        Ok(Some(kept))
+    }
+
+    /// Why the last message of the person to the opinion asked for as `id` did not
+    /// arrive, and when that was known; `None` when none was lost.
+    pub fn opinion_lost(&self, id: i64) -> Result<Option<(String, i64)>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT coalesce(why, ''), coalesce(settled_at, created_at) FROM letters \
+             WHERE id = (SELECT letter FROM questions WHERE id = ?1) \
+             AND state = 'not-arrived'",
+        )?;
+        Ok(statement
+            .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?)
+    }
+
     /// Ends the opinion asked for as `id` with no answer to read; `false` when it is
     /// unknown or ended.
     pub fn end_feedback(&self, id: i64, how: Ended, at: i64) -> Result<bool, StoreError> {
@@ -387,7 +466,7 @@ impl Store {
             let mut statement = transaction.prepare_cached(&format!(
                 "SELECT {FEEDBACK}, blocks FROM questions \
                  WHERE asked_by = ?1 AND harness = ?2 AND cwd = ?3 \
-                 AND answer IS NOT NULL AND read_at IS NULL ORDER BY id"
+                 AND answer IS NOT NULL AND ended IS NOT NULL AND read_at IS NULL ORDER BY id"
             ))?;
             let rows =
                 statement.query_map(params![asker.name, asker.harness, asker.cwd], |row| {
@@ -509,6 +588,82 @@ mod tests {
             Err(vec![Some("a".to_owned()), None])
         );
         assert_eq!(seat(&[], None, 3), Ok(None));
+    }
+
+    fn by_letter(nonce: &str, at: i64) -> NewLetter {
+        NewLetter {
+            key: format!("k-{nonce}"),
+            session_id: "s1".to_owned(),
+            name: "lead".to_owned(),
+            sender: None,
+            text: "Keep it, then what was asked".to_owned(),
+            nonce: nonce.to_owned(),
+            at,
+        }
+    }
+
+    #[test]
+    fn an_answer_goes_by_one_way_only() {
+        let store = Store::open_in_memory().unwrap();
+        let lead = asker("lead");
+        let id = asked(&store, &opinion("lead", Some("s1"), None, 1));
+        let kept = store
+            .answer_feedback_by(id, "Keep it", &by_letter("n1", 2))
+            .unwrap();
+        assert_eq!(kept.unwrap().text, "Keep it, then what was asked");
+        assert_eq!(store.take_answers(&lead, 3).unwrap(), []);
+        // Too late, nothing more is written.
+        let again = store.answer_feedback_by(id, "No", &by_letter("n2", 4));
+        assert_eq!(again.unwrap(), None);
+        assert_eq!(store.letters(None, 10).unwrap().len(), 1);
+        // The other way writes no message.
+        let id = asked(&store, &opinion("lead", None, None, 5));
+        assert!(store.answer_feedback(id, "Keep it", 6).unwrap());
+        assert_eq!(store.take_answers(&lead, 7).unwrap().len(), 1);
+        assert_eq!(store.letters(None, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_answer_that_is_lost_opens_the_demand_again_with_its_words() {
+        let store = Store::open_in_memory().unwrap();
+        let id = asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        let open = |store: &Store| store.open_feedback().unwrap();
+        let answer = |nonce: &str, at: i64| {
+            let kept = store.answer_feedback_by(id, "Keep it", &by_letter(nonce, at));
+            kept.unwrap().unwrap().id
+        };
+        let letter = answer("n1", 2);
+        assert_eq!(open(&store), []);
+        assert!(store.claim_letter(letter, "s1", 3).unwrap());
+        assert!(store.letter_lost(letter, "s1", "it ended", 4).unwrap());
+        assert_eq!(open(&store)[0].answer.as_deref(), Some("Keep it"));
+        assert_eq!(
+            store.opinion_lost(id).unwrap(),
+            Some(("it ended".to_owned(), 4))
+        );
+        assert_eq!(store.opinion_lost(id + 1).unwrap(), None);
+        // What was lost is no answer to read.
+        assert_eq!(store.take_answers(&asker("lead"), 5).unwrap(), []);
+        // It had arrived after all.
+        assert!(store.letter_arrived(letter, "hook", 6).unwrap());
+        assert_eq!(open(&store), []);
+        assert_eq!(store.take_answers(&asker("lead"), 7).unwrap(), []);
+    }
+
+    #[test]
+    fn an_answer_taken_back_opens_the_demand_again_unless_it_was_asked_anew() {
+        let store = Store::open_in_memory().unwrap();
+        for (anew, shown) in [(false, "a"), (true, "b")] {
+            let id = asked(&store, &opinion("lead", Some("s1"), Some(shown), 1));
+            let kept = store.answer_feedback_by(id, "Keep it", &by_letter(shown, 2));
+            let new = anew.then(|| asked(&store, &opinion("lead", Some("s1"), Some(shown), 3)));
+            assert!(store.take_letter_back(kept.unwrap().unwrap().id).unwrap());
+            let open = store.open_feedback().unwrap();
+            let mut same = open.iter();
+            let same = same.find(|one| one.asked.about.as_deref() == Some(shown));
+            assert_eq!(same.unwrap().id, new.unwrap_or(id));
+            assert_eq!(store.opinion_lost(id).unwrap(), None);
+        }
     }
 
     #[test]

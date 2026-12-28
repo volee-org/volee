@@ -369,7 +369,21 @@ impl App {
             Some(agent) => self.title(agent),
             None => honest(&card.asked_by),
         };
-        let (ask, why) = split_ask(&honest(&card.text));
+        let (ask, mut why) = split_ask(&honest(&card.text));
+        if let Some(lost) = &card.lost {
+            // Without the words of an answer, it was a message to its agent.
+            let what = match &card.typed {
+                Some(_) => "answer",
+                None => "message",
+            };
+            if !why.is_empty() {
+                why.push('\n');
+            }
+            why.push_str(&format!(
+                "Your {what} did not arrive: {}",
+                honest(&lost.why)
+            ));
+        }
         let about = card.about.as_deref().map(honest);
         let answers = card.answers.iter().enumerate();
         Item {

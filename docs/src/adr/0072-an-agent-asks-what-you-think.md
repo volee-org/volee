@@ -48,7 +48,10 @@ blocked.
 6. **The person answers as they answer a question**, with a choice or their own words, and has
    the same five seconds to take it back. The answer goes to the agent as a letter of the person
    (ADR 0051), stored first, proven, with what had been asked and shown. An agent that rests
-   starts again on it. An agent that has no session in volee reads it with `read_answers`.
+   starts again on it. An agent that has no session in volee reads it with `read_answers`. It goes
+   one way only: one that went as a letter is never given by `read_answers`. When the letter cannot
+   leave, it is refused with why, and the demand stays. When it does not arrive, the demand comes
+   back with why, and with the answer to send again, as a question does (ADR 0065).
 7. **It ends** when:
    - the person answers it in volee;
    - the person writes to that agent, in volee or in its terminal. The agent is told, with that same

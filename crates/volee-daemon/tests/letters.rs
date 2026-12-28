@@ -26,7 +26,7 @@ use volee_daemon::{
     ManualClock, UiFiles,
 };
 use volee_harness::Harness;
-use volee_proto::act::{Fix, FixParams, JournalList, JournalParams};
+use volee_proto::act::{Acted, Fix, FixParams, JournalList, JournalParams};
 use volee_proto::again::{AgainClaim, AgainDone, ClaimParams, DoneParams};
 use volee_proto::client::Client;
 use volee_proto::letters::{
@@ -35,6 +35,10 @@ use volee_proto::letters::{
 };
 use volee_proto::methods::Empty;
 use volee_proto::paths::Paths;
+use volee_proto::questions::{
+    AnswerFeedback, Answers, AskFeedback, Asker, FeedbackAnswer, FeedbackCard, FeedbackParams,
+    OpenFeedback,
+};
 use volee_proto::records::{EndingParams, LaunchRecord, RecordsEnding, RecordsPut, Seat};
 use volee_proto::roles::{LinkParams, Role, RoleSource, RolesLink};
 use volee_proto::trees::{MissionRelease, MissionSeat, ReleaseParams, ReleaseStep};
@@ -116,6 +120,38 @@ impl Running {
             })
             .await
             .unwrap()
+    }
+
+    fn asker(&self) -> Asker {
+        Asker {
+            name: "api".to_owned(),
+            harness: "claude".to_owned(),
+            cwd: self.work.clone(),
+        }
+    }
+
+    /// `api` asks what the person thinks: what they see of it.
+    async fn thinks(&self, text: &str) -> FeedbackCard {
+        let params = FeedbackParams {
+            asker: self.asker(),
+            text: text.to_owned(),
+            look: None,
+            answers: Vec::new(),
+            about: None,
+        };
+        self.shown(true).await;
+        let _by = common::run_by(self.process.id());
+        let asked = self.client.call::<AskFeedback>(params).await.unwrap();
+        assert!(asked.ok, "{}", asked.message);
+        let mut open = self.client.call::<OpenFeedback>(Empty {}).await.unwrap();
+        open.pop().unwrap()
+    }
+
+    /// The person answers it.
+    async fn answers(&self, id: i64, answer: &str) -> Acted {
+        let answer = answer.to_owned();
+        let params = FeedbackAnswer { id, answer };
+        self.client.call::<AnswerFeedback>(params).await.unwrap()
     }
 
     async fn letters(&self) -> Vec<Letter> {
@@ -432,6 +468,64 @@ async fn an_agent_that_asks_gets_nothing_until_it_is_answered() {
     running.set(AgentState::Working);
     running.letter(sent).await;
     assert_eq!(running.handed().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_the_person_thinks_goes_as_a_message_and_is_read_nowhere_else() {
+    let running = start(AgentState::Working, |_| ()).await;
+    let card = running.thinks("Do you like the page?").await;
+    assert_eq!(card.session_id.as_deref(), Some("s-api"));
+    let answered = running.answers(card.id, "Too busy").await;
+    assert!(answered.ok, "{}", answered.message);
+    running.letter(sent).await;
+    let words = words(&running.handed()[0]);
+    for said in ["Too busy", "> Do you like the page?", "not a permission"] {
+        assert!(words.contains(said), "{words}");
+    }
+    running.prompt_hook("s-api", &words).await;
+    running.letter(|l| l.state == LetterState::Arrived).await;
+    let open = running.client.call::<OpenFeedback>(Empty {}).await.unwrap();
+    assert_eq!(open, []);
+    let read = running.client.call::<Answers>(running.asker()).await;
+    assert_eq!(read.unwrap(), [], "it has the message");
+    assert!(!running.answers(card.id, "Keep it").await.ok, "once");
+    assert_eq!(running.letters().await.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_that_did_not_arrive_is_asked_for_again_and_says_why() {
+    let running = start(AgentState::Working, |_| ()).await;
+    let card = running.thinks("Do you like the page?").await;
+    std::fs::write(running.root.join("broken"), "").unwrap();
+    running.set(AgentState::Stopped);
+    running.shown(false).await;
+    assert!(running.answers(card.id, "Too busy").await.ok);
+    running.letter(|l| l.state == LetterState::NotArrived).await;
+    let open = running.client.call::<OpenFeedback>(Empty {}).await.unwrap();
+    assert_eq!((open.len(), open[0].id), (1, card.id));
+    assert_eq!(open[0].typed.as_deref(), Some("Too busy"));
+    let lost = open[0].lost.as_ref().unwrap();
+    assert!(lost.why.contains("No conversation found"), "{lost:?}");
+    // It is answered again, by another message.
+    std::fs::remove_file(running.root.join("broken")).unwrap();
+    assert!(running.answers(card.id, "Too busy").await.ok);
+    running.letter(sent).await;
+    assert_eq!(running.letters().await.len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_that_cannot_leave_is_refused_and_the_demand_stays() {
+    let running = start(AgentState::Working, |_| ()).await;
+    let card = running.thinks("Do you like the page?").await;
+    running.set(AgentState::Stopped);
+    running.shown(false).await;
+    std::fs::rename(&running.work, running.root.join("moved")).unwrap();
+    let refused = running.answers(card.id, "Too busy").await;
+    assert!(!refused.ok);
+    assert!(refused.message.contains("no longer exists"), "{refused:?}");
+    let open = running.client.call::<OpenFeedback>(Empty {}).await.unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(running.letters().await.len(), 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

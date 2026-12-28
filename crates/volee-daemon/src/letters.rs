@@ -768,6 +768,75 @@ pub(crate) fn cleaned(text: &str) -> String {
         .to_owned()
 }
 
+/// Why no message can reach `agent`, whoever writes it.
+async fn unreachable(
+    post: &Arc<Post>,
+    snapshot: &Arc<Snapshot>,
+    agent: &UiAgent,
+    name: &str,
+) -> Result<Option<String>, DaemonError> {
+    if let Some(view) = &agent.preparation {
+        let why = crate::prepare::cards::unstarted(view, name);
+        return Ok(Some(format!("{name} {why}")));
+    }
+    if mission_closed(snapshot, agent.mission.as_deref()) {
+        return Ok(Some(format!(
+            "the mission of {name} is closed: volee does not start it again. Open its \
+             conversation to go on with it"
+        )));
+    }
+    if agent.alive {
+        return Ok(None);
+    }
+    let (launches, session) = (post.ui.launch_store(), agent.session_id.clone());
+    let now = Arc::clone(snapshot);
+    let why = blocking(move || places::why_not(&launches, &now, &session)).await?;
+    if why.is_none() && !agent.cwd.is_dir() {
+        return Ok(Some(format!(
+            "{name} is stopped, and its directory {} no longer exists: it cannot be started again",
+            agent.cwd.display()
+        )));
+    }
+    Ok(why)
+}
+
+/// The message of the person that answers what `session` asked, for the store to
+/// write with the end of what it answers; or why it cannot reach its agent.
+pub(crate) async fn answer_to(
+    shared: &Arc<Shared>,
+    snapshot: &Arc<Snapshot>,
+    session: &str,
+    text: String,
+) -> Result<Result<NewLetter, String>, DaemonError> {
+    let post = post(shared)?;
+    let ways = crate::follow::Ways::read(&post.store());
+    let agent = match addressee(snapshot, ways.end(session)) {
+        Ok(agent) => agent,
+        Err(why) => return Ok(Err(why)),
+    };
+    let name = display_name(agent);
+    if let Some(why) = unreachable(&post, snapshot, agent, &name).await? {
+        return Ok(Err(why));
+    }
+    Ok(Ok(NewLetter {
+        key: post.actions.nonce(),
+        session_id: agent.session_id.clone(),
+        name,
+        sender: None,
+        text,
+        nonce: post.actions.nonce(),
+        at: now_ms(),
+    }))
+}
+
+/// Says that a message was stored: it is handed over, and shown.
+pub(crate) fn knock(shared: &Shared) -> Result<(), DaemonError> {
+    let post = post(shared)?;
+    post.knock.notify_one();
+    post.ui.look_again();
+    Ok(())
+}
+
 /// `letters.send`.
 pub(crate) async fn send(
     shared: &Arc<Shared>,
@@ -805,29 +874,8 @@ pub(crate) async fn send(
         }
     };
     let name = display_name(agent);
-    if let Some(view) = &agent.preparation {
-        let why = crate::prepare::cards::unstarted(view, &name);
-        return Ok(refused(format!("{name} {why}")));
-    }
-    if mission_closed(&snapshot, agent.mission.as_deref()) {
-        return Ok(refused(format!(
-            "the mission of {name} is closed: volee does not start it again. Open its \
-             conversation to go on with it"
-        )));
-    }
-    if !agent.alive {
-        let (launches, session) = (post.ui.launch_store(), agent.session_id.clone());
-        let now = Arc::clone(&snapshot);
-        let why = blocking(move || places::why_not(&launches, &now, &session)).await?;
-        if let Some(why) = why {
-            return Ok(refused(why));
-        }
-    }
-    if !agent.alive && !agent.cwd.is_dir() {
-        return Ok(refused(format!(
-            "{name} is stopped, and its directory {} no longer exists: it cannot be started again",
-            agent.cwd.display()
-        )));
+    if let Some(why) = unreachable(&post, &snapshot, agent, &name).await? {
+        return Ok(refused(why));
     }
     let key = if params.key.trim().is_empty() {
         post.actions.nonce()

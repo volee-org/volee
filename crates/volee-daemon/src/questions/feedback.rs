@@ -14,9 +14,11 @@ use volee_proto::methods::Method;
 use volee_proto::questions::{
     AnswerFeedback, AskFeedback, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
     MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_LOOK, MAX_OPEN_FEEDBACK, MAX_OPTIONS,
-    MIN_OPTIONS, OpenFeedback, SetFeedbackAside, WithdrawFeedback, WithdrawParams,
+    MIN_OPTIONS, NOT_A_PERMISSION, OpenFeedback, SetFeedbackAside, WithdrawFeedback,
+    WithdrawParams,
 };
 use volee_proto::rpc::{self, RpcError};
+use volee_proto::waits::Lost;
 use volee_store::{Asking, Ended, Feedback, NewFeedback};
 
 use super::{MAX_OPTION, Questions, stored};
@@ -24,7 +26,8 @@ use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
 use crate::handlers::{parse, respond};
-use crate::letters::cleaned;
+use crate::letters::{self, cleaned};
+use crate::missions::quoted;
 use crate::server::Shared;
 use crate::support::blocking;
 
@@ -273,8 +276,17 @@ impl Questions {
 
     /// The opinions asked for and still open.
     pub(crate) fn feedback(&self) -> Result<Vec<FeedbackCard>, DaemonError> {
-        let open = self.store().open_feedback()?;
-        Ok(open.into_iter().map(card).collect())
+        let store = self.store();
+        let mut cards = Vec::new();
+        for one in store.open_feedback()? {
+            let mut card = card(one);
+            if card.typed.is_some() {
+                let lost = store.opinion_lost(card.id)?;
+                card.lost = lost.map(|(why, at)| Lost { why, at });
+            }
+            cards.push(card);
+        }
+        Ok(cards)
     }
 
     /// The same for the interfaces, which show none rather than nothing at all.
@@ -315,6 +327,7 @@ fn card(one: Feedback) -> FeedbackCard {
         about: one.asked.about,
         since: one.asked.at,
         lost: None,
+        typed: one.answer,
     }
 }
 
@@ -411,7 +424,7 @@ async fn answer(
     peer: Option<u32>,
     params: FeedbackAnswer,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
     if let Err(why) = person_only(&caller, "says what they think") {
         return Ok(said(false, why));
     }
@@ -425,10 +438,43 @@ async fn answer(
             ),
         ));
     }
-    let at = now_ms();
-    shared.questions.end(params.id, "Answered.", move |store| {
-        store.answer_feedback(params.id, &words, at)
-    })
+    let one = shared.questions.store().feedback(params.id)?;
+    let open = one.filter(|one| one.ended.is_none());
+    let to = open.and_then(|one| Some((one.asked.session_id.clone()?, one.asked)));
+    let Some((session, asked)) = to else {
+        // Its agent has no session in volee: it reads the answer with `read_answers`.
+        let at = now_ms();
+        return shared.questions.end(params.id, "Answered.", move |store| {
+            store.answer_feedback(params.id, &words, at)
+        });
+    };
+    let text = answer_text(&asked, &words);
+    let letter = match letters::answer_to(shared, &snapshot, &session, text).await? {
+        Ok(letter) => letter,
+        Err(why) => return Ok(said(false, why)),
+    };
+    let answered = shared.questions.end(params.id, "Answered.", move |store| {
+        let kept = store.answer_feedback_by(params.id, &words, &letter)?;
+        Ok(kept.is_some())
+    })?;
+    if answered.ok {
+        letters::knock(shared)?;
+    }
+    Ok(answered)
+}
+
+/// What an agent reads for an answer: the words of the person first, then what it
+/// had asked and shown, since it went on with something else.
+fn answer_text(asked: &NewFeedback, words: &str) -> String {
+    let about = asked.about.as_ref();
+    let about = about.map_or_else(String::new, |about| format!(" about `{about}`"));
+    let shown = asked.look.as_ref();
+    let shown = shown.map_or_else(String::new, |look| format!("\n\nYou showed: {look}"));
+    format!(
+        "Their answer to the opinion you asked for{about}:\n\n{words}\n\nYou had asked:\n{}{shown}\n\n\
+         {NOT_A_PERMISSION}",
+        quoted(&asked.text)
+    )
 }
 
 #[cfg(test)]

@@ -265,6 +265,27 @@ fn an_opinion_wakes_the_interface_and_is_never_a_decision() {
 }
 
 #[test]
+fn a_message_answers_with_what_was_asked_and_shown() {
+    let mut asked = new(Some("s1"), Some("home"), 1);
+    asked.text = "The page is ready.\nDo you like it?".to_owned();
+    asked.look = Some("https://example.org/home".to_owned());
+    let text = answer_text(&asked, "Too busy");
+    assert!(
+        text.starts_with("Their answer to the opinion you asked for about `home`:\n\nToo busy\n\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("> The page is ready.\n> Do you like it?\n\nYou showed: https://"),
+        "{text}"
+    );
+    assert!(text.ends_with(NOT_A_PERMISSION), "{text}");
+    (asked.about, asked.look) = (None, None);
+    let bare = answer_text(&asked, "Too busy");
+    assert!(bare.starts_with("Their answer to the opinion you asked for:"));
+    assert!(!bare.contains("You showed"), "{bare}");
+}
+
+#[test]
 fn the_answer_is_read_with_what_was_asked_and_is_no_permission() {
     let questions = questions();
     let mut asked = new(None, Some("home"), 1);

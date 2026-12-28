@@ -223,6 +223,9 @@ pub struct FeedbackCard {
     /// waits for others.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lost: Option<crate::waits::Lost>,
+    /// The answer that was lost or taken back, for the person to send it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub typed: Option<String>,
 }
 
 /// The opinions asked for and still open, oldest first.

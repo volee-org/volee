@@ -30,6 +30,7 @@ fn busy() -> App {
         about: Some("The wording".to_owned()),
         since: minutes(3),
         lost: None,
+        typed: None,
     }];
     app
 }

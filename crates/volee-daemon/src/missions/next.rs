@@ -426,7 +426,7 @@ pub(crate) fn inline(words: &str) -> String {
 
 /// Words of somebody, apart from those of volee: each line says that it is a
 /// quote.
-fn quoted(words: &str) -> String {
+pub(crate) fn quoted(words: &str) -> String {
     let lines = words.lines().map(|line| format!("> {line}"));
     let lines: Vec<String> = lines.map(|line| line.trim_end().to_owned()).collect();
     lines.join("\n")

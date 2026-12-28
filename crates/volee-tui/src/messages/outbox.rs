@@ -10,10 +10,10 @@
 use std::collections::VecDeque;
 
 use volee_proto::act::{Acted, Decision};
-use volee_proto::questions::FeedbackAnswer;
+use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
 use volee_proto::waits::Lapsed;
 
-use super::items::{Item, Kind};
+use super::items::{Item, Kind, opinion_line};
 use crate::act::Call;
 use crate::act::draw::honest;
 use crate::app::{App, Effect};
@@ -102,10 +102,13 @@ pub(crate) struct Outbox {
     given: VecDeque<Given>,
 }
 
-/// When the answer to the question `id` was found not to have arrived.
-fn lost_at(lapsed: &[Lapsed], id: &str) -> Option<i64> {
-    let late = lapsed.iter().find(|late| late.card.id == id)?;
-    late.lost.as_ref().map(|lost| lost.at)
+/// When the answer to the request `id`, a question or an opinion, was found not to
+/// have arrived.
+fn lost_at(lapsed: &[Lapsed], opinions: &[FeedbackCard], id: &str) -> Option<i64> {
+    let late = lapsed.iter().find(|late| late.card.id == id);
+    let opinion = || opinions.iter().find(|card| opinion_line(card) == id);
+    let lost = late.map_or_else(|| opinion()?.lost.as_ref(), |late| late.lost.as_ref());
+    lost.map(|lost| lost.at)
 }
 
 impl Outbox {
@@ -174,7 +177,7 @@ impl App {
     pub(super) fn leave_out(&mut self, item: &Item) {
         let id = item.subject();
         self.inbox.out.gone.push(Gone {
-            lost: lost_at(&self.snapshot.lapsed, &id),
+            lost: lost_at(&self.snapshot.lapsed, &self.opinions, &id),
             id,
             line: item.line.clone(),
             until: None,
@@ -325,6 +328,13 @@ impl App {
             Way::Arrived(at) | Way::Aside(at) => now - at < KEPT_MS,
             Way::Waits(_) | Way::Left => true,
         });
+        // One that is asked for again, long after its answer left: nothing says any
+        // more that it arrived.
+        for line in self.opinions.iter().map(opinion_line) {
+            if !self.inbox.out.answered(&line) {
+                self.inbox.out.given.retain(|given| given.id != line);
+            }
+        }
         if self.inbox.out.gone.is_empty() && self.inbox.out.answers.is_empty() {
             return;
         }
@@ -334,7 +344,7 @@ impl App {
             .iter()
             .chain(self.snapshot.lapsed.iter().map(|late| &late.card))
             .map(|card| card.id.clone())
-            .chain(self.opinions.iter().map(super::items::opinion_line))
+            .chain(self.opinions.iter().map(opinion_line))
             .collect();
         // Answered in the terminal, or its time ran out, before this left.
         let answers = std::mem::take(&mut self.inbox.out.answers);
@@ -364,10 +374,10 @@ impl App {
             .map(|a| a.id.clone())
             .collect();
         // The answer was taken, then did not arrive: the question is asked again.
-        let lapsed = &self.snapshot.lapsed;
+        let (lapsed, opinions) = (&self.snapshot.lapsed, &self.opinions);
         let mut again = Vec::new();
         self.inbox.out.gone.retain(|gone| {
-            let lost = lost_at(lapsed, &gone.id);
+            let lost = lost_at(lapsed, opinions, &gone.id);
             let stays = lost.is_none() || lost == gone.lost || waiting.contains(&gone.id);
             if !stays {
                 again.push(gone.id.clone());
