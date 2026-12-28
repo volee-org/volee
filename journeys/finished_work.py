@@ -12,6 +12,7 @@ import os
 import stat
 import time
 
+import common as C
 import journey as J
 
 TASK = ("Create the file trials/{name} containing exactly one line: first. Then run "
@@ -48,10 +49,10 @@ def run(j):
             len(commits()) == 1 and git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + name])
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
-    ui.keys("3")
+    C.show(ui, "Messages")
     j.require("Messages shows the finished work to read",
               ui.sees("1 to read", agent.name, "+1 −0", timeout=30))
-    ui.keys("q")  # The Tree again: a digit is an answer in Messages.
+    C.back(ui)
     ui.keys("o")
     j.require("o opens the work: summary, files and the commit",
               ui.sees("SUMMARY", "FILES 1", "COMMITS", "feat: add the first line", name))
@@ -150,7 +151,7 @@ def run(j):
             git("diff", "--name-only", base, "main").stdout.split() == ["trials/" + name])
     j.check("the screen names the merge commit", ui.sees(now[:7]), now[:7])
     ui.keys("Escape")
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.require("the Journal shows the merge: branch, base and merge commit",
               ui.sees("Merged " + branch + " into main", "merge commit " + now[:7], timeout=15))
     text = ui.screen()
@@ -158,8 +159,7 @@ def run(j):
             "Fix request delivered" in text
             and text.index("Merged " + branch) < text.index("Fix request delivered"))
     ui.show("the Journal after the merge")
-    ui.keys("q")
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

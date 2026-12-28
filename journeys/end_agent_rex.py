@@ -12,6 +12,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import livekit as K
 
@@ -40,11 +41,7 @@ def run(j):
     j.require("volee lists both", ui.sees(a.name[:12], timeout=40))
 
     def select(agent):
-        K.clear_filter(ui)
-        ui.keys("/")
-        ui.type(agent.name)
-        ui.keys("Enter")
-        return ui.sees(agent.name[:12])
+        return C.find(ui, agent.name)
 
     def dialog():
         """Presses X; returns the pid the window names, or None."""
@@ -63,10 +60,15 @@ def run(j):
             "toldtoquit" in squashed and "Nothingistyped" in squashed, ui.screen())
     time.sleep(1.2)  # a window ignores its keys for a moment
     ui.keys("n")
-    j.check("n closes the window", ui.lacks("pid"))
+    j.check("n answers nothing: the window stays, and says which keys do",
+            ui.sees("y confirms, esc cancels", "pid"), ui.screen())
     time.sleep(2)
     j.check("n: the process is alive and listed", J.alive(pid_a) and pid_of(a) == pid_a)
     j.check("n: the pane is still there", a.pane.runs())
+    ui.keys("Escape")
+    j.check("esc closes the window", ui.lacks("pid"), ui.screen())
+    time.sleep(1)
+    j.check("esc: the process is alive and listed", J.alive(pid_a) and pid_of(a) == pid_a)
 
     named = dialog()
     j.require("the window opens again for a", named == pid_a, (named, pid_a))
@@ -81,8 +83,7 @@ def run(j):
     j.check("nothing was typed into a: its transcript has no turn of the person",
             not [text for text in a.prompts() if text.strip()], a.prompts())
     ui.keys("Escape")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

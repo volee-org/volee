@@ -220,9 +220,8 @@ def working(agent):
 
 
 def clear_filter(ui):
-    """Clears the filter an earlier look left. Not with a bare Esc: under 100 columns it
-    opens the rail over the view."""
-    ui.keys("/", "Escape")
+    """Clears the filter an earlier look left: esc does, on the tree and on the list."""
+    ui.keys("Escape")
 
 
 def open_view(j, ui, agent):

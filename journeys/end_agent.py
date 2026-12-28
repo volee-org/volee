@@ -14,6 +14,7 @@ import re
 import signal
 import time
 
+import common as C
 import journey as J
 import ours
 
@@ -44,12 +45,8 @@ def run(j):
     branch = "worktree-" + j.prefix + "-a"
 
     def select(agent):
-        ui.keys("2")
         ui.keys("Escape")
-        ui.keys("/")
-        ui.type(agent.name)
-        ui.keys("Enter")
-        return ui.sees(agent.name)
+        return C.find(ui, agent.name)
 
     def end_dialog(agent):
         """Presses X on the selected agent; returns the pid the window names."""
@@ -62,7 +59,7 @@ def run(j):
     time.sleep(2)
     j.require("a is selected", select(a))
 
-    # n and esc: nothing happens.
+    # n means nothing there any more, and esc cancels: nothing happens.
     named = end_dialog(a)
     j.check("X names the Claude Code process of the selected agent", named == pid_a,
             "window {} listed {}".format(named, pid_a))
@@ -70,10 +67,10 @@ def run(j):
             ui.sees("Nothing is typed", "worktree and branch stay"))
     time.sleep(1.2)
     ui.keys("n")
-    j.check("n closes the window", ui.lacks("is told to quit"))
+    j.check("n answers nothing: the window stays, and says which keys do",
+            ui.sees("y confirms, esc cancels", "is told to quit"), ui.screen())
     time.sleep(2)
     j.check("n: the process is alive", alive(pid_a) and pid_of(a) == pid_a)
-    end_dialog(a)
     ui.keys("Escape")
     j.check("esc closes the window", ui.lacks("is told to quit"))
     time.sleep(2)
@@ -136,7 +133,7 @@ def run(j):
     j.check("the new process is not ended: the pid is read again at y",
             alive(new) and pid_of(b) == new)
     ui.keys("Escape")
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
