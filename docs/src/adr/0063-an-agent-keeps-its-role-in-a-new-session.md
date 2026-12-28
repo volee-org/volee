@@ -158,6 +158,8 @@ On Claude Code 2.1.358, on 2026-12-27, with an account and a daemon of their own
 - A turn that ended right before the person went on is reported all the same, once: only the
   session before knows of it. Once the new one works, its own turns are the ones to tell.
 - What the old conversation had been told and not written down is lost, as `/clear` means.
+- A session without a role in volee is not followed through the left arrow: the background
+  command it started goes on, but is no longer shown (measured with Claude Code 2.1.358).
 - After the left arrow, and until something is said there, the link rests on the command
   line of a process or on a field of a hook. If Claude Code changes them, the reports wait
   until the first message or the word of the person, and then go to the new session.
