@@ -64,10 +64,8 @@ for (const path of ["start/first-steps/", "start/security/"]) {
     await page.goto(path);
     const change = async (language) => {
       await openMenu(page, testInfo);
-      const button = page.getByTestId("language").filter({ visible: true }).first();
-      const select = button.locator("select").or(page.locator('select[data-testid="language"]')).filter({ visible: true });
-      if (await select.count()) await select.first().selectOption({ label: language });
-      else await button.click();
+      // On a phone, the menu holds the same two links once more.
+      await page.getByTestId("language").getByRole("link", { name: language }).filter({ visible: true }).first().click();
     };
     await change("Français");
     await expect(page).toHaveURL(new RegExp(`/volee/fr/${path}$`));

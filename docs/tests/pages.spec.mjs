@@ -50,7 +50,11 @@ test.describe("without JavaScript", () => {
       test.skip(isDeep(path) && path !== deepest[0] && !testInfo.project.name.startsWith("chromium"));
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
-      // What is hidden and what is out of sight are not read.
+      // What a reader opens is read too; a style or a script is no text.
+      await page.evaluate(() => {
+        for (const one of document.querySelectorAll("main details")) one.open = true;
+        for (const one of document.querySelectorAll("main :is(style, script, template)")) one.remove();
+      });
       const read = await page.locator("main").innerText();
       const written = (await page.locator("main").textContent()).replace(/\s+/g, " ");
       expect(read.split(/\s+/).length, "words one can read").toBeGreaterThan(40);

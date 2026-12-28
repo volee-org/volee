@@ -94,7 +94,7 @@ export const OLD_ADDRESSES = {
   "adr/0068-a-mission-has-another-name.html": "adr/0068-a-mission-has-another-name/",
   "adr/0069-messages-is-a-box-and-a-story.html": "adr/0069-messages-is-a-box-and-a-story/",
   "adr/0070-agents-share-the-work.html": "adr/0070-agents-share-the-work/",
-  "adr/template.html": "adr/template/",
+  "adr/template.html": "adr/",
   "project/roadmap.html": "project/roadmap/",
   "project/contributing.html": "project/contributing/",
 };
