@@ -316,6 +316,8 @@ pub(crate) struct Scene<'a> {
     pub(crate) roles: &'a RolesFile,
     pub(crate) missions: &'a [MissionCard],
     pub(crate) agents: &'a [UiAgent],
+    /// Whether git was read once since the daemon started.
+    pub(crate) whole: bool,
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
     /// The sessions a decision or a message still waits for.
     pub(crate) awaited: &'a dyn Fn(&str) -> bool,
@@ -360,7 +362,15 @@ impl Scene<'_> {
             })
             .filter(|(session, at)| !(self.ended)(session, Some(*at)))
             .collect();
-        let gone = all.iter().filter(|(known, _)| !alive(known));
+        // One that just ended may have nothing left to do: git says it in a moment, and
+        // nobody starts it again before. The first reading is not waited for.
+        let not_read = |known: &Known| {
+            let mut agents = self.agents.iter();
+            self.whole && agents.any(|a| a.session_id == known.session && a.unread)
+        };
+        let gone = all
+            .iter()
+            .filter(|(known, _)| !alive(known) && !not_read(known));
         let mut rows: Vec<(Start, bool)> = gone
             .filter_map(|(known, digest)| self.one(known, digest, &ends))
             .collect();

@@ -1485,7 +1485,11 @@ pub(crate) async fn startable(shared: &Arc<Shared>, session: String) -> Option<S
     tokio::task::spawn_blocking(move || {
         let asked = crate::waits::asked_by(&snapshot.decisions, &snapshot.lapsed);
         ui.sources
-            .again(&snapshot.agents, &snapshot.missions, &asked)
+            .again(
+                (&snapshot.agents, !snapshot.unread),
+                &snapshot.missions,
+                &asked,
+            )
             .into_iter()
             .map(|(start, _)| start)
             .find(|start| start.agent.session_id == session)
@@ -2216,7 +2220,7 @@ impl Sources {
         // Before the first listing, nobody knows who runs.
         let ended = if view.updated_at.is_some() && view.error.is_none() {
             self.again(
-                &agents,
+                (&agents, now.whole),
                 &missions,
                 &crate::waits::asked_by(&decisions, &lapsed),
             )
@@ -2247,10 +2251,11 @@ impl Sources {
         }
     }
 
-    /// The agents that ended and can go on where they were (ADR 0052).
+    /// The agents that ended and can go on where they were (ADR 0052). `whole` says that
+    /// git was read once.
     fn again(
         &self,
-        agents: &[UiAgent],
+        (agents, whole): (&[UiAgent], bool),
         missions: &[MissionCard],
         asked: &HashSet<String>,
     ) -> Vec<(Start, bool)> {
@@ -2274,6 +2279,7 @@ impl Sources {
             roles: &self.roles(),
             missions,
             agents,
+            whole,
             digest: &|session| self.digest(session),
             awaited: &|session| {
                 let waits = |a: &UiAgent| a.session_id == session && a.waits_for_person.is_some();
