@@ -6,32 +6,32 @@ are on, and the bar at the bottom shows those that work right now.
 
 ## The screen
 
-- **The top line**: the five views, and whether the daemon answers.
-- **The second line**: what waits for you, and how many agents there are. When
-  this window is older than what is installed, it says so instead
-  ([an old window](#an-old-window)).
+The tree is the only screen. Everything else opens over it and gives it back exactly
+as it was ([ADR 0071](../adr/0071-the-tree-is-the-only-screen.md)).
+
+- **The top line** says who waits for you, by name and since when, then who would like
+  your opinion, how many finished ones are to read and how many are at work. When there is
+  no room, the names stay first and `+2` counts the others. With nobody waiting it says so,
+  and `1 next` says that something you or an agent asked for did not start yet. It stays lit
+  over a window, and a click on a name opens what that agent asks.
+- **A second line** is there only when something is wrong or is asked of you: the daemon
+  does not answer, the disk is almost full, agents are to resume, or this window is older
+  than what is installed ([an old window](#an-old-window)).
 - **The rail**, on the left: **Leads**, **Missions**, **No mission** (what volee
   launched before 0.25.0, as long as there is some), **On their own** (what you
   opened yourself) and **Background**, one line per agent with its state (a worker
-  under a mission is reached through the mission's Tree). `←` and `→` fold a section. Under 100 columns it is a panel over the
-  view, opened with `esc`.
-- **The view**, in the middle.
-- **For you**, on the right of the Tree from 150 columns: what waits for you,
-  then what is finished.
-- **The panel**, at the bottom, only while the selected agent needs you: what it
-  asks or waits for, the work or the result it left to read, and the keys that
-  act on it. It is as high as what it says; the rest of the time the view has
-  its room. It opens by itself, moves no selection, and a key typed as it opens
-  answers nothing.
+  under a mission is reached through the mission in the tree). `←` and `→` fold a section.
+  Under 100 columns it is a panel over the tree, opened with `tab`.
+- **Under the rail**, always in the same place: what the selected agent asks, or the few
+  facts volee has on it. Without a rail, its card says it.
+- **The tree**, or [the list](#all-as-a-tree) of the same agents: `v` goes from one to the
+  other. The rail, the filter and the selected agent stay the same. On the frame,
+  [what the filter shows](#the-filter), with how many there are of each.
+- **The bottom line** names the three windows, `M`, `J` and `W`, with how many things
+  Messages has for you, then the menu, the help and `q`.
 
-Messages (`3`) takes the whole screen: neither the rail nor the panel is there.
-
-A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse).
-
-The first line says how many agents wait for you and how many finished ones are
-to read. With both at zero, `○ 1 next` says that something you or an agent asked for did
-not start yet; else it says that nothing waits. An agent at rest
-whose work was merged says `merged` instead of `idle`.
+A click selects, the wheel scrolls, and a drag [copies a text](#the-mouse). An agent at
+rest whose work was merged says `merged` instead of `idle`.
 
 ### When nothing waits for you
 
@@ -60,17 +60,19 @@ read (no daemon, a program that does not answer) is never taken for a
 difference. A lost daemon is said first (`daemon unreachable since ...`).
 See [the decision](../adr/0029-stale-window-warning.md).
 
-## Views
+## The three windows
 
-| Key | View | Holds |
+| Key | Window | Holds |
 | --- | --- | --- |
-| `1` | **Tree** | Leads, missions, workers and what they launched (drones), as cards on a wide screen: [closer or whole](#closer-or-the-whole-tree) with `+` and `-` |
-| `2` | **All** | [Every agent under the one that leads it](#all-as-a-tree), the most urgent first among its neighbours: state, since when, repository, model, context, changes |
-| `3` | **Messages** | Two tabs, `h` and `l` go from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another |
-| `4` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
-| `5` | **Worktrees** | The worktrees of your repositories |
+| `M` | **Messages** | Two parts, `tab` goes from one to the other: [For you](decisions.md#for-you), what waits for you and the finished work to read; and [Between agents](#between-agents), what the agents wrote to one another. It opens on the request of the selected agent, or on the first |
+| `J` | **Journal** | What was decided and done, newest first: permissions, answers, merges, fix requests and worktree removals and the closing of a mission (not yet ending an agent). A column says who did it: `auto` for volee by itself, `you` for what you asked, `agent` for a mission an agent closed because you asked it, `lead` for a question the lead answered for you ([`lead.answers`](configuration.md#lead)) |
+| `W` | **Worktrees** | The worktrees of your repositories |
 
-With no agent yet, the Tree shows how volee fits together, and `space u d` opens the
+One is open at a time: the key of another replaces it, its own key closes it, and so do
+`esc` and `q`. The tree is then as you left it: the same agent, level, filter and folds.
+A second `q` pressed right after the first does not leave volee.
+
+With no agent yet, the tree shows how volee fits together, and `space u d` opens the
 [demo](getting-started.md).
 
 ## Keys
@@ -81,9 +83,12 @@ Everywhere:
 | --- | --- |
 | `↑↓←→` or `hjkl` | Move, along the links of the tree |
 | `g`, `G` | First, last |
-| `tab`, `shift+tab` | Next, previous zone (rail, view, For you); under 100 columns, open or close the rail panel |
-| `esc` | Clear the filter, else go to the rail |
-| `/` | Filter; `↵` keeps it, `esc` clears it |
+| `v` | The tree as a list, and back |
+| `n`, `N` | The next, the previous agent that waits for you, then those that would like your opinion, then what is to read: from the tree, the list or a window. In a conversation read only, `n` opens what waits elsewhere |
+| `M`, `J`, `W` | [The three windows](#the-three-windows) |
+| `tab`, `shift+tab` | The rail, then the tree; under 100 columns, open or close the rail panel |
+| `esc` | Close the window; on the tree, remove the filter |
+| `/` | [Filter](#the-filter) |
 | `.` | Show or hide what ended (an ended agent with unmerged finished work is always shown) |
 | `↵` | [Open the agent's conversation](#the-live-view), to read it |
 | `i` | Open it to write |
@@ -97,10 +102,27 @@ Everywhere:
 | `Z` | [Ignore the project](getting-started.md#ignoring-a-project) of the selected agent |
 | `P` | The projects screen: `Z` ignore, `z` take back |
 | `?` | Help |
-| `q`, `ctrl+c` | Quit |
+| `q` | Close the window; on the tree, quit |
+| `ctrl+c` | Quit |
 
 The keys that answer a permission or a question, and those that act on finished
-work, are on [decisions and finished work](decisions.md).
+work, are on [decisions and finished work](decisions.md). None of them answers from the
+tree: a request is read whole in Messages first.
+
+A digit chooses in the numbered list it is in front of, and does nothing else. On the
+tree it chooses nothing, and says which keys open the windows.
+
+### The filter
+
+`/` lists what can be shown: everything, who waits for you, who is at work, what is to
+read, the opinions asked for, one repository, one mission, each with how many agents it
+holds. `↑` and `↓` choose, or type a word: it is searched in the names, the repositories,
+the branches and the missions. `↵` keeps it, `esc` gives back the one before. The same
+choices are on the frame of the tree, to click.
+
+The filter is the same for the tree and the list, and keeps what is above each match, so
+you still see who works for whom. `esc` on the tree removes it. Opening a window or
+answering never changes it, except to show an agent it hides.
 
 A key is on screen only when it can act now: no `d` on an agent that changed
 nothing, no `m` on work that is not finished, no *view in* without a pane to go
@@ -112,8 +134,8 @@ elsewhere, a view whose agent left, a confirmation that opens, the selected agen
 that leaves the list), a key that would act on it is dropped for half a second,
 with the letters that follow it; in the middle of a sentence, until you pause. So is
 what you type after `i`, `w`, `f` or `r` when volee could not open a line for it. The bottom
-line says so: none acts on what you have not seen. In the views, moving, `/`,
-`?`, the menu and changing view always work. The back key, `ctrl+c`
+line says so: none acts on what you have not seen. On the tree, moving, `/`,
+`?`, the menu, `v` and the keys of the windows always work. The back key, `ctrl+c`
 and `esc` still work, but where the keys go to an agent `ctrl+c` and `esc` wait like the
 others: they would interrupt it. A text you were writing stays in a window that says why; `esc` closes it.
 What you type after `↵` when the conversation could not open does nothing either, until
@@ -218,7 +240,7 @@ On a lead, the zoom shows all its missions, each on a card with what it is for, 
 is and who works there; `+` on one of them goes into it. The selected card says its own keys on
 its lower edge (`+ zoom · o detail · ↵ open`), and the frame says them where there is no card;
 one that would do nothing is not there. For a list with every detail on one
-line per agent, see [All](#all-as-a-tree).
+line per agent, see [the list](#all-as-a-tree).
 
 ### What a zoom says
 
@@ -247,7 +269,7 @@ knows: no model writes it.
 
 ## All, as a tree
 
-`2` lists the leads with their missions and workers under them, then the
+`v` turns the tree into a list, and back: the leads with their missions and workers under them, then the
 sessions ON THEIR OWN. Only the name moves with the depth: the columns stay.
 
 - `←` folds a row, `→` unfolds it. On a row with nothing under it, `←` goes to
@@ -287,7 +309,8 @@ entry; a letter goes down a group or does the action, `backspace` goes up,
 | `space o` | Open: everything volee knows of the agent |
 | `space u s`, `u t`, `u n`, `u b`, `u d` | [Setup](getting-started.md#the-first-run), [themes](#themes), [sound](#sound), [when the birds come](birds.md#by-themselves), demo |
 | `space k` | All the keys of the screen (also `?`) |
-| `space n` | Messages |
+| `space M`, `space J`, `space W` | Messages, Journal, Worktrees |
+| `space v`, `space /` | Tree or list, filter |
 | `space q` | Quit |
 
 `a` alone is *allow always* on a permission, and nothing else: a key never has
@@ -756,8 +779,8 @@ the last one left), that line stays and says so.
 A result cut short ends with `…`, and `(o)` on the action under the cursor. The changes are those of
 the branch of the mission, and stay until it is merged, whichever agent goes on.
 
-`↑` `↓` choose one. `s` starts the one under the cursor, `o` opens its whole result, `n` asks for
-one more, `↵` views the agent. One request goes at a time: a key pressed twice asks once. While an agent asks for a permission, `n` and `y` answer it first.
+`↑` `↓` choose one. `s` starts the one under the cursor, `o` opens its whole result, `a` asks for
+one more, `↵` views the agent. One request goes at a time: a key pressed twice asks once.
 
 ### The end of an action
 
@@ -791,7 +814,7 @@ the next version, and the agent asks you before it pushes. `ready` is only for t
 pass. When it saw no run since the last change, the zoom says `tests not known` and why, `1` still
 offers the release, and the window says it again before `y`. Tests that failed hold the release,
 as an action in progress or asked does. An action, or a release, that its agent did not get says
-`not received` and why: `s`, or `1`, starts it again. `n` adds one more fix, `v` changes
+`not received` and why: `s`, or `1`, starts it again. `a` adds one more fix, `V` changes
 the number. When its tag is out, `y` opens the window that closes the mission. Nothing
 is released or closed by itself.
 
@@ -898,7 +921,7 @@ one where it is, with `/exit`.
 
 ## Worktrees
 
-**Worktrees** (`5`) lists the worktrees of your repositories, and says for each
+**Worktrees** (`W`) lists the worktrees of your repositories, and says for each
 why it stays or why it can go. They are grouped by mission, then come those of
 agents on their own, those no agent works in any more, and the main checkouts.
 While agents work, the last two are folded: the line says how many there are and
@@ -977,8 +1000,8 @@ proof ([ADR 0058](../adr/0058-work-nobody-proved.md)).
 The title says what is free, and each row what its worktree weighs, once the
 list is read. The sizes say `at most`: bun, pnpm and uv share the files of the
 packages with a store on your disk, and sizes count them whole. Under
-[`disk.warn_below`](configuration.md#disk) the top line of every view says how
-little is left.
+[`disk.warn_below`](configuration.md#disk) the second line says how
+little is left, on every screen.
 
 `f` and `F` show the folders a tool makes again (`target`, `.next`, `dist`…) in
 worktrees no agent is in, with their sizes, and remove them on `y`. Packages are

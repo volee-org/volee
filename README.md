@@ -24,7 +24,7 @@ you one key away. It works in a plain terminal: Rex, tmux, tuios and herdr are
 optional adapters.
 
 <p align="center">
-  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the All view, a filter, Messages" width="860">
+  <img src="docs/src/images/tour/hero.gif" alt="volee demo: the tree of agents, the list, a filter, Messages" width="860">
 </p>
 
 That is `volee demo`: the real interface on invented agents, with no setup,
@@ -58,11 +58,11 @@ steps.
 
 ### 1. See every agent, who works for whom
 
-<img src="docs/src/images/tour/screen.gif" alt="the five views, then the levels of the Tree" width="860">
+<img src="docs/src/images/tour/screen.gif" alt="the tree, the list, the three windows, then the levels of the tree" width="860">
 
-Leads, missions, workers and subagents as a tree (`1`), or one line each with
-the most urgent first (`2`). `3` is what waits for you, `4` the journal of
-what was decided, `5` the worktrees.
+Leads, missions, workers and subagents as a tree, or one line each with the
+most urgent first (`v`). Three windows open over it: `M` is what waits for you,
+`J` the journal of what was decided, `W` the worktrees.
 
 ### 2. Open an agent, and come back
 
