@@ -50,6 +50,11 @@ once. Rex only for a journey that opens a Rex session. The agents are `haiku` se
   the green journeys too;
 - `ctrl+c` lets each journey that plays remove what it made, and starts no other.
 
+Measured on 2026-12-28, on a Mac of ten cores: nineteen journeys, the three longest among them, passed
+in three lanes with the same number of checks as one by one, and each took about as long. 70 minutes
+of journeys took 24, `lead-report` alone being 22 of them, while other agents built volee beside, one
+at a time with three jobs. Two builds at once, and four lanes, were not tried.
+
 A new journey that looks at the processes of the machine must know its own: `common.of_another_run`
 sets aside those proven to be of another run, and only those.
 

@@ -111,7 +111,7 @@ machine with the test token, run them as their README says. Two sizes:
 - `python3 journeys/run.py --short`: ten essential journeys, about a quarter of
   an hour. Enough for a version with small fixes, with the journeys of what they
   change (`--only`).
-- `python3 journeys/run.py`: all of them, about an hour and three quarters. For a version that
+- `python3 journeys/run.py`: all of them, about three hours one by one. For a version that
   changes what a person does, the database, a dependency on Claude Code, or the harness itself.
 
 Those that open panes in Rex run outside the fence that protects your own
@@ -120,9 +120,20 @@ report of the release says so. Running them (`VOLEE_JOURNEY_UNFENCED=1`) is an
 explicit choice of the person.
 
 `--lanes 3` plays three journeys at a time, with either size
-([Several at a time](journeys/README.md#several-at-a-time)). One that failed in its lane and passed
-alone is « sensitive to lanes »: its two outputs are read, and the report of the release explains
-each one. It is never passed over: a race of volee looks just like it.
+([Several at a time](journeys/README.md#several-at-a-time)): all of them then take a little more
+than an hour, and that is how the gate is played:
+
+```sh
+python3 journeys/run.py --lanes 3
+```
+
+One that failed in its lane and passed alone is « sensitive to lanes »: its two outputs are read, and
+the report of the release explains each one. It is never passed over: a race of volee looks just
+like it.
+
+While the lanes play, the machine may build, one build at a time, with `CARGO_BUILD_JOBS=3` and three
+test threads. Nothing builds while the last journeys run alone: they measure the machine. No other
+journey, and no other agent on the test account, plays meanwhile.
 
 **What a failure means.** Every failed check is read, and rerun alone:
 
