@@ -79,7 +79,7 @@ export async function toTheBottom(page) {
 export const englishOn = (page, where) => page.evaluate((root) => {
   const ENGLISH = /^(the|of|and|is|are|was|you|your|it|its|with|that|this|these|for|from|when|not|what|to|in|by|an|be|can|will|have|has|which|who|how|if|then|they|their|there|here|where|does|do)$/;
   const FRENCH = /^(le|la|les|l|de|des|du|d|un|une|et|est|sont|que|qui|qu|vous|votre|vos|dans|pour|pas|sur|avec|ce|cette|ces|il|elle|ils|en|à|au|aux|ne|n|se|s|son|sa|ses|ou|si|par|plus)$/;
-  const FRAME = /^(search|copy|copied!?|copy to clipboard|next|previous|on this page|overview|skip to content|close|cancel|clear|language|select theme|back to top|note|tip|warning|caution)$/i;
+  const FRAME = /^(search|copy|copied!?|copy to clipboard|next|previous|on this page|overview|skip to content|close|cancel|clear|language|select theme|back to top|terminal window|tip|warning|caution)$/i;
   const LEFT = 'code, kbd, pre, samp, em, script, style, template, svg, [lang="en"]';
   const BLOCK = "p, li, td, th, h1, h2, h3, h4, h5, h6, dt, dd, summary, figcaption, caption, button, a, label, blockquote, div, span, title";
   const found = [];
