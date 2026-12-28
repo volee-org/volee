@@ -374,10 +374,19 @@ def busy(j, repo, n):
     agent.tune("--permission-mode", "acceptEdits")
     agent.becomes("back", "failed")
     agent.rests()
-    over = os.path.join(agent.cwd, "over.txt")
-    j.volee("tell", agent.name, "Use the Bash tool to run exactly: sleep 20; touch over.txt",
-            "--wait", "30")
-    j.wait(lambda: state(agent.row()) == "working", 30, 0.5)
+    begun, over = (os.path.join(agent.cwd, name) for name in ("begun.txt", "over.txt"))
+    # A small model may end its turn without the command: it is told again. What is judged is what
+    # volee does of a command that runs, so nothing is asked of volee before it does.
+    for _ in range(3):
+        j.volee("tell", agent.name, "Use the Bash tool to run exactly: "
+                "touch begun.txt; sleep 20; touch over.txt", "--wait", "30")
+        j.wait(lambda: state(agent.row()) == "working", 30, 0.5)
+        j.wait(lambda: os.path.exists(begun) or state(agent.row()) in ("idle", "done"), 90, 0.3)
+        if os.path.exists(begun):
+            break
+        j.say("{}: it ended its turn without running the command, and is told again".format(what))
+    j.require(what + ": the agent runs its command", os.path.exists(begun), agent.row())
+    j.check(what + ": which has not ended yet", not os.path.exists(over))
     agent.tune("--effort", "high", "--yes")
     waits = agent.progress()
     j.check(what + ": the change waits", waits.get("state") == "waiting", waits)
