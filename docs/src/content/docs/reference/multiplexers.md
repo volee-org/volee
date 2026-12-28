@@ -90,5 +90,8 @@ session to open.
 
 ## herdr
 
+herdr exists as a terminal program, *Herdr TUI*, and as an app. The adapter works with the terminal program. The two
+[do not share their agents](https://herdr.dev/).
+
 In a conversation opened in volee, `shift+enter` reaches the agent as a plain `enter`: it sends your
 text. Use `ctrl+j` for a new line.

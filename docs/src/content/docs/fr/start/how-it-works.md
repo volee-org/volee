@@ -1,9 +1,9 @@
 ---
 title: Comment ça marche
-description: Cinq mots, un dessin, et les outils avec lesquels volee marche.
+description: Qui parle à qui, les outils avec lesquels volee marche, et cinq mots à connaître.
 ---
 
-## Un dessin
+## Qui parle à qui
 
 <!-- PICTURE: replaces the drawing below, with the paragraph under it as its text. -->
 

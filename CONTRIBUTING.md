@@ -1,6 +1,6 @@
 # Contributing to volee
 
-Thanks for your interest in volee. It is a control tower for coding agents in
+Thanks for your interest in volee. It is the control tower for your coding agents in
 your terminal: a Rust daemon that observes Claude Code and a terminal interface
 where you answer what agents ask and read and merge their work. It is in early
 development, so there is plenty to do and your help is welcome.

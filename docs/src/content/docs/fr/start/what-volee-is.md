@@ -1,11 +1,12 @@
 ---
 title: Ce qu'est volee
-description: Ce que volee fait pour vos agents de code, ce qu'il ne fait pas, et s'il est fait pour vous.
+description: volee est un orchestrateur d'agents de code pour votre terminal. Ce qu'il fait, ce qu'il ne fait pas, et s'il est fait pour vous.
 ---
 
-**volee est une tour de contrôle pour vos agents de code, dans votre terminal.** Il montre ce que fait
-chacun et réunit au même endroit tout ce qui vous attend. Vous ouvrez n'importe quel agent pour lui
-parler, et vous lisez son travail avant de l'accepter.
+**volee est la tour de contrôle de vos agents de code** : un orchestrateur d'agents de code, dans votre
+terminal. Il peut leur distribuer le travail. Il montre aussi qui a besoin de vous, réunit ce qui attend
+votre réponse, et vérifie avant de fusionner un travail ou de supprimer une copie. Vous pouvez ouvrir
+n'importe quel agent et lui parler quand vous voulez.
 
 L'agent qu'il prend en charge aujourd'hui est Claude Code. L'interface de volee est en anglais : cette
 documentation garde les mots de l'écran et les explique.
@@ -61,12 +62,15 @@ attention qui ne suit plus.
 | Vous voulez lire avant de fusionner | Vous voulez des agents qui fusionnent sans vous : volee peut le faire pour les changements que vos règles jugent peu risqués, mais il n'est pas fait pour cela |
 | Un programme jeune, avant la 1.0, ne vous gêne pas | Il vous faut une version qui promet de ne pas changer |
 
+Un autre outil vous conviendrait peut-être mieux : [Existe-t-il d'autres
+outils ?](questions.md#existe-t-il-dautres-outils-)
+
 Certains agents s'accordent eux-mêmes les autorisations, comme Claude Code dans son
 [mode](../reference/agents.md#les-modes-dautorisation) `auto`. Leurs demandes n'arrivent alors pas
 jusqu'à volee, mais vous y voyez toujours leurs questions et leurs travaux finis.
 
 ## Ensuite
 
-[Comment ça marche](how-it-works.md) : cinq mots et un dessin. Ou commencez tout de suite, avec les
+[Comment ça marche](how-it-works.md) : cinq mots et quelques dessins. Ou commencez tout de suite, avec les
 [Premiers pas](first-steps.md). Et si vous vous demandez ce que volee fait à votre machine :
 [Est-ce sans danger ?](security.md)

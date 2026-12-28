@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-**A control tower for your coding agents, in your terminal.**
+**The control tower for your coding agents, in your terminal.**
 
 [Documentation](https://volee-org.github.io/volee/start/what-volee-is/) ·
 [Try the demo in your browser](https://volee-org.github.io/volee/#demo) ·
@@ -28,8 +28,9 @@ One coding agent is easy to follow. With four, in three projects, you go from te
 terminal. One stopped ten minutes ago to ask you something. Another has finished, and you do
 not know what it changed.
 
-volee puts them on one screen. Open any of them and talk to it when you like. What they need from
-you, finished work included, is gathered in one place, so that nothing gets lost.
+volee is a coding agent orchestrator. It puts your agents on one screen, and can hand out the work to
+them. It shows who needs you, gathers what waits for your answer, finished work included, and checks
+before it merges their work or removes a copy. Open any agent and talk to it when you like.
 
 ## Try it
 

@@ -1,9 +1,9 @@
 ---
 title: How it works
-description: Five words, one drawing, and what volee works with.
+description: Who talks to whom, what volee works with, and five words to know.
 ---
 
-## One drawing
+## Who talks to whom
 
 <!-- PICTURE: replaces the drawing below, with the paragraph under it as its text. -->
 

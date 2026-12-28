@@ -28,7 +28,7 @@ const { values: options, positionals: asked } = parseArgs({ options: { read: { t
 function idsOf(titles) {
   const seen = new Map();
   return titles.map(({ text }) => {
-    const id = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "").trim().replaceAll(" ", "-");
+    const id = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "").replaceAll(" ", "-");
     const times = seen.get(id) ?? 0;
     seen.set(id, times + 1);
     return times === 0 ? id : `${id}-${times}`;

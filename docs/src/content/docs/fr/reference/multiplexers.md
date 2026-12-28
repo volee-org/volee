@@ -92,5 +92,8 @@ quelle session ouvrir.
 
 ## herdr
 
+herdr existe en programme de terminal, *Herdr TUI*, et en application. L'adaptateur marche avec le programme de terminal.
+Les deux [ne partagent pas leurs agents](https://herdr.dev/) (en anglais).
+
 Dans une conversation ouverte dans volee, l'agent reçoit `maj+entrée` comme un simple `entrée`, et votre message est envoyé aussitôt. Pour
 aller à la ligne, tapez `ctrl+j`.

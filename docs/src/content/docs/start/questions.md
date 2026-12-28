@@ -51,6 +51,38 @@ under it, the next action of a mission.
 No. volee works in a plain terminal. If you already use Rex, tmux, tuios or herdr, it
 finds your agents in their panes.
 
+## Are there other tools?
+
+Yes. What follows comes from their official pages, read on December 29, 2026. They change fast: look at the page before you choose.
+
+- **[Claude Code's agent view](https://code.claude.com/docs/en/agent-view)** shows all your background sessions on one screen: what
+  runs, what needs you, what is done.
+- **[Claude Code's agent teams](https://code.claude.com/docs/en/agent-teams)** let one session lead others, which also talk to each
+  other. They are experimental, and off until you turn them on.
+- **[Conductor](https://www.conductor.build/)** is an app that runs a team of agents in the cloud, each in its own sandbox.
+- **[Paradev](https://paradev.com/)**, formerly Superset, is an open source app that runs agents side by side, each on its own branch,
+  on your machine or in the cloud.
+- **[Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator)**, or Orchestrator.inc, is an open source desktop app: a
+  main agent plans the work, and starts a worker for each piece.
+- **[Agent of Empires](https://github.com/agent-of-empires/agent-of-empires)** is an open source orchestrator that runs agents on your
+  machine, on top of tmux, and that you use from a terminal or a browser.
+- **[herdr](https://herdr.dev/)** is an open source home for agents, which go on when you close it, on one machine or several. It is an
+  app or a terminal program. volee also has [an adapter](../reference/multiplexers.md#herdr) for the terminal program: you can use both.
+- **[GitHub's agent management](https://docs.github.com/en/copilot/concepts/agents/coding-agent/agent-management)**, announced as
+  *mission control*, starts, follows and steers agents on github.com.
+
+**Another one suits you better if you want:**
+
+| You want | Look at |
+| --- | --- |
+| Agents in the cloud | Conductor, Paradev, GitHub |
+| An app with windows, rather than a terminal | Conductor, Paradev, Agent Orchestrator, herdr |
+| Another AI than Claude Code | All of them, except Claude Code's own two |
+| Windows, without WSL | Agent Orchestrator, herdr |
+| Claude Code, and nothing more to install | Its agent view |
+
+**volee is made for** Claude Code on macOS or Linux, in a terminal, when you want to read the work before it is merged.
+
 ## What happens if I close volee?
 
 Your agents go on. `q` closes the screen, and a small program stays in the background to
