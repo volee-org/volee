@@ -53,7 +53,7 @@ Tasks, in the order one meets them. All in English, all after 0.30.0.
 | 9 | **Read and merge its work** ([written](texts/en/read-and-merge.md)) | Is it good, and how do I take it? | Reads the summary, the risk and the changes, asks for a fix, merges | decisions.md |
 | 10 | **Work with a lead** ([written](texts/en/work-with-a-lead.md)) | I have more than two agents | Lets one session hand out the work, and knows what it may do in their place | interface.md, concepts.md; facts 6 |
 | 11 | **Tidy up** ([written](texts/en/tidy-up.md)) | What is left behind, and can I remove it? | Ends an agent, closes a mission, removes a worktree without losing work | interface.md |
-| 12 | **Make it yours** | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
+| 12 | **Make it yours** ([written](texts/en/make-it-yours.md)) | Too loud, wrong colours? | Sets theme, sound and notifications; meets the birds | configuration.md, themes.md, birds.md (0.29.0) |
 | 13 | **When something is wrong** | It does not do what I expected | Finds the case by what they see; starts with `volee doctor` | troubleshooting.md |
 
 ### Look it up
