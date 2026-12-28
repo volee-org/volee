@@ -30,6 +30,8 @@ pub(crate) struct Node<'a> {
     pub(crate) y: i32,
     pub(crate) width: i32,
     pub(crate) height: i32,
+    /// How much a larger card says.
+    pub(crate) parts: usize,
     /// The corners of the link from the agent above, both ends covered by the
     /// two agents; empty for one that hangs from nothing on screen.
     pub(crate) via: Vec<Point>,
@@ -152,6 +154,7 @@ fn line(agent: &UiAgent, (x, y): Point, width: i32, via: Vec<Point>) -> Node<'_>
         y,
         width,
         height: 1,
+        parts: 0,
         via,
         band: 0,
         column: 0,
@@ -392,12 +395,22 @@ pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bo
 /// all that the room allows: what has ended and the last calls never make them scroll.
 pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
     let room = app.room().1;
-    let mut parts = (1..=zoom::MORE).rev();
-    let fits = parts.find_map(|parts| {
-        let plan = zoomed_with(app, width, parts);
-        (plan.height <= room).then_some(plan)
-    });
-    fits.unwrap_or_else(|| zoomed_with(app, width, 0))
+    let on = app.zoom.on.last().and_then(|id| app.agent(id));
+    let whole = zoomed_with(app, width, on.map_or(0, zoom::most));
+    if whole.height <= room {
+        return whole;
+    }
+    // The most that fits: a card that says more is never shorter.
+    let (mut fits, mut over) = (0, on.map_or(1, zoom::most));
+    while over - fits > 1 {
+        let half = fits.midpoint(over);
+        if zoomed_with(app, width, half).height <= room {
+            fits = half;
+        } else {
+            over = half;
+        }
+    }
+    zoomed_with(app, width, fits)
 }
 
 fn zoomed_with(app: &App, width: i32, parts: usize) -> Plan<'_> {
@@ -446,6 +459,7 @@ fn zoomed_with(app: &App, width: i32, parts: usize) -> Plan<'_> {
             Look::Line => 1,
             _ => zoom::height(app, agent, wide, parts),
         },
+        parts,
         via,
         band: 1,
         column: 0,
