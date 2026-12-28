@@ -127,7 +127,7 @@ déjà coché : **lisez la liste avant de taper `↵`**.
 | Touche | Ce qu'elle fait |
 | --- | --- |
 | `espace` | Prend le projet, ou le laisse |
-| `Z` | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
+| `Z` (`maj` et `z`) | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
 | `↵` | Valide toute la liste |
 | `esc` | Quitte sans ajouter de projet |
 
@@ -179,8 +179,8 @@ volee repos add ~/practice
 - **Depuis un terminal** : `volee setup` fait la même recherche, et `--model` choisit le modèle de l'IA.
   `volee setup --detect` affiche seulement ce que volee voit.
 - **Retirer un projet** : `volee repos rm <name>`. Le projet lui-même n'est pas touché.
-- **Reprendre un projet ignoré** : `P`, puis `z` sur sa ligne.
-- **Changer le rôle d'une session** : `L`.
+- **Reprendre un projet ignoré** : `P` (`maj` et `p`), puis `z` sur sa ligne.
+- **Changer le rôle d'une session** : `L` (`maj` et `l`).
 
 **Pour tout annuler**, trois commandes. Vos agents continuent, et vos projets ne sont pas touchés :
 

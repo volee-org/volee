@@ -385,15 +385,15 @@ Sur un agent dont la préparation attend ou a échoué, `↵` ouvre une fenêtre
 | `m` | Montre en entier le message de la bulle |
 | `n`, ou `N` | Va à ce qui vous attend |
 | `u` | Annule votre dernière réponse |
-| `r` | Joue [le film](../guides/birds.md) de ce qui s'est passé |
-| `+` `-` | Allonge ou raccourcit la période que montre le film |
+| `r` | Joue [la rediffusion](../guides/birds.md#voir-ce-que-vous-avez-manqué) de ce qui s'est passé, *FILM* à l'écran |
+| `+` `-` | Allonge ou raccourcit la période que montre la rediffusion |
 | `f` | Change le plumage des oiseaux |
 | `x` | Change la façon de dessiner les oiseaux |
 | `,` | Ouvre les réglages |
 | `?` | Montre les touches de cet écran |
-| `b`, `esc` ou `q` | Revient à l'arbre |
+| `b`, `esc` ou `q` | Quitte les oiseaux |
 
-Dans le film, `espace` met en pause, `←` `→` vont au moment d'avant ou d'après, `0` recommence, et `↵` ouvre l'agent ou le
+Dans la rediffusion, `espace` met en pause, `←` `→` vont au moment d'avant ou d'après, `0` recommence, et `↵` ouvre l'agent ou le
 message du moment.
 
 ## Le premier démarrage

@@ -386,15 +386,15 @@ On an agent whose preparation waits or failed, `↵` opens a window:
 | `m` | The whole message of its bubble |
 | `n`, or `N` | What waits for you |
 | `u` | Takes back your last answer |
-| `r` | [The film](../guides/birds.md) of what happened |
-| `+` `-` | A longer time in the film, or a shorter one |
+| `r` | [The replay](../guides/birds.md#see-what-you-missed) of what happened, *FILM* on the screen |
+| `+` `-` | A longer time in the replay, or a shorter one |
 | `f` | Other feathers |
 | `x` | Another way to draw them |
 | `,` | The settings |
 | `?` | These keys |
 | `b`, `esc` or `q` | Goes back |
 
-In the film, `space` pauses, `←` `→` go to the moment before or after, `0` starts again, and `↵` opens
+In the replay, `space` pauses, `←` `→` go to the moment before or after, `0` starts again, and `↵` opens
 the agent or the message of the moment.
 
 ## First start

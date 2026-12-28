@@ -45,7 +45,7 @@ Three keys are enough for now: `M` gathers what the agents want from you, `?` li
 the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift` and `m`.
 
 ![volee opens on invented agents, shown as a tree. The selection goes down to docs-fix, which has finished. Messages opens on it and offers what to do next, then closes, and the tree is back.](../../../../public/films/look-around.webp)
-*The keys are on the bottom line, and `esc` always comes back.*
+*`M` opens on the agent you selected, when it wants something from you. `esc` always comes back.*
 
 **You will see** your own terminal again after `q`, and nothing has changed on your machine.
 
@@ -197,7 +197,7 @@ When the agent has committed and finished its turn, the top line says `1 to read
   what to open them with, and `↵` takes its own view. `f` asks for a fix, in your own words.
 
 ![In Messages, the first choice of a finished work is sent. The work opens, with its summary, its risk, what it left open and its files.](../../../../public/films/read.webp)
-*The choice is called _Merge it_, but nothing is merged here: it opens the work.*
+*Nothing is merged yet: _Merge it_ only opens the work, for you to read. `m`, then `y`, merge it.*
 
 **Is it only on your machine, like the practice one?** When you are happy with the work, `m`, then `y`.
 

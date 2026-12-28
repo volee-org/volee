@@ -32,7 +32,7 @@ quand son agent n'a jamais démarré. [En détail](../reference/promises.md#supp
 fait, avec plus de contrôles que pour vous, et il peut refuser :
 
 - **Un lead** peut faire fusionner le travail des agents sous ses ordres et faire supprimer leurs copies. Sa consigne
-  est d'attendre que vous le demandiez. volee ne le vérifie pas, mais il écrit le nom du lead dans le Journal (`J`).
+  est d'attendre que vous le demandiez. volee ne le vérifie pas, mais il écrit le nom du lead dans le Journal (`J`, c'est-à-dire `maj` et `j`).
   [Ce qui lui est refusé](work-with-a-lead.md#ce-quun-lead-peut-faire-à-votre-place)
 - **Un coordinateur** ne peut pas demander une fusion dans votre branche principale : volee la lui refuse toujours. Il peut mettre
   fin à un worker de sa mission sans votre accord. Tout son travail est dans la branche de la mission ? La copie et la branche du worker sont supprimées. Un autre

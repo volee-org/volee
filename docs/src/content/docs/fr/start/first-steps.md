@@ -47,7 +47,7 @@ les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec
 `m`.
 
 ![volee s'ouvre sur des agents inventés, présentés en arbre. La sélection descend jusqu'à docs-fix, qui a fini. Messages s'ouvre sur lui et propose la suite, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
-*Les touches sont sur la ligne du bas, et `esc` ramène toujours en arrière.*
+*`M` s'ouvre sur l'agent sélectionné, quand il attend quelque chose de vous. `esc` ramène toujours en arrière.*
 
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
 
@@ -209,7 +209,7 @@ montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée d
   d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
 
 ![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
-*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
+*Rien n'est encore fusionné : _Merge it_ (le fusionner) ouvre seulement le travail, pour que vous le lisiez. C'est `m`, puis `y`, qui le fusionne.*
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m`, puis `y`.

@@ -43,7 +43,7 @@ not tell you beforehand.** You learn it after `m`, then `y`:
 
 Then ask the agent to settle it:
 
-1. Go back to its work: `M`, then choose it under **TO READ** and open it with `↵`.
+1. Go back to its work: `M` (`shift` and `m`), then choose it under **TO READ** and open it with `↵`.
 2. Press `f`, and write what to do. For a project that is only on your machine:
 
    > Merge main into your branch, settle the conflict, run the tests, then commit.
@@ -62,9 +62,9 @@ On another code host, stop after step 4, and merge there.
 **The agent has stopped?** `f` starts it again, on its conversation. **Its copy is gone?** Then `f` cannot reach it. Its branch
 is still there if its work was not merged: start another agent, and ask it to merge that branch into its own.
 
-**You would rather do it yourself?** Do it with git in the agent's copy, while the agent rests. `W` lists the copies.
+**You would rather do it yourself?** Do it with git in the agent's copy, while the agent rests. `W` (`shift` and `w`) lists the copies.
 
-**With automatic merging**, volee does not try the refused commit again, and the Journal (`J`) says why. The commit that settles
+**With automatic merging**, volee does not try the refused commit again, and the Journal (`J`, that is `shift` and `j`) says why. The commit that settles
 the conflict is a new one: volee tries it by itself once the agent has finished, if your rules still allow it. In a mission, every
 action asked for must also have a result.
 

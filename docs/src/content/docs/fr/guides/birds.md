@@ -6,8 +6,8 @@ description: Les mêmes agents, dessinés en oiseaux dans un chêne, la nuit. Ce
 `b` montre vos agents en oiseaux, la nuit, dans un grand chêne. C'est pour le plaisir : vous n'y apprendrez
 rien de plus que sur les autres écrans.
 
-Mais rien n'y est inventé. **Tout ce qui bouge est un fait** : un oiseau qui tisse est un agent au
-travail, une enveloppe est un message envoyé.
+Mais rien n'y est inventé : un oiseau qui tisse est un agent au travail, une enveloppe est un message
+envoyé.
 
 Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
@@ -15,20 +15,22 @@ Pour les voir sans aucun agent, lancez `volee demo`, puis tapez `b`.
 
 ## État par état
 
-Regardez comment il se tient : la couleur ne fait que confirmer. Chaque état a aussi sa lumière, sur la branche,
-sous l'oiseau. Le mot est celui que donne la ligne du bas pour l'oiseau que vous choisissez.
+Regardez d'abord sa posture, puis son nid. La couleur ne fait que confirmer, comme la lumière sur la branche, sous
+l'oiseau. Quand vous sélectionnez un oiseau, son état s'affiche en bas de l'écran.
 
-Trois d'entre eux ont besoin de vous : ils viennent en premier.
+Trois états ont besoin de vous : ils viennent en premier. Un oiseau au repos peut aussi avoir [quelque chose pour
+vous](#il-est-au-repos).
 
 <!-- PICTURE: birds, the six states, one small picture for each heading below. -->
 
 ### Il vous attend
 
-![Un oiseau tout rouge, les yeux grands ouverts, bat des ailes sur la branche. La lumière sous lui est rouge.](../../../../../public/birds/waiting.webp)
+![Un oiseau aux plumes rose vif, les yeux grands ouverts, bat des ailes sur la branche. La lumière sous lui est rose.](../../../../../public/birds/waiting.webp)
 
-- **À quoi le reconnaître :** il bat des ailes sur place. C'est le seul à être tout rouge. Ce qu'il demande s'affiche dans une bulle.
+- **À quoi le reconnaître :** il bat des ailes sur place, et ses plumes deviennent rose vif, quelle que soit sa
+  couleur habituelle. Une bulle près de lui, absente de cette image, dit ce qu'il demande.
 - **Son mot :** *waiting for you* (vous attend), ou *seems to wait* (semble attendre) quand volee ne fait que le
-  supposer. Lumière rouge.
+  supposer. Lumière rose.
 - **Votre agent :** veut lancer quelque chose, ou vous a posé une question.
 - **Vous :** [répondez](answer-an-agent.md). `n` ouvre ce qu'il demande.
 
@@ -41,14 +43,14 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 - **Votre agent :** a été interrompu par une erreur, par exemple la limite de votre quota.
 - **Vous :** allez voir. `↵` ouvre sa conversation.
 
-### Il y a à lire
+### Son travail est à lire
 
 ![Un oiseau jaune se tient fièrement, poitrine en avant, près d'un œuf blanc entier dans son nid. La lumière sous lui est jaune.](../../../../../public/birds/to-read.webp)
 
 - **À quoi le reconnaître :** poitrine en avant, près d'un œuf entier.
 - **Son mot :** *to read* (à lire). Lumière jaune.
 - **Votre agent :** a fini, et a laissé des commits.
-- **Vous :** [lisez son travail](read-and-merge.md).
+- **Vous :** [lisez son travail](read-and-merge.md) : `esc`, puis `o`.
 
 ### Il travaille
 
@@ -63,7 +65,8 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 
 ![Un oiseau jaune se tient fièrement, poitrine en avant. Il ne reste dans son nid qu'une moitié de coquille blanche. La lumière sous lui est bleu-vert.](../../../../../public/birds/merged.webp)
 
-- **À quoi le reconnaître :** poitrine en avant aussi, mais il ne reste dans son nid qu'une moitié de coquille.
+- **À quoi le reconnaître :** il se tient comme celui dont le travail est à lire, mais il ne reste dans son nid
+  qu'une moitié de coquille.
 - **Son mot :** *merged* (fusionné). Lumière bleu-vert.
 - **Votre agent :** est au repos, et son travail est dans la branche de base.
 - **Vous :** rien à faire. Quand sa mission est finie, vous pouvez [la clore](tidy-up.md#clore-une-mission).
@@ -73,23 +76,25 @@ Trois d'entre eux ont besoin de vous : ils viennent en premier.
 ![Un oiseau gris, tout rond, les yeux fermés, avec un petit z qui monte au-dessus de lui. La lumière sous lui est d'un bleu faible.](../../../../../public/birds/resting.webp)
 
 - **À quoi le reconnaître :** les yeux fermés, avec un `z` qui monte.
-- **Son mot :** *resting* (au repos), là où l'arbre dit *idle*. Une faible lumière bleue.
-- **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission est ouverte.
-- **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a donné un
-  résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre le dit, avec *to read* (à
-  lire) ou *asked* (a demandé).
+- **Son mot :** *resting* (au repos), là où l'arbre de vos agents dit *idle*. Une faible lumière bleue.
+- **Votre agent :** a fini son tour. Ou bien sa session est terminée, et il garde sa place parce que sa mission
+  est ouverte.
+- **Vous :** rien à faire, en général. **Il dort aussi dans deux cas où il y a quelque chose à voir :** il vous a
+  donné un résultat sans commit, ou il a posé une question à l'agent qui le dirige. L'arbre de vos agents le dit,
+  avec *to read* (à lire) ou *asked* (a demandé).
 
 Ces postures sont celles de l'hirondelle, les plumes que vous avez au départ. Avec les deux autres, regardez le
 nid, la lumière, le `z` et le `!` : ils restent les mêmes.
 
-Dans le film de ce qui s'est passé (`r`), un oiseau qui vient d'arriver se tient droit un instant, les yeux ouverts et le
-bec vide : on ne sait encore rien de son agent. Vous ne le verrez nulle part ailleurs.
+Dans la rediffusion (`r`, *FILM* à l'écran), un oiseau qui vient d'arriver se tient droit un instant, les yeux
+ouverts et le bec vide : on ne sait encore rien de son agent. Vous ne le verrez nulle part ailleurs.
 
-Vous connaissez mieux les signes de l'arbre ? [Chaque signe, avec son oiseau](../reference/signs.md#létat-dun-agent).
+Vous connaissez mieux les signes de l'arbre de vos agents ? [Chaque signe, avec son
+oiseau](../reference/signs.md#létat-dun-agent).
 
 ## Qui est qui
 
-La taille dit le rôle.
+La taille indique le rôle.
 
 | Image | L'oiseau | Votre agent |
 | --- | --- | --- |
@@ -110,17 +115,17 @@ Les petits qui s'y trouvent sont ce que l'agent a lancé : un assistant, une com
 | --- | --- | --- |
 | ![](../../../../../public/birds/little-running.webp) | Appelle, le bec ouvert | Tourne encore |
 | ![](../../../../../public/birds/little-ended.webp) | Les yeux fermés, au fond du nid | Est terminé |
-| ![](../../../../../public/birds/little-failed.webp) | Rouge, avec une croix à la place de l'œil | A échoué |
+| ![](../../../../../public/birds/little-failed.webp) | Rose, avec une croix à la place de l'œil | A échoué |
 
-Quand il y en a trop, un nombre sur le nid dit combien d'autres il contient. Choisissez l'oiseau : un petit cadre les
-nomme, ceux qui ont échoué d'abord, et dit depuis quand les autres tournent.
+Quand il y en a trop, un nombre sur le nid dit combien d'autres il contient. Sélectionnez l'oiseau : un petit
+cadre les nomme, ceux qui ont échoué d'abord, et dit depuis quand les autres tournent.
 
 Dans une petite fenêtre, les workers d'une mission sont dans le nid de leur coordinateur. Celui qui vous attend y
-devient rouge aussi.
+devient rose aussi.
 
-## L'arbre
+## Le chêne
 
-| Image | Sur l'arbre | Ce que c'est |
+| Image | Dans le chêne | Ce que c'est |
 | --- | --- | --- |
 | ![](../../../../../public/birds/branch-ribbon.webp) | Une branche avec un ruban | Une mission. Le ruban a la couleur de l'écharpe de son coordinateur |
 | ![](../../../../../public/birds/branch-plain.webp) | Une branche sans ruban | Des agents hors mission, comme ceux que vous avez ouverts vous-même : trois au plus sur chacune |
@@ -128,8 +133,8 @@ devient rouge aussi.
 | ![](../../../../../public/birds/cut.webp) | Une coupe pâle sur le tronc | La dernière mission close. La coupe fonce à chaque mission close après elle, puis devient un nœud dans l'écorce |
 | ![](../../../../../public/birds/letter.webp) | Un oiseau qui vole vers un autre avec une enveloppe | Un message d'un agent à l'autre |
 
-Une mission garde sa place dans l'arbre d'un jour à l'autre, tant qu'il y a de la place. Une nouvelle branche peut pousser d'une ancienne
-coupe.
+Une mission garde sa place dans le chêne d'un jour à l'autre, tant qu'il y a de la place. Une nouvelle branche
+peut pousser d'une ancienne coupe.
 
 ## Se déplacer
 

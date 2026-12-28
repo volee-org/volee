@@ -122,7 +122,7 @@ ticked already: **read the list before you press `↵`**.
 | Key | What it does |
 | --- | --- |
 | `space` | Takes the project, or leaves it |
-| `Z` | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
+| `Z` (`shift` and `z`) | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
 | `↵` | Validates the whole list |
 | `esc` | Leaves without adding a project |
 
@@ -173,8 +173,8 @@ volee repos add ~/practice
 - **From a terminal**: `volee setup` does the same search, and `--model` chooses the model of the AI.
   `volee setup --detect` only prints what volee sees.
 - **Take out a project**: `volee repos rm <name>`. The project itself is not touched.
-- **Stop ignoring one**: `P`, then `z` on its line.
-- **Change the role of a session**: `L`.
+- **Stop ignoring one**: `P` (`shift` and `p`), then `z` on its line.
+- **Change the role of a session**: `L` (`shift` and `l`).
 
 **To undo everything**, three commands. Your agents go on, and your projects are not touched:
 

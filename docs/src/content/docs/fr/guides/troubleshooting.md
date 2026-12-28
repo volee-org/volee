@@ -60,7 +60,7 @@ volee daemon stop && volee daemon start
 L'agent tourne dans une fenêtre de terminal ordinaire, où volee ne peut pas le montrer. Allez dans ce terminal et
 tapez `←` quand la zone de saisie est vide : Claude Code le passe en arrière-plan, et `↵` peut alors l'ouvrir.
 
-Si l'agent est en train de vous poser une question, répondez d'abord, dans ce terminal ou dans Messages (`M`). Et
+Si l'agent est en train de vous poser une question, répondez d'abord, dans ce terminal ou dans Messages (`M`, c'est-à-dire `maj` et `m`). Et
 même sans le déplacer, vous pouvez lui écrire depuis volee, avec `w`.
 
 ## Une fusion est refusée

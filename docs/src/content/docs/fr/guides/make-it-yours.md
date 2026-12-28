@@ -49,7 +49,7 @@ thème à la place.
 ## Faire connaissance avec les oiseaux
 
 `b` montre vos agents en oiseaux, la nuit, dans un chêne. L'un tisse son nid : il travaille. Un autre devient
-rouge et appelle : il vous attend. [Tous les autres, état par état](birds.md#état-par-état). `esc` revient.
+rose vif et appelle : il vous attend. [Tous les autres, état par état](birds.md#état-par-état). `esc` revient.
 
 - Ils apparaissent tout seuls après cinq minutes sans une touche. N'importe quelle touche ramène votre écran et
   ne fait rien d'autre.

@@ -32,8 +32,7 @@ par-dessus, et `esc` vous ramène là où vous étiez.
 
 ## 0.29.0, 28 décembre 2026
 
-**Les oiseaux ont leur arbre.** Un grand chêne, où chaque mission est une branche et garde sa place d'un jour à
-l'autre.
+**Les oiseaux vivent dans un grand chêne.** Chaque mission y est une branche, et garde sa place d'un jour à l'autre.
 
 - Dans le nid d'un agent, vous voyez ce qu'il a lancé, et en rouge ce qui a échoué.
 - Une mission close laisse une coupe sur le tronc, d'où une nouvelle branche peut pousser.

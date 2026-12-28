@@ -48,12 +48,12 @@ background of the theme instead.
 
 ## Meet the birds
 
-`b` shows your agents as birds in an oak at night. One weaves its nest: it works. One turns red
-and calls: it waits for you. [All of them, state by state](birds.md#state-by-state). `esc` comes back.
+`b` shows your agents as birds in an oak at night. One weaves its nest: it works. One turns bright
+pink and calls: it waits for you. [All of them, state by state](birds.md#state-by-state). `esc` comes back.
 
 - They come by themselves after five minutes without a key. Any key brings your screen back, and
   does nothing else.
-- `r` plays, in half a minute, what happened since you last closed volee.
+- `r` replays, in half a minute, what happened since you last closed volee.
 - `f` changes their feathers.
 
 To choose when they come, or never: `space`, `u`, `b`. To stop everything that moves: *animations*

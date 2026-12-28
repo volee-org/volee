@@ -31,8 +31,8 @@ it, and `esc` brings you back where you were.
 
 ## 0.29.0, 28 December 2026
 
-**The birds have a tree of their own.** A great oak, where each mission is one branch and keeps its
-place, from one day to the next.
+**The birds live in a great oak.** Each mission is one of its branches, and keeps its place from one day to
+the next.
 
 - See in its nest what an agent launched, and in red what failed.
 - A mission you close leaves a cut on the trunk, where a new one may grow.
