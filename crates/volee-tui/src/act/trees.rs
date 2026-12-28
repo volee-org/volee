@@ -131,12 +131,28 @@ impl App {
         // Where its agent is now says more than what it was launched for.
         match listed
             .find_map(|agent| agent.mission.clone())
+            .or_else(|| self.mission_by_name(row))
             .or_else(|| row.mission.clone())
         {
             Some(mission) => Group::Mission(mission),
             None if someone => Group::Own,
             None => Group::Old,
         }
+    }
+
+    /// The mission of those the daemon found in a worktree: it follows the links
+    /// of a path, which git names by where they lead. A name that agents of two
+    /// missions have says nothing.
+    fn mission_by_name(&self, row: &WorktreeRow) -> Option<String> {
+        row.agents.iter().find_map(|name| {
+            let named =
+                |agent: &&volee_proto::ui::UiAgent| agent.alive && Self::name(agent) == *name;
+            let mut found = self.snapshot.agents.iter().filter(named);
+            let mission = found.next()?.mission.as_ref()?;
+            found
+                .all(|agent| agent.mission.as_ref() == Some(mission))
+                .then(|| mission.clone())
+        })
     }
 
     /// The groups in their order, each with its rows and whether it is folded:
