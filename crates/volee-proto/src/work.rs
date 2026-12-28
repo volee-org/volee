@@ -60,6 +60,10 @@ pub struct Action {
     /// and nothing hands it over again by itself: somebody starts it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missed: Option<String>,
+    /// The [`Self::started_at`] of the launch that was said to have brought nobody:
+    /// it is said once, and so is that its agent came after all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_at: Option<i64>,
     /// Who said it is done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_by: Option<Asker>,

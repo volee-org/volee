@@ -129,7 +129,7 @@ pub(super) fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
 }
 
 /// The process of the agent of `launch`, by the words only its command has.
-fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
+pub(super) fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
     let commands = volee_mux::process::commands();
     let commands = commands.ok_or("the running programs could not be read")?;
     Ok(commands

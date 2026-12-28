@@ -52,8 +52,19 @@ pub(crate) fn is_wanted(action: &Action) -> bool {
 /// yet. Whoever launches it has the time a launch takes: then it is taken for
 /// dead.
 pub(crate) fn is_launching(action: &Action, now: i64) -> bool {
-    let since = action.started_at.filter(|_| action.agent.is_none());
+    let nobody = action.agent.is_none() && action.missed.is_none();
+    let since = action.started_at.filter(|_| nobody);
     is_wanted(action) && since.is_some_and(|at| now - at < STARTS_MS)
+}
+
+/// Why nobody has `action`, which an agent was started for: nobody else gets it until
+/// somebody gives it again. `None` too while that agent may still take its place.
+pub(crate) fn nobody_came(action: &Action, now: i64) -> Option<&str> {
+    if !is_wanted(action) || action.agent.is_some() || is_launching(action, now) {
+        return None;
+    }
+    let never = action.started_at.map(|_| super::NEVER_CAME);
+    action.missed.as_deref().or(never)
 }
 
 /// The value of `--effort` in the options of a launch.
@@ -542,6 +553,47 @@ pub(crate) fn missed(
         cited(action),
         name = name_of(mission),
         id = action.id,
+    )
+}
+
+/// What who is above reads of an action nobody has, though an agent was asked for it, and
+/// `why`. `who` would do it now.
+pub(crate) fn nobody(
+    mission: &LaunchRecord,
+    action: &Action,
+    why: &str,
+    who: &Who<'_>,
+    program: &str,
+) -> String {
+    let (name, id) = (name_of(mission), action.id);
+    let start = format!("{program} mission start {name} {id}");
+    let how = match who {
+        Who::Free(launch) => format!(
+            "{start} --now launches a new agent for it, and {start} gives it to {}, which is \
+             free",
+            launch.name
+        ),
+        Who::Busy(launch) => format!(
+            "{start} --now launches a new agent for it, and {start} leaves it to {}, once that \
+             one is free",
+            launch.name
+        ),
+        Who::New(_) => format!("{start} launches a new agent for it"),
+    };
+    format!(
+        "From volee: {} of the mission \"{name}\" did not start: {why}. It waits, and volee \
+         gives it to nobody by itself. {how}. {program} mission drop {name} {id} drops it.",
+        cited(action)
+    )
+}
+
+/// What who read [`nobody`], or [`missed`], reads once the agent came after all.
+pub(crate) fn there(mission: &LaunchRecord, action: &Action, agent: &str) -> String {
+    format!(
+        "From volee: {} of the mission \"{}\" is in progress after all: \"{agent}\", which gave \
+         no sign, is there. Launch nobody else for it.",
+        cited(action),
+        name_of(mission)
     )
 }
 
