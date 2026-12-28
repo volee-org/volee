@@ -751,6 +751,9 @@ fn whoever_launches_others_is_told_once_how_to_share_the_work() {
     let first = "What the person said about how to work comes first";
     assert!(text.lines().nth(1).unwrap().starts_with(first), "{text}");
     assert!(text.contains("without the person's yes"), "{text}");
+    // The auto mode of Claude Code refused a script that started three.
+    let plain = "its own plain `volee launch` command, several in the same response, never";
+    assert!(text.contains(plain), "{text}");
     // It is read at each launch, by any AI.
     assert!(text.split_whitespace().count() < 190, "{text}");
     assert!(!text.contains("Claude"), "{text}");

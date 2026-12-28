@@ -8,6 +8,8 @@ pub(super) const SHARING: &str = "HOW THE WORK IS SHARED\n\
      - Cut the objective first into parts that do not block each other, and launch together those \
      that are ready. A part that needs another one says which, and starts when that one is \
      delivered, not when all are.\n\
+     - Launch each agent with its own plain `volee launch` command, several in the same \
+     response, never through a script or loop.\n\
      - One part stays one part: no agent to make up a number. Never more than three agents at once \
      without the person's yes.\n\
      - Small deliveries: each part as soon as it stands on its own, not a big one at the end.\n\
