@@ -40,6 +40,7 @@ Upgrading:
 
 - **tui**: Say who waits for you, and where, when you press `n` among the birds and there is nothing to open there: a dialog in the terminal of an agent, an agent that failed, a question that its lead has first. It said that nothing waited for you
 - **tui**: Take that answer away as soon as somebody asks: it stayed beside the badge that said the contrary
+- **daemon**: Work less while the birds or Between agents are on screen, when you ignore some projects: their folders were looked up again for every report volee keeps
 
 ### Known limits
 
