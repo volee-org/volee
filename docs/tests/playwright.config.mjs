@@ -2,7 +2,8 @@
 // It is served as it is built, by a server that answers as GitHub Pages does.
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4329;
+// Two checkouts on one computer can be tried at once: give each its port.
+const PORT = Number(process.env.VOLEE_SITE_PORT ?? 4329);
 const computer = { viewport: { width: 1280, height: 800 } };
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true };
 
