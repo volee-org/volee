@@ -19,9 +19,9 @@ for (const p of Object.values(PALETTES)) {
   /* The grounds of a diff: a changed line goes 18% toward green or red, its changed words 42%. */
   for (const [k, c] of [['more', p.green], ['less', p.red]]) { p[k + '-line'] = blend(p.base, c, .18); p[k + '-word'] = blend(p.base, c, .42); }
   for (const k in p) if (!['base', 'faint', 'frame'].includes(k) && !k.includes('-')) for (let i = 0; i < 40 && contrast(p[k], ground) < 4.6; i++) p[k] = blend(p[k], ink, .05);
-  p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2); p.added = blend(p.base, p.green, .12);
+  p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2); for (let i = 0; i < 40 && contrast(p.soft, ground) < 4.6; i++) p.soft = blend(p.soft, ink, .05); p.added = blend(p.base, p.green, .12);
   /* A colour that would not read on those grounds goes further there, and only there. */
-  p.on = {}; for (const g of ['more-line', 'more-word', 'less-line', 'less-word']) for (const k of ['text', 'dim', 'mauve', 'blue', 'teal', 'yellow', 'maroon', 'pink', 'green', 'peach', 'red']) { let c = p[k]; for (let i = 0; i < 40 && contrast(c, p[g]) < 4.6; i++) c = blend(c, ink, .05); p.on[`${k} ${g}`] = c; }
+  p.on = {}; for (const g of Object.keys(p).filter((k) => /^(more|less|tile)-/.test(k))) for (const k of ['text', 'dim', 'mauve', 'blue', 'teal', 'yellow', 'maroon', 'pink', 'green', 'peach', 'red', 'sky', 'lavender']) { let c = p[k]; for (let i = 0; i < 40 && contrast(c, p[g]) < 4.6; i++) c = blend(c, ink, .05); p.on[`${k} ${g}`] = c; }
 }
 
 /* Signs that JetBrains Mono does not hold come from another font of the machine:
