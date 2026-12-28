@@ -20,9 +20,9 @@ expression: shown
 │                                │┃                                            │ reads them one by one.                                                   │                                            ┃
 │                                │┃                                            │ 11 commits delivered to the mission, 2 not delivered yet.                │                                            ┃
 │                                │┃                                            │ ◇ subagent: reads the page of the orders                           2 min │                                            ┃
+│                                │┃                                            │ FINISHED                                                                 │                                            ┃
+│                                │┃                                            │ ✓ subagent: reads the cart                             3 min · 6 min ago │                                            ┃
 │                                │┃                                            ╰──────────────────────────────────────────────────────────────────────────╯                                            ┃
-│                                │┃                                                                                                                                                                    ┃
-│                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃
 │                                │┃                                                                                                                                                                    ┃

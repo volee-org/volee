@@ -23,7 +23,7 @@ expression: shown
 ┃    ║  Waits for permission, in its terminal.                            ║… │ ┃
 ┃    ║  Edit: src/cart/CartPage.tsx                                       ║──╯ ┃
 ┃    ║  Its hooks do not reach volee: they post to port 52116, the        ║ ━┓ ┃
-┃    ║  daemon listens on 52200.                                          ║  ┃ ┃
+┃    ║  daemon listens on 52200.                                          ║… ┃ ┃
 ┃    ║  Run volee agents setup: it joins at its next turn.                ║% ┃ ┃
 ┃    ║                                                                    ║━━┛ ┃
 ┃    ║  esc close                                                         ║    ┃

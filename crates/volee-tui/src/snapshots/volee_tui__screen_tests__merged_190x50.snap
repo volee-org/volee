@@ -40,7 +40,7 @@ expression: shown
 ╭─ docs-api ─────────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ✓ merged · 26 min              │┃                                                                                                                     ┊                                    ┃
 │ repo     shop-docs             │┃                                                                                                                     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
-│ branch   docs/orders           │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   docs/orders           │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ changes  merged → main 7f1939b │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ mission  checkout              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ role     worker                │┃                                                                                                                       │ feat/checkout                  │ ┃

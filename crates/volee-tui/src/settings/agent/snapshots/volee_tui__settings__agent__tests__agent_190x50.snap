@@ -40,7 +40,7 @@ expression: "screen(&mut app, 190, 50)"
 ╭─ api-orders ───────────────────╮┃        ║                                                                                                      ║     ┊                                    ┃
 │ ○ idle · 12 min                │┃        ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║     ┊                                    ┃
 │ repo     shop-api              │┃        ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┊ ╭─ web-checkout ───── ● working ─╮ ┃
-│ branch   feat/orders           │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ branch   feat/orders           │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ mission  checkout              │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ role     worker                │┃                                                                                                                       │ feat/checkout                  │ ┃

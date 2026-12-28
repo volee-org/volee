@@ -5,6 +5,7 @@ use volee_proto::tune::Change;
 use volee_proto::ui::{DecisionKind, OnMission, Place, UiAgent};
 
 use crate::app::{App, Status};
+use crate::launched;
 use crate::missions::facts::is_node;
 use crate::tree;
 
@@ -58,19 +59,24 @@ fn now(app: &App, agent: &UiAgent) -> Option<String> {
         return Some(ended(format!("Now: {what}")));
     }
     let doing = agent.doing.as_deref()?.trim();
-    let what = match doing.split_once(": ") {
-        Some(("Edit" | "MultiEdit" | "Write" | "NotebookEdit", path)) => {
+    // Who a message is for, by the name the person knows.
+    let written = || {
+        let sent = agent.sent.iter().max_by_key(|sent| sent.at)?;
+        let to = app.agent(&app.addressed(&sent.to)?)?;
+        Some(format!("writes to {}", App::name(to)))
+    };
+    let written = (doing == "SendMessage").then(written).flatten();
+    let what = match (written, doing.split_once(": ")) {
+        (Some(what), _) => what,
+        // The daemon says every call in words since 0.31.0.
+        _ if !agent.did.is_empty() => launched::now(agent)?,
+        (_, Some(("Edit" | "MultiEdit" | "Write" | "NotebookEdit", path))) => {
             format!("changes {}", path.rsplit(['/', '\\']).next()?)
         }
-        None if doing == "SendMessage" => {
-            let sent = agent.sent.iter().max_by_key(|sent| sent.at)?;
-            let to = app.agent(&app.addressed(&sent.to)?)?;
-            format!("writes to {}", App::name(to))
-        }
         // The name of a tool, or a tool and what it was given.
-        Some(_) => return None,
-        None if !doing.contains(' ') => return None,
-        None => doing.to_owned(),
+        (_, Some(_)) => return None,
+        (_, None) if !doing.contains(' ') => return None,
+        (_, None) => doing.to_owned(),
     };
     Some(ended(format!("Now: {what}")))
 }

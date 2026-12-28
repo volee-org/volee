@@ -137,7 +137,7 @@ pub(crate) fn about(app: &App, agent: &UiAgent) -> Vec<(String, Color)> {
             ));
         }
         Status::Working => {
-            let doing = agent.doing.clone().unwrap_or_else(|| "working".to_owned());
+            let doing = crate::launched::now(agent).unwrap_or_else(|| "working".to_owned());
             lines.push((doing, theme::TEXT.into()));
         }
         Status::Waits(_) => {
@@ -342,7 +342,7 @@ fn facts(app: &App, agent: &UiAgent, width: usize) -> Vec<Said> {
         .collect();
     let running = agent.drones.iter().filter(|drone| drone.ended_at.is_none());
     lines.extend(running.map(|drone| {
-        let what = drone.task.as_ref().unwrap_or(&drone.kind);
+        let what = crate::launched::name(drone);
         let line = format!("{} {what}", super::windows::mark(drone));
         (line, Color::from(theme::BLUE))
     }));

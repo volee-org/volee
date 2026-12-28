@@ -19,7 +19,7 @@ expression: "screen(&mut app, 80, 24)"
 ┃                                ┃g ─╮      •┈│ +40 −0 ↑1                38% │ ┃
 ┃                                ┃   │      ┊ ╰──────────────────────────────╯ ┃
 ┃                                ┃───╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
-┃                                ┃          •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                ┃          •┈│ changes CartPage.tsx         │ ┃
 ┃                                ┃            ╰──────────────────────────────╯ ┃
 ┃                                ┃                                             ┃
 ┃                                ┃                                             ┃

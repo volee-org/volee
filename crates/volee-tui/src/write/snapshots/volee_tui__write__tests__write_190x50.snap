@@ -40,7 +40,7 @@ expression: shown
 ╭─ web-checkout ─────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ● working · <1 m               │┃                                                                                                                     ┊                                    ┃
 │ ✉ NOT arrived: its session en… │┃                                                                                                                     ┊ ┏━ web-checkout ━━━━━ ● working ━┓ ┃
-│ repo     shop-web              │┃                                                                                                                     •┈┃ Edit: src/cart/CartPage.tsx    ┃ ┃
+│ repo     shop-web              │┃                                                                                                                     •┈┃ changes CartPage.tsx           ┃ ┃
 │ branch   feat/checkout         │┃                                                                                                                       ┃ +96 −4 ↑1                      ┃ ┃
 │ changes  +96 −4 ↑1             │┃                                                                                                                       ┃ Rebuilds the checkout page     ┃ ┃
 │ mission  checkout              │┃                                                                                                                       ┃ feat/checkout                  ┃ ┃

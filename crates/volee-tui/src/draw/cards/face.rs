@@ -7,13 +7,14 @@ use ratatui::style::{Color, Style};
 use unicode_width::UnicodeWidthStr;
 use volee_core::state::{AgentState, InputRequest};
 use volee_proto::tune::Change;
-use volee_proto::ui::{Drone, DroneEnd, Place, UiAgent};
+use volee_proto::ui::{Drone, Place, UiAgent};
 
 use super::coat::{coat, pale};
-use super::{Window, gauge, leads_what, offer, subagent_line, subagent_mark};
+use super::{Window, gauge, leads_what, offer, subagent_mark};
 use crate::app::{App, Status};
 use crate::draw::windows::wrap;
-use crate::draw::{Frame, aside, color, fit, glyph, percent, place_of, put, sentences, since};
+use crate::draw::{Frame, age, aside, color, fit, glyph, percent, place_of, put, sentences, since};
+use crate::launched;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
 use crate::tree;
@@ -28,6 +29,8 @@ const READ: usize = 400;
 /// person: under that nobody reads it, and the sign is left alone. Every card of a
 /// terminal of 80 columns or more has the room for both.
 const NAME: usize = 6;
+/// The columns of an age at most, beside the name of what runs.
+const AGE: usize = 6;
 
 pub(super) struct Face<'a> {
     pub(super) agent: &'a UiAgent,
@@ -97,21 +100,22 @@ fn question(app: &App, agent: &UiAgent) -> Option<String> {
         })
 }
 
-/// What it does now; at rest, the last thing it said.
+/// What it does now; at rest, the last thing it said, else the last it did.
 fn doing(app: &App, agent: &UiAgent) -> Option<String> {
     if let Some(view) = &agent.preparation {
         // It did not start: what it waits for is known.
         return Some(crate::prepare::step(view));
     }
-    let now = || agent.doing_for.clone().or_else(|| agent.doing.clone());
+    let now = || launched::now(agent);
+    let before = || sentences::last_said(agent).or_else(|| launched::last(agent));
     let asked = agent.asks_above.as_ref().map(|asked| asked.why.clone());
     if app.own_status(agent) == Status::AsksAbove && asked.is_some() {
         // The question the agent above it has first.
         asked
     } else if app.own_status(agent) == Status::Working {
-        now().or_else(|| sentences::last_said(agent))
+        now().or_else(before)
     } else {
-        sentences::last_said(agent).or_else(now)
+        before().or_else(now)
     }
 }
 
@@ -218,6 +222,25 @@ impl<'a> Face<'a> {
         let rows = usize::try_from(slot.height).unwrap_or(0);
         let rows = rows.saturating_sub(usize::from(slot.reduced()));
         let mut said = lines::said(&known, rows);
+        // What it does is what it runs, said right under the card: its line says more
+        // with what the agent wrote last. When there is no row for both, or no room
+        // for the whole name down there, it stays.
+        let shown = programs.iter().take(said.under);
+        let shown = shown.filter(|d| launched::name(d).width() + AGE + 3 <= width);
+        if let Some(before) = sentences::last_said(agent).filter(|_| {
+            app.own_status(agent) == Status::Working
+                && shown.clone().any(|d| launched::repeats(&texts.doing, d))
+        }) {
+            let before = plain(&before);
+            let other = Known {
+                doing: lines(&before),
+                ..known
+            };
+            let instead = lines::said(&other, rows);
+            if instead.under >= said.under {
+                (texts.doing, known, said) = (before, other, instead);
+            }
+        }
         if said.inside.is_empty() && hides == 0 {
             // Its link reaches the row under its name: there is always one.
             texts.doing = place_of(agent);
@@ -274,7 +297,7 @@ impl<'a> Face<'a> {
         let counted = self.programs.iter().skip(self.said.under);
         let counted = counted.take(self.said.counted).copied();
         let (failed, running): (Vec<&Drone>, Vec<&Drone>) =
-            counted.partition(|drone| drone.end == DroneEnd::Failed && drone.ended_at.is_some());
+            counted.partition(|drone| launched::failed(drone));
         let mut marks = Vec::new();
         if !self.texts.opinion.is_empty() {
             marks.push(("◐ ".to_owned(), bold(theme::YELLOW)));
@@ -375,25 +398,37 @@ impl<'a> Face<'a> {
         let width = u16::try_from(width).unwrap_or(0);
         for (line, drone) in self.programs.iter().take(self.said.under).enumerate() {
             let mut own = Buffer::empty(Rect::new(0, 0, width, 1));
-            let (_, state, hue) = subagent_line(app, drone);
-            let failed = drone.end == DroneEnd::Failed && drone.ended_at.is_some();
+            let failed = launched::failed(drone);
+            let name = plain(&launched::name(drone));
             // The mark says that it runs, or that it failed.
-            let when = match state.split_once(' ') {
-                _ if failed => "failed",
-                Some((_, age)) => age,
-                None => "",
+            let (when, hue) = match launched::end(drone) {
+                None => (age(app.now - drone.started_at), theme::BLUE.into()),
+                // The code is worth less than the name.
+                Some((how, hue)) if name.width() + how.width() + 3 <= usize::from(width) => {
+                    (how, hue)
+                }
+                Some((how, hue)) => {
+                    let short = how.split(',').next().unwrap_or_default();
+                    (short.to_owned(), hue)
+                }
             };
             put(&mut own, 0, 0, 1, subagent_mark(app, drone, line), fg(hue));
             let long = u16::try_from(when.width()).unwrap_or(0);
             let room = width.saturating_sub(long + 3);
-            let name = plain(drone.task.as_deref().unwrap_or(&drone.kind));
             let style = if failed {
                 fg(theme::RED)
             } else {
                 fg(theme::DIM)
             };
             put(&mut own, 2, 0, room, &name, style);
-            put(&mut own, width.saturating_sub(long), 0, long, when, fg(hue));
+            put(
+                &mut own,
+                width.saturating_sub(long),
+                0,
+                long,
+                &when,
+                fg(hue),
+            );
             let y = slot.y + self.height() + i32::try_from(line).unwrap_or(0);
             window.blit(buffer, &own, x, y);
         }

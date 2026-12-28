@@ -43,7 +43,7 @@ expression: shown
 ╭─ api-orders ────────║    ✓ 3 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 28: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 │ ◉ permission · 12 mi║    ✓ 3 h     answer   lead  shop-web       feat/checkout-with-a-rath… Entry 29: the work was read whole, then its commits went into main, one after th…  ║                     ┃
 │ Bash  pytest tests/o║    ✓ 3 h     tidy     you   shop-web       feat/checkout-with-a-rath… Entry 30: the work was read whole, then its commits went into main, one after th…  ║─────── ● working ─╮ ┃
-│ Run the order tests ║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 31: the work was read whole, then its commits went into main, one after th…  ║CartPage.tsx       │ ┃
+│ Run the order tests ║    ✗ 3 h     fix      you   shop-web       feat/checkout-with-a-rath… Entry 31: the work was read whole, then its commits went into main, one after th…  ║e.tsx              │ ┃
 │ repo     shop-api   ║    ✓ 3 h     merge    you   shop-web       feat/checkout-with-a-rath… Entry 32: the work was read whole, then its commits went into main, one after th…  ║                   │ ┃
 │ branch   feat/orders║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║eckout page        │ ┃
 │ changes  +212 −18 ↑3║  you · tidy · shop-web · feat/checkout-with-a-rather-long-name-2 · 14 min ago                                                                            ║                   │ ┃

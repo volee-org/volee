@@ -19,7 +19,7 @@ expression: shown
 ┃     ╭─ nightly-deps ─── ● working ─╮      •┈┃ merged → main 7f1939b    38% ┃ ┃
 ┃     │ deps                         │      ┊ ┗━ + zoom · o detail · ↵ open ━┛ ┃
 ┃     ╰──────────────────────────────╯      ┊ ╭─ web-checkout ─── ● working ─╮ ┃
-┃                                           •┈│ Edit: src/cart/CartPage.tsx  │ ┃
+┃                                           •┈│ changes CartPage.tsx         │ ┃
 ┃                                             ╰──────────────────────────────╯ ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

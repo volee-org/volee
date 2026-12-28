@@ -40,7 +40,7 @@ expression: text(&buffer)
 ╭─ api-orders ───────────────────╮┃                                                                                                                     ┊                                    ┃
 │ ◉ permission · 12 min          │┃                                                                                                                     ┊                                    ┃
 │ Bash  pytest tests/orders -q   │┃                                                                                                                     ┊ ╭─ web-checkout ───── ⠙ working ─╮ ┃
-│ Run the order tests            │┃                                                                                                                     •┈│ Edit: src/cart/CartPage.tsx    │ ┃
+│ Run the order tests            │┃                                                                                                                     •┈│ changes CartPage.tsx           │ ┃
 │ repo     shop-api              │┃                                                                                                                       │ +96 −4 ↑1                      │ ┃
 │ branch   feat/orders           │┃                                                                                                                       │ Rebuilds the checkout page     │ ┃
 │ changes  +212 −18 ↑3           │┃                                                                                                                       │ feat/checkout                  │ ┃

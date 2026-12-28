@@ -31,7 +31,7 @@ expression: shown
 │ ◉ permission · 12 min    │┃   ║  ↵ keep   ↑↓ choose   esc as it was                  ║▰▱▱▱▱▱ 38%                   │ ┃
 │ Bash  pytest             │┃   ║                                                      ║─────────────────────────────╯ ┃
 │ tests/orders -q          │┃   ╚══════════════════════════════════════════════════════╝heckout ─ ● working · 3 min ─╮ ┃
-│ Run the order tests      │┃                                                 •┈│ Edit: src/cart/CartPage.tsx        │ ┃
+│ Run the order tests      │┃                                                 •┈│ changes CartPage.tsx               │ ┃
 │ repo     shop-api        │┃                                                   │ +96 −4 ↑1                      22% │ ┃
 │ branch   feat/orders     │┃                                                   │ Rebuilds the checkout page         │ ┃
 │ changes  +212 −18 ↑3     │┃                                                   │ feat/checkout                      │ ┃

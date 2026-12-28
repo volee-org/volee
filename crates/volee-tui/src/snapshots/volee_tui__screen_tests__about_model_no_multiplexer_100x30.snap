@@ -22,8 +22,8 @@ expression: model
 │ ● w║  process    48000                                                                      ║% │ ┃
 │ rep║  session    web-checkout                                                               ║… │ ┃
 │ bra║                                                                                        ║──╯ ┃
-│ cha║  Edit: src/cart/CartPage.tsx                                                           ║ ━┓ ┃
-│ mis║                                                                                        ║… ┃ ┃
+│ cha║  changes CartPage.tsx                                                                  ║ ━┓ ┃
+│ mis║                                                                                        ║  ┃ ┃
 │ rol║  esc close                                                                             ║% ┃ ┃
 │ mod║                                                                                        ║━━┛ ┃
 │ ctx╚════════════════════════════════════════════════════════════════════════════════════════╝    ┃

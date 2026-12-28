@@ -19,7 +19,7 @@ expression: by_model
 ┃    ║  process    48000                                                  ║% │ ┃
 ┃    ║  session    web-checkout                                           ║──╯ ┃
 ┃    ║                                                                    ║ ━┓ ┃
-┃    ║  Edit: src/cart/CartPage.tsx                                       ║  ┃ ┃
+┃    ║  changes CartPage.tsx                                              ║  ┃ ┃
 ┃    ║                                                                    ║ ━┛ ┃
 ┃    ║  esc close                                                         ║    ┃
 ┃    ║                                                                    ║    ┃

@@ -23,7 +23,7 @@ expression: shown
 │ Waits for permission, in │┃     │ deps                     │      ┊ │ Documents the orders en… │ ┃
 │ its terminal.            │┃     │ ctx ▰▰▰▱▱▱▱▱ 38%         │      ┊ ╰──────────────────────────╯ ┃
 │ Edit:                    │┃     ╰──────────────────────────╯      ┊ ┏━ web-ch… ━ ◉ permission ━┓ ┃
-│ src/cart/CartPage.tsx    │┃                                       •┈┃ Edit: src/cart/CartPage… ┃ ┃
+│ src/cart/CartPage.tsx    │┃                                       •┈┃ Last did: changes CartP… ┃ ┃
 │ Its hooks do not reach   │┃                                         ┃ +96 −4 ↑1            22% ┃ ┃
 │ volee: they post to port │┃                                         ┗━ + zoom · M answer ━━━━━━┛ ┃
 │ 52116, the daemon        │┃                                                                      ┃

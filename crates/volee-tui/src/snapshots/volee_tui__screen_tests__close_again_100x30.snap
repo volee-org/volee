@@ -6,12 +6,12 @@ expression: "screen(&mut app, 100, 30)"
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 2  to read 1  / ━━━━━┓
 │ ▾ LEADS ──────────────── │┃  ┏━ web-checkout ━━━━ ◌ ended ━┓                                     ┃
-│   ◆ lead-shop          ○ │┃  ┃ Edit: src/cart/CartPage.tsx ┃                                     ┃
-│                          │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
-│ ▾ MISSIONS ───────────── │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
-│   ◆ auth-refactor      ● │┃  ┃ feat/checkout               ┃                                     ┃
-│   ▾ closed (1)           │┃  ┃ ctx ▰▰▱▱▱▱▱▱ 22%            ┃                                     ┃
-│     2026-12-23 checkout  │┃  ┃ Opus 5.5                    ┃                                     ┃
+│   ◆ lead-shop          ○ │┃  ┃ Last did: changes           ┃                                     ┃
+│                          │┃  ┃ CartPage.tsx                ┃                                     ┃
+│ ▾ MISSIONS ───────────── │┃  ┃ +96 −4 ↑1                   ┃                                     ┃
+│   ◆ auth-refactor      ● │┃  ┃ Rebuilds the checkout page  ┃                                     ┃
+│   ▾ closed (1)           │┃  ┃ feat/checkout               ┃                                     ┃
+│     2026-12-23 checkout  │┃  ┃ ctx ▰▰▱▱▱▱▱▱ 22%            ┃                                     ┃
 │  ╔═ tidy what checkout left? ═════════════════════════════════════════════════════════════════╗  ┃
 │▸ ║                                                                                            ║  ┃
 │  ║  Would remove the worktree of: web-checkout.                                               ║  ┃

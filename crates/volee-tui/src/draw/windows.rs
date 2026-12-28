@@ -15,9 +15,10 @@ use unicode_width::UnicodeWidthStr;
 
 use super::{Frame, age, boxed, panel, percent, place_of, put, rail, since};
 use crate::app::{App, Overlay};
+use crate::launched;
 use crate::select::map;
 use crate::theme::{self, bold, fg};
-use volee_proto::ui::{DescribedBy, Drone, DroneEnd, DroneSource, UiAgent};
+use volee_proto::ui::{DescribedBy, Drone, DroneSource, UiAgent};
 
 thread_local! {
     // The window drawn last, which is on top; of the thread that draws.
@@ -738,18 +739,19 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
             .filter(|d| d.ended_at.is_some())
             .collect();
         let recent = |d: &&Drone| {
-            d.ended_at
-                .is_some_and(|end| app.now - end <= crate::app::SUBAGENT_LINGER_MS)
+            d.stays
+                || d.ended_at
+                    .is_some_and(|end| app.now - end <= crate::app::SUBAGENT_LINGER_MS)
         };
         let shown: Vec<&Drone> = ended.iter().copied().filter(recent).take(3).collect();
         for drone in &shown {
             lines.extend(drone_lines(app, drone));
         }
-        if ended.len() > shown.len() {
-            lines.push((
-                format!("  {} finished", ended.len() - shown.len()),
-                fg(theme::DIM),
-            ));
+        // The daemon only counts the oldest ones.
+        let more = usize::try_from(agent.more_ended).unwrap_or(usize::MAX);
+        let folded = more.saturating_add(ended.len() - shown.len());
+        if folded > 0 {
+            lines.push((format!("  {folded} finished"), fg(theme::DIM)));
         }
     }
     said(buffer, area, width, &App::name(agent), &lines, "esc close");
@@ -758,18 +760,23 @@ fn card(app: &App, buffer: &mut Buffer, area: Rect) {
 /// The lines of a drone in the sheet: one with what it is and how it stands,
 /// then its last line when it has one.
 fn drone_lines(app: &App, drone: &Drone) -> Vec<(String, Style)> {
-    let (state, tone) = match (drone.ended_at, drone.end) {
-        (None, _) => (
+    let (state, tone) = match drone.ended_at.zip(launched::end(drone)) {
+        None => (
             format!("running {}", age(app.now - drone.started_at)),
-            theme::BLUE,
+            theme::BLUE.into(),
         ),
-        (Some(end), DroneEnd::Done) => (format!("done {} ago", age(app.now - end)), theme::GREEN),
-        (Some(end), DroneEnd::Failed) => (format!("failed {} ago", age(app.now - end)), theme::RED),
+        Some((at, (how, tone))) => (format!("{how} {} ago", age(app.now - at)), tone),
     };
-    let task = drone.task.as_deref().unwrap_or_default();
-    let what = format!("{} {} {task}", mark(drone), drone.kind);
+    let name = launched::name(drone);
+    let what = if drone.kind.trim() == name {
+        format!("{} {name}", mark(drone))
+    } else {
+        format!("{} {} {name}", mark(drone), drone.kind)
+    };
     let mut lines = vec![(format!("{what}  ·  {state}"), fg(tone))];
-    if let Some(last) = &drone.last {
+    // How it ended is said above, and these words may quote the whole command.
+    let told = |last: &&String| drone.how.is_some() && last.starts_with("Background command ");
+    if let Some(last) = drone.last.as_ref().filter(|last| !told(last)) {
         lines.push((format!("    {last}"), fg(theme::DIM)));
     }
     lines
@@ -777,7 +784,7 @@ fn drone_lines(app: &App, drone: &Drone) -> Vec<(String, Style)> {
 
 /// The mark of a drone in a list that does not blink.
 pub(super) fn mark(drone: &Drone) -> &'static str {
-    if drone.end == DroneEnd::Failed && drone.ended_at.is_some() {
+    if launched::failed(drone) {
         return "✗";
     }
     match drone.source {

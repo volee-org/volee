@@ -19,7 +19,7 @@ expression: shown
 ┃     ╭─ nig║  and does nothing else.                              ║     38% │ ┃
 ┃     │ deps║                                                      ║─────────╯ ┃
 ┃     ╰─────║  ↑↓ choose   b show them now                         ║working ─╮ ┃
-┃           ║  ↵ keep   esc back                                   ║age.tsx  │ ┃
+┃           ║  ↵ keep   esc back                                   ║         │ ┃
 ┃           ║                                                      ║─────────╯ ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃
 ┃                                                                              ┃

@@ -388,8 +388,19 @@ pub(crate) fn overflows(app: &App, on: &UiAgent, width: i32, above: usize) -> bo
 }
 
 /// The agent zoomed on with those under it, in as many rows as needed: never
-/// wider than `width`. One that leads nothing keeps the one above it.
+/// wider than `width`. One that leads nothing keeps the one above it. The cards say
+/// all that the room allows: what has ended and the last calls never make them scroll.
 pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
+    let room = app.room().1;
+    let mut parts = (1..=zoom::MORE).rev();
+    let fits = parts.find_map(|parts| {
+        let plan = zoomed_with(app, width, parts);
+        (plan.height <= room).then_some(plan)
+    });
+    fits.unwrap_or_else(|| zoomed_with(app, width, 0))
+}
+
+fn zoomed_with(app: &App, width: i32, parts: usize) -> Plan<'_> {
     let Some(on) = app.zoom.on.last().and_then(|id| app.agent(id)) else {
         return Plan::of(Vec::new());
     };
@@ -433,7 +444,7 @@ pub(crate) fn zoomed(app: &App, width: i32) -> Plan<'_> {
         width: wide,
         height: match look {
             Look::Line => 1,
-            _ => zoom::height(app, agent, wide),
+            _ => zoom::height(app, agent, wide, parts),
         },
         via,
         band: 1,

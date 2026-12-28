@@ -543,7 +543,7 @@ impl App {
             said = format!("{said} · {launched} launched");
         }
         if self.own_status(agent) == Status::Working
-            && let Some(doing) = &agent.doing
+            && let Some(doing) = crate::launched::now(agent)
         {
             said = format!("{said} · {doing}");
         }
