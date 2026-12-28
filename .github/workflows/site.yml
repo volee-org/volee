@@ -95,7 +95,15 @@ jobs:
     # The rest of the site is looked at even when a text is wrong.
     if: "!cancelled()"
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The browsers are in it: to install them takes 20 minutes on a bad day. Its
+    # version is the one of @playwright/test in docs/package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --ipc=host
+    env:
+      # Firefox wants the home of the user it runs as.
+      HOME: /root
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -116,8 +124,6 @@ jobs:
         with:
           name: site
           path: docs/dist
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-        working-directory: docs
       - run: npm run check:browser -- --project=${{ matrix.browser }}-${{ matrix.size }}
         working-directory: docs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
