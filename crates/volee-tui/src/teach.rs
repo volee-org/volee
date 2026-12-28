@@ -65,13 +65,19 @@ fn start(width: usize) -> Vec<String> {
         ),
         width.min(84),
     ));
+    lines.push(String::new());
+    // On one line at 80 columns: the box has no room for two there.
+    lines.extend(windows::wrap(
+        "M, J, W open Messages, Journal, Worktrees over this screen; esc closes.",
+        width.min(84),
+    ));
     lines
 }
 
 /// The box of the Tree while no session is open.
 pub(crate) fn empty_tree(app: &App, buffer: &mut Buffer, body: Rect) {
     let mut art: Vec<String> = DRAWING.iter().map(|&line| line.to_owned()).collect();
-    let fixed = 9; // blanks, the text, the keys and the frame
+    let fixed = 11; // blanks, the text, the keys and the frame
     if body.width < DRAWING_WIDTH + 4 || body.height < 13 + fixed {
         art = outline();
     }

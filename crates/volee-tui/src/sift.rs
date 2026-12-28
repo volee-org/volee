@@ -178,6 +178,12 @@ impl App {
                     .any(|below| self.shown(below)))
     }
 
+    /// Whether the filter itself shows the agent of `session`.
+    pub(crate) fn shows(&self, session: &str) -> bool {
+        self.agent(session)
+            .is_some_and(|agent| self.listed(agent) && self.matches(agent))
+    }
+
     /// How many agents a filter shows.
     pub(crate) fn count_of(&self, filter: &Filter) -> usize {
         let agents = self.snapshot.agents.iter();

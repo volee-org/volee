@@ -109,6 +109,21 @@ pub(crate) fn roots(app: &App) -> Vec<&UiAgent> {
     own
 }
 
+/// How many agents the filter shows that are in another tree than the one on
+/// screen: the tree has one at a time, the list has them all.
+pub(crate) fn elsewhere(app: &App) -> usize {
+    if app.filter.is_empty() {
+        return 0;
+    }
+    let here: std::collections::HashSet<&str> = roots(app)
+        .into_iter()
+        .flat_map(|root| subtree(app, root))
+        .map(|agent| agent.session_id.as_str())
+        .collect();
+    app.count_of(&app.filter)
+        .saturating_sub(here.iter().filter(|id| app.shows(id)).count())
+}
+
 /// How many ended drones stay listed under one agent.
 const ENDED: usize = 3;
 
