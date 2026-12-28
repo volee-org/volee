@@ -326,7 +326,8 @@ fn a_card_shows_the_running_subagents_before_the_ended_ones() {
     api.drones = vec![ended; 8];
     let mut running = api.drones[0].clone();
     running.ended_at = None;
-    running.task = Some("newest".to_owned());
+    running.how = None;
+    running.name = Some("newest".to_owned());
     api.drones.push(running);
     let mut app = app();
     app.take(snapshot);

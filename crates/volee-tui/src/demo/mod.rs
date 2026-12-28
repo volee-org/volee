@@ -393,7 +393,8 @@ impl App {
                         agent.finished = false;
                         agent.state = Some(AgentState::Working);
                         agent.since = Some(now);
-                        agent.doing = Some("Reading the fix request".to_owned());
+                        let doing = Some("Reading the fix request".to_owned());
+                        scene::starts(agent, doing, now);
                     }
                 });
                 if let Some(work) = self.work(&session) {
@@ -599,7 +600,7 @@ impl App {
                         },
                     },
                 });
-                agent.doing = doing;
+                scene::starts(agent, doing, now);
             }
         })
     }
