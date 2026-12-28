@@ -51,6 +51,7 @@ Upgrading:
 - Claude Code says that a model does not exist only at the next turn of the agent. volee then puts the old one back.
 - The settings of an agent in a terminal or a pane, of another AI, or that volee did not launch, cannot be changed.
 - How the work is shared is an instruction, not a lock: volee does not count your agents.
+- With tuios 0.12.1, a character typed fast to an agent in a tuios pane may be lost when the machine is very busy, and volee cannot know it: read your line before `enter`. 0.27.0 does the same. According to tuios, 0.13.1 and later fix it; volee was not tried with them.
 
 ## [0.27.0] - 2026-12-28
 
