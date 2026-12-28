@@ -899,9 +899,8 @@ pub(crate) fn spawn_poll(
     )))
 }
 
-/// Lists the agents at every `interval`, and reads git after each listing, and once a
-/// repository that took long has answered, until
-/// `stop` says so. Side by side: a state that changes shows while git is read.
+/// Lists the agents at every `interval`, and reads git after each listing and once a
+/// repository that took long has answered, until `stop` says so. Side by side: a state that changes shows while git is read.
 pub(crate) async fn poll(agents: Arc<Agents>, interval: Duration, stop: watch::Receiver<bool>) {
     tokio::join!(
         list_often(&agents, interval, stop.clone()),
@@ -1190,8 +1189,8 @@ fn worktree_is_gone(session: &ListedSession, sources: &Sources) -> bool {
 /// ended: a new one is listed well before that.
 const SILENT_MS: i64 = 60_000;
 
-/// The sessions volee launched that ended and whose directory is still there, so that what they left (commits nobody merged) is read like
-/// the work of one that runs. They are not alive and cannot be stopped.
+/// The sessions volee launched that ended and whose directory is still there, so that
+/// what they left (commits nobody merged) is read like the work of one that runs. They are not alive and cannot be stopped.
 fn ended(listing: &Listing, sources: &Sources, memory: &mut Memory) -> Vec<ListedSession> {
     for session in &listing.sessions {
         memory.listed.insert(session.key.id.clone());

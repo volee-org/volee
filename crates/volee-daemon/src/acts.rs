@@ -540,8 +540,9 @@ fn build_view(services: &Services, agent: &AgentCard) -> WorkView {
         && agent.git_error.is_none()
         && let Some((actions, tip)) = services.actions.as_ref().zip(tip.as_deref())
         && let Some(why) = actions.why_not_merged(&agent.session_id, tip)
+        && let Some(first) = why.left_open()
     {
-        work.open_points.splice(0..0, why.left_open());
+        work.open_points.insert(0, first);
     }
     let risk = services
         .assessments
