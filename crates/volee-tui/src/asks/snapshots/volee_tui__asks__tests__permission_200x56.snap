@@ -1,0 +1,60 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 2 wait for you  api-orders 12 min   web-checkout 3 min                                                                                                 ✓ 1 to read   2 at work · 2 missions
+ ◇ 2 ╔═ ◉ 2 wait  lead-shop  ·  lead  ·  repo shop ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ 80x22 ══╗
+╭─ RA║                                                                                                                                                                                            ║━━━━┓
+│ ▾ L║                                                                                                                                                                                            ║    ┃
+│▸  ◆║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│ ▾ M║                                                                                                                                                                                            ║    ┃
+│   ◆║                                                                                                                                                                                            ║    ┃
+│   ◆║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│ ▾ O║                                                                                                                                                                                            ║    ┃
+│   ●║                                                                                                                                                                                            ║    ┃
+│   ○║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                     ╭────────────────────────────────────────────────────────────────────────────────╮                                                     ║    ┃
+│    ║                                ╔═ What api-orders asks you ═══════════════════════════════════════════════════════════════════════════════════════════════╗                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║     O>     api-orders · worker of checkout                                                                               ║                                ║    ┃
+│    ║                                ║     AO     ◉ asks you a permission · 2 min                                                                               ║                                ║    ┃
+│    ║                                ║            its terminal asks in 9 min                                                                                    ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  It wants to run this command:                                                                                           ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║   $ rm build/cache                                                                                                       ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  It deletes "build/cache". Nothing brings it back.                                                                       ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║     1 Allow, this time only                                                                                              ║                                ║    ┃
+│    ║                                ║     2 Deny                                                                                                               ║                                ║    ┃
+│    ║                                ║     3 Let its own terminal ask                                                                                           ║                                ║    ┃
+│    ║                                ║     i deny it, and say why in your own words                                                                             ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+│    ║                                ║  Choose with ↓ or a digit: nothing leaves without ↵.                                                                     ║                                ║    ┃
+│    ║                                ║  ↑↓ 1-3 choose   i write   u undo   o its conversation   esc back to lead-shop                                           ║                                ║    ┃
+│    ║                                ║                                                                                                                          ║                                ║    ┃
+╰─ ? ║                                ╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝                                ║    ┃
+╭─ le║                                                     ╰────────────────────────────────────────────────────────────────────────────────╯                                                     ║    ┃
+│ ◉ 2║                                                      the terminal is 80x22: its new size is on its way                                                                                     ║    ┃
+│ rep║                                                                                                                                                                                            ║    ┃
+│ bra║                                                                                                                                                                                            ║    ┃
+│ rol║                                                                                                                                                                                            ║    ┃
+│ mod║                                                                                                                                                                                            ║    ┃
+│ ctx║                                                                                                                                                                                            ║    ┃
+│ whe║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ║                                                                                                                                                                                            ║    ┃
+│    ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃
+│                                │┃                                                                                                                                                                    ┃
+╰ ↵ open  o detail ──────────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session, 3 old launches hidden · . show ━┛
+  FOR YOU   keys answer here, none goes to the agent                                                                                                                          ctrl+q back to lead-shop

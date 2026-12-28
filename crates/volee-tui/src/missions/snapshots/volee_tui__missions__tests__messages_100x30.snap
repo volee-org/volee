@@ -5,30 +5,30 @@ expression: shown
  VOLEE   ✓ 1 to read
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 7  waits for you 0  at work 3  to read 1  / ━━━━━┓
 │ ▾ ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════ esc close ═╗   ┃
-│   ║  ▌ For you  nothing waits for you, 1 to read     Between agents                          ║   ┃
-│   ║                                                                                          ║   ┃
-│ ▾ ║  ▌ ✓ How long does a login last?                                                 6 min   ║   ┃
-│▸  ║    ▸ Settled in the last day · 0                                                         ║   ┃
+│   ║  ▌ For you  1 to read     Between agents                             tab the other part  ║   ┃
 │   ║  ──────────────────────────────────────────────────────────────────────────────────────  ║   ┃
-│   ║       ->     login-times                                                                 ║   ┃
-│   ║       LT     mission · shop-web                                                          ║   ┃
-│   ║              ✓ finished · 6 min                                                          ║   ┃
+│ ▾ ║   ✓ login-times                                                                          ║   ┃
+│▸  ║                                                                                          ║   ┃
+│   ║     ->     login-times · mission · shop-web                                              ║   ┃
+│   ║     LT     ✓ has finished · 6 min                                                        ║   ┃
 │   ║                                                                                          ║   ┃
-│   ║    How long does a login last?                                                           ║   ┃
 │   ║                                                                                          ║   ┃
-╰─ ?║    And then?                                                                             ║   ┃
+│   ║  How long does a login last?                                                             ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║     1 Read the result                                                                    ║   ┃
+╰─ ?║       It opens here.                                                                     ║   ┃
 ╭─ c║                                                                                          ║   ┃
-│ ● ║     1   Read the result                                                                  ║   ┃
-│ re║         → It opens here.                                                                 ║   ┃
+│ ● ║     i write to it                                                                        ║   ┃
+│ re║                                                                                          ║   ┃
 │ br║                                                                                          ║   ┃
-│ ch║     i   Write to it                                                                      ║   ┃
+│ ch║                                                                                          ║   ┃
 │ mi║                                                                                          ║   ┃
 │ ro║                                                                                          ║   ┃
 │ mo║                                                                                          ║   ┃
 │ ct║                                                                                          ║   ┃
 │ wh║                                                                                          ║   ┃
 │ ◇ ║                                                                                          ║   ┃
-│   ║                                                                                          ║   ┃
-│   ╚═ 1 choose   i write   ↵ view   l between agents   ␣ menu   ? help   q tree ══════════════╝   ┃
+│   ║  This just came: read it first.                                                          ║   ┃
+│   ╚═ 1 choose   i write   o its conversation   tab between agents ═══════════════════════════╝   ┃
 ╰ ↵ open  d diff ──────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

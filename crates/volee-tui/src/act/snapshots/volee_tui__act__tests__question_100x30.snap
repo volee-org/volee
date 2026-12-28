@@ -4,31 +4,31 @@ expression: screen(&mut app)
 ---
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
-╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                       lead        ◉ 1 waits       38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                     mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                worker      ◉ question      38%  ┃
-│  ╔═ api-orders asks · the terminal asks in 9:59 ══════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  repo shop-api · branch feat/orders · worker · of checkout                                 ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  Which format?                                                                             ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  ▸ 1 [ ] JSON                                                                              ║  ┃
-╰─ ║      as the rest                                                                           ║  ┃
-╭─ ║    2 [ ] CSV                                                                               ║  ┃
-│ ◉║    3 Other answer…                                                                         ║  ┃
-│ W║                                                                                            ║  ┃
-│ J║  space tick   ↵ send   t answer in its terminal   esc later                                ║  ┃
-│ r║                                                                                            ║  ┃
-│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│ changes  +212 −18 ↑3     │┃                                                                      ┃
-│ mission  checkout        │┃                                                                      ┃
-│ role     worker          │┃                                                                      ┃
-│ model    Opus 5.5        │┃                                                                      ┃
-│ ctx      38%             │┃                                                                      ┃
-│ where    a terminal      │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
- ANSWER   esc later   ? help
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════ esc close ═╗
+║  ▌ For you  1 to answer · 1 to read     Between agents                       tab the other part  ║
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║   TO ANSWER · 1                     │    O>     api-orders · worker of checkout                  ║
+║  ▌  O>   ◉ api-orders       12 min  │    AO     ◉ asks you a question · 12 min                   ║
+║  ▌  AO   Which format?              │           its terminal asks in 9 min                       ║
+║                                     │                                                            ║
+║   TO READ · 1                       │ Which format?                                              ║
+║     ^>   ✓ docs-api         26 min  │                                                            ║
+║     DA   +40 −0 · 2 files · 1…      │    1 [ ] JSON                                              ║
+║                                     │          as the rest                                       ║
+║                                     │                                                            ║
+║                                     │    2 [ ] CSV                                               ║
+║                                     │                                                            ║
+║                                     │    i [ ] answer in your own words                          ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │                                                            ║
+║                                     │ This just came: read it first.                             ║
+╚═ ↑↓ 1-2 choose   space tick   i write   n next, it comes back   o its conversation ══════════════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

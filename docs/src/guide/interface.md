@@ -156,9 +156,9 @@ left; the same key again quits. The one being removed goes on, the others stay.
 
 volee holds a question for a day. The hold may end before: a connection to Claude Code
 written before 0.26 says an hour, and it ends when the daemon stops. The
-question stays in For you, and what `↵` does depends on its session:
+question stays in For you, and what you can do depends on its session:
 
-- it still shows its dialog: only its terminal takes the answer, and volee says so. `↵`
+- it still shows its dialog: only its terminal takes the answer, and volee says so. `o`
   opens the agent there (`claude attach` for a session of the background, the live
   view for a pane). The same holds when the session's hooks never reached volee;
 - it has ended (Claude Code can stop a session that rests): you answer as usual, and
@@ -176,7 +176,7 @@ you as for a question:
 | `waits for you` | The agent said so itself, with [`volee waits`](cli.md) |
 | `seems to wait for you` | volee reads it in the last words of its turn, in English or French. It is a guess, made to be wrong rarely rather than to find everything |
 
-`w` answers it without opening it, `↵` opens its conversation. `x` says that it does not
+`w` answers it without opening it, `o` opens its conversation. `x` says that it does not
 wait for you: the line goes, until the agent says it again in a later turn. `x` works on a
 guess, and on what an agent asked or said before its session ended: it may never be there
 again to take an answer. A wait ends when you speak to the agent, from volee or in its terminal. A guess
@@ -446,7 +446,7 @@ one. From a shell: [`volee resume`](cli.md).
 
 ## Between agents
 
-The second tab of Messages (`3`, then `l`) tells what the agents wrote to one
+The second part of Messages (`M`, then `tab`) tells what the agents wrote to one
 another as a story: one line for each **step** of a mission, the last one at the
 bottom. A step ends when its mission is silent for ten minutes.
 
@@ -459,9 +459,10 @@ goes up to who leads; without one, the first sentence of that message.
 | `j` `k`, `g` `G` | Move, first, last |
 | `↵` | Unfold the step into its messages; on a message, open the whole conversation of the two agents |
 | `i` | Write to who wrote the message. In a conversation, `tab` chooses the other one |
-| `f` | Show one mission, one agent, or only what did not arrive |
+| `/` | Show one mission, one agent, or only what did not arrive |
+| `ctrl+d` `ctrl+u` | Scroll by a few lines |
 | `o` | The card of who wrote the message |
-| `q` | Close the conversation, then the filter, then the screen |
+| `esc` | Close the conversation, then the filter, then the window |
 
 - Each agent has the face and the color of its bird in the [tree](birds.md), and its
   mission is the color behind it. A terminal that cannot draw them shows a face in
@@ -665,27 +666,25 @@ asks. The name of who just asked stays for a few seconds. With nothing waiting,
 there is no badge. On a narrow screen the badge stays and the other words go.
 
 `n` in NORMAL, so `ctrl+q` then `n` from INSERT, or a click on the badge in either
-mode, opens them in a window over the conversation: a list, or the request
-itself when there is only one. [`view.requests`](configuration.md#view) sets one
-more key for it, which works in INSERT too. The keys are those of any
-request (see [Keys](#keys)). Once you answered, the window closes and
-you are where you were, in the same mode.
+mode, opens the first one in a window over the conversation. [`view.requests`](configuration.md#view)
+sets one more key for it, which works in INSERT too. It is the same request as in
+Messages, with [the same keys and the same five seconds](decisions.md#a-permission-or-a-question):
+`n` goes to the next one, and `esc` gives the conversation back where you were, in the
+same mode. After an answer the window stays on it, so that you can take it back: `↵`
+goes on to the next one, and closes the window after the last.
 
 - While the window is open, nothing you type reaches the agent. It never opens
   and never closes by itself: a request answered elsewhere leaves it open, and
   it says so.
-- After an answer that closes it, a key typed within 0.3 s is dropped, so that a
-  second `↵` is not sent to the agent. When you leave it by `esc` or `ctrl+q` and were
+- After an `↵` that closes it, a key typed within 0.3 s is dropped, so that a
+  second one is not sent to the agent. When you leave it by `esc` or `ctrl+q` and were
   in INSERT, what you type goes to the agent at once: only a second `esc` or `ctrl+q`
   waits. After a key that opens a conversation, nothing is dropped.
 - A request volee does not hold is asked in the agent's own terminal, and an agent may
-  [wait in its words](#an-agent-that-waits-in-its-words): on their line, `↵` opens that
-  agent to read it, `i` to write to it, and `x` sets aside what volee only guessed.
-- On a request volee holds, `i` opens the field for your own words: the reason of a
-  refusal, or your answer. A reason leaves only once the whole request was on screen.
-  When it is too long to be above the field, `↵` opens it, and `r` there has your words.
+  [wait in its words](#an-agent-that-waits-in-its-words): `o` opens that agent to read
+  it, `i` to write to it, and `x` sets aside what volee only guessed.
 - An agent keeps its conversation open through a `/clear`. When it goes on in another
-  terminal instead, volee says so: close this one, and `↵` opens the agent there.
+  terminal instead, volee says so: close this one, and `o` opens the agent there.
 - A key you set with `view.requests` is volee's while the badge shows. The rest
   of the time it goes to the agent.
 

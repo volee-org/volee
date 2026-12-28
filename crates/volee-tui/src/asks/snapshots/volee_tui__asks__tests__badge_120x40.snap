@@ -1,0 +1,44 @@
+---
+source: crates/volee-tui/src/asks/tests.rs
+expression: shown
+---
+ VOLEE   ◉ 1 waits for you  web-checkout 3 min                                    ✓ 1 to read   3 at work · 2 missions
+ ◇ ╔═ ◉ 1 waits  lead-shop  ·  lead  ·  repo shop ═════════════════════════════════════════════════════════ 80x22 ══╗
+╭─ ║                                                                                                                ║━━┓
+│ ▾║                                                                                                                ║  ┃
+│▸ ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│ ▾║                                                                                                                ║  ┃
+│  ║               ╭────────────────────────────────────────────────────────────────────────────────╮               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ ▾║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│  ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+╰─ ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+╭─ ║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ ◉║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ r║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ b║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ r║               │xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx│               ║  ┃
+│ m║               ╰────────────────────────────────────────────────────────────────────────────────╯               ║  ┃
+│ c║                the terminal is 80x22: its new size is on its way                                               ║  ┃
+│ w║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ║                                                                                                                ║  ┃
+│  ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
+╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+  INSERT   keys go to lead-shop    ● 1 FOR YOU  ctrl+q n opens  web-checkout: question           ctrl+q back to NORMAL

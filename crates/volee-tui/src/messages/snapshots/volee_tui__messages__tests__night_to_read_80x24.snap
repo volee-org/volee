@@ -1,0 +1,28 @@
+---
+source: crates/volee-tui/src/messages/tests.rs
+expression: "screen(&mut app, size)"
+---
+ VOLEE   ◉ 3 wait for you  actions-daemon   +2       ◐ 1 opinion   ✓ 2 to read
+╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
+║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents           ║
+║  ──────────────────────────────────────────────────────────────────────────  ║
+║   ◉   ◉   ◐   ✓ absent-birds   ✓   ◷                                 n next  ║
+║                                                                              ║
+║     ^>     absent-birds · worker of birds-nests                              ║
+║     AB     ✓ has finished · 6 h                                              ║
+║            +32 −5 · 2 files · 1 commit                                       ║
+║                                                                              ║
+║  It has finished: A stopped lead leaves the tree at last                     ║
+║                                                                              ║
+║     1 Merge it                                                               ║
+║     2 Read the change                                                        ║
+║     3 Ask for a correction                                                   ║
+║     i write to it                                                            ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║                                                                              ║
+║  Choose with ↓ or a digit: nothing leaves without ↵.                         ║
+╚═ ↑↓ 1-3 choose   i write   u undo   d changes   n next, it comes back ═══════╝
+ MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

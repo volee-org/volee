@@ -220,12 +220,7 @@ impl App {
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn everywhere(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         let work = matches!(self.act.mode, Mode::Work(_));
-        let free = (work || matches!(self.act.mode, Mode::None))
-            && self
-                .act
-                .form
-                .as_ref()
-                .is_none_or(|form| form.typing.is_none());
+        let free = work || matches!(self.act.mode, Mode::None);
         if !free || !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
             return None;
         }
@@ -234,7 +229,8 @@ impl App {
         };
         let drawer = Drawer::ALL.into_iter().find(|drawer| drawer.key() == c);
         // A work has the place of the tree and of the drawers: they come back.
-        if work && (drawer.is_some() || matches!(c, 'n' | 'N')) {
+        let back = matches!(c, 'n' | 'N') || c == 'u' && self.can_undo();
+        if work && (drawer.is_some() || back) {
             self.close();
         }
         if let Some(drawer) = drawer {
@@ -257,23 +253,10 @@ impl App {
     }
 
     /// Who needs the person, in the order `n` goes: those that wait, those that
-    /// would like an opinion, those that left something to read.
+    /// would like an opinion, those that left something to read. An opinion has
+    /// a line of its own.
     pub(crate) fn queue(&self) -> Vec<String> {
-        let lines = self.messages();
-        let (_, to_read) = self.column();
-        let to_read: Vec<&String> = to_read.iter().map(|a| &a.session_id).collect();
-        let (mut queue, last): (Vec<String>, Vec<String>) =
-            lines.into_iter().partition(|id| !to_read.contains(&id));
-        let opinions = self
-            .opinions
-            .iter()
-            .filter_map(|card| card.session_id.clone());
-        for id in opinions.chain(last) {
-            if !queue.contains(&id) {
-                queue.push(id);
-            }
-        }
-        queue
+        self.requests()
     }
 
     /// `n` and `N`: the next one of them or the one before, in Messages.
@@ -286,22 +269,34 @@ impl App {
         let at = queue
             .iter()
             .position(|id| Some(id) == self.selected.as_ref());
+        // After an answer, the next one is what took its place.
+        let at = at.filter(|_| self.flown().is_none());
+        if at.is_none() && forward && self.flown().is_some() {
+            let next = self.after_answer()?;
+            self.come_to(Some(next));
+            return None;
+        }
         let next = match (at, forward) {
             (Some(at), true) => (at + 1) % (last + 1),
             (Some(0) | None, false) => last,
             (Some(at), false) => at - 1,
             (None, true) => 0,
         };
-        self.go_to(queue[next].clone())
+        self.go_to(&queue[next])
     }
 
-    /// Selects `session` in the tree, and opens Messages on its request.
-    pub(crate) fn go_to(&mut self, session: String) -> Option<Effect> {
-        if self.drawer().is_none() {
-            if self.agent(&session).is_some_and(|a| !self.stands(a)) {
+    /// Selects the agent of `line` in the tree, and opens Messages on what it
+    /// asks. A `line` is a session, or an opinion, which is never selected in
+    /// the tree.
+    pub(crate) fn go_to(&mut self, line: &str) -> Option<Effect> {
+        if self.drawer().is_none()
+            && let Some(session) = self.whose_line(line)
+            && let Some(agent) = self.agent(&session)
+        {
+            if !self.stands(agent) {
                 self.filter.clear();
             }
-            self.selected = Some(session.clone());
+            self.selected = Some(session);
             self.settle_zoom();
         }
         let effect = if self.drawn(Drawer::Messages) && !self.talk.on {
@@ -309,9 +304,8 @@ impl App {
         } else {
             self.open_drawer(Drawer::Messages)
         };
-        if self.messages().contains(&session) {
-            self.selected = Some(session);
-            self.arm();
+        if let Some(line) = self.inbox_line(line) {
+            self.come_to(Some(line));
         }
         effect
     }
@@ -346,7 +340,7 @@ impl App {
                 self.sift_click(line);
                 None
             }
-            Press::Request(session) => self.go_to(session),
+            Press::Request(session) => self.go_to(&session),
             Press::Row(row) => {
                 self.list_click(row);
                 None

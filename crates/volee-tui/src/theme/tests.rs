@@ -146,7 +146,7 @@ fn no_cell_has_a_color_of_its_own() {
                 for color in [cell.fg, cell.bg] {
                     // Behind a window, each fades toward the ground. Messages
                     // has more tones, all between the ground and a color.
-                    let known = if key == KeyCode::Char('M') {
+                    let known = if matches!(key, KeyCode::Char('M' | 'o')) {
                         let worn = Hue::ALL.map(hue);
                         let mut all = colors(&palette).into_iter().chain(worn);
                         all.any(|c| toward(c, palette.base, color))

@@ -593,8 +593,8 @@ impl App {
             KeyCode::Char('j') if plain => return self.look_back(false, 1),
             KeyCode::Char('q') if plain => self.leave_view(key),
             KeyCode::Char('f') if plain => self.kept.full = !self.kept.full,
-            KeyCode::Char('n' | 'N') if plain => {
-                if self.asks_waiting().is_empty() {
+            KeyCode::Char('n' | 'N' | 'M') if plain => {
+                if self.asks_lines().is_empty() {
                     self.mention("Nothing else waits for you.".to_owned());
                 } else {
                     self.open_asks();

@@ -267,7 +267,7 @@ impl App {
     }
 
     /// Whether the line that is open is still in its list, under the cursor.
-    pub(super) fn holds(&self, entry: &Entry) -> bool {
+    fn still_there(&self, entry: &Entry) -> bool {
         match entry {
             Entry::Done(id) => self.act.journal.iter().any(|line| line.id == *id),
             Entry::Tree(path) => self.worktree().is_some_and(|row| &row.path == path),
@@ -277,7 +277,7 @@ impl App {
     /// Closes the line that is open once it left its list: its keys would act
     /// on the one that took its place.
     pub(super) fn settle_entry(&mut self) {
-        if matches!(&self.act.mode, Mode::Entry(entry) if !self.holds(entry)) {
+        if matches!(&self.act.mode, Mode::Entry(entry) if !self.still_there(entry)) {
             self.act.mode = Mode::None;
         }
     }
@@ -309,13 +309,13 @@ impl App {
             KeyCode::Char('g') => self.act.scroll = 0,
             KeyCode::Char('G') => self.act.scroll = u16::MAX,
             // What the daemon answers opens over the list only.
-            KeyCode::Char('s') if matches!(entry, Entry::Tree(_)) && self.holds(entry) => {
+            KeyCode::Char('s') if matches!(entry, Entry::Tree(_)) && self.still_there(entry) => {
                 self.act.mode = Mode::None;
                 return Some(self.worktree_key('s'));
             }
             // Those of all the worktrees are for the list.
             KeyCode::Char(c @ ('c' | 'd' | 'e' | 'E' | 'p' | super::BUILDS))
-                if matches!(entry, Entry::Tree(_)) && self.holds(entry) =>
+                if matches!(entry, Entry::Tree(_)) && self.still_there(entry) =>
             {
                 return Some(self.worktree_key(c));
             }

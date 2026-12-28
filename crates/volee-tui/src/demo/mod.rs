@@ -78,6 +78,14 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
     }
 }
 
+/// The daemon took what the person sent.
+fn taken() -> Acted {
+    Acted {
+        ok: true,
+        message: String::new(),
+    }
+}
+
 impl App {
     /// The demo closes a mission as the plan says, and writes nothing.
     fn closed(&mut self, plan: &crate::close::Plan, summary: &str) -> String {
@@ -195,6 +203,10 @@ impl App {
                             Open::Editor(_) => "Here volee opens your editor on the file.",
                         }],
                     );
+                    None
+                }
+                Effect::Look(_) => {
+                    self.says("open", &["Here volee opens the page or the file it shows."]);
                     None
                 }
                 // The demo writes nothing: a theme tried here is not kept.
@@ -318,7 +330,21 @@ impl App {
     #[allow(clippy::too_many_lines)] // One arm per call.
     fn answer(&mut self, call: Call) -> Option<Effect> {
         match call {
-            Call::Decide(id, decision) => self.decided(&id, decision),
+            Call::Decide(id, decision) => {
+                let next = self.decided(&id, decision);
+                self.answer_said(&id, &taken());
+                next
+            }
+            Call::Opinion(answer) => {
+                self.opinions.retain(|card| card.id != answer.id);
+                let line = crate::messages::opinion_numbered(answer.id);
+                self.answer_said(&line, &taken());
+                None
+            }
+            Call::OpinionAside(id) => {
+                self.opinions.retain(|card| card.id != id);
+                None
+            }
             // Nothing runs out in the demo.
             Call::Extend(_) | Call::Projects | Call::TakeBack(..) | Call::LeaveEnded(_) => None,
             Call::NotWaiting(session, _) => self.changed(|snapshot, _| {
