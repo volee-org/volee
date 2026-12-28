@@ -130,6 +130,24 @@ than its window is read to its end first: `j` goes down, `G` to the end. See
 Quitting while `C` or `F` still has worktrees to go through says how many are
 left; the same key again quits. The one being removed goes on, the others stay.
 
+### What you did right before quitting
+
+You answer, send a message, change a setting, merge or launch, then quit with `q`
+or `ctrl+c`: volee stays until what you did is answered, which is nearly always at
+once, and closes by itself.
+
+- After a moment the bottom line says what is still on its way. `q` or `ctrl+c`
+  leaves without waiting.
+- volee waits five seconds at most, and not at all for a daemon that is not there.
+- What nobody confirmed is written in your terminal once volee is closed, with why
+  and the words you had typed. It may have been done all the same: volee says so
+  when it does not know. Claude Code goes on showing its own question until an
+  answer reaches it.
+- **The wait covers those keys only.** A terminal window you close, or a volee
+  that is killed, ends at once: an answer given in the last moments may not
+  arrive, and nothing says so. What volee keeps on disk, such as a text you were
+  writing, is there again.
+
 ### A question volee no longer holds
 
 volee holds a question for a day. The hold may end before: a connection to Claude Code

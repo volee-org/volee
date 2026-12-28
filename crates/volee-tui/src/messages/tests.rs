@@ -531,7 +531,7 @@ fn an_answer_leaves_before_a_program_takes_the_terminal() {
     digit(&mut app, '1');
     let sent = std::cell::RefCell::new(Vec::new());
     let before = app.step_aside(
-        |call| sent.borrow_mut().push(call.clone()),
+        |_, call| sent.borrow_mut().push(call.clone()),
         || sent.borrow().clone(),
     );
     assert_eq!(before, [Call::Decide("d-push".to_owned(), allow())]);

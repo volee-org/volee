@@ -359,12 +359,12 @@ impl App {
     /// to leave does now, since nothing would send it until that program ends.
     pub(crate) fn step_aside<T>(
         &mut self,
-        mut send: impl FnMut(&Call),
+        mut send: impl FnMut(&Self, &Call),
         run: impl FnOnce() -> T,
     ) -> T {
         while let Some(left) = self.answer_left() {
             if let Some(Effect::Call(call)) = self.played(Some(left)) {
-                send(&call);
+                send(self, &call);
             }
         }
         run()
