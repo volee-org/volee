@@ -243,6 +243,7 @@ impl App {
                 }
                 let after = After::CHOICES[window.at];
                 self.saver.waits.chosen = Some(after);
+                self.setting_kept("birds_after", after.written());
                 return Some(Effect::KeepWait(after));
             }
             _ => return None,
