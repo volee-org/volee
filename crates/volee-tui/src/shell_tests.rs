@@ -908,10 +908,10 @@ fn the_list_marks_an_opinion_and_moves_no_column() {
     }
 }
 
-/// The overview has the mark too, after the name, and a name too long for its room
-/// does not touch it.
+/// The overview has the mark too, at the end of the line, where nothing else goes:
+/// no sign of any line moves for it.
 #[test]
-fn the_overview_marks_an_opinion_and_keeps_the_name_apart() {
+fn the_overview_marks_an_opinion_and_moves_nothing() {
     let long = "a-name-longer-than-its-room-".repeat(4);
     for size in SIZES {
         for name in ["nightly-deps", long.as_str()] {
@@ -923,15 +923,25 @@ fn the_overview_marks_an_opinion_and_keeps_the_name_apart() {
             // The tree is drawn after the rail.
             let line = app.hits.iter().rfind(|hit| hit.1 == "nightly-deps");
             let line = line.unwrap().0;
-            let columns = line.x..line.right();
-            let asks = row(&mut app, size, columns.clone(), &name[..8]);
+            let of = |app: &mut App| {
+                let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
+                crate::draw::draw(app, &mut buffer);
+                let cells = (line.x..line.right()).map(|x| &buffer[(x, line.y)]);
+                let line = cells.map(|cell| (cell.symbol().to_owned(), cell.fg));
+                let line = line.collect::<Vec<_>>();
+                let inside = app.zoom.area.inner(ratatui::layout::Margin::new(1, 1));
+                let all = inside.positions().map(|at| buffer[at].symbol().to_owned());
+                (line, all.collect::<String>())
+            };
+            let (asks, all) = of(&mut app);
             let text = words(&asks);
             assert!(sign(&asks, "◐", crate::theme::YELLOW).is_some(), "{text}");
-            assert!(text.contains(" ◐"), "{size:?}: {text}");
-            assert_eq!(text.contains("… ◐"), name == long, "{size:?}: {text}");
+            assert!(text.trim_end().ends_with(" ◐"), "{size:?}: {text}");
+            assert_eq!(text.contains('…'), name == long, "{size:?}: {text}");
             app.opinions.clear();
-            let quiet = words(&row(&mut app, size, columns, &name[..8]));
-            assert!(!quiet.contains('◐'), "{size:?}: {quiet}");
+            let (quiet, still) = of(&mut app);
+            assert_eq!(words(&quiet), text.replace('◐', " "), "{size:?}");
+            assert_eq!(all.replace('◐', " "), still, "{size:?}");
         }
     }
 }
