@@ -15,7 +15,7 @@ export VOLEE_STATE_DIR=~/volee-trial/state
 volee
 ```
 
-Si ses réglages ne lui donnent pas de [port](../../reference/settings.md#hooks) à lui, il en trouve un libre.
+Si ses réglages ne lui donnent pas de [port](settings.md#hooks) à lui, il en trouve un libre.
 
 ## Où volee range ses fichiers
 

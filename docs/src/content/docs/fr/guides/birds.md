@@ -51,7 +51,7 @@ Quand une mission est close, ses oiseaux partent en V.
 | `m` | Lire en entier le message de la bulle |
 | `esc` | Revenir |
 
-`?` donne les autres. Elles sont toutes dans [Les touches](../../reference/keys.md#birds).
+`?` donne les autres. Elles sont toutes dans [Les touches](../reference/keys.md#les-oiseaux).
 
 ## Voir ce que vous avez manqué
 

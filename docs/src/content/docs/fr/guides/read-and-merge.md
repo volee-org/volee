@@ -90,7 +90,7 @@ Il dit pourquoi, et n'a rien changé. Les raisons habituelles :
 | Une étape de la mission n'a pas démarré | Lancez-la, ou retirez-la : une mission se fusionne une seule fois, en entier |
 | C'est une version | Sa publication la fusionne : `V` [sur la mission](run-a-mission.md#préparer-une-version) |
 | Un conflit | Demandez à l'agent d'amener la branche de base dans la sienne, et de le régler |
-| Rien ne dit dans quelle branche il va | [Indiquez `base`](../../reference/settings.md) pour ce projet |
+| Rien ne dit dans quelle branche il va | [Indiquez `base`](../reference/settings.md) pour ce projet |
 
 Si une fusion a commencé et que volee ne peut pas prouver qu'elle a réussi, il dit *not confirmed* (pas
 confirmée), jamais *merged* (fusionnée) : regardez le dépôt, ou la pull request.
@@ -112,7 +112,7 @@ gardées.
 
 <details><summary>Laisser volee fusionner de lui-même</summary>
 
-Désactivé, pour tous les projets. Vous l'activez dans un [fichier de règles](../../reference/rules.md), projet
+Désactivé, pour tous les projets. Vous l'activez dans un [fichier de règles](../reference/rules.md), projet
 par projet. Avec les règles d'origine, seul un changement à faible risque est fusionné ; vos propres règles
 peuvent en permettre plus, jamais un changement classé à haut risque. volee n'attend pas les vérifications
 de votre hébergeur de code, sauf si l'hébergeur lui-même les exige. **Avant de l'activer**, rendez ces

@@ -39,7 +39,7 @@ volee fusionne une pull request, et ne fusionne pas autrement. Il lui faut :
   lui-même : demandez-lui « pousse ta branche et ouvre une pull request ».
 
 Un brouillon est d'abord marqué prêt. volee fusionne avec la méthode que vous avez [choisie pour ce
-projet](../../reference/settings.md), ou sinon avec la première que GitHub y permet. La branche principale sur votre machine ne bouge
+projet](settings.md), ou sinon avec la première que GitHub y permet. La branche principale sur votre machine ne bouge
 pas : `git pull` quand vous la voulez.
 
 **Sans `gh`**, volee refuse de fusionner. Fusionnez sur le site, puis faites comme pour un projet [chez un autre

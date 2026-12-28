@@ -28,7 +28,7 @@ volee theme set nord
 
 Le fond reste celui de votre terminal. Dans la fenêtre des thèmes, `b` passe au fond du thème.
 
-Un thème écrit dans [`config.lua`](../../reference/settings.md#at-the-top) l'emporte sur celui que vous choisissez ici. Avec la variable
+Un thème écrit dans [`config.lua`](settings.md#en-haut-du-fichier) l'emporte sur celui que vous choisissez ici. Avec la variable
 `NO_COLOR`, volee n'a aucune couleur.
 
 ## Avec Rex sur votre Mac

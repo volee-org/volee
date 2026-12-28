@@ -70,7 +70,7 @@ Ce qui a échoué porte un `✗`.
 | *you* | Vous l'avez demandé |
 | *lead* | Un lead l'a fait |
 | *agent* | Un autre agent l'a fait |
-| *auto* | volee l'a fait de lui-même, comme une fusion que [vos règles](../../reference/rules.md#merge-by-itself) permettent |
+| *auto* | volee l'a fait de lui-même, comme une fusion que [vos règles](rules.md#fusionner-tout-seul) permettent |
 | Rien | Un réglage a été changé : la ligne dit d'où |
 
 Sur un écran étroit, `↵` ouvre la ligne, qui le dit aussi.
