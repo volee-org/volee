@@ -22,8 +22,9 @@ fn counts(app: &App) -> Vec<Span> {
         match app.item(&line).map(|item| item.kind) {
             Some(Kind::ToRead) => to_read += 1,
             Some(Kind::Opinion) => opinions += 1,
+            // Seen in the list: it calls nobody.
+            Some(Kind::AsksAbove) | None => {}
             Some(_) => waits += 1,
-            None => {}
         }
     }
     let mut spans = Vec::new();

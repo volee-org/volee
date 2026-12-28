@@ -30,9 +30,12 @@ No single source knows everything about an agent:
   git is read, one listing at a time. There is one snapshot, for the person and
   for whoever acts: the newest states, on the last numbers git gave. Until git is
   read again for an agent that moved, its work is not finished; one that came has
-  no number, and one that ended stays as it was. What the daemon does by itself
-  with the work of an agent (a report, the sound of finished work, the next
-  action, a merge the rules decide) waits for that reading.
+  no number, and one that ended is over at once and keeps its last numbers, which
+  count as not read. A state never goes back to what an older reading had. A session
+  left out of a listing ended only when the listing is complete, and when no question
+  of its own is still open. What the daemon does by itself with the work of an agent
+  (a report, the sound of finished work, the next action, a merge the rules decide)
+  waits for that reading.
 - An act of the person that a state allows or refuses (to merge, to release, to
   tidy, to set aside) waits for the reading that knows every state listed before
   it: it is judged on what the person saw, and never made on an agent that went

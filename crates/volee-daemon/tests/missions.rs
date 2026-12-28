@@ -316,6 +316,44 @@ impl World {
         self.client.call::<MissionFix>(params).await.unwrap()
     }
 
+    /// Changes every open launch beside the daemon, which gives its colours to a new
+    /// one by itself: a change made at that moment would be lost.
+    async fn rewrite(&self, change: impl Fn(&mut LaunchRecord)) {
+        let read = || -> Vec<(String, LaunchRecord)> {
+            let bodies = self.store.open_launches().unwrap().into_iter();
+            let read = bodies.map(|body| (serde_json::from_str(&body).unwrap(), body));
+            read.map(|(record, body)| (body, record)).collect()
+        };
+        let bare = || read().iter().any(|(_, record)| record.plumage.is_none());
+        for _ in 0..TRIES {
+            if !bare() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(!bare(), "a launch never got its colours: {:#?}", read());
+        for (_, LaunchRecord { id, .. }) in read() {
+            let written = (0..TRIES).any(|_| {
+                let its = read().into_iter().find(|(_, record)| record.id == id);
+                let (known, mut record) = its.unwrap();
+                change(&mut record);
+                let body = serde_json::to_string(&record).unwrap();
+                self.store.swap_launch(&id, &known, &body).unwrap()
+            });
+            assert!(written, "{id} is changed all the time");
+        }
+    }
+
+    /// Makes what each action was started for `ms` older.
+    async fn started_before(&self, ms: i64) {
+        self.rewrite(|record| {
+            for action in &mut record.actions {
+                action.started_at = action.started_at.map(|at| at - ms);
+            }
+        })
+        .await;
+    }
+
     /// Launches what an answer says to, and lists it.
     async fn follow(&self, agent: NewAgent, id: &str, pid: u32) -> Result<LaunchRecord, String> {
         let given = self
@@ -647,6 +685,17 @@ fn ask(words: &str) -> Change {
         model: None,
         effort: None,
         now: false,
+    }
+}
+
+/// Starts it without waiting for the agent of the mission.
+fn at_once(id: u32) -> Change {
+    Change::Start {
+        id,
+        model: None,
+        effort: None,
+        now: true,
+        untested: false,
     }
 }
 
@@ -2353,17 +2402,15 @@ async fn told_again(world: &World, count: usize) -> String {
 }
 
 /// Makes what was launched, and its action, ten minutes older.
-fn long_ago(world: &World) {
-    for body in world.store.open_launches().unwrap() {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
-        let before = |at: Option<i64>| at.map(|at| at - 10 * 60_000);
+async fn long_ago(world: &World) {
+    let before = |at: Option<i64>| at.map(|at| at - 10 * 60_000);
+    let older = |record: &mut LaunchRecord| {
         record.starts_at = before(record.starts_at);
         for action in &mut record.actions {
             action.started_at = before(action.started_at);
         }
-        let body = serde_json::to_string(&record).unwrap();
-        assert!(world.store.rewrite_launch(&record.id, &body).unwrap());
-    }
+    };
+    world.rewrite(older).await;
 }
 
 const NEVER_CAME: &str = "it was launched, and never came";
@@ -2376,7 +2423,7 @@ const GIVE: &str = "mission start cart 1 hands it over again";
 async fn who_was_asked_not_to_give_an_action_again_is_told_when_it_may() {
     let world = start().await;
     let folder = launched_with_no_sign(&world).await;
-    long_ago(&world);
+    long_ago(&world).await;
     let first = told_again(&world, 1).await;
     assert!(first.contains(NEVER_CAME), "{first}");
     world.list("cart", &folder, AgentState::Idle, common::a_process());
@@ -2401,7 +2448,7 @@ async fn a_doubt_that_comes_back_is_said_again() {
     world.list("cart", &folder, AgentState::Idle, pid);
     let there = |s: &Snapshot| s.agents.iter().any(|a| a.session_id == "cart");
     world.snapshot(there).await;
-    long_ago(&world);
+    long_ago(&world).await;
     // The time may be over just before the doubt is seen: then it is said first.
     let before = usize::from(told_again_any(&world).await.contains(NEVER_CAME));
     let doubt = told_again(&world, before + 1).await;
@@ -3526,38 +3573,58 @@ async fn the_next_agent_takes_the_folder_of_the_one_just_released() {
     assert_eq!((seat.folder, seat.own), (given.seat.unwrap().folder, false));
 }
 
-/// Two keys, or two screens: one agent is launched for the action.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_action_started_twice_launches_one_agent() {
-    let world = start().await;
-    let agent = world.process.id();
-    world.launched("cart", None, agent).await;
+/// A mission whose action 2 cannot wait for "cart", which works: two keys, or two
+/// screens, start it, and one agent is launched for it. Nothing shows that agent, and
+/// its time is over: what was to launch it is given back.
+async fn launched_once(world: &World) -> NewAgent {
+    world.launched("cart", None, world.process.id()).await;
     assert!(world.act("cart", ask("More")).await.ok);
-    let begin = || Change::Start {
-        id: 2,
-        model: None,
-        effort: None,
-        now: true,
-        untested: false,
-    };
-    assert!(world.act("cart", begin()).await.launch.is_some());
-    let second = world.act("cart", begin()).await;
+    let first = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.act("cart", at_once(2)).await;
     assert!(!second.ok && second.launch.is_none(), "{second:?}");
     assert!(second.message.contains("is being launched"), "{second:?}");
-    // Its first agent is free meanwhile, and does not get it too.
+    world.started_before(3 * 60_000).await;
+    *first
+}
+
+/// The agent believed dead asks for its place: it is refused, and the one of `launch`
+/// alone has the action.
+async fn comes_too_late(world: &World, late: NewAgent, launch: &str) {
+    let refused = world.follow(late, "late", common::a_process()).await;
+    let why = refused.expect_err("two agents have the action");
+    assert!(why.contains("the action 2 started already"), "{why}");
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some(launch), "{card:?}");
+}
+
+/// Its launch died, and the first agent is free: it gets the action, and asking again
+/// launches nobody.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_goes_to_the_agent_that_is_free() {
+    let world = start().await;
+    let late = launched_once(&world).await;
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
-    // That launch died: another one starts it.
-    let bodies = world.store.open_launches().unwrap();
-    for body in bodies {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
-        for action in &mut record.actions {
-            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
-        }
-        let body = serde_json::to_string(&record).unwrap();
-        world.store.rewrite_launch(&record.id, &body).unwrap();
-    }
-    let again = world.act("cart", begin()).await;
-    assert!(again.ok, "{again:?}");
+    let its = |m: &MissionCard| of(m, 2).agent.as_deref() == Some("cart");
+    world.mission("cart", its).await;
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+    assert!(
+        again.message.contains("action 2 started already"),
+        "{again:?}"
+    );
+    comes_too_late(&world, late, "cart").await;
+}
+
+/// Its launch died, and the first agent still works: another one is launched, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_is_launched_again_while_the_first_agent_works() {
+    let world = start().await;
+    let late = launched_once(&world).await;
+    let next = world.act("cart", at_once(2)).await.launch.unwrap();
+    let twice = world.act("cart", at_once(2)).await;
+    assert!(!twice.ok && twice.launch.is_none(), "{twice:?}");
+    let next = world.follow(*next, "next", common::a_process()).await;
+    comes_too_late(&world, late, &next.unwrap().id).await;
 }
 
 /// The client died before it launched the agent: the next one that asks launches
@@ -3572,19 +3639,12 @@ async fn a_fix_whose_first_launch_died_gives_the_next_one_a_launch() {
     let next = world.fix("The tax is wrong").await;
     assert_eq!(next.launch, None, "one is on its way");
     assert!(next.message.contains("If none comes"), "{next:?}");
-    let bodies = world.store.open_launches().unwrap();
-    for body in bodies {
-        let mut record: LaunchRecord = serde_json::from_str(&body).unwrap();
-        for action in &mut record.actions {
-            action.started_at = action.started_at.map(|at| at - 3 * 60_000);
-        }
-        let body = serde_json::to_string(&record).unwrap();
-        assert!(world.store.rewrite_launch(&record.id, &body).unwrap());
-    }
+    world.started_before(3 * 60_000).await;
     let launch = {
         let _by = common::run_by(stranger);
         let asked = world.fix("The title is wrong").await;
-        asked.launch.expect("the first never came")
+        assert!(asked.launch.is_some(), "the first never came: {asked:?}");
+        asked.launch.unwrap()
     };
     let as_stranger = common::run_by(stranger);
     world

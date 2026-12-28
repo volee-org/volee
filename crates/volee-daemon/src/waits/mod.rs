@@ -24,11 +24,13 @@ use volee_proto::act::{Acted, DecideParams, Decision};
 use volee_proto::letters::{Letter, LetterState, SendLetter};
 use volee_proto::methods::{AgentCard, AgentsView};
 use volee_proto::ui::{
-    DecisionCard, DecisionKind, Place, Settled, Snapshot, UiAgent, WaitsForPerson,
+    AsksAbove, DecisionCard, DecisionKind, MissionCard, Place, Settled, Snapshot, UiAgent,
+    WaitsForPerson,
 };
 use volee_proto::waits::{
     DeclareWait, Lapsed, Lost, MAX_WHY, SetWaitAside, Unanswered, unanswered,
 };
+use volee_proto::work::{Action, Step as ActionStep};
 use volee_store::{NewJournalEntry, Store, StoreError, WentOn};
 
 use crate::acts::{caller_of, now_ms};
@@ -148,6 +150,27 @@ impl Opener {
     }
 }
 
+/// The turn whose last words are read.
+pub(crate) struct Turn<'a> {
+    /// Who it speaks to.
+    pub(crate) opener: Opener,
+    /// The name of the agent that started it.
+    pub(crate) writer: Option<&'a str>,
+    /// The questions it sent to other agents.
+    pub(crate) sent: &'a [String],
+}
+
+impl Turn<'_> {
+    /// Whether something shows that the question its `words` end with is for
+    /// another agent: it was sent to one, or it names one. What answers the person
+    /// is for them.
+    fn asked_an_agent(&self, words: &str, found: &words::Found) -> bool {
+        let sent = |asked: &String| words::is_the_same_question(asked, &found.sentence);
+        !self.opener.is_the_person()
+            && (words::asks_an_agent(words, self.writer) || self.sent.iter().any(sent))
+    }
+}
+
 /// What the last words of an agent say of the person.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Said {
@@ -163,16 +186,16 @@ pub(crate) struct Said {
 }
 
 impl Said {
-    /// What `words`, the last of a turn that `opener` started, say. With
-    /// something of its own that `runs`, it goes on by itself: only words that
-    /// say that it waits count.
-    pub(crate) fn read(words: &str, opener: Opener, runs: bool, at: i64) -> Option<Self> {
+    /// What `words`, the last of `turn`, say. A task left running changes nothing: when
+    /// it ends, the agent has another turn, whose last words count.
+    pub(crate) fn read(words: &str, turn: &Turn<'_>, at: i64) -> Option<Self> {
+        let opener = turn.opener;
         let to = match opener {
             Opener::Agent => Speaks::ToAnAgent,
             _ => Speaks::ToThePerson,
         };
         let found = words::waits_for_the_person(words, to, words::login())
-            .filter(|found| !(runs && found.asks))?;
+            .filter(|found| !(found.asks && turn.asked_an_agent(words, found)))?;
         Some(Self {
             at,
             why: found.sentence,
@@ -186,11 +209,10 @@ impl Said {
         Self { at, ..self }
     }
 
-    /// Whether it is about the person for an agent that has another above it: a
-    /// question at the end of its report is for that one, unless the person
-    /// spoke to it.
-    fn counts(&self, has_parent: bool) -> bool {
-        !(self.asks && has_parent && self.to != Opener::Person)
+    /// Whether the agent above has it first: a question at the end of a turn is in
+    /// the report that one gets, unless the person spoke to the agent.
+    fn is_for_above(&self, has_parent: bool) -> bool {
+        self.asks && has_parent && self.to != Opener::Person
     }
 }
 
@@ -298,7 +320,8 @@ impl Kept {
         store.set_meta(KEY, &serde_json::to_string(&self).unwrap_or_default())
     }
 
-    /// What `session` waits for, whatever it does now. `above` is the name of
+    /// What `session` waits for, whatever it does now, and whether the agent above
+    /// it has that first. `above` is the name of
     /// the agent above it. `asked` is when it last asked for an opinion: in that
     /// turn it said what it would like of the person, and that it goes on without
     /// (ADR 0072), so its words are no guess to make.
@@ -309,7 +332,7 @@ impl Kept {
         above: Option<&str>,
         digest: &Digest,
         asked: Option<i64>,
-    ) -> Option<WaitsForPerson> {
+    ) -> Option<(WaitsForPerson, bool)> {
         // The person spoke, or a turn the one above started since has ended
         // and it did not say it again.
         let heard = |at: i64| {
@@ -317,25 +340,29 @@ impl Kept {
                 || above.is_some_and(|name| digest.heeded(name).is_some_and(|began| began > at))
         };
         let declared = self.declared.get(session).filter(|said| !heard(said.at));
-        let declared = declared.map(|said| WaitsForPerson {
-            since: said.at,
-            why: said.why.clone(),
-            declared: true,
+        let declared = declared.map(|said| {
+            let wait = WaitsForPerson {
+                since: said.at,
+                why: said.why.clone(),
+                declared: true,
+            };
+            (wait, false)
         });
         let deduced = || {
             let said = digest.waits.as_ref()?;
             if asked.is_some_and(|asked| asked >= digest.turn_began()) {
                 return None;
             }
-            said.counts(has_parent).then(|| WaitsForPerson {
+            let wait = WaitsForPerson {
                 since: said.at,
                 why: said.why.clone(),
                 declared: false,
-            })
+            };
+            Some((wait, said.is_for_above(has_parent)))
         };
         declared
             .or_else(deduced)
-            .filter(|wait| self.aside.get(session) != Some(&wait.since))
+            .filter(|(wait, _)| self.aside.get(session) != Some(&wait.since))
     }
 }
 
@@ -365,6 +392,7 @@ pub(crate) struct Scene<'a> {
     pub(crate) decisions: &'a [DecisionCard],
     pub(crate) settled: &'a [Settled],
     pub(crate) kept: &'a Kept,
+    pub(crate) missions: &'a [MissionCard],
     /// Whether a mission is closed.
     pub(crate) closed: &'a dyn Fn(&str) -> bool,
     pub(crate) digest: &'a dyn Fn(&str) -> Arc<Digest>,
@@ -375,6 +403,18 @@ pub(crate) struct Scene<'a> {
     /// When a session last asked for an opinion, whatever became of it.
     pub(crate) asked: &'a dyn Fn(&str) -> Option<i64>,
     pub(crate) now: i64,
+}
+
+impl Scene<'_> {
+    /// Whether the action of `agent` got its result since `began`, and it has none
+    /// left to do.
+    fn has_its_result(&self, agent: &UiAgent, began: i64) -> bool {
+        let open = self.missions.iter().filter(|m| m.closed_on.is_none());
+        let its = open.flat_map(|mission| &mission.actions);
+        let mut its = its.filter(|a| a.agent.is_some() && a.agent == agent.launch);
+        let done = |a: &Action| a.done_at.is_some_and(|at| at >= began);
+        its.clone().any(done) && !its.any(|a| a.state == ActionStep::Doing)
+    }
 }
 
 /// Puts on each agent what it waits for, and gives the questions whose hold
@@ -392,6 +432,7 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
     };
     for agent in agents {
         agent.waits_for_person = None;
+        agent.asks_above = None;
         let session = agent.session_id.as_str();
         let held =
             (scene.decisions.iter()).any(|d| d.session_id == session && !d.is_about_settings());
@@ -457,13 +498,17 @@ pub(crate) fn mark(agents: &mut [UiAgent], scene: &Scene<'_>) -> Vec<Lapsed> {
         } else if rests(agent) && !answered(agent) {
             let above = agent.parent.as_ref();
             let name = above.and_then(|id| names.get(id)).map(String::as_str);
-            agent.waits_for_person = (scene.kept).wait(
-                session,
-                above.is_some(),
-                name,
-                &digest,
-                (scene.asked)(session),
-            );
+            let asked = (scene.asked)(session);
+            match (scene.kept).wait(session, above.is_some(), name, &digest, asked) {
+                Some((wait, true)) => {
+                    agent.asks_above = Some(AsksAbove {
+                        offer: scene.has_its_result(agent, digest.turn_began()),
+                        since: wait.since,
+                        why: wait.why,
+                    });
+                }
+                wait => agent.waits_for_person = wait.map(|(wait, _)| wait),
+            }
         }
     }
     lapsed.sort_by_key(|question| question.card.created_at);
@@ -482,6 +527,7 @@ pub(crate) fn asked_by(decisions: &[DecisionCard], lapsed: &[Lapsed]) -> HashSet
 /// Claude Code only calls idle or ended.
 pub(crate) fn say_on(cards: &mut [AgentCard], snapshot: &Snapshot) {
     for card in cards {
+        card.asks_above = None;
         let ended = !card.alive;
         if !ended && !matches!(card.state, AgentState::Idle | AgentState::Done) {
             continue;
@@ -490,6 +536,7 @@ pub(crate) fn say_on(cards: &mut [AgentCard], snapshot: &Snapshot) {
         let Some(agent) = agents.find(|a| a.session_id == card.session_id) else {
             continue;
         };
+        card.asks_above.clone_from(&agent.asks_above);
         card.waits_for_person = unanswered(snapshot, agent).map(|waits| match waits {
             Unanswered::Asked(asked) => WaitsForPerson {
                 since: asked.created_at,
@@ -855,12 +902,15 @@ pub(crate) async fn set_aside(
         .agents
         .iter()
         .find(|a| a.session_id == params.session_id);
-    let waits = agent.and_then(|a| a.waits_for_person.as_ref());
+    let waits = agent.and_then(|a| {
+        let above = || a.asks_above.as_ref().map(|asked| asked.since);
+        a.waits_for_person.as_ref().map(|w| w.since).or_else(above)
+    });
     let lapsed = snapshot
         .lapsed
         .iter()
         .any(|l| l.card.session_id == params.session_id && l.card.created_at == params.since);
-    let waits = waits.is_some_and(|wait| wait.since == params.since);
+    let waits = waits == Some(params.since);
     if !lapsed && !waits {
         return Ok(no("it no longer waits for that"));
     }

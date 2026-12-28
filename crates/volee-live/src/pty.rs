@@ -37,6 +37,28 @@ pub struct Program {
     /// uses. A conversation holds a text until its program reads it (ADR 0064),
     /// and says so.
     pub at_once: bool,
+    /// What it is told when it asks for the colours of its terminal.
+    pub colours: Colours,
+}
+
+/// The text and the ground a program is drawn with where it chooses none: many ask
+/// (OSC 10 and 11), and choose their own after the answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Colours {
+    /// Red, green and blue of the text.
+    pub text: (u8, u8, u8),
+    /// Red, green and blue of the ground.
+    pub ground: (u8, u8, u8),
+}
+
+/// A dark terminal.
+impl Default for Colours {
+    fn default() -> Self {
+        Self {
+            text: (0xd0, 0xd0, 0xd0),
+            ground: (0x1e, 0x1e, 0x2e),
+        }
+    }
 }
 
 /// The size of a terminal, in cells.
@@ -142,11 +164,13 @@ mod unix {
     use alacritty_terminal::tty::{
         self, ChildEvent, EventedPty, EventedReadWrite, Options, Pty, Shell,
     };
-    use alacritty_terminal::vte::ansi::{Processor, Rgb, StdSyncHandler};
+    use alacritty_terminal::vte::ansi::{NamedColor, Processor, Rgb, StdSyncHandler};
     use rustix::termios::{LocalModes, tcgetattr};
 
     use super::Watch;
-    use super::{BUSY, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size};
+    use super::{
+        BUSY, Colours, GAP, Instant, Message, Program, QUIET, Receiver, RecvTimeoutError, Size,
+    };
     use super::{LEAVING, PASSED, SETTLED, SILENT, Sender, Update, command, environment, mpsc};
     use crate::Input;
     use crate::encode;
@@ -174,27 +198,19 @@ mod unix {
         }
     }
 
-    /// The colours a program asks for (OSC 10, 11 and the rest): a dark
-    /// terminal, since volee draws the default colours with the real
-    /// terminal's own.
-    fn colour(index: usize) -> Rgb {
-        match index {
-            10 => Rgb {
-                r: 0xd0,
-                g: 0xd0,
-                b: 0xd0,
-            },
-            11 => Rgb {
-                r: 0x1e,
-                g: 0x1e,
-                b: 0x2e,
-            },
-            _ => Rgb {
-                r: 0x80,
-                g: 0x80,
-                b: 0x80,
-            },
-        }
+    /// The colours a program asks for: `index` is one of the emulator's own palette,
+    /// not the number of the question (OSC 10 is 256 there, and OSC 11 is 257). The
+    /// sixteen of the terminal are not known, and a grey stands for them.
+    fn colour(index: usize, told: Colours) -> Rgb {
+        const TEXT: usize = NamedColor::Foreground as usize;
+        const GROUND: usize = NamedColor::Background as usize;
+        const CURSOR: usize = NamedColor::Cursor as usize;
+        let (r, g, b) = match index {
+            TEXT | CURSOR => told.text,
+            GROUND => told.ground,
+            _ => (0x80, 0x80, 0x80),
+        };
+        Rgb { r, g, b }
     }
 
     /// Writes all of `bytes` to a pseudo-terminal that never blocks.
@@ -496,7 +512,7 @@ mod unix {
             // being reached, whatever the size of its view does.
             let there = wrote || started.elapsed() >= SILENT;
             ended = ended.or(over);
-            answer(&asked, &term, &mut pty).map_err(gone)?;
+            answer(&asked, program.colours, &term, &mut pty).map_err(gone)?;
             if let Some(ChildEvent::Exited(status)) = pty.next_child_event() {
                 // What it printed last is read once more, then it is over.
                 if ended.is_none() {
@@ -581,13 +597,14 @@ mod unix {
     /// What the terminal is asked: the answers go back to the program.
     fn answer<L: EventListener>(
         asked: &Receiver<Event>,
+        told: Colours,
         term: &Term<L>,
         pty: &mut Pty,
     ) -> Result<(), String> {
         for event in asked.try_iter() {
             let answer = match event {
                 Event::PtyWrite(text) => text,
-                Event::ColorRequest(index, format) => format(colour(index)),
+                Event::ColorRequest(index, format) => format(colour(index, told)),
                 Event::TextAreaSizeRequest(format) => format(window(size_now(term))),
                 _ => continue,
             };
@@ -807,6 +824,36 @@ mod tests {
         let screen = until(&heard, "GOT:").unwrap();
         assert!(screen.contains("GOT:^[[1;1R"), "{screen:?}");
         drop(handle);
+    }
+
+    /// Asks for the text and the ground (OSC 10 and 11), and shows the two answers.
+    const ASKS_ITS_COLOURS: &str = "stty raw -echo; printf '\\033]10;?\\007\\033]11;?\\007'; \
+        r=$(dd bs=1 count=48 2>/dev/null); stty sane; echo \"GOT:$r\" | cat -v; sleep 30";
+
+    #[test]
+    fn a_program_is_told_the_colours_it_is_drawn_with() {
+        let wide = Size {
+            columns: 80,
+            rows: 4,
+        };
+        let light = Colours {
+            text: (0x4c, 0x4f, 0x69),
+            ground: (0xef, 0xf1, 0xf5),
+        };
+        for (colours, text, ground) in [
+            (Colours::default(), "d0d0/d0d0/d0d0", "1e1e/1e1e/2e2e"),
+            (light, "4c4c/4f4f/6969", "efef/f1f1/f5f5"),
+        ] {
+            let program = Program {
+                colours,
+                ..sh(ASKS_ITS_COLOURS)
+            };
+            let (handle, heard, _thread) = run(program, wide);
+            let screen = until(&heard, "GOT:").unwrap();
+            let told = format!("GOT:^[]10;rgb:{text}^G^[]11;rgb:{ground}^G");
+            assert!(screen.contains(&told), "{screen:?}");
+            drop(handle);
+        }
     }
 
     #[test]

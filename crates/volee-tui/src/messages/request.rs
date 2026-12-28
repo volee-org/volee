@@ -57,6 +57,7 @@ impl Kind {
             Self::Elsewhere => ("◉", red, "asks in its own terminal"),
             Self::InWords { declared: true } => ("◉", red, "waits for you"),
             Self::InWords { declared: false } => ("◉", red, "seems to wait for you"),
+            Self::AsksAbove => ("◉", theme::YELLOW.into(), "asked the agent above it"),
             Self::Failed => ("◉", red, "stopped"),
             Self::Unstarted => ("◉", red, "did not start yet"),
             Self::ToRead => ("✓", theme::GREEN.into(), "has finished"),

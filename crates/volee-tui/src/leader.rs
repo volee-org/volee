@@ -35,6 +35,7 @@ pub(crate) enum Act {
     Work(char),
     Card,
     Setup,
+    Settings,
     Theme,
     Sound,
     Demo,
@@ -81,7 +82,8 @@ impl Act {
             Self::Setup => Do::Setup,
             Self::Demo => Do::Demo,
             Self::Filter => Do::Filter,
-            Self::Theme
+            Self::Settings
+            | Self::Theme
             | Self::Sound
             | Self::Birds
             | Self::Keys
@@ -256,6 +258,12 @@ pub(crate) const ROOT: &[Entry] = &[
     group('g', "git…", "changes, review, fix, merge", GIT),
     go('o', "open", "everything volee knows of it", Act::Card),
     group('u', "interface…", "theme, sound, setup, demo", INTERFACE),
+    go(
+        ',',
+        "settings",
+        "who decides, sound, theme (also ,)",
+        Act::Settings,
+    ),
     go('k', "keys", "every key of this screen (also ?)", Act::Keys),
     go(
         'M',
@@ -423,6 +431,7 @@ mod tests {
         assert_eq!(sequence(Act::Link), "␣ a a");
         assert_eq!(sequence(Act::Theme), "␣ u t");
         assert_eq!(sequence(Act::Setup), "␣ u s");
+        assert_eq!(sequence(Act::Settings), "␣ ,");
         assert_eq!(sequence(Act::CloseMission), "␣ a c");
         assert_eq!(sequence(Act::EndAgent), "␣ a k");
     }

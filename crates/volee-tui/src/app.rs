@@ -135,6 +135,9 @@ pub enum Status {
         /// It said so itself; otherwise volee deduced it from its last message.
         declared: bool,
     },
+    /// It ended its turn with a question that the agent above it reads first
+    /// (ADR 0065).
+    AsksAbove,
     /// It stopped and left commits to read.
     Finished,
     /// It said what came of its action, and the person did not read it.
@@ -181,6 +184,7 @@ impl Status {
             Self::Question => "question".to_owned(),
             Self::Waiting | Self::InWords { declared: true } => "waits for you".to_owned(),
             Self::InWords { declared: false } => "seems to wait".to_owned(),
+            Self::AsksAbove => "asked above".to_owned(),
             Self::Finished => "finished".to_owned(),
             Self::Result => "to read".to_owned(),
             Self::Working => "working".to_owned(),
@@ -199,6 +203,7 @@ impl Status {
             | Self::Question
             | Self::Waiting
             | Self::InWords { .. }
+            | Self::AsksAbove
             | Self::Waits(_) => "◉",
             Self::Finished | Self::Result | Self::Merged => "✓",
             Self::Working => "●",
@@ -215,13 +220,14 @@ impl Status {
             Self::Question => 1,
             Self::Waiting | Self::InWords { .. } => 2,
             Self::Failed => 3,
-            Self::Finished => 4,
-            Self::Result => 5,
-            Self::Working => 6,
-            Self::Waits(_) => 7,
-            Self::Merged => 8,
-            Self::Idle => 9,
-            Self::Gone => 10,
+            Self::AsksAbove => 4,
+            Self::Finished => 5,
+            Self::Result => 6,
+            Self::Working => 7,
+            Self::Waits(_) => 8,
+            Self::Merged => 9,
+            Self::Idle => 10,
+            Self::Gone => 11,
         }
     }
 }
@@ -706,8 +712,10 @@ impl App {
         if let Some(late) = late.find(|late| late.card.session_id == *session) {
             return (!agent.alive).then_some(late.card.created_at);
         }
-        let Status::InWords { declared } = self.own_status(agent) else {
-            return None;
+        let declared = match self.own_status(agent) {
+            Status::InWords { declared } => declared,
+            Status::AsksAbove => return agent.asks_above.as_ref().map(|asked| asked.since),
+            _ => return None,
         };
         let wait = agent.waits_for_person.as_ref()?;
         (!declared || !agent.alive).then_some(wait.since)
@@ -744,6 +752,7 @@ impl App {
         let words = agent.waits_for_person.as_ref().map(|w| Status::InWords {
             declared: w.declared,
         });
+        let words = words.or(agent.asks_above.as_ref().map(|_| Status::AsksAbove));
         if let Some(waits) = words.filter(|_| !agent.alive) {
             return waits;
         }
@@ -788,8 +797,17 @@ impl App {
         if self.to_close(agent) {
             return TO_CLOSE.to_owned();
         }
+        if status == Status::AsksAbove {
+            return format!("asked {}", self.above_it(agent));
+        }
         self.preparing_short(agent)
             .unwrap_or_else(|| status.words())
+    }
+
+    /// What the agent above `agent` is called.
+    pub(crate) fn above_it(&self, agent: &UiAgent) -> String {
+        let above = agent.parent.as_deref().and_then(|id| self.agent(id));
+        above.map_or_else(|| "the one above".to_owned(), Self::name)
     }
 
     /// The agents under `session`, at any depth.
@@ -816,7 +834,7 @@ impl App {
         let own = self.own_status(agent);
         if matches!(
             own,
-            Status::Idle | Status::Merged | Status::Finished | Status::Result
+            Status::Idle | Status::Merged | Status::Finished | Status::Result | Status::AsksAbove
         ) {
             let waiting = self
                 .under(&agent.session_id)
@@ -1505,6 +1523,7 @@ impl App {
             Act::Work(c) => return self.work_key(c),
             Act::Card => self.overlay = Some(Overlay::Card),
             Act::Setup => return self.open_setup(),
+            Act::Settings => self.open_settings(),
             Act::Theme => self.choose_theme(),
             Act::Sound => self.choose_sound(),
             Act::Birds => self.choose_wait(),
