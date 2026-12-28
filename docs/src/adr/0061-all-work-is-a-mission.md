@@ -198,7 +198,9 @@ unless `repos.<name>.versions = false`.
     closed or closes, when that agent runs already, or when its action is done or
     another agent's by now. One believed lost whose action nobody took does start, and has
     it again, also when it was asked for once more: whoever takes the place second is
-    refused. A launch that names no action, written by an earlier volee, starts as before.
+    refused. A launch that names no action, written by an earlier volee, starts as before;
+  - its action is not given again, `--now` included, and the refusal says why: that it is
+    prepared, or may run, and where.
 
   The agent is taken for not coming two minutes after it was to start, unless a program
   still runs with its id: one that asks something in its terminal may not be listed yet.

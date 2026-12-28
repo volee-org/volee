@@ -118,7 +118,7 @@ impl Launches<'_> {
 
 /// Whether the agent of `launch` is, or was just, in the list. The card of one
 /// whose project is prepared stands for an agent that is not there yet.
-fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+pub(super) fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
     snapshot.agents.iter().any(|agent| {
         agent.preparation.is_none()
             && match &launch.session_id {
