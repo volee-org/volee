@@ -335,6 +335,55 @@ fn the_wheel_scrolls_and_the_view_stays_there_until_a_key() {
     assert!(card(&app, one).is_some());
 }
 
+fn click(app: &mut App, at: Rect) {
+    app.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: at.x + at.width / 2,
+        row: at.y,
+        modifiers: KeyModifiers::NONE,
+    });
+}
+
+/// In the rail it asks to see that agent, the one already selected too. On a card
+/// that is wholly on the screen, nothing has to move.
+#[test]
+fn a_click_after_the_wheel_shows_the_agent_and_moves_the_view_only_for_that() {
+    let size = (120, 40);
+    let mut app = on("lead", busy(12));
+    draws(&mut app, size);
+    for _ in 0..200 {
+        wheel(&mut app, true);
+    }
+    draws(&mut app, size);
+    assert!(card(&app, "lead").is_none());
+    let tree = app.zoom.area;
+    let mut hits = app.hits.iter();
+    let rail = hits.find(|(at, id)| id == "lead" && !tree.intersects(*at));
+    let rail = rail.map(|(at, _)| *at).unwrap();
+    click(&mut app, rail);
+    draws(&mut app, size);
+    assert_eq!(app.selected.as_deref(), Some("lead"));
+    assert!(card(&app, "lead").is_some());
+
+    for _ in 0..4 {
+        wheel(&mut app, true);
+    }
+    draws(&mut app, size);
+    let top = app.zoom.top;
+    assert!(top > 0);
+    let (width, height) = app.room();
+    let slots = app.trunk(width, height).plan.slots;
+    let whole = slots
+        .iter()
+        .find(|slot| slot.id != "lead" && slot.y >= top && slot.bottom() <= top + height);
+    let one = whole.unwrap().id.to_owned();
+    let at = card(&app, &one).unwrap();
+    click(&mut app, at);
+    draws(&mut app, size);
+    assert_eq!(app.selected.as_ref(), Some(&one));
+    assert_eq!((app.zoom.top, card(&app, &one)), (top, Some(at)));
+}
+
 /// What opens over the tree and closes gives back the same screen; an arrow is
 /// for the selected agent, and shows it.
 #[test]

@@ -2146,6 +2146,7 @@ impl App {
                 // Gone since, it is not chosen, nor what took its place.
                 if let Some(id) = row.filter(|id| self.hits.iter().any(|(_, on)| on == id)) {
                     self.selected = Some(id);
+                    self.zoom.turned = None;
                 }
             }
             MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
