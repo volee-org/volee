@@ -431,7 +431,7 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
 /// The color of the frame: what the agent wants from the person, else that it is
 /// selected, else its own, fainter.
 fn edge(app: &App, agent: &UiAgent, status: Status) -> Color {
-    let call = app.call_of(agent, status);
+    let call = app.call_on_frame(agent, status);
     match call {
         Some(call) if status.waits_for_you() => call,
         _ if app.opinion_of(agent).is_some() => theme::YELLOW.into(),
