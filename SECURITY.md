@@ -107,8 +107,9 @@ built to pass for you: see [What volee trusts](#what-volee-trusts).
   you turned on for that repository, or when a lead asks.**
   - An automatic merge never applies to a change rated high risk. Your own rules can
     change how a change is rated. It does not wait for the checks of the pull request:
-    only those the repository requires on GitHub stop it. A lead is refused while they
-    fail or still run.
+    only those the repository requires on GitHub stop it. Before you turn it on, make
+    these checks required there, for the base branch. A lead is refused while they fail
+    or still run.
   - A lead can merge the work of the agents under it. It is told to do so only when
     you ask, and volee cannot prove that you did: the journal says who merged.
   - Inside a mission, the work a worker delivers joins the mission's own branch
