@@ -30,6 +30,7 @@ use volee_proto::blocking;
 use volee_proto::disk::{CleanParams, DiskClean, DiskRead, DiskView};
 use volee_proto::letters::{LetterRef, LettersSend, LettersTakeBack, SendLetter};
 use volee_proto::methods::{Empty, Method};
+use volee_proto::questions::{AnswerFeedback, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::EndingParams;
 use volee_proto::rpc::{Id, Incoming, Outcome, Request, Version2};
 use volee_proto::ui::{AgentPanes, PaneParams, Snapshot, UI_SNAPSHOT, UiSubscribe};
@@ -607,6 +608,10 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                     }
                     Err(error) => app.note = Some(error.to_string()),
                 },
+                Some(Effect::Look(what)) => {
+                    let act = Act::Open(what);
+                    hand(act, &copies, &options.mouse, &env, &sender);
+                }
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);
                 }
@@ -780,9 +785,19 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
         };
     };
     // What was answered in the last seconds leaves before the interface does.
-    while let Some(Effect::Call(Call::Decide(id, decision))) = app.answer_left() {
-        let answer = DecideParams { id, decision };
-        if let Err(error) = blocking::call::<Decide>(&options.socket, answer, LAST_ANSWER) {
+    while let Some(Effect::Call(call)) = app.answer_left() {
+        let socket = &options.socket;
+        let left = match call {
+            Call::Decide(id, decision) => {
+                let answer = DecideParams { id, decision };
+                blocking::call::<Decide>(socket, answer, LAST_ANSWER).map(drop)
+            }
+            Call::Opinion(answer) => {
+                blocking::call::<AnswerFeedback>(socket, answer, LAST_ANSWER).map(drop)
+            }
+            _ => Ok(()),
+        };
+        if let Err(error) = left {
             tracing::warn!("an answer did not leave: {error}");
         }
     }
@@ -1069,6 +1084,10 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
         let session = |session_id| AgentRef { session_id };
         let writing = match &asked {
             Call::Decide(id, _) => Some(("decision", id.clone())),
+            Call::Opinion(answer) => {
+                Some(("opinion", crate::messages::opinion_numbered(answer.id)))
+            }
+            Call::OpinionAside(id) => Some(("opinion", crate::messages::opinion_numbered(*id))),
             Call::Fix(_, text) => Some(("fix request", text.clone())),
             _ => None,
         };
@@ -1076,6 +1095,14 @@ fn call(asked: &Call, socket: &Path, sender: &Sender<Message>) {
             Call::Decide(id, decision) => acted(
                 "decision",
                 blocking::call::<Decide>(&socket, DecideParams { id, decision }, quick),
+            ),
+            Call::Opinion(answer) => acted(
+                "opinion",
+                blocking::call::<AnswerFeedback>(&socket, answer, quick),
+            ),
+            Call::OpinionAside(id) => acted(
+                "opinion",
+                blocking::call::<SetFeedbackAside>(&socket, FeedbackRef { id }, quick),
             ),
             Call::Extend(id) => {
                 // A hold that cannot be extended runs out and says so.

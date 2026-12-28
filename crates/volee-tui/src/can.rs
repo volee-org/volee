@@ -447,10 +447,8 @@ impl App {
     /// [`App::can`], for the key pressed on this screen: the lists of Journal
     /// and Worktrees have keys of their own.
     pub(crate) fn can_press(&self, what: Do) -> Result<(), String> {
-        // An open request has its own keys, whatever the view under it.
-        let request = matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. });
         let answers = matches!(what, Do::Allow | Do::AllowAlways | Do::Deny | Do::Terminal);
-        if answers && !request && !self.on_the_inbox() {
+        if answers && !self.answers_here() {
             // Nobody answers what they have not read whole (ADR 0071).
             return no(if self.request().is_some() {
                 "Nothing is answered from here: M opens the request, to read it first."
@@ -458,7 +456,7 @@ impl App {
                 "Nothing here waits for an answer."
             });
         }
-        if self.talking() && !request && what.needs_the_agent_in_front() {
+        if self.talking() && what.needs_the_agent_in_front() {
             return no("These messages are only read here: ← goes back to what waits for you.");
         }
         if self.on_a_list() && what.needs_the_agent_in_front() {
@@ -512,7 +510,6 @@ impl App {
             && (matches!(self.drawer(), Some(Drawer::Journal | Drawer::Worktrees))
                 || self.talking())
             && self.open_work_of().is_none()
-            && !matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
     }
 
     /// The session whose work is on screen, under its merge or fix window too.
@@ -537,9 +534,12 @@ impl App {
             return self.agent(session);
         }
         match &self.act.mode {
-            // An open request may be of another agent than the selection.
-            Mode::Request(_) => self.agent(&self.request()?.session_id),
             Mode::Next(next) => self.agent(&next.session),
+            // An opinion has a line of its own.
+            _ if self.on_the_inbox() => {
+                let session = self.whose_line(self.selected.as_deref()?)?;
+                self.agent(&session)
+            }
             _ => self.selected_agent(),
         }
     }

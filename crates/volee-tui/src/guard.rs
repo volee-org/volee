@@ -173,7 +173,7 @@ impl App {
     pub(crate) fn window(&self) -> Option<Window> {
         let about = match &self.act.mode {
             Mode::None => return None,
-            Mode::Request(id) | Mode::Reason { id, .. } => id.clone(),
+            Mode::Words(id) => id.clone(),
             Mode::Work(session)
             | Mode::Merge { session, .. }
             | Mode::Fix { session, .. }
@@ -211,8 +211,12 @@ impl App {
             return Surface::Popup;
         }
         if let Some(asks) = &self.asks {
-            let line = asks.line().filter(|_| open.is_none());
-            return Surface::Asks(open, line.cloned());
+            // Another request on the same line, or another question of it, is
+            // another place.
+            let page = self.page_here();
+            let line = page.or_else(|| asks.line().map(str::to_owned));
+            let line = line.filter(|_| open.is_none());
+            return Surface::Asks(open, line);
         }
         // A window over the conversation has the keys.
         if let Some(view) = self.live.as_ref().filter(|_| self.overlay.is_none()) {
@@ -243,6 +247,7 @@ impl App {
                         .then(|| self.tree_place())
                         .flatten()
                         .map(|place| format!("{place:?}"))
+                        .or_else(|| self.on_the_inbox().then(|| self.page_here()).flatten())
                         .or_else(|| self.sheet_row());
                     Surface::Views(self.drawer(), self.selected.clone(), row)
                 },

@@ -116,9 +116,7 @@ impl App {
     fn seen_now(&self) -> Screen {
         if self.live.is_some() || self.popup.is_some() {
             Screen::Agent
-        } else if self.asks.is_some()
-            || matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
-        {
+        } else if self.asks.is_some() || matches!(self.act.mode, Mode::Words(_)) {
             Screen::Question
         } else if self.writes() || self.filtering {
             Screen::Text

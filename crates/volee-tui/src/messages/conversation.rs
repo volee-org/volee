@@ -1,26 +1,25 @@
-//! What two agents wrote to each other, in a window: one bubble under the
-//! other, with what the person wrote to them.
+//! What two agents wrote to each other, in the place of the story: one bubble
+//! under the other, with what the person wrote to them. `esc` goes back.
 
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_proto::between::{AgentMessage, Party};
 use volee_proto::letters::Letter;
 
 use super::Click;
 use super::bubbles::{self, Row, Shown, bubble, flat, from_you, report};
-use super::spans::{cut, soft, span, write};
+use super::spans::{cut, soft, span, width, write, write_right};
 use super::steps::same;
 use crate::act::Mode;
 use crate::app::{App, Effect};
-use crate::draw::windows::{keys, window};
 use crate::talk::Page;
 use crate::theme::{self, badge, bold, fg};
 
 /// The widest a conversation gets.
 const WIDEST: u16 = 112;
-/// The highest.
-const HIGHEST: u16 = 44;
+/// The lines `ctrl-d` and `ctrl-u` move by.
+const TURN: u16 = 10;
 
 /// One thing said in a conversation.
 enum Said<'a> {
@@ -80,10 +79,22 @@ impl App {
     /// A key of a conversation; `None` for one that any window of text takes.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn conversation_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
-        if !self.conversing() || !key.modifiers.is_empty() {
+        if !self.conversing() {
             return None;
         }
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
+            KeyCode::Char('d') if control => {
+                self.act.scroll = self.act.scroll.saturating_add(TURN);
+            }
+            KeyCode::Char('u') if control => {
+                self.act.scroll = self.act.scroll.saturating_sub(TURN);
+            }
+            KeyCode::Tab | KeyCode::BackTab => {
+                self.close();
+                return Some(self.turn_to(false));
+            }
+            _ if !key.modifiers.is_empty() => return None,
             KeyCode::Char('i') => {
                 match self.readers().first().and_then(|p| p.session_id.clone()) {
                     Some(session) => self.write_to_agent(&session),
@@ -91,10 +102,33 @@ impl App {
                 }
                 self.hold_unless_it_writes();
             }
-            KeyCode::Tab => self.talk.other = !self.talk.other && self.readers().len() > 1,
+            KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') => {
+                self.talk.other = !self.talk.other && self.readers().len() > 1;
+            }
             _ => return None,
         }
         Some(None)
+    }
+
+    /// The keys of a conversation, each with its rank.
+    pub(crate) fn conversation_keys(&self) -> Vec<(u8, String)> {
+        let mut keys = vec![
+            (1, "↑↓ scroll".to_owned()),
+            (3, "ctrl-d ctrl-u faster".to_owned()),
+        ];
+        let readers = self.readers();
+        if let Some(party) = readers.first() {
+            keys.push((1, format!("i write to {}", cut(&flat(&party.name), 24))));
+        }
+        if let Some(other) = readers.get(1) {
+            let words = format!("h l to {} instead", cut(&flat(&other.name), 24));
+            keys.push((2, words));
+        }
+        if self.can_undo() {
+            keys.push((1, "u undo".to_owned()));
+        }
+        keys.push((0, "esc back to the story".to_owned()));
+        keys
     }
 }
 
@@ -164,21 +198,35 @@ fn lines_of(app: &App, page: &Page, message: &AgentMessage, width: u16) -> (Vec<
     (rows, found)
 }
 
-/// Draws the conversation of `message` over `area`.
+/// Draws the conversation of `message` in `area`.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect, message: &AgentMessage) {
-    let page = app.talk.page.clone().unwrap_or_default();
-    let width = area
-        .width
-        .saturating_sub(if area.width > 90 { 8 } else { 2 })
-        .min(WIDEST);
-    let title = format!("{} ⇄ {}", flat(&message.from.name), flat(&message.to.name));
-    let title = cut(&title, usize::from(width.saturating_sub(6)));
-    let rows = HIGHEST.min(area.height.saturating_sub(4));
-    let inside = window(buffer, area, width, rows, &title);
-    if inside.height < 5 || inside.width < 12 {
+    if area.height < 5 || area.width < 12 {
         return;
     }
-    let text = Rect::new(inside.x + 1, inside.y, inside.width - 2, inside.height - 3);
+    let page = app.talk.page.clone().unwrap_or_default();
+    let wide = area.width.min(WIDEST);
+    let area = Rect {
+        x: area.x + (area.width - wide) / 2,
+        width: wide,
+        ..area
+    };
+    crate::select::map::bare(area);
+    let back = [
+        span("esc", bold(theme::LAVENDER)),
+        span(" the story", fg(theme::DIM)),
+    ];
+    let used = u16::try_from(width(&back) + 2).unwrap_or(u16::MAX);
+    let title = format!("{} ⇄ {}", flat(&message.from.name), flat(&message.to.name));
+    let title = cut(&title, usize::from(wide.saturating_sub(used)));
+    let title = [span(title, bold(theme::TEXT))];
+    write(buffer, area.x, area.y, area.right() - used, &title);
+    write_right(buffer, area.right(), area.y, &back);
+    let above = if area.height > 12 { 2 } else { 1 };
+    let text = Rect {
+        y: area.y + above,
+        height: area.height - above - 2,
+        ..area
+    };
     let (lines, found) = lines_of(app, &page, message, text.width - 1);
     let last = lines.len().saturating_sub(text.height.into());
     let skip = if app.talk.found {
@@ -190,19 +238,19 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect, message: &Age
     app.talk.found = true;
     // Scrolled past the end, the next `k` moves at once.
     app.act.scroll = u16::try_from(skip).unwrap_or(u16::MAX);
-    app.inbox.hits.clear();
+    let tabs = app.inbox.hits.len();
     bubbles::draw(app, buffer, text, &lines, skip);
     // A click on a bubble does nothing: they are all open.
-    app.inbox.hits.clear();
+    app.inbox.hits.truncate(tabs);
     let rule = text.bottom();
-    for x in inside.left()..inside.right() {
+    for x in area.left()..area.right() {
         buffer[(x, rule)]
             .set_symbol("─")
             .set_style(fg(theme::FAINT));
     }
     let strip = Rect::new(text.x, rule + 1, text.width, 1);
-    let readers: Vec<Party> = app.readers().into_iter().cloned().collect();
-    let words = match readers.first() {
+    let reader = app.readers().first().map(|party| Party::clone(party));
+    let words = match &reader {
         Some(party) => vec![
             span(" i ", badge(theme::LAVENDER)),
             span("  Write to ", soft()),
@@ -211,13 +259,7 @@ pub(crate) fn draw(app: &mut App, buffer: &mut Buffer, area: Rect, message: &Age
         None => vec![span("Neither of them is listed any more.", fg(theme::DIM))],
     };
     write(buffer, strip.x, strip.y, strip.right(), &words);
-    if !readers.is_empty() {
+    if reader.is_some() {
         app.inbox.hits.push((strip, Click::Write));
     }
-    let mut foot = "j k scroll".to_owned();
-    if let Some(other) = readers.get(1) {
-        foot = format!("{foot}   tab to {}", cut(&flat(&other.name), 24));
-    }
-    foot.push_str("   q close");
-    keys(buffer, text.x, rule + 2, text.width, &foot);
 }
