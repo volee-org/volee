@@ -17,6 +17,8 @@ use unicode_width::UnicodeWidthStr;
 use volee_proto::letters::LetterState;
 use volee_proto::ui::{OnMission, Place, UiAgent};
 
+pub(crate) use bars::leaving_words;
+
 use crate::act;
 use crate::app::{App, CLOSED, Connection, Section, Status, Zone};
 use crate::drawer::Shape;

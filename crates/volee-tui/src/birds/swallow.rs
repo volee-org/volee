@@ -177,7 +177,7 @@ fn stance(pose: Pose) -> Stance {
     let (tilt, head, shoulder, tail, lift) = match pose {
         Pose::Reach => (-0.42, (5.6, -2.9), (2.5, -2.4), (-12.6, -4.4), 0.),
         Pose::Peck => (-0.12, (6.6, 0.6), (3., -1.6), (-14., -8.8), 0.),
-        Pose::Sleep => (-0.12, (1.5, -3.5), (0.4, -2.6), (-8.6, 0.6), 0.),
+        Pose::Sleep => (-0.12, (1.9, -3.7), (0.4, -2.6), (-8.6, 0.6), 0.),
         Pose::Proud => (-1.05, (2.1, -7.6), (0.9, -4.6), (-8.6, 1.4), -1.),
         Pose::Low => (-0.34, (5.2, -2.2), (2., -2.8), (-11.4, -2.6), 1.),
         _ => (-0.72, (3.7, -5.6), (1.8, -3.2), (-10.6, -0.2), 0.),
@@ -407,7 +407,7 @@ fn perched(o: &Look, fine: Fineness) -> Grid {
             beat,
         );
     }
-    // The beak: up when proud, down when stuck, under the wing when asleep.
+    // The beak: up when proud, down when stuck, tucked away when asleep.
     let (kx, ky) = (round(hx + 3.2 * u * hs), round(hy + 0.3 * u) + st.lift);
     if !sleep {
         beak(
@@ -421,7 +421,8 @@ fn perched(o: &Look, fine: Fineness) -> Grid {
         );
     }
     if sleep && g.fine() {
-        fine_eye(&mut g, hx + 1.2 * u, hy - 0.7 * u, s, Eye::Closed);
+        // Low on the cheek, clear of the wing: the head is seen from the side.
+        fine_eye(&mut g, hx + 1.4 * u, hy + 0.6 * u, s, Eye::Closed);
     } else if sleep {
         let ink = [('k', DARK)];
         if s.big() {
@@ -599,10 +600,10 @@ fn folded(g: &mut Grid, pose: Pose, u: f64, kk: f64, shoulder: P, by: f64, d: &R
             (-12. * u * kk, by + 0.4 * u),
         ],
         Pose::Sleep => [
-            // Drawn over the beak: the head is under it.
-            (4.8 * u, by - 1.7 * u),
-            (-1.6 * u, by - 0.8 * u),
-            (-8.8 * u * kk, by + 3.2 * u),
+            // Along the back: it leaves the face free.
+            (u, by - 0.6 * u),
+            (-3. * u, by + u),
+            (-8.4 * u * kk, by + 3.4 * u),
         ],
         Pose::Proud => [
             (sx - u, sy + 0.8 * u),

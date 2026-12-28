@@ -86,7 +86,7 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
             buffer,
             area.x + 1,
             area.y,
-            area.width - 1,
+            area.width.saturating_sub(1),
             words,
             fg(theme::DIM),
         );
@@ -99,7 +99,7 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
                     buffer,
                     area.x + 2 + level,
                     y,
-                    area.width - 2 - level,
+                    area.width.saturating_sub(2 + level),
                     name,
                     bold(theme::MAUVE),
                 );
@@ -121,7 +121,14 @@ pub(super) fn draw(app: &mut App, buffer: &mut Buffer) {
                     fg(theme::TEXT)
                 };
                 let x = put(buffer, x, y, left(x).min(30), &member.name, style) + 2;
-                put(buffer, x, y, left(x), &status.words(), fg(color(status)));
+                put(
+                    buffer,
+                    x,
+                    y,
+                    left(x),
+                    &app.words(agent, status),
+                    fg(color(status)),
+                );
                 hits.push((Rect::new(area.x, y, area.width, 1), member.id.clone()));
             }
         }
@@ -145,6 +152,10 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
         app.watch.at = Some(Rect::new(x, y, end - x, 1));
         x = end + 1;
     }
+    let wide = area.width >= 100;
+    if let Some(said) = app.birds_opinion(wide) {
+        x = put(buffer, x, y, left(x), &said, bold(theme::YELLOW)) + 2;
+    }
     let missing = app.grounded();
     if missing > 0 {
         x = put(
@@ -152,10 +163,11 @@ fn bottom(app: &mut App, buffer: &mut Buffer) {
             x,
             y,
             left(x),
-            &format!("+{missing} in All"),
+            &format!("+{missing} in the list"),
             fg(theme::PEACH),
         ) + 2;
     }
-    let said = app.birds_said(area.width >= 100);
+    let news = app.birds_news(wide, None);
+    let said = news.unwrap_or_else(|| app.birds_said());
     put(buffer, x, y, left(x), &said, fg(theme::TEXT));
 }
