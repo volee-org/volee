@@ -11,7 +11,8 @@ claim, with its proof.
   is marked **unverified**, and must be tried or left out.
 - **Versions not merged yet** are read at these commits: 0.28.0 `6bc307493`,
   0.29.0 `796944bff`, 0.30.0 `fb954c433`. Read them again before publishing:
-  section 9.
+  section 9. **What 0.30.0 changes on the security page was read again**, at `993305d03`:
+  [home-texts/proofs.md](home-texts/proofs.md), "Is it safe?".
 - A line number moves with the code. The name in the "Proof" column is what to
   look for.
 
@@ -282,12 +283,12 @@ always that of the version out on that day.
 
 | Version | Changes this register | Source |
 | --- | --- | --- |
-| 0.28.0, else 0.29.0 | A folder named `out`, `build` or `dist` no longer goes with a worktree on its name alone: a file beside it must show that a build makes it again. Announced, **not read in any code yet**. Section 5, line 7. The next sentences are in [security-md-fixes.md](security-md-fixes.md). | To come |
+| 0.28.0, else 0.29.0 | A folder named `out`, `build` or `dist` no longer goes with a worktree on its name alone: a file beside it must show that a build makes it again. Section 5, line 7. The page has the new sentence; the one of SECURITY.md is in [security-md-fixes.md](security-md-fixes.md). | Read: `git/sensitive.rs:267` on `mission/volee-0-30-0` |
 | 0.28.0 | A new file, `~/.config/volee/settings.json`, for what is chosen inside volee; `config.lua` still wins. | ADR 0066 on `mission/volee-0-28-0` |
 | 0.28.0 | `volee tune` changes the model or effort of one agent: the daemon stops and resumes it, at rest. A new exception to section 5, line 1. No agent can change a permission mode. | ADR 0067, same branch |
 | 0.28.0 | More than three agents at once needs a yes. It is an instruction to agents, **not a lock**: do not sell it as protection. | ADR 0070, same branch |
 | 0.30.0 | One screen. A permission is answered in two steps (a digit, then Enter), with 5 s to undo an answer. | ADR 0071 on `mission/volee-0-30-0` |
-| 0.30.0 | volee reads the output files of commands that run, to show them live; it keeps nothing. A new line for section 2. | ADR 0074, same branch |
+| Not known | volee reads the output files of commands that run, to show them live; it keeps nothing. A new line for section 2. **Decided, no code in 0.30.0** | ADR 0074, same branch |
 | 0.30.0 | An agent can ask for an opinion without waiting for it. | ADR 0072, same branch |
 
 0.27.0 is out: its two modes of a conversation are in section 5, line 2.

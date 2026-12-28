@@ -1,4 +1,4 @@
-<!-- "First steps", for 0.30.0. Replaces ../texts/en/first-steps.md. Proofs in proofs.md;
+<!-- "First steps", for 0.30.0. Proofs in proofs.md;
      to try before publishing: ../texts/to-try.md and the end of proofs.md. -->
 
 # First steps
@@ -68,7 +68,9 @@ If sessions are running, or if you have no lead yet, one more screen follows: **
 sessions**. The line *Create your lead* is ticked. A lead is an agent that hands out work to
 others, and starting one uses your quota. You do not need it today: `space` unticks it.
 
-`esc` leaves at any step. `space`, `u`, `s` brings these screens back.
+`esc` leaves at any step. `space`, `u`, `s` brings these screens back. If you leave before
+**Your choices** are written, the automatic review is on: `,` opens the settings, where you
+turn it off.
 
 **Prefer the command line, or a single project?** `volee agents setup --dry-run` says what
 would be written, `volee agents setup` writes it, and with `--project .` it does so for the

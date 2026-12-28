@@ -1,5 +1,6 @@
 <!-- Part of page 10 of plan.md: only what a lead may do. The rest of the page waits
-     for 0.30.0. Facts: section 6 of facts.md. True of 0.27.0. -->
+     for 0.30.0. Facts: section 6 of facts.md, read again for 0.30.0: "Is it safe?" in
+     ../../home-texts/proofs.md. -->
 
 # Work with a lead
 
@@ -23,8 +24,8 @@ A lead is a session you put in charge of others. You need none.
 that you did: it writes down who merged.
 
 **If you let it answer questions, its yes counts as yours**, for a publication too. It
-is off until you write `lead = { answers = true }` in `~/.config/volee/config.lua`. It
-never answers a permission.
+is off until you turn it on in volee's settings (`,`), or write `lead = { answers = true }`
+in `~/.config/volee/config.lua`. It never answers a permission.
 
 **Any agent can start another one**, and that spends your quota. No setting prevents it
 today.

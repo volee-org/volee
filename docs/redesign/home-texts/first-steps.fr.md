@@ -1,4 +1,4 @@
-<!-- « Premiers pas », pour la 0.30.0. Remplace ../texts/fr/first-steps.md. Mêmes faits que
+<!-- « Premiers pas », pour la 0.30.0. Mêmes faits que
      first-steps.en.md, preuves dans proofs.md. -->
 
 # Premiers pas
@@ -72,7 +72,9 @@ sessions** (vos sessions). La ligne *Create your lead* est cochée. Un lead est 
 distribue le travail à d'autres, et en démarrer un utilise votre quota. Vous n'en avez pas
 besoin aujourd'hui : `espace` décoche la ligne.
 
-`esc` permet de sortir à chaque étape. `espace`, `u`, `s` ramène ces écrans.
+`esc` permet de sortir à chaque étape. `espace`, `u`, `s` ramène ces écrans. Si vous sortez
+avant que **vos choix** soient écrits, la relecture automatique est activée : `,` ouvre les
+réglages, où vous la coupez.
 
 **Vous préférez la ligne de commande, ou un seul projet ?** `volee agents setup --dry-run` dit
 ce qui serait écrit, `volee agents setup` l'écrit, et avec `--project .` seulement pour le

@@ -105,6 +105,61 @@ and 8) for the installer.
 | | What was left open | guide/decisions.md "Finished work" |
 | | No branch deleted by a merge | `tui/act/snapshots/volee_tui__act__tests__merge_100x30.snap` |
 
+## Is it safe?
+
+[Its text](../texts/en/security.md), in both languages, read again at `993305d03`. No line
+of `git/carry.rs`, `git/mission.rs`, `cli/cmd/hook.rs`, `cli/cmd/login.rs`, SECURITY.md,
+`dist-workspace.toml`, nor of the crates `prepare`, `rules`, `setup`, `live` and `mux`,
+changed between 0.27.0 and that commit: what [facts.md](../facts.md) proves by them still holds.
+Below, what changed, and what had to be read again.
+
+| Heading | Claim | Proof |
+| --- | --- | --- |
+| In short | Nobody but the person allows a command | `daemon/delegation.rs:539` `may_decide` |
+| | A lead may answer questions, off, never a permission | `daemon/delegation.rs:258` `may_answer`; `config/settings.rs`, `ROWS`; `tui/settings/window.rs`, `words`. **The 0.27.0 text said "nothing is decided" without this exception** |
+| | The merge, the automatic one included | `daemon/acts.rs:791`, `:803`; crate `rules`, not changed |
+| What leaves | The review: on until somebody chooses; the first screens write the choice | `config/settings.rs:207`; `tui/setup/mod.rs:703`; `tui/setup/view.rs:345`. Skipping them writes nothing. **0.27.0 wrote it in `config.lua`** |
+| | Your opinion wakes a resting agent | ADR 0072, point 6; guide/decisions.md "An opinion" |
+| | Another model reads the conversation again | ADR 0067, measured there |
+| | In the window: the review and the reports, at once. Not the descriptions | `config/settings.rs`, `ROWS`; guide/configuration.md "Settings chosen in volee" |
+| | `config.lua` wins | ADR 0066 |
+| | No `git push`; `git fetch`, `git ls-remote` | No push outside tests; `tui/launch/run.rs:124`; `git/refs.rs:56` |
+| What it reads | The record of each session, also while it runs: its model and its context | `daemon/ui.rs:2626` `meta`; `daemon/transcript.rs:449`. **The 0.27.0 text said "of a finished session"** |
+| What it writes | `settings.json`, `tui.json`, `sound.json`, `repos.json`; `config.lua` once | ADR 0066; `config/repos.rs:145` |
+| | The questions and the opinions stay | No removal of them in `store/questions.rs`; events and messages: `store/history.rs:68`, `store/letters.rs:320` |
+| What it cannot prevent | No more than three agents: told, not checked | ADR 0070; `tui/launch/together.rs` |
+| Never, 1 | Stops and starts again to change settings | ADR 0067; `daemon/tune/claude.rs`, `start`; `daemon/tune.rs:381` `next` |
+| | Who may ask: the person, or the lead above for the model and the effort | `daemon/tune.rs`, `may_change`; at a launch, `:133` |
+| | The person's yes again, when the mode was changed in the session | `daemon/tune.rs:332` `person_says` |
+| Never, 5 | A folder goes by the file beside it, or one its tool wrote in it | `git/builds.rs:28`; `git/sensitive.rs:31`, `:267` `made_again`. A file kept by hand in it goes too: same file, first lines |
+| | By the name alone: `__pycache__`, `.next` and seven others | `git/builds.rs:15` `ALWAYS` |
+| | Another repository inside, a folder that cannot be read | `git/sensitive.rs:304` `would_go`, `unknown` |
+| Never, 6 | A branch, with its expected commit | `git/cli.rs:937`; `daemon/acts.rs:1977` |
+| Never, 7 | The three stops without asking | A copy: `daemon/actions/fix.rs:569`, `:659`, `daemon/tune/change.rs:602`. Work delivered: `daemon/release.rs`. A lead's change: `daemon/tune.rs` |
+| The details | What ends with the agent, the words not sent, the old settings back once | ADR 0067; `daemon/tune/change.rs:586` `restore`; guide/interface.md "The settings of an agent" |
+| | An address that hides another; opened with `e` only | `proto/web.rs:33`; ADR 0072, point 12 |
+| Who can say yes | An opinion: the person only, and the agent is told | `daemon/questions/feedback.rs:456`; `proto/questions.rs:106` |
+
+**Decided, and not in this branch**: volee will read what a running command writes, and show
+it live (ADR 0074). There is no code for it at `993305d03`. "What it reads" then needs one
+more line: the end of that output, only while it is on the screen, and kept nowhere. The full
+text of a conversation opened with `t` (ADR 0073) is not there either.
+
+## What volee is, How it works
+
+Read again at `993305d03`. What is not here is in [facts.md](../facts.md) or above.
+
+| Page | Claim | Proof |
+| --- | --- | --- |
+| What volee is | An agent that wants an opinion goes on | ADR 0072, point 5 |
+| | The two ways it decides: a rule that merges, a lead that answers | `rules/settings.rs:155`; `daemon/delegation.rs:258` |
+| | The exact commit, refused if the branch moved | `daemon/acts.rs:791` |
+| | In plain terminals, macOS and Linux | `tui/live/io.rs:104`; `dist-workspace.toml` |
+| How it works | A permission is held one hour, in the terminal too | `config/lib.rs`, `DEFAULT_PERMISSION_TIMEOUT` |
+| | A mission can have a single agent | ADR 0061 |
+| | What keeps a copy | `daemon/acts.rs:1587` `would_lose`; `git/cli.rs:626` |
+| | Agents go on without volee | `cli/connect.rs:91`. In the seconds of a change of settings, an agent is stopped: volee finishes when it starts again (ADR 0067) |
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence

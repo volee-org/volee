@@ -32,7 +32,7 @@ when writing the new pages:
 ## The sentence that depends on the version
 
 In 0.27.0, volee judges an ignored folder by its name when it removes a worktree. A
-later version (0.28.0, else 0.29.0) is to ask for a file beside it that shows a build
+later version (0.28.0) asks for a file beside it that shows a build
 makes it again, as it does to free the disk. **Rule: publish the sentence of the version
 that is out on the day the pull request opens.** Read the code of that version first:
 the names and the files below are those `git/builds.rs` uses today.
@@ -50,21 +50,12 @@ SECURITY.md, after:
 ```text
   - A file git ignores keeps it too, unless you agree to lose it or it is in a folder
     that a build makes again: a known name, with the file that makes it again beside it
-    (`target` with `Cargo.toml`, `node_modules` with `package.json`...).
+    (`target` with `Cargo.toml`, `node_modules` with `package.json`...). A file of your
+    own in such a folder goes with it.
 ```
 
-The security page, after, in "It never forces the removal of a copy":
-
-```text
-  Files that git ignores do too, unless you accept to lose them, or a build makes them
-  again: volee looks for the file that shows it, such as `Cargo.toml` beside `target`.
-```
-
-```text
-  retient. Les fichiers que git ignore aussi, sauf si vous acceptez de les perdre, ou si
-  une compilation les refait : volee cherche le fichier qui le montre, comme `Cargo.toml`
-  à côté de `target`.
-```
+The [security page](texts/en/security.md) says it too, in both languages, since it was
+written for 0.30.0.
 
 ## docs/src/introduction.md (F3, F4, F5)
 

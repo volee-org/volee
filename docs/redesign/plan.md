@@ -34,10 +34,10 @@ version named, because its words would be wrong on the day it comes out.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Home** | What is this, and is it for me? | Can say what volee does, has seen it, and has three ways on: play, install, "is it safe?" | New; first lines of introduction.md | EN, FR | Text now; picture after 0.30.0 |
 | 2 | **Play** (the demo) | What is it like? | Has answered, refused and merged, without installing | New (section 2) | EN, FR | After 0.30.0 |
-| 3 | **What volee is** | What does it do, and not do? | Knows if they are the right person for it | introduction.md; facts 5, 8 | EN | Now |
-| 4 | **How it works** | What is the idea behind it? | Has five words and one drawing in mind: agent, daemon, decision, mission, lead | concepts.md, overview.md | EN | Now |
-| 5 | **First steps** | How do I start? | Has installed volee, played `volee demo`, connected their agent and answered one question | getting-started.md, installation.md, tour.md | EN, FR | Up to the moment volee opens: now. The rest: 0.30.0 |
-| 6 | **Is it safe?** | What does it do to my machine? | Knows what it reads, writes and sends, what needs a yes, what it cannot prevent, what it costs, how to remove it | facts.md; SECURITY.md | EN, FR | Now |
+| 3 | **What volee is** | What does it do, and not do? | Knows if they are the right person for it | introduction.md; facts 5, 8 | EN | [Written](texts/en/what-volee-is.md), for 0.30.0 |
+| 4 | **How it works** | What is the idea behind it? | Has five words and one drawing in mind: agent, daemon, decision, mission, lead | concepts.md, overview.md | EN | [Written](texts/en/how-it-works.md), for 0.30.0 |
+| 5 | **First steps** | How do I start? | Has installed volee, played `volee demo`, connected their agent and answered one question | getting-started.md, installation.md, tour.md | EN, FR | [Written](home-texts/first-steps.en.md), for 0.30.0 |
+| 6 | **Is it safe?** | What does it do to my machine? | Knows what it reads, writes and sends, what needs a yes, what it cannot prevent, what it costs, how to remove it | facts.md; SECURITY.md | EN, FR | [Written](texts/en/security.md), for 0.30.0 |
 
 "Is it safe?" is linked from the home page, the install step and the foot of
 every page.

@@ -1,4 +1,5 @@
-<!-- Page 3 of plan.md. Facts: sections 2, 5, 6, 8. No key, no screen name. -->
+<!-- Page 3 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md, then
+     facts.md. No key, no screen name. -->
 
 # What volee is
 
@@ -23,7 +24,7 @@ it was in. The agents are fast. What runs out is your attention.
   for. You do not have to start your agents with volee.
 - **It brings you the questions.** An agent asks for a permission or needs an
   answer: you see it, read what each answer does, and reply without looking for
-  its terminal.
+  its terminal. One that only wants your opinion goes on while you think.
 - **It prepares the reading.** When an agent has finished: what it says it did,
   what git says it changed, how risky that looks by simple rules (its size, the
   files it touches), and what it left open.
@@ -38,8 +39,9 @@ it was in. The agents are fast. What runs out is your attention.
   settings.
 - **It is not a sandbox.** What an agent may do is decided by its own
   permissions. volee shows you the requests; it does not build a wall.
-- **It does not decide for you**, unless you write a rule that says so. With no
-  answer from you, volee allows nothing.
+- **It does not decide for you**, unless you say so: a rule can merge a change, and an
+  agent you put in charge can answer the questions of the others. With no answer from
+  you, volee allows nothing.
 - **It is not a terminal multiplexer.** It works in a plain terminal, and beside
   tmux and a few others if you use one.
 - **It is not a service.** There is no account to open and no server of ours. It does
@@ -63,5 +65,5 @@ finished work still do.
 ## Next
 
 [How it works](how-it-works.md): five words and one drawing. Or go straight to
-[First steps](first-steps.md). Wondering what it does to your machine?
+[First steps](../../home-texts/first-steps.en.md). Wondering what it does to your machine?
 [Is it safe?](security.md)

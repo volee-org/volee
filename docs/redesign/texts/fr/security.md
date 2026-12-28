@@ -1,8 +1,7 @@
-<!-- Page 6 de plan.md, en français. Mêmes faits que ../en/security.md, vrais pour
-     la 0.27.0. À essayer avant de publier : ../to-try.md. Une exception à une
-     promesse n'est jamais seulement dans un repli <details>. La phrase sur les
-     dossiers jugés à leur nom change avec une version à venir : la suivante est prête
-     dans ../../security-md-fixes.md -->
+<!-- Page 6 de plan.md, en français. Mêmes faits que ../en/security.md, écrits pour la
+     0.30.0 : ne pas publier avant elle. Preuves dans ../../home-texts/proofs.md. À essayer
+     avant de publier : ../to-try.md. Une exception à une promesse n'est jamais seulement
+     dans un repli <details>. -->
 
 # Est-ce sans danger ?
 
@@ -21,8 +20,9 @@ charge aujourd'hui.
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
 
-**Si vous ne répondez pas, rien n'est décidé.** L'agent pose aussi la question
-dans son propre terminal, et continue de la poser là si volee s'arrête ou tombe en
+**Si vous ne répondez pas, rien n'est décidé**, sauf si vous laissez un lead répondre aux
+questions à votre place : c'est désactivé, et cela ne vaut jamais pour une autorisation.
+L'agent pose aussi la question dans son propre terminal, et continue de la poser là si volee s'arrête ou tombe en
 panne.
 
 *Pour vérifier : quand un agent attend une autorisation, lancez `volee daemon stop`.
@@ -37,15 +37,19 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | Ce qui part | Quand | Pour l'arrêter |
 | --- | --- | --- |
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé.** Une fois par agent, puis si sa tâche change | `descriptions`, plus bas |
-| **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une IA | Quand vous la demandez. D'elle-même seulement si vous avez coché ce choix la première fois, ou si votre `config.lua` n'en dit rien | `review`, plus bas |
-| **Vers Anthropic :** un compte rendu, un message ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, ou quand quelqu'un lui écrit | `reports`, plus bas, pour les comptes rendus seulement |
+| **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une IA | Quand vous la demandez. D'elle-même si vous avez coché ce choix la première fois, **ou si vous avez passé cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
+| **Vers Anthropic :** un compte rendu, un message, votre avis ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide la première fois | Dites non : vous faites la même chose à la main |
 | **Vers GitHub :** des questions sur vos pull requests | Pendant que des agents travaillent sur des branches | Sans `gh`, il n'y en a pas |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission prépare une version | Pas de réglage |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. Une description est un
-appel court à un petit modèle ; une relecture lit tout le changement. Pour les couper,
-mettez ceci dans `~/.config/volee/config.lua`, puis lancez `volee daemon stop` :
+appel court à un petit modèle ; une relecture lit tout le changement. Un agent à qui l'on
+donne un autre modèle relit une fois toute sa conversation.
+
+La relecture et les comptes rendus sont dans les réglages de volee : tapez `,`. L'effet est
+immédiat. Les descriptions se coupent dans `~/.config/volee/config.lua`, puis avec `volee
+daemon stop`. Ce que dit ce fichier l'emporte toujours, et les trois peuvent y être écrits :
 
 ```lua
 return {
@@ -61,7 +65,7 @@ sans volee.
 ## Ce qu'il lit et ce qu'il écrit
 
 **Il lit** ce que vos agents lui signalent (vos demandes, leurs commandes et les fichiers
-qu'ils touchent), l'historique que Claude Code garde d'une session finie, vos projets
+qu'ils touchent), l'historique que Claude Code garde de chaque session, vos projets
 avec `git`, et la liste des programmes ouverts. Il lit l'écran d'un agent seulement tant
 que cet écran est ouvert dans volee.
 
@@ -70,7 +74,7 @@ que cet écran est ouvert dans volee.
 | Où | Quoi |
 | --- | --- |
 | `~/.claude/settings.json` | Ses propres lignes, quand vous le dites. Le reste est gardé. Il ne fait pas de copie de secours ; pour en avoir une : `cp ~/.claude/settings.json ~/.claude/settings.json.bak` |
-| `~/.config/volee` | Vos réglages |
+| `~/.config/volee` | Ce que vous choisissez dans volee, et un `config.lua` à remplir, s'il n'y en a pas. Il ne change jamais le vôtre |
 | `~/.local/state/volee/daemon` | Sa mémoire. **Elle contient vos demandes et les commandes de vos agents, non chiffrées.** Seul votre utilisateur peut l'ouvrir |
 | `.claude/worktrees`, dans vos projets | Les copies où travaillent les agents, chacune avec sa branche |
 
@@ -85,7 +89,7 @@ regarde pas le contenu.
 Les événements sont effacés au bout de 14 jours. Un résumé de chaque session reste plus
 longtemps, avec la première demande que vous y avez faite (8 000 caractères au plus).
 Il part quand la session n'existe plus, sauf si volee l'avait lancée. La trace des
-décisions reste.
+décisions reste, avec ce que les agents vous ont demandé.
 
 La première fois, volee cherche vos projets : il parcourt votre dossier personnel, sur
 quatre niveaux, et regarde les noms de dossiers et ce qui signale un projet.
@@ -104,15 +108,17 @@ volee ne démarre avec votre ordinateur que si vous lancez `volee daemon install
   [mode](../en/agents.md#permission-modes) (en anglais) qui les accorde sans demander, comme
   `auto` dans Claude Code, volee ne voit passer aucune demande.
 - **Un agent qui en lance d'autres.** N'importe quel agent peut en lancer un avec volee,
-  et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui.
+  et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui. Ceux qui distribuent
+  le travail ont pour consigne de ne pas dépasser trois agents à la fois sans votre oui ;
+  volee ne le vérifie pas.
 - **Un agent qui contourne un refus.** Votre non arrête cette demande-là. Il peut essayer
   autre chose.
 - **Un programme fait pour tromper.** S'il tourne sous votre nom, il peut se faire passer
   pour vous.
 - **Une relecture qui laisse passer une erreur.** C'est un avis. Le niveau de risque
   aussi, qui suit des règles simples : la taille du changement, les fichiers touchés.
-- **Une version falsifiée.** L'installeur vérifie que le fichier est arrivé entier. Les
-  versions ne sont pas signées.
+- **Une version falsifiée.** L'installeur vérifie que le fichier est arrivé entier, si votre
+  machine a `sha256sum`. Les versions ne sont pas signées.
 
 volee est jeune (avant la 1.0), et seule sa dernière version reçoit les correctifs de
 sécurité. Vous avez trouvé un problème ?
@@ -122,8 +128,9 @@ anglais).
 ## Ce qu'il ne fait jamais, et les exceptions
 
 - **Il ne lance pas de nouvel agent de sa propre initiative.** Il peut en réveiller un qui
-  existe, et lance `claude` un court moment, sans ses outils d'édition, pour écrire une
-  description ou une relecture.
+  existe. Il en arrête un et le relance pour changer ses réglages, quand vous le demandez,
+  ou son lead pour le modèle et l'effort. Et il lance `claude` un court moment, sans ses
+  outils d'édition, pour écrire une description ou une relecture.
 - **Il ne tape jamais rien dans un agent.** Sauf vos propres touches, une fois que vous
   avez choisi d'écrire dans sa conversation. L'ouvrir, c'est seulement la lire.
 - **Il n'exécute jamais une commande qu'il propose.** Il l'écrit ; vous appuyez sur
@@ -131,14 +138,17 @@ anglais).
 - **Il ne prépare jamais un projet sans votre oui**, par exemple pour installer ses
   paquets. Vous acceptez des commandes exactes, pas tout ce qu'elles peuvent faire.
 - **Il ne supprime jamais une copie de force.** Ce qui n'est pas enregistré dans git la
-  retient. Les fichiers que git ignore aussi, sauf si vous acceptez de les perdre, ou s'ils
-  sont dans un dossier dont le nom sert aux compilations, comme `build`, `out` ou `dist` :
-  **volee se fie au nom**, n'y rangez donc rien à vous.
+  retient. Les fichiers que git ignore aussi, sauf si vous acceptez de les perdre, ou si
+  une compilation les refait : volee cherche le fichier qui le montre, comme `Cargo.toml` à
+  côté de `target`. **Ce que vous mettez vous-même dans un tel dossier part avec lui** : n'y
+  rangez rien à vous.
 - **Il ne supprime jamais une branche sur GitHub.** Sur votre machine, il supprime les
   siennes : quand il est prouvé que leur travail est dans la base, la branche où vous
   fusionnez, ou quand personne ne s'en est servi.
 - **Il ne tue jamais un agent.** Il lui demande de s'arrêter. Sans vous le demander,
-  seulement une copie que Claude Code a démarrée par erreur. Clore une mission, ce qu'un
+  dans trois cas : une copie que Claude Code a démarrée par erreur ; un agent dont le travail
+  est livré, quand celui au-dessus de lui le dit ; et un agent dont le lead change le modèle
+  ou l'effort, qui revient dans la même conversation. Clore une mission, ce qu'un
   lead peut faire aussi, demande également aux programmes laissés par ses agents de
   s'arrêter.
 
@@ -150,18 +160,28 @@ sait capables de changer ce qu'elles font est modifié, comme la liste des paque
 redemande. Cette liste ne peut pas être complète : ne dites oui que pour un projet auquel
 vous faites confiance.
 
-**Supprimer une copie.** Un programme encore dedans la retient aussi. Un travail qui n'est
-pas fusionné peut être mis de côté : la copie part, la branche reste.
+**Changer les réglages d'un agent.** Claude Code prend un modèle, un effort ou un mode de
+permission au démarrage d'une session. volee attend donc que l'agent soit au repos, l'arrête,
+puis le relance dans sa conversation. Ce qu'il avait laissé tourner s'arrête aussi, comme un
+serveur : volee le nomme d'abord, et redemande un oui si autre chose est apparu. Les mots
+tapés dans son invite et pas envoyés sont perdus. S'il ne revient pas, volee remet ses
+anciens réglages, une fois, et dit pourquoi. Quand il ne peut pas savoir si l'agent tourne, il
+ne lance rien et vous le dit.
+
+**Supprimer une copie.** Un programme encore dedans la retient aussi, comme un dossier que
+volee ne peut pas lire, ou un autre dépôt à l'intérieur. Pour quelques dossiers où seul un
+outil écrit, comme `__pycache__`, le nom suffit. Un travail qui n'est pas fusionné peut
+être mis de côté : la copie part, la branche reste.
 
 **Supprimer une branche.** Quand vous clôturez une mission, volee supprime une branche
 qu'il a créée si son travail est dans la base, et note la commande qui la fait revenir. Il
 reprend aussi une branche qu'il venait de créer, si l'agent n'a jamais démarré.
 
 **Arrêter un agent.** Quand vous le confirmez, quand sa mission est close, ou quand l'agent
-au-dessus de lui dit que son travail est livré. Quand Claude Code démarre une copie d'une
-session au lieu de la reprendre, volee arrête aussitôt cette copie. Les programmes laissés par une mission
-reçoivent la demande un par un, et seulement ceux dont il est prouvé qu'ils viennent de
-ses agents.
+au-dessus de lui dit que son travail est livré. Quand ses réglages changent, pour quelques
+secondes. Quand Claude Code démarre une copie d'une session au lieu de la reprendre, volee
+arrête aussitôt cette copie. Les programmes laissés par une mission reçoivent la demande un
+par un, et seulement ceux dont il est prouvé qu'ils viennent de ses agents.
 
 **Les règles d'un projet.** Sauf si vous dites que vous faites confiance à ce projet, elles
 peuvent relever un risque, jamais l'abaisser, et jamais permettre une fusion. Elles peuvent
@@ -170,9 +190,13 @@ quand même sauter la relecture par l'IA, ou décider de ce qui compte comme un 
 **Dans une mission.** Ce qu'un agent livre rejoint la branche de la mission sans qu'on vous
 le demande. volee ne fait avancer votre branche de base que par une fusion.
 
+**Ce qu'un agent vous montre.** Quand il demande votre avis, il peut donner l'adresse d'une
+page, ou un fichier. volee ne l'ouvre que si vous tapez `e`, et refuse une adresse faite pour
+ressembler à une autre.
+
 **Un programme fait pour tromper.** Il peut ouvrir un terminal semblable au vôtre, ou
-modifier les fichiers de volee. volee arrête un agent qui sort de son rôle, pas un
-programme conçu pour tricher.
+modifier les fichiers de volee, vos réglages compris. volee arrête un agent qui sort de son
+rôle, pas un programme conçu pour tricher.
 
 **Le réseau.** volee écoute sur `127.0.0.1`, et exige un secret rangé dans un fichier que
 vous seul pouvez lire. Pendant que volee tourne,
@@ -186,6 +210,11 @@ volee regarde quel programme s'adresse à lui. En cas de doute, il ne le prend p
 vous.
 
 - **Autoriser une commande :** vous seul.
+- **Changer les autorisations d'un agent :** vous seul. Son modèle et son effort : vous, ou le
+  lead au-dessus de lui.
+- **Répondre à une question :** vous, ou le lead au-dessus de l'agent, si vous l'avez activé
+  dans les réglages. Son oui vaut alors le vôtre, même pour publier.
+- **Donner un avis :** vous seul. L'agent est prévenu que ce n'est pas une autorisation.
 - **Fusionner :** vous, ou un lead pour le travail fait sous ses ordres. Il a pour consigne
   de ne le faire que si vous le demandez ; volee ne peut pas vérifier que vous l'avez
   demandé.

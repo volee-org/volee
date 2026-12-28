@@ -1,4 +1,5 @@
-<!-- Page 4 of plan.md. Facts: sections 2, 3, 5, 6. The drawing below is a sketch:
+<!-- Page 4 of plan.md. Written for 0.30.0. Proofs in ../../home-texts/proofs.md, then
+     facts.md. The drawing below is a sketch:
      it will be a real picture, with this text as its description. -->
 
 # How it works
@@ -38,7 +39,7 @@ Close that screen when you like: your agents and the daemon go on.
 **Decision.** Something that waits for you: a permission ("may I run this
 command?"), a question ("which of these two?") or finished work to read. The
 agent asks in its own terminal too: answer where you like, the first answer
-counts.
+counts. An agent can also ask for your opinion, and go on without waiting.
 
 **Mission.** Something you want done: a goal, and the agents that work on it, each
 in its own copy of the project. A mission can have a single agent.
@@ -67,13 +68,13 @@ have waited, in the agent's own terminal and, for an hour, in volee too.
 it, remove it: they go on.
 
 **Prove before removing.** Before volee puts away an agent's copy of the project,
-it checks with git that nothing would be lost. Otherwise it keeps it, and says
-why.
+it checks that no work would be lost: what git has not saved, and files git ignores
+that no build makes again. Otherwise it keeps it, and says why.
 
 *How to check: with an agent at work, run `volee daemon stop`. The agent goes on
 in its own terminal.*
 
 ## Next
 
-[First steps](first-steps.md), or [Is it safe?](security.md) To know how it is
+[First steps](../../home-texts/first-steps.en.md), or [Is it safe?](security.md) To know how it is
 built, see the architecture pages at the foot of this site.
