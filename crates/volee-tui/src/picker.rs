@@ -65,6 +65,9 @@ impl App {
             ));
             theme = None;
         }
+        if let Some(theme) = &theme {
+            self.setting_kept("theme", theme.clone().into());
+        }
         Effect::KeepLook(theme::settings::Settings {
             theme,
             background: self.look.background,

@@ -1,7 +1,9 @@
 """The person changes the settings of an agent that runs, and nothing of it is lost (ADR 0067).
 
 Real leads, coordinators and workers, launched by volee in the background (haiku), changed with
-`volee tune`. Each case runs REPEAT times (3), on a new agent each time:
+`volee tune`. All of it is played by hand, each case REPEAT times (3), on a new agent each time.
+The release gate plays what protects the person, each case once, in three journeys that take a lane
+each: tune_change.py, tune_cut.py and tune_window.py. The cases:
 - proof: what a copy can be known by, which the recovery of a killed daemon rests on. By hand,
   without volee's change: a worker is stopped and goes on in a copy, started without --permission-mode, once with the
   settings file of its launch and once without. Measured: does the process of the copy carry
@@ -846,7 +848,10 @@ def cache(j, repo, n):
         what, last.get("cache_read_input_tokens"), last.get("cache_creation_input_tokens")))
 
 
-def run(j):
+def run(j, plan=None):
+    """The cases of `plan`, [(name, times)], or without one those the person chose."""
+    plan = plan or [(name, int(os.environ.get("REPEAT", "3")))
+                    for name in os.environ.get("CASES", CASES).split(",")]
     repo = j.scratch_repository("alone")
     J.write_claude_json(j.claude_config, [j.workdir, repo])
     j.sandbox_path = repo
@@ -857,8 +862,8 @@ def run(j):
              "busy": busy, "letter": letter, "killed": killed, "unknown": unknown, "stranger": stranger,
              "rights": rights, "window": window, "ctrlx": ctrlx, "typed": typed, "cache": cache,
              "pushed": pushed, "gone": gone, "mode": mode}
-    for name in os.environ.get("CASES", CASES).split(","):
-        for n in range(1, int(os.environ.get("REPEAT", "3")) + 1):
+    for name, times in plan:
+        for n in range(1, times + 1):
             j.say("######## {} {}".format(name, n))
             try:
                 cases[name](j, repo, n)

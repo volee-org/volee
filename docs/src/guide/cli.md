@@ -96,9 +96,9 @@ volee events [--session <id>] [--limit <n>] [--json]
 
 `volee ls` and `volee agents` say `waits for you` for an agent that rests and says that it does, and
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
-`waits_for_person` is there beside it, with `declared: false` for a guess. `last_said` holds the first
-sentence or two of the last message of an agent that teaches something, and `delivered` how many
-commits it handed over to the branch of its mission, when it works on one of its own.
+`waits_for_person` is there beside it, with `declared: false` for a guess. `delivered` is
+how many commits an agent handed over to the branch of its mission, when it works on one of
+its own. No word of a message is printed.
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a

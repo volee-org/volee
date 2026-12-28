@@ -12,6 +12,7 @@ python3 journeys/run.py                        # build volee, run every journey 
 python3 journeys/run.py --short                # the ten essential ones, about a quarter of an hour
 python3 journeys/run.py --only permission      # some of them (repeatable)
 python3 journeys/run.py --repeat 3             # three times in a row
+python3 journeys/run.py --lanes 3              # three at a time, see below
 python3 journeys/run.py --volee path/to/volee  # a binary that is already built
 python3 journeys/permission.py                 # one journey on its own
 ```
@@ -30,6 +31,32 @@ installed, **a test token** (below), and the sandbox repositories `alpha`, `beta
 `~/volee-sandboxes` (or the folder named by `VOLEE_JOURNEY_SANDBOXES`), each with a `main` branch and trusted by Claude Code
 once. Rex only for a journey that opens a Rex session. The agents are `haiku` sessions
 (`--model` changes it): a full run spends a little quota.
+
+## Several at a time
+
+`--lanes N` plays N journeys at a time, the longest first (`durations.json` says how long each took).
+[`lanes.py`](lanes.py) lists what the journeys share and what becomes of it. In short:
+
+- each journey of a lane has copies of the sandbox repositories made for it, and a hook port of
+  its lane: a lane never waits for another, and yours are not touched by it;
+- what a journey says goes to a file of its own, in `target/journeys/<date>/`, with the summary and
+  the durations measured (copy those over `durations.json` when they moved much);
+- the journeys that measure the machine, or a time a person waits, run alone at the end (`ALONE`),
+  and so does everything on a system without the fence, whose guard could not tell the lanes apart;
+- a journey that fails in its lane is played again alone, in the sandbox repositories themselves.
+  Red, it is a failure. Green, the summary counts it as « sensitive to lanes »: the journey may be, or
+  volee may have a race that only a loaded machine shows. Both outputs stay, to be read;
+- the errors the test account answered (a limit, an overload, a retry) are named in the summary, for
+  the green journeys too;
+- `ctrl+c` lets each journey that plays remove what it made, and starts no other.
+
+Measured on 2026-12-28, on a Mac of ten cores: nineteen journeys, the three longest among them, passed
+in three lanes with the same number of checks as one by one, and each took about as long. 70 minutes
+of journeys took 24, `lead-report` alone being 22 of them, while other agents built volee beside, one
+at a time with three jobs. Two builds at once, and four lanes, were not tried.
+
+A new journey that looks at the processes of the machine must know its own: `common.of_another_run`
+sets aside those proven to be of another run, and only those.
 
 ## Run by an agent
 
@@ -134,7 +161,7 @@ way.
 | `one-mission` | beta | two workers (haiku) | a worker launched alone is a mission with one agent, on `mission/<name>`, and no other session; it says that its action is done and proposes a step, which starts only when the person starts it, in the same session; merged and closed, no line, worktree or branch is left; two `volee fix` at once make one mission of the next version with two actions and one agent, whose release never starts by itself. With `VOLEE_JOURNEY_OLDER=<a copy of volee 0.24>`, that volee opens the same database |
 | `rename-mission` | gamma | one worker (haiku) | the person gives a mission another name with `space a n`, then with `volee mission rename`: both interfaces, `volee mission ls` and a restarted daemon have it; its branch, worktree, session and actions are the same; the agent takes one more action asked under the first name; the first and the last name mean it, and a name it had is not free; it is closed by its new name |
 | `settings` | none | none | the window `,` opens, in three interfaces of three sizes: a change made in one holds in the others, in `volee config ls`, in `settings.json` and in the Journal; the lead's answers are asked, and count neither from a command nor from the file; a line of `config.lua` holds until it is removed; a script with no terminal changes the theme and nothing that decides; a broken `settings.json` is left as it is; the demo writes nothing |
-| `tune` | a repository of its own | leads, coordinators and workers in the background, each case three times (haiku; `cache` on opus). Long: choose with `CASES` and `REPEAT` | `volee tune` changes the effort, the mode and the model of an agent that runs: it goes on with its conversation, its name, its role and its branch, in one process, and its hooks say the new values. In the middle of a turn, with a message waiting, with the daemon killed at three moments of the change, with a model that does not exist, beside a session of the person with the same name. An agent changes nothing, the lead above it only the model and the effort. A mode taken in the session stays, through two changes and a resume. An agent nobody finds after a change is let go by the person and by nobody else. Proved by `claude agents`, the hooks, the transcripts, the Journal and the disk |
+| `tune-change`, `tune-cut`, `tune-window` | a repository of its own | leads, coordinators and workers in the background, each case once, the killed daemon three times (haiku). By hand, `tune.py` plays all seventeen cases three times, the measures of Claude Code included: choose with `CASES` and `REPEAT` | `volee tune` changes the effort, the mode and the model of an agent that runs: it goes on with its conversation, its name, its role and its branch, in one process, and its hooks say the new values. In the middle of a turn, with a message waiting, with the daemon killed at three moments of the change, with a model that does not exist, beside a session of the person with the same name. An agent changes nothing, the lead above it only the model and the effort. A mode taken in the session stays, through two changes and a resume. An agent nobody finds after a change is let go by the person and by nobody else. Proved by `claude agents`, the hooks, the transcripts, the Journal and the disk |
 | `parallel-by-default` | a repository for each run | coordinators and leads on opus, medium, with haiku workers, each case three times. About an hour, and not in the release gate: choose with `CASES`, `ROLES` and `REPEAT` | the person gives an objective and does not say how to work: parts that do not block each other start together, a part that needs another starts once that one is delivered, one part stays one worker, "one agent only" is kept, and there are never more than three workers at once. Judged only on the launch records, the hooks, git and the Journal; the same script shows what a volee without these instructions does |
 | `mission-branch` | gamma | lead, coordinator, two workers (haiku) | a mission has one branch: the first worker works in the worktree of the mission, the second beside it, on two lines of one file; both are told, once, that the other changes it; the second delivers with `volee deliver`; git has both commits and both lines on `mission/<name>`, no merge commit; the coordinator releases both, the second's worktree and branch go; the person merges on the coordinator's card and closes with `space a c`: no worktree and no branch is left. A model that never sees the other's change (it committed and delivered first) fails the "told" check: run it again |
 | `close-keeps-sensitive` | alpha | lead, four coordinators, four workers (haiku) | a close keeps what only the person may give up: four missions, three branches merged by the person, a git-ignored `lab/` in two worktrees and a `sleep` run inside a third; `--dry-run` announces `lab/ (3 files, ...)` and the `sleep` under "seems left"; a plain close keeps the lab and the worktree of the unmerged mission, and closing again takes them up once merged or named; the worker whose work landed leaves the list, Worktrees says that the lab keeps its worktree and `c` refuses, `.` brings the agent back and `space a c` works on it; `close --remove <worktree>` removes the lab's worktree; closing the last mission keeps the one the `sleep` runs in, and does not stop it: nobody proves it is the mission's; the branch volee created goes with its worktree (one was squashed, and the command in the report brings it back), the unmerged one and one made by hand stay; once the `sleep` is over, `c` then `y` in Worktrees removes the last worktree |

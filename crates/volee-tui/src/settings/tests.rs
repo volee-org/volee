@@ -115,6 +115,41 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
     assert_eq!(app.overlay, None);
 }
 
+/// The window asked the daemon, which went away; the menu then wrote the file without
+/// it. Its late no brings back neither what was there before nor what it was asked.
+#[test]
+fn a_late_answer_leaves_what_the_menu_kept_since() {
+    for (row, keys, down) in [("theme", ['u', 't'], 1), ("birds_after", ['u', 'b'], 2)] {
+        let mut app = with(invented());
+        on(&mut app, row);
+        let (name, first) = asked(key(&mut app, KeyCode::Right));
+        assert_eq!(name, row);
+        key(&mut app, KeyCode::Esc);
+        key(&mut app, KeyCode::Char(' '));
+        for c in keys {
+            key(&mut app, KeyCode::Char(c));
+        }
+        for _ in 0..down {
+            key(&mut app, KeyCode::Down);
+        }
+        let kept = match key(&mut app, KeyCode::Enter) {
+            Some(Effect::KeepLook(look)) => json!(look.theme.unwrap()),
+            Some(Effect::KeepWait(after)) => after.written(),
+            other => panic!("{row}: nothing kept: {other:?}"),
+        };
+        assert_ne!(Some(&kept), first.as_ref(), "{row}");
+        assert_ne!(kept, value(&with(invented()), row), "{row}");
+        assert_eq!(value(&app, row), kept);
+        assert_eq!(said(&mut app, false, "the daemon went away"), None);
+        assert_eq!(value(&app, row), kept, "{row}");
+        if row == "theme" {
+            assert_eq!(json!(app.look.theme), kept);
+        } else {
+            assert_eq!(app.saver.waits.chosen.unwrap().written(), kept);
+        }
+    }
+}
+
 #[test]
 fn a_refused_change_goes_back_and_says_why() {
     let mut app = with(invented());

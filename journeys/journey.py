@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import pty
+import random
 import re
 import shlex
 import shutil
@@ -61,6 +62,10 @@ DAEMON_WRITES = ("volee.db", "volee.db-wal", "volee.db-shm", "volee.db-journal",
 # The hook port volee uses unless told otherwise: a journey never listens there, since
 # the person's own daemon may.
 DEFAULT_HOOK_PORT = 47835
+# The number of the lane a journey plays in, when `lanes.py` plays several at a time.
+LANE = "VOLEE_JOURNEY_LANE"
+# What a line of a run begins with when the test account gave an error in place of a turn.
+ACCOUNT = "the test account answered: "
 
 # Variables that say which session, pane or terminal a process belongs to, or where
 # volee keeps its files. A journey started from inside an agent or a multiplexer must
@@ -315,9 +320,16 @@ def build():
 
 
 def free_port():
+    """A port nobody listens on. In a lane, in a range that is its own, and below those the
+    system gives: between the look and the daemon that takes it, no other lane can."""
+    lane = int(os.environ.get(LANE) or 0)
+    tried = iter(random.sample(range(21000 + lane * 500, 21500 + lane * 500), 500) if lane else ())
     while True:
         with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
+            try:
+                probe.bind(("127.0.0.1", next(tried) if lane else 0))
+            except OSError:
+                continue
             port = probe.getsockname()[1]
         if port != DEFAULT_HOOK_PORT:
             return port
@@ -718,6 +730,37 @@ class Agent:
         return bool(session) and session.get("status") == "idle"
 
 
+def account_errors(entries):
+    """What the test account answered instead of a turn, as the transcripts tell it: a limit, an
+    overload, a retry. Not a model that does not exist (404), which a journey asks for on purpose."""
+    found = []
+    for entry in entries:
+        error = entry.get("error") if isinstance(entry.get("error"), dict) else {}
+        status = entry.get("apiErrorStatus") or error.get("status")
+        if status == 404:
+            continue
+        if entry.get("subtype") == "api_error":
+            found.append("retried after {}".format(status or "an error with no status"))
+        elif entry.get("isApiErrorMessage"):
+            content = (entry.get("message") or {}).get("content")
+            texts = [block.get("text", "") for block in content or [] if isinstance(block, dict)] \
+                if isinstance(content, list) else [str(content)]
+            found.append("{}: {}".format(status or "error", " ".join(texts)[:160]))
+    return found
+
+
+def entries_of(path):
+    """The entries of a transcript; a line cut short is left out."""
+    with open(path, encoding="utf-8", errors="replace") as file:
+        for line in file:
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict):
+                yield entry
+
+
 class Sandbox:
     """A repository Claude Code already trusts, in which journeys work. It remembers
     what was there, and gives it back: only what the journey made is removed."""
@@ -728,8 +771,9 @@ class Sandbox:
         self.path = os.path.realpath(os.path.join(SANDBOXES, name))
         if not os.path.isdir(os.path.join(self.path, ".git")):
             raise SystemExit("no sandbox repository at " + self.path)
-        # Two journeys never work in the same repository at once.
-        self.lock = open("/tmp/volee-journey-" + name + ".lock", "w", encoding="utf-8")
+        # Two journeys never work in the same repository at once. A lane has copies of its own.
+        self.lock = open(os.path.join(SANDBOXES, ".lock-" + name) if os.environ.get(LANE)
+                         else "/tmp/volee-journey-" + name + ".lock", "w", encoding="utf-8")
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
@@ -1367,8 +1411,11 @@ class Journey:
 
     def keep_proofs(self):
         """Copies what the proofs need out of the run, to VOLEE_JOURNEY_PROOFS when it is set
-        (the transcripts, the calls of claude), then checks that the test token is in no file of
+        (the transcripts, the calls of claude), says the errors of the test account, then checks that the test token is in no file of
         the run nor of that copy."""
+        for path in glob.glob(os.path.join(self.claude_config, "projects", "*", "*.jsonl")):
+            for what in account_errors(entries_of(path)):
+                self.say(ACCOUNT + what)
         proofs = os.environ.get("VOLEE_JOURNEY_PROOFS")
         kept = []
         if proofs:
