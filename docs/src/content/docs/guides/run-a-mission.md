@@ -25,8 +25,8 @@ instead: it opens the mission.
 The coordinator is told not to write code, and volee does not check it: it keeps the terminal. It is
 also told not to go over three workers at once without your yes. Each one uses your quota.
 
-<!-- PICTURE: the window "new mission" with a coordinator, two projects ticked.
-     Recorded screen: screen_tests__new_mission_80x24. -->
+![In the window of a new mission, a goal is typed: Let people ask for a refund. The name comes by itself. A second project is ticked beside the first, and the command that would run is below.](../../../../public/films/mission-start.webp)
+*Two projects are ticked, and **WILL RUN** shows the command before anything starts. The film stops there.*
 
 ## See where it is
 
@@ -41,8 +41,8 @@ also told not to go over three workers at once without your yes. Each one uses y
 
 `↑` `↓` choose one, and `o` opens its whole result.
 
-<!-- PICTURE: the zoom of a mission, with its actions.
-     Recorded screen: missions__tests__missions_100x30. -->
+![In the tree, a mission is one line: 1 done, 3 next. The view comes closer and lists its actions: the first is done, with its result, and the agent proposes three others. Then the view goes back.](../../../../public/films/mission-actions.webp)
+*`✓` is done, with what came of it. Each `?` is only proposed: it waits for a choice.*
 
 ## Change its course
 

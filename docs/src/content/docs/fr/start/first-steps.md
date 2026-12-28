@@ -46,6 +46,9 @@ Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent
 les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est `maj` et
 `m`.
 
+![volee s'ouvre sur des agents inventés, présentés en arbre. La sélection descend jusqu'à docs-fix, qui a fini. Messages s'ouvre sur lui et propose la suite, puis se ferme, et l'arbre revient.](../../../../../public/films/look-around.webp)
+*Les touches sont sur la ligne du bas, et `esc` ramène toujours en arrière.*
+
 **Vous retrouverez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
 
 ## Ouvrir volee pour la première fois
@@ -148,6 +151,9 @@ Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites ou
 **Vous verrez** *It arrived* (elle est arrivée) dans Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
 le fichier est là. Ce n'était qu'un essai, supprimez-le : `rm ~/practice/try.txt`.
 
+![Messages s'ouvre sur un agent qui demande à lancer make migrate. L'autorisation pour cette fois est choisie, puis envoyée. Une barre compte cinq secondes, et volee dit que la réponse est arrivée.](../../../../../public/films/answer-a-permission.webp)
+*`1` ne fait que choisir. Après `↵`, la réponse attend cinq secondes avant de partir : `u` la reprend. Le film coupe cette attente, là où l'image s'assombrit.*
+
 Messages est un raccourci, pas un passage obligé. L'agent pose la question en même temps dans sa
 conversation : ici, dans le terminal où vous l'avez lancé. Répondez où vous voulez, la première
 réponse compte. Si l'agent a été lancé depuis volee, `o` dans Messages, ou `↵` sur l'écran principal,
@@ -159,6 +165,9 @@ Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots. `tab` passe �
 projet) : vérifiez-la, `←` `→` en changent. Le vôtre n'y est pas ? Tapez `→` jusqu'à *a path* (un chemin), puis
 `tab`, et tapez son dossier, par exemple `~/practice`. volee trouve un nom et
 montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
+
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
 
 Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
 
@@ -187,6 +196,9 @@ montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée d
   côté des fichiers, veut dire que volee n'a vu personne lancer les tests.
 - Avec `d`, les changements. `q` les ferme, pas `esc`. Si vous avez lazygit, volee demande
   d'abord avec quoi les ouvrir, et `↵` choisit sa propre vue. Avec `f`, vous demandez une correction, dans vos mots.
+
+![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
+*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
 
 **Votre projet n'existe que sur votre machine, comme celui d'exercice ?** Quand le résultat vous
 convient, tapez `m`, puis `y`.

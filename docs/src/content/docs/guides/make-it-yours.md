@@ -13,8 +13,8 @@ description: Choose how volee looks, and when it calls you.
 
 The window says what the chosen line does. `r` goes back to its default.
 
-<!-- PICTURE: the window of the settings.
-     Recorded screen: settings__tests__settings_sound_120x40. -->
+![The settings open. The selection goes down to the sound of a question, which the right arrow changes from Glass to Hero. Then the window closes.](../../../../public/films/settings.webp)
+*The change is made at once: there is nothing to save.*
 
 ## Choose when it calls you
 
@@ -39,6 +39,9 @@ Sounds and messages come whether or not volee is open on your screen.
 
 `space`, `u`, `t` shows the themes, each on the whole screen as you move. `↵` keeps one, `esc`
 goes back.
+
+![The list of the themes opens. At each line, all of the screen takes other colors. Enter keeps the last one.](../../../../public/films/theme.webp)
+*The whole screen shows each theme before you keep one.*
 
 At first, volee follows your terminal, light or dark, and keeps its background. `b` paints the
 background of the theme instead.

@@ -27,8 +27,8 @@ It is refused too when nobody can say what would be lost. Nothing is stopped, an
   disk or the network, then close again.
 - **The daemon does not answer.** The message gives the command that starts it.
 
-<!-- PICTURE: the window "close mission?".
-     Recorded screen: screen_tests__close_100x30. -->
+![A window asks whether to close the mission docs-fix, whose work is merged. It would stop its agent, remove its copy and keep its branch. After Enter, volee says that it is done, and the mission is no longer in the tree.](../../../../public/films/close.webp)
+*The window says what stops, what goes and what stays, before you say yes.*
 
 **Several at once.** A mission that is over says *to close*. On one of them, `space`, `a`, `z`
 looks at all of them, and `y` closes those that lose nothing.
@@ -45,8 +45,8 @@ Each agent of a mission works in a copy of your project. `W` lists them, and say
 
 volee checks each one again right before it removes it.
 
-<!-- PICTURE: Worktrees, with copies that can go and others that stay.
-     Recorded screen: act__lists__tests__worktrees_120x40. -->
+![The list of the copies opens and says that one can go. A window names old-links as the one to remove, then the others with the reason they stay. After y, volee says that one copy is removed.](../../../../public/films/worktrees.webp)
+*Each copy that stays says why.*
 
 ### When a copy stays
 

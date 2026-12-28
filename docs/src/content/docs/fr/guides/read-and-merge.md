@@ -17,8 +17,8 @@ Il y a quelque chose à fusionner quand l'agent a fait un commit et fini son tou
 ce que vous le fusionniez ou le mettiez de côté, même quand la session de l'agent est terminée. Un résultat
 sans commit, comme la réponse à une question, est seulement à lire.
 
-<!-- PICTURE: a finished work, whole: summary, risk, review, left open, files.
-     Recorded screen: act__tests__work_100x30, or the work of docs-fix in the demo. -->
+![Dans Messages, le premier choix d'un travail fini est envoyé. Le travail s'ouvre, avec son résumé, son risque, ce qu'il laisse ouvert et ses fichiers.](../../../../../public/films/read.webp)
+*Le choix s'appelle _Merge it_ (le fusionner), mais rien n'est fusionné ici : il ouvre le travail.*
 
 ## Le lire en une minute
 
@@ -54,6 +54,9 @@ Tapez `f`, écrivez ce qui ne va pas, puis `↵`. L'agent ne voit pas la relectu
 remarques vous paraît juste, écrivez-la vous-même. L'agent reçoit votre texte dans la même conversation,
 même s'il était arrêté. Son travail revient sous **TO READ** quand il a fait un nouveau commit.
 
+![Sur un travail fini, un champ de texte s'ouvre. Une phrase demande de préciser sur quelle page est le lien. Une fois qu'elle est envoyée, volee le dit.](../../../../../public/films/fix.webp)
+*Vous écrivez depuis le travail lui-même, sans chercher l'agent.*
+
 Si l'écran dit *not delivered* (pas remis), rien n'est parti, et votre texte est encore là : copiez-le.
 
 ## Fusionner
@@ -64,6 +67,9 @@ et ouvre une pull request ». Sans elle, volee refuse de fusionner, même si la 
 commit on this machine* (un commit de fusion sur cette machine).
 
 `m` montre où va le travail, et le commit exact. `y` fusionne. `esc` ne change rien.
+
+![Sur un travail fini, une fenêtre demande s'il faut le fusionner dans main. Après y, elle dit que le travail est fusionné dans main.](../../../../../public/films/merge.webp)
+*`m` pose la question, et seul `y` fusionne. Ici, le projet est sur cette machine seulement.*
 
 Ce qui se passe ensuite dépend de votre projet :
 
@@ -83,9 +89,6 @@ fusion. [Ce que volee fait, étape par étape](who-does-what.md#ce-qui-se-passe-
 Avec la 0.30.0, si vous avez ouvert le travail depuis Messages, la ligne du bas peut dire après une fusion *That
 request is gone... Nothing was sent.* (cette demande n'est plus là, rien n'a été envoyé). **Le travail est quand
 même fusionné** si la fenêtre dit `Merged` (fusionné), ou si le Journal le dit.
-
-<!-- PICTURE: the merge window, with the pull request, the commit and "y merge esc cancel".
-     Recorded screen: act__tests__merge_100x30. -->
 
 ## Quand volee refuse de fusionner
 

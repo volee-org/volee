@@ -18,8 +18,8 @@ The first time in a project, your agent may ask whether you trust the folder. An
 **You do not have to start agents this way.** One you open yourself in a terminal shows up in
 volee too. What a mission adds is a separate copy, a branch, and a list of actions.
 
-<!-- PICTURE: the window "new mission", filled, with WILL RUN.
-     Recorded screen: screen_tests__launch_100x30. -->
+![The menu opens with space, then a and w. In the window of a new mission, a sentence is typed: Show the empty state. The name show-empty-state comes by itself. After Enter, a new agent is in the tree.](../../../../public/films/launch.webp)
+*volee finds the name in your words. The demo starts nothing, and says so: for real, the conversation of the agent opens.*
 
 ## Write a good request
 

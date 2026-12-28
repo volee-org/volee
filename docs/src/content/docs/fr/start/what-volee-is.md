@@ -34,6 +34,9 @@ attention qui ne suit plus.
 - **Il distribue le travail, si vous voulez.** À un agent sur sa propre branche, ou à une petite équipe
   menée par l'un d'eux.
 
+![Dans l'arbre, la sélection part d'un worker en rouge, qui attend une autorisation. Elle monte au coordinateur de sa mission, puis au lead, et redescend jusqu'au worker.](../../../../../public/films/tree.webp)
+*Suivez la sélection : un worker, son coordinateur, puis le lead qui les dirige.*
+
 ## Ce qu'il ne fait pas
 
 - **Ce n'est pas une IA.** Les agents sont les vôtres, avec votre compte et vos réglages.

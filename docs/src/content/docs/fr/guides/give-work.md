@@ -21,8 +21,8 @@ Répondez-lui dans sa conversation.
 apparaît aussi dans volee. Une mission apporte en plus une copie séparée, une branche et une liste
 d'actions.
 
-<!-- PICTURE: the window "new mission", filled, with WILL RUN.
-     Recorded screen: screen_tests__launch_100x30. -->
+![Le menu s'ouvre avec espace, puis a et w. Dans la fenêtre d'une nouvelle mission, une phrase est tapée : Show the empty state. Le nom show-empty-state vient tout seul. Après Entrée, un nouvel agent est dans l'arbre.](../../../../../public/films/launch.webp)
+*volee tire le nom de vos mots. La démo ne lance rien, et le dit : en vrai, la conversation de l'agent s'ouvre.*
 
 ## Écrire une bonne demande
 
