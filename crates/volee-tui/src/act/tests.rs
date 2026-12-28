@@ -296,7 +296,7 @@ fn a_question_of_no_listed_agent_waits_in_messages() {
     app.now += READ_MS;
     // It has no terminal to leave it to.
     assert_eq!(keys(&mut app, "t"), None);
-    assert!(!screen(&mut app).contains("own terminal ask"));
+    assert!(!screen(&mut app).contains("in its own terminal"));
     app.now += 60_000;
     keys(&mut app, "1");
     assert!(matches!(

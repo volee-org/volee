@@ -121,7 +121,7 @@ pub(crate) struct Item {
     /// The digit of the first choice: the others keep theirs when one is gone.
     pub(crate) first: usize,
     pub(crate) since: Option<i64>,
-    /// When its terminal asks instead.
+    /// When volee holds it no more: only its terminal asks then.
     pub(crate) ends: Option<i64>,
     /// Lines added, lines removed, and the rest in words.
     pub(crate) delta: Option<(String, String, String)>,
@@ -681,8 +681,8 @@ pub(super) fn verdict(go: Go, card: &DecisionCard) -> Option<Decision> {
 }
 
 fn terminal() -> Choice {
-    let does = "volee stops holding it, and nothing is answered here.";
-    choice("Let its own terminal ask", does, Go::Terminal)
+    let does = "Its terminal asks it already. volee sends nothing, and holds it no more.";
+    choice("Answer it in its own terminal", does, Go::Terminal)
 }
 
 fn permission(item: &mut Item, card: &DecisionCard, held: bool) {

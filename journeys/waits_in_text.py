@@ -29,6 +29,7 @@ import shlex
 import signal
 import time
 
+import common as C
 import journey as J
 import nomux as N
 import ours
@@ -69,7 +70,7 @@ def asking(j, ui, label, question, header, first, second):
     """An agent whose question volee holds, selected, with its card on the screen."""
     agent = j.agent(label, ASK_ONE.format(question, header, first, second))
     j.require("it is selected: " + label, select(ui, agent.name))
-    j.require("its question shows as a card: " + question, ui.card(question, second))
+    j.require("its question shows in the panel: " + question, ui.card(question, second))
     return agent
 
 
@@ -116,7 +117,7 @@ def run(j):
 
     # ---- 2. seen, counted, answered in one gesture ---------------------------------------------
     ui = j.interface()
-    j.require("the interface is up", ui.sees("1 Tree"))
+    j.require("the interface is up", C.up(ui), ui.screen())
     j.require("the agent is selected", select(ui, agent.name))
     j.check("it is said to wait, with its sentence", ui.sees("Seems to wait for you", "ton accord"))
     ui.show("the agent that waits in its words")
@@ -137,7 +138,7 @@ def run(j):
 
     # ---- 3. it does not wait for me ---------------------------------------------------------------
     before = len(agent.prompts())
-    j.require("the key is offered", ui.sees("x It does not wait for me"))
+    j.require("the key is offered", ui.sees("x not waiting"), ui.screen())
     time.sleep(1)
     ui.keys("x")
     j.check("x sets it aside", j.wait(lambda: not wait_of(j, agent), 20, 1), wait_of(j, agent))
@@ -160,8 +161,9 @@ def run(j):
             and "your yes to the release" in wait_of(j, said).get("why", ""), wait_of(j, said))
     j.require("it is selected", select(ui, said.name))
     j.check("the screen says it without a doubt",
-            ui.sees("Waits for you: your yes to the release"))
-    j.check("and offers no key to set it aside", ui.lacks("x It does not wait", timeout=3))
+            ui.sees("Waits for you:", "your yes") and "Seems to wait" not in ui.screen(),
+            ui.screen())
+    j.check("and offers no key to set it aside", ui.lacks("x not waiting", timeout=3))
     ui.keys("x")
     time.sleep(3)
     j.check("x does nothing there", wait_of(j, said).get("declared"), wait_of(j, said))
@@ -170,18 +172,19 @@ def run(j):
     asks = j.agent("asks", ASK)
     # The panel shows what the selected agent asks, and only it.
     j.require("the agent that asks is selected", select(ui, asks.name))
-    j.require("the question shows as a card", ui.card("Which tree?", "Pine"))
+    j.require("the question shows in the panel", ui.card("Which tree?", "Pine"))
     j.require("and in the agent's terminal", asks.pane.sees("Which tree?", DIALOG, timeout=15))
     j.stop_daemon()
     j.require("the daemon starts again", j.start_daemon())
     j.require("the agent is selected", select(ui, asks.name))
     j.check("volee still says that it asks, and where the answer goes",
-            ui.sees("volee no longer holds this question", timeout=40))
+            ui.sees("volee no longer holds this", timeout=40), ui.screen())
     ui.show("the question after a restart of the daemon")
     j.check("the dialog is still open in the agent's terminal", asks.pane.sees("Which tree?", DIALOG))
     # Messages takes the person there, to write: the dialog has their keys (ADR 0064).
-    ui.keys("3")
-    j.require("Messages shows it", ui.sees("Which tree?", asks.name, "i write"), ui.screen())
+    C.show(ui, "Messages")
+    j.require("Messages shows it", ui.card("Which tree?", asks.name, "1 Open its conversation"),
+              ui.screen())
     j.require("i opens the agent's conversation, in INSERT", N.write(ui, asks.name), ui.screen())
     j.require("with its dialog", ui.sees("Which tree?", DIALOG), ui.screen())
     ui.show("the dialog, in volee")
@@ -193,12 +196,12 @@ def run(j):
     j.require("ctrl+q, twice, goes back to Messages", N.leave(ui, asks.name))
     time.sleep(1)
     ui.keys("q")
-    j.require("and q to the Tree", ui.sees("[1 Tree]"), ui.screen()[:300])
-    j.check("and the question leaves volee", ui.lacks("volee no longer holds this question",
+    j.require("and q to the tree", C.up(ui), ui.screen()[:300])
+    j.check("and the question leaves volee", ui.lacks("volee no longer holds this",
                                                       timeout=30))
 
     # ---- 6. killed while it asks: the answer starts it again -----------------------------------------
-    X = "x it does not wait for me"
+    X = "x not waiting"
     killed = asking(j, ui, "killed", "Which river?", "River", "Loire", "Rhone")
     j.check("no key sets it aside while its agent is there", X not in ui.screen())
     end(j, killed, signal.SIGKILL)
@@ -213,9 +216,9 @@ def run(j):
             listed(j).get(killed.name))
     ui.show("the question of a killed agent")
     ui.keys("o")
-    j.require("o opens it", ui.sees("Loire", "Rhone", "Other answer"))
-    time.sleep(1)
-    ui.keys("2", "Enter")
+    j.require("o opens it in Messages", ui.card("Which river?", "1 Loire", "2 Rhone"), ui.screen())
+    j.require("the second answer is chosen, then sent", C.answer(ui, "2"), ui.screen())
+    C.back(ui)
     j.check("the answer starts the same conversation again",
             j.wait(lambda: running(j, killed.session_id), 60, 1), killed.listed())
     j.check("and reaches it, once", j.wait(

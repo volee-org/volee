@@ -1554,3 +1554,51 @@ fn quitting_the_demo_sends_nothing_to_the_daemon() {
     answer(&mut app, '1');
     assert!(matches!(app.last_answers()[..], [Call::Opinion(_)]));
 }
+
+/// The top line, the window and `n` agree on who still waits.
+#[test]
+fn who_was_answered_waits_no_more_until_the_answer_is_taken_back() {
+    for size in SIZES {
+        let mut app = inbox(night());
+        let top = |app: &mut App| {
+            let shown = screen(app, size);
+            shown.lines().next().unwrap_or_default().to_owned()
+        };
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "{size:?}");
+        select(&mut app, "volee-0-25-0");
+        digit(&mut app, '1');
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "only chosen");
+        key(&mut app, KeyCode::Enter);
+        let shown = screen(&mut app, size);
+        assert!(top(&mut app).contains("◉ 2 wait for you"), "{shown}");
+        assert!(shown.contains("2 to answer"), "{shown}");
+        for _ in 0..6 {
+            key(&mut app, KeyCode::Char('n'));
+            assert_ne!(app.selected.as_deref(), Some("volee-0-25-0"));
+        }
+        key(&mut app, KeyCode::Char('u'));
+        let shown = screen(&mut app, size);
+        assert!(top(&mut app).contains("◉ 3 wait for you"), "{shown}");
+        assert!(shown.contains("3 to answer"), "{shown}");
+    }
+}
+
+/// Claude Code shows its own dialog while volee holds the request.
+#[test]
+fn a_held_request_says_that_its_terminal_asks_too() {
+    for size in SIZES {
+        let mut app = inbox(night());
+        select(&mut app, "actions-daemon");
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("its terminal asks too"), "{shown}");
+        let ends = app.inbox_item().and_then(|item| item.ends).unwrap();
+        app.now = ends - 40_000;
+        let shown = screen(&mut app, size);
+        assert!(shown.contains("40 s"), "{shown}");
+        assert!(!shown.contains("asks too"), "{shown}");
+        // An agent that asked with `ask_human` has no dialog.
+        select(&mut app, "volee-0-25-0");
+        let shown = screen(&mut app, size);
+        assert!(!shown.contains("asks too"), "{shown}");
+    }
+}
