@@ -469,6 +469,10 @@ fn help(app: &App, buffer: &mut Buffer, area: Rect) {
             text,
         ),
         (
+            "  s            the list: most urgent, latest, by name",
+            text,
+        ),
+        (
             "  + -  . /     tree: closer, whole; show ended sessions; filter",
             text,
         ),
