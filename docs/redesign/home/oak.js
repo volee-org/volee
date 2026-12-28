@@ -77,7 +77,7 @@ function layout() {
   S = { ...L, key, bg: paint(L, site.theme) }; cv.width = S.bg.w; cv.height = S.bg.h; cv.style.width = S.bg.w * S.P / K + 'px'; cv.style.height = S.bg.h * S.P / K + 'px'; S.im = new ImageData(S.bg.w, S.bg.h);
   S.birds = SEATS.map(([id, at, q], i) => {
     const a = Demo.E.agent(id), role = a.role === 'lead' ? 'lead' : a.role === 'mission' ? 'coord' : 'worker', b = S.br[at], u = S.u[['lead', 'coord', 'worker'].indexOf(role)], s = b ? b[2] * q : 0;
-    return { id, u, role, c: num(PALETTES.dark[a.coat]), scarf: num(PALETTES.dark[a.scarf]), off: i * 7, nest: 0, x: b ? S.tx + b[0] * s : S.tx, y: b ? topline(b, s) : S.top, d: b ? b[0] : -1, nx: b ? S.tx + b[0] * (s + 13 * u) : 0, ny: b ? topline(b, s + 13 * u) : 0 };
+    return { id, u, role, c: num(PALETTES.dark[a.coat]), coat: num(PALETTES.dark[a.coat]), scarf: num(PALETTES.dark[a.scarf ?? a.coat]), off: i * 7, nest: 0, x: b ? S.tx + b[0] * s : S.tx, y: b ? topline(b, s) : S.top, d: b ? b[0] : -1, nx: b ? S.tx + b[0] * (s + 13 * u) : 0, ny: b ? topline(b, s + 13 * u) : 0 };
   });
 }
 /* The question of search-spike, in words above its head: the one that waits on the screen below. */
@@ -102,7 +102,7 @@ function draw() {
 }
 function tick() {
   const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; layout(); if (!S) return; grain(K); if (!still()) T++;
-  for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
+  for (const b of S.birds) { const a = Demo.E.agent(b.id); b.state = Tree.waits(a) ? 'wait' : ({ working: 'work', finished: 'done', result: 'done', idle: 'sleep' })[a.status] ?? 'watch'; b.c = b.state === 'wait' ? M.red : b.coat; /* nobody wears red: it says who waits */ b.nest = b.role === 'worker' && b.state === 'work' ? 6 + Math.floor(T / 60) % 12 : b.state === 'done' && b.role !== 'lead' ? 14 : 0; }
   draw(); speech();
 }
 return { get scene() { return S; }, begin() { site.on.theme.push(tick); site.on.tick.push(tick); new ResizeObserver(tick).observe(cv.parentElement); addEventListener('scroll', () => { if (still()) tick(); }, { passive: true }); tick(); } };

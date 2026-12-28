@@ -9,7 +9,7 @@ const Guide = (() => {
   const reach = [
     () => seen.has('sent:question') ? 4 : spike('question') ? (E.picks[E.line] !== undefined || E.words[E.line] || E.field ? 3 : 2) : E.win === 'messages' ? 1 : 0,
     () => seen.has('refused') ? 3 : E.given.some(g => g.id === 'search-spike' && !g.sent && g.go === 'deny') ? 3 : spike('permission') ? (E.picks[E.line] === 1 || E.words[E.line] ? 2 : 1) : 0,
-    () => seen.has('merged:docs-fix') ? 4 : E.win === 'merge' ? 3 : E.me.id === 'docs-fix' && E.stack[0] === 'work' ? (seen.has('diff:docs-fix') && E.win !== 'diff' ? 2 : 1) : 0,
+    () => seen.has('merged:docs-fix') ? 4 : E.win === 'merge' ? 3 : E.me.id === 'docs-fix' && ['result', 'work'].includes(E.stack[0]) ? (seen.has('diff:docs-fix') && E.win !== 'diff' ? 2 : 1) : 0,
   ];
   function start(i) {
     at = i; step = 0; wrong = false; off = false; const spikeAgent = E.agent('search-spike');

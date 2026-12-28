@@ -13,9 +13,11 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
 /* The light colours of the program are too pale for small text on a web page:
    each one goes darker until it reads at 4.6 on the ground of the cursor line. */
 for (const p of Object.values(PALETTES)) {
+  /* The grounds of the birds and of their two letters, from the colours as they are. */
+  for (const k of ['mauve', 'green', 'peach', 'sky', 'pink', 'lavender', 'yellow', 'teal']) { p['tile-' + k] = blend(p.base, p[k], .25); p['nest-' + k] = blend(p.base, p[k], .38); }
   const ground = blend(p.base, p.text, .1), ink = lum(p.base) > .5 ? '11111b' : 'ffffff';
   p.frame = p.faint;
-  for (const k in p) if (!['base', 'faint', 'frame'].includes(k)) for (let i = 0; i < 40 && contrast(p[k], ground) < 4.6; i++) p[k] = blend(p[k], ink, .05);
+  for (const k in p) if (!['base', 'faint', 'frame'].includes(k) && !k.includes('-')) for (let i = 0; i < 40 && contrast(p[k], ground) < 4.6; i++) p[k] = blend(p[k], ink, .05);
   p.low = blend(p.base, p.text, .06); p.high = ground; p.soft = blend(p.text, p.base, .2);
 }
 
@@ -32,7 +34,8 @@ const FRAMES = { heavy: '┏┓┗┛━┃', plain: '╭╮╰╯─│', windo
 
 class Grid {
   constructor(w, h) { this.w = w; this.h = h; this.hits = []; this.faces = []; this.cells = Array.from({ length: w * h }, () => ({ c: ' ', f: 'text', g: 0, b: 0 })); }
-  set(x, y, c, f = 'text', b = 0, g) { if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const q = this.cells[y * this.w + x]; q.c = c; q.f = f; q.b = b; if (g !== undefined) q.g = g; }
+  /* `clip`: the lines a drawing may touch. */
+  set(x, y, c, f = 'text', b = 0, g) { if (x < 0 || y < 0 || x >= this.w || y >= this.h || this.clip && (y < this.clip[0] || y >= this.clip[1])) return; const q = this.cells[y * this.w + x]; q.c = c; q.f = f; q.b = b; if (g !== undefined) q.g = g; }
   /* Writes `s` in at most `w` cells; gives back where it ends. */
   put(x, y, s, f = 'text', o = {}) { const t = fit(s, Math.min(o.w ?? 1e9, this.w - x)); let i = x; for (const c of t) this.set(i++, y, c, f, o.b, o.g); return i; }
   ground(x, y, w, h, g) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < this.w && j < this.h) this.cells[j * this.w + i].g = g; }
@@ -46,16 +49,16 @@ class Grid {
     if (title) this.put(x + 2, y, ` ${title} `, tone?.[0] ?? colour, { b: 1, g: tone?.[1], w: w - 4 });
     return { x: x + 1, y: y + 1, w: w - 2, h: h - 2 };
   }
-  hit(x, y, w, h, act) { this.hits.push({ x, y, w, h, act }); }
+  hit(x, y, w, h, act) { if (this.clip) { const y1 = Math.max(y, this.clip[0]); h = Math.min(y + h, this.clip[1]) - y1; y = y1; if (h < 1) return; } this.hits.push({ x, y, w, h, act }); }
   /* "↵ open   d diff": the key in lavender, the word dim, and a click presses it. */
   keys(x, y, text, room, press, o = {}) {
     const parts = text.split(/ {2,}/).filter(Boolean), gap = o.gap ?? 3;
     while (parts.length > 1 && parts.reduce((n, p) => n + len(p) + gap, -gap) > room) parts.pop();
-    for (const p of parts) { const at = p.indexOf(' '), k = at < 0 ? p : p.slice(0, at), end = this.put(x, y, k, 'lavender', { b: 1, w: room }); const stop = at < 0 ? end : this.put(end, y, p.slice(at), o.tone ?? 'dim', { w: Math.max(0, room - len(k)) }); if (press && !/[↑–-]\S/.test(k)) this.hit(x, y, stop - x, 1, { key: k }); room -= stop - x + gap; x = stop + gap; }
+    for (const p of parts) { const at = p.indexOf(' '), k = at < 0 ? p : p.slice(0, at), end = this.put(x, y, k, 'lavender', { b: !o.plain, w: room }); const stop = at < 0 ? end : this.put(end, y, p.slice(at), o.tone ?? 'dim', { w: Math.max(0, room - len(k)) }); if (press && !/[↑–-]\S/.test(k)) this.hit(x, y, stop - x, 1, { key: k }); room -= stop - x + gap; x = stop + gap; }
     return x - gap;
   }
-  /* What is behind a window goes toward the ground; the last line stays. */
-  fade(keep) { for (let y = 0; y < this.h - 1; y++) for (let x = 0; x < this.w; x++) { if (x >= keep.x && x < keep.x + keep.w && y >= keep.y && y < keep.y + keep.h) continue; const q = this.cells[y * this.w + x]; q.d = 1; q.b = 0; } this.hits = []; this.faces = []; }
+  /* What is behind a window goes toward the ground; the last line stays, and what is above `from`. */
+  fade(keep, from = 0) { for (let y = from; y < this.h - 1; y++) for (let x = 0; x < this.w; x++) { if (x >= keep.x && x < keep.x + keep.w && y >= keep.y && y < keep.y + keep.h) continue; const q = this.cells[y * this.w + x]; q.d = 1; q.b = 0; } this.hits = []; this.faces = []; }
   /* A piece of the screen, as a screen of its own. */
   cut(x, y, w, h) {
     const g = new Grid(w, h);

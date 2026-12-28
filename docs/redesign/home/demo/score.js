@@ -26,15 +26,16 @@ const Score = (() => {
     [ // the change
       { at: .02, do: 'esc', show: ['esc', 'back'] },
       { at: .12, do: { pick: 'docs-fix' }, show: ['click', 'docs-fix'] },
-      { at: .26, do: 'o', show: ['o', 'read'] },
+      { at: .24, do: 'o', show: ['o', 'result'] },
       { at: .54, do: 'd', show: ['d', 'diff'], still: true },
     ],
     [ // the merge
       { at: .02, do: 'esc', show: ['esc', 'back'] },
-      { at: .16, do: 'm', show: ['m', 'merge'], still: true },
-      { at: .46, do: 'y', show: ['y', 'yes'], wait: 600 },
-      { at: .64, do: 'esc', show: ['esc', 'back'] }, { at: .72, do: 'esc', show: ['esc', 'back'] },
-      { at: .82, do: 'J', show: ['J', 'Journal'] },
+      { at: .12, do: 'm', show: ['m', 'the work'] },
+      { at: .32, do: 'm', show: ['m', 'merge'], still: true },
+      { at: .52, do: 'y', show: ['y', 'yes'], wait: 600 },
+      { at: .68, do: 'esc', show: ['esc', 'back'] }, { at: .75, do: 'esc', show: ['esc', 'back'] },
+      { at: .84, do: 'J', show: ['J', 'Journal'] },
     ],
   ];
   const BEATS = STEPS.flatMap((s, step) => s.map(b => ({ ...b, step, pos: step + b.at })));

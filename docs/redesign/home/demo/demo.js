@@ -36,10 +36,10 @@ const Demo = (() => {
     while (faces.length < grid.faces.length) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); box.append(c); faces.push(c); }
     faces.forEach((c, i) => {
       const f = grid.faces[i]; c.hidden = !f; if (!f) return;
-      const P = PALETTES[site.theme], raw = PALETTES.dark, wait = Tree.waits(f.a), eye = f.a.status === 'idle' ? 'closed' : !f.still && !still() && beat % 47 < 2 ? 'closed' : wait ? 'wide' : 'open', key = [f.a.id, f.w, f.h, eye, site.theme, size.cw].join();
+      const P = PALETTES[site.theme], raw = PALETTES.dark, wait = Tree.waits(f.a), eye = f.a.status === 'idle' ? 'closed' : !f.still && !still() && beat % 47 < 2 ? 'closed' : wait ? 'wide' : 'open', key = [f.a.id, f.w, f.h, eye, wait, site.theme, size.cw].join();
       c.style.cssText = `left:${(size.x ?? 8) + f.x * size.cw}px;top:${(size.y ?? 4) + f.y * size.ch}px;width:${f.w * size.cw}px;height:${f.h * size.ch}px`; if (c._k === key) return; c._k = key;
-      const h = f.h * 8, w = Math.round(h * f.w * size.cw / (f.h * size.ch)); c.width = w; c.height = h; const x = c.getContext('2d'), num = s => parseInt(s, 16); x.fillStyle = '#' + blend(raw[f.a.coat], P.base, .72); x.fillRect(0, 0, w, h);
-      grain(1); const b = bird({ u: 1, c: num(raw[f.a.coat]), pose: 'sit', eye, f: 0, twig: 0, led: LED.watch, role: f.a.role === 'lead' ? 'lead' : f.a.role === 'mission' ? 'coord' : 'worker', scarf: num(raw[f.a.scarf]), d: 1 });
+      const h = f.h * 8, w = Math.round(h * f.w * size.cw / (f.h * size.ch)); c.width = w; c.height = h; const x = c.getContext('2d'), num = s => parseInt(s, 16); x.fillStyle = '#' + P['nest-' + (f.a.scarf ?? f.a.coat)]; x.fillRect(0, 0, w, h);
+      grain(1); const b = bird({ u: 1, c: num(raw[wait ? 'red' : f.a.coat]), pose: 'sit', eye, f: 0, twig: 0, led: LED.watch, role: f.a.role === 'lead' ? 'lead' : f.a.role === 'mission' ? 'coord' : 'worker', scarf: num(raw[f.a.scarf ?? f.a.coat]), d: 1 });
       let top = b.h; b.px.forEach((p, k) => { if (p >= 0) top = Math.min(top, k / b.w | 0); }); const im = document.createElement('canvas'); im.width = b.w; im.height = b.h; const id = im.getContext('2d').createImageData(b.w, b.h); b.px.forEach((p, k) => { if (p >= 0) { id.data[k * 4] = p >> 16; id.data[k * 4 + 1] = p >> 8 & 255; id.data[k * 4 + 2] = p & 255; id.data[k * 4 + 3] = 255; } }); im.getContext('2d').putImageData(id, 0, 0);
       x.imageSmoothingEnabled = false; x.drawImage(im, Math.round(w / 2 - b.ax - 5), 1 - top);
     });
@@ -49,9 +49,9 @@ const Demo = (() => {
   function keysNow() {
     const w = E.win, it = E.item, K = [['esc', 'esc'], ['up', '↑'], ['down', '↓']];
     if (E.field) return [['esc', 'esc'], ['enter', '↵']];
-    if (!w) return [['up', '↑'], ['down', '↓'], ['enter', '↵', 'open'], ['M', 'M', 'Messages'], ['o', 'o', 'read'], ['v', 'v', E.shape === 'list' ? 'tree' : 'list'], ['J', 'J', 'Journal'], ['?', '?', 'keys']];
+    if (!w) return [['up', '↑'], ['down', '↓'], ['enter', '↵', 'open'], ['M', 'M', 'Messages'], ['o', 'o', 'detail'], ['v', 'v', E.shape === 'list' ? 'tree' : 'list'], ['J', 'J', 'Journal'], ['?', '?', 'keys']];
     if (w === 'messages') return it ? [...it.choices.map((c, i) => [String(i + 1), String(i + 1)]), ['enter', '↵', 'send'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']] : [['enter', '↵', 'next'], ['u', 'u', 'undo'], ['n', 'n', 'next'], ['esc', 'esc']];
-    if (w === 'work') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'merge') return [['y', 'y', 'merge'], ['esc', 'esc']];
+    if (w === 'result') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['o', 'o', 'talk'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'work') return [['d', 'd', 'diff'], ['m', 'm', 'merge'], ['r', 'r', 'review'], ['down', '↓'], ['up', '↑'], ['esc', 'esc']]; if (w === 'merge') return [['y', 'y', 'merge'], ['esc', 'esc']];
     if (w === 'view') return [['i', 'i', 'write'], ['d', 'd', 'diff'], ['esc', 'esc']]; return K;
   }
   let had = '';
@@ -65,7 +65,7 @@ const Demo = (() => {
   function speak() {
     const a = E.me, it = E.item, f = E.flown, n = E.waiting.length; let s;
     if (E.said) s = E.said.text; else if (E.field) s = `Writing. ${E.field.text ? '' : 'Enter sends, escape goes back.'}`; else if (E.win === 'messages') { if (E.between) s = 'Messages between agents.'; else if (it) { const p = E.picks[it.line]; s = p !== undefined && it.choices[p] ? `Chosen: ${p + 1}, ${it.choices[p].label}. Enter sends.` : `${Tree.name(it.a)}. ${it.ask} ${it.command ?? ''} ${it.effect?.text ?? ''} ${it.choices.map((c, i) => `${i + 1}: ${c.label}.`).join(' ')}`; } else if (f) s = f.sent ? 'Your answer arrived.' : `Your answer leaves in five seconds: ${f.label}. U takes it back.`; else s = WORDS.box.empty[0]; }
-    else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win) s = `Window: ${E.win}. Escape closes.`;
+    else if (E.win === 'result') s = `The result of ${Tree.name(a)}. ${E.work[a.id].says.join(' ')} D diff, M the whole work, escape closes.`; else if (E.win === 'work') s = `The work of ${Tree.name(a)}. ${E.work[a.id].summary} D diff, M merge, escape close.`; else if (E.win === 'merge') s = `Merge ${a.branch} into main? Y merges, escape cancels.`; else if (E.win === 'merged') s = fill(WORDS.merge.done, { name: Tree.name(a) }); else if (E.win === 'diff') s = `The diff of ${Tree.name(a)}: ${a.add} lines added, ${a.del} removed.`; else if (E.win) s = `Window: ${E.win}. Escape closes.`;
     else s = `${Tree.name(a)}, ${WORDS.status[a.status]}${a.doing ? ', ' + a.doing : ''}. ${n ? n + (n === 1 ? ' waits' : ' wait') + ' for you.' : 'Nothing waits for you.'}`;
     if (s !== spoken) { spoken = s; if (hand && (document.activeElement === box || pad.contains(document.activeElement))) say(s); }
   }

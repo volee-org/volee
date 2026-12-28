@@ -16,9 +16,9 @@ GUIDE.fr = {
         ['Appuyez sur <kbd>↵</kbd> pour envoyer le refus.', 'Un silence n’est jamais un oui : si vous ne faites rien, volee n’approuve rien.']],
         end: 'La commande n’a pas tourné. search-spike cherche un autre moyen.', wrong: 'Vous l’avez autorisée. Ici rien n’est effacé, mais dans un vrai projet le dossier serait perdu.' },
       { name: 'Relire, puis fusionner', steps: [
-        ['Choisissez <b>docs-fix</b>, puis appuyez sur <kbd>o</kbd>.', 'Son travail s’ouvre : ce qui est fait, ce qui reste, le risque.'],
+        ['Choisissez <b>docs-fix</b>, puis appuyez sur <kbd>o</kbd>.', 'Son résultat s’ouvre : ce qu’il a fait, et ce qu’il laisse ouvert.'],
         ['Appuyez sur <kbd>d</kbd> pour le diff, puis <kbd>esc</kbd>.', 'Lisez le changement avant qu’il entre dans main.'],
-        ['Appuyez sur <kbd>m</kbd>.', 'volee demande d’abord, et montre le commit exact qu’il fusionnerait.'],
+        ['Appuyez sur <kbd>m</kbd>, puis encore <kbd>m</kbd>.', 'Le travail entier vient d’abord, avec son risque. Puis volee demande, et montre le commit exact.'],
         ['Appuyez sur <kbd>y</kbd>.', 'Rien n’est fusionné ici avant votre <kbd>y</kbd>.']],
         end: 'C’est fusionné. La branche est toujours là, et <kbd>J</kbd> en garde la trace.' }],
     all: 'Vous avez vu la boucle : répondre, refuser, relire, fusionner.',

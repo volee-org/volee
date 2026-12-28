@@ -5,6 +5,8 @@
 const Tree = (() => {
   const W = WORDS, SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏', GAP = 2, LINK = 3;
   const SIZE = { lead: [44, 6], mission: [32, 5], one: [30, 10], worker: [25, 9] };
+  /* The activity of the last minutes, on the card of who works. */
+  const PULSE = { 'refunds-web': '▂▃▃▅▃▂▃▃▅▅▃▃▂▃', 'refunds-api': '▂▃▃▂▃▅▃▃', 'search-spike': '▂▃▅▃▃▂▃▃▃', 'docs-fix': '▃▂▃▃' };
   const age = m => m < 1 ? '<1 min' : m < 60 ? `${Math.floor(m)} min` : `${Math.floor(m / 60)} h`;
   const tone = s => ({ permission: 'red', question: 'red', finished: 'green', result: 'green', working: 'blue' })[s] ?? 'dim';
   const waits = a => a.status === 'permission' || a.status === 'question';
@@ -58,32 +60,32 @@ const Tree = (() => {
 
   function card(g, x, y, n, m) {
     const { a, w, h } = n, on = a.id === m.selected, lit = m.lit === a.id, call = waits(a), W1 = w - 4;
-    const frame = lit ? tone(a.status) : on ? 'lavender' : call ? 'red' : 'faint';
+    const frame = lit ? tone(a.status) : call ? 'red' : on ? 'lavender' : a.status === 'finished' || a.status === 'result' ? 'green' : 'faint';
     const title = a.role === 'lead' ? `${name(a)} · ${a.model}` : a.role === 'mission' && !a.one ? `${name(a)} · ${a.model}` : name(a);
-    g.box(x, y, w, h, on || lit ? 'heavy' : 'plain', frame, title, [on ? 'lavender' : m.colour(a)]);
+    g.box(x, y, w, h, on || lit ? 'heavy' : 'plain', frame, title, [on ? 'lavender' : call ? 'red' : 'mauve']);
     const mark = a.status === 'working' && m.moves ? SPIN[m.beat % 10] : W.glyph[a.status];
     const lines = [[`${mark} ${W.status[a.status]} · ${age(a.min)}`, tone(a.status)]];
     if (a.opinion) lines.push([`◐ ${a.opinion.about}`, 'yellow']);
     const ctx = big => { const n = big ? 12 : 8, f = Math.round(a.ctx / 100 * n); return [`ctx ${'▰'.repeat(f)}${'▱'.repeat(n - f)} ${a.ctx}%`, 'dim']; };
-    if (a.role === 'lead') { const k = kids(m.agents, a), one = k.reduce((s, c) => s + kids(m.agents, c).length, 0); lines.push([fill(W.tree.lead, { m: k.length, w: one }), 'dim'], ctx(1), [a.repo, 'dim']); }
+    if (a.role === 'lead') { const k = kids(m.agents, a), one = k.reduce((s, c) => s + kids(m.agents, c).length, 0); lines.push([fill(W.tree.lead, { m: k.length, w: one }), 'text'], ctx(1), [a.repo, 'dim']); }
     else if (a.role === 'mission' && !a.one) lines.push([a.repo, 'text'], ctx(1));
     else {
       if (a.one) lines.push([a.about, 'text']);
-      lines.push([a.branch, 'text'], [a.model, 'dim'], ctx(0));
-      if (changes(a)) lines.push([changes(a), 'text']);
+      lines.push([a.branch, 'text'], [a.model, 'dim'], a.status === 'working' ? [PULSE[a.id] ?? '', 'blue', 1] : ['', 'text'], ctx(0));
+      if (a.status === 'merged') lines.push([fill(W.tree.merged, { tip: a.tip }), 'text']); else if (changes(a)) lines.push([changes(a), 'text']);
       if (a.next) lines.push([a.next, 'dim']);
       if (a.doing) lines.push([a.doing, 'dim']);
     }
-    lines.slice(0, h - 2).forEach(([s, c], i) => g.put(x + 2, y + 1 + i, s, c, { w: W1 }));
+    lines.slice(0, h - 2).forEach(([s, c, right], i) => g.put(right ? x + 2 + Math.max(0, W1 - len(s)) : x + 2, y + 1 + i, s, c, { w: W1 }));
     g.hit(x, y, w, h, { pick: a.id });
-    if (on) { const t = [W.tree.card.zoom, call || a.opinion ? W.tree.card.answer : a.status === 'finished' || a.status === 'result' ? W.tree.card.read : W.tree.card.open]; const s = ` ${t.join(' · ')} `; if (len(s) <= w - 4) { g.put(x + 2, y + h - 1, s, 'lavender'); g.hit(x + 2 + s.indexOf(t[1]), y + h - 1, len(t[1]), 1, { key: t[1].split(' ')[0] }); } }
+    if (on) { const C = W.tree.card, t = [C.zoom, call ? C.answer : a.status === 'finished' ? C.read : a.status === 'result' ? C.result : C.detail]; const s = ` ${t.join(' · ')} `; if (len(s) <= w - 4) { g.put(x + 2, y + h - 1, s, 'lavender'); g.hit(x + 2 + s.indexOf(t[1]), y + h - 1, len(t[1]), 1, { key: t[1].split(' ')[0] }); } }
     (a.drones ?? []).forEach((d, i) => { const [still, turn, , what, min, failed] = d, yy = y + h + i; g.put(x + 2, yy, '╰─', 'faint'); const c = failed ? 'red' : 'blue'; g.put(x + 4, yy, m.moves && (Math.floor(m.beat / 4) + i) % 2 ? turn : still, c); g.put(x + 6, yy, what, 'dim', { w: 10 }); g.put(x + 17, yy, `${failed ? '✗' : m.moves ? SPIN[(m.beat + i) % 10] : '●'} ${age(min)}`, c); });
   }
 
   function cards(g, r, m, p) {
     const ox = r.x + Math.max(1, Math.floor((r.w - p.w) / 2)), on = p.nodes.find(n => n.a.id === m.selected);
     let oy = r.y; if (p.h > r.h && on) oy = r.y - Math.min(Math.max(0, on.end - r.h), p.h - r.h);
-    const seen = y => y >= r.y && y < r.y + r.h;
+    const seen = y => y >= r.y && y < r.y + r.h; g.clip = [r.y, r.y + r.h];
     for (const n of p.nodes) if (n.kids.length) {
       const cx = ox + n.x + Math.floor(n.w / 2), y = oy + n.y + n.h, xs = n.kids.map(k => ox + k.x + Math.floor(k.w / 2));
       const lo = Math.min(cx, ...xs), hi = Math.max(cx, ...xs), bar = y + 1;
@@ -91,7 +93,12 @@ const Tree = (() => {
       dot(cx, y, '┊'); for (let x = lo; x <= hi; x++) dot(x, bar, '┈'); xs.concat(cx).forEach(x => dot(x, bar, '•')); xs.forEach(x => dot(x, y + 2, '┊'));
       if (m.moves) n.kids.forEach((k, i) => { if (k.a.status !== 'working') return; const path = [[cx, y]]; const d = Math.sign(xs[i] - cx); for (let x = cx; x !== xs[i] + d || !d; x += d) { path.push([x, bar]); if (!d) break; } path.push([xs[i], y + 2]); path.forEach(([x, yy], j) => { if ((((j - Math.floor(m.beat / 2)) % 6) + 6) % 6 === 0) dot(x, yy, '•', 'blue'); }); });
     }
-    for (const n of p.nodes) if (oy + n.y >= r.y && oy + n.y + n.h <= r.y + r.h) card(g, ox + n.x, oy + n.y, n, m);
+    for (const n of p.nodes) if (oy + n.y + n.h + (n.a.drones?.length ?? 0) > r.y && oy + n.y < r.y + r.h) card(g, ox + n.x, oy + n.y, n, m);
+    g.clip = null;
+    /* What is not whole on the screen is counted on the border. */
+    const above = p.nodes.filter(n => oy + n.y < r.y), below = p.nodes.filter(n => oy + n.y + n.h + (n.a.drones?.length ?? 0) > r.y + r.h), hid = below.filter(n => waits(n.a)).length;
+    if (above.length) { const s = ` ${fill(W.tree.above, { n: above.length })} `; if (r.x + r.w - 1 - len(s) >= (m.free ?? 0)) g.put(r.x + r.w - 1 - len(s), r.y - 1, s, 'lavender', { b: 1 }); }
+    if (below.length) g.put(r.x + 1, r.y + r.h, ` ${fill(W.tree.below, { n: below.length })}${hid ? fill(W.tree.waits, { n: hid }) : ''} `, hid ? 'red' : 'lavender', { b: 1 });
     return oy + p.h;
   }
 

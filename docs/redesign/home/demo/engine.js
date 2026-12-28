@@ -34,7 +34,7 @@ class Engine {
     for (const a of all) if (a.ask) { const line = `${a.id}:${a.ask.kind}`; if (open(line)) out.push(this.request(a, line)); }
     for (const a of all) if (a.opinion) { const line = `${a.id}:opinion`; if (open(line)) out.push({ line, a, group: 'opinion', kind: 'opinion', min: a.opinion.min, title: a.opinion.about, ask: a.opinion.ask, look: a.opinion.look, choices: a.opinion.options.map(([label, what]) => ({ label, what, go: 'answer' })), own: B.ownWords }); }
     for (const a of all) if (a.status === 'finished') out.push({ line: `${a.id}:read`, a, group: 'read', kind: 'finished', min: a.min, title: `+${a.add} −${a.del} · ${this.files(a)}`, delta: 1, ask: fill(B.finishedAbout, { about: a.about }), own: B.write, choices: [{ label: B.merge, what: B.mergeWhat, go: 'merge' }, { label: B.change, what: B.changeWhat, go: 'read' }, { label: B.fix, what: B.fixWhat, go: 'fix' }] });
-      else if (a.status === 'result') out.push({ line: `${a.id}:read`, a, group: 'read', kind: 'result', min: a.min, title: a.about, ask: a.about, own: B.write, choices: [{ label: B.result1, what: B.result1What, go: 'read' }] });
+      else if (a.status === 'result') out.push({ line: `${a.id}:read`, a, group: 'read', kind: 'result', min: a.min, title: a.did, ask: a.about, own: B.write, choices: [{ label: B.result1, what: B.result1What, go: 'read' }] });
     return out;
   }
   files(a) { return `${a.files} file${a.files === 1 ? '' : 's'} · ${a.ahead} commit${a.ahead === 1 ? '' : 's'}`; }
@@ -45,7 +45,7 @@ class Engine {
     const choices = [{ label: B.allow, go: 'allow' }, { label: B.deny, go: 'deny' }];
     if (q.rule) choices.push({ label: B.always, what: fill(B.alwaysWhat, { rule: q.rule }), go: 'always' });
     choices.push({ label: B.terminal, what: B.terminalWhat, go: 'terminal' });
-    return { ...base, title: q.command, ask: B.wants, command: q.command, why: q.why, effect: q.deletes ? { text: fill(WORDS.effect.rm, { what: q.deletes }), tone: 'red' } : null, choices };
+    return { ...base, title: `Bash: ${q.command}`, ask: B.wants, command: q.command, why: q.why, effect: q.deletes ? { text: fill(WORDS.effect.rm, { what: q.deletes }), tone: 'red' } : null, choices };
   }
   get waiting() { return this.items().filter(i => i.group === 'ask'); }
   get item() { return this.items().find(i => i.line === this.line) ?? null; }
@@ -67,7 +67,7 @@ class Engine {
     const it = this.item; if (!it) return; if (this.now - this.shownAt < READ_MS) return this.say(WORDS.box.came);
     const n = this.picks[it.line], own = this.words[it.line], c = own ? { label: it.kind === 'permission' ? `${WORDS.box.deny}: ${own}` : own, go: it.kind === 'permission' ? 'deny' : 'answer', own } : it.choices[n];
     if (!c) return this.say(WORDS.said.chooseFirst);
-    if (c.go === 'merge') { this.selected = it.a.id; this.stack = ['work']; this.note('work', it.a.id); return; }
+    if (c.go === 'merge') { this.openReview(it.a.id); return this.say(WORDS.said.readFirst); }
     if (c.go === 'read') return this.openWork(it.a.id);
     if (c.go === 'fix') return this.write(it.a, 'fix'); if (c.go === 'talk') return this.talk(it.a.id);
     this.given.push({ line: it.line, item: it, id: it.a.id, name: Tree.name(it.a), label: c.label, go: c.go, own: c.own, leaves: this.now + UNDO_MS, sent: false });
@@ -92,7 +92,9 @@ class Engine {
   record(kind, a, text) { this.journal.unshift({ at: this.now, kind, repo: a.repo, branch: a.branch, text }); this.at.journal = 0; }
 
   /* --------------------------------------------------------------- finished work */
-  openWork(id) { const a = this.agent(id); this.selected = id; this.stack = ['work']; this.scroll = 0; if (a.status === 'result') a.wasRead = true; this.note('work', id); }
+  openWork(id) { const a = this.agent(id); this.selected = id; this.stack = ['result']; this.scroll = 0; if (a.status === 'result') a.wasRead = true; this.note('work', id); }
+  /* The whole work, with its risk: `m` goes through it before it asks. */
+  openReview(id) { this.selected = id; this.stack = ['work']; this.scroll = 0; this.note('work', id); }
   openDiff() {
     const a = this.me; if (a.status === 'merged') return this.say(WORDS.said.mergedDiff, { name: Tree.name(a) });
     if (!TEAM.diff[a.id]) return this.say(WORDS.said.noDiff, { name: Tree.name(a) });
@@ -102,7 +104,7 @@ class Engine {
   askMerge() { const a = this.me; if (a.status !== 'finished') return this.notWork(a); this.stack.push('merge'); this.shownAt = this.now; this.note('merge?', a.id); }
   merge() {
     if (this.now - this.shownAt < GUARD_MS) return this.say(WORDS.said.early); const a = this.me;
-    a.status = 'merged'; a.at = this.now; a.ahead = 0; this.record('merge', a, fill(WORDS.merge.done, { name: Tree.name(a) }));
+    a.status = 'merged'; a.at = this.now; a.ahead = 0; a.tip = this.work[a.id].tip; this.record('merge', a, fill(WORDS.merge.done, { name: Tree.name(a) }));
     const t = this.trees.find(t => t[3] === Tree.name(a)); if (t) t[2] = 0; this.stack = ['work', 'merged']; this.lit = { id: a.id, at: this.now }; this.note('merged', a.id);
   }
   review() { const w = this.work[this.selected]; if (!w?.finding) return this.notWork(this.me); if (w.review) return this.say(WORDS.said.reviewed); w.review = 'running'; this.later.push({ at: this.now + 1800, what: 'reviewed', id: this.selected }); }
@@ -133,6 +135,11 @@ class Engine {
       if (k === 'd') return this.openDiff(); if (k === ']' || k === '[') { const l = this.agents, i = l.indexOf(this.me); this.selected = l[(i + (k === ']' ? 1 : l.length - 1)) % l.length].id; return; }
       if (k === 'n') return this.openBox(); if (by) return; return this.absent(k);
     }
+    if (w === 'result') {
+      if (by) { this.scroll = Math.max(0, this.scroll + by); return; } const a = this.me;
+      if (k === 'o' || k === 'enter') return this.talk(a.id); if (k === 'd') return this.openDiff(); if (k === 'w' || k === 'i') return this.write(a, 'write');
+      if ('mrf'.includes(k)) return this.onWork(k, a); return this.absent(k);
+    }
     if (w === 'work') {
       if (by) { this.scroll = Math.max(0, this.scroll + by); return; }
       if (k === 'd') return this.openDiff(); if (k === 'm') return this.askMerge(); if (k === 'r') return this.review(); if (k === 'f') return this.write(this.me, 'fix'); if (k === 'enter') return this.talk(this.selected);
@@ -143,7 +150,7 @@ class Engine {
   close() {
     const w = this.stack.pop();
     if (!w && this.filter !== 'all') { this.filter = 'all'; return; }
-    if (w === 'work' && this.me.wasRead && this.me.status === 'result') this.me.status = 'idle';
+    if (w === 'result' && this.me.wasRead && this.me.status === 'result') this.me.status = 'idle';
     if (!w) this.say(WORDS.said.ended); this.scroll = 0; this.note('close', w);
   }
   talk(id) { this.selected = id; this.stack.push('view'); this.note('view', id); }
@@ -156,12 +163,14 @@ class Engine {
     if (k === 'o') { const it = this.items().find(i => i.a.id === a.id); if (it && it.group !== 'read') return this.openBox(it.line); if (this.work[a.id]) return this.openWork(a.id); return this.talk(a.id); }
     if (k === 'd') return this.openDiff();
     if (a.ask?.command && 'yatr'.includes(k)) return this.say(WORDS.said.notHere);
-    if ('mrf'.includes(k)) { if (a.status !== 'finished') return this.notWork(a); if (k === 'r') return this.review(); if (k === 'f') return this.write(a, 'fix'); this.openWork(a.id); return this.say(WORDS.said.readFirst); }
+    if ('mrf'.includes(k)) return this.onWork(k, a);
     if (k === 'v') { this.shape = this.shape === 'tree' ? 'list' : 'tree'; return; }
     if (k === 'n' || k === 'N') { const q = this.items(); if (!q.length) return this.say(WORDS.said.nothing); const i = q.findIndex(x => x.a.id === a.id && x.group !== 'opinion'), n = q.length; const to = q[i < 0 ? (k === 'n' ? 0 : n - 1) : (i + (k === 'n' ? 1 : n - 1)) % n]; if (to.group !== 'opinion') this.selected = to.a.id; return this.openBox(to.line); }
     if (k === 'g' || k === 'home') return this.pick(this.walk()[0]); if (k === 'G' || k === 'end') return this.pick(this.walk().at(-1));
     this.absent(k);
   }
+  /* m, r and f, from anywhere but the open work itself. */
+  onWork(k, a) { if (a.status !== 'finished') return this.notWork(a); if (k === 'f') return this.write(a, 'fix'); this.openReview(a.id); if (k === 'r') return this.review(); this.say(WORDS.said.readFirst); }
   /* The order of the list: what is on its own first, then each tree. */
   walk() { return (this.order?.length ? this.order : this.agents.map(a => a.id)); }
   pick(id) { this.selected = id; this.note('pick', id); }

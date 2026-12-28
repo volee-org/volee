@@ -15,7 +15,7 @@ const Pieces = (() => {
     whole: c => ({ w: c, h: 27, cut: () => [0, 0, c, 27] }),
     rail: c => ({ w: c, h: 26, cut: () => [0, 0, c, 26] }),
     ask: c => box(c, 'refunds-api:permission', '1', 24),
-    read: c => ({ w: c, h: 27, keys: [{ pick: 'docs-fix' }, 'o'], cut: () => [0, 2, c, 24] }),
+    read: c => ({ w: c, h: 27, keys: [{ pick: 'docs-fix' }, 'm'], cut: () => [0, 2, c, 24] }),
     red: c => box(c, 'search-spike:question', '', 12),
     yellow: c => box(c, 'refunds-web:opinion', '', 14),
     merge: c => ({ w: c + 6, h: 12, keys: [{ pick: 'docs-fix' }, 'm', 'm', 600], cut: g => [3, find(g, '╔'), c, 9] }),
