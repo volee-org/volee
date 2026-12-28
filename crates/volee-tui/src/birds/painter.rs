@@ -626,6 +626,9 @@ fn bottom(canvas: &mut Canvas, line: &Line, said: &str) -> Option<(u16, u16)> {
 }
 
 #[cfg(test)]
+mod seen;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::birds::demo::{STORY, crowd, line, long_names, small_flock, story};

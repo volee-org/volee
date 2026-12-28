@@ -98,6 +98,23 @@ impl Canvas {
         self.touched[cell as usize] = true;
     }
 
+    /// The pixels something was painted on, whatever its colour.
+    #[cfg(test)]
+    pub(crate) fn painted(&self) -> Vec<(i32, i32)> {
+        let k = self.k;
+        let cells = self.touched.iter().enumerate().filter(|(_, t)| **t);
+        cells
+            .flat_map(|(i, _)| {
+                let (x, y) = (i as i32 % self.cols * k, i as i32 / self.cols * 2 * k);
+                (0..2 * k * k).map(move |q| (x + q % k, y + q / k))
+            })
+            .filter(|&(x, y)| {
+                let at = (y * self.cols * k + x) as usize;
+                self.px[at] != self.base[at]
+            })
+            .collect()
+    }
+
     /// One step, square.
     pub(crate) fn dot(&mut self, x: f64, y: f64, c: Ink) {
         let (x, y) = (round(x) as i32 * self.k, round(y) as i32 * self.k);
