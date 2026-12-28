@@ -1035,25 +1035,6 @@ impl App {
         ended + old
     }
 
-    /// What `.` would add, in words: `1 ended session`, `2 old subagents`.
-    pub(crate) fn hidden_words(&self) -> String {
-        let (ended, old) = self.hidden_parts();
-        let mut parts = Vec::new();
-        if ended > 0 {
-            parts.push(format!(
-                "{ended} ended session{}",
-                if ended == 1 { "" } else { "s" }
-            ));
-        }
-        if old > 0 {
-            parts.push(format!(
-                "{old} old launch{}",
-                if old == 1 { "" } else { "es" }
-            ));
-        }
-        parts.join(", ")
-    }
-
     /// The listed agents, the most urgent first, then the one that has been
     /// so the longest among those that wait, else the newest change.
     pub(crate) fn urgent(&self) -> Vec<&UiAgent> {

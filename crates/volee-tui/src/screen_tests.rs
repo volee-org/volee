@@ -800,7 +800,7 @@ fn x_outside_a_mission_of_volee_says_why() {
 fn an_open_mission_keeps_its_ended_agents_and_closed_ones_fold() {
     let mut app = on_mission("checkout");
     assert_eq!(app.hidden(), 1, "only the ended session on its own");
-    assert_eq!(app.hidden_words(), "1 ended session");
+    assert_eq!(app.hidden_parts(), (1, 0));
     let folded = screen(&mut app, 190, 50);
     assert!(folded.contains("web-checkout") && folded.contains("ended"));
     assert!(folded.contains("closed (2)") && !folded.contains("Passkeys"));
@@ -1087,7 +1087,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
     let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     assert!(header(&mut app).contains("2 to read"));
-    assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
+    assert_eq!(app.hidden_parts(), (1, 3));
     for agent in &mut app.snapshot.agents {
         if agent.session_id == "pay-worker" {
             agent.finished = false;
@@ -1101,7 +1101,7 @@ fn an_ended_agent_whose_work_landed_leaves_every_count() {
     }
     assert!(header(&mut app).contains("1 to read"));
     assert!(!screen(&mut app, 190, 50).contains("pay-worker"));
-    assert_eq!(app.hidden_words(), "2 ended sessions, 3 old launches");
+    assert_eq!(app.hidden_parts(), (2, 3));
     press(&mut app, &[KeyCode::Char('M')]);
     let messages = screen(&mut app, 190, 50);
     assert!(messages.contains("1 to read"), "{messages}");
