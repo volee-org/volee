@@ -1,7 +1,7 @@
 # What in the demo is not the real program
 
-The demo draws the screen of volee 0.30.0 as the snapshots of its branch show it
-(commit `c3d7ce4c1`), with the team of `volee demo`. Everything below differs from
+The demo draws the screen of volee 0.30.0 as colour captures of the program
+show it, at 130 and at 80 columns, in the dark and in the light theme, with the team of `volee demo`. Everything below differs from
 the program. Read this page again when 0.30.0 is out, and when 0.31.0 redraws the
 tree.
 
@@ -12,8 +12,6 @@ tree.
 - 0.31.0 redraws the tree (a trunk, one branch for each mission). The tree is alone in
   `demo/tree.js`: it takes the list of agents and draws the cards and the links.
   Nothing else has to change with it.
-- The screen was compared with text snapshots, not with colour captures of the
-  program.
 
 ## Changed on purpose
 
@@ -23,6 +21,9 @@ tree.
 | `ctrl+q` stops writing in a conversation, and `esc` goes to the agent: the bottom edge says so | `esc` stops writing (`ctrl+q` too, where the browser allows it), and the edge says that | browsers keep that key for themselves |
 | the terminal asks for at least 80 columns to show windows beside each other | on a phone, a layout of ours: rows of two lines, windows as large as the screen, buttons for the keys | a finger, and 320 pixels |
 | the colours of Catppuccin Latte | some are darker in the light theme | contrast of 4.5 on this ground |
+| at 80 columns, a conversation loses its frame and its state goes on the first line | the frame stays | the same window at every width |
+| the diff is the output of git, with its `index` and `@@` lines | those two lines are left out, and on a phone only the name of the file stays | the team is invented: it has no commits to name |
+| the window of the keys lists every key | a shorter list, and what is missing is greyed | see "Missing" below |
 | real model names on the cards and in the rail | `large`, `medium` and `small` | volee is for coding agents, not for the models of one company |
 | birds drawn with half blocks | the same birds, finer | they are pictures here |
 | the second line of `volee demo` | says that tab leaves the screen | same reason as the first row |
@@ -42,8 +43,11 @@ tree.
 
 ## Simpler than the program
 
-- The conversation of an agent is a few written lines. In volee it is the agent's own
-  screen, live, and `j` `k` scroll back in it.
+- The conversation of an agent is a few written lines, in a neutral dress: no name and no
+  logo of an AI. In volee it is the agent's own screen, live. Three requests to
+  refunds-web have their answer; any other words get a note of the page, which says that
+  no agent reads here. While the scroll plays, the bottom edge shows the real keys
+  (`ctrl+q` stops writing); by hand it shows those of the demo.
 - When the scroll plays, the five seconds of an answer pass with the page, not with a
   clock. What search-spike asks next waits for the person to take the keyboard.
 - An agent that receives an answer goes back to work and stays there. Nothing runs.

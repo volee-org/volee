@@ -20,8 +20,9 @@ const Score = (() => {
       { at: .88, do: 'esc', show: ['ctrl+q', 'stop writing'] }, { at: .93, do: 'esc', show: ['esc', 'back'] },
     ],
     [ // you answer
-      { at: .06, do: 'M', show: ['M', 'Messages'] },
-      { at: .26, do: '1', show: ['1', 'choose'], wait: 800, still: true },
+      { at: .03, do: { pick: 'search-spike' }, show: ['click', 'search-spike'] },
+      { at: .11, do: 'M', show: ['M', 'Messages'] },
+      { at: .29, do: '1', show: ['1', 'choose'], wait: 800, still: true },
       { at: .42, do: 'enter', show: ['↵', 'send'] },
       { at: .5, wait: 1000 }, { at: .57, wait: 1000 }, { at: .64, wait: 1000 }, { at: .71, wait: 1000 }, { at: .78, wait: 1000 },
     ],

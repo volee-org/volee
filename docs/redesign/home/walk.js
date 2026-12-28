@@ -9,7 +9,7 @@ const Walk = (() => {
   function run(force) {
     asked = false; const H = innerHeight, y = scrollY, leap = was === null || Math.abs(y - was) > H * .75; was = y; const at = items.map(i => i.el.getBoundingClientRect());
     items.forEach((i, n) => {
-      const r = at[n]; if (!paper && (r.bottom < -40 || r.top > H + 40)) { i.full = false; if (r.width) i.away?.(); return; }
+      const r = at[n]; if (!paper && !still() && (r.bottom < -40 || r.top > H + 40)) { i.full = false; if (r.width) i.away?.(); return; }
       if (leap) i.full = true; const p = paper || still() || i.full ? 1 : clamp(((H - r.top) / (H * .5 + r.height / 2) - .3) / .7), k = Math.round(p * i.steps); if (k === i.k && force !== true) return; i.k = k; i.draw(k / i.steps);
     });
   }
