@@ -2,22 +2,56 @@
 //! a single session has it, and that session began since. In doubt it stays apart,
 //! and the person says what it is.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
 
 use volee_proto::records::LaunchRecord;
-use volee_store::{Store, StoreError};
+use volee_proto::ui::UiAgent;
+use volee_store::Store;
 
 use super::{NO_RECORDS, Sources, roles};
 use crate::delegation::Past;
 use crate::transcript;
 
-/// When a session began, against a launch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Began {
-    Before,
-    Since,
-    /// Nothing says it yet.
-    Unknown,
+/// What was found of the sessions a launch may have started.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Found {
+    /// One was there before it, is that of another launch, or was linked.
+    taken: bool,
+    /// Several have the start of the id.
+    several: bool,
+    /// One began since, by its conversation or by what volee heard.
+    since: bool,
+}
+
+/// What may prove a session that nothing proved yet: while it stays the same, the
+/// conversations are not read again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Signs {
+    session: String,
+    /// When Claude Code says that it started it.
+    started: Option<i64>,
+    /// When volee first heard of it.
+    heard: Option<i64>,
+    /// Its conversation is there, where it works or where it was launched.
+    written: bool,
+    /// The sessions of the launches, and those that were linked.
+    others: BTreeSet<String>,
+}
+
+/// How long what could not be read is left alone.
+const AGAIN: Duration = Duration::from_secs(30);
+
+/// The launches whose session is listed and not proven, with what was seen then, and
+/// when to look again at what could not be read.
+#[derive(Debug, Default)]
+pub(super) struct Doubts {
+    seen: BTreeMap<String, (Signs, Option<Instant>)>,
+    /// How many times the conversations were read for one.
+    #[cfg(test)]
+    looks: u64,
 }
 
 /// The start of the id of the session `record` names, when it gives no whole one.
@@ -32,112 +66,188 @@ fn failed(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
+fn conversation(projects: Option<&Path>, cwd: &Path, session: &str) -> Option<std::path::PathBuf> {
+    transcript::locate(projects?, cwd, session)
+}
+
 impl Sources {
-    /// When volee first heard of `session`.
-    fn heard(&self, store: &Store, session: &str) -> Result<Option<i64>, StoreError> {
-        let digest = self.digests.advance(store, session)?;
-        Ok(digest.first_at.or(digest.last.as_ref().map(|last| last.at)))
+    /// What `ask` reads in the store, which is held for that only: the conversations
+    /// are never read meanwhile.
+    fn ask<T>(
+        &self,
+        ask: impl FnOnce(&Store) -> Result<T, volee_store::StoreError>,
+    ) -> Result<T, String> {
+        ask(&*self.store().ok_or(NO_RECORDS)?).map_err(failed)
     }
 
-    /// When `session` began, from its conversation and from what volee heard.
-    fn began(&self, store: &Store, record: &LaunchRecord, session: &str) -> Result<Began, String> {
-        let opened = store.launch_opened_at(&record.id).map_err(failed)?;
-        let before = |at: i64| opened.is_none_or(|opened| at < opened);
-        let projects = self.files.projects.as_deref();
-        let file = projects.and_then(|at| transcript::locate(at, &record.cwd, session));
-        // One whose age cannot be read may be older.
-        let begun = file.map(|file| transcript::begun_at(&file).is_none_or(before));
-        let heard = self.heard(store, session).map_err(failed)?.map(before);
-        Ok(match (begun, heard) {
-            (Some(true), _) | (_, Some(true)) => Began::Before,
-            (None, None) => Began::Unknown,
-            _ => Began::Since,
+    /// When volee first heard of `session`.
+    fn heard(&self, session: &str) -> Result<Option<i64>, String> {
+        self.ask(|store| {
+            let digest = self.digests.advance(store, session)?;
+            Ok(digest.first_at.or(digest.last.as_ref().map(|last| last.at)))
         })
     }
 
-    /// Every session that has the start `short` of an id: two at least when there
-    /// are several.
-    fn starting(&self, store: &Store, short: &str) -> Result<BTreeSet<String>, String> {
-        let heard = store.sessions_starting(short).map_err(failed)?;
-        let mut found: BTreeSet<String> = heard.into_iter().collect();
-        if let Some(projects) = self.files.projects.as_deref() {
-            let said = transcript::sessions_starting(projects, short).map_err(|error| {
-                format!("the conversations of Claude Code cannot be read: {error}")
-            })?;
-            found.extend(said);
+    /// The sessions the person, or a lead, said something of.
+    fn linked(&self) -> BTreeSet<String> {
+        let path = self.files.roles_file.as_deref();
+        let file = path.map(roles::read).unwrap_or_default();
+        file.roles.into_iter().map(|role| role.session_id).collect()
+    }
+
+    /// Judges what `record` says of its session: by its whole id, or by the start of
+    /// it, and then `listed` is the one Claude Code lists. The one it had `before` is
+    /// not judged again. What cannot be read is an error, never « nothing ».
+    fn judge(
+        &self,
+        record: &LaunchRecord,
+        listed: Option<&str>,
+        before: Option<&str>,
+    ) -> Result<Found, String> {
+        let short = start_of(record);
+        let (opened, launches, heard) = self.ask(|store| {
+            let heard = short.map(|short| store.sessions_starting(short));
+            Ok((
+                store.launch_opened_at(&record.id)?,
+                crate::launches::open(store)?,
+                heard.transpose()?.unwrap_or_default(),
+            ))
+        })?;
+        let linked = self.linked();
+        let projects = self.files.projects.as_deref();
+        let mut named: BTreeSet<String> = record.session_id.iter().cloned().collect();
+        if let Some(short) = short {
+            named.extend(heard);
+            named.extend(launches.iter().filter_map(|l| l.session_id.clone()));
+            named.extend(linked.iter().cloned());
+            if let Some(projects) = projects {
+                let written = transcript::sessions_starting(projects, short);
+                named.extend(written.map_err(|error| {
+                    format!("the conversations of Claude Code cannot be read: {error}")
+                })?);
+            }
+            named.retain(|session| session.starts_with(short));
+            // It is one of them, whatever else says so.
+            named.extend(listed.map(str::to_owned));
         }
-        let launches = crate::launches::open(store).map_err(failed)?;
-        found.extend(launches.into_iter().filter_map(|l| l.session_id));
-        if let Some(path) = self.files.roles_file.as_deref() {
-            found.extend(roles::read(path).roles.into_iter().map(|r| r.session_id));
+        let others = || launches.iter().filter(|l| l.id != record.id);
+        let mut found = Found {
+            // Another launch has the same start: only one of them started it.
+            taken: short.is_some() && others().any(|l| l.short_id.as_deref() == short),
+            several: named.len() > 1,
+            since: false,
+        };
+        let earlier = |at: i64| opened.is_none_or(|opened| at < opened);
+        for session in named.iter().filter(|named| before != Some(named.as_str())) {
+            let file = conversation(projects, &record.cwd, session);
+            // One whose age cannot be read may be older.
+            let begun = file.map(|file| transcript::begun_at(&file).is_none_or(earlier));
+            let heard = self.heard(session)?.map(earlier);
+            found.since |= begun == Some(false) || heard == Some(false);
+            found.taken |= begun == Some(true)
+                || heard == Some(true)
+                || linked.contains(session)
+                || others().any(|l| l.is_of(session));
         }
-        found.retain(|session| session.starts_with(short));
         Ok(found)
     }
 
     /// What volee knows of the session `record` names, and of the one it named
     /// `before`.
     pub(super) fn past(&self, record: &LaunchRecord, before: Option<&str>) -> Result<Past, String> {
-        let store = self.store().ok_or(NO_RECORDS)?;
-        let heard = before.map(|session| self.heard(&store, session));
-        let came = heard.transpose().map_err(failed)?.flatten().is_some();
-        let short = start_of(record);
-        let named = match (&record.session_id, short) {
-            (Some(named), _) => BTreeSet::from([named.clone()]),
-            (None, Some(short)) => self.starting(&store, short)?,
-            (None, None) => BTreeSet::new(),
-        };
-        let launches = crate::launches::open(&store).map_err(failed)?;
-        let others = || launches.iter().filter(|l| l.id != record.id);
-        let mut past = Past {
-            // Another launch has the same start: only one of them started it.
-            taken: short.is_some() && others().any(|l| l.short_id.as_deref() == short),
-            several: named.len() > 1,
-            came,
-        };
-        let linked = self.files.roles_file.as_deref().map(roles::read);
-        let linked = linked.unwrap_or_default().roles;
-        for session in named.iter().filter(|named| before != Some(named.as_str())) {
-            past.taken |= self.began(&store, record, session)? == Began::Before
-                || others().any(|l| l.is_of(session))
-                || linked.iter().any(|role| role.session_id == *session);
-        }
-        Ok(past)
+        let came = before.map(|session| self.heard(session)).transpose()?;
+        let found = self.judge(record, None, before)?;
+        Ok(Past {
+            taken: found.taken,
+            several: found.several,
+            came: came.flatten().is_some(),
+        })
     }
 
     /// Whether `session`, listed, is the one `record` started, of which it only has
-    /// the start of the id. `started`: when Claude Code started it.
-    pub(super) fn is_born_of(
-        &self,
-        store: &Store,
-        record: &LaunchRecord,
-        session: &str,
-        started: Option<i64>,
-    ) -> bool {
-        let judge = || {
-            let since = match self.began(store, record, session)? {
-                Began::Before => false,
-                Began::Since => true,
-                Began::Unknown => {
-                    let opened = store.launch_opened_at(&record.id).map_err(failed)?;
-                    started.zip(opened).is_some_and(|(at, opened)| at >= opened)
-                }
-            };
-            let alone = |found: BTreeSet<String>| found.iter().all(|one| one == session);
-            let Some(short) = start_of(record).filter(|_| since) else {
-                return Ok(false);
-            };
-            Ok::<_, String>(alone(self.starting(store, short)?))
-        };
-        judge().unwrap_or_else(|why| {
-            tracing::warn!(
-                launch = record.id,
-                why,
-                "cannot prove the session of a launch"
-            );
-            false
-        })
+    /// the start of the id. A session that just started has no conversation yet, and
+    /// may send no hook: then Claude Code's list, which has it, says when it started.
+    /// One started earlier than the launch is no proof against it: Claude Code keeps
+    /// some ready for later.
+    fn is_born_of(&self, record: &LaunchRecord, signs: &Signs) -> Result<bool, String> {
+        let found = self.judge(record, Some(&signs.session), None)?;
+        let opened = self.ask(|store| store.launch_opened_at(&record.id))?;
+        let started = signs.started.zip(opened);
+        let since = found.since || started.is_some_and(|(at, opened)| at >= opened);
+        Ok(since && !found.taken && !found.several)
     }
+
+    /// The sessions of `agents` proven to be born of a launch that has the start of
+    /// their id, by launch. `linked` are those somebody said something of, and `started`
+    /// says when Claude Code started one. One in doubt is looked at again only when what
+    /// may prove it changed.
+    pub(super) fn proven(
+        &self,
+        launches: &[LaunchRecord],
+        agents: &[UiAgent],
+        linked: &BTreeSet<String>,
+        started: &dyn Fn(&str) -> Option<i64>,
+    ) -> BTreeMap<String, String> {
+        let mut proven = BTreeMap::new();
+        let mut doubts = self.doubts.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut before = std::mem::take(&mut doubts.seen);
+        for record in launches {
+            let its = listed(record, agents);
+            // Two of them: neither is named.
+            let [agent] = its.as_slice() else {
+                continue;
+            };
+            let session = agent.session_id.clone();
+            let mut others = linked.clone();
+            for other in launches.iter().filter(|l| l.id != record.id) {
+                others.extend(other.session_id.clone().or(other.short_id.clone()));
+            }
+            let projects = self.files.projects.as_deref();
+            let signs = Signs {
+                started: started(&session),
+                heard: self.heard(&session).ok().flatten(),
+                written: projects.is_some_and(|at| {
+                    let folder = record.seat.as_ref().map(|seat| &seat.folder);
+                    let mut works = [&agent.cwd, &record.cwd].into_iter().chain(folder);
+                    works.any(|cwd| transcript::is_written(at, cwd, &session))
+                }),
+                others,
+                session,
+            };
+            if let Some((id, (seen, again))) = before.remove_entry(&record.id)
+                && seen == signs
+                && again.is_none_or(|again| Instant::now() < again)
+            {
+                doubts.seen.insert(id, (seen, again));
+                continue;
+            }
+            #[cfg(test)]
+            {
+                doubts.looks += 1;
+            }
+            match self.is_born_of(record, &signs) {
+                Ok(true) => {
+                    proven.insert(record.id.clone(), signs.session);
+                }
+                Ok(false) => {
+                    doubts.seen.insert(record.id.clone(), (signs, None));
+                }
+                Err(why) => {
+                    tracing::warn!(launch = record.id, why, "cannot prove its session");
+                    let again = Instant::now() + AGAIN;
+                    doubts.seen.insert(record.id.clone(), (signs, Some(again)));
+                }
+            }
+        }
+        proven
+    }
+}
+
+/// The listed sessions that have the start of an id `record` was given, while
+/// nothing says the whole of it.
+pub(super) fn listed<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Vec<&'a UiAgent> {
+    let its = |agent: &&UiAgent| start_of(record).is_some() && record.is_of(&agent.session_id);
+    agents.iter().filter(its).collect()
 }
 
 #[cfg(test)]
@@ -232,6 +342,11 @@ mod tests {
             && agent.launch.as_deref() == Some("till")
     }
 
+    /// How many times the conversations were read for a listed session.
+    fn looks(ui: &Ui) -> u64 {
+        ui.sources.doubts.lock().unwrap().looks
+    }
+
     fn written(ui: &Ui) -> Option<String> {
         let store = ui.sources.store().unwrap();
         crate::launches::open(&store).unwrap().remove(0).session_id
@@ -260,6 +375,101 @@ mod tests {
         says(&ui, "28ea197e");
         assert!(is_its(&shown(&ui, CAME, Some(LONG_AGO))));
         assert_eq!(written(&ui).as_deref(), Some(CAME));
+    }
+
+    #[test]
+    fn one_in_doubt_is_looked_at_again_only_when_something_changed() {
+        let (dir, ui) = world(LONG_AGO, &[]);
+        // Not listed: nothing is read for it.
+        says(&ui, "28ea197e");
+        shown(&ui, "38ea197e-1", None);
+        assert_eq!(looks(&ui), 0);
+        for _ in 0..3 {
+            assert!(is_apart(&shown(&ui, CAME, None)));
+        }
+        assert_eq!(looks(&ui), 1);
+        for _ in 0..2 {
+            assert!(is_apart(&shown(&ui, CAME, Some(LONG_AGO - 1))));
+        }
+        assert_eq!(looks(&ui), 2);
+        let project = dir.path().join("projects/-work");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+        for _ in 0..3 {
+            assert!(is_its(&shown(&ui, CAME, Some(LONG_AGO - 1))));
+        }
+        // Tied: nothing is read for it any more.
+        assert_eq!(looks(&ui), 3);
+    }
+
+    #[test]
+    fn its_conversation_is_seen_where_it_was_launched_too() {
+        let (dir, ui) = world(LONG_AGO, &[]);
+        let elsewhere = LaunchRecord {
+            cwd: "/launched".into(),
+            ..launch(Some("28ea197e"))
+        };
+        let body = serde_json::to_string(&elsewhere).unwrap();
+        let store = ui.sources.store().unwrap();
+        store.put_launch("till", &body, LONG_AGO).unwrap();
+        drop(store);
+        // Listed in `/work`, and nothing else says when it began.
+        assert!(is_apart(&shown(&ui, CAME, None)));
+        let project = dir.path().join("projects/-launched");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{CAME}.jsonl")), "{}\n").unwrap();
+        assert!(is_its(&shown(&ui, CAME, None)));
+    }
+
+    /// The same is asked of a session when a client says it and when it is listed.
+    #[test]
+    fn a_session_of_another_launch_or_linked_is_not_taken_once_listed() {
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        let other = |session: Option<&str>, short: Option<&str>| {
+            let other = LaunchRecord {
+                id: "other".to_owned(),
+                name: "other".to_owned(),
+                mission: None,
+                session_id: session.map(str::to_owned),
+                ..launch(short)
+            };
+            crate::launches::told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
+        };
+        let judged = || {
+            let past = ui.sources.past(&launch(Some("28ea197e")), None).unwrap();
+            let its = shown(&ui, CAME, Some(LONG_AGO)).launch;
+            (past.taken, its)
+        };
+        says(&ui, "28ea197e");
+        // Both have the same start.
+        other(None, Some("28ea197e"));
+        assert_eq!(judged(), (true, None));
+        other(Some(CAME), None);
+        assert_eq!(judged(), (true, Some("other".to_owned())));
+
+        let (_dir, ui) = world(LONG_AGO, &[]);
+        says(&ui, "28ea197e");
+        link(&ui, CAME);
+        let past = ui.sources.past(&launch(Some("28ea197e")), None).unwrap();
+        let agent = shown(&ui, CAME, Some(LONG_AGO));
+        assert!(past.taken && agent.launch.is_none() && agent.place == Place::Lead);
+        assert_eq!(written(&ui), None);
+    }
+
+    fn link(ui: &Ui, session: &str) {
+        let linked = RoleRecord {
+            session_id: session.to_owned(),
+            name: None,
+            role: Role::Lead,
+            source: RoleSource::Linked,
+            at: 1,
+        };
+        let path = ui.sources.files.roles_file.clone().unwrap();
+        roles::change(&path, |file: &mut RolesFile| {
+            file.roles.push(linked);
+            true
+        })
+        .unwrap();
     }
 
     #[test]
@@ -310,8 +520,15 @@ mod tests {
         let why = ui.sources.past(&launch(Some("28ea197e")), None);
         assert!(why.unwrap_err().contains("cannot be read"));
         says(&ui, "28ea197e");
-        assert!(is_apart(&shown(&ui, CAME, Some(LATER))));
+        for _ in 0..3 {
+            assert!(is_apart(&shown(&ui, CAME, Some(LATER))));
+        }
+        assert_eq!(looks(&ui), 1);
+        // Nothing says that it can be read again: it is tried once in a while.
         std::fs::remove_file(around).unwrap();
+        for (_, again) in ui.sources.doubts.lock().unwrap().seen.values_mut() {
+            *again = Some(Instant::now());
+        }
         assert!(is_its(&shown(&ui, CAME, Some(LATER))));
     }
 
@@ -325,19 +542,7 @@ mod tests {
         crate::launches::told(&ui.sources.store().unwrap(), other, None, 2).unwrap();
         let past = |short: &str| ui.sources.past(&launch(Some(short)), None).unwrap();
         assert!(past("28ea197e").taken && !past("38ea197e").taken);
-        let linked = RoleRecord {
-            session_id: "38ea197e-1".to_owned(),
-            name: None,
-            role: Role::Lead,
-            source: RoleSource::Linked,
-            at: 1,
-        };
-        let path = ui.sources.files.roles_file.clone().unwrap();
-        roles::change(&path, |file: &mut RolesFile| {
-            file.roles.push(linked);
-            true
-        })
-        .unwrap();
+        link(&ui, "38ea197e-1");
         assert!(past("38ea197e").taken);
     }
 
