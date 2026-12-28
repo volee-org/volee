@@ -840,3 +840,49 @@ fn with_no_action_left_its_coordinator_says_what_comes_next() {
     let shown = screen(&mut app, ALONE);
     assert!(shown.contains(words), "{shown}");
 }
+
+#[test]
+fn a_mission_with_no_action_says_so_and_a_asks_for_its_first() {
+    use crate::act::Mode;
+    const SAYS: &str = "No action yet · a asks for one";
+    for size in [(280, 84), (200, 56), (120, 40), (80, 24)] {
+        let mut app = on_a_mission(3, false, size);
+        assert!(screen(&mut app, size).contains(SAYS), "{size:?}");
+        press(&mut app, "s");
+        assert!(matches!(app.act.mode, Mode::None), "nothing to start");
+        press(&mut app, "a");
+        assert!(matches!(&app.act.mode, Mode::Ask(ask) if ask.mission == "cart"));
+        assert!(screen(&mut app, size).contains("one more action for"));
+        key(&mut app, KeyCode::Esc);
+        assert!(screen(&mut app, size).contains(SAYS), "{size:?}");
+        let mut app = on_a_mission(3, true, size);
+        assert!(!screen(&mut app, size).contains(SAYS), "{size:?}");
+    }
+    // Only on the mission: not on an agent of it, nor on the whole tree.
+    let mut app = on_a_mission(3, false, WIDE);
+    app.selected = Some("cart-api".to_owned());
+    press(&mut app, "a");
+    assert!(matches!(app.act.mode, Mode::None));
+    let mut app = on("cart", team(3, false), WIDE);
+    assert!(!screen(&mut app, WIDE).contains(SAYS));
+    press(&mut app, "a");
+    assert!(matches!(app.act.mode, Mode::None));
+}
+
+/// `a` allowed a permission before 0.30: with one held, it writes nothing here.
+#[test]
+fn a_request_of_its_agent_goes_before_its_first_action() {
+    let mut machine = team(1, false);
+    let mut card = snapshot().decisions.remove(0);
+    card.kind = volee_proto::ui::DecisionKind::Permission;
+    card.session_id = "cart".to_owned();
+    machine.decisions = vec![card];
+    let mut app = on("cart", machine, WIDE);
+    zoom(&mut app);
+    app.now += crate::act::GUARD_MS;
+    assert!(!screen(&mut app, WIDE).contains("No action yet"));
+    press(&mut app, "a");
+    assert!(matches!(app.act.mode, crate::act::Mode::None));
+    let said = app.note.clone().unwrap_or_default();
+    assert!(said.contains("M opens the request"), "{said}");
+}

@@ -18,6 +18,7 @@ expression: "screen(app, width, height)"
 │     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │                                            ║38%  ┃
 │     ║      a question                 Glass               default │                                            ║22%  ┃
 │     ║      a permission               Ping            chosen here │                                            ║     ┃
+│     ║      an opinion                 none                default │                                            ║     ┃
 │     ║      finished work              none                default │                                            ║     ┃
 │     ║    system notification          when unseen         default │                                            ║     ┃
 │     ║    remind me after              30 min              default │                                            ║     ┃
@@ -25,10 +26,9 @@ expression: "screen(app, width, height)"
 │     ║                                                             │                                            ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
 │     ║    theme                        auto                default │                                            ║     ┃
-│     ║    animations                   on                  default │                                            ║     ┃
-╰─ ? k║    birds at rest                after 5 min         default │                                            ║     ┃
-╭─ api║  ▸ plumage                    ‹ swallow ›           default │                                            ║     ┃
-│ ◉ pe║                                                             │                                            ║     ┃
+╰─ ? k║    animations                   on                  default │                                            ║     ┃
+╭─ api║    birds at rest                after 5 min         default │                                            ║     ┃
+│ ◉ pe║  ▸ plumage                    ‹ swallow ›           default │                                            ║     ┃
 │ Bash║                                                             │                                            ║     ┃
 │ test║                                                             │                                            ║     ┃
 │ Run ║                                                             │                                            ║     ┃

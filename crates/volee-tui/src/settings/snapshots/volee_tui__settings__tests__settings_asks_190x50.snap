@@ -22,17 +22,17 @@ expression: "screen(app, width, height)"
 │                           ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │                                                                ║                           ┃
 │                           ║      a question                 Glass                     default │ No agent that volee knows can turn it on. Written by a         ║                           ┃
 │                           ║      a permission               none                      default │ program, it counts in config.lua only, and the Journal says    ║                           ┃
-│                           ║      finished work              none                      default │ so.                                                            ║─────╮                     ┃
-│                           ║    system notification          when unseen               default │                                                                ║     │                     ┃
-│                           ║    remind me after              30 min                    default │ y yes, I let it   esc no                                       ║     │                     ┃
+│                           ║      an opinion                 none                      default │ so.                                                            ║─────╮                     ┃
+│                           ║      finished work              none                      default │                                                                ║     │                     ┃
+│                           ║    system notification          when unseen               default │ y yes, I let it   esc no                                       ║     │                     ┃
+│                           ║    remind me after              30 min                    default │                                                                ║     │                     ┃
 │                           ║    quiet hours                  none                      default │                                                                ║     │                     ┃
 │                           ║                                                                   │                                                                ║     │                     ┃
 │                           ║  HOW IT LOOKS ─────────────────────────────────────────────────── │                                                                ║     │                     ┃
-│                           ║    theme                        auto                      default │                                                                ║     │                     ┃
-│                           ║    animations                   on                        default │                                                                ║rtP… │                     ┃
-│                           ║    birds at rest                after 5 min               default │                                                                ║─────╯                     ┃
+│                           ║    theme                        auto                      default │                                                                ║rtP… │                     ┃
+│                           ║    animations                   on                        default │                                                                ║─────╯                     ┃
+│                           ║    birds at rest                after 5 min               default │                                                                ║                           ┃
 │                           ║    plumage                      swallow                   default │                                                                ║                           ┃
-│                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃
 │                           ║                                                                   │                                                                ║                           ┃

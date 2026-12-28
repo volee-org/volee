@@ -248,6 +248,7 @@ fn plain() -> Snapshot {
     ended.alive = false;
     Snapshot {
         lapsed: Vec::new(),
+        opinions: Vec::new(),
         looks_again: true,
         rested: Vec::new(),
         again: Vec::new(),

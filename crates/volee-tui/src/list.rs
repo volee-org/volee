@@ -3,7 +3,9 @@
 
 use std::fmt::Write as _;
 
+use serde_json::{Value, json};
 use unicode_width::UnicodeWidthStr;
+use volee_proto::questions::FeedbackCard;
 use volee_proto::ui::{MissionCard, Snapshot, UiAgent};
 
 use crate::app::App;
@@ -33,6 +35,36 @@ pub fn listed(snapshot: &Snapshot) -> Vec<UiAgent> {
     listed.map(without).collect()
 }
 
+/// What `volee ls --json` prints: the same, with the opinions each one would like
+/// (`opinions_asked`), of which only the subject and the time are said.
+///
+/// # Errors
+///
+/// When an agent cannot be written as JSON.
+pub fn listed_json(snapshot: &Snapshot) -> serde_json::Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    for agent in listed(snapshot) {
+        let mut row = serde_json::to_value(&agent)?;
+        let asked: Vec<Value> = opinions(snapshot, &agent)
+            .map(|one| json!({ "about": one.about, "since": one.since }))
+            .collect();
+        if !asked.is_empty() {
+            row["opinions_asked"] = Value::Array(asked);
+        }
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+/// The opinions `agent` asked for that the person did not give.
+fn opinions<'a>(
+    snapshot: &'a Snapshot,
+    agent: &'a UiAgent,
+) -> impl Iterator<Item = &'a FeedbackCard> {
+    let of = |one: &&FeedbackCard| one.session_id.as_ref() == Some(&agent.session_id);
+    snapshot.opinions.iter().filter(of)
+}
+
 /// One line per listed agent. `command` is how this program is called.
 pub fn agents(snapshot: &Snapshot, command: &str) -> String {
     let app = read(snapshot);
@@ -41,11 +73,17 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
         .into_iter()
         .filter(|agent| !is_node(agent))
         .map(|agent| {
+            // Beside the state, never in its place: it goes on (ADR 0072).
+            let asked = if opinions(snapshot, agent).next().is_some() {
+                ", would like your opinion"
+            } else {
+                ""
+            };
             [
                 App::name(agent),
                 role(agent).to_owned(),
                 app.mission_named(agent).to_owned(),
-                app.words(agent, app.status(agent)),
+                format!("{}{asked}", app.words(agent, app.status(agent))),
                 place_of(agent),
                 agent.branch.clone().unwrap_or_default(),
             ]
@@ -240,6 +278,45 @@ mod tests {
             let json = serde_json::to_value(listed(&snapshot)).unwrap();
             assert_eq!(json[0]["waits_for_person"]["declared"], declared);
         }
+    }
+
+    #[test]
+    fn an_opinion_asked_for_is_said_beside_the_state_without_its_words() {
+        let snapshot = Snapshot {
+            agents: vec![UiAgent {
+                session_id: "api".to_owned(),
+                name: Some("api".to_owned()),
+                alive: true,
+                state: Some(volee_core::AgentState::Working),
+                ..UiAgent::default()
+            }],
+            opinions: vec![FeedbackCard {
+                id: 1,
+                session_id: Some("api".to_owned()),
+                asked_by: "api".to_owned(),
+                text: "HELLO?".to_owned(),
+                look: None,
+                answers: Vec::new(),
+                about: Some("page".to_owned()),
+                since: 7,
+                lost: None,
+                typed: None,
+            }],
+            ..Snapshot::default()
+        };
+        let text = agents(&snapshot, "volee");
+        assert!(text.contains("working, would like your opinion"), "{text}");
+        let rows = listed_json(&snapshot).unwrap();
+        let asked = json!([{"about": "page", "since": 7}]);
+        assert_eq!(rows[0]["opinions_asked"], asked);
+        let printed = format!("{text}{}", Value::Array(rows));
+        assert!(!printed.contains("HELLO"), "{printed}");
+        let none = Snapshot {
+            opinions: Vec::new(),
+            ..snapshot
+        };
+        assert!(!agents(&none, "volee").contains("opinion"));
+        assert_eq!(listed_json(&none).unwrap()[0].get("opinions_asked"), None);
     }
 
     #[test]

@@ -119,6 +119,42 @@ fn a_mission_that_works_is_refused_before_anything_is_planned() {
     assert_eq!(lines, ["Not closed, nothing changed:", "api is working."]);
 }
 
+/// It refuses nothing: what nobody answered ends with the mission, and is said.
+#[test]
+fn closing_says_how_many_opinions_have_no_answer() {
+    let opinion = |id: i64, session: &str| volee_proto::questions::FeedbackCard {
+        id,
+        session_id: Some(session.to_owned()),
+        asked_by: session.to_owned(),
+        text: "Do you like it?".to_owned(),
+        look: None,
+        answers: Vec::new(),
+        about: None,
+        since: 1,
+        lost: None,
+        typed: None,
+    };
+    let agents = vec![
+        agent("w1", "api", Place::Worker, "/r/.wt/api"),
+        agent("c1", "boss", Place::Mission, "/r"),
+    ];
+    let mut shown = snapshot(agents);
+    let of = |shown: &Snapshot| {
+        let rows = [main_row(), row("/r/.wt/api", "api")];
+        plan(shown, "m", None, &rows, &|a| pane(&a.session_id)).unwrap()
+    };
+    assert_eq!(of(&shown).unanswered, 0);
+    // The other one is of no agent of this mission.
+    shown.opinions = vec![opinion(1, "w1"), opinion(2, "elsewhere")];
+    let report = of(&shown).expected();
+    assert_eq!(report.lines()[1], "1 opinion asked, not answered.");
+    assert!(report.line().starts_with("1 opinion asked, not answered"));
+    assert_eq!(report.json()["unanswered"], 1);
+    shown.opinions.push(opinion(3, "c1"));
+    let lines = of(&shown).expected().lines();
+    assert_eq!(lines[1], "2 opinions asked, not answered.");
+}
+
 #[test]
 fn finished_agents_are_stopped_and_a_delivered_worktree_is_removed() {
     let mut worker = agent("w1", "api", Place::Worker, "/r/.wt/api");
@@ -332,6 +368,7 @@ fn nothing_is_said_kept_of_a_worker_that_was_released() {
 fn the_report_says_what_was_stopped_tidied_and_kept() {
     let report = Report {
         undone: Vec::new(),
+        unanswered: 0,
         mission: "m".to_owned(),
         called: None,
         dry_run: true,

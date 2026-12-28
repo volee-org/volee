@@ -54,8 +54,8 @@ worker for it, and their branches met at the merge.
    previous result in its task, and the previous one, when it rests with everything
    delivered, is released first, so that the new one works in the worktree of the
    mission. With several agents that can do it, it goes to the one with the least to do
-   (what it does, and what already waits for it), and the one in the worktree of the
-   mission first when they have as much.
+   (what it does, and what already waits for it). When they have as much, what one of them
+   proposed goes to that one, else to the one in the worktree of the mission.
 6. **Whoever asked for the mission coordinates it**: the lead, or the person. A
    coordinator is an agent started for that, with `volee launch mission`, or one that the
    person, or the lead above the mission, links to it later. That one has the same rights

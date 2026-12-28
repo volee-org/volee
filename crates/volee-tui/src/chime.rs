@@ -33,11 +33,12 @@ enum Row {
     Kind(Kind),
 }
 
-const ROWS: [Row; 5] = [
+const ROWS: [Row; 6] = [
     Row::Enabled,
     Row::Volume,
     Row::Kind(Kind::Question),
     Row::Kind(Kind::Permission),
+    Row::Kind(Kind::Opinion),
     Row::Kind(Kind::Finished),
 ];
 
@@ -63,6 +64,7 @@ fn kind_of(sound: &Sound, kind: Kind) -> &volee_config::SoundKind {
     match kind {
         Kind::Question => &sound.question,
         Kind::Permission => &sound.permission,
+        Kind::Opinion => &sound.opinion,
         Kind::Finished => &sound.finished,
     }
 }
@@ -71,6 +73,7 @@ pub(crate) fn kind_mut(sound: &mut Sound, kind: Kind) -> &mut volee_config::Soun
     match kind {
         Kind::Question => &mut sound.question,
         Kind::Permission => &mut sound.permission,
+        Kind::Opinion => &mut sound.opinion,
         Kind::Finished => &mut sound.finished,
     }
 }
@@ -306,6 +309,7 @@ mod tests {
             chosen: Sound {
                 question: named("Glass"),
                 permission: named("Ping"),
+                opinion: named("Purr"),
                 finished: named("Hero"),
                 ..Sound::default()
             },

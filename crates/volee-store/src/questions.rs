@@ -2,9 +2,12 @@
 //! which block, and those that ask for an opinion while the agent goes on
 //! (ADR 0072).
 
+use std::collections::HashMap;
+
 use rusqlite::{OptionalExtension, Row, Transaction, TransactionBehavior, params};
 
 use crate::error::StoreError;
+use crate::letters::{NewLetter, StoredLetter};
 use crate::store::Store;
 
 /// Who asks: the same name, harness and directory is the same agent.
@@ -111,7 +114,8 @@ pub struct Feedback {
     pub asked: NewFeedback,
     /// How it ended and when, once it did.
     pub ended: Option<(Ended, i64)>,
-    /// The person's answer, when they gave one to it.
+    /// The person's answer, when they gave one to it. Of one that is open: the
+    /// answer that was lost on its way.
     pub answer: Option<String>,
 }
 
@@ -223,6 +227,74 @@ fn end(
     Ok(changed == 1)
 }
 
+/// The message `letter` did not arrive: the demand it answers is open again, with
+/// those words. Not once its agent asked again on the same subject: the person
+/// answers the new one.
+pub(crate) fn letter_lost(connection: &rusqlite::Connection, letter: i64) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE questions SET ended = NULL, ended_at = NULL, answered_at = NULL, \
+         read_at = NULL WHERE letter = ?1 AND blocks = 0 AND ended = ?2 AND NOT EXISTS \
+         (SELECT 1 FROM questions AS other WHERE other.blocks = 0 AND other.ended IS NULL \
+         AND other.about IS questions.about AND other.session_id = questions.session_id)",
+        params![letter, Ended::Answered.word()],
+    )?;
+    Ok(())
+}
+
+/// The person took the message `letter` back: the same, and nothing was lost.
+pub(crate) fn letter_taken_back(
+    connection: &rusqlite::Connection,
+    letter: i64,
+) -> rusqlite::Result<()> {
+    letter_lost(connection, letter)?;
+    connection.execute(
+        "UPDATE questions SET letter = NULL WHERE letter = ?1",
+        [letter],
+    )?;
+    Ok(())
+}
+
+/// The message `letter` arrived, late or not: the demand it answers, or is taken
+/// for the answer of, ends when it is open.
+pub(crate) fn letter_arrived(
+    connection: &rusqlite::Connection,
+    letter: i64,
+    at: i64,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE questions SET ended = CASE WHEN answer IS NULL THEN ?3 ELSE ?2 END, \
+         answered_at = CASE WHEN answer IS NULL THEN NULL ELSE ?4 END, \
+         ended_at = ?4, read_at = ?4 WHERE letter = ?1 AND blocks = 0 AND ended IS NULL",
+        params![letter, Ended::Answered.word(), Ended::Taken.word(), at],
+    )?;
+    Ok(())
+}
+
+/// The message `letter` of the person is for `session`: once it arrives, it is
+/// taken for the answer to the last demand of that session. Not to an older one
+/// when another message is on its way for the last.
+pub(crate) fn letter_written(
+    connection: &rusqlite::Connection,
+    letter: i64,
+    session: &str,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        &format!(
+            "UPDATE questions SET letter = ?2, answer = NULL WHERE id = ({LAST_OF}) \
+             AND NOT {ON_ITS_WAY}"
+        ),
+        params![session, letter],
+    )?;
+    Ok(())
+}
+
+/// The last open demand of the session `?1`.
+const LAST_OF: &str = "SELECT max(id) FROM questions WHERE blocks = 0 AND ended IS NULL \
+                       AND session_id = ?1";
+/// Whether a message of the person about a demand is on its way.
+const ON_ITS_WAY: &str = "EXISTS (SELECT 1 FROM letters WHERE letters.id = questions.letter \
+                          AND letters.state IN ('waiting', 'sent'))";
+
 fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
     let options: String = row.get(5)?;
     Ok(Question {
@@ -329,10 +401,12 @@ impl Store {
         Ok(Asking::Stored { id, replaced })
     }
 
-    /// The opinions asked for and still open, oldest first.
+    /// The opinions asked for and still open, oldest first. Not one a message of the
+    /// person is on its way for: that one is as good as answered, until it is lost.
     pub fn open_feedback(&self) -> Result<Vec<Feedback>, StoreError> {
         let mut statement = self.connection.prepare_cached(&format!(
-            "SELECT {FEEDBACK} FROM questions WHERE blocks = 0 AND ended IS NULL ORDER BY id"
+            "SELECT {FEEDBACK} FROM questions WHERE blocks = 0 AND ended IS NULL \
+             AND NOT {ON_ITS_WAY} ORDER BY id"
         ))?;
         let rows = statement.query_map([], feedback)?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -372,6 +446,111 @@ impl Store {
         )?)
     }
 
+    /// The same, handed over by `letter`: both are written, or none. Its agent
+    /// reads it there, so [`Store::take_answers`] does not give it again.
+    pub fn answer_feedback_by(
+        &self,
+        id: i64,
+        answer: &str,
+        letter: &NewLetter,
+    ) -> Result<Option<StoredLetter>, StoreError> {
+        let transaction =
+            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
+        if !end(&transaction, id, Ended::Answered, Some(answer), letter.at)? {
+            return Ok(None);
+        }
+        let kept = crate::letters::put(&transaction, letter)?;
+        transaction.execute(
+            "UPDATE questions SET read_at = ?2, letter = ?3 WHERE id = ?1",
+            params![id, letter.at, kept.id],
+        )?;
+        transaction.commit()?;
+        Ok(Some(kept))
+    }
+
+    /// The open demand the message `letter` is taken for the answer of, and how many
+    /// others its agent has open.
+    pub fn taken_for(&self, letter: i64) -> Result<Option<(Feedback, usize)>, StoreError> {
+        let mut statement = self.connection.prepare_cached(&format!(
+            "SELECT {FEEDBACK} FROM questions \
+             WHERE letter = ?1 AND blocks = 0 AND ended IS NULL AND answer IS NULL"
+        ))?;
+        let Some(one) = statement.query_row([letter], feedback).optional()? else {
+            return Ok(None);
+        };
+        let others = self.others(&one)?;
+        Ok(Some((one, others)))
+    }
+
+    /// The person spoke to `session` in its terminal: its last open demand ends with
+    /// that. The demand, and how many others it has open.
+    pub fn take_feedback(
+        &self,
+        session: &str,
+        at: i64,
+    ) -> Result<Option<(Feedback, usize)>, StoreError> {
+        let open = self
+            .connection
+            .query_row(
+                &format!("SELECT {FEEDBACK} FROM questions WHERE id = ({LAST_OF})"),
+                [session],
+                feedback,
+            )
+            .optional()?;
+        let Some(one) = open else {
+            return Ok(None);
+        };
+        if !end(&self.connection, one.id, Ended::Taken, None, at)? {
+            return Ok(None);
+        }
+        let others = self.others(&one)?;
+        Ok(Some((one, others)))
+    }
+
+    /// The mission of the agents of `sessions` is closed: what they asked for ends.
+    /// How many were open.
+    pub fn close_feedback_of(&self, sessions: &[String], at: i64) -> Result<usize, StoreError> {
+        let mut closed = 0;
+        for session in sessions {
+            closed += self.connection.execute(
+                "UPDATE questions SET ended = ?2, ended_at = ?3, answer = NULL \
+                 WHERE session_id = ?1 AND blocks = 0 AND ended IS NULL",
+                params![session, Ended::MissionClosed.word(), at],
+            )?;
+        }
+        Ok(closed)
+    }
+
+    /// How many open demands the agent of `one` has beside it.
+    fn others(&self, one: &Feedback) -> Result<usize, StoreError> {
+        let session = one.asked.session_id.as_deref();
+        let open = open_of(&self.connection, &one.asked.asker, session)?;
+        Ok(open.iter().filter(|other| other.id != one.id).count())
+    }
+
+    /// When each session last asked for an opinion, ended or not.
+    pub fn opinions_asked_at(&self) -> Result<HashMap<String, i64>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT session_id, max(asked_at) FROM questions \
+             WHERE blocks = 0 AND session_id IS NOT NULL GROUP BY session_id",
+        )?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Why the last message of the person to the opinion asked for as `id` did not
+    /// arrive, and when that was known; `None` when none was lost.
+    pub fn opinion_lost(&self, id: i64) -> Result<Option<(String, i64)>, StoreError> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT coalesce(why, ''), coalesce(settled_at, created_at) FROM letters \
+             WHERE id = (SELECT letter FROM questions WHERE id = ?1) \
+             AND state = 'not-arrived'",
+        )?;
+        Ok(statement
+            .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?)
+    }
+
     /// Ends the opinion asked for as `id` with no answer to read; `false` when it is
     /// unknown or ended.
     pub fn end_feedback(&self, id: i64, how: Ended, at: i64) -> Result<bool, StoreError> {
@@ -387,7 +566,7 @@ impl Store {
             let mut statement = transaction.prepare_cached(&format!(
                 "SELECT {FEEDBACK}, blocks FROM questions \
                  WHERE asked_by = ?1 AND harness = ?2 AND cwd = ?3 \
-                 AND answer IS NOT NULL AND read_at IS NULL ORDER BY id"
+                 AND answer IS NOT NULL AND ended IS NOT NULL AND read_at IS NULL ORDER BY id"
             ))?;
             let rows =
                 statement.query_map(params![asker.name, asker.harness, asker.cwd], |row| {
@@ -509,6 +688,176 @@ mod tests {
             Err(vec![Some("a".to_owned()), None])
         );
         assert_eq!(seat(&[], None, 3), Ok(None));
+    }
+
+    fn by_letter(nonce: &str, at: i64) -> NewLetter {
+        NewLetter {
+            key: format!("k-{nonce}"),
+            session_id: "s1".to_owned(),
+            name: "lead".to_owned(),
+            sender: None,
+            text: "Keep it, then what was asked".to_owned(),
+            nonce: nonce.to_owned(),
+            at,
+        }
+    }
+
+    #[test]
+    fn an_answer_goes_by_one_way_only() {
+        let store = Store::open_in_memory().unwrap();
+        let lead = asker("lead");
+        let id = asked(&store, &opinion("lead", Some("s1"), None, 1));
+        let kept = store
+            .answer_feedback_by(id, "Keep it", &by_letter("n1", 2))
+            .unwrap();
+        assert_eq!(kept.unwrap().text, "Keep it, then what was asked");
+        assert_eq!(store.take_answers(&lead, 3).unwrap(), []);
+        // Too late, nothing more is written.
+        let again = store.answer_feedback_by(id, "No", &by_letter("n2", 4));
+        assert_eq!(again.unwrap(), None);
+        assert_eq!(store.letters(None, 10).unwrap().len(), 1);
+        // The other way writes no message.
+        let id = asked(&store, &opinion("lead", None, None, 5));
+        assert!(store.answer_feedback(id, "Keep it", 6).unwrap());
+        assert_eq!(store.take_answers(&lead, 7).unwrap().len(), 1);
+        assert_eq!(store.letters(None, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_answer_that_is_lost_opens_the_demand_again_with_its_words() {
+        let store = Store::open_in_memory().unwrap();
+        let id = asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        let open = |store: &Store| store.open_feedback().unwrap();
+        let answer = |nonce: &str, at: i64| {
+            let kept = store.answer_feedback_by(id, "Keep it", &by_letter(nonce, at));
+            kept.unwrap().unwrap().id
+        };
+        let letter = answer("n1", 2);
+        assert_eq!(open(&store), []);
+        assert!(store.claim_letter(letter, "s1", 3).unwrap());
+        assert!(store.letter_lost(letter, "s1", "it ended", 4).unwrap());
+        assert_eq!(open(&store)[0].answer.as_deref(), Some("Keep it"));
+        assert_eq!(
+            store.opinion_lost(id).unwrap(),
+            Some(("it ended".to_owned(), 4))
+        );
+        assert_eq!(store.opinion_lost(id + 1).unwrap(), None);
+        // What was lost is no answer to read.
+        assert_eq!(store.take_answers(&asker("lead"), 5).unwrap(), []);
+        // It had arrived after all.
+        assert!(store.letter_arrived(letter, "hook", 6).unwrap());
+        assert_eq!(open(&store), []);
+        assert_eq!(store.take_answers(&asker("lead"), 7).unwrap(), []);
+    }
+
+    #[test]
+    fn a_word_of_the_person_is_taken_for_the_last_demand_once_it_arrives() {
+        let store = Store::open_in_memory().unwrap();
+        let first = asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        let last = asked(&store, &opinion("lead", Some("s1"), Some("b"), 2));
+        asked(&store, &opinion("api", Some("s2"), None, 3));
+        let shown = |store: &Store| -> Vec<i64> {
+            let open = store.open_feedback_of(&asker("lead"), Some("s1")).unwrap();
+            let there = store.open_feedback().unwrap();
+            let there = |id: &i64| there.iter().any(|one| one.id == *id);
+            open.iter().map(|one| one.id).filter(there).collect()
+        };
+        let write = |nonce: &str, at: i64| {
+            let kept = store.put_letter_of_the_person(&by_letter(nonce, at));
+            kept.unwrap().id
+        };
+        let letter = write("n1", 4);
+        assert_eq!(shown(&store), [first], "one is on its way");
+        let (one, others) = store.taken_for(letter).unwrap().unwrap();
+        assert_eq!((one.id, others), (last, 1));
+        // Another one, before that: about the same thing.
+        let more = write("n2", 5);
+        assert_eq!(store.taken_for(more).unwrap(), None);
+        // Lost, it is asked for again, and the next one is taken for it.
+        assert!(store.letter_lost(letter, "s1", "it ended", 6).unwrap());
+        assert_eq!(shown(&store), [first, last]);
+        assert!(store.opinion_lost(last).unwrap().is_some());
+        let next = write("n3", 7);
+        assert_eq!(shown(&store), [first]);
+        assert!(store.claim_letter(next, "s1", 8).unwrap());
+        assert!(store.letter_arrived(next, "hook", 9).unwrap());
+        let ended = store.feedback(last).unwrap().unwrap();
+        assert_eq!((ended.ended, ended.answer), (Some((Ended::Taken, 9)), None));
+        assert_eq!(shown(&store), [first], "one at a time");
+        // One that is taken back takes nothing.
+        let back = write("n4", 10);
+        assert!(store.take_letter_back(back).unwrap());
+        assert_eq!(shown(&store), [first]);
+        assert_eq!(store.opinion_lost(first).unwrap(), None);
+    }
+
+    #[test]
+    fn what_was_asked_goes_with_the_agent_into_its_next_session() {
+        let store = Store::open_in_memory().unwrap();
+        let old = asked(&store, &opinion("lead", Some("s1"), Some("a"), 1));
+        assert!(store.keeps_for("s1").unwrap());
+        let letter = store.put_letter_of_the_person(&by_letter("n1", 2)).unwrap();
+        store.go_on("s1", "s2", "clear", 3).unwrap();
+        assert!(!store.keeps_for("s1").unwrap());
+        // Its message went with it, and still ends it once it arrives.
+        assert_eq!(store.taken_for(letter.id).unwrap().unwrap().0.id, old);
+        assert!(store.take_letter_back(letter.id).unwrap());
+        // There it replaces it, or takes it back.
+        let new = asked(&store, &opinion("other name", Some("s2"), Some("a"), 4));
+        let ended = store.feedback(old).unwrap().unwrap().ended;
+        assert_eq!(ended, Some((Ended::Replaced, 4)));
+        let open = store.open_feedback_of(&asker("lead"), Some("s2")).unwrap();
+        assert_eq!(open.iter().map(|one| one.id).collect::<Vec<_>>(), [new]);
+    }
+
+    #[test]
+    fn what_was_asked_ends_with_the_mission_of_its_agents_only() {
+        let store = Store::open_in_memory().unwrap();
+        let of = |session: &str| asked(&store, &opinion(session, Some(session), None, 1));
+        let (first, other) = (of("s1"), of("s2"));
+        let sessions = ["s1".to_owned(), "s3".to_owned()];
+        assert_eq!(store.close_feedback_of(&sessions, 2).unwrap(), 1);
+        assert_eq!(store.close_feedback_of(&sessions, 3).unwrap(), 0);
+        let ended = |id: i64| store.feedback(id).unwrap().unwrap().ended;
+        assert_eq!(ended(first), Some((Ended::MissionClosed, 2)));
+        assert_eq!(ended(other), None);
+    }
+
+    #[test]
+    fn a_word_in_the_terminal_takes_the_last_demand_of_that_session() {
+        let store = Store::open_in_memory().unwrap();
+        assert_eq!(store.take_feedback("s1", 1).unwrap(), None);
+        for (about, at) in [("a", 2), ("b", 3)] {
+            asked(&store, &opinion("lead", Some("s1"), Some(about), at));
+        }
+        let take = |at: i64| {
+            let taken = store.take_feedback("s1", at).unwrap();
+            taken.map(|(one, others)| (one.asked.about.unwrap(), others))
+        };
+        assert_eq!(take(4), Some(("b".to_owned(), 1)));
+        assert_eq!(take(5), Some(("a".to_owned(), 0)));
+        assert_eq!(take(6), None);
+        assert_eq!(store.take_answers(&asker("lead"), 7).unwrap(), []);
+        assert_eq!(
+            store.opinions_asked_at().unwrap(),
+            [("s1".to_owned(), 3)].into()
+        );
+    }
+
+    #[test]
+    fn an_answer_taken_back_opens_the_demand_again_unless_it_was_asked_anew() {
+        let store = Store::open_in_memory().unwrap();
+        for (anew, shown) in [(false, "a"), (true, "b")] {
+            let id = asked(&store, &opinion("lead", Some("s1"), Some(shown), 1));
+            let kept = store.answer_feedback_by(id, "Keep it", &by_letter(shown, 2));
+            let new = anew.then(|| asked(&store, &opinion("lead", Some("s1"), Some(shown), 3)));
+            assert!(store.take_letter_back(kept.unwrap().unwrap().id).unwrap());
+            let open = store.open_feedback().unwrap();
+            let mut same = open.iter();
+            let same = same.find(|one| one.asked.about.as_deref() == Some(shown));
+            assert_eq!(same.unwrap().id, new.unwrap_or(id));
+            assert_eq!(store.opinion_lost(id).unwrap(), None);
+        }
     }
 
     #[test]

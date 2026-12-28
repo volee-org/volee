@@ -25,7 +25,7 @@ use volee_daemon::{
 };
 use volee_harness::Harness;
 use volee_proto::act::{
-    Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
+    Acted, Aside, Fix, Merge, MergeParams, SetAside, TidyWorktree, WorktreesSetAside, WorktreesTidy,
 };
 use volee_proto::again::{self, AgainClaim, AgainDone, ClaimParams};
 use volee_proto::client::Client;
@@ -35,6 +35,7 @@ use volee_proto::prepare::{
     ChooseParams, LaunchRef, LookParams, Phase, PrepareAbandon, PrepareChoose, PrepareLook,
     PrepareStart, PrepareUnstarted, StartParams, UnstartedParams,
 };
+use volee_proto::questions::{AskFeedback, FeedbackParams, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::{
     CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
     RecordsCloseMission, RecordsEnding, RecordsPut,
@@ -258,6 +259,22 @@ impl World {
         self.client.call::<MissionDone>(params).await.unwrap()
     }
 
+    /// The agent that calls asks what the person thinks.
+    async fn thinks(&self, text: &str, about: Option<&str>) -> Acted {
+        let params = FeedbackParams {
+            asker: volee_proto::questions::Asker {
+                name: "cart".to_owned(),
+                harness: "claude".to_owned(),
+                cwd: self.repo.clone(),
+            },
+            text: text.to_owned(),
+            look: None,
+            answers: Vec::new(),
+            about: about.map(str::to_owned),
+        };
+        self.client.call::<AskFeedback>(params).await.unwrap()
+    }
+
     async fn fix(&self, words: &str) -> Answer {
         let params = FixParams {
             repo: self.repo.clone(),
@@ -380,8 +397,11 @@ async fn start() -> World {
             {
                 let mut sessions = all.lock().unwrap().clone().into_iter();
                 if let Some(session) = sessions.find(|s| s.pid == pid && !mute.load(SeqCst)) {
+                    // The words, and not the line that carries them.
+                    let sent: serde_json::Value = serde_json::from_str(&line).unwrap();
+                    let words = sent["message"]["content"].as_str().unwrap();
                     let message =
-                        hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", &line);
+                        hook_of(addr, &session.id, &session.dir, "UserPromptSubmit", words);
                     let mut stream = std::net::TcpStream::connect(addr).unwrap();
                     stream.write_all(message.as_bytes()).unwrap();
                     // As a hook does: a request nobody waits for may be dropped.
@@ -830,6 +850,75 @@ async fn the_yes_to_a_proposed_step_reaches_an_agent_that_seems_to_wait_for_it()
         .mission("cart", |m| step(m, 2) == Some(Step::Doing))
         .await;
     assert_eq!(step(&card, 4), Some(Step::Next), "one at a time");
+}
+
+/// An agent that asks what the person thinks is not one that waits (ADR 0072): the
+/// interfaces have it apart, and it gets its next action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_opinion_asked_for_is_shown_apart_and_the_next_action_goes_on() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    let said = {
+        let _by = common::run_by(agent);
+        world.thinks("Do you like the page?", Some("page")).await
+    };
+    assert!(said.ok, "{}", said.message);
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    let opinion = &shown.opinions[0];
+    assert_eq!(opinion.session_id.as_deref(), Some("cart"));
+    assert_eq!(opinion.about.as_deref(), Some("page"));
+    assert_eq!((shown.decisions.len(), shown.lapsed.len()), (0, 0));
+    let mut agents = shown.agents.iter();
+    let cart = agents.find(|a| a.session_id == "cart").unwrap();
+    assert_eq!(cart.waits_for_person, None);
+    assert_eq!(cart.state, Some(AgentState::Idle));
+    {
+        let _by = common::run_by(agent);
+        assert!(world.done("The page is there", &[], None).await.ok);
+    }
+    let next = world.act("cart", ask("Write the docs")).await;
+    assert!(next.message.contains("cart gets it now"), "{next:?}");
+    world
+        .mission("cart", |m| step(m, 2) == Some(Step::Doing))
+        .await;
+    let still = world.snapshot(|_| true).await;
+    assert_eq!(still.opinions.len(), 1, "an action is no answer");
+}
+
+/// It holds back who would end the agent, and nothing holds back who closes the
+/// mission: what was asked ends with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_opinion_asked_for_keeps_its_agent_and_ends_with_its_mission() {
+    let world = start().await;
+    let agent = world.process.id();
+    world.launched("cart", None, agent).await;
+    let ask = async |about: &str| {
+        let _by = common::run_by(agent);
+        let asked = world.thinks("Do you like the page?", Some(about)).await;
+        assert!(asked.ok, "{}", asked.message);
+    };
+    ask("page").await;
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    let (ok, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(!ok && why.contains("an opinion about `page`"), "{why}");
+    let id = shown.opinions[0].id;
+    let aside = world.client.call::<SetFeedbackAside>(FeedbackRef { id });
+    assert!(aside.await.unwrap().ok);
+    world.snapshot(|s| s.opinions.is_empty()).await;
+    let (_, why) = world.release("cart", ReleaseStep::Check).await;
+    assert!(!why.contains("opinion"), "{why}");
+    ask("logo").await;
+    let shown = world.snapshot(|s| !s.opinions.is_empty()).await;
+    world.close("cart").await.unwrap();
+    world.snapshot(|s| s.opinions.is_empty()).await;
+    let ended = world.store.feedback(shown.opinions[0].id).unwrap().unwrap();
+    assert_eq!(
+        ended.ended.unwrap().0,
+        volee_store::Ended::MissionClosed,
+        "{:?}",
+        ended.asked
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

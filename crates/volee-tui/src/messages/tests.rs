@@ -140,6 +140,8 @@ fn opinion(id: i64, session: Option<&str>) -> FeedbackCard {
         answers: vec!["The oak".to_owned(), "The birch".to_owned()],
         look: Some("https://example.com/covers".to_owned()),
         since: NOW - 600_000,
+        lost: None,
+        typed: None,
     }
 }
 
@@ -635,6 +637,50 @@ fn an_answer_that_did_not_arrive_is_typed_already() {
     assert!(shown.contains("did not arrive"), "{shown}");
     key(&mut app, KeyCode::Char('i'));
     assert_eq!(app.inbox_item().unwrap().words, "As a tree");
+}
+
+/// So does an opinion, long after its answer left: it is asked for again, says why,
+/// and no line says that the answer arrived.
+#[test]
+fn an_opinion_whose_answer_was_lost_is_asked_for_again() {
+    let with = |cards: Vec<FeedbackCard>| Snapshot {
+        opinions: cards,
+        ..night()
+    };
+    let line = opinion_numbered(7);
+    let mut app = inbox(with(vec![opinion(7, Some("shop-design"))]));
+    select(&mut app, &line);
+    answer(&mut app, '1');
+    app.now += UNDO_MS;
+    assert!(matches!(
+        app.answer_due(),
+        Some(Effect::Call(Call::Opinion(_)))
+    ));
+    let taken = Acted {
+        ok: true,
+        message: "Answered.".to_owned(),
+    };
+    app.answer_said(&line, &taken);
+    app.take(with(Vec::new()));
+    app.now += 60_000;
+    app.take(with(Vec::new()));
+    assert!(!app.requests().contains(&line));
+    let back = FeedbackCard {
+        lost: Some(Lost {
+            why: "its session ended".to_owned(),
+            at: app.now,
+        }),
+        typed: Some("The oak".to_owned()),
+        ..opinion(7, Some("shop-design"))
+    };
+    app.take(with(vec![back]));
+    assert!(app.requests().contains(&line));
+    assert_eq!(app.inbox.out.given(&line), None);
+    select(&mut app, &line);
+    let shown = screen(&mut app, USUAL);
+    assert!(shown.contains("did not arrive"), "{shown}");
+    key(&mut app, KeyCode::Char('i'));
+    assert_eq!(app.inbox_item().unwrap().words, "The oak");
 }
 
 #[test]

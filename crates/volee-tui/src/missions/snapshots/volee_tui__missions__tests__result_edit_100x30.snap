@@ -21,13 +21,13 @@ expression: shown
 │ ○ idle · 6 min           │┃                                                                      ┃
 │ repo     shop-web        │┃                                                                      ┃
 │ mission  login-times     │┃  NEXT                                                                ┃
-│ role     mission         │┃  1  End the other sessions when the password changes                 ┃
+│ role     mission         │┃  1▸ End the other sessions when the password changes                 ┃
 │ model    Opus 5.5        │┃     new agent · opus ‹ high ›                                        ┃
 │ ctx      38%             │┃  2  Say in the settings how long a login lasts                       ┃
 │ where    a terminal      │┃     same agent · opus medium                                         ┃
 │                          │┃  3  Rename maxAge in the three config files                          ┃
 │                          │┃     new agent · haiku low · prepares or tidies                       ┃
-│                          │┃  n  Something else...                                                ┃
+│                          │┃  a  Something else...                                                ┃
 │                          │┃  c  Close the mission · nothing was written, nothing is lost         ┃
 │                          │┃  ← → change   tab model or effort   ↑↓ line   ↵ done                 ┃
 ╰ ↵ open  o detail ────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
