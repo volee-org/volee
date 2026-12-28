@@ -666,6 +666,7 @@ fn print(title: &str, buffer: &Buffer) {
 
 /// An afternoon in an invented shop: every state at once, and at work or at rest,
 /// agents whose coats are close to the green or the yellow of a state.
+#[allow(clippy::too_many_lines)] // One scene, written out.
 fn afternoon() -> Snapshot {
     use volee_proto::plumage::{Hue, Plumage};
     let question = AgentState::NeedsInput {
