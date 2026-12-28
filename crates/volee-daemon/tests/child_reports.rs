@@ -227,8 +227,11 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     }
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    until(&mut updates, |s| s.agents.len() == 3).await;
+    // What is there already is in the answer: only a change comes after it.
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if first.agents.len() != 3 {
+        until(&mut updates, |s| s.agents.len() == 3).await;
+    }
     let mut running = Running {
         client,
         updates,
@@ -1492,17 +1495,22 @@ async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_inte
         "{last:?}"
     );
     running.updates = running.client.take_notifications().unwrap();
-    running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    let on = |s: &Snapshot| {
+        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
+    };
+    // What was turned off just before may still be on in the answer: turned on again
+    // at once, it would be no change.
+    let first = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if on(&first) {
+        until(&mut running.updates, |s| !on(s)).await;
+    }
     let before = journal_of_settings(&running).await.len();
     let done = running
         .client
         .call::<SettingsSet>(set("lead.answers", true));
     let done = done.await.unwrap();
     assert!(done.ok, "{done:?}");
-    let seen = until(&mut running.updates, |s| {
-        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
-    })
-    .await;
+    let seen = until(&mut running.updates, on).await;
     let row = find(&seen.settings, "lead.answers").unwrap();
     assert_eq!((row.source, &row.refused), (Source::Chosen, &None));
     let said = journal_of_settings(&running).await;

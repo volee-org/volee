@@ -819,8 +819,11 @@ async fn linking_a_session_records_its_role_and_unlinking_clears_it() {
     }
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    until(&mut updates, |s| s.agents.len() == 3).await;
+    // What is there already is in the answer: only a change comes after it.
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if first.agents.len() != 3 {
+        until(&mut updates, |s| s.agents.len() == 3).await;
+    }
 
     let link = |session: &str, role: Role| LinkParams {
         session: session.to_owned(),
