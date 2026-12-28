@@ -652,7 +652,7 @@ impl App {
         let listed = self.urgent();
         // A zoom stays on what it shows.
         let mut zoomed = self.zoom.on.iter().rev();
-        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.shown(a)));
+        let zoomed = zoomed.find(|id| self.agent(id).is_some_and(|a| self.stands(a)));
         // What waits for the person first, else the neighbour of the one that
         // left, else the most urgent.
         let waiting = listed
@@ -1412,7 +1412,7 @@ impl App {
 
     /// Opens the window that links the selected session.
     fn open_link(&mut self) {
-        let Some(agent) = self.selected_agent().filter(|a| self.shown(a)) else {
+        let Some(agent) = self.selected_agent().filter(|a| self.stands(a)) else {
             return;
         };
         let there = if agent.background {
