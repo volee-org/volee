@@ -1,0 +1,213 @@
+# Checks the site: that it builds, and what docs/scripts and docs/tests say of it.
+# It publishes nothing: docs.yml does.
+name: Try nothing
+
+on:
+  push:
+    branches: [worktree-site-checks]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run of the branch goes to its end; only the last push waits behind it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+  # The volee the pages describe. For as long as 0.30.0 is not in main: then
+  # this goes, with the checkout of `source`, and the pages follow the code beside.
+  SOURCE_REF: mission/volee-0-30-0
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.changes.outputs.site }}
+    steps:
+      # A pull request is checked out as its merge: the first parent is the branch it goes to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          ref: dfa269a5a39c2f5959beca2b7129416551746fb4
+          persist-credentials: false
+      - id: changes
+        name: Does it touch the site, or what the site speaks of
+        shell: bash
+        env:
+          EVENT: pull_request
+        run: |
+          say() { echo "$2"; echo "site=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+          if [ "$EVENT" != "pull_request" ]; then say true "Not a pull request: all is checked."; fi
+          git rev-parse --verify --quiet "HEAD^2" > /dev/null || { echo "This is not the merge of a pull request."; exit 1; }
+          git diff --no-renames --name-only -z "HEAD^1" HEAD | tr '\0' '\n' > "$RUNNER_TEMP/changed"
+          git diff --no-renames --name-only -z --diff-filter=D "HEAD^1" HEAD | tr '\0' '\n' > "$RUNNER_TEMP/removed"
+          cat "$RUNNER_TEMP/changed"
+          if [ ! -s "$RUNNER_TEMP/changed" ]; then say true "No file is named: all is checked."; fi
+          # The pages link to files of the repository: one that goes may leave a dead link.
+          if [ -s "$RUNNER_TEMP/removed" ]; then say true "A file is removed or moved: all is checked."; fi
+          if grep -E '^(docs|crates|assets)/|^[^/]+$|^journeys/README\.md$|^\.github/workflows/site\.yml$' "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/site"; then
+            say true "The site speaks of it: all is checked."
+          fi
+          say false "Nothing here concerns the site."
+
+  build:
+    name: Build, texts and links
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          path: target/source
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+        working-directory: docs
+      - run: npm run build
+        working-directory: docs
+      # A dead link stops the build once the site is written: it is still looked at.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
+        if: success() || failure()
+        with:
+          name: site
+          path: docs/dist
+          retention-days: 3
+          if-no-files-found: ignore
+      - run: npm run check:text
+        if: success() || failure()
+        working-directory: docs
+      - run: npm run check:links -- --source ../target/source
+        if: success() || failure()
+        working-directory: docs
+      - run: node scripts/check-languages.mjs
+        if: success() || failure()
+        working-directory: docs
+
+  twins:
+    name: English and French
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # It needs no package.
+      - run: node scripts/check-twins.mjs
+        working-directory: docs
+
+  names:
+    name: Names of volee
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          path: target/source
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: "1.99"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: target/source
+      - run: cargo build -p volee-cli --locked
+        working-directory: target/source
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # It needs no package.
+      - run: npm run check:names -- --volee ../target/source/target/debug/volee --source ../target/source
+        working-directory: docs
+
+  browsers:
+    name: ${{ matrix.browser }}, ${{ matrix.size }}
+    needs: build
+    # The rest of the site is looked at even when a text is wrong.
+    if: "!cancelled() && needs.build.outputs.site"
+    runs-on: ubuntu-latest
+    # The browsers are in it: to install them takes 20 minutes on a bad day. Its
+    # version is the one of @playwright/test in docs/package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --init --ipc=host
+    env:
+      # Firefox wants the home of the user it runs as.
+      HOME: /root
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        size: [computer, phone]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+        working-directory: docs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: docs/dist
+      - run: npm run check:browser -- --project=${{ matrix.browser }}-${{ matrix.size }}
+        working-directory: docs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: seen-${{ matrix.browser }}-${{ matrix.size }}
+          path: docs/node_modules/.cache/playwright
+          retention-days: 3
+
+  site-ok:
+    name: Site OK
+    if: always()
+    needs: [changes, build, twins, names, browsers]
+    runs-on: ubuntu-latest
+    steps:
+      # Checks that did not run are fine for one reason only: `changes` ended well and said
+      # that nothing concerns the site. Skipped or cancelled for any other reason, it fails.
+      - name: Fail if a check did not end as it had to
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CONCERNED: ${{ needs.changes.outputs.site }}
+          RESULTS: ${{ needs.build.result }} ${{ needs.twins.result }} ${{ needs.names.result }} ${{ needs.browsers.result }}
+        run: |
+          echo "What changed: $CHANGES. The site is concerned: $CONCERNED. The checks: $RESULTS."
+          case "$CHANGES $CONCERNED" in
+            "success true") expected="success success success success" ;;
+            "success false") expected="skipped skipped skipped skipped" ;;
+            *) echo "Nobody knows what changed."; exit 1 ;;
+          esac
+          [ "$RESULTS" = "$expected" ] || { echo "Expected: $expected."; exit 1; }
