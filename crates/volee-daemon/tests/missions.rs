@@ -688,6 +688,17 @@ fn ask(words: &str) -> Change {
     }
 }
 
+/// Starts it without waiting for the agent of the mission.
+fn at_once(id: u32) -> Change {
+    Change::Start {
+        id,
+        model: None,
+        effort: None,
+        now: true,
+        untested: false,
+    }
+}
+
 fn begin(id: u32) -> Change {
     Change::Start {
         id,
@@ -3562,30 +3573,58 @@ async fn the_next_agent_takes_the_folder_of_the_one_just_released() {
     assert_eq!((seat.folder, seat.own), (given.seat.unwrap().folder, false));
 }
 
-/// Two keys, or two screens: one agent is launched for the action.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_action_started_twice_launches_one_agent() {
-    let world = start().await;
-    let agent = world.process.id();
-    world.launched("cart", None, agent).await;
+/// A mission whose action 2 cannot wait for "cart", which works: two keys, or two
+/// screens, start it, and one agent is launched for it. Nothing shows that agent, and
+/// its time is over: what was to launch it is given back.
+async fn launched_once(world: &World) -> NewAgent {
+    world.launched("cart", None, world.process.id()).await;
     assert!(world.act("cart", ask("More")).await.ok);
-    let begin = || Change::Start {
-        id: 2,
-        model: None,
-        effort: None,
-        now: true,
-        untested: false,
-    };
-    assert!(world.act("cart", begin()).await.launch.is_some());
-    let second = world.act("cart", begin()).await;
+    let first = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.act("cart", at_once(2)).await;
     assert!(!second.ok && second.launch.is_none(), "{second:?}");
     assert!(second.message.contains("is being launched"), "{second:?}");
-    // Its first agent is free meanwhile, and does not get it too.
-    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
-    // That launch died: another one starts it.
     world.started_before(3 * 60_000).await;
-    let again = world.act("cart", begin()).await;
-    assert!(again.ok, "{again:?}");
+    *first
+}
+
+/// The agent believed dead asks for its place: it is refused, and the one of `launch`
+/// alone has the action.
+async fn comes_too_late(world: &World, late: NewAgent, launch: &str) {
+    let refused = world.follow(late, "late", common::a_process()).await;
+    let why = refused.expect_err("two agents have the action");
+    assert!(why.contains("the action 2 started already"), "{why}");
+    let card = world.mission("cart", |_| true).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some(launch), "{card:?}");
+}
+
+/// Its launch died, and the first agent is free: it gets the action, and asking again
+/// launches nobody.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_goes_to_the_agent_that_is_free() {
+    let world = start().await;
+    let late = launched_once(&world).await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    let its = |m: &MissionCard| of(m, 2).agent.as_deref() == Some("cart");
+    world.mission("cart", its).await;
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+    assert!(
+        again.message.contains("action 2 started already"),
+        "{again:?}"
+    );
+    comes_too_late(&world, late, "cart").await;
+}
+
+/// Its launch died, and the first agent still works: another one is launched, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_whose_launch_died_is_launched_again_while_the_first_agent_works() {
+    let world = start().await;
+    let late = launched_once(&world).await;
+    let next = world.act("cart", at_once(2)).await.launch.unwrap();
+    let twice = world.act("cart", at_once(2)).await;
+    assert!(!twice.ok && twice.launch.is_none(), "{twice:?}");
+    let next = world.follow(*next, "next", common::a_process()).await;
+    comes_too_late(&world, late, &next.unwrap().id).await;
 }
 
 /// The client died before it launched the agent: the next one that asks launches
