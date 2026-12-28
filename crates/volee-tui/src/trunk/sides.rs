@@ -15,9 +15,13 @@ use std::time::Duration;
 
 use super::{Kept, Side};
 use crate::app::App;
-use crate::aviary::OWN;
 use crate::tree;
 
+/// What the branches of the sessions on their own are known by on the oak, then
+/// their number.
+pub(crate) const OWN: &str = "\u{1}own";
+/// The first one: it is on their side of the tree.
+pub(crate) const ALONE: &str = "\u{1}own0";
 /// The name of the file inside volee's state directory.
 const FILE: &str = "sides.json";
 /// Held by the window that writes. The system frees it when that window ends,
@@ -33,6 +37,9 @@ const TURN: Duration = Duration::from_millis(10);
 
 impl Kept {
     pub(crate) fn side_of(&self, key: &str) -> Option<Side> {
+        if key == ALONE {
+            return self.alone;
+        }
         let on = |keys: &[String]| keys.iter().any(|k| k == key);
         if on(&self.left) {
             Some(Side::Left)
@@ -78,10 +85,24 @@ impl Kept {
 }
 
 impl App {
-    /// Gives a side to every mission that has none. The cards and the birds both
-    /// call it before they draw, so it is the same one on both screens. A filter
-    /// and the selection change nothing to it.
-    pub(crate) fn settle_sides(&mut self) {
+    /// Those of `keys` that wait for a side. Nobody else ever changes side, so
+    /// while there are none, nothing is to be found again.
+    pub(crate) fn without_a_side<'a>(&self, keys: impl Iterator<Item = &'a str>) -> Vec<String> {
+        // The sessions on their own have one side, whatever branches they are on.
+        let known = |key: &str| self.zoom.sides.side_of(key).is_some();
+        let none = |key: &&str| !known(key) && (*key == ALONE || !key.starts_with(OWN));
+        let keys: Vec<String> = keys.filter(none).map(str::to_owned).collect();
+        // The tree of this snapshot was asked for these ones, and has not them.
+        if keys == self.zoom.apart {
+            return Vec::new();
+        }
+        keys
+    }
+
+    /// Gives a side to every mission that has none, because `keys` have none. The
+    /// cards and the birds both call it when they meet such a one, so it is the
+    /// same side on both screens. A filter and the selection change nothing to it.
+    pub(crate) fn settle_sides(&mut self, mut keys: Vec<String>) {
         let mut sides = std::mem::take(&mut self.zoom.sides);
         self.follow_sides(&mut sides);
         let filter = std::mem::take(&mut self.filter);
@@ -92,6 +113,8 @@ impl App {
         }
         self.filter = filter;
         self.selected = selected;
+        keys.retain(|key| sides.side_of(key).is_none());
+        self.zoom.apart = keys;
         self.zoom.sides = sides;
     }
 
@@ -143,16 +166,15 @@ fn of_the_birds(view: &Path) -> Kept {
     let tree = crate::aviary::shape(view);
     for (side, key) in tree.iter().flat_map(|tree| crate::birds::sides(tree)) {
         let side = Side::from_sign(side);
-        if let Some(group) = key.strip_prefix(OWN) {
-            // They have several branches there: the first ones say it for all.
-            if group == "0" || kept.alone.is_none() {
-                kept.alone = Some(side);
+        match side {
+            // The first ones say it for all the sessions on their own.
+            _ if key.starts_with(OWN) => {
+                if key == ALONE || kept.alone.is_none() {
+                    kept.alone = Some(side);
+                }
             }
-        } else {
-            match side {
-                Side::Left => kept.left.push(key),
-                Side::Right => kept.right.push(key),
-            }
+            Side::Left => kept.left.push(key),
+            Side::Right => kept.right.push(key),
         }
     }
     kept

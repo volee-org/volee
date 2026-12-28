@@ -8,6 +8,7 @@ use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
 use crate::app::{App, Status};
 use crate::birds::{Fate, Flock, Little, Member, Mission, State, Worker};
 use crate::missions::facts::is_node;
+use crate::trunk::sides::OWN;
 use crate::trunk::{Kept, Side};
 
 /// How many agents outside a mission share a branch.
@@ -59,9 +60,6 @@ pub(super) struct Perched {
     pub(super) whole: bool,
     pub(super) launched: Vec<Little>,
 }
-
-/// What the branches of the sessions outside a mission are known by, then their number.
-pub(crate) const OWN: &str = "\u{1}own";
 
 /// The branch an agent sits on.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -244,14 +242,8 @@ pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
 /// Gives each branch the side it has in the Tree too. Of the sessions outside a mission, which are
 /// on one branch there, only the first ones have it.
 pub(super) fn on_their_sides(flock: &mut Flock, sides: &Kept) {
-    let first = format!("{OWN}0");
     for mission in &mut flock.missions {
-        let side = if mission.id == first {
-            sides.alone
-        } else {
-            sides.side_of(&mission.id)
-        };
-        mission.side = side.map(Side::sign);
+        mission.side = sides.side_of(&mission.id).map(Side::sign);
     }
 }
 

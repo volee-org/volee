@@ -209,7 +209,7 @@ fn side_room(width: i32) -> i32 {
 }
 
 /// The teams that have a branch.
-fn branches<'a, 'w>(who: &'w Who<'a>) -> impl Iterator<Item = &'w Team<'a>> {
+pub(crate) fn branches<'a, 'w>(who: &'w Who<'a>) -> impl Iterator<Item = &'w Team<'a>> {
     let teams = who.teams.iter();
     teams.filter(|t| t.coordinator.is_some() || !t.workers.is_empty())
 }

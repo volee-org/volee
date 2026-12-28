@@ -321,8 +321,10 @@ fn the_filter_and_the_selection_do_not_choose_the_side_of_a_new_mission() {
     sifted.filter = crate::sift::Filter::Word("mango".to_owned());
     sifted.take(machine);
     draws(&mut sifted, SIZE);
+    let word = std::mem::take(&mut sifted.filter);
+    draws(&mut sifted, SIZE);
     assert_eq!(sifted.zoom.sides, free.zoom.sides);
-    assert_eq!(sifted.filter, crate::sift::Filter::Word("mango".to_owned()));
+    assert_eq!(word, crate::sift::Filter::Word("mango".to_owned()));
 }
 
 #[test]
@@ -349,4 +351,34 @@ fn a_session_that_goes_on_keeps_the_place_of_the_one_before() {
     assert_eq!(kept.left, ["a", "now", "b"]);
     kept.follow("a", "b");
     assert_eq!(kept.left, ["a", "now", "b"], "it has its own");
+}
+
+/// The tree is built a second time only for a mission that has no side.
+#[test]
+fn nobody_is_looked_for_again_once_everybody_has_a_side() {
+    let dir = tempfile::tempdir().unwrap();
+    for machine in [four_missions(), big(), crate::fixture::missions()] {
+        let mut app = starts(&view(&dir), machine.clone());
+        let new = |app: &App| {
+            let (width, height) = app.room();
+            app.trunk(width, height).new
+        };
+        assert_eq!(new(&app), Vec::<String>::new());
+        let mut more = machine;
+        let lead = lead(&more);
+        mission(&mut more, "newest", &lead);
+        app.take(more);
+        assert_eq!(new(&app), ["newest"]);
+        draws(&mut app, SIZE);
+        assert_eq!(new(&app), Vec::<String>::new());
+        // The birds find everybody on a side, or know that the tree has not them.
+        app.key(ratatui::crossterm::event::KeyCode::Char('b').into());
+        draws(&mut app, SIZE);
+        let sides = app.zoom.sides.clone();
+        let mut slots = crate::aviary::Slots::default();
+        let flock = crate::aviary::flock_of(&app, &mut slots);
+        let keys = flock.missions.iter().map(|m| m.id.as_str());
+        assert_eq!(app.without_a_side(keys), Vec::<String>::new());
+        assert_eq!(app.zoom.sides, sides);
+    }
 }

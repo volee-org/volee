@@ -13,6 +13,7 @@ use crate::drawer::Shape;
 use crate::kept::Detail;
 use crate::layout;
 use crate::tree;
+use crate::trunk::sides::ALONE;
 use crate::trunk::{self, Kept, Way, Who};
 
 /// What the Tree is drawn as.
@@ -45,6 +46,9 @@ pub(crate) struct Zoom {
     pub(crate) sides: Kept,
     /// The sides of the file, as this window read them or wrote them last.
     pub(crate) written: Kept,
+    /// The branches of the birds that the tree of this snapshot has not: no side can
+    /// be given to them.
+    pub(crate) apart: Vec<String>,
     /// The mission at rest whose agents are shown, because one was selected.
     pub(crate) open: Option<String>,
     /// The actions of the mission zoomed on.
@@ -55,6 +59,8 @@ pub(crate) struct Zoom {
 pub(crate) struct Cards<'a> {
     pub(crate) plan: trunk::Plan<'a>,
     pub(crate) open: Option<String>,
+    /// The branches that still have to be given a side.
+    pub(crate) new: Vec<String>,
 }
 
 /// What is on the canvas at a level: the arrows and the scrolling read what is
@@ -162,8 +168,16 @@ impl App {
             }
         }
         let sides = shown.spread.as_ref().unwrap_or(&self.zoom.sides);
+        let new = if shown.spread.is_some() {
+            Vec::new()
+        } else {
+            let alone = (!shown.who.alone.is_empty()).then_some(ALONE);
+            let keys = trunk::branches(&shown.who).map(|team| team.key);
+            self.without_a_side(keys.chain(alone))
+        };
         Cards {
             plan: trunk::plan(&shown.who, sides, width, height),
+            new,
             open,
         }
     }
@@ -359,6 +373,8 @@ impl App {
 
     /// Leaves a zoom that has not the selection any more.
     pub(crate) fn settle_zoom(&mut self) {
+        // The tree may have them now.
+        self.zoom.apart.clear();
         // The selection of a drawer is not that of the tree under it.
         if self.drawer().is_some() {
             return;

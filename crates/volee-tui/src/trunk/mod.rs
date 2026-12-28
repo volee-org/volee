@@ -24,7 +24,7 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 
-pub(crate) use plan::plan;
+pub(crate) use plan::{branches, plan};
 pub(crate) use walk::Way;
 
 /// A cell of the canvas: column, then row. The canvas is as wide as the view and

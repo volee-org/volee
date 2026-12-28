@@ -46,7 +46,6 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let empty =
         !app.filter.is_empty() && app.count_of(&app.filter) == 0 && tree::roots(app).is_empty();
     app.zoom.area = area;
-    app.settle_sides();
     let level = app.level();
     let title = match (level, app.zoom.on.last().and_then(|id| app.agent(id))) {
         (Level::Zoom, Some(on)) => format!("TREE · {} · zoom", app.title(on)),
@@ -592,8 +591,14 @@ fn packet(app: &App, window: &Window, buffer: &mut Buffer, points: &[Point], pac
 /// and the scrolling read the same one.
 fn cards(app: &mut App, buffer: &mut Buffer, inside: Rect) -> Out {
     let (width, height) = (i32::from(inside.width) - 2, i32::from(inside.height));
+    let mut cards = app.trunk(width, height);
+    let new = std::mem::take(&mut cards.new);
+    if !new.is_empty() {
+        drop(cards);
+        app.settle_sides(new);
+        cards = app.trunk(width, height);
+    }
     let here: &App = app;
-    let cards = here.trunk(width, height);
     let top = here.settled(&cards, height);
     let plan = &cards.plan;
     let window = window(inside, top);
