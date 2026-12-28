@@ -22,7 +22,7 @@ n'interroge aucune IA.
 | Les endroits où Claude Code a travaillé | Les **noms** des dossiers de `~/.claude/projects`. Jamais ce qu'ils contiennent |
 | Le dossier où vous avez tapé `volee` | Il est proposé aussi, si c'est un projet git |
 | Vos sessions ouvertes | La liste que donne Claude Code : leur nom, leur dossier, leur état |
-| Votre mode d'autorisation, et si volee est relié | `~/.claude/settings.json`, qu'il lit |
+| Votre mode d'autorisation, et si volee est relié | `~/.claude/settings.json` ([ce qu'il en retient](#ce-que-volee-prend-dans-vos-réglages)) |
 
 **Il ne parcourt pas tout votre disque.** Pour trouver les projets, il part de votre dossier personnel, descend de
 quatre dossiers au plus et s'arrête à chaque projet rencontré. Il laisse de côté les dossiers cachés, `Downloads`,
@@ -30,10 +30,26 @@ quatre dossiers au plus et s'arrête à chaque projet rencontré. Il laisse de c
 
 Il n'ouvre pas votre code pour dresser cette liste. Et votre dossier personnel lui-même n'est jamais proposé.
 
+### Ce que volee prend dans vos réglages
+
+`~/.claude/settings.json` peut contenir des secrets. volee doit lire le fichier en entier, et il en tire quatre choses :
+ses propres lignes, le nombre des autres hooks, votre mode d'autorisation et votre langue. Le reste n'est ni gardé, ni
+affiché, ni envoyé. L'IA de l'étape 3 apprend votre mode d'autorisation, et son outil de lecture est
+fermé à ce fichier.
+
 ## 2. Vous choisissez les couleurs, puis la connexion
 
 Deux petits écrans : un thème, puis vos choix. Les Premiers pas disent [ce que fait chaque
 choix](first-steps.md#ouvrir-volee-pour-la-première-fois). Aucune IA n'a encore servi.
+
+<!-- re-read with 0.30.1: the review that is on when the choices were not written. -->
+
+:::caution
+**Allez jusqu'à `↵` puis `y` sur l'écran *your choices* (vos choix) avant de quitter.** La relecture automatique, une
+deuxième IA qui lit chaque travail fini, n'est pas cochée, et c'est ce geste qui la laisse désactivée. Si vous quittez
+avant avec `esc`, elle est activée : les changements de chaque travail fini partent chez Anthropic et utilisent votre
+quota. Vous avez quitté trop tôt ? `,` puis *automatic review* la désactive.
+:::
 
 ## 3. Une IA complète la liste, si vous le voulez
 
@@ -51,18 +67,29 @@ volee, où vous la lisez.
 - **Elle peut voir les noms de vos fichiers et de vos dossiers** dans votre dossier personnel, sans demander.
 - **Elle a pour consigne de n'ouvrir que ce qui décrit un projet** : `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
   `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, et le nom de la branche en cours.
-- **Elle ne peut pas ouvrir** les fichiers `.env`, les clés SSH, les autres fichiers de clés (`.pem`, `.key`), `~/.ssh`,
-  `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et `~/.claude`. Son outil de lecture les refuse, quelle que
-  soit votre réponse. N'acceptez donc jamais une commande qui en lirait un autrement.
+- **Son outil de lecture est fermé** aux fichiers `.env`, aux clés SSH, aux autres fichiers de clés (`.pem`, `.key`), à
+  `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` et `~/.claude`. Il les refuse même si vous dites oui.
 
-Le deuxième point est une consigne, pas un mur. Dans le dossier où vous avez tapé `volee`, Claude Code laisse une
-session lire les autres fichiers sans vous demander. Ailleurs, il vous demande d'abord.
+« N'ouvrir que ce qui décrit un projet » est une consigne, pas un mur. Dans le dossier où vous avez tapé `volee`, Claude
+Code laisse une session lire les autres fichiers sans vous demander, avec son outil de lecture ou avec une commande comme
+`cat` ou `grep`. Ailleurs, il vous demande d'abord.
+
+<!-- to prove with a real session: what a command can read. From Claude Code's own documentation today. -->
+
+**Une commande pourrait-elle lire une clé ?** D'après [les règles de Claude
+Code](https://code.claude.com/docs/en/permissions) (en anglais) :
+
+- `cat`, `head`, `tail` et `sed` sont refusés sur ces mêmes fichiers, même si vos réglages autorisent la commande.
+- Une recherche dans tout un dossier, comme `grep -r`, ou un script qui ouvre lui-même des fichiers, peut échapper à ce
+  refus. Dans le dossier où vous avez tapé `volee`, une telle recherche se lance sans question. Ailleurs, Claude Code vous
+  demande, sauf si vos réglages l'autorisent déjà. **Quand il demande, refusez.**
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-**La première fois, tapez donc `volee` dans le dossier d'un projet, ou dans un dossier vide**, plutôt que dans votre
-dossier personnel : tous vos fichiers seraient dans la partie lue sans demander. Vous n'y perdez rien, car la
-recherche de vos projets part de votre dossier personnel, où que vous tapiez la commande.
+**La première fois, tapez donc `volee` dans le dossier d'un projet, ou dans un dossier vide.** Depuis votre dossier
+personnel, l'IA pourrait lire presque tous vos fichiers sans demander. Vous n'y perdez rien, car la recherche de vos
+projets part de votre dossier personnel, où que vous tapiez la commande. Le plus sûr est un dossier vide : il n'y a rien à
+y lire.
 
 Ce qu'elle lit part chez Anthropic, avec votre compte Claude, comme pour toute session.
 
@@ -78,7 +105,10 @@ aussi sans question.
 ### Ce qu'elle coûte
 
 Elle utilise votre quota Claude tant qu'elle cherche : plus il y a de dossiers, plus elle en utilise. volee ne donne
-aucun chiffre. `esc` ferme l'écran de volee, mais la session continue. Ce que volee cherche lui-même ne coûte rien.
+aucun chiffre. Ce que volee cherche lui-même ne coûte rien.
+
+**`esc` ferme l'écran de volee, mais la session continue.** Pour l'arrêter, sélectionnez `volee setup` sur l'écran
+principal, puis tapez `espace`, `a`, `k`, et `y`.
 
 ## 4. Vous validez chaque projet
 
@@ -88,23 +118,24 @@ déjà coché : **lisez la liste avant de taper `↵`**.
 | Touche | Ce qu'elle fait |
 | --- | --- |
 | `espace` | Prend le projet, ou le laisse |
-| `Z` | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions et ne retiendra aucune de leurs demandes |
+| `Z` | L'ignore, ou le reprend. Il est marqué d'un `✗` : volee cachera ses sessions, et leurs demandes resteront dans leurs propres terminaux |
 | `↵` | Valide toute la liste |
 | `esc` | Quitte sans ajouter de projet |
 
 Une IA peut proposer d'ignorer un projet : regardez aussi les `✗`.
 
-## 5. Il propose une place à vos sessions, et un lead
+## 5. volee propose un rôle pour chaque session, et un lead
 
 Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your sessions* (vos sessions) suit.
 
 - **Pour chaque session ouverte**, l'IA propose un [rôle](../guides/roles.md), avec la raison : lead, coordinateur,
   worker, ou *on its own* (seule). `←` et `→` le changent, `espace` laisse la session sans rôle. La session continue :
   seule sa place dans volee change.
-- ***Create your lead*** (créer votre lead) est coché. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous
-  parlez et qui distribue le travail à d'autres. Il démarre aussitôt, regarde vos projets et propose de ranger. Il a
-  pour consigne de ne rien supprimer sans votre accord. Il utilise votre quota : `espace` décoche la ligne si vous n'en
-  voulez pas aujourd'hui.
+- ***Create your lead*** (créer votre lead) est coché : **`espace` décoche la ligne** si vous n'en voulez pas
+  aujourd'hui. Un [lead](../guides/work-with-a-lead.md) est un agent à qui vous parlez et qui distribue le travail à
+  d'autres. Il démarre aussitôt et utilise votre quota. Il cherche ce qui traîne : les sessions sans rôle ou terminées, les
+  copies et les branches dont le travail est déjà fusionné. Puis il vous demande quoi en faire. Il a pour consigne de ne
+  rien supprimer sans votre accord.
 
 `↵` applique ce qui est coché. `esc` continue sans rien en faire.
 
@@ -120,11 +151,6 @@ Si des sessions sont ouvertes, ou si vous n'avez pas de lead, l'écran *your ses
 | Au même moment, et `↵` sur vos sessions | Les projets que vous ignorez, et les rôles | La mémoire de volee |
 
 **Rien n'est écrit dans vos projets** : votre code et vos branches restent tels quels.
-
-:::caution
-Si vous quittez avec `esc` avant d'avoir enregistré vos choix, la relecture automatique est activée : les changements
-de chaque travail fini partent chez Anthropic et utilisent votre quota. `,` puis *automatic review* la désactive.
-:::
 
 ## Le faire sans IA
 
@@ -144,10 +170,21 @@ volee repos add ~/practice
 - **Depuis un terminal** : `volee setup` fait la même recherche, et `--model` choisit le modèle de l'IA.
   `volee setup --detect` affiche seulement ce que volee voit.
 - **Retirer un projet** : `volee repos rm <name>`. Le projet lui-même n'est pas touché.
-- **Ne plus en ignorer un** : `P`, puis `z` sur sa ligne.
+- **Reprendre un projet ignoré** : `P`, puis `z` sur sa ligne.
 - **Changer le rôle d'une session** : `L`.
-- **Débrancher Claude Code** : `volee agents remove`.
-- **Tout enlever** : [chaque fichier et chaque commande](security.md#tout-enlever).
+
+**Pour tout annuler**, trois commandes. Vos agents continuent, et vos projets ne sont pas touchés :
+
+```sh
+# Retire les lignes de volee des réglages de Claude Code :
+volee agents remove
+# Arrête volee :
+volee daemon stop
+# Efface vos choix et sa mémoire :
+rm -r ~/.config/volee ~/.local/state/volee/daemon
+```
+
+[Pour enlever aussi le programme](security.md#tout-enlever).
 
 ## Ensuite
 

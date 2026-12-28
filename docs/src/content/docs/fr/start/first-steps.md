@@ -71,7 +71,8 @@ accord.
    volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que vos agents le
    préviennent quand ils vous attendent. La relecture automatique, elle, n'est pas cochée : une
    deuxième IA lirait chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
-   `o` montre les fichiers, `↵` puis `y` enregistre.
+   `o` montre les fichiers, `↵` puis `y` enregistre. **Allez jusqu'à ce `y`** : si vous quittez avant,
+   la relecture automatique est activée.
 4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
    fichier et utilise votre quota Claude. C'est vous qui validez la liste. Sinon, tapez `m` et
    cochez-les vous-même.

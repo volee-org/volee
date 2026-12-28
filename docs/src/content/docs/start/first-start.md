@@ -21,7 +21,7 @@ The first screen, *what it found*, comes from volee alone. It only looks, and as
 | The places where Claude Code has worked | The **names** of the folders in `~/.claude/projects`. Never what they contain |
 | The folder where you typed `volee` | It is proposed too, if it is a git project |
 | Your open sessions | The list Claude Code gives: their name, their folder, their state |
-| Your permission mode, and whether volee is connected | `~/.claude/settings.json`, which it reads |
+| Your permission mode, and whether volee is connected | `~/.claude/settings.json` ([what it takes from it](#what-volee-takes-from-your-settings)) |
 
 **It does not go through your whole disk.** To find the projects, it starts from your home folder, goes down
 four folders at most, and stops at each project it meets. It leaves out hidden folders, `Downloads`, `Library`, your
@@ -29,10 +29,25 @@ pictures, your music, and what tools install or build, such as `node_modules`.
 
 It opens none of your code to make this list. And your home folder itself is never proposed.
 
+### What volee takes from your settings
+
+`~/.claude/settings.json` can hold secrets. volee has to read the whole file, and takes four things from it: its own
+lines, how many other hooks there are, your permission mode and your language. The rest is not kept, not shown and not
+sent. The AI of step 3 is told your permission mode, and its reading tool
+is closed to this file.
+
 ## 2. You choose the colors, then the connection
 
 Two short screens: a theme, then your choices. [What each choice does](first-steps.md#open-volee-for-the-first-time)
 is in the First steps. No AI has been used yet.
+
+<!-- re-read with 0.30.1: the review that is on when the choices were not written. -->
+
+:::caution
+**Go as far as `↵` then `y` on *your choices* before you leave.** The *automatic review*, a second AI that reads each
+finished work, is not ticked, and this is what keeps it off. If you leave with `esc` before that, it is on: the changes of each finished work
+go to Anthropic, and use your quota. Left too early? `,` then *automatic review* turns it off.
+:::
 
 ## 3. An AI completes the list, if you want
 
@@ -49,18 +64,27 @@ you read it.
 - **It can list the names of your files and folders** in your home folder, without asking.
 - **It is told to open only what describes a project**: `README`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
   `package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, and the name of the current branch.
-- **It cannot open** `.env` files, SSH keys, other key files (`.pem`, `.key`), `~/.ssh`, `~/.aws`, `~/.gnupg`,
-  `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`. Its reading tool refuses them, whatever you answer. So never
-  say yes to a command that would read one of them another way.
+- **Its reading tool is closed** to `.env` files, SSH keys, other key files (`.pem`, `.key`), `~/.ssh`, `~/.aws`,
+  `~/.gnupg`, `~/.config`, `~/.netrc`, `~/Library` and `~/.claude`. It refuses them even if you say yes.
 
-The second line is an instruction, not a wall. In the folder where you typed `volee`, Claude Code
-lets a session read the other files without asking you. Elsewhere, it asks you first.
+"To open only what describes a project" is an instruction, not a wall. In the folder where you typed `volee`, Claude
+Code lets a session read the other files without asking you, with its reading tool or with a command such as `cat` or
+`grep`. Elsewhere, it asks you first.
+
+<!-- to prove with a real session: what a command can read. From Claude Code's own documentation today. -->
+
+**Could a command read a key?** According to [Claude Code's rules](https://code.claude.com/docs/en/permissions):
+
+- `cat`, `head`, `tail` and `sed` are refused on these same files, even if your settings allow the command.
+- A search through a whole folder, such as `grep -r`, or a script that opens files itself, can get past the refusal. In
+  the folder where you typed `volee`, such a search runs without a question. Elsewhere, you are asked, unless your
+  settings already allow it. **When it asks, say no.**
 
 <!-- re-read with 0.30.1: where to type volee the first time. -->
 
-**So the first time, type `volee` in the folder of a project, or in an empty one**, not in your home folder:
-all your files would be in the part it reads without asking. You lose nothing, since the search for your projects starts
-from your home folder wherever you type it.
+**So the first time, type `volee` in the folder of a project, or in an empty one.** From your home folder, the AI could read
+almost any of your files without asking. You lose nothing, since the search for your projects starts from your home
+folder wherever you type it. An empty folder is the safest: there is nothing in it to read.
 
 What it reads goes to Anthropic, through your Claude account, as with any session.
 
@@ -75,7 +99,10 @@ question here too.
 ### What it costs
 
 It uses your Claude quota for as long as it looks: the more folders there are, the more it uses. volee gives no
-figure. `esc` closes the screen of volee, but the session goes on. What volee looks for by itself costs nothing.
+figure. What volee looks for by itself costs nothing.
+
+**`esc` closes the screen of volee, and the session goes on.** To stop it, select `volee setup` on the main screen, then
+press `space`, `a`, `k`, and `y`.
 
 ## 4. You validate each project
 
@@ -85,22 +112,23 @@ ticked already: **read the list before you press `↵`**.
 | Key | What it does |
 | --- | --- |
 | `space` | Takes the project, or leaves it |
-| `Z` | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and hold none of their requests |
+| `Z` | Ignores it, or takes it back. A `✗` marks it: volee will hide its sessions, and their requests stay in their own terminals |
 | `↵` | Validates the whole list |
 | `esc` | Leaves without adding a project |
 
 An AI may propose to ignore a project: look at the `✗` too.
 
-## 5. It proposes a place for your sessions, and a lead
+## 5. volee proposes a role for each session, and a lead
 
 If sessions are open, or if you have no lead, the screen *your sessions* follows.
 
 - **For each open session**, the AI proposes a [role](../guides/roles.md), with the reason: lead, coordinator,
   worker, or *on its own*. `←` and `→` change it, `space` leaves the session without a role. The session goes on: only
   its place in volee changes.
-- ***Create your lead*** is ticked. A [lead](../guides/work-with-a-lead.md) is an agent you talk to, and that
-  hands out work to others. It starts at once, looks at your projects and proposes to tidy up. It is told
-  to delete nothing without your yes. It uses your quota: `space` unticks it if you do not want one today.
+- ***Create your lead*** is ticked: **`space` unticks it** if you do not want one today. A
+  [lead](../guides/work-with-a-lead.md) is an agent you talk to, and that hands out work to others. It starts at once and
+  uses your quota. It looks for what is left lying around: sessions with no role or that are over, copies and
+  branches whose work is already merged. Then it asks you what to do with them. It is told to delete nothing without your yes.
 
 `↵` applies what is ticked. `esc` goes on without any of it.
 
@@ -116,11 +144,6 @@ If sessions are open, or if you have no lead, the screen *your sessions* follows
 | The same, and `↵` on your sessions | The projects you ignore, and the roles | volee's memory |
 
 **Nothing is written in your projects**, and your code and your branches stay as they are.
-
-:::caution
-If you leave with `esc` before *your choices* are written, the automatic review is on: the changes of
-each finished work go to Anthropic, and use your quota. `,` then *automatic review* turns it off.
-:::
 
 ## Do it without an AI
 
@@ -142,8 +165,19 @@ volee repos add ~/practice
 - **Take out a project**: `volee repos rm <name>`. The project itself is not touched.
 - **Stop ignoring one**: `P`, then `z` on its line.
 - **Change the role of a session**: `L`.
-- **Disconnect Claude Code**: `volee agents remove`.
-- **Remove everything**: [each file and each command](security.md#remove-everything).
+
+**To undo everything**, three commands. Your agents go on, and your projects are not touched:
+
+```sh
+# Takes volee's lines out of Claude Code's settings:
+volee agents remove
+# Stops volee:
+volee daemon stop
+# Erases your choices and its memory:
+rm -r ~/.config/volee ~/.local/state/volee/daemon
+```
+
+[To remove the program too](security.md#remove-everything).
 
 ## Next
 

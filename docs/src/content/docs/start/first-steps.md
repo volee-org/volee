@@ -66,7 +66,8 @@ The first time, four short screens open. Nothing changes in your settings or you
 3. **Your choices.** *connect volee to Claude Code* is ticked: volee adds its own lines to
    `~/.claude/settings.json`, so that your agents tell it when they wait for you. The
    *automatic review* is not ticked: a second AI that reads each finished work, on your Claude
-   quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes.
+   quota. `space` ticks or unticks, `o` shows the files, `↵` then `y` writes. **Go as far as this `y`**: if you
+   leave before, the automatic review is on.
 4. **Your projects.** An AI can list them for you: it reads, it cannot edit files, and it uses
    your Claude quota. You validate the list. Or press `m` and tick them yourself.
 

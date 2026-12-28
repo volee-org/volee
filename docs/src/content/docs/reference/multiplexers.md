@@ -4,10 +4,10 @@ description: What volee adds when you work in a terminal multiplexer, how it cho
 ---
 
 **volee works alone, in any terminal.** If you also use a multiplexer, a program that holds several
-terminals in one window, volee can talk to it. The piece that does so is an *adapter*: it teaches volee
-one tool. How to find the pane an agent is in, how to show it, how to open a command there.
+terminals in one window, volee can talk to it. The piece that does so is an *adapter*: each one lets volee
+drive one tool. It can find the pane an agent is in, show it, and open a command there.
 
-There are four: Rex, tmux, tuios and herdr.
+There are four for multiplexers: Rex, tmux, tuios and herdr. volee itself runs on macOS and Linux.
 
 For example, an agent works in a tmux window, and volee is in another. `↵` opens its conversation
 inside volee. `p` moves tmux to its window.
@@ -26,22 +26,24 @@ There is nothing to set.
 | --- | --- | --- |
 | See your agents, answer them, write to them, merge | yes | yes |
 | Open the conversation of an agent started from volee | yes | yes |
-| Open the one of an agent you started in another window | after [one step](agents.md#the-background): `←` | yes, at once |
-| End that same agent from volee | after the same step. Or `/exit`, in its window | yes |
+| Open the one of an agent you started in another window | after you move it to the background, below | yes, at once |
+| End that same agent from volee | the same. Or `/exit`, in its window | yes |
 | Go to the pane of an agent (`p`) | no | yes. If it has none, volee opens a tab on it |
 | Start an agent | in the background | in a tab |
 | A command an agent proposes | it is written, for you to copy | it is typed for you in a pane: you press `enter` |
 | Your editor, or lazygit | in the place of volee, until you close it | in a pane beside it |
 
+**To move an agent to the background**, go to its window and, with nothing typed, press `←`. Claude Code goes on with the
+conversation without that window, and `↵` opens it in volee.
+
 Close a tab that volee opened with `p`, and the agent goes on.
 
 ## What each one can do
 
-| What you can do | Rex | tmux | tuios | herdr |
+With all four, you go to the pane of an agent, open its conversation in volee, and end it. Only one thing differs:
+
+| | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- |
-| Go to the pane of an agent (`p`) | yes | yes | yes | yes |
-| Open its conversation in volee (`↵`) | yes | yes | yes | yes |
-| End an agent | yes | yes | yes | yes |
 | Where a command an agent proposes opens | a floating pane | a floating pane | a window | a split |
 | Tried with | 0.1.0 (build 2181) | 3.8 | 0.12.1 | 0.8.2 |
 
@@ -84,9 +86,7 @@ session to open.
 ## tuios
 
 - A new tab is a window in the first free workspace. With the nine taken, it opens in the current one.
-- With tuios 0.12.1, a letter typed fast in a conversation may be lost when the machine is very busy,
-  and volee cannot know it: read your line before `enter`. tuios says that 0.13.1 fixes it. volee was
-  not tried with that version.
+- With tuios 0.12.1, on a very busy machine, a letter typed fast may be lost: read your line before `enter`.
 
 ## herdr
 

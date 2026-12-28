@@ -34,10 +34,10 @@ those you have.
 
 <!-- PICTURE: adapters, volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
 
-| What | Today | Without one of these |
+| What | Today | If yours is not there |
 | --- | --- | --- |
 | **AI tools** | [Claude Code](../reference/agents.md) | Another AI [can ask you questions](../reference/mcp.md), and volee does not see its work |
-| **Terminals** | [Rex, tmux, tuios, herdr](../reference/multiplexers.md) | volee works in any terminal, with a few shortcuts less |
+| **Terminals** | [Rex, tmux, tuios, herdr](../reference/multiplexers.md) | volee works in any terminal. `p` is not there, and [some actions change](../reference/multiplexers.md#what-an-adapter-adds) |
 | **Code hosts** | [GitHub](../reference/code-hosts.md), through `gh` | You read the work in volee, and merge it on your code host |
 
 What is not there today is in [the roadmap](../project/roadmap.md).
@@ -83,11 +83,12 @@ That is all you need. When several agents work together, [the roles](../guides/r
    changed, how risky it looks by simple rules, what is not done.
 5. You ask for a correction. It comes. You merge the commit you read.
 
-Were you at lunch at step 2? Nothing was decided: the agent is still waiting.
+Were you at lunch at step 2? Nothing was decided: the agent is still waiting. After an hour, it waits in its own
+conversation only, and `o`, in Messages, opens it.
 
 ## Two ideas behind it
 
-**Watch, do not own.** Your agents are not children of volee. Close volee, stop
+**Watch, do not own.** Your agents do not depend on volee to run. Close volee, stop
 it, remove it: they go on.
 
 **Prove before removing.** Before volee puts away an agent's copy of the project,
