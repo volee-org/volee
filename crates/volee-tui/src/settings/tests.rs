@@ -119,7 +119,7 @@ fn a_change_is_on_screen_at_once_and_asked_of_the_daemon() {
 /// it. Its late no brings back neither what was there before nor what it was asked.
 #[test]
 fn a_late_answer_leaves_what_the_menu_kept_since() {
-    for (row, keys, down) in [("theme", ['u', 'C'], 1), ("birds_after", ['u', 'b'], 2)] {
+    for (row, keys, down) in [("theme", ['u', 't'], 1), ("birds_after", ['u', 'b'], 2)] {
         let mut app = with(invented());
         on(&mut app, row);
         let (name, first) = asked(key(&mut app, KeyCode::Right));
