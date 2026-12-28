@@ -549,7 +549,9 @@ async fn feed(
                 // One that ended is still on its card, and proves nothing.
                 let mut now = view.clone();
                 now.agents.retain(|card| {
-                    living.as_ref().is_some_and(|all| all.contains(&card.session_id))
+                    living
+                        .as_ref()
+                        .is_some_and(|all| all.contains(&card.session_id))
                 });
                 looked.sources.follow(&now);
                 let mut built = looked.build(&view, &settings);

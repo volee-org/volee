@@ -743,7 +743,11 @@ mod tests {
         let mut heard = Heard::new(100);
         assert!(!rings(&mut heard, vec![agent("a", false)], &read()));
         // git has not answered: nothing finished, and nothing is forgotten.
-        assert!(!rings(&mut heard, vec![agent("a", false)], &GitRead::default()));
+        assert!(!rings(
+            &mut heard,
+            vec![agent("a", false)],
+            &GitRead::default()
+        ));
         let answered = GitRead {
             of: Some(std::sync::Arc::new(Snapshot {
                 agents: vec![agent("a", true)],

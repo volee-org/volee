@@ -355,16 +355,15 @@ impl Agents {
     pub(crate) fn is_busy(&self, session: &str) -> bool {
         let listing = self.newest().listing.clone();
         let mut sessions = listing.iter().flat_map(|listing| &listing.sessions);
-        sessions.any(|listed| {
-            listed.alive && listed.key.id == session && busy(&listed.state)
-        })
+        sessions.any(|listed| listed.alive && listed.key.id == session && busy(&listed.state))
     }
 
     /// The state of a living session, listed at most `max_age` ago. Never waits for
     /// git.
     pub(crate) async fn state_of(&self, session: &str, max_age: Duration) -> Option<AgentState> {
         let now = Instant::now();
-        self.list_after(now.checked_sub(max_age).unwrap_or(now)).await;
+        self.list_after(now.checked_sub(max_age).unwrap_or(now))
+            .await;
         let listing = self.newest().listing.clone()?;
         let mut sessions = listing.sessions.iter();
         let found = sessions.find(|listed| listed.alive && listed.key.id == session);

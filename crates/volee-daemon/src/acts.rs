@@ -73,7 +73,10 @@ fn one_of(view: AgentsView, session: &str) -> Result<AgentCard, DaemonError> {
 async fn agent_now(shared: &Arc<Shared>, session: &str) -> Result<AgentCard, DaemonError> {
     let agents = services(shared)?.agents;
     let known = agents.settled(Duration::MAX);
-    if tokio::time::timeout(agents.patience(), known).await.is_err() {
+    if tokio::time::timeout(agents.patience(), known)
+        .await
+        .is_err()
+    {
         return Err(agents.no_answer());
     }
     agent(shared, session).await

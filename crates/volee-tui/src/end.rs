@@ -63,9 +63,9 @@ pub(crate) fn announce(socket: &Path, params: EndingParams) -> Option<String> {
 /// What was said of an end, and that the daemon did not hear of it, when it did not.
 pub(crate) fn without_word(said: String, unheard: Option<&str>) -> String {
     match unheard {
-        Some(why) => format!(
-            "{said}\nThe daemon was not told of it: {why}. A report may start it again."
-        ),
+        Some(why) => {
+            format!("{said}\nThe daemon was not told of it: {why}. A report may start it again.")
+        }
         None => said,
     }
 }

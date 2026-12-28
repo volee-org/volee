@@ -70,7 +70,8 @@ impl Screens {
         whole: Option<(Snapshot, u64)>,
         ahead: Option<Snapshot>,
     ) -> Option<Arc<Snapshot>> {
-        let whole = whole.map(|(whole, reading)| (self.newer(&self.whole.borrow(), whole), reading));
+        let whole =
+            whole.map(|(whole, reading)| (self.newer(&self.whole.borrow(), whole), reading));
         if let Some((whole, _)) = &whole {
             self.revision = self.revision.max(whole.revision);
         }
@@ -143,8 +144,7 @@ pub(super) fn unfinish(snapshot: &mut Snapshot) {
         .filter_map(|agent| agent.mission.clone())
         .collect();
     for agent in &mut snapshot.agents {
-        if agent.place == Place::Mission
-            && agent.mission.as_ref().is_some_and(|m| busy.contains(m))
+        if agent.place == Place::Mission && agent.mission.as_ref().is_some_and(|m| busy.contains(m))
         {
             agent.finished = false;
         }
@@ -234,9 +234,15 @@ mod tests {
             Some((snapshot(AgentState::Working), 1)),
             Some(snapshot(AgentState::Idle)),
         );
-        assert_eq!((number(&views.whole), number(&views.shown)), (Some(1), Some(2)));
+        assert_eq!(
+            (number(&views.whole), number(&views.shown)),
+            (Some(1), Some(2))
+        );
         screens.publish(Some((snapshot(AgentState::Stopped), 2)), None);
-        assert_eq!((number(&views.whole), number(&views.shown)), (Some(3), Some(3)));
+        assert_eq!(
+            (number(&views.whole), number(&views.shown)),
+            (Some(3), Some(3))
+        );
     }
 
     #[test]

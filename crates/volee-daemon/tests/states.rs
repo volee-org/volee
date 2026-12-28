@@ -400,7 +400,10 @@ async fn while_git_does_not_answer_nothing_is_merged_closed_tidied_nor_released(
         ("set aside", aside.await.unwrap().message),
         ("release", released.await.unwrap().message),
         ("close", closed.await.unwrap_err().to_string()),
-        ("what the client judges", settled.await.unwrap_err().to_string()),
+        (
+            "what the client judges",
+            settled.await.unwrap_err().to_string(),
+        ),
     ];
     for (act, said) in said {
         assert!(said.contains("git did not answer"), "{act}: {said}");
