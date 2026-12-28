@@ -68,13 +68,16 @@ Or you tell the lead to: "merge the refunds mission", then "close it".
 | Allow a command | Yes | No | No |
 | Answer another agent's question | Yes | Only if you turn it on, and only for agents under it | No |
 | Give an opinion | Yes | No | No |
-| Merge | Yes | Work under it. Not if its last tests failed, nor while the checks of its pull request fail or still run. With no check for volee to see, it may | No |
+| Merge | Yes | Work under it, on the condition below | No |
 | Change an agent's model or effort | Yes | Agents under it | No |
 | Change what an agent may do without asking | Yes | No | No |
 | End an agent whose work is delivered, and put its copy away | Yes | One under it | Only the coordinator of its mission |
 | Close a mission | Yes | One under it, or one with no running lead above it | No |
 | Start an agent | Yes | Yes | **Yes** |
 | Start a lead | Yes | Yes | No |
+
+**volee refuses a lead's merge** when the last tests failed, or while the checks of the pull request fail
+or still run. When volee sees no check at all, the lead may merge.
 
 **A lead is told to merge, or to close, only when you ask it to.** volee does not check
 that you did, so a lead could merge without being asked. It writes down who merged.

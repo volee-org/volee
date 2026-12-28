@@ -18,11 +18,11 @@ Without a [port](settings.md#hooks) of its own in its settings, it finds a free 
 
 ## Where volee keeps its files
 
-| Variable | Default | What it is |
+| Variable | What it is | Default |
 | --- | --- | --- |
-| `VOLEE_CONFIG_DIR` | `~/.config/volee` | Your settings |
-| `VOLEE_STATE_DIR` | `~/.local/state/volee/daemon` | What volee remembers, and its logs |
-| `VOLEE_SOCKET` | `volee.sock`, in the folder above | How the screen and the daemon talk to each other |
+| `VOLEE_CONFIG_DIR` | Your settings | `~/.config/volee` |
+| `VOLEE_STATE_DIR` | What volee remembers, and its logs | `~/.local/state/volee/daemon` |
+| `VOLEE_SOCKET` | How the screen and the daemon talk to each other | `volee.sock`, in the folder above |
 
 `XDG_CONFIG_HOME` and `XDG_STATE_HOME` are followed too.
 

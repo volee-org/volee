@@ -35,40 +35,40 @@ Le fichier d'un projet est écrit par quelqu'un d'autre. [Ce qu'il ne peut pas f
 
 ## Les réglages
 
-| Nom | Au départ | Ce que c'est |
+| Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
-| `sensitive_paths` | aucun | Les fichiers qui donnent un risque élevé à un changement |
-| `migration_paths` | `**/migrations/**`, `**/migrate/**` | Les fichiers qui changent une base de données. Ils donnent un risque élevé |
-| `dependency_paths` | `package.json`, `Cargo.toml`, leurs fichiers de verrouillage, et ceux de Python, Go, PHP et Ruby | Les fichiers qui listent les paquets du projet. Ils donnent un risque moyen au moins |
-| `size` | plus bas | Les tailles à partir desquelles un changement a un risque moyen ou élevé |
-| `review` | plus bas | Le modèle de la relecture et le nombre de relecteurs |
-| `auto_merge` | `false` | `true` : un changement à faible risque peut être fusionné tout seul, dans les projets de `auto_merge_repos` |
-| `auto_merge_repos` | aucun | [Les projets où volee peut fusionner tout seul](#fusionner-tout-seul). Dans votre propre fichier seulement |
-| `trust_repo_rules` | `false` | `true` : volee fait confiance au fichier de règles de tous les projets. Dans votre propre fichier seulement |
-| `trusted_repos` | aucun | Les projets dont volee suit le fichier de règles en confiance. Dans votre propre fichier seulement |
-| `editors` | aucun | [Vos éditeurs](#les-éditeurs). Dans votre propre fichier seulement |
-| `held_question_timeout` | `"10m"` | La durée d'attente d'une question, si le lien avec l'agent date d'avant volee 0.20 |
+| `sensitive_paths` | Les fichiers qui donnent un risque élevé à un changement | aucun |
+| `migration_paths` | Les fichiers qui changent une base de données. Ils donnent un risque élevé | `**/migrations/**`, `**/migrate/**` |
+| `dependency_paths` | Les fichiers qui listent les paquets du projet. Ils donnent un risque moyen au moins | `package.json`, `Cargo.toml`, leurs fichiers de verrouillage, et ceux de Python, Go, PHP et Ruby |
+| `size` | Les tailles à partir desquelles un changement a un risque moyen ou élevé | plus bas |
+| `review` | Le modèle de la relecture et le nombre de relecteurs | plus bas |
+| `auto_merge` | `true` : un changement à faible risque peut être fusionné tout seul, dans les projets de `auto_merge_repos` | `false` |
+| `auto_merge_repos` | [Les projets où volee peut fusionner tout seul](#fusionner-tout-seul). Dans votre propre fichier seulement | aucun |
+| `trust_repo_rules` | `true` : volee fait confiance au fichier de règles de tous les projets. Dans votre propre fichier seulement | `false` |
+| `trusted_repos` | Les projets dont volee suit le fichier de règles en confiance. Dans votre propre fichier seulement | aucun |
+| `editors` | [Vos éditeurs](#les-éditeurs). Dans votre propre fichier seulement | aucun |
+| `held_question_timeout` | La durée d'attente d'une question, si le lien avec l'agent date d'avant volee 0.20 | `"10m"` |
 
 Dans un chemin, `*` reste dans un dossier, `**` en traverse plusieurs et `?` est un seul caractère. Un nom sans `/`, comme
 `Cargo.lock`, est trouvé partout. Un `/` à la fin veut dire tout ce qui est dedans.
 
 ### size
 
-| Nom | Au départ | Ce que c'est |
+| Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
-| `medium_lines` | `200` | Lignes ajoutées et retirées à partir desquelles le risque est moyen |
-| `high_lines` | `800` | Lignes ajoutées et retirées à partir desquelles le risque est élevé |
-| `medium_files` | `10` | Fichiers changés à partir desquels le risque est moyen |
-| `high_files` | `30` | Fichiers changés à partir desquels le risque est élevé |
-| `untested_lines` | `50` | Lignes à partir desquelles le risque est moyen quand aucun test n'a changé |
+| `medium_lines` | Lignes ajoutées et retirées à partir desquelles le risque est moyen | `200` |
+| `high_lines` | Lignes ajoutées et retirées à partir desquelles le risque est élevé | `800` |
+| `medium_files` | Fichiers changés à partir desquels le risque est moyen | `10` |
+| `high_files` | Fichiers changés à partir desquels le risque est élevé | `30` |
+| `untested_lines` | Lignes à partir desquelles le risque est moyen quand aucun test n'a changé | `50` |
 
 ### review
 
-| Nom | Au départ | Ce que c'est |
+| Nom | Ce que c'est | Au départ |
 | --- | --- | --- |
-| `model` | `"haiku"` | Le modèle qui relit un travail fini, tout seul ou quand vous tapez `r` |
-| `reviewers` | `1` | Le nombre de relecteurs. `0` : pas de relecture |
-| `high_reviewers` | `2` | Le nombre de relecteurs quand le risque est élevé |
+| `model` | Le modèle qui relit un travail fini, tout seul ou quand vous tapez `r` | `"haiku"` |
+| `reviewers` | Le nombre de relecteurs. `0` : pas de relecture | `1` |
+| `high_reviewers` | Le nombre de relecteurs quand le risque est élevé | `2` |
 
 ### Les éditeurs
 

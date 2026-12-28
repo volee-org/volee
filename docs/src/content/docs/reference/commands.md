@@ -7,9 +7,9 @@ You can do everything from volee's screen. The commands are for a script, a seco
 agents themselves.
 
 ```sh
-volee                    # opens the screen
-volee --help             # lists the commands
-volee tell --help        # explains one, with its options
+volee               # opens the screen
+volee --help        # lists the commands
+volee tell --help   # explains one
 volee --version
 ```
 
@@ -46,7 +46,8 @@ that runs in the background, starts it if it is not there.
 `<repository>` is a name that `volee repos ls` gives, or a folder. For example:
 
 ```sh
-volee launch worker shop-api cart-total "Leave refunded lines out of the total, with a test"
+volee launch worker shop-api cart-total \
+  "Leave refunded lines out of the total"
 ```
 
 From a [multiplexer](multiplexers.md), the agent opens in a new tab. From a plain terminal, it runs in
@@ -273,7 +274,7 @@ volee tells an agent about these when it starts it. You do not need them.
 
 | Option | For | What it does |
 | --- | --- | --- |
-| `--next <goal>` | `volee done` | An action it proposes. Repeat it for another. None starts by itself: you choose, or the agent in charge of it does |
+| `--next <goal>` | `volee done` | An action it proposes, for you or the agent in charge of it to choose. Repeat it for another |
 | `--action <mission>/<number>` | `volee done` | Which action, when it had several |
 | `--over` | `volee waits`, `volee feedback` | It no longer waits, or takes back what it asked |
 | `--look <address or file>` | `volee feedback` | What you are to look at |

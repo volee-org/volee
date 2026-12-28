@@ -19,11 +19,11 @@ Il trouve lui-même un [port](settings.md#hooks) libre, sauf si ses réglages en
 
 ## Où volee range ses fichiers
 
-| Variable | Au départ | Ce que c'est |
+| Variable | Ce que c'est | Au départ |
 | --- | --- | --- |
-| `VOLEE_CONFIG_DIR` | `~/.config/volee` | Vos réglages |
-| `VOLEE_STATE_DIR` | `~/.local/state/volee/daemon` | La mémoire de volee et ses journaux |
-| `VOLEE_SOCKET` | `volee.sock`, dans le dossier ci-dessus | Par où l'écran et le daemon se parlent |
+| `VOLEE_CONFIG_DIR` | Vos réglages | `~/.config/volee` |
+| `VOLEE_STATE_DIR` | La mémoire de volee et ses journaux | `~/.local/state/volee/daemon` |
+| `VOLEE_SOCKET` | Par où l'écran et le daemon se parlent | `volee.sock`, dans le dossier ci-dessus |
 
 volee tient compte aussi de `XDG_CONFIG_HOME` et de `XDG_STATE_HOME`.
 

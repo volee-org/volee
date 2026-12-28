@@ -54,7 +54,7 @@ Avec `,`, ou avec `volee config set <name> <value>`.
 | `sound.permission` | Le son d'une demande d'autorisation, ou `none` | `none` |
 | `sound.opinion` | Le son d'une demande d'avis, ou `none` | `none` |
 | `sound.finished` | Le son d'un travail fini, ou `none` | `none` |
-| `notifications` | Une notification du système quand vous ne regardez pas volee (`unseen`), quand aucun volee n'est ouvert (`closed`), ou `none` | `unseen` |
+| `notifications` | Une notification quand vous ne regardez pas volee (`unseen`), quand il est fermé (`closed`), ou jamais (`none`) | `unseen` |
 | `sound.remind_after` | Le nombre de minutes avant que volee vous rappelle ce qui attend. `0` pour jamais | 30 |
 | `sound.quiet_hours` | Des heures sans son ni notification, comme `22:00-08:00` | aucune |
 | `theme` | [Les couleurs](themes.md) | `auto` |
@@ -262,7 +262,7 @@ Par où votre agent joint volee.
 | Nom | Au départ | Ce que c'est |
 | --- | --- | --- |
 | `port` | `47835` | Le port sur votre machine, jamais ouvert au réseau. S'il est pris, volee en trouve un autre |
-| `permission_timeout` | `3600` | Combien de secondes une demande d'autorisation attend dans volee. Ensuite, elle n'apparaît plus que dans le terminal de l'agent. Une question de Claude Code attend un jour. Une question posée par [MCP](mcp.md) attend votre réponse |
+| `permission_timeout` | `3600` | Combien de secondes une autorisation attend dans volee. Une question [attend plus longtemps](../start/how-it-works.md#cinq-mots) |
 
 Après un changement, relancez `volee agents setup`.
 

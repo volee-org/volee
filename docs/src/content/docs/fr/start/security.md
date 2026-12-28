@@ -35,7 +35,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | Ce qui part | Quand | Pour l'arrêter |
 | --- | --- | --- |
 | **Vers Anthropic :** le début de la tâche d'un agent, pour écrire la ligne qui dit à quoi il sert | **Activé au départ.** Une fois par agent, puis de nouveau si sa tâche change | `descriptions`, plus bas |
-| **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une deuxième IA | Quand vous la demandez. Sans que vous la demandiez si vous l'avez cochée au premier démarrage, **ou si vous avez sauté cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
+| **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une deuxième IA | Quand vous la demandez. Toute seule aussi si vous l'avez cochée, **ou si vous avez quitté le premier démarrage avant de choisir** | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou l'action suivante, à un agent au repos | Quand un agent qu'il dirige finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide au premier démarrage | Dites non et choisissez vos projets à la main |
 | **Vers GitHub :** des questions sur vos pull requests, et la demande d'en fusionner une | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, mais volee ne peut pas fusionner dans un projet hébergé sur GitHub. [Chez un autre hébergeur](../reference/code-hosts.md), il ne fusionne jamais |
@@ -69,12 +69,10 @@ avez cet agent ouvert dans volee.
 
 **Il écrit :**
 
-| Où | Quoi |
-| --- | --- |
-| `~/.claude/settings.json` | Ses propres lignes, si vous l'acceptez. Il garde tout le reste, mais ne fait pas de copie de secours. Pour en avoir une : `cp ~/.claude/settings.json ~/.claude/settings.json.bak` |
-| `~/.config/volee` | Ce que vous choisissez dans volee, et un `config.lua` à compléter, si vous n'en avez pas. Il ne modifie jamais le vôtre |
-| `~/.local/state/volee/daemon` | Sa mémoire. **Elle contient vos demandes et les commandes de vos agents, non chiffrées.** Seul votre utilisateur peut l'ouvrir |
-| `.claude/worktrees`, dans vos projets | Les copies où travaillent les agents, chacune avec sa branche |
+- `~/.claude/settings.json` : ses propres lignes, si vous l'acceptez. Il garde tout le reste, mais ne fait pas de copie de secours. Pour en avoir une : `cp ~/.claude/settings.json ~/.claude/settings.json.bak`
+- `~/.config/volee` : ce que vous choisissez dans volee, et un `config.lua` à compléter, si vous n'en avez pas. Il ne modifie jamais le vôtre.
+- `~/.local/state/volee/daemon` : sa mémoire. **Elle contient vos demandes et les commandes de vos agents, non chiffrées.** Seul votre utilisateur peut l'ouvrir.
+- `.claude/worktrees`, dans vos projets : les copies où travaillent les agents, chacune avec sa branche.
 
 **Vos secrets locaux peuvent arriver dans la copie d'un agent**, et l'agent peut alors les lire. Des
 fichiers que git ignore y arrivent de deux façons :
@@ -181,7 +179,9 @@ Ensuite, arrêtez volee et supprimez-le. Si `command -v volee` montre un autre e
 `~/.local/bin/volee`, mettez cet endroit après le premier `rm`.
 
 ```sh
-volee daemon uninstall       # seulement si vous le faisiez démarrer avec l'ordinateur
+# Seulement si vous le faisiez démarrer avec l'ordinateur :
+volee daemon uninstall
+
 volee daemon stop
 rm ~/.local/bin/volee
 rm -r ~/.config/volee ~/.local/state/volee/daemon

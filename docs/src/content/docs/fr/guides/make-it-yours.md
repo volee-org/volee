@@ -67,7 +67,7 @@ Ces lignes, sous **who decides** (qui décide), changent plus que l'apparence :
 | --- | --- | --- |
 | *the lead answers for me* (le lead répond pour moi) | désactivé | [Son oui vaut alors le vôtre](work-with-a-lead.md#le-laisser-répondre-aux-questions-pour-vous) |
 | *automatic review* (relecture automatique) | désactivé si vous ne l'avez pas coché au premier démarrage, activé si vous avez sauté cet écran | Une deuxième IA lit chaque travail fini, sur votre quota. Si vous la désactivez, vous la demandez avec `r` |
-| *reports* (comptes rendus) | *wake* (réveiller) | Un lead est réveillé quand un agent sous ses ordres finit, échoue ou demande quelque chose. Avec *wait* (attendre), il l'apprend à son prochain tour ; avec *none* (aucun), volee ne lui dit rien |
+| *reports* (comptes rendus) | *wake* (réveiller) | Un lead est réveillé quand un de ses agents finit, échoue ou l'interroge. *wait* : il l'apprend à son prochain tour. *none* : jamais |
 
 **Aucun agent ne peut les changer en passant par volee.** Un agent qui peut lancer n'importe quelle commande
 pourrait quand même modifier le fichier de réglages. C'est pourquoi la ligne du haut signale toujours quand le lead

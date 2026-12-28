@@ -262,7 +262,7 @@ How your agent reaches volee.
 | Name | Default | What it is |
 | --- | --- | --- |
 | `port` | `47835` | The port on your machine, never open to the network. If it is taken, volee finds another one |
-| `permission_timeout` | `3600` | Seconds a permission waits in volee. Then only the terminal of the agent asks it. A question of Claude Code waits for a day. One asked through [MCP](mcp.md) waits until you answer |
+| `permission_timeout` | `3600` | Seconds a permission waits in volee. A question [waits longer](../start/how-it-works.md#five-words) |
 
 After a change, run `volee agents setup` again.
 

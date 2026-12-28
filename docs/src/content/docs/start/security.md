@@ -33,7 +33,7 @@ programs that use the network, with your sign-ins: `claude`, `gh` and `git`.
 | What goes | When | To stop it |
 | --- | --- | --- |
 | **To Anthropic:** the beginning of an agent's task, to write the line that says what it is for | **On.** Once per agent, again if its task changes | `descriptions` below |
-| **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it the first time, **or if you skipped that question**: it is on until you choose | *automatic review*, in the settings |
+| **To Anthropic:** the changes of a finished work, for a review by a second AI | When you ask. By itself if you ticked it, **or if you left the first start before choosing** | *automatic review*, in the settings |
 | **To Anthropic:** a report, a message, your opinion or the next task, to an agent at rest | When an agent it is in charge of ends or asks, when somebody writes to it, when you answer | *reports*, in the settings, for the reports only |
 | **To Anthropic:** the names and places of your projects, and files such as their README | Only if you accept help the first time | Say no: you do the same by hand |
 | **To GitHub:** questions about your pull requests, and the merge of one | While agents work on branches; when you merge | Without `gh`, nothing goes there, and volee cannot merge a project that is on GitHub. [On another host](../reference/code-hosts.md), it never merges |
@@ -66,12 +66,10 @@ have it open.
 
 **It writes:**
 
-| Where | What |
-| --- | --- |
-| `~/.claude/settings.json` | Its own lines, when you say so. The rest is kept. It makes no backup; to have one: `cp ~/.claude/settings.json ~/.claude/settings.json.bak` |
-| `~/.config/volee` | What you choose in volee, and a `config.lua` for you to fill, if there is none. It never changes yours |
-| `~/.local/state/volee/daemon` | Its memory. **It holds your prompts and your agents' commands, not encrypted**. Only your user can open it |
-| `.claude/worktrees`, in your projects | The copies agents work in, each with its branch |
+- `~/.claude/settings.json`: its own lines, when you say so. The rest is kept. It makes no backup; to have one: `cp ~/.claude/settings.json ~/.claude/settings.json.bak`
+- `~/.config/volee`: what you choose in volee, and a `config.lua` for you to fill, if there is none. It never changes yours.
+- `~/.local/state/volee/daemon`: its memory. **It holds your prompts and your agents' commands, not encrypted**. Only your user can open it.
+- `.claude/worktrees`, in your projects: the copies agents work in, each with its branch.
 
 **Your local secrets can end up in an agent's copy**, where the agent can read them. Files that git
 ignores come into it in two ways:
@@ -165,7 +163,9 @@ Then stop volee and delete it. If `command -v volee` shows another place than `~
 that one after the first `rm`.
 
 ```sh
-volee daemon uninstall       # only if you had it start with your computer
+# Only if you had it start with your computer:
+volee daemon uninstall
+
 volee daemon stop
 rm ~/.local/bin/volee
 rm -r ~/.config/volee ~/.local/state/volee/daemon

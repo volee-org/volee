@@ -56,9 +56,13 @@ also told not to go over three workers at once without your yes. Each one uses y
 The same can be typed:
 
 ```sh
-volee mission show refunds     # its actions, each with its number
-volee mission ask refunds "Send an e-mail once the refund is accepted"
-volee mission drop refunds 4   # takes action 4 off the list, if it is not done
+# Its actions, each with its number:
+volee mission show refunds
+# One more:
+volee mission ask refunds \
+  "Send an e-mail once accepted"
+# Action 4 off the list, if it is not done:
+volee mission drop refunds 4
 ```
 
 ## One branch for each project
@@ -78,7 +82,8 @@ If your project numbers its versions with git tags, such as `v1.4.0`, volee can 
 for the next one in the same place:
 
 ```sh
-volee fix web "The menu does not close on a phone"
+volee fix web \
+  "The menu does not close on a phone"
 ```
 
 The first one opens the mission of the next version, `web-1.4.1`. The others add to it. You, or any

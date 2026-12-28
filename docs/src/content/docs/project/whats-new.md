@@ -3,13 +3,33 @@ title: What's new
 description: What each version of volee brought, and what to know before you update.
 ---
 
-<!-- 0.30.0: to write from CHANGELOG.md on the day its text is there. Nothing else is missing here. -->
-
 The main changes, the latest first. The complete list, with the fixes and the known limits of each
 version, is in the [changelog](../../../../../CHANGELOG.md).
 
 [How to update](../reference/update.md) is the same each time. Under a version, **To know** says what
 is particular to it.
+
+<!-- The date of 0.30.0 goes in its title, here and on the French page, the day it is published. -->
+
+## 0.30.0
+
+**One screen.** The tree of your agents is always there. Messages, the Journal and the Worktrees open over
+it, and `esc` brings you back where you were.
+
+- The top line says who waits for you, and since when. `n` goes to the next one.
+- You choose an answer, then `↵` sends it. For five seconds, `u` takes it back.
+- `/` shows only some agents: those that wait, one project, one mission, a word.
+- An agent can ask for your opinion on a page or an image, and go on without waiting.
+- volee calls you when an agent ends its turn with a question while a command still runs behind it. Before,
+  it could wait in silence.
+
+**To know:**
+
+- **This version changes the database**, and an older volee then refuses to open it. To be able to go back,
+  [make a copy first](../reference/update.md#before-you-update-if-you-may-want-to-go-back).
+- `1` to `5` no longer change the screen: `v` shows the tree as a list, `M` opens Messages, `J` the Journal,
+  `W` the Worktrees.
+- A permission is no longer answered from the tree: `M` opens it, for you to read it whole.
 
 ## 0.29.0, 28 December 2026
 

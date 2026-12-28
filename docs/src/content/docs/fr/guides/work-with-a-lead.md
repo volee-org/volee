@@ -72,13 +72,16 @@ Ou vous demandez au lead de le faire : « fusionne la mission des remboursements
 | Autoriser une commande | Oui | Non | Non |
 | Répondre à la question d'un autre agent | Oui | Seulement si vous l'avez permis, et pour les agents sous ses ordres | Non |
 | Donner un avis | Oui | Non | Non |
-| Fusionner | Oui | Le travail des agents sous ses ordres. Pas si les derniers tests ont échoué, ni si les vérifications de la pull request échouent ou tournent encore. Si volee n'en voit aucune, la fusion est permise | Non |
+| Fusionner | Oui | Le travail de ses agents, à la condition ci-dessous | Non |
 | Changer le modèle ou l'effort d'un agent | Oui | Pour les agents sous ses ordres | Non |
 | Changer ce qu'un agent peut faire sans demander | Oui | Non | Non |
 | Mettre fin à un agent dont le travail est livré, et supprimer sa copie | Oui | Pour les agents sous ses ordres | Seulement le coordinateur de sa mission |
 | Clore une mission | Oui | Une mission sous ses ordres, ou une mission qu'aucun lead en marche ne dirige | Non |
 | Lancer un agent | Oui | Oui | **Oui** |
 | Lancer un lead | Oui | Oui | Non |
+
+**volee refuse la fusion à un lead** quand les derniers tests ont échoué, ou tant que les vérifications de la
+pull request échouent ou tournent encore. Si volee ne voit aucune vérification, le lead peut fusionner.
 
 **Un lead ne doit fusionner, ou clore une mission, que si vous le demandez.** C'est sa consigne. volee ne
 vérifie pas que vous l'avez demandé : un lead pourrait donc fusionner sans que vous l'ayez demandé. Le Journal garde le nom de

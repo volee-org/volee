@@ -116,8 +116,10 @@ peut pas marcher si une ligne dit `MISSING` (absent). Les autres manques ne l'en
 vous avez sauté cette étape, ou dans un script, lancez :
 
 ```sh
-volee agents setup --dry-run   # dit ce qui serait écrit
-volee agents setup             # l'écrit
+# Dit ce qui serait écrit :
+volee agents setup --dry-run
+# L'écrit :
+volee agents setup
 ```
 
 La seconde commande ajoute les lignes de volee aux réglages de votre agent et garde le reste. Une

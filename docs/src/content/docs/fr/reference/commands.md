@@ -7,9 +7,9 @@ Vous pouvez tout faire depuis l'écran de volee. Les commandes servent à un scr
 eux-mêmes.
 
 ```sh
-volee                    # ouvre l'écran
-volee --help             # liste les commandes
-volee tell --help        # en explique une, avec ses options
+volee               # ouvre l'écran
+volee --help        # liste les commandes
+volee tell --help   # en explique une
 volee --version
 ```
 
@@ -46,7 +46,8 @@ volee qui tourne en arrière-plan, le lance s'il n'est pas là.
 `<repository>` est un nom que donne `volee repos ls`, ou un dossier. Par exemple :
 
 ```sh
-volee launch worker shop-api cart-total "Ne compte plus les lignes remboursées dans le total, avec un test"
+volee launch worker shop-api cart-total \
+  "Ne compte plus les lignes remboursées"
 ```
 
 Depuis un [multiplexeur](multiplexers.md), l'agent s'ouvre dans un nouvel onglet. Depuis un terminal ordinaire, il tourne
@@ -273,7 +274,7 @@ volee les explique à un agent quand il le lance. Vous n'en avez pas besoin.
 
 | Option | Pour | Ce qu'elle fait |
 | --- | --- | --- |
-| `--next <goal>` | `volee done` | Une action que l'agent propose. Il répète l'option pour une autre. Aucune ne démarre toute seule : c'est vous qui choisissez, ou l'agent qui le dirige |
+| `--next <goal>` | `volee done` | Une action que l'agent propose : vous la choisissez, ou l'agent qui le dirige. Il répète l'option pour une autre |
 | `--action <mission>/<number>` | `volee done` | L'action qui est faite, quand l'agent en avait plusieurs |
 | `--over` | `volee waits`, `volee feedback` | L'agent n'attend plus, ou retire sa demande |
 | `--look <address or file>` | `volee feedback` | L'adresse ou le fichier que l'agent vous invite à regarder |

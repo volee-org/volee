@@ -114,8 +114,10 @@ Only a line that says `MISSING` stops volee from working.
 it, or for a script, by hand:
 
 ```sh
-volee agents setup --dry-run   # says what would be written
-volee agents setup             # writes it
+# Says what would be written:
+volee agents setup --dry-run
+# Writes it:
+volee agents setup
 ```
 
 It adds volee's own lines to your agent's settings, and keeps the rest. A session that is already

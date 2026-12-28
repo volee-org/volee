@@ -17,7 +17,7 @@ Vos agents continuent. Pendant que le daemon est arrêté, un agent qui a besoin
 Quittez ensuite chaque volee ouvert avec `q`, puis rouvrez-le. Tant que vous ne l'avez pas fait, il tourne avec
 l'ancienne version et affiche `STALE` (périmé) en haut.
 
-Lisez d'abord [Les nouveautés](../../project/whats-new.md) : certaines versions changent une touche, ou le format de la
+Lisez d'abord [Les nouveautés](../project/whats-new.md) : certaines versions changent une touche, ou le format de la
 mémoire de volee.
 
 :::note

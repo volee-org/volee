@@ -56,9 +56,13 @@ trois workers à la fois sans votre accord. Chaque worker utilise votre quota.
 Vous pouvez faire la même chose avec des commandes :
 
 ```sh
-volee mission show refunds     # ses actions, chacune avec son numéro
-volee mission ask refunds "Envoie un e-mail une fois le remboursement accepté"
-volee mission drop refunds 4   # retire l'action 4 de la liste, si elle n'est pas faite
+# Ses actions, avec leur numéro :
+volee mission show refunds
+# Une de plus :
+volee mission ask refunds \
+  "Envoie un e-mail une fois accepté"
+# Retire l'action 4, si elle n'est pas faite :
+volee mission drop refunds 4
 ```
 
 ## Une branche par projet
@@ -79,7 +83,8 @@ Si votre projet numérote ses versions avec des étiquettes git, comme `v1.4.0`,
 endroit tout ce qu'il faut corriger pour la prochaine :
 
 ```sh
-volee fix web "Le menu ne se ferme pas sur un téléphone"
+volee fix web \
+  "Le menu reste ouvert sur un téléphone"
 ```
 
 La première fois, cette commande ouvre la mission de la prochaine version, `web-1.4.1`. Ensuite, chaque

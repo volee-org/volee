@@ -116,7 +116,8 @@ deux agents ne travaillent jamais dans la même copie.
 <details><summary>Depuis un script, ou un terminal</summary>
 
 ```sh
-volee launch worker shop-api cart-total "Ne compte plus les lignes remboursées dans le total, avec un test"
+volee launch worker shop-api cart-total \
+  "Ne compte plus les lignes remboursées"
 volee tell cart-total "Garde l'ancien arrondi"
 ```
 

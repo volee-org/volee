@@ -110,7 +110,8 @@ the same copy.
 <details><summary>From a script, or a terminal</summary>
 
 ```sh
-volee launch worker shop-api cart-total "Leave refunded lines out of the total, with a test"
+volee launch worker shop-api cart-total \
+  "Leave refunded lines out of the total"
 volee tell cart-total "Keep the old rounding"
 ```
 

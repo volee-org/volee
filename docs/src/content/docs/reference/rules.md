@@ -35,40 +35,40 @@ A project's file is written by someone else. [What it cannot do](#the-file-of-a-
 
 ## The settings
 
-| Name | Default | What it is |
+| Name | What it is | Default |
 | --- | --- | --- |
-| `sensitive_paths` | none | Files that make a change high risk |
-| `migration_paths` | `**/migrations/**`, `**/migrate/**` | Changes of a database: high risk |
-| `dependency_paths` | `package.json`, `Cargo.toml`, their lock files, and those of Python, Go, PHP and Ruby | Medium risk at least |
-| `size` | below | The sizes from which a change is medium or high |
-| `review` | below | The model and the number of reviewers |
-| `auto_merge` | `false` | `true`: a low risk change may merge by itself, in the projects you list |
-| `auto_merge_repos` | none | [Those projects](#merge-by-itself). In your own file only |
-| `trust_repo_rules` | `false` | Trusts the file of every project. In your own file only |
-| `trusted_repos` | none | Trusts the file of these projects. In your own file only |
-| `editors` | none | [Your editors](#editors). In your own file only |
-| `held_question_timeout` | `"10m"` | How long a question waits, for a connection older than volee 0.20 |
+| `sensitive_paths` | Files that make a change high risk | none |
+| `migration_paths` | Changes of a database: high risk | `**/migrations/**`, `**/migrate/**` |
+| `dependency_paths` | Medium risk at least | `package.json`, `Cargo.toml`, their lock files, and those of Python, Go, PHP and Ruby |
+| `size` | The sizes from which a change is medium or high | below |
+| `review` | The model and the number of reviewers | below |
+| `auto_merge` | `true`: a low risk change may merge by itself, in the projects you list | `false` |
+| `auto_merge_repos` | [Those projects](#merge-by-itself). In your own file only | none |
+| `trust_repo_rules` | Trusts the file of every project. In your own file only | `false` |
+| `trusted_repos` | Trusts the file of these projects. In your own file only | none |
+| `editors` | [Your editors](#editors). In your own file only | none |
+| `held_question_timeout` | How long a question waits, for a connection older than volee 0.20 | `"10m"` |
 
 In a path, `*` stays in one folder, `**` goes through several, and `?` is one character. A name
 without `/`, such as `Cargo.lock`, is found anywhere. A `/` at the end means all that is inside.
 
 ### size
 
-| Name | Default | What it is |
+| Name | What it is | Default |
 | --- | --- | --- |
-| `medium_lines` | `200` | Lines added and removed, from which a change is medium |
-| `high_lines` | `800` | From which it is high |
-| `medium_files` | `10` | Files changed, from which it is medium |
-| `high_files` | `30` | From which it is high |
-| `untested_lines` | `50` | From which it is medium when no test changed |
+| `medium_lines` | Lines added and removed, from which a change is medium | `200` |
+| `high_lines` | From which it is high | `800` |
+| `medium_files` | Files changed, from which it is medium | `10` |
+| `high_files` | From which it is high | `30` |
+| `untested_lines` | From which it is medium when no test changed | `50` |
 
 ### review
 
-| Name | Default | What it is |
+| Name | What it is | Default |
 | --- | --- | --- |
-| `model` | `"haiku"` | The model that reviews finished work, by itself or when you press `r` |
-| `reviewers` | `1` | How many. `0`: no review |
-| `high_reviewers` | `2` | How many when the risk is high |
+| `model` | The model that reviews finished work, by itself or when you press `r` | `"haiku"` |
+| `reviewers` | How many. `0`: no review | `1` |
+| `high_reviewers` | How many when the risk is high | `2` |
 
 ### Editors
 
