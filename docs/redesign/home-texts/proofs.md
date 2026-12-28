@@ -254,7 +254,7 @@ at all. It is said in "Install" (home), "What you need" (First steps), "What lea
 
 ## The roles, on the home page
 
-[English](home-roles.en.md), [French](home-roles.fr.md), read at `4402acc05`.
+"Who does what", in both languages ([notes](home-roles.md)), read at `4402acc05`.
 
 | Claim | Proof |
 | --- | --- |
