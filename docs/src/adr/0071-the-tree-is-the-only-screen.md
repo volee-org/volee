@@ -1,0 +1,162 @@
+# 0071. The tree is the only screen, the rest opens over it
+
+- Status: Proposed. Amends [0047](0047-the-tree-has-levels.md) and
+  [0055](0055-the-tree-is-a-tree-at-every-level.md) for the shape of the cards,
+  [0046](0046-all-is-a-tree-that-folds.md) for where All lives, and
+  [0069](0069-messages-is-a-box-and-a-story.md) for where Messages lives and how it
+  answers. Builds on [0060](0060-one-frame-for-every-window.md) and on the windows of a
+  conversation (0064).
+- Date: 2026-12-28
+
+## Context
+
+volee has five views, `1` to `5`, with their names on the top line. In Messages a digit
+gives an answer, so `4` and `5` no longer change the view while the top line still says
+that they do: the person felt locked in, on a screen that did not look like volee any
+more. `q` left volee from four views and closed the fifth; `esc` went back to the tree
+from one and to the rail from two others.
+
+The tree itself wastes the screen. In a terminal of 280 by 84, 5 missions and 11 agents
+make three rows of cards that leave by both sides, over an empty half. The branch, the
+model and a flat curve are repeated on every card.
+
+The person tried a mock-up in the browser, with invented agents, and chose from it: the
+answers in a box with a list, cards from the start, the indentation of the list. Shown a
+trunk on the left and one in the middle, they chose the middle, with the lead on top, as the
+birds have it. They also asked to keep the cards as they are, to hide the least useful first
+when there is no room, and to see what is running in the tree, but not what has ended.
+
+## Decision
+
+### One screen
+
+1. **The tree is always there.** `v` turns it into the list (All until now) and back; `/`
+   filters both: everything, who waits, at work, to read, a repository, a mission, a word.
+   The rail, the filter and the selected agent are the same in both.
+2. **Messages, Journal and Worktrees are windows over it**, `M`, `J` and `W`, in the frame
+   of ADR 0060. One at a time, never a stack: a key of another window replaces the one that
+   is open, its own key closes it. `esc` and `q` close it and give back the tree exactly as it
+   was. At 80x24 a window takes the whole screen but the top and bottom lines. The window of
+   requests over a conversation ([0040](0040-requests-over-the-live-view.md)) is the only
+   exception: it answers without losing the conversation.
+3. **There is no menu at the top.** One line names who waits for the person and counts what
+   is to read. It stays lit and clickable over a window. The bottom line always shows `M`, `J`
+   and `W` with their names: that is where they are learned.
+4. **The column « For you » goes away**: the top line and Messages said the same. The request
+   of the selected agent is shown under the rail, in a place that is always there, so
+   selecting an agent never changes the size of the tree. Without a rail, the card says it.
+
+### One meaning per key
+
+5. **A digit chooses in the numbered list it is in front of, and does nothing else.** On the
+   tree it chooses nothing, and says which keys open the windows.
+6. `n` and `N` go to the next and the previous agent that waits, wherever the person is;
+   `tab` goes to the other part of a window; `/` filters everywhere; `esc` goes back to the
+   tree, and on the tree removes the filter; `q` closes, and on the tree leaves volee. `y` on
+   a card gives no answer any more. The keys of Vim and the menu `space` do not change; the
+   menu gains the three windows.
+7. **Choosing is not sending.** In Messages a digit or an arrow chooses, `Enter` sends, and
+   `Enter` with nothing chosen sends nothing. The answer leaves five seconds later instead of
+   three, and `u` takes it back until then, from any screen. The next request arrives with
+   nothing chosen. Guards of ADRs 0041 and 0057 stand.
+
+### One tree, made of cards
+
+8. **A trunk in the middle, the lead on top**, as on the oak of the birds
+   ([0054](0054-the-birds.md)); several leads stand side by side there. The trunk goes down. Each
+   mission is one branch, on one side only: its coordinator beside the trunk, its agents
+   further out, on more rows under their own branch when the width is short.
+9. **A mission has the same side as in the oak**: the largest team first, each on the side with
+   fewer agents, the right one first. The side is kept, in one place that both screens read. A
+   new mission goes to the bottom of its side, so nobody moves. Only the side is shared:
+   birds and cards do not have the same height.
+10. **An agent keeps its place.** It depends on who is there and on the size of the screen, never
+    on what an agent does. All the places have the same height. What an agent runs is written
+    in its own place, and its card gives up lines for it: a program that starts moves nobody.
+11. **Nothing is off the screen while there is room, and nothing ever leaves by the sides.** All
+    the places get shorter together, down to three rows. Then missions at rest for ten minutes
+    become one card, the longest at rest first; one that waits, works or has something to read
+    never does. Then the tree scrolls, up and down only, and the frame says how many agents
+    are hidden on each side and how many of them wait.
+12. The arrows follow the drawing, and the points still run along the branches to who works.
+    volee no longer goes from cards to lines by itself: the cards always fit across. `-` still
+    gives the overview of ADR 0055.
+
+### What a card says
+
+13. A card has what today's has, gauge and curve included. The state is on the frame, right of the
+    name, at every height. **When room is short, the least useful line goes first**, in this order:
+
+    1. the curve of activity;
+    2. the model;
+    3. the gauge of the context: its percentage stays, right of the diff;
+    4. the repository or the branch, already left out when it is the mission's;
+    5. what the agent is for, its second line before all the rest;
+    6. the second and the third thing it runs, which are then counted on the frame (`▷2`);
+    7. a second line of what it does;
+    8. on a mission, what its coordinator does and how many agents work, wait or rest;
+    9. the diff; on a mission, that of the whole mission;
+    10. the first thing it runs.
+
+    The question that waits for the person, the state, and one line of what the agent does (on a
+    mission, what the mission is for) never go. The lines are drawn from the most useful to the least,
+    so a short card is a tall one cut at its bottom. Today what it does is the last line. A card with less to say than its place is
+    shorter than it: no empty line in a frame. This order is one list in the code, tested at
+    every height from 3 to 13.
+14. **What runs is shown under the card of who launched it**: commands, subagents, monitors,
+    programs left on their own. Three lines at most, each with a name a person understands and since
+    when. The name is the description the agent gave, else the program and its own argument
+    (`python3 import.py`), never a path or a command cut in its middle. **What has ended is not
+    shown**, except a failure, in red, until the agent launches something again or ends its turn.
+15. **`+` shows all that the room allows**, in the sentences of ADR 0055 and in their order, on the
+    team of the selected agent, then: what has ended, with how long it took, the last tool calls,
+    the curve. On a lead, one card per mission, with each of its agents, what they do and what
+    they run. `esc` and `-` go back to the cards.
+
+### The list
+
+16. The indentation is in the name only, down to the subagents; every other column is aligned
+    at every depth. A name too long is cut in its middle. A filter keeps the parents of what
+    it shows, dimmed. `s` sorts (urgency, latest, name) among brothers, so a family is never
+    split, and an agent counts as urgent as the most urgent under it. `h` and `l` fold and
+    unfold; a folded row says how many it hides and whether one waits.
+
+### Only facts
+
+17. volee writes nothing about what an answer will lead to, nor how long it takes: only what
+    the agent wrote. The context beside a request is the agent's last messages, as they are.
+    All of it is shown as rendered Markdown, without its signs.
+
+## Consequences
+
+- The Journal and the worktrees can no longer be read beside the tree.
+- A permission took one key from a card (`y`). It takes three: `M`, `1`, `Enter`.
+- `1` to `5` have to be unlearned. The tree says so when one is pressed.
+- When missions at rest are reduced, one that wakes up pushes the ones under it down. This is
+  the only case where a card moves without someone coming or going.
+- Twelve missions with 15 agents fit in 200x56. In 120x40 the tree scrolls, and the list shows
+  more of them.
+- A single mission leaves one side of the trunk empty, as on the oak.
+- The side of a mission is no longer private to the birds: it needs a small record of its own, by
+  the key of the mission, read and written by both screens.
+- One plan of rectangles and links is read by the drawing, the arrows, the points and the
+  scrolling.
+- The last tool calls are new in what the daemon says of an agent: today it only gives the
+  latest.
+
+## Alternatives considered
+
+- **Keep the five views and find other keys for the answers**: it repairs the digits, not the
+  feeling of being elsewhere.
+- **One request at a time**, the next one arriving by itself: calmer, but the person prefers to
+  see the list and choose.
+- **Blocks in balanced columns**, a mission and its agents in each: it filled the screen best,
+  but it was no longer a tree.
+- **The Tree of 0.26.0 with smaller cards**: a row per depth is as wide as all the agents of
+  the tree, whatever the size of a card.
+- **The trunk on the left**, missions one under the other in the order of the rail: easier to read
+  from top to bottom, but further from the birds. The person chose the middle.
+- **Both trees and a key to go from one to the other**: two drawings to keep, one key more.
+- **The lead at the foot of the trunk**, the tree going up: whoever leads is higher, on the oak
+  and here.
+- **Cards that grow when something runs**: each start and end of a command would move the tree.
