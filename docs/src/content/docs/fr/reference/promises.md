@@ -31,7 +31,7 @@ reste.
 
 ## Supprimer une branche
 
-Quand vous clôturez une mission, volee supprime une branche qu'il a créée si son travail est dans la
+Quand une mission est close, volee supprime une branche qu'il a créée si son travail est dans la
 base, et note la commande qui la fait revenir. Il reprend aussi une branche qu'il venait de créer,
 si l'agent n'a jamais démarré.
 
@@ -88,4 +88,4 @@ ce qu'il trouve et n'écrit rien.
 volee ne démarre avec votre ordinateur que si vous lancez `volee daemon install`.
 
 Pour choisir ce que volee a le droit de faire : les [réglages](../../reference/settings.md) et les
-[règles](../../reference/rules.md) (en anglais).
+[règles](../../reference/rules.md).

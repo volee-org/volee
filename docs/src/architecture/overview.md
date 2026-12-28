@@ -25,8 +25,8 @@ choice has a [decision record](../adr/README.md).
 - **Never get in the way.** A session does not depend on volee being up: when no
   daemon answers, the hook says nothing and Claude Code asks in its own terminal.
 - **Keep what was said, raw.** Each hook event is stored as it arrived; what it
-  means is decided later, from the raw text. Two weeks later, only that is left
-  ([ADR 0043](../adr/0043-old-events-are-erased.md)).
+  means is decided later, from the raw text. Two weeks later, the raw text is
+  erased and a summary stays ([ADR 0043](../adr/0043-old-events-are-erased.md)).
 - **Local and authenticated.** The daemon listens on the loopback interface and
   on a socket only you can open, and every hook request carries a per-install
   token. It sends nothing to a server of volee: there is none. What leaves the

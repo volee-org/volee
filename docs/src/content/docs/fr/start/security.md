@@ -13,7 +13,7 @@ charge aujourd'hui.
 | --- | --- |
 | Peut-il autoriser une commande sans moi ? | **Non.** Un silence ne vaut jamais un oui, et volee refuse un agent qui essaie |
 | Envoie-t-il mon code quelque part ? | **Oui, à Anthropic, avec votre propre compte Claude.** Sans qu'on le lui demande : le début de la tâche de chaque agent. Les changements eux-mêmes, si la relecture automatique est activée, **et elle l'est si vous avez quitté le premier démarrage avant de choisir**. Jamais à nous : volee n'a pas de serveur |
-| Peut-il fusionner sans moi ? | **Pas de lui-même, sauf si vous l'activez**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../../reference/code-hosts.md) (en anglais) : avant d'activer cette fusion, rendez-les obligatoires chez lui, pour la branche où vous fusionnez |
+| Peut-il fusionner sans moi ? | **Pas de lui-même, sauf si vous l'activez**, projet par projet. Ensuite, les changements à faible risque, ou plus si vos propres règles le disent ; jamais un changement classé à haut risque. Il n'attend pas les vérifications de votre [hébergeur de code](../../reference/code-hosts.md) : avant d'activer cette fusion, rendez-les obligatoires chez lui, pour la branche où vous fusionnez |
 | Un agent peut-il fusionner ? | **Oui, un « lead »** : un agent que vous avez mis à la tête des autres, pour leur travail seulement. Il a pour consigne de ne le faire que si vous le demandez, et volee ne peut pas vérifier que vous l'avez demandé |
 | Quelqu'un sur le réseau peut-il l'atteindre ? | **Non.** Il n'écoute que sur votre machine |
 | Arrête-t-il un agent qui dérape ? | **Non.** volee n'est pas un bac à sable. Voir [ce qu'il ne peut pas empêcher](#ce-que-volee-ne-peut-pas-empêcher) |
@@ -39,7 +39,7 @@ Mais il lance trois programmes qui vont sur le réseau avec vos identifiants :
 | **Vers Anthropic :** les changements d'un travail fini, pour une relecture par une deuxième IA | Quand vous la demandez. D'elle-même si vous avez coché ce choix la première fois, **ou si vous avez passé cette question** : elle est activée tant que vous n'avez pas choisi | *automatic review*, dans les réglages |
 | **Vers Anthropic :** un compte rendu, un message, votre avis ou la tâche suivante, à un agent au repos | Quand un agent sous ses ordres finit ou pose une question, quand quelqu'un lui écrit, quand vous répondez | *reports*, dans les réglages, pour les comptes rendus seulement |
 | **Vers Anthropic :** les noms et emplacements de vos projets, et des fichiers comme leur README | Seulement si vous acceptez de l'aide la première fois | Dites non : vous faites la même chose à la main |
-| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub. [Chez un autre hébergeur](../../reference/code-hosts.md) (en anglais), il ne fusionne jamais |
+| **Vers GitHub :** des questions sur vos pull requests, et la fusion de l'une d'elles | Pendant que des agents travaillent sur des branches ; quand vous fusionnez | Sans `gh`, rien n'y part, et volee ne peut pas fusionner un projet qui est sur GitHub. [Chez un autre hébergeur](../../reference/code-hosts.md), il ne fusionne jamais |
 | **Vers l'hébergeur de votre projet :** un `git fetch`, et la liste de ses étiquettes | Avant que volee lance un agent ; pendant qu'une mission, un but et ses agents, prépare une version | Pas de réglage |
 
 Tout ce qui part vers Anthropic compte dans votre quota Claude. Une description est un
@@ -93,7 +93,7 @@ temps](../reference/promises.md#ce-quil-garde-et-combien-de-temps)
 
 - **Un agent qui fait des dégâts avec ce qu'il a le droit de faire.** Ce sont
   ses propres autorisations qui en décident. Dans un
-  [mode](../../reference/agents.md#permission-modes) (en anglais) qui les accorde sans demander, comme
+  [mode](../../reference/agents.md#permission-modes) qui les accorde sans demander, comme
   `auto` dans Claude Code, volee ne voit passer aucune demande.
 - **Un agent qui en lance d'autres.** N'importe quel agent peut en lancer un avec volee,
   et cela dépense votre quota. Aucun réglage ne l'empêche aujourd'hui. Ceux qui distribuent
@@ -154,7 +154,7 @@ vous.
 - **N'importe quel agent** peut en lancer un autre.
 
 Vous pouvez vous passer de lead. Le tableau complet :
-[Travailler avec un lead](../../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place) (en anglais).
+[Travailler avec un lead](../../guides/work-with-a-lead.md#what-a-lead-may-do-in-your-place).
 
 ## Tout enlever
 
@@ -185,7 +185,7 @@ rm -f ~/.config/fish/conf.d/volee-cli.env.fish
 ```
 
 Le fichier de complétion, si vous en avez fait un, est là où vous l'avez écrit. Avec [nos
-commandes](../../start/installation.md#complete-the-commands-with-tab) (en anglais) :
+commandes](installation.md#compléter-les-commandes-avec-tab) :
 
 ```sh
 rm -f ~/.config/fish/completions/volee.fish
