@@ -199,11 +199,10 @@ impl App {
         let open = change.as_ref().filter(|change| change.progress.open());
         let mut effect = None;
         match code {
-            KeyCode::Esc | KeyCode::Char(',') => {
+            KeyCode::Esc | KeyCode::Char(',' | 'q') => {
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Tab => {
                 self.overlay = None;
                 self.open_settings();

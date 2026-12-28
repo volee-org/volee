@@ -134,6 +134,59 @@ fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
     }
 }
 
+#[test]
+fn q_closes_a_window_of_settings_and_never_leaves_volee() {
+    type Opens = fn(&mut App);
+    let opens: [(&str, Opens); 5] = [
+        ("settings", |app| app.open_settings()),
+        ("agent", |app| assert!(app.open_agent_settings().is_some())),
+        ("theme", |app| app.choose_theme()),
+        ("sound", |app| app.choose_sound()),
+        ("birds", |app| app.choose_wait()),
+    ];
+    for (what, open) in opens {
+        // An answer that can still be taken back is not sent by a `q`.
+        let mut app = answered(&["web-checkout"]);
+        app.snapshot.settings = crate::settings::invented();
+        let theme = app.look.theme.clone();
+        app.by_itself(open);
+        assert!(app.overlay.is_some(), "{what}");
+        app.now += GUARD_MS;
+        if what == "theme" {
+            key(&mut app, KeyCode::Down);
+        }
+        assert_eq!(letter(&mut app, 'q'), None, "{what}");
+        assert_eq!(app.overlay, None, "{what}");
+        assert_eq!(app.look.theme, theme, "{what}: as esc does");
+        app.now += 300;
+        assert_eq!(letter(&mut app, 'q'), None, "{what}: the same q");
+        assert!(app.can_undo(), "{what}");
+        app.now += 1_000;
+        assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit), "{what}");
+    }
+}
+
+#[test]
+fn a_q_that_closes_what_was_asked_does_not_leave_volee_when_it_comes_again() {
+    let mut app = three_wait();
+    let end = Mode::End {
+        session: "web-checkout".to_owned(),
+        target: crate::end::Target::Background {
+            id: "bg1".to_owned(),
+            pid: None,
+        },
+        since: app.now,
+    };
+    app.by_itself(|app| app.act.mode = end);
+    app.now += GUARD_MS;
+    assert_eq!(letter(&mut app, 'q'), None);
+    assert_eq!(app.act.mode, Mode::None);
+    app.now += 300;
+    assert_eq!(letter(&mut app, 'q'), None, "the same q");
+    app.now += 1_000;
+    assert_eq!(letter(&mut app, 'q'), Some(Effect::Quit));
+}
+
 /// The work of `api-orders`, read from the tree or from a window.
 fn reading(from: Option<Drawer>) -> App {
     let mut app = three_wait();

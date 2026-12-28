@@ -136,11 +136,10 @@ impl App {
             };
         }
         match code {
-            KeyCode::Esc | KeyCode::Char(',') => {
+            KeyCode::Esc | KeyCode::Char(',' | 'q') => {
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
             KeyCode::Tab if self.live.is_some() || self.selected_agent().is_some() => {
                 return self.open_agent_settings();
             }
