@@ -80,11 +80,15 @@ const MAY_RUN: &str = "it may run: a session has its name and its folder, and no
                        that it is that one. Do not give it again: the person says what it is, \
                        with L on it";
 
-/// The key of the letter that says so. The one that asks not to give the action again
-/// has its own: the other one may have to follow it.
-fn missed_key(mission: &str, action: &Action, why: &str) -> String {
-    let what = if why == MAY_RUN { "doubt" } else { "missed" };
-    format!("{what}:{}", letter_key(mission, action))
+/// The key of the letter that says so at `now`. A reason that takes the place of the one
+/// `action` has is another letter, as often as it changes: who reads the last one must
+/// not be left with what the one before asked.
+fn missed_key(mission: &str, action: &Action, now: i64) -> String {
+    let first = format!("missed:{}", letter_key(mission, action));
+    match action.missed {
+        None => first,
+        Some(_) => format!("{first}:{now}"),
+    }
 }
 
 /// Whether a session that runs may be the agent of `launch`, which nothing proves.
@@ -488,7 +492,7 @@ impl Keeper {
                         .find(|l| Some(&l.id) == action.agent.as_ref());
                     let agent = agent.map_or("its agent", |l| l.name.as_str());
                     let text = next::missed(mission, action, agent, why, &self.program);
-                    let key = missed_key(&mission.id, action, why);
+                    let key = missed_key(&mission.id, action, now);
                     self.leave(snapshot, above, (key, VOLEE), text, now)?;
                 }
                 Ok(written)
@@ -1195,8 +1199,19 @@ mod tests {
         let sees = |missed| of_launch(unproven(), vec![namesake(false)], Some(missed));
         assert_eq!(sees(MAY_RUN), lost);
         assert_eq!(sees(NEVER_CAME), None, "said once");
-        let action = Action::default();
-        let key = |why| missed_key("m", &action, why);
-        assert_ne!(key(MAY_RUN), key(NEVER_CAME));
+        let key = |missed: Option<&str>, now| {
+            let missed = missed.map(str::to_owned);
+            missed_key(
+                "m",
+                &Action {
+                    missed,
+                    ..Action::default()
+                },
+                now,
+            )
+        };
+        assert_eq!(key(None, 1), key(None, 2), "the first is said once");
+        assert_ne!(key(None, 1), key(Some(NEVER_CAME), 1));
+        assert_ne!(key(Some(MAY_RUN), 1), key(Some(MAY_RUN), 2));
     }
 }
