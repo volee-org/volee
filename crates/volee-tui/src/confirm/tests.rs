@@ -132,6 +132,8 @@ fn n_is_no_answer_to_a_window_that_asks() {
         assert_ne!(asks, Mode::None, "{open}");
         assert_eq!(types(&mut app, "n", 0), [], "{open}");
         assert_eq!(app.act.mode, asks, "{open}: the window stays");
+        let shown = screen(&mut app, 80, 24);
+        assert!(shown.contains("y confirms, esc cancels"), "{open}: {shown}");
         assert_eq!((app.drawer(), &app.selected), (drawer, &agent), "{open}");
         assert_eq!(types(&mut app, "y", GUARD_MS), [], "{open}: right after it");
         assert_eq!(types(&mut app, "y", 0).len(), 1, "{open}");
