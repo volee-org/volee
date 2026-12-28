@@ -658,7 +658,8 @@ impl Actions {
     }
 
     /// Merges the agent's finished work at `tip`, what was read, or with `dry_run` only
-    /// checks that it can be. Waits for the other merges of its repository. Blocking.
+    /// checks that it can be. What refuses it is said at once; only a merge waits for the
+    /// other ones of its repository, and is judged again after. Blocking.
     pub(crate) fn merge(&self, agent: &AgentCard, by: By<'_>, tip: &str, dry_run: bool) -> Done {
         let Some(target) = Target::of(agent) else {
             return Done {
@@ -666,53 +667,78 @@ impl Actions {
                 message: "this agent has no branch and base to merge".to_owned(),
             };
         };
+        if let Some(message) = self.refuses(agent, &target, by, tip) {
+            return Done { ok: false, message };
+        }
+        if dry_run {
+            let (ok, message) = match self.ask_merge(&target, by, tip, true) {
+                Ok(merged) => (true, merged.message),
+                Err(why) => (false, why.to_string()),
+            };
+            return Done { ok, message };
+        }
+        let asked_at = now();
         let turn = self.turn_in(&target.repo_root);
         let _one_at_a_time = turn.lock().unwrap_or_else(PoisonError::into_inner);
-        self.merge_in_turn(agent, &target, by, tip, dry_run)
+        if let Some(message) = self.merged_since(&target, tip, asked_at) {
+            return Done { ok: true, message };
+        }
+        self.merge_in_turn(agent, &target, by, tip)
     }
 
-    /// The same, for whoever has the turn of the repository.
-    fn merge_in_turn(
-        &self,
-        agent: &AgentCard,
-        target: &Target,
-        by: By<'_>,
-        tip: &str,
-        dry_run: bool,
-    ) -> Done {
-        // What the Journal does not say the person did themselves.
-        let automatic = !matches!(by, By::Person);
-        let fail = |message: String| Done { ok: false, message };
+    /// What the Journal says of `tip`, when another merge took it since `asked_at`.
+    fn merged_since(&self, target: &Target, tip: &str, asked_at: i64) -> Option<String> {
+        let its = |entry: &JournalEntry| {
+            let merged = entry.ok && entry.kind == "merge" && entry.at >= asked_at;
+            merged && entry.tip == tip && entry.repo == target.repo_key()
+        };
+        let entry = self.journal(50).into_iter().find(its)?;
+        Some(format!("Already merged meanwhile. {}", entry.message))
+    }
+
+    /// Why this work is not to be merged, before anything is asked of git or the forge.
+    fn refuses(&self, agent: &AgentCard, target: &Target, by: By<'_>, tip: &str) -> Option<String> {
         if let Some(why) = self.held(target) {
-            return fail(why);
+            return Some(why);
         }
         if let Some(why) = &agent.git_error {
-            return fail(crate::acts::unread(agent, why));
+            return Some(crate::acts::unread(agent, why));
         }
         if !agent.finished_work {
-            return fail(
+            return Some(
                 "this agent has no finished work to merge: it is working, or has nothing the base lacks"
                     .to_owned(),
             );
         }
         if matches!(by, By::Lead(_)) {
             if target.guessed {
-                return fail(merge::guessed_base_refusal(&target.repo_name, &target.base));
+                return Some(merge::guessed_base_refusal(&target.repo_name, &target.base));
             }
             let crew = self.crew(&agent.session_id);
             let work = crate::work::build(agent, &crew, self.projects.as_deref(), Some(tip));
             if work.tests.last == "failed" {
-                return fail(
+                return Some(
                     "the last test run of this agent, or of a worker of its mission, failed"
                         .to_owned(),
                 );
             }
         }
-        let Some(git) = self.git.clone() else {
-            return fail("git is not available to this daemon".to_owned());
+        None
+    }
+
+    fn ask_merge(
+        &self,
+        target: &Target,
+        by: By<'_>,
+        tip: &str,
+        dry_run: bool,
+    ) -> Result<merge::Merged, merge::NotMerged> {
+        let Some(git) = self.git.as_deref() else {
+            let why = "git is not available to this daemon";
+            return Err(merge::NotMerged::Refused(why.to_owned()));
         };
-        let outcome = merge::merge(
-            git.as_ref(),
+        merge::merge(
+            git,
             self.forge.as_deref(),
             self.method_of(target),
             target,
@@ -721,16 +747,18 @@ impl Actions {
                 checks_passed: matches!(by, By::Lead(_)),
                 dry_run,
             },
-        );
-        if dry_run {
-            return match outcome {
-                Ok(merged) => Done {
-                    ok: true,
-                    message: merged.message,
-                },
-                Err(why) => fail(why.to_string()),
-            };
+        )
+    }
+
+    /// The same, for whoever has the turn of the repository.
+    fn merge_in_turn(&self, agent: &AgentCard, target: &Target, by: By<'_>, tip: &str) -> Done {
+        // What the Journal does not say the person did themselves.
+        let automatic = !matches!(by, By::Person);
+        let fail = |message: String| Done { ok: false, message };
+        if let Some(why) = self.refuses(agent, target, by, tip) {
+            return fail(why);
         }
+        let outcome = self.ask_merge(target, by, tip, false);
         match outcome {
             Ok(merged) => {
                 let message = match by {
@@ -955,7 +983,7 @@ impl Actions {
                 }
             }
             self.waiting().remove(id);
-            let done = self.merge_in_turn(agent, &target, By::Rule(&reason), &tip, false);
+            let done = self.merge_in_turn(agent, &target, By::Rule(&reason), &tip);
             tracing::info!(branch = %target.branch, ok = done.ok, "automatic merge");
         }
     }

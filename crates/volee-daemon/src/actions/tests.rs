@@ -477,6 +477,65 @@ async fn a_merge_that_was_asked_for_takes_no_commit_that_landed_while_it_waited(
     assert!(!work.has_landed());
 }
 
+/// Another merge of the repository takes its time: only a merge waits for it.
+#[tokio::test]
+async fn a_refusal_and_a_dry_run_wait_for_no_turn() {
+    let work = Finished::new().await;
+    let working = AgentCard {
+        finished_work: false,
+        ..work.card.clone()
+    };
+    let turn = work.actions.turn_in(&work.repo);
+    let another_merge = turn.lock().unwrap();
+    std::thread::scope(|scope| {
+        let refused = scope.spawn(|| work.actions.merge(&working, By::Person, &work.tip, false));
+        let checked = scope.spawn(|| work.actions.merge(&work.card, By::Person, &work.tip, true));
+        for _ in 0..1_000 {
+            if refused.is_finished() && checked.is_finished() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let waited = !refused.is_finished() || !checked.is_finished();
+        drop(another_merge);
+        let (refused, checked) = (refused.join().unwrap(), checked.join().unwrap());
+        assert!(!waited, "{refused:?} {checked:?}");
+        assert!(!refused.ok && refused.message.contains("no finished work"));
+        assert!(checked.ok && checked.message.starts_with("Would merge"));
+    });
+    assert!(!work.has_landed());
+}
+
+/// The person asks for the merge that a rule is doing.
+#[tokio::test]
+async fn a_merge_asked_for_while_a_rule_did_it_says_that_it_is_done() {
+    let work = Finished::new().await;
+    let target = Target::of(&work.card).unwrap();
+    let turn = work.actions.turn_in(&work.repo);
+    let by_rule = turn.lock().unwrap();
+    std::thread::scope(|scope| {
+        let asked = scope.spawn(|| work.actions.merge(&work.card, By::Person, &work.tip, false));
+        // It has the turn to wait for: the map, this test and it.
+        for _ in 0..1_000 {
+            if Arc::strong_count(&turn) > 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let rule = By::Rule("any");
+        let done = work
+            .actions
+            .merge_in_turn(&work.card, &target, rule, &work.tip);
+        drop(by_rule);
+        assert!(done.ok, "{done:?}");
+        let asked = asked.join().unwrap();
+        assert!(asked.ok, "{asked:?}");
+        let says = "Already merged meanwhile. Merged automatically by your rules (any).";
+        assert!(asked.message.starts_with(says), "{asked:?}");
+    });
+    assert_eq!(work.journal(), ["merge"], "once");
+}
+
 #[tokio::test]
 async fn a_merge_that_is_held_lists_nobody_again_until_it_may_go() {
     let work = Finished::new().await;
