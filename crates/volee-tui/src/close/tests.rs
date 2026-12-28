@@ -621,7 +621,10 @@ fn every_agent_is_stopped_and_each_one_is_said_even_when_the_daemon_fails() {
     let lines: Vec<&str> = why.lines().collect();
     assert_eq!(lines[0], "Done before the close failed:");
     assert_eq!(lines[1], "Stopped: api, web.");
-    assert!(lines[2].starts_with("Not touched: db: "), "{why}");
+    // The daemon was asked whether they might be, and gave no word.
+    let unheard = "  Stopped without the word of the daemon, which was asked and did not say: ";
+    assert!(lines[2].starts_with(unheard), "{why}");
+    assert!(lines[3].starts_with("Not touched: db: "), "{why}");
     let failed = lines.len() - 2;
     assert!(
         lines[failed].starts_with("The close is not finished: "),
