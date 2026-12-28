@@ -63,7 +63,10 @@ when there is no room, and to see what is running in the tree, but not what has 
    giving the terminal to another program still do. A request that would end within that
    time gets its answer at once, and the line of `Enter` says so before. The same box
    answers everywhere, over a conversation too. The next request arrives with nothing
-   chosen. Guards of ADRs 0041 and 0057 stand.
+   chosen, and so does one that the person comes back to after they closed the window: a
+   choice made minutes ago must not leave with an `Enter` typed for something else. The
+   request they were on, the text they typed and the answers they already kept, in a form of
+   several questions, are still there. Guards of ADRs 0041 and 0057 stand.
 
 ### One tree, made of cards
 

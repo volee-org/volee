@@ -14,6 +14,7 @@ import os
 import threading
 import time
 
+import common as C
 import journey as J
 from common import REST, card, listed, state
 
@@ -28,7 +29,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     # Tabs open there.
     ui = j.interface(cwd=quick)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     def agents(name):
         """The live sessions called `name`, as Claude Code lists them."""

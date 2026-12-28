@@ -123,7 +123,7 @@ impl App {
 
     pub(crate) fn over_key(&mut self, code: KeyCode, looked: Option<&[Looked]>) -> Option<Effect> {
         match code {
-            KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+            KeyCode::Esc | KeyCode::Char('q') => self.act.mode = Mode::None,
             KeyCode::Char('y') => {
                 let plans: Vec<Plan> = sorted(looked?).0.into_iter().cloned().collect();
                 if plans.is_empty() {

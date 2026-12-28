@@ -4,7 +4,7 @@ A repository of the run's own. `space a w` launches a mission that one agent doe
 what is asked: it answers a question, writes nothing and proposes a next step with `volee done`.
 The mission is one line, `result to read`, with no branch. `o` shows the whole answer and the
 step on a digit; the digit starts it in the same session. The agent writes and commits: the
-branch is shown. The zoom lists both actions, `n` asks one more, and the mission closes through
+branch is shown. The zoom lists both actions, `a` asks one more, and the mission closes through
 its window, which keeps the commit. Proved by git, the transcript and `volee mission show`.
 
     python3 journeys/mission_actions.py
@@ -13,6 +13,7 @@ import os
 import re
 import time
 
+import common as C
 import journey as J
 import nomux as N
 from common import launch, listed, new_worker
@@ -32,7 +33,7 @@ def run(j):
     j.volee("repos", "add", shop)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface(cwd=shop)
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     name = j.prefix + "-cart"
 
     def sizes(title, *needles):
@@ -53,7 +54,7 @@ def run(j):
     ui.show("the launch window")
     session = launch(j, ui, name)
     j.require("volee lists its agent", j.wait(lambda: name in listed(j), 60), ui.screen())
-    ui.keys("1")
+    C.to_tree(ui)
     j.require("the result is there to read", ui.sees("to read", timeout=180), shown())
     print(shown())
     screen = ui.screen()
@@ -61,9 +62,7 @@ def run(j):
     sizes("the mission is one line", name, "to read")
 
     # ---- what came of it, and what comes next -----------------------------------------------
-    ui.keys("/")
-    ui.type(name)
-    ui.keys("Enter")
+    j.require("the mission is selected", C.find(ui, name), ui.screen())
     ui.keys("o")
     j.require("o opens the whole result", ui.sees("Nothing was changed.", "NEXT"), ui.screen())
     sizes("the end of the action", "Nothing was changed.")
@@ -90,13 +89,15 @@ def run(j):
     # ---- the zoom ---------------------------------------------------------------------------
     j.require("its second result comes", j.wait(
         lambda: len(re.findall(r"✓|done", shown())) >= 2, 180), shown())
-    ui.keys("Escape", "+")
+    ui.keys("Escape")
+    C.to_tree(ui)
+    ui.keys("+")
     # How long its answers are decides what fits on the smallest: the newest is there.
     sizes("the zoom lists its actions", "✓ 2  Add the line")
     j.check("with the first one above it", ui.sees("✓ 1  How many lines"), ui.screen())
     j.check("its branch is shown now", ui.sees("mission/" + name), ui.screen())
-    ui.keys("n")
-    j.require("n asks for one more", ui.sees("one more action for"), ui.screen())
+    ui.keys("a")
+    j.require("a asks for one more", ui.sees("one more action for"), ui.screen())
     ui.type("Say in one word whether cart.txt has a line cherries")
     ui.show("one more action")
     ui.keys("Enter")

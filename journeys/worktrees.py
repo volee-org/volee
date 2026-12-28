@@ -2,7 +2,7 @@
 
 Two workers (haiku) are launched with `volee launch worker`, each in a worktree of the
 sandbox: `wa` does nothing (its branch is empty), `wb` commits one file under trials/.
-The Worktrees screen (`5`) shows both with their branch and the base. `c` on one whose
+The Worktrees window (`W`) shows both with their branch and the base. `c` on one whose
 agent still runs is refused with the reason. A file git ignores in a worktree that could
 go keeps it: the row and `c` say what it holds, and the file stays. After `Space a k` ends the agents: the empty
 branch is a worktree that holds nothing and `c` removes it; the committed one is kept
@@ -14,37 +14,30 @@ cursor stays on a row. Proved by git (worktree list, branches) and the disk.
 """
 import json
 import os
+import re
 import shutil
 import time
 
+import common as C
 import journey as J
 from common import claude_line, listed, say_done, session_id, state, unfold
 
 
 def rows(ui):
-    """The rows of the Worktrees list on the screen."""
-    found = []
-    for line in ui.screen().splitlines():
-        if "┃" in line:
-            text = line.split("┃")[1].strip().lstrip("▸").strip()
-            if text.startswith(("worktree-", "mission/")) or text.startswith("main "):
-                found.append(text)
-    return found
+    """The rows of the Worktrees window on the screen."""
+    texts = [line.strip().lstrip("▸").strip() for line in C.inside(ui)]
+    return [text for text in texts if text.startswith(("worktree-", "mission/", "main "))]
 
 
 def row_of(ui, branch):
-    """The row of `branch` in the Worktrees list, or ''. A long branch is cut there."""
+    """The row of `branch` in the Worktrees window, or ''. A long branch is cut there."""
     return next((row for row in rows(ui) if row.startswith(branch[:24])), "")
 
 
 def selected_line(ui):
-    """The text of the row the cursor is on in the Worktrees list, or ''."""
-    for line in ui.screen().splitlines():
-        # Only the view, right of the rail's frame: the rail has its own cursor.
-        view = line.split("┃", 1)[1] if "┃" in line else ""
-        if "▸" in view and ("worktree-" in view or "mission/" in view):
-            return line
-    return ""
+    """The text of the row the cursor is on in the Worktrees window, or ''."""
+    return next((line for line in C.inside(ui)
+                 if "▸" in line and ("worktree-" in line or "mission/" in line)), "")
 
 
 def select(ui, branch):
@@ -59,10 +52,8 @@ def select(ui, branch):
 
 
 def end(j, ui, name):
-    """Ends the agent `name` from the Tree: `Space a k`, then `y`."""
-    ui.keys("1", "/")
-    ui.type(name)
-    ui.keys("Enter")
+    """Ends the agent `name` from the list: `Space a k`, then `y`."""
+    j.require("the list selects " + name, C.find(ui, name), ui.screen())
     ui.keys("Space", "a", "k")
     j.require("Space a k asks before it ends " + name, ui.sees("end " + name + "?"))
     time.sleep(1)  # A decision key is ignored for half a second after a window opens.
@@ -88,8 +79,7 @@ def remove(j, ui, name, tree):
     ui.keys("Escape")  # The report: it names the branch that is kept.
     j.check("its row leaves the screen",
             j.wait(lambda: not any(branch in row for row in rows(ui)), 15), rows(ui))
-    marks = [line for line in ui.screen().splitlines()
-             if "┃" in line and "▸" in line.split("┃", 1)[1]]
+    marks = [line for line in C.inside(ui) if "▸" in line]
     j.check("the cursor is on one row", len(marks) == 1, marks)
 
 
@@ -105,7 +95,7 @@ def run(j):
     # agent to show, which the screens need (see the end of the journey).
     witness = j.agent("witness")
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     for name, task in zip(names, tasks):
         j.window(["sh", "-c", '"$0" launch worker "$1" "$2" "$3" --model haiku --effort low; '
                   'sleep 600', j.command, sandbox, name, task], name="launcher")
@@ -125,9 +115,9 @@ def run(j):
         lambda: all(state(listed(j).get(n)) == "idle" for n in names), 120, 2))
 
     # ---- the screen -------------------------------------------------------------
-    ui.keys("5")
-    j.require("the Worktrees screen lists both branches",
-              ui.sees("WORKTREES", "mission/" + empty, "mission/" + commits, timeout=30))
+    C.show(ui, "Worktrees")
+    j.require("the Worktrees window lists both branches",
+              ui.sees("mission/" + empty, "mission/" + commits, timeout=30))
     ui.show("worktrees")
     screen = ui.screen()
     j.check("it names the repository and its main checkout",
@@ -154,16 +144,17 @@ def run(j):
     say_done(j, commits)
     for name in names:
         end(j, ui, name)
-    ui.keys("5")
+    C.show(ui, "Worktrees")
     j.check("the worker's commit is not delivered: its worktree stays, and says why",
             ui.sees("mission/" + commits, "no proof that its work landed", timeout=30))
     ui.show("after Space a k")
     # Its agent ended, its commit did not land: the work is still to read, and the
     # worker is still in the rail (on its own, nobody is above it).
-    ui.keys("3")
+    C.show(ui, "Messages")
     j.check("the ended worker's unmerged work is still to read, and listed",
-            ui.sees("to read, when you want", commits, timeout=20), ui.screen()[:1500])
-    ui.keys("q", "5")  # From the Tree: a digit is an answer in Messages.
+            j.wait(lambda: any(commits in line for line in C.inside(ui)), 20)
+            and re.search(r"[1-9]\d* to read", "\n".join(C.inside(ui))), ui.screen()[:1500])
+    C.show(ui, "Worktrees")
     j.require("the cursor goes to the row", select(ui, "mission/" + commits))
     ui.keys("c")
     j.check("c on it is refused: the work did not land",
@@ -187,7 +178,7 @@ def run(j):
             J.write_text(exclude, (before or "") + "\nvj-lab/\n")
             os.makedirs(lab)
             J.write_text(os.path.join(lab, "results.db"), "12345")
-            ui.keys("4", "5")
+            C.again(ui, "Worktrees")
             j.check("its row now says which ignored files it holds",
                     ui.sees("it holds files git ignores", timeout=30),
                     selected_row(ui, "mission/" + empty))
@@ -205,7 +196,7 @@ def run(j):
                 os.remove(exclude)
             else:
                 J.write_text(exclude, before)
-        ui.keys("4", "5")
+        C.again(ui, "Worktrees")
         j.require("without them it can go again", ui.sees("mission/" + empty + "  ", "can go", timeout=30))
         remove(j, ui, empty, trees[empty])
 
@@ -214,41 +205,33 @@ def run(j):
                          "merge", "--no-ff", "-m", "merge " + commits, "mission/" + commits)
     j.require("the person merges the branch into main", done.returncode == 0,
               done.stdout + done.stderr)
-    ui.keys("4", "5")
+    C.again(ui, "Worktrees")
     j.check("its row now says it can go, with the proof",
             ui.sees("can go: merged into main", timeout=30), selected_row(ui, "mission/" + commits))
     ui.show("after the merge")
     remove(j, ui, commits, trees[commits])
     ui.show("after c")
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says it was removed and the branch kept",
             ui.sees("Removed the worktree", "is kept", timeout=15))
 
-    # ---- with no agent left, the views still show themselves ---------------------------
+    # ---- with no agent left, each window still opens ------------------------------------
     end(j, ui, witness.name)
-    ui.keys("5")
-    j.check("with no agent at all, the Worktrees screen is still the Worktrees screen",
-            ui.sees("WORKTREES", timeout=20) and "no agent yet" not in ui.screen(),
-            ui.screen()[:800])
-    for key, title in (("3", "Messages"), ("4", "Journal")):
-        ui.keys(key)
-        j.check("and so is " + title, ui.sees(title.upper(), timeout=10)
-                and "no agent yet" not in ui.screen())
-        if key == "3":
-            ui.keys("q")  # The Tree: a digit is an answer in Messages.
+    for title in ("Worktrees", "Messages", "Journal"):
+        C.show(ui, title)
+        j.check("with no agent at all, {} opens".format(title),
+                "no agent yet" not in ui.screen(), ui.screen()[:800])
     added = j.volee("repos", "add", sandbox)
-    ui.keys("4", "5")  # The list is read again when the view is opened.
+    C.again(ui, "Worktrees")  # The list is read again when the window opens.
     j.check("the repository is known only through agents: listed by `repos add` it stays",
             added.returncode == 0 and ui.sees("the main checkout", timeout=30),
             added.stdout + added.stderr + ui.screen()[:1200])
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 def selected_row(ui, branch):
-    """The line of the screen that shows `branch`."""
-    return next((line.split("┃")[1].strip() for line in ui.screen().splitlines()
-                 if branch in line and "┃" in line), "")
+    """The line of the window that shows `branch`."""
+    return next((line.strip() for line in C.inside(ui) if branch in line), "")
 
 
 if __name__ == "__main__":

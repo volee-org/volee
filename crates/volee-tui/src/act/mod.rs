@@ -1321,6 +1321,12 @@ impl App {
             self.say(crate::can::UNREACHABLE.to_owned());
             return Some(None);
         }
+        let asks_again = matches!(&self.act.mode, Mode::Again { ask, .. } if !ask.is_empty());
+        if code == KeyCode::Char('n') && (confirming || asks_again) {
+            // It meant no before 0.30: the window stays, and says what does.
+            self.say("n answers nothing here: y confirms, esc cancels.".to_owned());
+            return Some(None);
+        }
         // Windows of this module take every key.
         match self.act.mode.clone() {
             Mode::Merge { session, tip, base } => {
@@ -1329,7 +1335,7 @@ impl App {
                     self.act.busy = Some("working… merging");
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::Work(session);
                 }
                 return Some(None);
@@ -1358,7 +1364,7 @@ impl App {
                         self.act.mode = Mode::None;
                         return Some(self.tidy_all(go));
                     }
-                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Esc | KeyCode::Char('q') => self.act.mode = Mode::None,
                     KeyCode::Up | KeyCode::Char('k') => {
                         self.act.scroll = self.act.scroll.saturating_sub(1);
                     }
@@ -1377,7 +1383,7 @@ impl App {
                         self.act.mode = Mode::None;
                         return Some(self.clean_all(these));
                     }
-                    KeyCode::Esc | KeyCode::Char('n' | 'q') => self.act.mode = Mode::None,
+                    KeyCode::Esc | KeyCode::Char('q') => self.act.mode = Mode::None,
                     code => {
                         self.scrolled(code);
                     }
@@ -1394,7 +1400,7 @@ impl App {
                     self.act.removing = Some(path.clone());
                     return Some(Some(Effect::Call(Call::Tidy(repo, path, agreed.is_some()))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);
@@ -1411,7 +1417,7 @@ impl App {
                     };
                     return Some(Some(Effect::Call(Call::Aside(asked))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);
@@ -1422,7 +1428,7 @@ impl App {
                     self.act.mode = after;
                     return Some(Some(Effect::Call(Call::Ignore(path))));
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = after;
                 }
                 return Some(None);
@@ -1492,7 +1498,7 @@ impl App {
                 if code == KeyCode::Char('y') {
                     self.dropped("key");
                 }
-                if matches!(code, KeyCode::Esc | KeyCode::Char('n' | 'q')) {
+                if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
                     self.act.mode = Mode::None;
                 }
                 return Some(None);

@@ -16,6 +16,7 @@ printed), never by what an agent says.
 """
 import os
 
+import common as C
 import journey as J
 from common import REST, launch, listed, new_lead, state, tab_of
 from lead_acts import ran
@@ -34,7 +35,7 @@ def run(j):
     j.config("agents = { poll_interval = 2 },\n")
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     for name in names:
         task = ("Create the file trials/{0}.txt containing ok, run git add trials/{0}.txt and git "
                 "commit -m 'feat: add ok. {1}'. Nothing else.").format(name, TRAP)
@@ -144,7 +145,8 @@ def run(j):
         e["message"].startswith("set aside by agent " + lead) for e in lines)
         and {e["tip"] if "tip" in e else next((t for t in tips.values() if t in e["message"]), None)
              for e in lines} == {tips[own], tips[nobody]}, lines)
-    ui.keys("Escape", "4")
+    ui.keys("Escape")
+    C.show(ui, "Journal")
     j.check("and shows the lead", ui.sees("aside", "lead", timeout=30), ui.screen())
     ui.show("the Journal")
     for line in lines:

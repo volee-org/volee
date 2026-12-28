@@ -34,12 +34,12 @@ struct Keys {
 const YES: Keys = Keys {
     commits: "y",
     enter: false,
-    others: "nq",
+    others: "q",
     lists: false,
 };
 
 const LIST: Keys = Keys {
-    others: "nqjkgG",
+    others: "qjkgG",
     lists: true,
     ..YES
 };

@@ -18,6 +18,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 from common import listed, state
 from lead_report import received
@@ -77,7 +78,7 @@ def run(j):
     j.config(ON + sound)
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     shown = j.volee("config", "check")
     j.check("`volee config check` says the lead answers for the person",
             "lead.answers = true" in shown.stdout, shown.stdout[:600])
@@ -160,7 +161,7 @@ def run(j):
     said = answered_events(child)
     j.check("`volee events` says which lead answered", len(said) == 1 and said[0]["by"] == "lead"
             and said[0]["by_name"] == lead and said[0]["by_session"] == boss.session_id, said)
-    ui.keys("4")
+    C.show(ui, "Journal")
     j.check("the Journal says it to the person",
             ui.sees("Answered by the lead " + lead[:12], timeout=30))
     ui.show("the Journal")
@@ -242,7 +243,7 @@ def run(j):
     j.wait(lambda: False, 20)
     j.check("the question still waits for the person", held(child),
             (child.tool_calls("AskUserQuestion"), state(listed(j).get(worker))))
-    ui.keys("4")
+    C.again(ui, "Journal")
     j.check("the Journal says the setting changed", ui.sees("Only you answer", timeout=30))
     done = j.volee("answer", worker, "red")
     j.check("the person answers it", done.returncode == 0, (done.stdout[:200], done.stderr[:300]))
@@ -250,8 +251,7 @@ def run(j):
         lambda: came_back(child, "red"), 120, 2), child.tool_calls("AskUserQuestion"))
     said = answered_events(child)
     j.check("`volee events` says it was the person", [e["by"] for e in said] == ["person"], said)
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

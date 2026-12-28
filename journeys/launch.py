@@ -14,6 +14,7 @@ import re
 import subprocess
 import time
 
+import common as C
 import journey as J
 from common import arguments, choose, launch, new_lead, to_field
 
@@ -23,7 +24,7 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     worker, lead = j.prefix + "-w", j.prefix + "-boss"
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     # ---- a mission that one agent does, from space a w -------------------------------------------------------
     ui.keys("Space", "a", "w")
@@ -62,12 +63,12 @@ def run(j):
     j.check("volee follows it as a worker, in its worktree",
             j.wait(lambda: any(a.get("name") == worker and a.get("place") == "worker"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
-    ui.keys("2")
-    j.check("the All view lists it as a mission",
-            ui.sees(worker, "mission"))
+    C.to_list(ui)
+    j.check("the list has it, as a mission", j.wait(
+        lambda: any(worker in line and "mission" in line for line in C.view(ui)), 15), ui.screen())
 
     # ---- a lead whose workers are haiku and low ----------------------------------
-    ui.keys("1")
+    C.to_tree(ui)
     new_lead(j, ui, lead, "")
     ui.show("the lead's dialog")
     j.check("workers' model is haiku", ui.sees("model        ‹ haiku ›", "its agents   ‹ haiku ›"))
@@ -89,11 +90,9 @@ def run(j):
     j.check("volee follows it as a lead",
             j.wait(lambda: any(a.get("name") == lead and a.get("place") == "lead"
                                for a in json.loads(j.volee("ls", "--json").stdout or "[]")), 60))
-    ui.keys("1")
-    j.check("the Tree shows both, a lead and a worker",
-            ui.sees("LEADS", lead, "workers 0") or ui.sees("LEADS", lead))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("the rail has a lead, and the one that does the mission",
+            ui.sees("LEADS", lead, "MISSIONS", worker), ui.screen())
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

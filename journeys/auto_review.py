@@ -64,10 +64,10 @@ def run(j):
             len(commits()) == 1 and git("diff", "--name-only", "main..." + branch).stdout.split()
             == ["trials/" + name])
     j.require("the agent finishes its turn", j.wait(agent.resting, 90, 1))
-    ui.keys("3")
+    C.show(ui, "Messages")
     j.require("Messages shows the finished work to read",
               ui.sees("1 to read", agent.name, timeout=40))
-    ui.keys("q")  # The Tree again: a digit is an answer in Messages.
+    C.back(ui)
     ui.keys("o")
     j.require("o opens the work", ui.sees("SUMMARY", "AI REVIEW", "COMMITS", timeout=30))
 
@@ -94,10 +94,9 @@ def run(j):
     j.check("the work is still the one commit: nothing was merged or changed",
             commits() == ["feat: add last"])
     ui.keys("Escape")
-    ui.keys("4")
+    C.show(ui, "Journal")
     ui.show("the journal")
-    ui.keys("q")
-    ui.keys("q")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
