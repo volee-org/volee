@@ -2098,7 +2098,7 @@ impl App {
                     self.sift_key(if down { KeyCode::Down } else { KeyCode::Up });
                     return None;
                 }
-                if self.wheel(down) {
+                if self.list_wheel(down) || self.wheel(down) {
                     return None;
                 }
                 if self.uncovered(Shape::Tree) && self.zone == Zone::View {

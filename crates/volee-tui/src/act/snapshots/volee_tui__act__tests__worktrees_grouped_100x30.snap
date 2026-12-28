@@ -5,15 +5,15 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
-║  WORKTREES · 3 can go                                                                            ║
-║   ▾ checkout                                                                                     ║
-║     shop                                                                                         ║
-║   ▸ done                                  can go: merged into main                               ║
-║     writing                               no proof that its work landed                          ║
-║   ▹ no agent any more · 3 · 2 can go                                                             ║
-║   ▾ main checkouts                                                                               ║
-║     shop                                                                                         ║
-║     main                                  the main checkout                                      ║
+║  6 worktrees · 3 can go                                                                          ║
+║    ▾ checkout                                                                                    ║
+║      shop                                                                                        ║
+║    ▸ done                                              can go: merged into main                  ║
+║      writing                                           no proof that its work landed             ║
+║    ▹ no agent any more · 3 · 2 can go                                                            ║
+║    ▾ main checkouts                                                                              ║
+║      shop                                                                                        ║
+║      main                                              the main checkout                         ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
@@ -26,9 +26,9 @@ expression: screen(&mut app)
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
-║                                                                                                  ║
-║                                                                                                  ║
-║    /w/shop-done                                                                                  ║
-║    c remove   p prepare   C remove the 3 that can go                                             ║
-╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-done                                                                                    ║
+║  against main                                                                                    ║
+║  can go: merged into main                                                                        ║
+╚═ ↵ all of it   c remove   p prepare   C remove the 3 that can go   / filter   j k choose ════════╝
  WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys

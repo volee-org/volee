@@ -5,12 +5,12 @@ expression: screen(&mut app)
  VOLEE   ◉ 1 waits for you  api-orders                                                 ✓ 1 to read
  ◇ 2 without a role · L links them
 ╔═ Worktrees ═ M Messages ═ J Journal ═════════════════════════════════════════════════ esc close ═╗
-║  WORKTREES · 2 of 3 still being read                                                             ║
-║   ▾ no agent any more                                                                            ║
-║     shop                                                                                         ║
-║   ▸ read                                  can go: merged into main                               ║
-║     half                                  reading… can go: merged into main                      ║
-║     named                                 it is still being read                                 ║
+║  2 of 3 still being read                                                                         ║
+║    ▾ no agent any more                                                                           ║
+║      shop                                                                                        ║
+║    ▸ read                                              can go: merged into main                  ║
+║      half                                              reading… can go: merged into main         ║
+║      named                                             it is still being read                    ║
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
@@ -26,9 +26,9 @@ expression: screen(&mut app)
 ║                                                                                                  ║
 ║                                                                                                  ║
 ║                                                                                                  ║
-║                                                                                                  ║
-║                                                                                                  ║
-║    /w/shop-read                                                                                  ║
-║    c remove   p prepare   C remove the 2 that can go                                             ║
-╚══════════════════════════════════════════════════════════════════════════════════════════════════╝
+║  ──────────────────────────────────────────────────────────────────────────────────────────────  ║
+║  /w/shop-read                                                                                    ║
+║  against main                                                                                    ║
+║  can go: merged into main                                                                        ║
+╚═ ↵ all of it   c remove   p prepare   C remove the 2 that can go   / filter   j k choose ════════╝
  WORKTREES   esc back to the tree  │ M Messages 2  J Journal  │ ? keys

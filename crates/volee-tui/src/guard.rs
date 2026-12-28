@@ -199,7 +199,10 @@ impl App {
                 row.map(|row| row.path.display().to_string())
                     .unwrap_or_default()
             }
-            Mode::Message { .. } | Mode::Editors(_) | Mode::Gone { .. } => String::new(),
+            Mode::Entry(entry) => format!("{entry:?}"),
+            Mode::Find { .. } | Mode::Message { .. } | Mode::Editors(_) | Mode::Gone { .. } => {
+                String::new()
+            }
         };
         Some((discriminant(&self.act.mode), about))
     }
@@ -271,6 +274,7 @@ impl App {
                             | Mode::CloseMission { .. }
                             | Mode::Write { .. }
                             | Mode::Ask(_)
+                            | Mode::Find { .. }
                     )
             }
             Surface::Setup(..) | Surface::Views(..) | Surface::Menu(_) | Surface::Rail(_) => false,

@@ -7,6 +7,8 @@ mod again;
 pub(crate) mod builds;
 pub(crate) mod diff;
 pub(crate) mod draw;
+mod journal;
+pub(crate) mod lists;
 pub(crate) mod over;
 pub(crate) mod trees;
 
@@ -37,6 +39,19 @@ const WORK_PACE_MS: i64 = 5_000;
 /// No key decides anything this long after a request appears or changes
 /// under the cursor: it was meant for what was there before.
 pub(crate) const GUARD_MS: i64 = 500;
+/// In Worktrees: removes the builds of the one under the cursor.
+const BUILDS: char = 'z';
+/// The same, of all those no agent is in.
+const ALL_BUILDS: char = 'Z';
+
+/// Whether `c` is a key of Worktrees that acts on one of them or on all.
+fn is_tree_key(c: char) -> bool {
+    matches!(
+        c,
+        'd' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | BUILDS | ALL_BUILDS
+    )
+}
+
 /// How often typing an answer asks for more time.
 pub(crate) const EXTEND_EVERY_MS: i64 = 30_000;
 
@@ -197,6 +212,11 @@ pub enum Open {
 pub(crate) enum Mode {
     #[default]
     None,
+    /// The word that filters the Journal or Worktrees is typed; `was` is the
+    /// one `esc` gives back.
+    Find { was: String },
+    /// A line of one of the two, in full.
+    Entry(lists::Entry),
     /// The person writes an answer in their own words, to the request in front
     /// of them; the words are with what they chose for it.
     Words(String),
@@ -392,7 +412,9 @@ pub struct Act {
     removed: Option<PathBuf>,
     /// The line of Messages the selection was on, and its place.
     line: Option<(String, usize)>,
-    /// The row of the journal or of the worktrees, the file of the work.
+    /// Where the person is in the Journal and in Worktrees.
+    pub(crate) lists: lists::Lists,
+    /// The file of the work.
     pub(crate) cursor: usize,
     /// How far a long text is scrolled.
     pub(crate) scroll: u16,
@@ -814,6 +836,11 @@ impl App {
         if self.overlay.is_some() {
             return None;
         }
+        if matches!(self.act.mode, Mode::Find { .. }) {
+            let line = clean.trim_end_matches('\n').replace('\n', " ");
+            self.list_word_mut()?.push_str(&line);
+            return None;
+        }
         self.typed()?.push_str(&clean);
         let effect = self.wait_for_the_words();
         self.played(effect)
@@ -856,8 +883,8 @@ impl App {
             's' => Do::RowAside,
             'C' => Do::RowsRemove,
             'p' => Do::RowPrepare,
-            'f' => Do::RowClean,
-            'F' => Do::RowsClean,
+            BUILDS => Do::RowClean,
+            ALL_BUILDS => Do::RowsClean,
             _ => Do::RowEdit,
         };
         if let Err(why) = self.can_press(what) {
@@ -874,13 +901,13 @@ impl App {
             self.ask_tidy_all();
             return None;
         }
-        if c == 'F' {
+        if c == ALL_BUILDS {
             self.ask_clean(None);
             return None;
         }
         let row = self.worktree()?.clone();
         match c {
-            'f' => {
+            BUILDS => {
                 self.ask_clean(Some(&row.path));
                 None
             }
@@ -1264,6 +1291,7 @@ impl App {
     pub(crate) fn act_key(&mut self, key: KeyEvent) -> Option<Option<Effect>> {
         if let Some(done) = self
             .ask_key(key)
+            .or_else(|| self.list_key(key))
             .or_else(|| self.text_key(key))
             .or_else(|| self.prepare_key(key))
             .or_else(|| self.conversation_key(key))
@@ -1529,6 +1557,8 @@ impl App {
                 _ => return None,
             },
             Mode::None
+            | Mode::Find { .. }
+            | Mode::Entry(_)
             | Mode::Words(_)
             | Mode::Fix { .. }
             | Mode::Write { .. }
@@ -1548,35 +1578,6 @@ impl App {
         }
         if self.talking() {
             return self.other_key(code, offline);
-        }
-        if self.on_a_list() {
-            let rows = match self.drawer() {
-                Some(Drawer::Journal) => self.act.journal.len(),
-                _ => self.tree_stops().len(),
-            };
-            let last = rows.saturating_sub(1);
-            let moved = match code {
-                KeyCode::Up | KeyCode::Char('k') => Some(self.act.cursor.saturating_sub(1)),
-                KeyCode::Down | KeyCode::Char('j') => Some((self.act.cursor + 1).min(last)),
-                KeyCode::Char('g') => Some(0),
-                KeyCode::Char('G') => Some(last),
-                _ => None,
-            };
-            if let Some(cursor) = moved {
-                self.act.cursor = cursor.min(last);
-                return Some(None);
-            }
-            if self.drawn(Drawer::Worktrees) {
-                match code {
-                    KeyCode::Char(c @ ('d' | 'c' | 's' | 'C' | 'e' | 'E' | 'p' | 'f' | 'F')) => {
-                        return Some(self.worktree_key(c));
-                    }
-                    KeyCode::Left | KeyCode::Char('h') => self.fold_trees(true),
-                    KeyCode::Right | KeyCode::Char('l') | KeyCode::Enter => self.fold_trees(false),
-                    _ => return self.other_key(code, offline),
-                }
-                return Some(None);
-            }
         }
         self.other_key(code, offline)
     }
@@ -1677,10 +1678,10 @@ impl App {
             && acted.ok
         {
             // It leaves now, not when the list is next read.
-            let place = self.tree_place();
             self.act.worktrees.rows.retain(|row| row.path != path);
+            self.settle_entry();
             if self.drawn(Drawer::Worktrees) {
-                self.back_to_place(place);
+                self.note_place();
             }
             if self.act.reading {
                 self.act.removed = Some(path);
@@ -1776,12 +1777,7 @@ impl App {
             Reply::Film(read) => self.filmed(read),
             Reply::Journal(entries) => {
                 self.act.journal = entries;
-                if self.drawn(Drawer::Journal) {
-                    self.act.cursor = self
-                        .act
-                        .cursor
-                        .min(self.act.journal.len().saturating_sub(1));
-                }
+                self.settle_entry();
             }
             Reply::Worktrees(mut list) => {
                 self.act.reading = list.reading;
@@ -1791,12 +1787,12 @@ impl App {
                 if !list.reading {
                     self.act.removed = None;
                 }
-                let place = self.tree_place();
                 let list_reads = list.reading;
                 self.act.worktrees = list;
                 self.act.worktrees_read |= !list_reads;
+                self.settle_entry();
                 if self.drawn(Drawer::Worktrees) {
-                    self.back_to_place(place);
+                    self.note_place();
                 }
                 if list_reads {
                     return None;
@@ -1841,6 +1837,7 @@ impl App {
     /// The view changed: what it shows is read.
     pub fn entered(&mut self) -> Option<Effect> {
         self.act.cursor = 0;
+        self.leave_find();
         match self.drawer()? {
             Drawer::Journal => Some(Effect::Call(Call::Journal)),
             Drawer::Worktrees => self.read_worktrees(),

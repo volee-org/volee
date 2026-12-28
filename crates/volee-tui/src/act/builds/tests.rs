@@ -66,8 +66,8 @@ fn builds_are_offered_only_where_no_agent_is() {
     let mut app = weighed();
     let shown = screen(&mut app, 190, 50);
     assert!(shown.contains("12.4 GB free"), "{shown}");
-    assert!(shown.contains("F free room in 2"), "{shown}");
-    keys(&mut app, "F");
+    assert!(shown.contains("Z free room in 2"), "{shown}");
+    keys(&mut app, "Z");
     let shown = screen(&mut app, 100, 30);
     assert!(shown.contains("free at most 3.6 GB?"), "{shown}");
     assert!(
@@ -106,7 +106,7 @@ fn builds_are_offered_only_where_no_agent_is() {
 fn quitting_in_the_middle_says_what_it_leaves() {
     for quit in ['q', 'c'] {
         let mut app = weighed();
-        keys(&mut app, "F");
+        keys(&mut app, "Z");
         app.now += 2_000;
         screen(&mut app, 100, 30);
         keys(&mut app, "y");
@@ -168,7 +168,7 @@ fn an_agent_keeps_the_builds_of_its_worktree() {
             .unwrap()
             .contains("main checkout")
     );
-    keys(&mut app, "F");
+    keys(&mut app, "Z");
     assert_eq!(keys(&mut app, "\u{1b}"), None);
 }
 
