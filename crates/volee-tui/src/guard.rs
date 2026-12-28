@@ -591,8 +591,8 @@ impl App {
             KeyCode::Tab
             | KeyCode::BackTab
             | KeyCode::Char(
-                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '0' | '+' | '-' | '=' | '_' | 'v' | 'n'
-                | 'N' | 'M' | 'J' | 'W',
+                'b' | 'g' | 'G' | '/' | ' ' | '.' | 'P' | '+' | '-' | '=' | '_' | 'v' | 'n' | 'N'
+                | 'M' | 'J' | 'W',
             ) => in_views,
             // It closed the window that went, if one did.
             KeyCode::Char('q') => held == Held::Row,
