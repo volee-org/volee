@@ -121,6 +121,9 @@ pub struct Plan {
     pub called: Option<String>,
     /// What was asked in it and nobody said to be done.
     pub undone: Vec<Action>,
+    /// How many opinions its agents asked for that the person did not give: they
+    /// end with it (ADR 0072).
+    pub unanswered: usize,
     /// Agents to stop.
     pub stop: Vec<Stop>,
     /// Agents volee cannot place with certainty: not touched.
@@ -174,6 +177,8 @@ pub struct Report {
     pub resumed: bool,
     /// What was asked and nobody said to be done, closed past on confirmation.
     pub undone: Vec<Action>,
+    /// How many opinions were asked for in it and not given.
+    pub unanswered: usize,
     /// Agents stopped.
     pub stopped: Vec<String>,
     /// Why the daemon did not say whether they might be, when it did not.
@@ -457,6 +462,13 @@ pub fn plan(
             plan.under_lead.push(agent.session_id.clone());
         }
     }
+    let ends = |session: &String| {
+        agents.iter().any(|a| a.session_id == *session) && !plan.under_lead.contains(session)
+    };
+    let asked = snapshot.opinions.iter();
+    plan.unanswered = asked
+        .filter(|one| one.session_id.as_ref().is_some_and(ends))
+        .count();
     Ok(plan)
 }
 
@@ -641,6 +653,7 @@ impl Plan {
             dry_run: true,
             resumed: self.resumed,
             undone: self.undone.clone(),
+            unanswered: self.unanswered,
             stopped: self.stop.iter().map(|s| s.name.clone()).collect(),
             untouched: self.untouched.clone(),
             tidied: self.tidy.clone(),
@@ -704,6 +717,7 @@ impl Report {
                 format!("{name} seemed frozen: closed past it on your confirmation.")
             });
         }
+        lines.extend(self.opinions_line().map(|line| format!("{line}.")));
         lines.extend(self.action_lines());
         if !self.stopped.is_empty() {
             lines.push(format!("{stopped}: {}.", self.stopped.join(", ")));
@@ -829,6 +843,15 @@ impl Report {
         lines
     }
 
+    /// What is said of the opinions nobody gave.
+    fn opinions_line(&self) -> Option<String> {
+        match self.unanswered {
+            0 => None,
+            1 => Some("1 opinion asked, not answered".to_owned()),
+            many => Some(format!("{many} opinions asked, not answered")),
+        }
+    }
+
     /// What is said of the actions nobody said to be done.
     fn action_lines(&self) -> Vec<String> {
         let line = |action: &Action| {
@@ -864,6 +887,7 @@ impl Report {
     pub fn line(&self) -> String {
         let mut parts = Vec::new();
         parts.extend(self.undone.iter().map(work::undone_line));
+        parts.extend(self.opinions_line());
         if !self.stopped.is_empty() {
             parts.push(format!("stopped {}", self.stopped.join(", ")));
         }
@@ -921,6 +945,7 @@ impl Report {
             "stopped": self.stopped,
             "frozen": self.frozen,
             "undone": self.undone,
+            "unanswered": self.unanswered,
             "ended": self.ended.iter().map(program).collect::<Vec<_>>(),
             "left": self.seem_left().map(program).collect::<Vec<_>>(),
             "tidied": self.tidied.iter().map(|t| json!({
@@ -1218,6 +1243,7 @@ pub fn run(
         resumed: plan.resumed,
         frozen: plan.frozen.clone(),
         undone: plan.undone.clone(),
+        unanswered: plan.unanswered,
         untouched: plan.untouched.clone(),
         kept: plan.kept.clone(),
         ..Report::default()

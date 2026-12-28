@@ -1,0 +1,34 @@
+---
+source: crates/volee-tui/src/missions/tests.rs
+expression: shown
+---
+ VOLEE   ✓ nothing waits for you · 2 next
+╭─ RAIL ───────────────────╮┏━ ▸ login-times · 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+│ ▾ LEADS ──────────────── │┃  ✓ How long does a login last?                                       ┃
+│   ◆ lead               ○ │┃                                                                      ┃
+│                          │┃  Thirty days, renewed at each visit.                                 ┃
+│ ▾ MISSIONS ───────────── │┃                                                                      ┃
+│   ◆ checkout-slow      ● │┃  The cookie is set in `session.ts` with `maxAge` of thirty days.     ┃
+│   ◆ volee 0.25.1       ● │┃  Nothing shortens it when the password changes: a stolen cookie      ┃
+│▸  ◆ login-times        ○ │┃  lives until it runs out.                                            ┃
+│   ◆ search-cart        ● │┃                                                                      ┃
+│                          │┃  Nothing was changed.                                                ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃                                                                      ┃
+╰─ ? keys ─────────────────╯┃                                                                      ┃
+╭─ login-times ────────────╮┃                                                                      ┃
+│ ○ idle · 6 min           │┃                                                                      ┃
+│ repo     shop-web        │┃                                                                      ┃
+│ mission  login-times     │┃                                                                      ┃
+│ role     mission         │┃                                                                      ┃
+│ model    Opus 5.5        │┃                                                                      ┃
+│ ctx      38%             │┃                                                                      ┃
+│ where    a terminal      │┃                                                                      ┃
+│                          │┃                                                                      ┃
+│                          │┃  NEXT                                                                ┃
+│                          │┃  a  Something else...                                                ┃
+│                          │┃  c  Close the mission      nothing was written, nothing is lost      ┃
+│                          │┃  o conversation   w write to it   esc later                          ┃
+╰ ↵ open  o detail ────────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ RESULT   esc later   ? help

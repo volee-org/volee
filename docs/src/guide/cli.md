@@ -98,8 +98,10 @@ volee events [--session <id>] [--limit <n>] [--json]
 `seems to wait` when volee only guesses it. With `--json`, `state` stays what Claude Code says, and
 `waits_for_person` is there beside it, with `declared: false` for a guess. `delivered` is
 how many commits an agent handed over to the branch of its mission, when it works on one of
-its own. No word of a message is printed. While git is read, the interface may show a new state a
-few seconds before these commands say it: they print only what git was read for.
+its own. An agent that `would like your opinion` says so beside its state; with `--json`,
+`opinions_asked` gives the subject and the time of each. No word of a message is printed.
+While git is read, the interface may show a new state a few seconds before these commands say it:
+they print only what git was read for.
 
 `volee anomalies` lists an agent that stopped or rests without a report to the
 agent above it, a message or a report that did not arrive, a question or a
@@ -269,6 +271,23 @@ Only an agent volee lists can say it: a session of Claude Code, recognised by th
 types the command. Codex, OpenCode and the others are refused, with the reason. Their way is
 `ask_human`, of volee's [MCP server](../reference/mcp.md).
 
+```sh
+volee feedback "<text>" [--look <address or file>] [--answer "<answer>"]... [--about <subject>]
+volee feedback --over [--about <subject>]
+```
+
+is typed by an agent, in its own session, to show you something and go on: you see it in Messages
+as [an opinion](decisions.md#an-opinion), never as something that waits for you. The text has 400
+characters at most, and `--look` gives one `http` or `https` address, or one file. With `--answer`,
+two to six, you choose; you can always write your own. Your answer reaches the agent as a message.
+An agent has three open at most: asked again with the same `--about`, it replaces the one before,
+and `--over` takes it back.
+
+An opinion is never a permission: a push, a release, a deletion or a cost is asked with the question
+tool. `volee release` keeps a worker that has one open, and closing a mission says how many you
+did not answer, then ends them. An agent volee does not list has `ask_feedback`, of the
+[MCP server](../reference/mcp.md).
+
 ### Writing, resuming, tidying
 
 ```sh
@@ -428,7 +447,7 @@ What runs in a new worktree before its agent
 ```sh
 volee sound status               # what plays, with which player (also in `volee doctor`)
 volee sound ls                   # the system sounds you can name
-volee sound test [kind]          # play one once: question (default), permission, finished
+volee sound test [kind]          # play one once: question (default), permission, opinion, finished
 volee sound set volume 40        # kept in sound.json; config.lua wins
 volee sound set name Hero
 volee sound set permission.enabled on

@@ -594,6 +594,10 @@ impl App {
         }
         let before = match &item.card {
             Some(id) if item.words.is_empty() => self.typed_before(id, item.step),
+            None if item.words.is_empty() => {
+                let lost = self.opinion_on(&item.line);
+                lost.and_then(|card| card.typed.clone()).unwrap_or_default()
+            }
             _ => item.words.clone(),
         };
         self.part_of(item).write(before);

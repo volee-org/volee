@@ -78,8 +78,17 @@ pub(crate) fn untested(version: &VersionCard) -> Option<String> {
     Some(format!("tests not known: {why}"))
 }
 
+/// Why nothing joins a version any more, once its release started.
+pub(super) fn closed_list(card: &MissionCard) -> Option<String> {
+    let version = card.version.as_ref().filter(|v| v.frozen)?;
+    Some(format!(
+        "The release of {} started: its list is closed. volee fix opens the next version.",
+        version.version.number
+    ))
+}
+
 /// The release that was started and that no agent got: it can start again.
-fn missed_release(card: &MissionCard) -> Option<&Action> {
+pub(super) fn missed_release(card: &MissionCard) -> Option<&Action> {
     release_of(card).filter(|a| a.state == Step::Next && a.missed.is_some())
 }
 
@@ -125,6 +134,18 @@ impl App {
             .filter(|_| own && matches!(self.act.mode, Mode::None))
     }
 
+    /// The mission in the zoom while nothing was asked of it: `a` asks for its
+    /// first action. A request of its agent goes first, with its own keys.
+    fn bare(&self) -> Option<&MissionCard> {
+        if !self.uncovered(Shape::Tree) || self.level() != Level::Zoom {
+            return None;
+        }
+        let on = self.zoom.on.last()?;
+        let card = self.card_of(self.agent(on)?)?;
+        let own = self.selected.as_ref() == Some(on) && matches!(self.act.mode, Mode::None);
+        (own && card.actions.is_empty() && self.request().is_none()).then_some(card)
+    }
+
     /// The action under the cursor: the one the person went to, else what is
     /// being done, what came last, what comes next.
     pub(crate) fn action_here(&self) -> Option<&Action> {
@@ -168,7 +189,7 @@ impl App {
 
     /// Whether the keys of the actions can be used now, and on which mission.
     fn on_actions(&self) -> Result<&MissionCard, String> {
-        if let Some(card) = self.sheet_keys() {
+        if let Some(card) = self.sheet_keys().or_else(|| self.bare()) {
             return Ok(card);
         }
         Err("The actions are in the zoom on a mission: + opens it.".to_owned())
@@ -182,20 +203,11 @@ impl App {
                 .ok_or("This mission is closed.")?,
             _ => self.on_actions()?,
         };
-        // What nothing undoes comes after what its agent asks: a `y` meant for
-        // that request closes no mission.
-        let last = matches!(what, Do::Release | Do::CloseReleased);
-        if last && self.request().is_some() {
-            return Err("It waits for your answer first: M opens it.".to_owned());
-        }
         let version = card.version.as_ref();
-        let closed = version.filter(|v| v.frozen).map(|v| {
-            format!(
-                "The release of {} started: its list is closed. volee fix opens the next version.",
-                v.version.number
-            )
-        });
+        let closed = closed_list(card);
         match what {
+            // Its window is the only way to start again a release no agent got.
+            Do::Number if missed_release(card).is_some() => Ok(()),
             // Of a number, the daemon says whether its repository has versions.
             Do::NewAction | Do::Number => closed.map_or(Ok(()), Err),
             Do::StartAction => {
@@ -225,25 +237,9 @@ impl App {
                     (None, _) => Err(format!("{} has no result yet.", action.id)),
                 }
             }
-            Do::Release => {
-                let version = version.ok_or("This mission prepares no version.")?;
-                if version.released() {
-                    return Err(format!("{} is out already.", version.version.number));
-                }
-                if release_of(card).is_none() {
-                    return Err("This version has no release to start.".to_owned());
-                }
-                match closed.filter(|_| missed_release(card).is_none()) {
-                    Some(why) => Err(why),
-                    // Tests nobody saw run are said before the person confirms.
-                    None if !version.waits_for.is_empty() => Err(format!(
-                        "Not released, not ready: {}.",
-                        version.waits_for.join(", ")
-                    )),
-                    None => Ok(()),
-                }
-            }
+            Do::Release => self.why_no_release(card).map_or(Ok(()), Err),
             Do::CloseReleased => {
+                self.answer_first()?;
                 if version.is_some_and(VersionCard::released) {
                     return Ok(());
                 }
@@ -253,20 +249,48 @@ impl App {
         }
     }
 
+    /// What nothing undoes comes after what its agent asks: a `y` meant for that
+    /// request closes no mission.
+    fn answer_first(&self) -> Result<(), String> {
+        if self.request().is_some() {
+            return Err("It waits for your answer first: M opens it.".to_owned());
+        }
+        Ok(())
+    }
+
+    /// Why the version of `card` cannot leave now, whatever window is open.
+    pub(super) fn why_no_release(&self, card: &MissionCard) -> Option<String> {
+        if let Err(why) = self.answer_first() {
+            return Some(why);
+        }
+        let Some(version) = &card.version else {
+            return Some("This mission prepares no version.".to_owned());
+        };
+        if version.released() {
+            return Some(format!("{} is out already.", version.version.number));
+        }
+        if release_of(card).is_none() {
+            return Some("This version has no release to start.".to_owned());
+        }
+        let closed = closed_list(card).filter(|_| missed_release(card).is_none());
+        // Tests nobody saw run are said before the person confirms.
+        let waits = || {
+            let waits = version.waits_for.join(", ");
+            (!waits.is_empty()).then(|| format!("Not released, not ready: {waits}."))
+        };
+        closed.or_else(waits)
+    }
+
     /// A letter of the zoom on a mission; `None` when it is not one there.
     #[allow(clippy::option_option)] // As every key handler here.
     pub(crate) fn sheet_key(&mut self, c: char) -> Option<Option<Effect>> {
         let card = self.on_actions().ok()?;
         let name = card.name.clone();
-        let (versioned, out) = card
-            .version
-            .as_ref()
-            .map_or((false, false), |v| (true, v.released()));
+        let out = card.version.as_ref().is_some_and(VersionCard::released);
         let what = match c {
             'a' => Do::NewAction,
-            's' => Do::StartAction,
+            's' if !card.actions.is_empty() => Do::StartAction,
             'V' => Do::Number,
-            '1' if versioned => Do::Release,
             'y' if out => Do::CloseReleased,
             _ => return None,
         };
@@ -281,10 +305,6 @@ impl App {
             }
             Do::Number => {
                 self.ask_number(&name);
-                None
-            }
-            Do::Release => {
-                self.confirm_release(&name);
                 None
             }
             Do::CloseReleased => self.close_named(&name, false),
@@ -688,7 +708,12 @@ impl App {
             wrapped(&mut lines, &said, room, fg(theme::YELLOW));
             let lines = lines.into_iter().map(|(text, style)| row(text, style));
             let mut rows: Vec<Row> = lines.collect();
-            choice(&mut rows, "1", "Start it again", "");
+            choice(
+                &mut rows,
+                "V",
+                "Release it again...",
+                "then ↓: it asks you first",
+            );
             return rows;
         }
         if version.frozen {
@@ -716,7 +741,7 @@ impl App {
                 rows.push(row(ready, bold(theme::GREEN)));
             }
             let then = "freezes this list; it asks you before it pushes";
-            choice(&mut rows, "1", &format!("Release {number}"), then);
+            choice(&mut rows, "V", &format!("Release {number}..."), then);
             choice(&mut rows, "a", "One more fix first...", "");
             choice(&mut rows, "esc", "Wait", "the next fix joins this version");
             return rows;
@@ -856,6 +881,38 @@ impl App {
         ))
     }
 
+    /// The line over a mission nothing was asked of, and what is left under it.
+    pub(crate) fn draw_no_action(&mut self, buffer: &mut Buffer, inside: Rect) -> Rect {
+        self.zoom.sheet.rows = 0;
+        if inside.height < 3 || self.bare().is_none() || self.can(Do::NewAction).is_err() {
+            return inside;
+        }
+        let (x, room) = (inside.x + 2, inside.width.saturating_sub(4));
+        let next = put(
+            buffer,
+            x,
+            inside.y,
+            room,
+            "No action yet · ",
+            fg(theme::DIM),
+        );
+        let left = (x + room).saturating_sub(next);
+        put(
+            buffer,
+            next,
+            inside.y,
+            left,
+            "a asks for one",
+            fg(theme::LAVENDER),
+        );
+        self.zoom.sheet.rows = 1;
+        Rect {
+            y: inside.y + 1,
+            height: inside.height - 1,
+            ..inside
+        }
+    }
+
     /// The keys of the actions, each only when it does something now.
     fn sheet_line(&self, width: u16) -> String {
         let versioned = self.sheet().is_some_and(|card| card.version.is_some());
@@ -876,15 +933,16 @@ impl App {
             // Rare: the first to go when there is no room.
             keys.swap(4, 5);
         }
-        // Said just above, once the version can be released.
+        // Said just above, once the version can be released, or released again.
         let ready = |card: &MissionCard| {
             let version = card.version.as_ref();
             version.is_some_and(|v| v.can_release() && !v.released())
+                || missed_release(card).is_some()
         };
         let said = self.sheet().is_some_and(ready);
         let keys: Vec<(&str, Do)> = keys
             .into_iter()
-            .filter(|(_, what)| !said || *what != Do::NewAction)
+            .filter(|(_, what)| !said || !matches!(what, Do::NewAction | Do::Number))
             .collect();
         let line = self.key_line(&keys, "   ", width.saturating_sub(11));
         [line.as_str(), "esc back"]

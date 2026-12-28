@@ -68,7 +68,13 @@ impl App {
     /// frame, its margins and the line that says why leave.
     pub(crate) fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
-        let above = i32::from(self.zoom.sheet.rows);
+        // What the last zoom had above its agents is not over the tree.
+        let zoomed = self.level() == Level::Zoom;
+        let above = if zoomed {
+            i32::from(self.zoom.sheet.rows)
+        } else {
+            0
+        };
         let taken = 2 + i32::from(self.why_overview().is_some()) + above;
         (i32::from(area.width) - 4, i32::from(area.height) - taken)
     }

@@ -37,13 +37,12 @@ impl App {
                 return None;
             }
             KeyCode::Enter => return Some(self.keep_theme(&picker)),
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.look.theme = picker.theme;
                 self.look.background = picker.background;
                 self.overlay = None;
                 return None;
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
             _ => {}
         }
         let to = self.look.moved(picker.at, code)?;

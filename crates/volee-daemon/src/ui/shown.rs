@@ -120,6 +120,7 @@ pub(super) fn same(a: &Snapshot, b: &Snapshot) -> bool {
     a.agents == b.agents
         && a.decisions == b.decisions
         && a.lapsed == b.lapsed
+        && a.opinions == b.opinions
         && a.error == b.error
         && a.missions == b.missions
         && a.settled == b.settled

@@ -148,6 +148,11 @@ pub struct Snapshot {
     /// The questions whose hold ended with no answer, oldest first (ADR 0065).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lapsed: Vec<crate::waits::Lapsed>,
+    /// What agents would like the person's opinion on, oldest first (ADR 0072). They
+    /// go on without it: never among what waits, which an older interface would show
+    /// as such.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opinions: Vec<crate::questions::FeedbackCard>,
     /// The missions volee launched: the open ones by name, then the closed
     /// ones, the newest first.
     #[serde(default)]

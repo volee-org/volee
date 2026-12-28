@@ -134,7 +134,7 @@ impl App {
                 let (mut go, mut left) = (Vec::new(), Vec::new());
                 for plan in plans {
                     match self.went_on(&plan.mission) {
-                        Some(why) => left.push(stays_open(&plan.mission, &why)),
+                        Some(why) => left.push(stays_open(plan.named(), &why)),
                         None => go.push(plan),
                     }
                 }
@@ -156,7 +156,7 @@ impl App {
     /// chosen.
     fn over_line(&self, name: &str) -> String {
         let Some(card) = self.card(name) else {
-            return name.to_owned();
+            return self.mission_called(name).to_owned();
         };
         match proposals(card) {
             0 => title_of(card),

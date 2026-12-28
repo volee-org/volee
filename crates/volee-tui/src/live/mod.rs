@@ -689,7 +689,7 @@ impl App {
             (Some(Overlay::Diff(choice)), code) if plain && code != KeyCode::Char('q') => {
                 return self.diff_key(*choice, code);
             }
-            // There `q` leaves volee: here it closes the window, as over a diff.
+            // `q` closes the window, whatever it asks, as over a diff.
             (Some(Overlay::Settings(window)), code) if plain && code != KeyCode::Char('q') => {
                 return self.settings_key(window, code);
             }

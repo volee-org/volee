@@ -39,7 +39,7 @@ written in `config.lua`, under the same names:
 | `reports.enabled`, `reports.wake` | reports: `wake`, `wait` or `none` | `wake` |
 | `sound.enabled` | sounds | on |
 | `sound.volume` | volume | 70 |
-| `sound.question`, `sound.permission`, `sound.finished` | a question, a permission, finished work: a sound or `none` | a sound, `none`, `none` |
+| `sound.question`, `sound.permission`, `sound.opinion`, `sound.finished` | a question, a permission, an opinion asked for, finished work: a sound or `none` | a sound, `none`, `none` |
 | `sound.remind_after` | remind me after: minutes, `0` for never | 30 minutes |
 | `sound.quiet_hours` | quiet hours, such as `22:00-08:00`. For none, leave it out of `config.lua` | none |
 | `notifications.enabled`, `sound.notify_unfocused` | system notification: `unseen` (no volee in front of you, open or not), `closed` (only while none is open) or `none` | `unseen` |
@@ -277,6 +277,7 @@ return {
     name = "Glass",
     question   = { enabled = true },
     permission = { enabled = false, name = "Ping" },
+    opinion    = { enabled = false, name = "Purr" },
     finished   = { enabled = false, name = "Hero" },
   },
 }
@@ -289,6 +290,7 @@ return {
 | `name` | per kind | The sound of every kind that names none: a system sound (`volee sound ls`) or the path of a file (`~/` works). |
 | `question` | on | A question for you (`AskUserQuestion`, or `ask_human` from any AI), and an agent that [waits for you in its words](interface.md#an-agent-that-waits-in-its-words). `{ enabled, name }`. |
 | `permission` | off | A permission request. `{ enabled, name }`. |
+| `opinion` | off | An agent [would like your opinion](decisions.md#an-opinion) and goes on. It is heard once, with no reminder, and sends no system notification. `{ enabled, name }`. |
 | `finished` | off | An agent finished work that is not merged. `{ enabled, name }`. |
 | `remind_after` | `30` | Minutes after which the sound plays once more, and only once, for what still waits. `0`: never. A kind that is off has no reminder. |
 | `quiet_hours` | none | Hours such as `"22:00-08:00"`, in local time, with neither sound nor system notification, whatever the kind. What waits stays on the screen, as always. At their end, one sound and one notification for all that still waits: see [below](#the-end-of-the-quiet-hours). |

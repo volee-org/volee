@@ -124,6 +124,14 @@ pub(crate) struct Popup {
 }
 
 impl Popup {
+    /// What the last line calls it: the tool, or what volee shows with its own.
+    pub(crate) fn mode(&self) -> String {
+        match self.name.as_str() {
+            "the diff" => "DIFF".to_owned(),
+            name => name.chars().take(9).collect::<String>().to_uppercase(),
+        }
+    }
+
     /// Where the tool's screen is on ours: what a theme must not color.
     pub(crate) fn pane(&self) -> Rect {
         let rows = u16::try_from(self.placed.rows.len()).unwrap_or(u16::MAX);
@@ -245,27 +253,32 @@ impl App {
     }
 }
 
+/// Where the keys go while a popup is open and what closes it, on its frame and
+/// on the last line of the screen: none of them is a key of volee's.
+pub(crate) fn foot(app: &App) -> Option<(String, Style)> {
+    let popup = app.popup.as_ref()?;
+    Some(if popup.leaving {
+        let words = format!(
+            "{} again ends {} without saving · any other key stays",
+            app.back_key(),
+            popup.name
+        );
+        (words, bold(theme::YELLOW))
+    } else {
+        let words = format!("{} · keys go to {}", popup.quit, popup.name);
+        (words, fg(theme::DIM))
+    })
+}
+
 /// Draws the popup over what is on screen.
 pub(crate) fn draw(app: &mut App, buffer: &mut Buffer) {
-    let back = app.back_key();
+    let Some((foot, style)) = foot(app) else {
+        return;
+    };
     let Some(popup) = &mut app.popup else {
         return;
     };
     let at = place(buffer.area);
-    let (foot, style) = if popup.leaving {
-        (
-            format!(
-                "{back} again ends {} without saving · any other key stays",
-                popup.name
-            ),
-            bold(theme::YELLOW),
-        )
-    } else {
-        (
-            format!("{} · keys go to {}", popup.quit, popup.name),
-            fg(theme::DIM),
-        )
-    };
     // It may cover the bottom line, where this is said otherwise.
     let foot = match &app.note {
         Some(note) if app.now < app.note_until => note.clone(),

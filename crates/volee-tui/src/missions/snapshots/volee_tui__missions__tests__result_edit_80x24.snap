@@ -15,13 +15,13 @@ expression: shown
 ┃  Nothing was changed.                                                        ┃
 ┃                                                                              ┃
 ┃  NEXT                                                                        ┃
-┃  1  End the other sessions when the password changes                         ┃
+┃  1▸ End the other sessions when the password changes                         ┃
 ┃     new agent · opus ‹ high ›                                                ┃
 ┃  2  Say in the settings how long a login lasts                               ┃
 ┃     same agent · opus medium                                                 ┃
 ┃  3  Rename maxAge in the three config files                                  ┃
 ┃     new agent · haiku low · prepares or tidies                               ┃
-┃  n  Something else...                                                        ┃
+┃  a  Something else...                                                        ┃
 ┃  c  Close the mission · nothing was written, nothing is lost                 ┃
 ┃  ← → change   tab model or effort   ↑↓ line   ↵ done                         ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
