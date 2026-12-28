@@ -5,7 +5,7 @@ window at four sizes: one answer, several, the person's own words, a refusal. An
 taken back after four seconds, another one leaves by itself after five. A request arrives
 under a key held down, one is answered in the agent's terminal while the person writes, two
 come one after the other, and volee is left while an answer waits. The second one commits, and
-its finished work is read from the same window. The first then writes to the third, and `i` in
+its finished work is read, then merged, from the same window. The first then writes to the third, and `i` in
 their conversation writes to it. What an agent received is read in its transcript and in the
 sandbox, never in what it says.
 
@@ -244,6 +244,38 @@ def run(j):
     if C.window(ui) is None:
         ui.keys("Escape")
     C.show(ui, "Messages")
+
+    # ---- the same merge, to its end: its line leaves Messages by the act of the person -----------------------
+    j.require("the work is still to read", ui.card("1 Merge it"), ui.screen())
+    tip = j.sandbox.git("rev-parse", branch).stdout.strip()
+    ui.keys("1", "Enter")
+    j.require("the work opens again", ui.sees("SUMMARY", "press m again to merge it"), ui.screen())
+    time.sleep(1)
+    ui.keys("m")
+    j.require("it is asked again", ui.sees("merge " + branch + " into main?"), ui.screen())
+    time.sleep(1)  # Keys are dropped for half a second after what opens by itself.
+    ui.keys("y", pause=0)
+    said, until = [], time.time() + 60
+    while time.time() < until:  # Whatever it says on the way is read: it may stay a moment only.
+        said.append(ui.screen())
+        if len(said) > 1 and said[-1] == said[-2]:
+            said.pop()
+        if any("Merged " + branch + " into main" in shown for shown in said):
+            until = min(until, time.time() + 8)  # The line leaves with the next reading of git.
+        time.sleep(0.2)
+    j.check("volee says that it merged it",
+            any("Merged " + branch + " into main" in shown for shown in said), ui.screen())
+    gone = next((shown for shown in said if "That request is gone" in shown), None)
+    j.check("and never that the request is gone", gone is None, gone)
+    j.check("main has the work", j.sandbox.head() != main and j.sandbox.git(
+        "merge-base", "--is-ancestor", tip, "main").returncode == 0)
+    ui.show("after the merge from Messages")
+    for _ in range(3):
+        if ui.lacks("SUMMARY", timeout=2):
+            break
+        ui.keys("Escape", pause=1)
+    C.show(ui, "Messages")
+    j.check("it is no more to merge there", ui.lacks("1 Merge it"), ui.screen())
 
     # ---- between agents ----------------------------------------------------------------------------------------
     ask(SEND.format(other.name))
