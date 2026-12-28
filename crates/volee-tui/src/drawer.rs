@@ -391,6 +391,8 @@ impl App {
         self.shape = shape;
         self.kept.shape = Some(shape);
         self.opened = true;
+        // Where the wheel went in one says nothing of the other.
+        self.zoom.turned = None;
     }
 
     /// The shape and the drawer, to compare what is on screen.

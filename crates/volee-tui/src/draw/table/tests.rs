@@ -539,3 +539,46 @@ fn a_mission_has_the_name_the_person_gave_it() {
     assert!(shown.contains("left by the mission One cart"), "{shown}");
     assert!(!shown.contains("mission checkout"), "{shown}");
 }
+
+/// Whether `id` is on screen in the shape that is drawn, the rail aside.
+fn in_sight(app: &App, id: &str) -> bool {
+    if app.shape == Shape::List {
+        return listed(app, id);
+    }
+    let tree = app.zoom.area;
+    let mut hits = app.hits.iter();
+    hits.any(|(at, on)| on == id && tree.intersects(*at))
+}
+
+/// `v` does it as any key; the click on the name of the other shape does too.
+#[test]
+fn the_other_shape_opens_on_the_selected_agent_after_the_wheel() {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let size = (120, 20);
+    for (from, to) in [(Shape::Tree, Shape::List), (Shape::List, Shape::Tree)] {
+        let mut app = on("lead-shop", big());
+        // Each was left at its end by the wheel.
+        for shape in [to, from] {
+            app.shape = shape;
+            draws(&mut app, size);
+            for _ in 0..200 {
+                wheel(&mut app, true);
+            }
+            draws(&mut app, size);
+            assert!(!in_sight(&app, "lead-shop"), "{shape:?}");
+        }
+        let mut presses = app.presses.iter();
+        let name = presses.find(|(_, press)| matches!(press, Press::Shape(shape) if *shape == to));
+        let at = name.unwrap().0;
+        app.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: at.x,
+            row: at.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        draws(&mut app, size);
+        assert_eq!(app.shape, to);
+        assert_eq!(app.selected.as_deref(), Some("lead-shop"));
+        assert!(in_sight(&app, "lead-shop"), "{to:?}");
+    }
+}
