@@ -1,5 +1,6 @@
 //! From a snapshot to the flock: who sits where, in which feathers.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Place, UiAgent};
@@ -98,8 +99,9 @@ fn chief_of(birds: &[&Perched]) -> Option<usize> {
         birds.iter().filter(|b| b.parent.as_deref() == id).count()
     };
     let chiefs = (0..birds.len()).filter(|&n| birds[n].place == Place::Mission);
-    // The first of those that have as many.
-    chiefs.rev().max_by_key(|&n| under(birds[n]))
+    // Of those that have as many, by what never changes: a mission renamed gives its coordinators
+    // another name, and nobody moves for that.
+    chiefs.min_by_key(|&n| (Reverse(under(birds[n])), &birds[n].member.id))
 }
 
 impl App {
@@ -229,11 +231,16 @@ pub(super) fn of(app: &App, slots: &mut Slots) -> Flock {
     // Through a parent that is gone, a worker still finds its mission: the
     // records say it by name.
     let agents = app.snapshot.agents.iter().filter(|a| app.perches(a));
-    seated(agents.map(|a| app.perched(a)).collect(), slots)
+    let birds = agents.map(|a| app.perched(a)).collect();
+    seated(birds, slots, |mission| shown(app, mission))
 }
 
-/// The same birds, each on its branch.
-pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
+/// The same birds, each on its branch. `called` gives the name of a mission to read.
+pub(super) fn seated(
+    mut birds: Vec<Perched>,
+    slots: &mut Slots,
+    called: impl Fn(&str) -> String,
+) -> Flock {
     birds.sort_by(|a, b| (&a.member.name, &a.member.id).cmp(&(&b.member.name, &b.member.id)));
     let known: BTreeMap<&str, &Perched> = birds.iter().map(|b| (b.member.id.as_str(), b)).collect();
     let mut leads = Vec::new();
@@ -273,7 +280,7 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
             .collect();
         workers.sort_by_key(|w| w.slot);
         let name = match (&branch, chief) {
-            (Branch::Of(key), _) => shown(key),
+            (Branch::Of(key), _) => called(key),
             (_, Some(chief)) => chief.member.name.clone(),
             _ => String::new(),
         };
@@ -325,10 +332,10 @@ pub(super) fn seated(mut birds: Vec<Perched>, slots: &mut Slots) -> Flock {
     Flock { leads, missions }
 }
 
-/// What to write for a mission, from what it was created as. The only place that gives a name to
-/// read: everything else that is known of a mission goes by its key.
-pub(super) fn shown(mission: &str) -> String {
-    mission.to_owned()
+/// What to write for a mission, from what it was created as (ADR 0068). The only place that gives a
+/// name to read: everything else that is known of a mission goes by its key.
+pub(super) fn shown(app: &App, mission: &str) -> String {
+    app.mission_called(mission).to_owned()
 }
 
 #[cfg(test)]
@@ -371,7 +378,7 @@ mod tests {
             perched("alone", Place::Worker, None),
             perched("below", Place::Worker, Some("somebody gone")),
         ];
-        let flock = seated(birds.clone(), &mut slots);
+        let flock = seated(birds.clone(), &mut slots, str::to_owned);
         let [mission] = &flock.missions[..] else {
             panic!("{:?}", flock.missions);
         };
@@ -385,7 +392,7 @@ mod tests {
         // Two coordinators: the one the others are under holds the branch.
         let mut two = birds;
         two.push(perched("a second chief", Place::Mission, Some("lead")));
-        let flock = seated(two, &mut slots);
+        let flock = seated(two, &mut slots, str::to_owned);
         assert_eq!(flock.missions.len(), 1);
         let mission = &flock.missions[0];
         assert_eq!(mission.coordinator.as_ref().expect("one").id, "chief");
@@ -408,9 +415,9 @@ mod tests {
                     b.mission = Some(name.to_owned());
                 }
             }
-            let all = seated(birds.clone(), &mut slots);
+            let all = seated(birds.clone(), &mut slots, str::to_owned);
             birds.retain(|b| b.member.id != "coord-search");
-            let away = seated(birds, &mut slots);
+            let away = seated(birds, &mut slots, str::to_owned);
             let ids = |f: &Flock| -> Vec<(String, usize)> {
                 let missions = f.missions.iter();
                 missions.map(|m| (m.id.clone(), m.slot)).collect()

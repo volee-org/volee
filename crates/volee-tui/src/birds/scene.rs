@@ -246,6 +246,8 @@ pub struct Scene {
     moves: bool,
     /// What just happened, in words, while it is shown.
     news: String,
+    /// Whose name is in it, and what is said of them, while they may still get another one.
+    news_of: Option<(String, &'static str)>,
     pub(crate) birds: Vec<Bird>,
     pub(crate) now: i32,
     pub(crate) papers: Vec<Paper>,
@@ -298,6 +300,10 @@ fn who(flock: &Flock) -> Who {
     }
 }
 
+/// What is said of a mission that is new, and of an agent.
+const BEGINS: &str = "begins";
+const ARRIVES: &str = "arrives";
+
 /// Not the sessions nobody leads.
 fn is_mission(m: &Mission) -> bool {
     m.coordinator.is_some() || !m.name.is_empty()
@@ -336,6 +342,7 @@ impl Scene {
             show: Show::default(),
             moves: true,
             news: String::new(),
+            news_of: None,
             birds: Vec::new(),
             now: 0,
             papers: Vec::new(),
@@ -448,7 +455,7 @@ impl Scene {
             .collect();
         let known: HashSet<&str> = states.iter().map(|(id, _)| id.as_str()).collect();
         self.list(flock);
-        self.rename();
+        self.reword();
         let mut come: Vec<String> = self
             .birds
             .iter()
@@ -491,10 +498,10 @@ impl Scene {
             self.finish();
             return;
         }
-        let news = self.words_of(&before, &come, &gone);
+        let (news, of) = self.words_of(&before, &come, &gone);
         // A change with nothing to say leaves what is still shown its words.
         if !told || !news.is_empty() {
-            self.news = news;
+            (self.news, self.news_of) = (news, of);
         }
         come.extend(self.find_room());
         self.show.add(self.acts(steps, &come, &gone));
@@ -558,7 +565,12 @@ impl Scene {
     }
 
     /// What just happened, in words: who comes and who leaves is said before it is seen.
-    fn words_of(&self, before: &Flock, come: &[String], gone: &[String]) -> String {
+    fn words_of(
+        &self,
+        before: &Flock,
+        come: &[String],
+        gone: &[String],
+    ) -> (String, Option<(String, &'static str)>) {
         let named = |m: &&Mission| is_mission(m) && !m.name.is_empty();
         let has = |flock: &Flock, id: &str| flock.missions.iter().any(|m| m.id == id);
         let new: Vec<&Mission> = self.flock.missions.iter().filter(named).collect();
@@ -566,10 +578,15 @@ impl Scene {
         let old = before.missions.iter().filter(named);
         let old: Vec<_> = old.filter(|m| !has(&self.flock, &m.id)).collect();
         let name = |id: &String| self.birds.iter().find(|b| b.id == *id);
-        match (&new[..], &old[..], come, gone) {
-            ([m], ..) => format!("{} begins", clean(&m.name)),
-            ([], [], [id], []) => {
-                name(id).map_or_else(String::new, |b| format!("{} arrives", b.name))
+        let of = match (&new[..], &old[..], come, gone) {
+            ([m], ..) => Some((m.id.clone(), BEGINS)),
+            ([], [], [id], []) => Some((id.clone(), ARRIVES)),
+            _ => None,
+        };
+        let words = match (&new[..], &old[..], come, gone) {
+            ([_], ..) | ([], [], [_], []) => {
+                let words = of.as_ref().and_then(|of| self.words_now(of));
+                words.unwrap_or_default()
             }
             ([], [m], ..) => format!("{} is closed", clean(&m.name)),
             ([], many, ..) if !many.is_empty() => format!("{} missions are closed", many.len()),
@@ -578,7 +595,19 @@ impl Scene {
             }
             (many, ..) if !many.is_empty() => format!("{} missions begin", many.len()),
             _ => String::new(),
-        }
+        };
+        (words, of)
+    }
+
+    /// What is said of a mission or a bird, by the name it has now.
+    fn words_now(&self, (id, what): &(String, &'static str)) -> Option<String> {
+        let name = if *what == BEGINS {
+            let mission = self.flock.missions.iter().find(|m| m.id == *id)?;
+            clean(&mission.name)
+        } else {
+            self.birds.iter().find(|b| b.id == *id)?.name.clone()
+        };
+        Some(format!("{name} {what}"))
     }
 
     /// What there is to see until the tree is as it was told, in order.
@@ -821,6 +850,7 @@ impl Scene {
         }
         self.show.clear();
         self.news.clear();
+        self.news_of = None;
         self.papers.clear();
         self.strays.clear();
         self.letters.clear();
@@ -1019,8 +1049,21 @@ impl Scene {
         }
     }
 
+    /// The name of a mission changed. `mission` is its key, which never does: nobody moves.
+    pub fn rename(&mut self, mission: &str, name: &str) {
+        let is = |m: &&mut Mission| m.id == mission && is_mission(m) && m.name != name;
+        let mut flock = self.flock.clone();
+        if let Some(m) = flock.missions.iter_mut().find(is) {
+            name.clone_into(&mut m.name);
+            self.update(flock);
+        }
+    }
+
     /// What is being said, or about to be, takes the new name of whoever has one.
-    fn rename(&mut self) {
+    fn reword(&mut self) {
+        if let Some(words) = self.news_of.as_ref().and_then(|of| self.words_now(of)) {
+            self.news = words;
+        }
         let open = self.talk.open().filter(|s| !s.head.is_empty());
         if let Some(head) = open.and_then(|s| self.head(s))
             && let Some(speech) = self.talk.open_mut()
@@ -2595,6 +2638,48 @@ mod tests {
         s.update(flock);
         assert!(s.is_playing());
         assert_eq!(s.news(), None);
+    }
+
+    /// A mission gets another name while its bough grows: every word is new at the next frame, and
+    /// the tree and its birds go on as if nothing was said.
+    #[test]
+    fn a_new_name_in_the_middle_of_a_change_moves_nobody() {
+        for (cols, rows) in [(80, 24), (120, 40), (190, 50)] {
+            let mut flock = missions(3);
+            let new = flock.missions.pop().expect("a third one");
+            let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+            let key = new.id.clone();
+            flock.missions.push(new);
+            s.update(flock.clone());
+            run(&mut s, 12);
+            assert!(s.is_playing());
+            let mut same = s.clone();
+            "harbor".clone_into(&mut flock.missions[2].name);
+            s.update(flock);
+            assert_eq!(s.news(), Some("harbor begins"), "{cols}");
+            let chief = |b: &&Bird| b.group == key && b.rank == Rank::Coordinator;
+            assert!(s.birds.iter().filter(chief).all(|b| b.name == "harbor"));
+            let places = |s: &Scene| -> Vec<String> {
+                let birds = s.birds.iter();
+                let of = |b: &Bird| format!("{} {:?} {:?} {}", b.id, b.home, b.flight, b.absent);
+                birds.map(of).collect()
+            };
+            for tick in 0..200 {
+                assert_eq!(places(&s), places(&same), "{cols}, tick {tick}");
+                assert!(s.plan == same.plan && s.last == same.last, "{cols}, {tick}");
+                assert_eq!(s.is_playing(), same.is_playing(), "{cols}, tick {tick}");
+                s.tick();
+                same.tick();
+            }
+            let named = labels(&s).iter().any(|l| l.text == "harbor");
+            assert!(named, "{cols}");
+            // Closed under the name it was just given, which nobody had drawn yet.
+            s.rename(&key, "pier");
+            let mut flock = s.flock.clone();
+            flock.missions.pop();
+            s.update(flock);
+            assert_eq!(s.news(), Some("pier is closed"), "{cols}");
+        }
     }
 
     /// The same agents in other colours, as with a daemon that chose none: they follow their order.

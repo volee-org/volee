@@ -364,6 +364,7 @@ fn birds_help(app: &App, buffer: &mut Buffer, area: Rect) {
             "  r            the film: what happened since you were last here",
             text,
         ),
+        ("  ,            the settings of volee", text),
         ("  b  q  esc    back to the views", text),
         ("THE FILM", head),
         ("  space  0     pause, from the start", text),

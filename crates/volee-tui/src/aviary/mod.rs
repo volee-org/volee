@@ -21,6 +21,7 @@ use ratatui::layout::{Position, Rect};
 use ratatui::style::Color;
 
 use volee_proto::film::What;
+use volee_proto::settings::find;
 use volee_proto::ui::Place;
 
 use crate::app::{App, Connection, Effect, Overlay, Status};
@@ -41,6 +42,8 @@ const CATCH_UP: i64 = 20;
 const STILL: i64 = 600;
 /// The file that says when a window of volee was last there.
 const SEEN: &str = "seen";
+/// The setting `f` changes.
+const FEATHERS: &str = "birds.feathers";
 /// What `n` says when nobody asks.
 const NOTHING: &str = "nothing waits for you";
 /// The file that keeps the shape of the tree.
@@ -249,12 +252,16 @@ impl App {
             KeyCode::Char('r') => return self.ask_film(),
             KeyCode::Char('+' | '=' | '-') => return self.length_key(key.code),
             KeyCode::Char('f') => {
-                self.aviary.taste.plumage = self.aviary.taste.plumage.next();
-                let plumage = self.aviary.taste.plumage;
-                if let Some(stage) = &mut self.aviary.stage {
-                    stage.painter.set_plumage(plumage);
-                }
+                let plumage = self.aviary.taste.plumage.next();
+                self.aviary.wear(plumage);
                 self.say(format!("feathers: {}", plumage.name()));
+                // The daemon keeps it, as it does from the settings: until it answers, no
+                // snapshot on its way brings the old ones back.
+                if self.connection == Connection::Online
+                    && find(&self.snapshot.settings, FEATHERS).is_some()
+                {
+                    return self.change_setting(FEATHERS, Some(plumage.name().into()));
+                }
                 return Some(Effect::KeepBirds(self.aviary.taste));
             }
             KeyCode::Char('x') => {
@@ -263,6 +270,7 @@ impl App {
                 self.say(format!("drawn with: {}", self.aviary.taste.pixels.words()));
                 return Some(Effect::KeepBirds(self.aviary.taste));
             }
+            code if crate::gestures::SETTINGS.is(code) => self.open_settings(),
             KeyCode::Char('?') => {
                 self.help_scroll = 0;
                 self.overlay = Some(Overlay::Help);
@@ -374,7 +382,9 @@ impl App {
         let mut said = self.title(agent);
         let whole = self.mission_shown(agent).is_some();
         let mission = self.mission_named(agent);
-        if !whole && !mission.is_empty() && mission != said {
+        // The title of a coordinator may have it, beside a version.
+        let had = said.split(" · ").any(|part| part == mission);
+        if !whole && !mission.is_empty() && !had {
             said = format!("{said} · {mission}");
         }
         // Who leads it, when no mission says it: the lead of a coordinator, or of a worker alone.
@@ -469,6 +479,9 @@ impl App {
         player: &mut film::Player,
     ) -> Option<Box<Stage>> {
         let beat = self.now * i64::from(TICKS) / 1_000;
+        let renamed = player.call(|mission| flock::shown(self, mission));
+        // The person may switch the animations off while it plays.
+        let stops = player.playing && !self.act.settings.animations;
         let mut stage = match self.aviary.stage.take() {
             Some(mut stage) if stage.fine == fine => {
                 if stage.size != size && !stage.scene.resize(size.0, size.1) {
@@ -491,6 +504,13 @@ impl App {
                 beat,
             }),
         };
+        if renamed {
+            stage.scene.update(player.flock());
+        }
+        if stops {
+            player.playing = false;
+            stage.scene.finish();
+        }
         for _ in 0..(beat - stage.beat).clamp(0, CATCH_UP) {
             if player.playing {
                 player.step(&mut stage.scene);
@@ -530,6 +550,8 @@ impl App {
                 // They leave before the list forgets them; their last words are said even when nothing moves.
                 spoke = !left.is_empty();
                 for (mission, words) in left {
+                    // It may have been renamed since it was last drawn.
+                    stage.scene.rename(&mission, &flock::shown(self, &mission));
                     stage.scene.leave(&mission, &words);
                 }
                 stage.scene.update(flock);

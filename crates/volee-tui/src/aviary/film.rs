@@ -102,6 +102,8 @@ pub(crate) struct Player {
     slots: Slots,
     /// What the agents wear, by session.
     worn: BTreeMap<String, Dress>,
+    /// What the missions that were renamed are called now, by key.
+    called: BTreeMap<String, String>,
     pub(super) tick: i32,
     credits: i32,
     /// The first moment that is not played yet.
@@ -205,6 +207,7 @@ impl Player {
             eggs,
             slots: Slots::default(),
             worn: BTreeMap::new(),
+            called: BTreeMap::new(),
             tick: 0,
             credits: 0,
             next: 0,
@@ -219,6 +222,22 @@ impl Player {
     /// The feathers of who is still there; the others have those of their place.
     pub(super) fn wear(&mut self, worn: BTreeMap<String, Dress>) {
         self.worn = worn;
+    }
+
+    /// The names of the missions now, as the other views write them; whether one changed.
+    pub(super) fn call(&mut self, shown: impl Fn(&str) -> String) -> bool {
+        let film = &self.reel.film;
+        let of = film.actors.iter().filter_map(|a| a.mission.as_ref());
+        let closed = film.moments.iter().filter_map(|m| match &m.what {
+            What::Closed { mission, .. } => Some(mission),
+            _ => None,
+        });
+        let keys: BTreeSet<&String> = of.chain(closed).collect();
+        let called = keys.into_iter().map(|key| (key.clone(), shown(key)));
+        let called: BTreeMap<_, _> = called.filter(|(key, name)| key != name).collect();
+        let changed = self.called != called;
+        self.called = called;
+        changed
     }
 
     /// Back to the start.
@@ -254,7 +273,10 @@ impl Player {
                 launched: part.launched.clone(),
             })
         });
-        flock::seated(there.collect(), &mut self.slots)
+        let there = there.collect();
+        flock::seated(there, &mut self.slots, |mission| {
+            mission_name(&self.called, mission).to_owned()
+        })
     }
 
     /// The missions the film closed, and those it is still to close.
@@ -441,7 +463,13 @@ impl Player {
     }
 
     fn name(&self, session: &str) -> &str {
-        self.parts.get(session).map_or("", |p| &p.actor.name)
+        let Some(Part { actor, .. }) = self.parts.get(session) else {
+            return "";
+        };
+        // The line of a coordinator has the new name of its mission, in every view.
+        let mission = actor.mission.as_ref();
+        let led = mission.filter(|_| actor.place == Place::Mission);
+        led.and_then(|m| self.called.get(m)).unwrap_or(&actor.name)
     }
 
     /// That moment, in words.
@@ -458,7 +486,7 @@ impl Player {
             What::Failed => format!("{name} failed"),
             What::Merged { .. } => format!("{name}: its work was merged"),
             What::Closed { mission, words } => {
-                let closed = format!("{} was closed", flock::shown(mission));
+                let closed = format!("{} was closed", mission_name(&self.called, mission));
                 match words.as_str() {
                     "" => closed,
                     words => format!("{closed}: {words}"),
@@ -531,6 +559,11 @@ impl Player {
     pub(super) fn is_over(&self) -> bool {
         self.tick >= LENGTH && !self.playing
     }
+}
+
+/// What people call the mission `key` now.
+fn mission_name<'a>(called: &'a BTreeMap<String, String>, key: &'a str) -> &'a str {
+    called.get(key).map_or(key, String::as_str)
 }
 
 /// What a bird shows from this moment on: `Some(None)` when it leaves.
@@ -878,6 +911,32 @@ mod tests {
             let cut = now.shape().lines().any(|l| l.starts_with("cut "));
             assert_eq!(cut, forward, "the mission leaves its cut when it closes");
         }
+    }
+
+    /// A mission renamed while the film plays has its new name at once, whoever says it.
+    #[test]
+    fn a_mission_has_its_new_name_in_the_film() {
+        let mut player = Player::new(reel(), &BTreeSet::new()).expect("a film");
+        let before = player.flock();
+        assert!(
+            !player.call(str::to_owned),
+            "it has the one it was opened with"
+        );
+        assert!(player.call(|key| key.replace('m', "harbor")));
+        assert!(!player.call(|key| key.replace('m', "harbor")));
+        let after = player.flock();
+        let of = |flock: &Flock| -> Vec<(String, String)> {
+            let all = flock.missions.iter();
+            all.map(|m| (m.id.clone(), m.name.clone())).collect()
+        };
+        assert!(of(&before).contains(&("m".to_owned(), "m".to_owned())));
+        assert!(of(&after).contains(&("m".to_owned(), "harbor".to_owned())));
+        let last = player.reel.film.moments.len() - 1;
+        player.told = Some((last, 0));
+        let said = player.caption();
+        assert_eq!(said.as_deref(), Some("harbor was closed: Shipped."));
+        assert_eq!(player.name("chief"), "harbor");
+        assert_eq!(player.name("api"), "api");
     }
 
     /// One goes back to before a mission began: it is not there, and it left no cut.

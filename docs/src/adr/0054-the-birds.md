@@ -59,7 +59,10 @@ coordinator where the bough leaves the trunk, its workers further along it, in o
 of a mission is on that bough, even when nobody coordinates it, or when volee does not know who launched
 them: a coordinator that goes and comes back finds its bough on the same side.
 A mission has a key, what it was created as, and a name. The bough, its side, its cut, the saved shape, the farewell
-and the film go by the key; the name is only read, and a new one moves nothing.
+and the film go by the key; the name is only read, and a new one moves nothing
+([ADR 0068](0068-a-mission-has-another-name.md)). One given while the tree changes is written at the next frame,
+in what is being said too. Of two coordinators that could hold a bough, the choice goes by their sessions, never
+by their names.
 Sessions with nobody above have a bough of their own. Before, the whole tree was planned again at each
 change, so a bird that came could send ten others elsewhere, and the eye had to find everybody again.
 Now the places are kept (`birds/oak`): a worker that leaves frees its perch, one that comes takes a
@@ -223,7 +226,10 @@ one to fourteen boughs take 29 ms at worst, 39 ms on a busier machine. This is p
   that gives the one of its portrait and of its name. With a daemon that chose none, that function follows the order of
   the agents: a color may then change when one comes or leaves, and that moves nothing in the tree. Only
   a film gives colors by place, to the agents that are gone.
-- `animations = false` applies here: each fact makes a new still picture.
+- Animations switched off apply here at once: what moves ends, a film holds, and each fact makes a new still picture.
+- The feathers are a setting ([ADR 0066](0066-settings-volee-writes.md)). `f` asks the daemon for it, as the window of the
+  settings does, so that no snapshot on its way brings the old ones back. With no daemon to answer, or an older
+  one, the interface writes them itself, as it always does for the pixels, which are not a setting.
 - At 80x24 two leads are partly hidden by their first coordinators. Their names, beside them, are not.
 - A terminal that draws octants but is not on the list needs `x` once.
 

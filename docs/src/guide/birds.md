@@ -42,6 +42,8 @@ A name is there when it can be read. A long one loses what its mission already s
 (`login-tests` in the mission `login` is `tests`), and one with no room is left out,
 a worker's before that of a mission:
 the bottom line has the whole name of the bird you choose, and who leads it.
+A mission you [give another name](interface.md#another-name-for-a-mission) has it here at once, in the film too. Its branch, its
+side and its colors stay.
 
 | What it does | What it means |
 | --- | --- |
@@ -118,11 +120,13 @@ who it is and why until you choose again.
 | `f` | The feathers: swallow, pompon, nightingale |
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
 | `r` | [The film](#the-film) |
+| `,` | [The settings](interface.md#settings) of volee, over the tree; closing them shows the birds as they are, and plays nothing again |
 | `?` | These keys, and what a bird says |
 | `b`, `q`, `esc` | Back to the views |
 
 The feathers and the pixels are remembered
-in [`tui.json`](configuration.md#tuijson).
+in [`tui.json`](configuration.md#tuijson). The feathers are also the line `plumage` of the settings: it is
+the same choice, and every open volee follows it.
 
 ## By themselves
 
@@ -137,7 +141,7 @@ request that arrives while they are there does not close them: its bird calls yo
 it, and `n` opens it over them; they go with it. A window that opens by itself is shown.
 
 `space u b` says after how long: 1, 5, 10 or 30 minutes, or never. The choice is kept in
-[`tui.json`](configuration.md#tuijson); `birds_after` in
+[`tui.json`](configuration.md#tuijson), and is the line `birds at rest` of the [settings](interface.md#settings); `birds_after` in
 [`config.lua`](configuration.md#animations-and-theme) wins over it. While the terminal does not have
 the focus, they are drawn once every two seconds at most.
 
@@ -165,7 +169,7 @@ closed mission. The others only fly; the arrows stop on each one and say it.
 The film shows what the daemon stored and nothing else. A commit is in it when git
 printed its line in the agent's session, so a quiet one (`git commit -q`) is not; a
 merge is when it was made from volee. A request answered at once is left out. The badge
-stays: what waits for you now is one key away. With `animations = false`, it does not
+stays: what waits for you now is one key away. With the animations off, it does not
 play by itself: the arrows go through it.
 
 ## When there are many
@@ -187,8 +191,9 @@ once; empty boxes mean that it does not.
 Without true color, or in a window under 80x24, the same flock is a list in words,
 with the same keys.
 
-`animations = false` in [`config.lua`](configuration.md#animations-and-theme)
-stops everything that moves: the picture is still right, and changes when a
+`animations` switched off in the [settings](interface.md#settings), or `animations = false` in
+[`config.lua`](configuration.md#animations-and-theme), stops everything that moves, at once, and a film
+that plays holds where it is. The picture is still right, and changes when a
 fact does. A message is then a still bubble, for the time it takes to read.
 
 The decision is [ADR 0054](../adr/0054-the-birds.md).

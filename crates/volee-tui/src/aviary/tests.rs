@@ -1399,3 +1399,202 @@ fn an_agent_that_did_not_start_says_what_it_needs() {
         assert!(screen.matches(words).count() > 1, "{screen}");
     }
 }
+
+/// The same facts, with a mission of this key that people call `name` now.
+fn renamed(mut facts: Snapshot, key: &str, name: &str) -> Snapshot {
+    if !facts.missions.iter().any(|m| m.name == key) {
+        facts.missions.push(MissionCard {
+            name: key.to_owned(),
+            ..MissionCard::default()
+        });
+    }
+    let mut cards = facts.missions.iter_mut();
+    let card = cards.find(|m| m.name == key).expect("its card");
+    card.shown = Some(name.to_owned());
+    facts
+}
+
+/// Its key stays the one of its bough: only the words change, in the tree, in words, on the bottom
+/// line and when it closes.
+#[test]
+fn a_mission_has_its_new_name_everywhere_and_its_bough_stays() {
+    let facts = snapshot();
+    let (id, chief) = worker(&facts);
+    let key = facts.agents.iter().find(|a| a.session_id == id);
+    let key = key.and_then(|a| a.mission.clone()).expect("a mission");
+    let mut app = app(renamed(facts.clone(), &key, &key));
+    draw_at(&mut app, (190, 50));
+    let tree = app.aviary.drawn();
+    app.take(renamed(facts.clone(), &key, "harbor"));
+    app.now += 100;
+    let screen = seen(&mut app, (190, 50));
+    assert!(screen.contains("harbor"), "{screen}");
+    assert_eq!(app.aviary.drawn(), tree);
+    let flock = flock::of(&app, &mut Slots::default());
+    let mission = flock.missions.iter().find(|m| m.id == key);
+    assert_eq!(mission.expect("by its key").name, "harbor");
+    app.selected = Some(id);
+    assert!(
+        app.birds_said().contains(" · harbor"),
+        "{}",
+        app.birds_said()
+    );
+    app.selected = Some(chief);
+    assert_eq!(app.birds_said().matches("harbor").count(), 1);
+    // In words.
+    app.aviary.taste.pixels = Pixels::Text;
+    assert!(seen(&mut app, (100, 30)).contains("harbor"));
+    app.aviary.taste.pixels = Pixels::Auto;
+    draw_at(&mut app, (190, 50));
+    // Renamed, then closed, before anything was drawn.
+    let mut facts = renamed(facts, &key, "pier");
+    facts.agents.retain(|a| a.mission.as_ref() != Some(&key));
+    let mut cards = facts.missions.iter_mut();
+    let card = cards.find(|m| m.name == key).expect("its card");
+    card.closed_on = Some("2026-12-28".to_owned());
+    app.take(facts);
+    app.now += 100;
+    let screen = seen(&mut app, (190, 50));
+    assert!(screen.contains("pier is closed"), "{screen}");
+}
+
+/// Two coordinators of one mission have its new name both: the one that holds the bough keeps it.
+#[test]
+fn a_new_name_does_not_give_a_bough_to_another_coordinator() {
+    let mut facts = snapshot();
+    let (id, chief) = worker(&facts);
+    let key = agent(&mut facts, &id).mission.clone().expect("a mission");
+    facts.agents.retain(|a| a.parent.as_ref() != Some(&chief));
+    let mut other = agent(&mut facts, &chief).clone();
+    other.session_id = "0-another".to_owned();
+    other.name = Some("zz".to_owned());
+    facts.agents.push(other);
+    let holds = |facts: Snapshot| {
+        let flock = flock::of(&app(facts), &mut Slots::default());
+        let mission = flock.missions.into_iter().find(|m| m.id == key);
+        mission.and_then(|m| m.coordinator).map(|c| c.id)
+    };
+    let before = holds(facts.clone());
+    assert!(before.is_some());
+    assert_eq!(holds(renamed(facts, &key, "harbor")), before);
+}
+
+/// With the settings of a daemon, as they are when nobody changed one.
+fn with_settings() -> Snapshot {
+    Snapshot {
+        settings: crate::settings::invented(),
+        ..snapshot()
+    }
+}
+
+/// Goes to the line of `key` in the window of the settings.
+fn go_to(app: &mut App, key: &str) {
+    let lines = &app.snapshot.settings;
+    let at = lines.iter().position(|s| s.key == key).expect("a line");
+    for _ in 0..at {
+        press(app, KeyCode::Down);
+    }
+}
+
+#[test]
+fn the_feathers_are_the_same_from_their_key_and_from_the_settings() {
+    let ways: [fn(&mut App) -> Option<Effect>; 2] = [
+        |app| press(app, KeyCode::Char('f')),
+        |app| {
+            press(app, KeyCode::Char(','));
+            go_to(app, FEATHERS);
+            let effect = press(app, KeyCode::Right);
+            press(app, KeyCode::Esc);
+            effect
+        },
+    ];
+    let said = |ok: bool| volee_proto::act::Acted {
+        ok,
+        message: String::new(),
+    };
+    for change in ways {
+        let mut app = app(with_settings());
+        let before = draw_at(&mut app, (190, 50));
+        let tree = app.aviary.drawn();
+        let effect = change(&mut app);
+        let Some(Effect::Setting(params)) = effect else {
+            panic!("the daemon keeps it, once: {effect:?}");
+        };
+        assert_eq!(
+            (params.key.as_str(), params.value),
+            (FEATHERS, Some("pompon".into()))
+        );
+        assert_eq!(app.aviary.taste.plumage, Plumage::Pompon);
+        let row = find(&app.snapshot.settings, FEATHERS).expect("a line");
+        assert_eq!(row.value, "pompon");
+        assert_ne!(draw_at(&mut app, (190, 50)), before);
+        assert_eq!(app.aviary.drawn(), tree);
+        // A snapshot that left before the daemon knew does not bring the old ones back.
+        app.take(with_settings());
+        assert_eq!(app.aviary.taste.plumage, Plumage::Pompon);
+        assert!(app.setting_said(&said(true)).is_none());
+        // Refused, it is as it was, and that is said.
+        assert!(change(&mut app).is_some());
+        app.setting_said(&said(false));
+        assert_eq!(app.aviary.taste.plumage, Plumage::Pompon);
+        assert!(app.note.is_some());
+    }
+}
+
+#[test]
+fn the_settings_open_over_the_birds_and_leave_them_as_they_were() {
+    for size in SIZES {
+        let mut app = app(with_settings());
+        draw_at(&mut app, size);
+        app.now += 100;
+        draw_at(&mut app, size);
+        let tree = app.aviary.drawn();
+        press(&mut app, KeyCode::Char(','));
+        assert!(matches!(app.overlay, Some(Overlay::Settings(_))));
+        let screen = seen(&mut app, size);
+        assert!(screen.contains("automatic review"), "{screen}");
+        press(&mut app, KeyCode::Char(','));
+        assert!(app.overlay.is_none() && app.birds_shown());
+        app.now += 100;
+        draw_at(&mut app, size);
+        let scene = &app.aviary.stage.as_ref().expect("still there").scene;
+        assert!(!scene.is_playing(), "{size:?}: nothing is played again");
+        assert_eq!(app.aviary.drawn(), tree);
+    }
+}
+
+#[test]
+fn animations_switched_off_in_the_settings_stop_the_birds_and_the_film_at_once() {
+    let mut app = app(with_settings());
+    draw_at(&mut app, (190, 50));
+    let mut fewer = with_settings();
+    let (_, chief) = worker(&fewer);
+    let key = agent(&mut fewer, &chief).mission.clone();
+    fewer.agents.retain(|a| a.mission != key);
+    press(&mut app, KeyCode::Char(','));
+    go_to(&mut app, "animations");
+    // Something changes under the window.
+    app.take(fewer);
+    app.now += 100;
+    draw_at(&mut app, (190, 50));
+    let playing = |app: &App| {
+        let stage = app.aviary.stage.as_ref().expect("a tree");
+        stage.scene.is_playing()
+    };
+    assert!(playing(&app));
+    press(&mut app, KeyCode::Right);
+    assert!(!app.act.settings.animations);
+    draw_at(&mut app, (190, 50));
+    assert!(!playing(&app));
+    press(&mut app, KeyCode::Esc);
+
+    let mut app = self::app(with_settings());
+    let reel = film_of(&mut app);
+    app.filmed(Ok(reel));
+    run(&mut app, 30);
+    let film = |app: &App| app.aviary.film.as_ref().expect("a film").playing;
+    assert!(film(&app));
+    app.act.settings.animations = false;
+    run(&mut app, 1);
+    assert!(!film(&app) && !playing(&app));
+}
