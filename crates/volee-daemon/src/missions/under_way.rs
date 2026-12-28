@@ -96,6 +96,15 @@ impl Launches<'_> {
                  one. The person says what it is with L in volee, or to nothing, then this can be done again"
             )));
         }
+        let first = launch.first_turn.as_ref().map(|first| &first.session);
+        let read = |agent: &&UiAgent| Some(&agent.session_id) == first && !is_said(agent);
+        if let Some(agent) = running().find(read) {
+            return Ok(Some(format!(
+                "runs: the session {} read its task. The person says what it is with L in volee, \
+                 or to nothing, then this can be done again",
+                short(&agent.session_id)
+            )));
+        }
         let Some(pid) = runs(launch)? else {
             return Ok(None);
         };
@@ -128,8 +137,9 @@ pub(super) fn is_seen(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
     })
 }
 
-/// The process of the agent of `launch`, by the words only its command has.
-pub(super) fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
+/// The process of the agent of `launch`, by the words only its command has. A session in
+/// the background has none: only its hooks tell it ([`super::door`]).
+fn runs(launch: &LaunchRecord) -> Result<Option<u32>, String> {
     let commands = volee_mux::process::commands();
     let commands = commands.ok_or("the running programs could not be read")?;
     Ok(commands

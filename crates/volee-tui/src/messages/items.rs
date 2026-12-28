@@ -442,7 +442,7 @@ impl App {
             ..Item::on(line, session, name, Kind::Unassigned)
         };
         if action.release {
-            item.ask = format!("The release did not start: {}.", honest(why));
+            item.ask = format!("Nobody does the release: {}.", honest(why));
             item.choices = vec![choice(
                 "Look at the release again",
                 "Its window opens, and asks before it starts.",
@@ -450,7 +450,7 @@ impl App {
             )];
             return Some(item);
         }
-        item.ask = format!("Action {} did not start: {}.", action.id, honest(why));
+        item.ask = format!("Nobody does action {}: {}.", action.id, honest(why));
         let asked = action.words.as_deref().map_or(goal, honest);
         item.why =
             format!("It waits, and volee gives it to nobody by itself. What was asked:\n{asked}");

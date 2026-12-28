@@ -15,7 +15,7 @@ use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
 use super::next::{self, Who};
-use super::under_way::{STARTS_MS, runs};
+use super::under_way::STARTS_MS;
 use super::{GIVEN_UP, NEVER_CAME, begin, letter_key, received, record_of, who_is_told};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
@@ -52,9 +52,8 @@ enum Need {
 /// How an action goes to its agent.
 #[derive(Clone, Debug)]
 enum Way {
-    /// It is what the agent was launched for: whether a hook of it was heard, and
-    /// whether its program runs once its time is over. `None`: that could not be read.
-    Launch { heard: bool, runs: Option<bool> },
+    /// It is what the agent was launched for: whether a hook of it was heard.
+    Launch { heard: bool },
     /// By this letter, when it was left.
     Letter(Option<Box<StoredLetter>>),
 }
@@ -83,35 +82,46 @@ pub(super) const MAY_RUN: &str = "it may run: a session has its name and its fol
                                   nothing proves that it is that one. Do not give it again: \
                                   the person says what it is, with L on it";
 
-/// The same, while its program runs, on a question of its terminal for example.
-const RUNS: &str = "it runs, and Claude Code does not list it yet: look at its terminal, where \
-                    it may ask something. Do not give it again: volee refuses it while that \
-                    program runs";
+/// The same, when Claude Code says for long that it is starting.
+const UNSURE: &str = "Claude Code says for long that it is starting: look at its terminal, where \
+                      it may ask something. Do not give it again: volee refuses it until that is \
+                      known";
+
+/// For how long Claude Code may say so before that is said.
+const UNSURE_MS: i64 = 5 * 60_000;
 
 /// What was said of an agent nothing showed, which what is seen since may change.
-const UNSEEN: [&str; 3] = [NEVER_CAME, MAY_RUN, RUNS];
+const UNSEEN: [&str; 3] = [NEVER_CAME, MAY_RUN, UNSURE];
 
 /// Whether who was told `why` was told not to give the action again.
 pub(super) fn forbids(why: &str) -> bool {
-    [MAY_RUN, RUNS].contains(&why)
+    [MAY_RUN, UNSURE].contains(&why)
 }
 
 /// Whether the time of the agent of `launch` is over: as long as it is not, its client
 /// may still say which session came.
 fn is_overdue(action: &Action, launch: &LaunchRecord, now: i64) -> bool {
-    let since = action.started_at.unwrap_or(action.at);
-    now - launch.starts_at.map_or(since, |at| at.max(since)) >= STARTS_MS
+    starts_for(action, launch, now) >= STARTS_MS
 }
 
-/// The key of the letter that says so at `now`. A reason that takes the place of the one
+/// For how long the agent of `launch` was to start.
+fn starts_for(action: &Action, launch: &LaunchRecord, now: i64) -> i64 {
+    let since = action.started_at.unwrap_or(action.at);
+    now - launch.starts_at.map_or(since, |at| at.max(since))
+}
+
+/// The key of the letter that says `why`. A reason that takes the place of the one
 /// `action` has is another letter, as often as it changes: who reads the last one must
-/// not be left with what the one before asked.
-fn missed_key(mission: &str, action: &Action, now: i64) -> String {
+/// not be left with what the one before asked. It is the same one for a daemon that died
+/// before it wrote that it said it.
+fn missed_key(mission: &str, action: &Action, why: &str) -> String {
     let first = format!("missed:{}", letter_key(mission, action));
-    match action.missed {
-        None => first,
-        Some(_) => format!("{first}:{now}"),
+    if action.missed.as_deref().is_none_or(|before| before == why) {
+        return first;
     }
+    let after = action.nobody_at.unwrap_or_default();
+    let which = UNSEEN.iter().position(|one| *one == why);
+    format!("{first}:{after}:{}", which.unwrap_or(UNSEEN.len()))
 }
 
 /// What becomes of an action that is on its way to the agent of `launch`, or
@@ -131,24 +141,29 @@ fn of_one_sent(
     let agent = next::agent_of(snapshot, launch);
     let since = action.started_at.unwrap_or(action.at);
     match way {
-        Way::Launch { heard: true, .. } => Some(Need::Got(since)),
+        Way::Launch { heard: true } => Some(Need::Got(since)),
         Way::Launch { .. } if may_still_start(snapshot, launch) => None,
         // A card that is left stands for an agent that nothing showed.
-        Way::Launch { runs, .. } => match agent.filter(|a| a.preparation.is_none()) {
-            Some(agent) if agent.state == Some(AgentState::Launching) => None,
+        Way::Launch { .. } => match agent.filter(|a| a.preparation.is_none()) {
+            Some(agent) if agent.state == Some(AgentState::Launching) => {
+                let for_long = starts_for(action, launch, now) >= UNSURE_MS;
+                missed(UNSURE).filter(|_| for_long)
+            }
             Some(_) => Some(Need::Got(since)),
             None if !is_overdue(action, launch, now) => None,
             None => {
                 let why = if next::may_run(snapshot, launch) {
                     MAY_RUN
-                } else if (*runs)? {
-                    RUNS
                 } else {
                     NEVER_CAME
                 };
                 // The person said what that session is, it ended, or one came.
                 let before = action.missed.as_deref();
-                let changed = before.is_some_and(|b| b != why && UNSEEN.contains(&b));
+                let changed = before.is_some_and(|b| {
+                    // An earlier volee said it, and did not write when.
+                    let unwritten = b == NEVER_CAME && action.nobody_at.is_none();
+                    UNSEEN.contains(&b) && (b != why || unwritten)
+                });
                 (!said || changed).then(|| Need::Missed(why.to_owned()))
             }
         },
@@ -337,6 +352,30 @@ pub(crate) struct Keeper {
     pub(crate) unseen: std::sync::Mutex<Unseen>,
 }
 
+/// Leaves a message of volee's for `session`, once for its key.
+pub(super) fn leave(
+    post: &Post,
+    snapshot: &Snapshot,
+    session: &str,
+    (key, from): (String, &str),
+    text: String,
+    now: i64,
+) -> Result<bool, String> {
+    let mut agents = snapshot.agents.iter();
+    let name = agents
+        .find(|a| a.session_id == session)
+        .map_or_else(|| session.to_owned(), volee_proto::mission::display_name);
+    post.leave(NewLetter {
+        key,
+        session_id: session.to_owned(),
+        name,
+        sender: Some((from.to_owned(), VOLEE.to_owned())),
+        text,
+        nonce: String::new(),
+        at: now,
+    })
+}
+
 /// The agents that have to get an action and that volee does not see, by mission and
 /// action, and since when.
 pub(crate) type Unseen = HashMap<(String, u32), i64>;
@@ -364,10 +403,8 @@ impl Keeper {
     /// How each action of `mission` that an agent does not have yet goes to it.
     fn ways(
         &self,
-        snapshot: &Snapshot,
         mission: &LaunchRecord,
         launches: &[LaunchRecord],
-        now: i64,
     ) -> Result<HashMap<u32, Way>, String> {
         let mut ways = HashMap::new();
         for action in mission.actions.iter().filter(|a| a.state == Step::Next) {
@@ -375,22 +412,10 @@ impl Keeper {
             let launch = launches.iter().find(|l| l.id == *id);
             let way = if let Some(launch) = launch.filter(|l| l.action == Some(action.id)) {
                 let session = launch.session_id.as_deref();
-                let heard = session.is_some_and(|id| self.store.was_heard(id));
-                // The programs are read only for what would be said of it, and no more
-                // once it is said that none came.
-                let looks = !heard
-                    && action.missed.as_deref() != Some(NEVER_CAME)
-                    && is_overdue(action, launch, now)
-                    && !may_still_start(snapshot, launch);
-                let runs = if looks {
-                    let pid = runs(launch).inspect_err(|why| {
-                        tracing::warn!(why, launch = launch.id, "an agent may run unseen");
-                    });
-                    pid.ok().map(|pid| pid.is_some())
-                } else {
-                    Some(false)
-                };
-                Way::Launch { heard, runs }
+                // Its own hook said that it read its task, whichever session that is.
+                let heard = launch.first_turn.is_some()
+                    || session.is_some_and(|id| self.store.was_heard(id));
+                Way::Launch { heard }
             } else {
                 let letter = self.store.letter_of(&letter_key(&mission.id, action))?;
                 Way::Letter(letter.map(Box::new))
@@ -449,7 +474,7 @@ impl Keeper {
                 unseen.extend(its.map(|(key, since)| (key.clone(), *since)));
                 continue;
             }
-            let ways = self.ways(&snapshot, mission, &launches, now)?;
+            let ways = self.ways(mission, &launches)?;
             let of = mission.mission.as_deref();
             let closing = of.is_some_and(|name| self.store.is_closing(name));
             for (id, need) in needs(&snapshot, &stops, mission, &launches, &ways, now) {
@@ -482,19 +507,7 @@ impl Keeper {
         text: String,
         now: i64,
     ) -> Result<bool, String> {
-        let mut agents = snapshot.agents.iter();
-        let name = agents
-            .find(|a| a.session_id == session)
-            .map_or_else(|| session.to_owned(), volee_proto::mission::display_name);
-        self.post.leave(NewLetter {
-            key,
-            session_id: session.to_owned(),
-            name,
-            sender: Some((from.to_owned(), VOLEE.to_owned())),
-            text,
-            nonce: String::new(),
-            at: now,
-        })
+        leave(&self.post, snapshot, session, (key, from), text, now)
     }
 
     /// Chooses who does `action` again, and says so to who started it and in the
@@ -578,7 +591,7 @@ impl Keeper {
         };
         let (key, why) = match need {
             Need::Nobody(why) => (format!("nobody:{}", letter_key(&mission.id, action)), why),
-            Need::Missed(why) => (missed_key(&mission.id, action, now), why),
+            Need::Missed(why) => (missed_key(&mission.id, action, why), why),
             &Need::Got(at) => {
                 if let Some(lost) = action.lost_at {
                     let key = format!("there:{}:{id}:{lost}", mission.id);
@@ -1310,10 +1323,7 @@ mod tests {
             let arrived = letter(LetterState::Arrived, None);
             assert_eq!(of(arrived, action(before), true), Some(Need::Got(sent_at)));
         }
-        let launched = || Way::Launch {
-            heard: false,
-            runs: Some(false),
-        };
+        let launched = || Way::Launch { heard: false };
         assert_eq!(of(launched(), action(None), true), Some(Need::Got(sent_at)));
         assert_eq!(
             of(launched(), action(None), false),
@@ -1353,16 +1363,6 @@ mod tests {
 
     /// What the action `launch` was made for, of ten minutes ago, needs.
     fn of_launch(launch: LaunchRecord, agents: Vec<UiAgent>, missed: Option<&str>) -> Option<Need> {
-        of_program(launch, agents, missed, Some(false))
-    }
-
-    /// The same, for one whose program `runs`.
-    fn of_program(
-        launch: LaunchRecord,
-        agents: Vec<UiAgent>,
-        missed: Option<&str>,
-        runs: Option<bool>,
-    ) -> Option<Need> {
         let snapshot = Snapshot {
             agents,
             ..Snapshot::default()
@@ -1373,9 +1373,10 @@ mod tests {
             started_by: Some(Asker::person()),
             started_at: Some(NOW - 600_000),
             missed: missed.map(str::to_owned),
+            nobody_at: missed.map(|_| NOW - 1000),
             ..Action::default()
         };
-        let ways = HashMap::from([(1, Way::Launch { heard: false, runs })]);
+        let ways = HashMap::from([(1, Way::Launch { heard: false })]);
         let m = mission(vec![action], true);
         let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
         assert!(all.len() < 2, "{all:?}");
@@ -1476,17 +1477,33 @@ mod tests {
         assert_eq!(of_launch(starting, vec![namesake(false)], None), None);
     }
 
+    /// Claude Code says that it is starting. For a while that is only waited for; then who
+    /// is above reads it as a doubt, once, until something is known.
     #[test]
-    fn an_agent_whose_program_runs_is_not_said_lost() {
-        let of = |missed, runs| of_program(unproven(), Vec::new(), missed, runs);
-        let runs = Some(Need::Missed(RUNS.to_owned()));
+    fn an_agent_that_starts_for_ever_is_said_as_a_doubt() {
+        let doubt = Some(Need::Missed(UNSURE.to_owned()));
         let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
-        assert_eq!(of(None, Some(true)), runs);
-        assert_eq!(of(Some(RUNS), Some(true)), None, "said once");
-        assert_eq!(of(Some(RUNS), Some(false)), lost, "it ended");
-        // The programs could not be read: nothing is said.
-        assert_eq!(of(None, None), None);
-        assert_eq!(of(Some(RUNS), None), None);
+        let since = |ago: i64| LaunchRecord {
+            starts_at: Some(NOW - ago),
+            ..unproven()
+        };
+        let starting = |ago, missed| {
+            let launch = LaunchRecord {
+                session_id: Some("other".to_owned()),
+                ..since(ago)
+            };
+            let agent = UiAgent {
+                state: Some(AgentState::Launching),
+                ..namesake(false)
+            };
+            of_launch(launch, vec![agent], missed)
+        };
+        assert_eq!(starting(UNSURE_MS - 1, None), None);
+        assert_eq!(starting(UNSURE_MS, None), doubt);
+        assert_eq!(starting(UNSURE_MS, Some(UNSURE)), None, "said once");
+        // It is known at last.
+        assert_eq!(of_launch(since(UNSURE_MS), vec![], Some(UNSURE)), lost);
+        assert!(forbids(UNSURE) && UNSURE.contains("Do not give it again"));
     }
 
     /// A new agent was asked for, and its launch died before it had its place, or failed.
@@ -1556,19 +1573,62 @@ mod tests {
         let sees = |missed| of_launch(unproven(), vec![namesake(false)], Some(missed));
         assert_eq!(sees(MAY_RUN), lost);
         assert_eq!(sees(NEVER_CAME), None, "said once");
-        let key = |missed: Option<&str>, now| {
-            let missed = missed.map(str::to_owned);
-            missed_key(
-                "m",
-                &Action {
-                    missed,
-                    ..Action::default()
-                },
-                now,
-            )
+    }
+
+    /// One letter for each thing said, the same one when a daemon died before it wrote it.
+    #[test]
+    fn each_reason_has_one_letter_of_its_own() {
+        let key = |started_at: i64, missed: Option<(&str, i64)>, why: &str| {
+            let action = Action {
+                started_at: Some(started_at),
+                missed: missed.map(|(before, _)| before.to_owned()),
+                nobody_at: missed.map(|(_, at)| at),
+                ..Action::default()
+            };
+            missed_key("m", &action, why)
         };
-        assert_eq!(key(None, 1), key(None, 2), "the first is said once");
-        assert_ne!(key(None, 1), key(Some(NEVER_CAME), 1));
-        assert_ne!(key(Some(MAY_RUN), 1), key(Some(MAY_RUN), 2));
+        let first = key(1, None, NEVER_CAME);
+        assert_eq!(first, key(1, None, NEVER_CAME));
+        // The next launch for it failed the same way.
+        assert_ne!(first, key(2, None, NEVER_CAME));
+        // Another reason, and the first one again.
+        let starts = key(1, Some((NEVER_CAME, 5)), UNSURE);
+        let again = key(1, Some((UNSURE, 6)), NEVER_CAME);
+        let last = key(1, Some((NEVER_CAME, 7)), UNSURE);
+        let all: HashSet<&String> = [&first, &starts, &again, &last].into();
+        assert_eq!(all.len(), 4, "{all:?}");
+        assert_eq!(starts, key(1, Some((NEVER_CAME, 5)), UNSURE));
+        assert_ne!(starts, key(1, Some((NEVER_CAME, 5)), MAY_RUN));
+    }
+
+    /// A database of before: it is said lost in other words, and nothing says when.
+    #[test]
+    fn what_an_earlier_volee_said_lost_is_the_same_loss() {
+        let mut kept = serde_json::to_value(Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_at: Some(1),
+            ..Action::default()
+        })
+        .unwrap();
+        kept["missed"] = "it was launched, and never came".into();
+        let action: Action = serde_json::from_value(kept).unwrap();
+        assert_eq!(action.nobody_has_it(), Some(NEVER_CAME));
+        // It is written once, under the letter that said it.
+        let ways = |action: &Action| {
+            let way = Way::Launch { heard: false };
+            let all = HashMap::from([(1, way)]);
+            let m = mission(vec![action.clone()], true);
+            let none = HashMap::new();
+            needs(&Snapshot::default(), &none, &m, &[unproven()], &all, NOW)
+        };
+        assert_eq!(ways(&action), [(1, Need::Missed(NEVER_CAME.to_owned()))]);
+        let said = missed_key("m", &action, NEVER_CAME);
+        assert_eq!(said, format!("missed:{}", letter_key("m", &action)));
+        let written = Action {
+            nobody_at: Some(NOW),
+            ..action
+        };
+        assert_eq!(ways(&written), []);
     }
 }

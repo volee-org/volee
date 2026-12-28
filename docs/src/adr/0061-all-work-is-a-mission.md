@@ -204,14 +204,13 @@ unless `repos.<name>.versions = false`.
   - nobody else takes the place of its action, even once it is said missed, before
     somebody gives that action again.
 - **What a new agent was asked for goes to no other agent in silence.** When its launch
-  fails or brings nobody, the action stays asked, and says that the new agent never came.
+  fails or brings nobody, the action stays asked, and says that the new agent was not heard.
   The coordinator, or the lead above when nobody coordinates, reads it once in a letter
   with the two ways to go on, which the Journal keeps for the person:
   `volee mission start <name> <number> --now` launches a new agent, and the same without
   `--now` gives it to the one that is free. If the first agent comes after all while nobody
-  took the action, it has it, and a second letter says that nobody is to be launched. One
-  whose program runs unlisted is said to run, not to be lost. An action whose agent was
-  closed on it is said and given again the same way.
+  took the action, it has it, and a second letter says that nobody is to be launched. An
+  action whose agent was closed on it is said and given again the same way.
   The person sees each of these actions in For you, under `NOBODY DOES IT`, and on the top
   line: at once with nobody above, else when the coordinator or the lead did not settle it
   within five minutes of that letter, the time a question has
@@ -220,10 +219,46 @@ unless `repos.<name>.versions = false`.
   to an agent that is free, when one is; the release of a version opens its own window. It is no
   wait: no agent is held by it, and it makes no sound.
 
-  The agent is taken for not coming two minutes after it was to start, unless a program
-  still runs with its id: one that asks something in its terminal may not be listed yet.
-  One whose preparation failed or was stopped waits for the person, who gives it up before
-  the mission is closed.
+  The agent is taken for not coming two minutes after it was to start. volee only knows that
+  it was not heard, and says no more: its tab may be open on a question, such as whether its
+  folder is trusted. One whose preparation failed or was stopped waits for the person, who
+  gives it up before the mission is closed.
+
+  A client that could not start an agent says so, and says whether its program was started
+  without an answer: then the launch stays open, keeps its action, and is judged after two
+  minutes as any other. Else it is closed at once. When Claude Code says for five minutes that
+  an agent is starting, who is above reads it as a doubt, and not to give the action again.
+
+- **An agent that comes late is told so at its first words.** Nothing seen from outside says
+  for sure that no agent comes: a session in the background has nothing of its launch in its
+  command. So volee does not guess longer: it judges the agent when it speaks. The hook of its
+  own launch ([0059](0059-in-doubt-it-is-not-the-person.md)) runs before it reads its first
+  prompt, and gives the daemon the session and that prompt. When the prompt is exactly the task
+  volee launched it with, and that launch had no turn before:
+  - its action is still its own, free, only said to go to somebody, or given to another new
+    agent that read nothing yet: it does it, and its launch is open again if it was closed. The
+    first that speaks has it;
+  - another agent got it, by a letter or by its first words, or it is done, or its mission is
+    closed: it reads whose it is, or by whom it was done, and to change nothing and end its
+    turn. Who is above reads once that it came too late;
+  - its mission was closed and one of that name is open, or another one asks for the same:
+    volee does not guess. The agent works, and who is above is told.
+
+  An agent that read anything else first, or that was resumed, cleared or moved, is never
+  judged, nor is one its hook does not prove. Of the first prompt, only the session and the
+  time are kept, on the launch. Nothing is read from git or from the running programs before the
+  answer.
+
+  The agent is told, never blocked: a model may pass over these words, which is why who is above
+  is told too. The hook waits one second. When the launches are held for longer, what it did not
+  hear goes with the next hook of that session, most often `PreToolUse`, before its first tool:
+  the words are read with the result of that tool, so that one tool may have run. With no daemon,
+  or with hooks turned off, it works and nobody is told.
+
+  A letter has one key for each thing it says, so that a daemon which dies in between does not
+  say it twice. Only a reason that takes the place of another is said by a letter of its own.
+  No letter tells that the launch of a release failed: whoever launched it reads that at once,
+  and the release waits for a new yes.
 
   No letter says that something failed when somebody stopped the agent of an action before it
   read it, or gave up its launch. The coordinator, or the lead above, reads that the action

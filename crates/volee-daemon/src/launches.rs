@@ -110,6 +110,29 @@ fn is_closed(store: &Store, id: &str, from: Option<u32>) -> Result<bool, StoreEr
     }))
 }
 
+/// Writes `launch`, whose agent came after all, and opens it again when it was closed.
+/// `back` notes on `mission` what it does, in the same write. `false`, and nothing
+/// written, when that mission is closed.
+pub(crate) fn came_back(
+    store: &Store,
+    launch: &LaunchRecord,
+    mission: &str,
+    back: impl FnOnce(&mut LaunchRecord),
+    now: i64,
+) -> Result<bool, StoreError> {
+    let all = open(store)?;
+    let find = |id: &str| all.iter().find(|record| record.id == id).cloned();
+    let Some(mut of) = find(mission) else {
+        return Ok(false);
+    };
+    back(&mut of);
+    // What was written on it since it was read stays.
+    let mut own = find(&launch.id).unwrap_or_else(|| launch.clone());
+    own.first_turn.clone_from(&launch.first_turn);
+    store.put_launch_with((&own.id, &body(&own)?), (&of.id, &body(&of)?), now)?;
+    Ok(true)
+}
+
 /// Takes back a launch nobody wrote yet: a client that had no answer in time
 /// closes it, and may be read before its first call. What is kept is no launch,
 /// only the number of that process. `false`, and nothing written, when it is
@@ -125,7 +148,7 @@ pub(crate) fn not_said(record: &mut LaunchRecord) {
     record.actions = Vec::new();
     (record.version, record.wrote_at) = (None, None);
     (record.launched_by, record.starts_at) = (None, None);
-    record.plumage = None;
+    (record.plumage, record.first_turn) = (None, None);
 }
 
 /// What a client says of the session of a launch, as it is kept. The word of the

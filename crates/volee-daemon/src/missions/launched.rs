@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError};
 
 use volee_git::{Git as _, GitCli};
 use volee_mux::programs::ReadMachine;
-use volee_proto::records::{CloseParams, LaunchRecord};
+use volee_proto::records::{CloseParams, FailedParams, LaunchRecord};
 use volee_proto::roles::{LinkParams, Linked, Role};
 use volee_proto::ui::{Place, Snapshot, UiAgent};
 use volee_proto::work::{Action, Origin, Step, frozen};
@@ -541,14 +541,24 @@ async fn whole_mission(
         .cloned())
 }
 
-/// `records.close`: a client could not start what it launched.
+/// `records.close`: a client could not start what it launched. One whose agent may come
+/// all the same keeps its launch, and its action: nobody else is told to do it, and after
+/// the time a start takes it is judged as any other (ADR 0061).
 pub(crate) async fn not_started(
     shared: &Arc<Shared>,
     peer: Option<u32>,
-    params: CloseParams,
+    params: FailedParams,
 ) -> Result<volee_proto::methods::Empty, DaemonError> {
     let known = crate::ui::known_launch(shared, &params.id).await;
-    let done = crate::ui::close_record(shared, peer, params).await?;
+    let in_a_mission = |l: &LaunchRecord| l.kind == Place::Worker && l.mission.is_some();
+    if params.may_come && known.as_ref().is_some_and(in_a_mission) {
+        tracing::info!(
+            launch = params.id,
+            "a failed launch may still bring its agent"
+        );
+        return Ok(volee_proto::methods::Empty {});
+    }
+    let done = crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await?;
     if let Some(worker) = known {
         given_up(shared, worker, None).await?;
     }

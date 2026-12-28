@@ -677,12 +677,16 @@ fn an_action_nobody_has_is_a_line_with_what_to_do_of_it() {
         assert!(shown.contains("◌ 3 actions nobody does"), "{shown}");
         assert!(shown.contains("NOBODY DOES IT · 3"), "{shown}");
         assert!(shown.contains("nobody does: Draw the nests"), "{shown}");
-        assert!(
-            shown.contains("the new agent asked for never came"),
-            "{shown}"
-        );
+        // The words are cut in lines where the window ends.
+        assert!(shown.contains("Nobody does action 1: volee"), "{shown}");
         assert!(!shown.contains("TO ANSWER"), "{shown}");
     }
+    let ask = app.item(&line).unwrap().ask;
+    assert!(
+        ask.contains("volee has not heard from the new agent. If"),
+        "{ask}"
+    );
+    assert!(ask.ends_with("it may ask something there."), "{ask}");
     let labels = |app: &App, id: u32| {
         let item = app.item(&action_line("birds-nests", id)).unwrap();
         let labels = item.choices.into_iter().map(|choice| choice.label);

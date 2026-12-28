@@ -5,6 +5,7 @@
 mod acts;
 mod alive;
 mod closes;
+mod door;
 mod facts;
 mod keep;
 mod launched;
@@ -25,6 +26,7 @@ use crate::ui::LaunchStore;
 pub(crate) use acts::{act, done};
 pub(crate) use alive::{Alive, agents_of, another_lives, harness, lives_in};
 pub(crate) use closes::may_close;
+pub(crate) use door::first_words;
 pub(crate) use facts::{Looker, look};
 pub(crate) use keep::{Keeper, wait_for_an_agent, watch};
 pub(crate) use launched::{

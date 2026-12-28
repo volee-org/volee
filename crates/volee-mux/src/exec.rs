@@ -36,16 +36,32 @@ pub fn run(command: Command, input: &str, timeout: Duration) -> Result<String, S
     }
 }
 
+/// Why a program gave no answer.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NoAnswer {
+    /// It was never started.
+    #[error("{0}")]
+    NotStarted(String),
+    /// It was started, and nothing says what it did.
+    #[error("{0}")]
+    Unsaid(String),
+}
+
 /// The same, with all it said and how it ended. `Err` when it could not run or
 /// did not end in time.
-pub fn output(mut command: Command, input: &str, timeout: Duration) -> Result<Output, String> {
+pub fn output(command: Command, input: &str, timeout: Duration) -> Result<Output, String> {
+    attempt(command, input, timeout).map_err(|error| error.to_string())
+}
+
+/// The same, for whom it matters whether the program was started at all.
+pub fn attempt(mut command: Command, input: &str, timeout: Duration) -> Result<Output, NoAnswer> {
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("cannot run {program}: {error}"))?;
+        .map_err(|error| NoAnswer::NotStarted(format!("cannot run {program}: {error}")))?;
     if let Some(mut stdin) = child.stdin.take() {
         // A command that reads nothing may exit first: not an error.
         let _ = stdin.write_all(input.as_bytes());
@@ -61,12 +77,14 @@ pub fn output(mut command: Command, input: &str, timeout: Duration) -> Result<Ou
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!(
+                return Err(NoAnswer::Unsaid(format!(
                     "{program} did not answer within {} s",
                     timeout.as_secs()
-                ));
+                )));
             }
-            Err(error) => return Err(format!("cannot run {program}: {error}")),
+            Err(error) => {
+                return Err(NoAnswer::Unsaid(format!("cannot run {program}: {error}")));
+            }
         }
     };
     let until = Instant::now() + TAIL;
@@ -138,6 +156,17 @@ mod tests {
         command.arg("5");
         let error = run(command, "", Duration::from_millis(100)).unwrap_err();
         assert!(error.contains("did not answer"), "{error}");
+    }
+
+    #[test]
+    fn one_that_was_never_started_is_told_from_one_that_said_nothing() {
+        let missing = Command::new("/nowhere/volee-has-no-such-program");
+        let error = attempt(missing, "", Duration::from_secs(60)).unwrap_err();
+        assert!(matches!(error, NoAnswer::NotStarted(_)), "{error:?}");
+        let mut slow = Command::new("sleep");
+        slow.arg("5");
+        let error = attempt(slow, "", Duration::from_millis(100)).unwrap_err();
+        assert!(matches!(error, NoAnswer::Unsaid(_)), "{error:?}");
     }
 
     #[test]

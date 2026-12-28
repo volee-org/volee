@@ -39,8 +39,8 @@ use volee_proto::prepare::{
 };
 use volee_proto::questions::{AskFeedback, FeedbackParams, FeedbackRef, SetFeedbackAside};
 use volee_proto::records::{
-    CloseMissionParams, CloseParams, EndingParams, LaunchRecord, LaunchStarts, RecordsClose,
-    RecordsCloseMission, RecordsEnding, RecordsPut,
+    CloseMissionParams, CloseParams, EndingParams, FailedParams, LaunchRecord, LaunchStarts,
+    RecordsClose, RecordsCloseMission, RecordsEnding, RecordsPut,
 };
 use volee_proto::roles::{LinkParams, Role, RoleRecord, RoleSource, RolesFile, RolesLink};
 use volee_proto::trees::{
@@ -622,11 +622,7 @@ async fn an_agent_reached_through_a_link_is_where_git_says() {
 async fn a_launch_that_never_came_leaves_nothing() {
     let world = start().await;
     let before = world.branches();
-    let close = |id: &str| {
-        world
-            .client
-            .call::<RecordsClose>(CloseParams { id: id.to_owned() })
-    };
+    let close = |id: &str| world.client.call::<RecordsClose>(FailedParams::of(id));
     world.seat(world.worker("cart")).await.unwrap();
     assert!(world.branches().contains("mission/cart"));
     close("cart").await.unwrap();
@@ -2413,7 +2409,7 @@ async fn long_ago(world: &World) {
     world.rewrite(older).await;
 }
 
-const NEVER_CAME: &str = "the new agent asked for never came";
+const NEVER_CAME: &str = volee_proto::work::NEVER_CAME;
 const DO_NOT: &str = "Do not give it again";
 const GIVE: &str = "mission start cart 1 launches a new agent for it";
 
@@ -3624,6 +3620,258 @@ async fn waits_for_somebody(world: &World) {
     assert!(action.started_by.is_some(), "still asked for: {card:?}");
 }
 
+/// The client of the launch `id` says that it could not start its agent.
+async fn fails_to_start(world: &World, id: &str, may_come: bool) {
+    let params = FailedParams {
+        id: id.to_owned(),
+        may_come,
+    };
+    world.client.call::<RecordsClose>(params).await.unwrap();
+}
+
+/// A new agent, the launch `id`, has its place and the action 2 of "cart", under "boss".
+/// Its client is about to start it. Its folder.
+async fn about_to_start(world: &World, id: &str) -> PathBuf {
+    let boss = world.lead("boss").await;
+    {
+        let _by = common::run_by(boss);
+        let pid = common::a_process();
+        world.launched("cart", Some("boss"), pid).await;
+    }
+    assert!(world.act("cart", ask("More")).await.ok);
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let given = LaunchRecord {
+        id: id.to_owned(),
+        // In the background: nobody knows its session yet.
+        session_id: None,
+        ..agent.record
+    };
+    let given = world.seat(given).await.unwrap();
+    world.starts(id).await.unwrap();
+    given.seat.unwrap().folder
+}
+
+/// The launch `id` has the action 2, nobody is told that it is lost, and no other agent
+/// is launched for it.
+async fn still_has_it(world: &World, id: &str) {
+    nobody_is_told(world).await;
+    let card = world.mission("cart", |_| true).await;
+    let action = of(&card, 2);
+    let has = (action.agent.as_deref(), action.missed.as_deref());
+    assert_eq!(has, (Some(id), None), "{card:?}");
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+}
+
+/// Claude Code was asked for a session and did not name it: nothing shows it yet, and it
+/// comes a little later.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_after_its_client_gave_up_has_its_action() {
+    let world = start().await;
+    let folder = about_to_start(&world, "unnamed").await;
+    fails_to_start(&world, "unnamed", true).await;
+    still_has_it(&world, "unnamed").await;
+    let pid = common::a_process();
+    world.list("unnamed", &folder, AgentState::Working, pid);
+    world.came("unnamed", pid).await;
+    let doing = |m: &MissionCard| step(m, 2) == Some(Step::Doing);
+    let card = world.mission("cart", doing).await;
+    assert_eq!(of(&card, 2).agent.as_deref(), Some("unnamed"), "{card:?}");
+}
+
+/// Its client never started it: it is said at once, whatever runs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launch_that_never_left_is_a_failure_at_once() {
+    let world = start().await;
+    about_to_start(&world, "never-left").await;
+    fails_to_start(&world, "never-left", false).await;
+    let card = world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+    assert_eq!(of(&card, 2).nobody_has_it(), Some(NEVER_CAME), "{card:?}");
+}
+
+/// The body of the launch `id`, and whether it is open.
+fn written(world: &World, id: &str) -> (LaunchRecord, bool) {
+    let read = |body: &String| serde_json::from_str::<LaunchRecord>(body).unwrap();
+    let open = world.store.open_launches().unwrap();
+    if let Some(record) = open.iter().map(read).find(|l| l.id == id) {
+        return (record, true);
+    }
+    (
+        read(&world.store.closed_launch(id).unwrap().unwrap()),
+        false,
+    )
+}
+
+/// The agent of the launch `id` reads what it was launched with: what it is told.
+async fn begins(world: &World, id: &str) -> Option<String> {
+    let task = written(world, id).0.task.unwrap();
+    common::reads(&world.client, id, id, &task).await
+}
+
+/// The letters "boss" got that say `words`, once they had the time to come.
+async fn said_to_boss(world: &World, words: &str) -> Vec<String> {
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let letters = world.store.letters(Some("boss"), 50).unwrap();
+    let all = letters.into_iter().map(|l| l.text);
+    all.filter(|text| text.contains(words)).collect()
+}
+
+/// Puts the missions under a lead, "boss".
+async fn under_boss(world: &World) {
+    world.lead("boss").await;
+    let under = |record: &mut LaunchRecord| {
+        if record.kind == Place::Mission {
+            record.parent = Some("boss".to_owned());
+        }
+    };
+    world.rewrite(under).await;
+}
+
+/// The agent of the action 2 of "cart" is the launch `id`.
+async fn is_of(world: &World, id: &str) {
+    let has = |m: &MissionCard| of(m, 2).agent.as_deref() == Some(id);
+    world.mission("cart", has).await;
+}
+
+/// Believed lost, it reads its task once its action is another agent's: it is told to
+/// change nothing, who is above reads it once, and that agent keeps the action.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_comes_once_another_has_its_action_is_told_so() {
+    let world = start().await;
+    seated_and_lost(&world, "after-all").await;
+    under_boss(&world).await;
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.follow(*agent, "b", common::a_process()).await;
+    second.unwrap();
+    is_of(&world, "b").await;
+    let told = begins(&world, "after-all").await.unwrap();
+    assert!(
+        told.contains("is b's now. Do not do it: change nothing"),
+        "{told}"
+    );
+    // Its session is known by now: it is told once.
+    assert_eq!(begins(&world, "after-all").await, None);
+    let late = said_to_boss(&world, "came too late").await;
+    assert_eq!(late.len(), 1, "{late:#?}");
+    for name in ["\"after-all\" came too late", "is b's now"] {
+        assert!(late[0].contains(name), "{}", late[0]);
+    }
+    is_of(&world, "b").await;
+    // Its own task is no news to the one that has it.
+    assert_eq!(begins(&world, "b").await, None);
+}
+
+/// Its client said that nothing was started, and it reads its task all the same: nobody
+/// took its action, which is its own again, with its launch.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_whose_launch_was_closed_takes_its_action_back() {
+    let world = start().await;
+    about_to_start(&world, "back").await;
+    fails_to_start(&world, "back", false).await;
+    world.mission("cart", |m| of(m, 2).missed.is_some()).await;
+    assert!(!written(&world, "back").1, "closed");
+    assert!(told_again(&world, 1).await.contains(NEVER_CAME));
+    assert_eq!(begins(&world, "back").await, None);
+    is_of(&world, "back").await;
+    let (launch, is_open) = written(&world, "back");
+    assert!(is_open);
+    // Kept in the database, for a daemon that starts again: without what was typed.
+    assert_eq!(launch.first_turn.unwrap().session, "back");
+    assert_eq!(said_to_boss(&world, "after all").await.len(), 1);
+    let again = world.act("cart", at_once(2)).await;
+    assert!(!again.ok && again.launch.is_none(), "{again:?}");
+}
+
+/// Given to another new agent that read nothing yet: the first that speaks has it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn of_two_new_agents_the_first_that_reads_its_task_has_the_action() {
+    let world = start().await;
+    seated_and_lost(&world, "slow").await;
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let other = LaunchRecord {
+        id: "other".to_owned(),
+        name: "other".to_owned(),
+        session_id: None,
+        ..agent.record
+    };
+    world.seat(other).await.unwrap();
+    is_of(&world, "other").await;
+    assert_eq!(begins(&world, "slow").await, None);
+    is_of(&world, "slow").await;
+    let told = begins(&world, "other").await.unwrap();
+    assert!(
+        told.contains("action 2 of the mission \"cart\" is slow's now"),
+        "{told}"
+    );
+}
+
+/// A letter gave its action to an agent that was there, which does it, and says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_action_given_by_letter_stays_where_it_is() {
+    let world = start().await;
+    seated_and_lost(&world, "by-letter").await;
+    world.late(&written(&world, "by-letter").0, "later");
+    world
+        .rewrite(|l| {
+            if l.id == "later" {
+                l.action = Some(2)
+            }
+        })
+        .await;
+    assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
+    assert!(world.act("cart", begin(2)).await.ok);
+    is_of(&world, "cart").await;
+    let told = begins(&world, "by-letter").await.unwrap();
+    assert!(told.contains("is cart's now"), "{told}");
+    assert!(world.done("Done", &[], Some(("cart", 2))).await.ok);
+    let told = begins(&world, "later").await.unwrap();
+    assert!(told.contains("is done already, by "), "{told}");
+}
+
+/// Its mission was closed meanwhile: nothing it was asked for is wanted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_whose_mission_is_closed_changes_nothing() {
+    let world = start().await;
+    seated_and_lost(&world, "too-late").await;
+    for body in world.store.open_launches().unwrap() {
+        let launch: LaunchRecord = serde_json::from_str(&body).unwrap();
+        world.store.close_launch(&launch.id, 1).unwrap();
+    }
+    let told = begins(&world, "too-late").await.unwrap();
+    assert!(
+        told.contains("the mission \"cart\" is closed. Do not do it"),
+        "{told}"
+    );
+    assert!(!written(&world, "too-late").1, "it stays closed");
+}
+
+/// The person typed first, or a letter came: that agent works, and what volee launched it
+/// with is no first word any more. Nor is a launch volee does not know judged.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_that_read_something_else_first_is_never_stopped() {
+    let world = start().await;
+    seated_and_lost(&world, "typed").await;
+    let agent = world.act("cart", at_once(2)).await.launch.unwrap();
+    let second = world.follow(*agent, "b", common::a_process()).await;
+    second.unwrap();
+    is_of(&world, "b").await;
+    let reads = |prompt: &'static str| common::reads(&world.client, "typed", "typed", prompt);
+    assert_eq!(reads("Look at this first").await, None);
+    let first = written(&world, "typed").0.first_turn;
+    assert_eq!(first.as_ref().unwrap().session, "typed");
+    assert_eq!(begins(&world, "typed").await, None);
+    // Resumed, or cleared: another session, and other words.
+    let cleared = common::reads(&world.client, "typed", "cleared", "Go on").await;
+    assert_eq!(cleared, None);
+    assert_eq!(
+        written(&world, "typed").0.first_turn,
+        first,
+        "the first one"
+    );
+    let unknown = common::reads(&world.client, "nobody", "nobody", "Do it").await;
+    assert_eq!(unknown, None);
+}
+
 /// Its client says at once that it could not start it: what was asked stays asked, who is
 /// above reads it once, also when the daemon dies before it wrote that it said it, and
 /// whoever cannot wait gets another new agent though one is free.
@@ -3645,10 +3893,7 @@ async fn a_launch_that_fails_at_once_keeps_its_request() {
     };
     world.seat(fails).await.unwrap();
     assert!(world.done("Done", &[], Some(("cart", 1))).await.ok);
-    let failed = CloseParams {
-        id: "fails".to_owned(),
-    };
-    world.client.call::<RecordsClose>(failed).await.unwrap();
+    fails_to_start(&world, "fails", false).await;
     waits_for_somebody(&world).await;
     let first = told_again(&world, 1).await;
     let both = [
@@ -4022,10 +4267,7 @@ async fn one_that_comes_once_its_action_is_given_again_is_not_started() {
         why.contains("action 2 of the mission cart is cart's now"),
         "{why}"
     );
-    let params = CloseParams {
-        id: "given-away".to_owned(),
-    };
-    world.client.call::<RecordsClose>(params).await.unwrap();
+    fails_to_start(&world, "given-away", false).await;
     // What it leaves takes nothing from the one that has the action.
     let card = world.mission("cart", |_| true).await;
     assert!(has(&card), "{card:?}");
