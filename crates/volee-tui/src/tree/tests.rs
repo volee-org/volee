@@ -1,8 +1,10 @@
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use volee_core::AgentState::{Idle, Working};
 use volee_proto::ui::{DroneSource, Snapshot};
 
 use super::*;
+use crate::app::Effect;
 use crate::fixture::{NOW, agent, big, minutes, missions, snapshot};
 
 fn on(selected: &str, machine: Snapshot) -> App {
@@ -170,5 +172,65 @@ fn the_canvas_has_the_order_of_the_tree_at_every_size() {
         let there = app.on_the_canvas();
         let kept: Vec<_> = again.into_iter().filter(|id| there.contains(id)).collect();
         assert_eq!(there, kept, "{width}x{height}");
+    }
+}
+
+/// Every conversation `]` opens from `first`, until it comes back there.
+fn beside(app: &mut App, first: &str, key: char) -> Vec<String> {
+    let mut seen = vec![first.to_owned()];
+    loop {
+        // What just opened takes no key for a moment.
+        app.now += 1_000;
+        let code = KeyCode::Char(key);
+        let Some(Effect::View(next)) = app.key(KeyEvent::new(code, KeyModifiers::NONE)) else {
+            panic!("another agent opens after {seen:?}");
+        };
+        if next == first {
+            return seen;
+        }
+        seen.push(next);
+        assert!(seen.len() < 50, "it comes back around");
+    }
+}
+
+#[test]
+fn the_next_conversation_is_the_next_card_whatever_the_list_shows() {
+    let first = "index";
+    let mut order: Vec<String> = Vec::new();
+    // From the tree, then from the list, which has an order of its own; without
+    // and with a filter.
+    for view in ["", "v"] {
+        for filter in ["", "/index"] {
+            let mut app = on(first, big());
+            let mut buffer = ratatui::buffer::Buffer::empty(Rect::new(0, 0, 190, 50));
+            crate::draw::draw(&mut app, &mut buffer);
+            if order.is_empty() {
+                let has_one = |id: &String| app.agent(id).is_some_and(|a| a.alive);
+                order = rows(&app).into_iter().filter_map(|row| row.id).collect();
+                order.retain(has_one);
+                let at = order.iter().position(|id| id == first).unwrap();
+                order.rotate_left(at);
+                let listed = crate::rows::all(&app).into_iter().map(|item| item.id);
+                let mut listed: Vec<String> = listed.filter(|id| order.contains(id)).collect();
+                let at = listed.iter().position(|id| id == first).unwrap();
+                listed.rotate_left(at);
+                assert_ne!(listed, order, "the two orders would prove nothing");
+            }
+            for c in view.chars().chain(filter.chars()) {
+                app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+            }
+            if !filter.is_empty() {
+                app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            }
+            app.selected = Some(first.to_owned());
+            crate::draw::draw(&mut app, &mut buffer);
+            app.now += 1_000;
+            let open = app.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            assert_eq!(open, Some(Effect::View(first.to_owned())));
+            assert_eq!(beside(&mut app, first, ']'), order, "{view:?} {filter:?}");
+            let mut back = beside(&mut app, first, '[');
+            back[1..].reverse();
+            assert_eq!(back, order, "{view:?} {filter:?}");
+        }
     }
 }
