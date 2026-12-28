@@ -139,8 +139,8 @@ The programs its agents started and that outlive them are asked to quit, never
 forced, when they are proven to be the mission's. Those that only work in one
 of its worktrees are listed (name, pid, since, directory) and left alone. A worktree where a program
 still runs is kept. `--dry-run` says which is which.
-A worktree that holds files git ignores and nothing else keeps (not build
-outputs) stays, and the report says what, how many and where; `--remove
+A worktree that holds files git ignores and nothing else keeps (not [what a build
+makes again](interface.md#what-a-build-makes-again)) stays, and the report says what, how many and where; `--remove
 <worktree>` (its folder, branch or a worker's name; repeatable) is the
 person's consent to lose them, worktree by worktree.
 With a worktree goes the local branch volee created for it, when its work is

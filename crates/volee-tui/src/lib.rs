@@ -41,6 +41,7 @@ pub mod link;
 
 pub use end::Target as EndTarget;
 pub mod launch;
+mod leaving;
 pub mod list;
 mod live;
 mod messages;
@@ -77,5 +78,6 @@ mod left_tests;
 mod screen_tests;
 
 pub use chime::Setup as SoundSetup;
+pub use leaving::{Closed, Unconfirmed};
 pub use run::{Options, RunError, demo, run};
 pub use setup::{AgentLink, Launched, RoleChoice, SetupHost};

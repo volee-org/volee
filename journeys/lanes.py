@@ -54,6 +54,7 @@ ALONE = {
     "animations": "it measures the processor volee takes",
     "many-worktrees": "it wants the first rows within a second",
     "command-hooks": "it measures what a hook costs",
+    "older-daemon": "it builds a second volee",
     "stale-window": "it builds a second volee",
 }
 

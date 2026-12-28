@@ -542,13 +542,15 @@ fn judge(
     }
     let lost = sensitive.lost_words();
     let consented = lost.is_some();
-    if let Some(why) = lost.filter(|_| !allowed(allow, &names, row)) {
-        // Clean to git, but not empty: only the person may give it up.
+    let unknown = sensitive.unknown().is_some();
+    if let Some(why) = lost.filter(|_| unknown || !allowed(allow, &names, row)) {
+        // Clean to git, but not empty: only the person may give it up, and nobody
+        // what is not known.
         return Judged::Kept(Note {
             name: names,
             branch: row.branch.clone(),
             why,
-            consent: Some(consent_word(row)),
+            consent: (!unknown).then(|| consent_word(row)),
             open: None,
         });
     }
@@ -1616,6 +1618,7 @@ fn occupied(tidy: &Tidy, left: &[Program], terminals: &[u32]) -> Option<Note> {
 /// Keeps a worktree that now holds ignored files nobody agreed to lose.
 fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
     if tidy.consented {
+        // The daemon still keeps one that holds what volee cannot read.
         return None;
     }
     let why = now.lost_words()?;
@@ -1626,6 +1629,7 @@ fn guard(tidy: &Tidy, now: &Sensitive) -> Option<Note> {
         consent: tidy
             .path
             .file_name()
+            .filter(|_| now.unknown().is_none())
             .map(|f| f.to_string_lossy().into_owned()),
         open: None,
     })

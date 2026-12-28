@@ -775,13 +775,14 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     // listed with that reason, and the removal itself refuses.
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(exclude, "lab/\ntarget/\n").unwrap();
-    for (dir, file) in [("lab", "results.db"), ("target", "build")] {
+    std::fs::write(exclude, "lab/\ndist/\nout/\n__pycache__/\n").unwrap();
+    // `dist` and `out` were filled by hand: no tool that makes them is there.
+    for dir in ["lab", "dist", "out", "__pycache__"] {
         std::fs::create_dir_all(daemon.worktree.join(dir)).unwrap();
-        std::fs::write(daemon.worktree.join(dir).join(file), "12345").unwrap();
+        std::fs::write(daemon.worktree.join(dir).join("results.db"), "12345").unwrap();
     }
     let why = "it holds files git ignores and nothing else keeps, which removing it would lose: \
-               lab/ (1 file, 5 B)";
+               dist/ (1 file, 5 B), lab/ (1 file, 5 B), out/ (1 file, 5 B)";
     let list = client
         .call::<WorktreesList>(ListWorktrees::default())
         .await
@@ -801,8 +802,23 @@ async fn the_socket_merges_only_the_tip_that_was_read_then_tidies_with_that_proo
     assert_eq!(kept.message, format!("Kept: {why}"));
     assert!(daemon.worktree.join("lab/results.db").is_file());
 
-    // Only the person's word for this worktree lets them go.
+    // Nobody agrees to lose what is not known.
     tidy.lose_ignored = true;
+    let lab = daemon.worktree.join("lab");
+    let open =
+        |mode| std::fs::set_permissions(&lab, std::fs::Permissions::from_mode(mode)).unwrap();
+    open(0o000);
+    let kept = client.call::<WorktreesTidy>(tidy.clone()).await.unwrap();
+    open(0o755);
+    assert!(!kept.ok);
+    assert!(
+        kept.message.contains("could not read lab/"),
+        "{}",
+        kept.message
+    );
+    assert!(daemon.worktree.join("dist/results.db").is_file());
+
+    // Only the person's word for this worktree lets them go.
     let removed = client.call::<WorktreesTidy>(tidy).await.unwrap();
     assert!(removed.ok, "{}", removed.message);
     assert!(!daemon.worktree.exists());
@@ -1314,15 +1330,15 @@ async fn a_lead_merges_and_tidies_what_is_under_it_and_nobody_else_does() {
     // Files git ignores: refused, and its own consent is not the person's.
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(exclude, "lab/\n").unwrap();
-    std::fs::create_dir_all(daemon.worktree.join("lab")).unwrap();
-    std::fs::write(daemon.worktree.join("lab/results.db"), "12345").unwrap();
+    std::fs::write(exclude, "out/\n").unwrap();
+    std::fs::create_dir_all(daemon.worktree.join("out")).unwrap();
+    std::fs::write(daemon.worktree.join("out/results.db"), "12345").unwrap();
     for lose in [false, true] {
         let kept = tidy(BOSS, false, lose).await.unwrap();
         assert!(!kept.ok && kept.message.contains("git ignore"), "{kept:?}");
     }
-    assert!(daemon.worktree.join("lab/results.db").is_file());
-    std::fs::remove_dir_all(daemon.worktree.join("lab")).unwrap();
+    assert!(daemon.worktree.join("out/results.db").is_file());
+    std::fs::remove_dir_all(daemon.worktree.join("out")).unwrap();
     let would = tidy(BOSS, true, false).await.unwrap();
     assert!(would.ok && daemon.worktree.is_dir(), "{would:?}");
     let gone = tidy(BOSS, false, false).await.unwrap();
@@ -1569,6 +1585,7 @@ async fn a_lead_sets_aside_what_no_other_lead_has() {
 /// Work nothing proves is put away on the person's word: the worktree goes, the
 /// branch stays, and the Journal says how to take it up again (ADR 0058).
 #[tokio::test]
+#[allow(clippy::too_many_lines)] // One piece of work, from its refusals to its way back.
 async fn the_person_sets_aside_work_nothing_proves() {
     let options = Options {
         personal_rules: None,
@@ -1618,9 +1635,15 @@ async fn the_person_sets_aside_work_nothing_proves() {
     kept(ask(Some(&tip), None).await.unwrap(), "uncommitted changes");
     let exclude = daemon.repo.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    std::fs::write(&exclude, "draft\n").unwrap();
+    std::fs::write(&exclude, "draft\nout/\n").unwrap();
     kept(ask(None, None).await.unwrap(), "draft");
     std::fs::remove_file(&draft).unwrap();
+    // The name of a build, and nothing that makes it.
+    let out = daemon.worktree.join("out");
+    std::fs::create_dir(&out).unwrap();
+    std::fs::write(out.join("notes.md"), "x").unwrap();
+    kept(ask(Some(&tip), None).await.unwrap(), "out/ (1 file");
+    std::fs::remove_dir_all(&out).unwrap();
     let mut shell = std::process::Command::new("sleep")
         .arg("60")
         .current_dir(&daemon.worktree)

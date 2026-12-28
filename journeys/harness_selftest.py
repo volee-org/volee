@@ -177,10 +177,10 @@ def check_fence(root):
         done = [pool.submit(fenced, root, n, act) for n, (_, act) in enumerate(acts)]
         for (what, _), one in zip(acts, done):
             status, said, log, intact, _ = one.result()
+            held = (status == 1 and intact and "stopped" in log and "the end" not in log
+                    and any(line.startswith("STOP") for line in said))
             check("a run that " + what + " is stopped, named, and changed nothing",
-                  status == 1 and intact and "stopped" in log and "the end" not in log
-                  and any(line.startswith("STOP") for line in said),
-                  "" if status == 1 and intact and "stopped" in log else (status, intact, said, log))
+                  held, "" if held else (status, intact, said, log))
         status, said, log, _, saw = quiet.result()
         check("the person changes the same files beside a run: it goes to its end and passes",
               status == 0 and saw and "the end" in log and said[-1].startswith("PASS"),

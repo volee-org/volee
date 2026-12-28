@@ -131,6 +131,14 @@ impl App {
         self.show_setting(kept);
     }
 
+    /// The changes that wait for the answer to the one sent.
+    pub(crate) fn settings_to_ask(&self) -> impl Iterator<Item = &str> {
+        self.changing
+            .next
+            .iter()
+            .map(|next| next.params.key.as_str())
+    }
+
     /// What the daemon said of the change sent; the next one goes.
     pub(crate) fn setting_said(&mut self, said: &Acted) -> Option<Effect> {
         let asked = self.changing.sent.take()?;

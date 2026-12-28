@@ -1101,7 +1101,10 @@ fn remove_unused(
         return Err("another branch, or none, is checked out in it".to_owned());
     }
     let found = volee_git::sensitive::inspect(&view.folder, None);
-    if found.unread || found.modified > 0 || found.untracked_total > 0 {
+    if let Some(why) = found.unknown() {
+        return Err(why);
+    }
+    if found.modified > 0 || found.untracked_total > 0 {
         return Err("it holds changes".to_owned());
     }
     let own = |path: &str| {

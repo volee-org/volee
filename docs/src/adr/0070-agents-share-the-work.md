@@ -18,7 +18,9 @@ agents at once was told to the lead only.
    given: an agent does not see the conversation it comes from.
 2. **Without it, the work is cut first** into parts that do not block each other, and those
    that are ready start together. A part that needs another one says which and starts when
-   that one is delivered. One part stays one part.
+   that one is delivered. One part stays one part. Each agent is started by a plain command
+   of its own, several in the same response: played with a real coordinator, the auto mode of
+   Claude Code refused a script that started three, and nobody was.
 3. **Deliveries are small**, each as soon as it stands on its own. Checks run at the same
    time when they do not hinder each other; what takes the whole machine is reserved, short
    and announced. When an agent waits, what holds it is lifted first.
