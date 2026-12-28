@@ -451,7 +451,7 @@ mod tests {
     #[test]
     fn every_key_goes_to_the_tool_and_quitting_it_gives_volee_back_as_it_was() {
         let mut app = app();
-        key(&mut app, KeyCode::Char('2'));
+        key(&mut app, KeyCode::Char('v'));
         let before = screen(&mut app, 190, 50);
         started(app.diff_asked(compared(), Installed::default()));
         for code in [

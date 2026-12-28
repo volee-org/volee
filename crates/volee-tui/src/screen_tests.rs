@@ -870,7 +870,7 @@ fn closed_missions_stay_reachable_once_every_session_is_gone() {
     let mut app = app();
     app.take(snapshot);
     screen(&mut app, 80, 24);
-    press(&mut app, &[KeyCode::Esc]);
+    press(&mut app, &[KeyCode::Tab]);
     while app.selected.as_deref() != Some(crate::app::CLOSED) {
         press(&mut app, &[KeyCode::Down]);
     }
@@ -957,6 +957,10 @@ fn the_hooks_lead_wraps_instead_of_being_cut() {
         let mut app = app();
         app.take(snapshot.clone());
         app.selected = Some(id.clone());
+        if columns == 80 {
+            // No rail there, and nothing under it: its card has it.
+            press(&mut app, &[KeyCode::Char('o')]);
+        }
         let shown = screen(&mut app, columns, rows);
         let flat = shown.split_whitespace().collect::<Vec<_>>().join(" ");
         for part in ["it joins at its next turn", "volee agents setup"] {
@@ -1073,7 +1077,7 @@ fn finished_work_stays_to_read_after_its_agent_ended_and_dot_lists_the_ended() {
 #[test]
 fn an_ended_agent_whose_work_landed_leaves_every_count() {
     let mut app = with_ended_finished_worker();
-    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     assert!(header(&mut app).contains("2 to read"));
     assert_eq!(app.hidden_words(), "1 ended session, 3 old launches");
     for agent in &mut app.snapshot.agents {
@@ -1230,7 +1234,7 @@ fn l_asks_where_a_session_goes_and_records_it_without_typing_in_it() {
 fn the_band_counts_the_sessions_without_a_role_and_the_panel_says_where_a_role_comes_from() {
     let mut app = app();
     let shown = screen(&mut app, 100, 30);
-    assert!(shown.contains("without a role  ·  L links them"), "{shown}");
+    assert!(shown.contains("without a role · L links them"), "{shown}");
     assert!(!shown.contains("BACKGROUND"), "{shown}");
     // A linked session says by whom.
     for agent in &mut app.snapshot.agents {
@@ -1560,7 +1564,7 @@ fn an_expired_question_stays_in_for_you_and_says_where_to_answer() {
         assert!(waiting.iter().any(|a| a.session_id == "docs-api"));
         if width == 190 {
             let shown = screen(&mut app, width, height);
-            assert!(shown.contains("answer in its terminal"), "{shown}");
+            assert!(shown.contains("Waits for question"), "{shown}");
         }
         press(&mut app, &[KeyCode::Char('o')]);
         let sheet = screen(&mut app, width, height);
@@ -1643,7 +1647,7 @@ fn a_lost_daemon_is_said_before_an_old_window() {
 /// something is to be read. What was merged since says so, not "idle".
 #[test]
 fn finished_work_is_in_the_header_and_merged_work_says_so() {
-    let header = |app: &mut App| screen(app, 190, 50).lines().nth(1).unwrap().to_owned();
+    let header = |app: &mut App| screen(app, 190, 50).lines().next().unwrap().to_owned();
     let mut snapshot = snapshot();
     snapshot.decisions.clear();
     for agent in &mut snapshot.agents {

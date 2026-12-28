@@ -597,7 +597,7 @@ fn request(app: &mut App, buffer: &mut Buffer, area: Rect, item: &Item, all: &[L
         }
     }
     if all.len() > skip + height {
-        let more = [span(" ↓ J more ", badge(theme::DIM))];
+        let more = [span(" ↓ ctrl-d more ", badge(theme::DIM))];
         write_right(buffer, area.right(), area.bottom() - 1, &more);
     } else {
         // Its end is on screen: what was above it was read on the way.

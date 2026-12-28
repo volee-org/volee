@@ -166,7 +166,8 @@ fn the_views_and_their_actions_stay_inside() {
     assert!(screen(&mut demo, 100, 30).contains("old-links"));
     keys(&mut demo, "y");
     assert!(!screen(&mut demo, 100, 30).contains("can go"));
-    keys(&mut demo, "41");
+    keys(&mut demo, "J");
+    press(&mut demo, KeyCode::Esc);
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
@@ -196,7 +197,7 @@ fn q_leaves() {
 #[test]
 fn what_prepares_an_invented_project_is_shown() {
     let mut demo = demo();
-    keys(&mut demo, "5p");
+    keys(&mut demo, "Wp");
     let shown = screen(&mut demo, 190, 50);
     assert!(shown.contains("bun install --frozen-lockfile"), "{shown}");
     keys(&mut demo, "y");

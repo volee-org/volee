@@ -933,7 +933,7 @@ fn the_panel_says_a_result_is_cut_only_when_it_is() {
                 }
             }
         });
-        for (width, height) in [(80, 24), (190, 50)] {
+        for (width, height) in [(190, 50), (280, 84)] {
             let shown = screen(&mut app, width, height);
             assert_eq!(shown.matches(more).count(), usize::from(cut), "{shown}");
         }

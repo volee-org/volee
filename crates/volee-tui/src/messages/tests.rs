@@ -73,6 +73,11 @@ fn select(app: &mut App, session: &str) {
     later(app, GUARD_MS);
 }
 
+fn down(app: &mut App) {
+    app.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+    app.now += GUARD_MS;
+}
+
 #[test]
 fn a_digit_answers_and_goes_to_the_next_request() {
     let mut app = inbox(night());
@@ -206,9 +211,9 @@ fn a_command_cut_by_the_screen_is_read_before_it_is_answered() {
     let mut app = inbox(snapshot);
     select(&mut app, "actions-daemon");
     assert_eq!(digit(&mut app, '2'), None);
-    assert!(app.note.as_deref().is_some_and(|note| note.contains('J')));
+    assert!(app.note.as_deref().is_some_and(|note| note.contains("ctrl-d")));
     for _ in 0..80 {
-        key(&mut app, KeyCode::Char('J'));
+        down(&mut app);
     }
     assert!(digit(&mut app, '2').is_some());
 }
@@ -526,7 +531,7 @@ fn the_end_of_a_wide_command_is_read_before_it_is_allowed() {
         let mut seen = String::new();
         for _ in 0..40 {
             seen.push_str(&screen(&mut app, size));
-            key(&mut app, KeyCode::Char('J'));
+            down(&mut app);
         }
         assert!(seen.contains("src"), "{size:?}: {seen}");
         for c in &wide {
@@ -558,7 +563,7 @@ fn what_an_answer_does_is_never_cut() {
     assert!(!app.can_undo(), "the last effect was not on screen");
     let mut seen = shown;
     for _ in 0..30 {
-        app.key(KeyEvent::new(KeyCode::Char('J'), KeyModifiers::NONE));
+        app.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
         seen.push_str(&screen(&mut app, size));
     }
     // The last words of the longest one.
@@ -951,7 +956,7 @@ fn a_question_is_never_cut() {
     let size = (48, 24);
     let mut seen = screen(&mut app, size);
     for _ in 0..40 {
-        key(&mut app, KeyCode::Char('J'));
+        down(&mut app);
         seen.push_str(&screen(&mut app, size));
     }
     for word in rest.split(' ').chain(why.split(' ')) {

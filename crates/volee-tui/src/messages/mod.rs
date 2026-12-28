@@ -49,6 +49,9 @@ pub(crate) const UNDO_MS: i64 = 3_000;
 const LEAST_LEFT_MS: i64 = UNDO_MS + 2_000;
 /// How long the screen says what was done.
 const SAID_MS: i64 = 5_000;
+
+/// The lines `ctrl-d` and `ctrl-u` go through a long request by.
+const SCROLLED: u16 = 4;
 /// How long the state of an agent may still say that it asks, after its request
 /// was answered.
 const SETTLES_MS: i64 = 2_000;
@@ -442,6 +445,17 @@ impl App {
         if self.talk.picking.is_some() && self.talk.on {
             return self.story_key(key);
         }
+        // `J` opens the Journal, here as everywhere.
+        if key.modifiers.contains(KeyModifiers::CONTROL) && self.on_the_inbox() {
+            match key.code {
+                KeyCode::Char('d') => self.inbox.scroll += SCROLLED,
+                KeyCode::Char('u') => {
+                    self.inbox.scroll = self.inbox.scroll.saturating_sub(SCROLLED);
+                }
+                _ => return None,
+            }
+            return Some(None);
+        }
         match key.code {
             KeyCode::Left | KeyCode::Char('h') => return Some(self.turn_to(false)),
             KeyCode::Right | KeyCode::Char('l') => return Some(self.turn_to(true)),
@@ -471,8 +485,6 @@ impl App {
             return Some(None);
         }
         match key.code {
-            KeyCode::Char('J') => self.inbox.scroll += 1,
-            KeyCode::Char('K') => self.inbox.scroll = self.inbox.scroll.saturating_sub(1),
             KeyCode::Char('i') => {
                 let effect = self.reply_in_words();
                 self.hold_unless_it_writes();
@@ -701,7 +713,7 @@ impl App {
             return false;
         }
         if item.card.is_some() && self.act.whole != item.card {
-            self.say("Read it to its end first: J goes down.".to_owned());
+            self.say("Read it to its end first: ctrl-d goes down.".to_owned());
             return false;
         }
         true

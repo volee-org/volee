@@ -461,9 +461,9 @@ const LARGE: (i32, i32) = (37, 76);
 /// The widest it is alone, and that of what is zoomed on above others.
 const WHOLE: (i32, i32) = (72, 100);
 
-/// Under this many lines of view, counted without the panel, a lead with
-/// nothing running is one line.
-pub(crate) const SHORT: u16 = 21;
+/// Under this many lines of view, a lead with nothing running is one line: all
+/// that a terminal of 24 lines leaves is short.
+pub(crate) const SHORT: u16 = 23;
 
 /// The lines a larger card has most often, its link included.
 const USUAL: usize = 9;

@@ -132,9 +132,12 @@ fn a_q_pressed_twice_closes_a_window_and_does_not_leave_volee() {
     }
 }
 
+/// How a test comes to a screen.
+type Start = (&'static str, fn(&mut App));
+
 #[test]
 fn n_goes_to_each_that_waits_from_everywhere_and_back() {
-    let starts: [(&str, fn(&mut App)); 5] = [
+    let starts: [Start; 5] = [
         ("tree", |_| {}),
         ("list", |app| app.put_shape(Shape::List)),
         ("messages", |app| {

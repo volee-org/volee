@@ -102,7 +102,9 @@ fn the_screen_behind_a_window_fades_and_its_last_line_does_not() {
         let at = window_of(&after).expect(name);
         for position in after.area.positions() {
             let (was, is) = (&before[position], &after[position]);
-            if at.contains(position) || position.y == 39 || was.fg == Color::Reset {
+            // A label is dark on its ground: it is the ground that fades.
+            let label = was.bg != Color::Reset;
+            if at.contains(position) || position.y == 39 || was.fg == Color::Reset || label {
                 continue;
             }
             // The colors of a theme being looked at are the point.
