@@ -210,7 +210,6 @@ fn an_answer_to_another_agent_speaks_to_that_agent() {
     for text in [
         "J'attends ton signal pour compiler.",
         "Waiting for your go.",
-        "Veux-tu que je livre maintenant ?",
         "Dis-moi si je continue.",
         "Tell me which one to build.",
     ] {
@@ -223,6 +222,101 @@ fn an_answer_to_another_agent_speaks_to_that_agent() {
     ] {
         let said = found(text, to, Some("jeff"));
         assert!(said.is_some(), "{text}");
+    }
+}
+
+/// That agent reads what is sent to it, never the last words of a turn: the question
+/// there is for who reads them.
+#[test]
+fn the_question_that_ends_an_answer_to_an_agent_is_read_by_somebody_else() {
+    let asks = |text: &str| {
+        waits_for_the_person(text, Speaks::ToAnAgent, Some("jeff")).map(|found| found.asks)
+    };
+    for text in [
+        "Veux-tu que je livre maintenant ?",
+        "Répondu. Veux-tu que je continue : trier les commandes, puis les avoirs ?",
+        "The orders are ready. Do you want me to go on with the refunds?",
+        "Everything is green. Shall I start again?",
+    ] {
+        assert_eq!(asks(text), Some(true), "{text}");
+    }
+    // It names the person: only they answer.
+    for text in [
+        "All set. Does the person want the old table gone?",
+        "C'est prêt. Est-ce que la personne valide la suppression ?",
+    ] {
+        assert_eq!(asks(text), Some(false), "{text}");
+    }
+    for text in [
+        "Done. Anything else?",
+        "C'est livré. Veux-tu autre chose ?",
+        "Why did it fail?",
+        "How does it know? It reads the header first.",
+        "Should the user see an error there?",
+    ] {
+        assert_ne!(asks(text), Some(false), "{text}");
+    }
+    assert_eq!(asks("Done. Anything else?"), None);
+    assert_eq!(asks("Why did it fail?"), None);
+}
+
+/// With the word of the person asked for, it is theirs whoever is above.
+#[test]
+fn a_question_that_asks_for_an_approval_is_more_than_a_question() {
+    let asks = |text: &str| {
+        waits_for_the_person(text, Speaks::ToThePerson, Some("jeff")).map(|found| found.asks)
+    };
+    for text in [
+        "Tout est vert. Ai-je ton accord pour publier ?",
+        "Do I have your approval to delete the table?",
+    ] {
+        assert_eq!(asks(text), Some(false), "{text}");
+    }
+    for text in [
+        "Do you want me to start with the header?",
+        "Should I validate your input first?",
+    ] {
+        assert_eq!(asks(text), Some(true), "{text}");
+    }
+}
+
+#[test]
+fn a_question_sent_to_an_agent_is_known_again() {
+    let sent = questions("The export is ready.\nDo you want the export in euros or in dollars?");
+    assert_eq!(sent, ["Do you want the export in euros or in dollars?"]);
+    for (last, same) in [
+        (
+            "I asked: should the export be in euros or in dollars?",
+            true,
+        ),
+        ("Export in dollars?", true),
+        ("Do you want me to publish the release now?", false),
+        ("Do you want more?", false),
+    ] {
+        assert_eq!(is_the_same_question(&sent[0], last), same, "{last}");
+    }
+}
+
+#[test]
+fn a_question_may_say_that_it_is_for_an_agent() {
+    for text in [
+        "Done. Question for the lead: shall I deliver?",
+        "Question pour le coordinateur : je livre ?",
+        "`cart-api`, shall I deliver?",
+        "Fini. À cart-api : je livre ?",
+        "Coordinator, shall I go on?",
+    ] {
+        assert!(asks_an_agent(text, Some("cart-api")), "{text}");
+    }
+    for text in [
+        "The worker is done, shall I merge?",
+        "Le lead a répondu : je continue ?",
+        "Do you want me to go on: merge, then publish?",
+        "Done, shall I deliver?",
+        "Shall I deliver?",
+        "",
+    ] {
+        assert!(!asks_an_agent(text, Some("cart-api")), "{text}");
     }
 }
 
@@ -280,6 +374,7 @@ const VOLEE_WRITES: &[&str] = &[
 const SAYS_SO: &[&str] = &[
     "waits for the person's permission",
     "says that it waits for the person",
+    "waits for the person, in words",
     "thinks that it waits for the person",
     "seems to wait for the person",
 ];

@@ -85,4 +85,4 @@ expression: shown
 │ ◎ watch the build              │┃                                                                                                                                                                                                                                                    ┃
 │ ▫ gate.sh                      │┃                                                                                                                                                                                                                                                    ┃
 ╰ M answer  ↵ open  d diff ──────╯┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
+ LIST   ↵ open  v tree  / filter  │ M Messages 4  J Journal  W Worktrees  │ , settings  ␣ menu  ? keys  q quit

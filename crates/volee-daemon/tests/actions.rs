@@ -688,6 +688,46 @@ async fn a_write_nobody_shows_is_reported_not_delivered_with_the_fallback_to_off
     assert!(!journal(&daemon).await[0].ok);
 }
 
+/// Nobody looks at a screen, git does not answer, and the agent ends right before: a
+/// request is not refused for what volee is about to know.
+#[tokio::test]
+async fn an_agent_that_just_stopped_is_resumed_at_the_first_request_without_an_interface() {
+    let dir = tempfile::tempdir().unwrap();
+    let (hold, program) = (dir.path().join("hold"), dir.path().join("git"));
+    let wait = format!("while [ -e '{}' ]; do sleep 0.02; done", hold.display());
+    script(&program, &format!("{wait}\nexec git \"$@\""));
+    let options = Options {
+        personal_rules: None,
+        alive: false,
+    };
+    let daemon = start_with(options, Duration::from_secs(60), |evidence| {
+        let git = GitCli::with_program(&program)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        evidence.git = Some(Arc::new(git));
+    })
+    .await;
+    read_work(&daemon).await;
+    let listed = |alive: bool| ListedSession {
+        alive,
+        pid: alive.then(pid),
+        name: Some("billing".into()),
+        ..ListedSession::new(SessionKey::claude(ID), &daemon.worktree, AgentState::Done)
+    };
+    std::fs::write(&hold, "").unwrap();
+    daemon.harness.set(vec![listed(true)]);
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    daemon.harness.set(vec![listed(false)]);
+    // One listing later: the screen may still be behind it.
+    tokio::time::sleep(Duration::from_millis(110)).await;
+    let done = tokio::time::timeout(Duration::from_secs(30), ask_fix(&daemon, "Add a title."));
+    let done = done.await.expect("the request waited for git");
+    std::fs::remove_file(&hold).unwrap();
+    assert!(done.ok, "{}", done.message);
+    let log = std::fs::read_to_string(daemon.root.join("claude-args.log")).unwrap();
+    assert_eq!(log.matches("--resume").count(), 1, "{log}");
+}
+
 #[tokio::test]
 async fn a_stopped_session_is_resumed_in_the_background_with_nothing_but_the_text() {
     let daemon = start(Options {

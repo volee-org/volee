@@ -27,11 +27,12 @@ const NAME: u16 = 8;
 /// The columns of a bird at work, on the empty screen.
 const BIRD: u16 = 18;
 
-/// The three groups and the answered ones, in their order.
+/// The groups and the answered ones, in their order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Group {
     Waits,
     Opinions,
+    Above,
     ToRead,
     Answered,
 }
@@ -41,6 +42,7 @@ impl Group {
         match kind {
             Kind::ToRead => Self::ToRead,
             Kind::Opinion => Self::Opinions,
+            Kind::AsksAbove => Self::Above,
             _ => Self::Waits,
         }
     }
@@ -49,6 +51,7 @@ impl Group {
         match self {
             Self::Waits => ("TO ANSWER", bold(theme::RED)),
             Self::Opinions => ("YOUR OPINION", bold(theme::YELLOW)),
+            Self::Above => ("ANOTHER AGENT ANSWERS", bold(theme::DIM)),
             Self::ToRead => ("TO READ", bold(theme::GREEN)),
             Self::Answered => ("ANSWERED", bold(theme::DIM)),
         }

@@ -24,7 +24,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use volee_mux::{Endpoint, Pane};
 
-pub use pty::{Program, Size};
+pub use pty::{Colours, Program, Size};
 pub use screen::{Cell, Color, Frame, History, Style};
 
 /// The pane to view.
@@ -36,6 +36,8 @@ pub struct Target {
     pub pane: Pane,
     /// The agent's process: keys are relayed only while it is in front.
     pub agent_pid: u32,
+    /// What a viewer on a terminal of volee's own is told of its colours.
+    pub colours: Colours,
 }
 
 /// A key, without its release.
@@ -203,6 +205,7 @@ pub fn run(inbox: Inbox, target: &Target, size: Size, emit: &mut dyn FnMut(Updat
                 env: env.clone(),
                 unset: unset.clone(),
                 at_once: false,
+                colours: target.colours,
             };
             let watch = presence::Watch::new(&presence, tty);
             pty::serve(&program, size, Some(watch), &receiver, emit);

@@ -310,6 +310,26 @@ mod tests {
     }
 
     #[test]
+    fn an_agent_that_asked_the_one_above_is_not_called_idle() {
+        let agent = |id: &str| UiAgent {
+            session_id: id.to_owned(),
+            name: Some(id.to_owned()),
+            alive: true,
+            state: Some(volee_core::AgentState::Idle),
+            ..UiAgent::default()
+        };
+        let mut api = agent("api");
+        api.parent = Some("orders".to_owned());
+        api.asks_above = Some(volee_proto::ui::AsksAbove::default());
+        let snapshot = Snapshot {
+            agents: vec![agent("orders"), api],
+            ..Snapshot::default()
+        };
+        let text = agents(&snapshot, "volee");
+        assert!(text.contains("asked orders"), "{text}");
+    }
+
+    #[test]
     fn an_opinion_asked_for_is_said_beside_the_state_without_its_words() {
         let snapshot = Snapshot {
             agents: vec![UiAgent {

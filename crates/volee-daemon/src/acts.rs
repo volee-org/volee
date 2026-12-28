@@ -810,6 +810,94 @@ pub(crate) async fn merge(
     .await
 }
 
+/// What is known of an agent before something that may start it again is sent to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Known {
+    /// It runs, or it ended and nothing says that it goes on elsewhere.
+    Enough,
+    /// The screen is behind the listing: the next one says it.
+    NotYet(String),
+    /// It may go on elsewhere, or there is nobody to send to.
+    Refused(String),
+}
+
+/// Whether volee knows that there would be only one of it (ADR 0063). `seen` is the
+/// agent on the screen, which has the doubts; `runs` is what was listed last of its
+/// session, `None` when it has no card.
+fn known(seen: Option<&volee_proto::ui::UiAgent>, runs: Option<bool>) -> Known {
+    let Some(seen) = seen else {
+        return if runs.is_some() {
+            Known::NotYet(
+                "volee does not have this agent on its screen: it just came, or its work goes on \
+                 in another session. Look at the screen, and try again"
+                    .to_owned(),
+            )
+        } else {
+            Known::Refused("volee has no agent with this session any more".to_owned())
+        };
+    };
+    if let Some(doubt) = volee_proto::mission::doubt_of(seen) {
+        return Known::Refused(doubt);
+    }
+    let name = display_name(seen);
+    match runs {
+        // The doubt is looked for with the next screen.
+        Some(false) | None if seen.alive => Known::NotYet(format!(
+            "{name} ended a moment ago, and volee still looks whether it goes on in another \
+             session. Try again in a moment"
+        )),
+        None => Known::Refused(format!(
+            "the session of {name} ended, and Claude Code lists it no more: `{} resume {name}` \
+             starts it again",
+            volee_proto::command_name()
+        )),
+        Some(_) => Known::Enough,
+    }
+}
+
+/// How long a screen may be behind the listing. It waits for no git: a tenth of a
+/// second, and what a loaded machine adds.
+const SCREEN_CATCHES_UP: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The agent and the screen that knows it, or why nothing is sent to it. A screen that
+/// is only behind is waited for: a request is not refused for a tenth of a second.
+async fn known_agent(
+    shared: &Arc<Shared>,
+    session: &str,
+) -> Result<Result<(AgentCard, Arc<Snapshot>), String>, DaemonError> {
+    let ui = shared.ui.get().ok_or_else(|| {
+        DaemonError::Unavailable("volee just started: try again in a moment".to_owned())
+    })?;
+    let mut screens = ui.snapshots();
+    let until = tokio::time::Instant::now() + SCREEN_CATCHES_UP;
+    loop {
+        // A screen published from here on wakes this up.
+        screens.borrow_and_update();
+        // The screen may be of an older listing than the agent: `known` compares them.
+        let agent = agent_shown(shared, session).await.ok();
+        let screen = ui.with_roles();
+        let mut agents = screen.iter().flat_map(|now| &now.agents);
+        let seen = agents.find(|agent| agent.session_id == session);
+        let why = match (
+            known(seen, agent.as_ref().map(|agent| agent.alive)),
+            agent,
+            &screen,
+        ) {
+            (Known::Enough, Some(agent), Some(screen)) => {
+                return Ok(Ok((agent, Arc::clone(screen))));
+            }
+            (Known::Refused(why), ..) => return Ok(Err(why)),
+            (Known::NotYet(why), ..) => why,
+            // `known` says enough only of an agent on both.
+            (Known::Enough, ..) => "volee does not know this agent".to_owned(),
+        };
+        let next = tokio::time::timeout_at(until, screens.changed()).await;
+        if !matches!(next, Ok(Ok(()))) {
+            return Ok(Err(why));
+        }
+    }
+}
+
 /// `work.fix`.
 pub(crate) async fn fix(
     shared: &Arc<Shared>,
@@ -822,29 +910,23 @@ pub(crate) async fn fix(
     if let Err(why) = delegation::person_only(&caller, what) {
         return Ok(acted(false, why));
     }
-    let mut agent = agent_shown(shared, &params.session_id).await?;
     let actions = actions(shared)?;
+    let (mut agent, snapshot) = match known_agent(shared, &params.session_id).await? {
+        Ok(known) => known,
+        Err(why) => return Ok(acted(false, format!("Fix request NOT delivered: {why}"))),
+    };
     let handle = tokio::runtime::Handle::current();
     let launches = crate::ui::launch_store(shared).ok();
-    let snapshot = shared.ui.get().and_then(|ui| ui.with_roles());
     blocking(move || {
         if actions.claimed(&agent.session_id) {
             let why = "Fix request NOT delivered: it is being started or released right now";
             return acted(false, why.to_owned());
         }
-        // Started again, there would be two of it (ADR 0063).
-        let seen = snapshot.as_ref().and_then(|now| {
-            let mut agents = now.agents.iter();
-            agents.find(|a| a.session_id == agent.session_id)
-        });
-        if let Some(why) = seen.and_then(volee_proto::mission::doubt_of) {
-            return acted(false, format!("Fix request NOT delivered: {why}"));
-        }
         let mut taken = crate::places::Taken::default();
-        if let (Some(launches), Some(snapshot)) = (&launches, &snapshot) {
+        if let Some(launches) = &launches {
             let subject = crate::actions::subject_of(&agent);
             let runs = || actions.runs(&subject);
-            match crate::places::take_back(launches, snapshot, &subject, runs) {
+            match crate::places::take_back(launches, &snapshot, &subject, runs) {
                 Ok(place) => taken = place,
                 Err(why) => return acted(false, format!("Fix request NOT delivered: {why}")),
             }
@@ -2696,5 +2778,61 @@ mod delivery_tests {
         assert!(delivery_proof(dir.path(), Some("main"), &tip, None).is_none());
         // A guessed base proves nothing.
         assert!(delivery_proof(dir.path(), None, &tip, None).is_none());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use volee_proto::ui::{Doubt, UiAgent};
+
+    use super::{Known, known};
+
+    /// Every order in which an end, and the doubt about it, can come to a fix request.
+    #[test]
+    fn nothing_is_sent_to_an_agent_that_may_go_on_elsewhere() {
+        let ended = UiAgent {
+            session_id: "cart".to_owned(),
+            name: Some("cart".to_owned()),
+            ..UiAgent::default()
+        };
+        let runs = UiAgent {
+            alive: true,
+            ..ended.clone()
+        };
+        let doubted = UiAgent {
+            doubt: Some(Doubt {
+                session: Some("copy".to_owned()),
+                pid: None,
+            }),
+            ..ended.clone()
+        };
+        let later = |seen, listed| match known(seen, listed) {
+            Known::NotYet(why) => why,
+            other => panic!("{other:?}"),
+        };
+        let never = |seen, listed| match known(seen, listed) {
+            Known::Refused(why) => why,
+            other => panic!("{other:?}"),
+        };
+        // The screen does not have it, yet or any more.
+        for listed in [true, false] {
+            assert!(later(None, Some(listed)).contains("on its screen"));
+        }
+        assert!(never(None, None).contains("no agent with this session"));
+        // It ended, and nobody looked for a doubt yet.
+        for listed in [Some(false), None] {
+            assert!(later(Some(&runs), listed).contains("ended a moment ago"));
+        }
+        // The doubt, whether its session still has a card or not.
+        for listed in [Some(false), None] {
+            let why = never(Some(&doubted), listed);
+            assert!(why.contains("may go on in the session copy"), "{why}");
+        }
+        // No doubt, and no session to send it to.
+        assert!(never(Some(&ended), None).contains("resume cart"));
+        // It runs, or it ended and nothing says that it goes on elsewhere.
+        assert_eq!(known(Some(&runs), Some(true)), Known::Enough);
+        assert_eq!(known(Some(&ended), Some(false)), Known::Enough);
+        assert_eq!(known(Some(&ended), Some(true)), Known::Enough);
     }
 }

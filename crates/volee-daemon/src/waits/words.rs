@@ -3,6 +3,7 @@
 //! about another agent, a build or a courtesy says nothing. What it finds is
 //! called a deduction wherever it is shown.
 
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 /// The most of a message that is read, from its end.
@@ -16,7 +17,8 @@ pub(crate) enum Speaks {
     /// To the person: they started the turn, or nobody in particular did.
     ToThePerson,
     /// To the agent whose message started the turn. Only words that name the
-    /// person are about them.
+    /// person are about them, and the question it ends with: that agent never
+    /// reads the last words of a turn, only what is sent to it.
     ToAnAgent,
 }
 
@@ -79,6 +81,24 @@ const WORD: &[&str] = &[
 const OF_CODE: &[&str] = &[
     "to", "of", "in", "into", "site", "sites", "stack", "file", "files", "field", "fields", "data",
     "key", "keys", "type", "a", "au", "dans",
+];
+
+/// What a question asks for when only the person gives it.
+const APPROVAL: &[&str] = &[
+    "accord",
+    "feu",
+    "oui",
+    "go",
+    "aval",
+    "validation",
+    "autorisation",
+    "approbation",
+    "approval",
+    "yes",
+    "permission",
+    "consent",
+    "signoff",
+    "sign",
 ];
 
 /// What says that something is missing now.
@@ -815,6 +835,26 @@ const YOURS: &[&str] = &[
     "until you answer",
 ];
 
+/// Who a question may be for, and the words that say so before it: `Question for
+/// the lead: shall I deliver?`.
+const ROLES: &[&str] = &[
+    "lead",
+    "coordinator",
+    "coordinateur",
+    "coordinatrice",
+    "worker",
+];
+const FOR: &[&str] = &[
+    "question", "pour", "for", "to", "a", "au", "le", "la", "l", "the", "my", "mon", "ma", "hey",
+];
+/// The words of a question that tell nothing of what it asks have fewer letters, or
+/// are one of these.
+const TELLING: usize = 4;
+const ASKING: &[&str] = &[
+    "veux", "voulez", "peux", "pouvez", "dois", "doit", "faut", "want", "should", "shall", "would",
+    "could",
+];
+
 /// How a question that asks for no answer starts.
 const RHETORICAL: &[&str] = &["pourquoi", "why", "comment", "how", "et", "so"];
 
@@ -1250,7 +1290,18 @@ impl Sentence<'_> {
             })
     }
 
-    /// Whether the question that ends the message is for the person.
+    /// Whether a question can only be for the person: it names them, or asks for
+    /// their approval.
+    fn is_for_the_person(&self, to: Speaks) -> bool {
+        let named = |at: usize| self.person(at) && !self.of_a_user((at, at + 1));
+        (0..self.words.len()).any(named)
+            || self
+                .asked_of_them(to)
+                .iter()
+                .any(|(from, end)| (*from..*end).any(|at| APPROVAL.contains(&self.word(at))))
+    }
+
+    /// Whether the question that ends the message is for somebody who reads it.
     fn asks_them(&self) -> bool {
         let first = self.words.first().map_or("", String::as_str);
         let to_you = self.words.iter().any(|w| {
@@ -1294,9 +1345,48 @@ fn shown(sentence: &str) -> String {
 pub(crate) struct Found {
     /// The sentence that says it, on one line.
     pub(crate) sentence: String,
-    /// It is only the question the message ends with: weaker than words that
-    /// say it.
+    /// It is only the question the message ends with, and it neither names the
+    /// person nor asks for their approval: weaker than words that say it.
     pub(crate) asks: bool,
+}
+
+/// The questions of a message, to know them again.
+pub(crate) fn questions(text: &str) -> Vec<String> {
+    let mut asked = sentences(&unquoted(text));
+    asked.retain(|sentence| sentence.ends_with('?'));
+    asked
+}
+
+/// Whether `asked` and `question` ask the same: half of the telling words of the
+/// shorter one are in the other, two at least.
+pub(crate) fn is_the_same_question(asked: &str, question: &str) -> bool {
+    let telling = |text: &str| -> BTreeSet<String> {
+        let mut told = words(text);
+        told.retain(|word| word.chars().count() >= TELLING && !ASKING.contains(&word.as_str()));
+        told.into_iter().collect()
+    };
+    let (asked, question) = (telling(asked), telling(question));
+    let shared = asked.intersection(&question).count();
+    shared >= 2 && shared * 2 >= asked.len().min(question.len())
+}
+
+/// Whether the question that ends `text` says that it is for another agent: the one
+/// called `writer`, or a role.
+pub(crate) fn asks_an_agent(text: &str, writer: Option<&str>) -> bool {
+    let bare: String = text.chars().filter(|c| !matches!(c, '`' | '*')).collect();
+    let Some(question) = sentences(&bare).pop() else {
+        return false;
+    };
+    let Some((before, _)) = question.split_once([',', ':']) else {
+        return false;
+    };
+    let mut to = words(before);
+    if writer.is_some_and(|writer| to.ends_with(&words(writer)) && !words(writer).is_empty()) {
+        to.truncate(to.len() - writer.map_or(0, |writer| words(writer).len()));
+        return to.iter().all(|word| FOR.contains(&word.as_str()));
+    }
+    to.pop().is_some_and(|last| ROLES.contains(&last.as_str()))
+        && to.iter().all(|word| FOR.contains(&word.as_str()))
 }
 
 /// The sentence that says that the agent waits for the person, when its last
@@ -1338,13 +1428,16 @@ pub(crate) fn waits_for_the_person(text: &str, to: Speaks, name: Option<&str>) -
         });
     }
     let question = &sentences[last];
-    let asks = to == Speaks::ToThePerson
-        && question.ends_with('?')
-        && !read(question).says(COURTESY)
-        && read(question).asks_them();
+    if !question.ends_with('?') {
+        return None;
+    }
+    let question = read(question);
+    let rhetorical = RHETORICAL.contains(&question.word(0));
+    let theirs = !rhetorical && question.is_for_the_person(to);
+    let asks = !question.says(COURTESY) && (theirs || question.asks_them());
     asks.then(|| Found {
-        sentence: shown(question),
-        asks: true,
+        sentence: shown(&sentences[last]),
+        asks: !theirs,
     })
 }
 

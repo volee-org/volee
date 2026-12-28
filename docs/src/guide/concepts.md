@@ -176,6 +176,7 @@ lead, its mission goes under that lead with it.
 | `question` | It asked you something |
 | `waits for you` | It says that only your word unblocks it, or something else in its terminal waits for you |
 | `seems to wait` | It ended its turn with words that wait for you and asked nothing: volee's guess ([more](interface.md#an-agent-that-waits-in-its-words)) |
+| `asked <who>` | It ended its turn with a question that the agent above it has first; it waits for you when nobody answers in five minutes |
 | `failed` | It stopped on an error, such as a rate limit, and needs you |
 | `working` | Running a turn |
 | `1 wait`, `2 wait` | Idle itself while agents under it wait for you |

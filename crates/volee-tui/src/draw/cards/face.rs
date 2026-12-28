@@ -104,7 +104,11 @@ pub(in crate::draw) fn doing(app: &App, agent: &UiAgent) -> Option<String> {
         return Some(crate::prepare::step(view));
     }
     let now = || agent.doing_for.clone().or_else(|| agent.doing.clone());
-    if app.own_status(agent) == Status::Working {
+    let asked = agent.asks_above.as_ref().map(|asked| asked.why.clone());
+    if app.own_status(agent) == Status::AsksAbove && asked.is_some() {
+        // The question the agent above it has first.
+        asked
+    } else if app.own_status(agent) == Status::Working {
         now().or_else(|| sentences::last_said(agent))
     } else {
         sentences::last_said(agent).or_else(now)
@@ -431,6 +435,8 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
                 format!("{sign} {} · {next}", status.said())
             }
             _ if over || age.is_empty() => short.clone(),
+            // With the name of who has the question.
+            Status::AsksAbove => format!("{short} · {age}"),
             _ => format!("{sign} {} · {age}", status.said()),
         }
     };
@@ -441,6 +447,9 @@ fn states(app: &App, agent: &UiAgent, status: Status) -> [String; 4] {
     } else if let (Status::InWords { declared: false }, false) = (status, over) {
         // Still said to be a guess.
         format!("{sign} may wait")
+    } else if (status, over) == (Status::AsksAbove, false) {
+        // The sign is that of one that waits for the person: only the word tells.
+        format!("{sign} asked")
     } else if age.is_empty() || over || status.waits_for_you() {
         sign.to_owned()
     } else {
@@ -494,7 +503,8 @@ fn framed(app: &App, own: &mut Buffer, agent: &UiAgent, marks: &[(String, Style)
     let least = name.width().min(NAME);
     // What it wants from the person is worth more than the end of its name. Else
     // the name has the room: two missions cut short look the same.
-    let tells = status.waits_for_you() || agent.preparation.is_some();
+    let tells =
+        status.waits_for_you() || status == Status::AsksAbove || agent.preparation.is_some();
     // Its word goes before the marks too: they give way from the last, and the
     // sign is there at any width.
     let word = ways[1..3].iter().find(|word| fits(&[], word, least));

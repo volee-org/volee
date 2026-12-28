@@ -12,7 +12,7 @@ use volee_proto::questions::{FeedbackAnswer, FeedbackCard};
 use volee_proto::ui::{DecisionCard, DecisionKind, Snapshot};
 use volee_proto::waits::{Lapsed, Lost};
 
-use super::night::{in_words, journal, night, nothing_to_do};
+use super::night::{asked_above, in_words, journal, night, nothing_to_do};
 use super::*;
 use crate::act::{Call, GUARD_MS, Reply, asked};
 use crate::draw::draw;
@@ -189,6 +189,7 @@ fn every_kind() -> Vec<(&'static str, App)> {
         ),
         ("in words", on(in_words(false), "review-daemon")),
         ("said", on(in_words(true), "review-daemon")),
+        ("above", on(asked_above(), "review-daemon")),
         ("elsewhere", on(elsewhere, "review-daemon")),
         ("to read", on(night(), "absent-birds")),
         ("opinion", thinks),
@@ -581,6 +582,33 @@ fn a_wait_volee_only_guessed_is_set_aside() {
         }
         assert_eq!(shown.contains("volee thinks so"), !declared, "{shown}");
     }
+}
+
+/// Another agent has it first: it is seen, with who, and calls nobody.
+#[test]
+fn a_question_for_the_agent_above_is_a_line_and_no_call() {
+    let mut app = inbox(asked_above());
+    let agent = app.agent("review-daemon").unwrap().clone();
+    let status = app.own_status(&agent);
+    assert_eq!(status, crate::app::Status::AsksAbove);
+    assert!(!status.waits_for_you() && !status.is_to_read());
+    let above = app.above_it(&agent);
+    assert_eq!(app.words(&agent, status), format!("asked {above}"));
+    let lines = app.requests();
+    let at = lines
+        .iter()
+        .position(|line| line == "review-daemon")
+        .unwrap();
+    let waits = |line: &String| app.item(line).is_some_and(|item| item.waits());
+    assert!(
+        !lines[at..].iter().any(waits),
+        "after what waits: {lines:?}"
+    );
+    select(&mut app, "review-daemon");
+    let shown = screen(&mut app, SIZES[0]);
+    assert!(shown.contains("ANOTHER AGENT ANSWERS · 1"), "{shown}");
+    assert!(shown.contains("has it first"), "{shown}");
+    assert!(!shown.contains("to answer"), "{shown}");
 }
 
 #[test]
