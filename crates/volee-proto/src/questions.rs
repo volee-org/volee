@@ -95,10 +95,6 @@ pub const MAX_FEEDBACK: usize = 400;
 /// The longest subject, in characters.
 pub const MAX_ABOUT: usize = 60;
 
-/// The longest address shown, in bytes: what a browser is given at most (ADR
-/// 0048).
-pub const MAX_LOOK: usize = 4_096;
-
 /// How many subjects an agent has open at most.
 pub const MAX_OPEN_FEEDBACK: usize = 3;
 

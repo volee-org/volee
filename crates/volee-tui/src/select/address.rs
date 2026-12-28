@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use ratatui::layout::Position;
 use unicode_width::UnicodeWidthStr;
 
-use super::text::{Glyph, Picture, Region, address, encoded, in_address};
+use super::text::{Glyph, Picture, Region, address, in_address};
 
 /// What is said when nothing opens.
 pub(super) type Why = Cow<'static, str>;
@@ -79,9 +79,13 @@ impl Picture {
     pub(super) fn address_at(&self, region: Region, at: Position) -> Result<String, Why> {
         let at = self.whole(region, at);
         if let Some(target) = self.map.link(region.panel, at) {
-            return self
-                .linked(region, at, target)
-                .ok_or_else(|| format!("it leads to {}: not opened", encoded(target)).into());
+            return self.linked(region, at, target).ok_or_else(|| {
+                format!(
+                    "it leads to {}: not opened",
+                    volee_proto::web::encoded(target)
+                )
+                .into()
+            });
         }
         self.plain(region, at).map_err(Cow::Borrowed)
     }
