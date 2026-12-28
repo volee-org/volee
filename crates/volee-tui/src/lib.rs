@@ -30,6 +30,7 @@ mod chime;
 pub mod close;
 mod demo;
 pub mod draw;
+pub mod drawer;
 mod end;
 mod focus;
 mod gestures;

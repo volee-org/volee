@@ -6,8 +6,9 @@ use ratatui::layout::Rect;
 
 use super::app;
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Effect, Overlay, View};
+use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
+use crate::drawer::Shape;
 use crate::fixture::NOW;
 
 fn screen(app: &mut App, width: u16, height: u16) -> String {
@@ -69,7 +70,7 @@ fn the_demo_at_the_three_sizes() {
 #[test]
 fn it_opens_on_the_tree_and_on_the_permission() {
     let demo = demo();
-    assert_eq!(demo.view, View::Tree);
+    assert!(demo.uncovered(Shape::Tree));
     assert_eq!(demo.selected.as_deref(), Some("refunds-api"));
 }
 

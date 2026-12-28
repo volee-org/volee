@@ -11,7 +11,8 @@ use volee_proto::ui::{DecisionCard, DecisionKind};
 
 use super::*;
 use crate::act::{Call, GUARD_MS, Mode, Reply};
-use crate::app::{Effect, Report, View, Zone};
+use crate::app::{Effect, Report, Zone};
+use crate::drawer::{Drawer, Shape};
 use crate::fixture::{NOW, snapshot};
 use crate::live::Said;
 
@@ -244,7 +245,7 @@ fn a_request_opened_by_f2_must_be_seen_before_a_key_answers_it() {
 #[test]
 fn f2_answers_a_permission_from_a_view_opened_over_between_agents() {
     let mut app = viewing("lead-shop", vec![permission("p1", "web-checkout")]);
-    app.view = View::Messages;
+    app.put_drawer(Drawer::Messages);
     app.talk.on = true;
     app.zone = Zone::View;
     press(&mut app, KeyCode::F(2));
@@ -327,7 +328,7 @@ fn a_long_sentence_whose_view_closed_by_itself_never_reaches_the_tree() {
     // Fourteen seconds of it.
     let long = "quit, then merge 2 of them if you may do it today ".repeat(2);
     typing_does_nothing(&mut app, &long);
-    assert_eq!(app.view, View::Tree);
+    assert!(app.uncovered(Shape::Tree));
     assert_eq!(app.snapshot.decisions.len(), 1);
     assert!(matches!(app.act.mode, Mode::None));
     assert!(app.live.is_some() && !app.filtering);
@@ -552,13 +553,13 @@ fn a_sentence_after_a_key_that_opened_no_text_does_nothing() {
             ("write", Box::new(write)),
         ] {
             assert!(!app.writes(), "{case}");
-            let was = (app.view, app.act.mode.clone(), app.asks.is_some());
+            let was = (app.whats_on(), app.act.mode.clone(), app.asks.is_some());
             for c in "yes 1, no 2: merge a quiet one, ok".chars() {
                 app.now += every;
                 assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{case}: {c}");
                 screen(&mut app);
             }
-            let is = (app.view, app.act.mode.clone(), app.asks.is_some());
+            let is = (app.whats_on(), app.act.mode.clone(), app.asks.is_some());
             assert_eq!(is, was, "{case}, every {every} ms");
             assert!(app.overlay.is_none() && !app.filtering, "{case}");
             // A pause gives the keys back.
@@ -630,7 +631,7 @@ fn a_letter_held_down_gives_the_keys_back_once_released() {
         "{shown}"
     );
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
     // Those that leave never wait.
     let mut app = refused();
     assert_eq!(
@@ -668,14 +669,14 @@ fn a_sentence_after_a_key_that_was_dropped_does_nothing() {
             let shown = screen(&mut app);
             assert!(shown.contains("keys wait: this just changed"), "{shown}");
             assert!(app.overlay.is_none() && app.act.mode == Mode::None);
-            let was = (app.view, app.selected.clone());
+            let was = (app.whats_on(), app.selected.clone());
             for c in "yes 1, no 2: merge a quiet one, ok".chars() {
                 app.now += every;
                 let done = press(&mut app, KeyCode::Char(c));
                 assert_eq!(done, None, "{typed:?} every {every} ms: {c}");
                 screen(&mut app);
             }
-            assert_eq!((app.view, app.selected.clone()), was, "{typed:?}");
+            assert_eq!((app.whats_on(), app.selected.clone()), was, "{typed:?}");
             assert_eq!(app.act.mode, Mode::None, "{typed:?}");
             app.now += GUARD_MS;
             assert!(!app.guarded(), "{typed:?}");
@@ -708,7 +709,10 @@ fn a_key_that_asks_for_no_text_holds_nothing_more() {
         rested.now += GUARD_MS;
         let was = app.selected.clone();
         assert_eq!(press(&mut app, code), press(&mut rested, code), "{code:?}");
-        assert_eq!((app.view, &app.selected), (rested.view, &rested.selected));
+        assert_eq!(
+            (app.whats_on(), &app.selected),
+            (rested.whats_on(), &rested.selected)
+        );
         assert!(app.dropped_words().is_none(), "{code:?}");
         moved += u8::from(app.selected != was);
     }
@@ -720,7 +724,7 @@ fn a_key_that_asks_for_no_text_holds_nothing_more() {
         assert_eq!(press(&mut app, KeyCode::Char(c)), None);
         app.now += 250;
         press(&mut app, KeyCode::Char('2'));
-        assert_eq!(app.view == View::All, free, "{c}");
+        assert_eq!(app.uncovered(Shape::List), free, "{c}");
     }
 }
 
@@ -764,7 +768,7 @@ fn a_row_that_slides_under_the_cursor_does_not_take_the_key() {
         ],
         ..WorktreeList::default()
     };
-    app.view = View::Worktrees;
+    app.put_drawer(Drawer::Worktrees);
     app.by_itself(|app| app.reply(Reply::Worktrees(list.clone())));
     assert!(!app.guarded(), "read for the first time");
     app.act.cursor = 1;
@@ -1051,7 +1055,7 @@ fn what_commits_nothing_is_never_held_as_a_list_moves() {
     assert_eq!(press(&mut app, KeyCode::Char('q')), Some(Effect::Quit));
     let mut app = moved();
     press(&mut app, KeyCode::Char('4'));
-    assert_eq!(app.view, View::Journal);
+    assert!(app.drawn(Drawer::Journal));
     let mut app = moved();
     press(&mut app, KeyCode::Char('?'));
     assert!(matches!(app.overlay, Some(Overlay::Help)));
@@ -1095,7 +1099,7 @@ fn a_held_key_holds_the_rest_of_its_burst() {
             app.now += 15;
             assert_eq!(press(&mut app, KeyCode::Char(c)), None, "{c}");
         }
-        assert_eq!(app.view, View::Tree);
+        assert!(app.uncovered(Shape::Tree));
         assert!(app.overlay.is_none() && !app.filtering);
         // A pause ends it: that of a sentence, since `f` asks for one.
         app.now += GUARD_MS;
@@ -1199,13 +1203,13 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
         app.key(KeyEvent::new(key, held));
         assert!(app.live.is_none(), "{key:?} left");
         typing_does_nothing(&mut app, "quit, merge 2 of it");
-        assert_eq!(app.view, View::Tree);
+        assert!(app.uncovered(Shape::Tree));
         assert!(app.overlay.is_none() && matches!(app.act.mode, Mode::None));
     }
     // After a pause the keys are volee's.
     app.now += GUARD_MS;
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
     // The same for who only watched, and pressed esc to interrupt the agent.
     for wait in [0, 5_000] {
         let mut app = viewing("web-checkout", Vec::new());
@@ -1214,10 +1218,10 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
         press(&mut app, KeyCode::Esc);
         assert!(app.live.is_none());
         typing_does_nothing(&mut app, "quit that, 2 of it");
-        assert_eq!(app.view, View::Tree);
+        assert!(app.uncovered(Shape::Tree));
         app.now += GUARD_MS;
         press(&mut app, KeyCode::Char('2'));
-        assert_eq!(app.view, View::All);
+        assert!(app.uncovered(Shape::List));
     }
     // In NORMAL an esc with nothing held leaves the keys free at once.
     let mut app = viewing("web-checkout", Vec::new());
@@ -1226,7 +1230,7 @@ fn an_esc_in_the_middle_of_a_sentence_does_not_make_commands_of_the_rest() {
     app.now += 5_000;
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(app.view, View::All);
+    assert!(app.uncovered(Shape::List));
 }
 
 #[test]

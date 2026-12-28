@@ -13,7 +13,8 @@ use volee_proto::notice::NoticeState;
 use volee_proto::ui::{DecisionKind, Place, UiAgent};
 
 use crate::act::Mode;
-use crate::app::{App, CLOSED, Connection, Overlay, Report, Status, View, Zone};
+use crate::app::{App, CLOSED, Connection, Overlay, Report, Status, Zone};
+use crate::drawer::Drawer;
 
 /// Why nothing goes to the daemon.
 pub(crate) const UNREACHABLE: &str = "The daemon is unreachable: nothing can be asked of it now.";
@@ -454,7 +455,7 @@ impl App {
         if self.on_a_list() && what.needs_the_agent_in_front() {
             return no(format!(
                 "Not from the list of {}: 1 Tree, or tab, goes back to the agents.",
-                self.view.name()
+                self.named()
             ));
         }
         if !self.on_a_list() && what.needs_a_worktree_in_front() {
@@ -499,7 +500,8 @@ impl App {
     /// Whether the arrows and letters are those of Journal or Worktrees.
     pub(crate) fn on_a_list(&self) -> bool {
         self.zone == Zone::View
-            && (matches!(self.view, View::Journal | View::Worktrees) || self.talking())
+            && (matches!(self.drawer(), Some(Drawer::Journal | Drawer::Worktrees))
+                || self.talking())
             && self.open_work_of().is_none()
             && !matches!(self.act.mode, Mode::Request(_) | Mode::Reason { .. })
     }
@@ -862,9 +864,9 @@ mod tests {
                 let mut app = app.clone();
                 // A list of worktrees has its own `d`, `e` and `f`.
                 let what = match key {
-                    'd' if app.view == View::Worktrees => &Do::RowDiff,
-                    'e' if app.view == View::Worktrees => &Do::RowEdit,
-                    'f' if app.view == View::Worktrees => &Do::RowClean,
+                    'd' if app.drawn(Drawer::Worktrees) => &Do::RowDiff,
+                    'e' if app.drawn(Drawer::Worktrees) => &Do::RowEdit,
+                    'f' if app.drawn(Drawer::Worktrees) => &Do::RowClean,
                     // On a permission, `r` denies it with a reason.
                     'r' if app.can_press(Do::Deny).is_ok() => &Do::Deny,
                     _ => what,

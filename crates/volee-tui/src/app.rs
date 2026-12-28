@@ -16,47 +16,12 @@ use volee_proto::ui::{Changes, DecisionCard, DecisionKind, MissionCard, Place, S
 
 use crate::act::{Act, Call, Open};
 use crate::can::Do;
+use crate::drawer::{Drawer, Shape};
 use crate::launch::{self, Form, FormKey, Parents, Repo, Setup, Where};
 use crate::layout::Way;
 use crate::motion::Motion;
 use crate::setup::{Ask, Outcome, Reply as SetupReply, SetupHost, Step, Wizard};
 use crate::zoom::Level;
-
-/// One of the five views.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum View {
-    /// Lead, missions, workers, subagents.
-    #[default]
-    Tree,
-    /// One line per agent, the most urgent first.
-    All,
-    /// What waits for the person, then what is to read.
-    Messages,
-    /// What was done, newest first.
-    Journal,
-    /// The worktrees of the known repositories.
-    Worktrees,
-}
-
-impl View {
-    pub(crate) const ALL: [Self; 5] = [
-        Self::Tree,
-        Self::All,
-        Self::Messages,
-        Self::Journal,
-        Self::Worktrees,
-    ];
-
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Tree => "Tree",
-            Self::All => "All",
-            Self::Messages => "Messages",
-            Self::Journal => "Journal",
-            Self::Worktrees => "Worktrees",
-        }
-    }
-}
 
 /// The part of the screen the arrows move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -416,8 +381,10 @@ pub struct App {
     pub connection: Connection,
     /// This window is older than the daemon or the installed program.
     pub stale: Option<crate::stale::Stale>,
-    /// The view on screen.
-    pub view: View,
+    /// How the only screen shows the agents.
+    pub shape: Shape,
+    /// The window over it, if one is.
+    pub(crate) drawers: crate::drawer::Drawers,
     /// Where the arrows move.
     pub zone: Zone,
     /// The selected session. It never moves by itself.
@@ -480,8 +447,8 @@ pub struct App {
     pub inside: Option<&'static str>,
     /// The invented machine of the demo, when this interface is one.
     pub(crate) demo: Option<Box<crate::demo::Demo>>,
-    /// Whether the opening view was chosen, by volee or by a view key.
-    opened: bool,
+    /// Whether what volee opens on was chosen, by volee or by a key.
+    pub(crate) opened: bool,
     /// How this program is called, for the commands it suggests.
     pub command: String,
     /// The time, in milliseconds since the Unix epoch.
@@ -575,7 +542,7 @@ impl App {
             .is_some_and(|id| self.decision(id).is_some());
         // Under a conversation too: closing it comes back to that line, for as
         // long as it is one.
-        let on_a_line = self.view == View::Messages
+        let on_a_line = self.drawn(Drawer::Messages)
             && !self.talk.on
             && self
                 .selected
@@ -613,22 +580,24 @@ impl App {
                     first.map(|d| d.session_id.clone())
                 });
         }
-        // Opens once: on All until a lead or a mission exists.
+        // Opens once: as the person left it, else on the list until a lead or a
+        // mission exists.
         if !self.opened && !self.urgent().is_empty() {
             self.opened = true;
             self.zoom.opening = self.now + crate::zoom::OPENING_MS;
-            self.view = if self.newcomer() {
-                View::All
+            let by_itself = if self.newcomer() {
+                Shape::List
             } else {
-                View::Tree
+                Shape::Tree
             };
+            self.shape = self.kept.shape.unwrap_or(by_itself);
         }
         self.settle_zoom();
         self.observe();
         self.settle();
         self.settle_preparation();
         self.watch_asks();
-        (moved && self.view == View::Worktrees)
+        (moved && self.drawn(Drawer::Worktrees))
             .then(|| self.read_worktrees())
             .flatten()
     }
@@ -1183,15 +1152,15 @@ impl App {
                 let (waiting, finished) = self.column();
                 ids(waiting.into_iter().chain(finished).collect())
             }
-            _ => match self.view {
-                View::All => crate::rows::all(self)
+            _ => match (self.drawer(), self.shape) {
+                (None, Shape::List) => crate::rows::all(self)
                     .into_iter()
                     .filter(|item| !item.context)
                     .map(|item| item.id)
                     .collect(),
-                View::Messages => self.inbox_lines(),
-                View::Tree if self.level() == Level::Zoom => self.zoomed(),
-                View::Tree => crate::tree::rows(self)
+                (Some(Drawer::Messages), _) => self.inbox_lines(),
+                (None, Shape::Tree) if self.level() == Level::Zoom => self.zoomed(),
+                (None, Shape::Tree) => crate::tree::rows(self)
                     .iter()
                     .filter_map(|row| row.id.clone())
                     .collect(),
@@ -1268,8 +1237,8 @@ impl App {
 
     fn arrow(&mut self, key: KeyCode) {
         let on_rail = self.zone == Zone::Rail || self.overlay == Some(Overlay::Rail);
-        let tree = self.view == View::Tree && self.zone == Zone::View && !on_rail;
-        let all = self.view == View::All && self.zone == Zone::View && !on_rail;
+        let tree = self.uncovered(Shape::Tree) && self.zone == Zone::View && !on_rail;
+        let all = self.uncovered(Shape::List) && self.zone == Zone::View && !on_rail;
         if tree {
             match (self.level(), key) {
                 (Level::Cards, _) => return self.link_step(key),
@@ -1332,7 +1301,7 @@ impl App {
 
     /// Whether the rail is on screen, for the keys to go to.
     fn has_rail(&self) -> bool {
-        self.width >= crate::draw::NARROW && crate::layout::chrome(self.view, true).rail
+        self.width >= crate::draw::NARROW && crate::layout::chrome(self.drawer(), true).rail
     }
 
     fn zones(&self) -> Vec<Zone> {
@@ -1341,7 +1310,7 @@ impl App {
             zones.push(Zone::Rail);
         }
         zones.push(Zone::View);
-        if self.view == View::Tree && self.width >= crate::draw::WIDE {
+        if self.uncovered(Shape::Tree) && self.width >= crate::draw::WIDE {
             zones.push(Zone::Column);
         }
         zones
@@ -1551,10 +1520,7 @@ impl App {
                 self.overlay = Some(Overlay::Help);
             }
             Act::Messages => {
-                self.view = View::Messages;
-                self.opened = true;
-                self.zone = Zone::View;
-                return self.entered();
+                return self.open_drawer(Drawer::Messages);
             }
             Act::Quit => return Some(Effect::Quit),
         }
@@ -2035,9 +2001,17 @@ impl App {
                     let first = first.first().map(|a| a.session_id.clone());
                     self.selected = first;
                 }
-                self.view = View::ALL[usize::from(c as u8 - b'1')];
-                self.opened = true;
-                if self.zone == Zone::Column || matches!(c, '3'..='5') {
+                let shape = match c {
+                    '1' => Shape::Tree,
+                    '2' => Shape::List,
+                    _ => {
+                        let at = usize::from(c as u8 - b'3');
+                        return self.open_drawer(Drawer::ALL[at]);
+                    }
+                };
+                self.close_drawer();
+                self.turn_into(shape);
+                if self.zone == Zone::Column {
                     self.zone = Zone::View;
                 }
                 return self.entered();
@@ -2076,7 +2050,7 @@ impl App {
             KeyCode::Esc => {
                 if !self.filter.is_empty() {
                     self.filter.clear();
-                } else if self.view == View::Tree && !self.zoom.on.is_empty() {
+                } else if self.uncovered(Shape::Tree) && !self.zoom.on.is_empty() {
                     self.zoom_out();
                 } else if !self.has_rail() {
                     self.overlay = Some(Overlay::Rail);
@@ -2084,7 +2058,7 @@ impl App {
                     self.zone = Zone::Rail;
                 }
             }
-            KeyCode::Enter if self.view == View::All && self.on_a_heading() => {
+            KeyCode::Enter if self.uncovered(Shape::List) && self.on_a_heading() => {
                 self.toggle_heading();
             }
             KeyCode::Enter if self.selected.as_deref() == Some(CLOSED) => {
@@ -2173,7 +2147,7 @@ impl App {
                 if self.wheel(down) {
                     return None;
                 }
-                if self.view == View::Tree
+                if self.uncovered(Shape::Tree)
                     && self.zone == Zone::View
                     && matches!(self.level(), Level::Overview | Level::Zoom)
                 {

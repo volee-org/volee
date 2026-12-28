@@ -9,7 +9,8 @@ use volee_proto::disk::{Build, TreeWeight};
 use volee_proto::ui::{Place, Snapshot};
 
 use crate::act::GUARD_MS;
-use crate::app::{App, Effect, View};
+use crate::app::{App, Effect};
+use crate::drawer::Drawer;
 use crate::fixture::snapshot;
 use crate::screen_tests::screen;
 
@@ -53,7 +54,7 @@ fn app(many: usize) -> App {
     };
     app.act.worktrees_read = true;
     app.act.disk.trees = (0..many).map(|n| weight(path(n))).collect();
-    app.view = View::Worktrees;
+    app.put_drawer(Drawer::Worktrees);
     app.zone = crate::app::Zone::View;
     app.now += 10 * GUARD_MS;
     screen(&mut app, 100, 30);

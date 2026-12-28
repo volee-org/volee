@@ -1,5 +1,5 @@
 //! `view.json`, what volee remembers of the views from one start to the
-//! next: the detail of the Tree, what is folded in All, and which results of
+//! next: tree or list, the detail of the tree, what is folded in the list, and which results of
 //! missions the person read. It is state, not configuration: losing it loses nothing that matters.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,6 +7,8 @@ use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
+
+use crate::drawer::Shape;
 
 /// The name of the file inside volee's state directory.
 pub const FILE: &str = "view.json";
@@ -26,6 +28,8 @@ pub enum Detail {
 /// What the file says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kept {
+    /// Tree or list, when the person chose it; `None` lets volee choose.
+    pub shape: Option<Shape>,
     /// The detail chosen for the Tree; `None` lets volee choose.
     pub detail: Option<Detail>,
     /// The rows folded in All: sessions, and the heading of those on their own.
@@ -47,6 +51,11 @@ pub fn load(path: &Path) -> Kept {
         Map::new()
     });
     Kept {
+        shape: match map.get("shape").and_then(Value::as_str) {
+            Some("tree") => Some(Shape::Tree),
+            Some("list") => Some(Shape::List),
+            _ => None,
+        },
         detail: match map.get("detail").and_then(Value::as_str) {
             Some("overview") => Some(Detail::Overview),
             Some("cards") => Some(Detail::Cards),
@@ -76,8 +85,12 @@ pub fn save(path: &Path, kept: &Kept) -> io::Result<()> {
         Detail::Overview => "overview",
         Detail::Cards => "cards",
     });
+    let shape = kept.shape.map(|shape| match shape {
+        Shape::Tree => "tree",
+        Shape::List => "list",
+    });
     let mut text = serde_json::to_string_pretty(&json!({
-        "detail": detail, "folded": kept.folded, "read": kept.read,
+        "shape": shape, "detail": detail, "folded": kept.folded, "read": kept.read,
         "full": kept.full,
     }))?;
     text.push('\n');
@@ -118,6 +131,10 @@ mod tests {
         assert_eq!(load(&file), Kept::default());
         for detail in [None, Some(Detail::Overview), Some(Detail::Cards)] {
             let kept = Kept {
+                shape: detail.map(|detail| match detail {
+                    Detail::Overview => Shape::List,
+                    Detail::Cards => Shape::Tree,
+                }),
                 detail,
                 read: BTreeMap::from([("mission-a".to_owned(), 12)]),
                 full: detail.is_none(),
@@ -131,6 +148,22 @@ mod tests {
         save(&file, &Kept::default()).unwrap();
         std::fs::write(&file, "{ broken").unwrap();
         assert_eq!(load(&file), Kept::default());
+    }
+
+    /// A file of 0.29 has no shape, and one of a later version may have another.
+    #[test]
+    fn a_shape_that_is_missing_or_unknown_leaves_the_rest_and_the_choice_to_volee() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE);
+        for shape in ["", r#""shape": "globe","#, r#""shape": 3,"#] {
+            let text =
+                format!(r#"{{ {shape} "detail": "cards", "folded": ["lead"], "full": true }}"#);
+            std::fs::write(&file, text).unwrap();
+            let kept = load(&file);
+            assert_eq!(kept.shape, None, "{shape}");
+            assert_eq!(kept.detail, Some(Detail::Cards), "{shape}");
+            assert!(kept.full && kept.folded.contains("lead"), "{shape}");
+        }
     }
 
     #[test]

@@ -15,8 +15,9 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::act::{GUARD_MS, Mode};
-use crate::app::{App, Overlay, View};
+use crate::app::{App, Overlay};
 use crate::draw::put;
+use crate::drawer::Drawer;
 use crate::live::is;
 use crate::setup::Step;
 use crate::theme::{self, bold};
@@ -235,7 +236,8 @@ impl App {
             (Some(overlay), _) => Surface::Overlay(discriminant(overlay)),
             _ => open.map_or_else(
                 || {
-                    let row = (self.view == View::Worktrees)
+                    let row = self
+                        .drawn(Drawer::Worktrees)
                         .then(|| self.tree_place())
                         .flatten()
                         .map(|place| format!("{place:?}"))
