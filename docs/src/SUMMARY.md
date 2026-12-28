@@ -97,6 +97,7 @@
   - [0071. The tree is the only screen, the rest opens over it](adr/0071-the-tree-is-the-only-screen.md)
   - [0072. An agent can ask what you think, and go on](adr/0072-an-agent-asks-what-you-think.md)
   - [0073. Text is selected from the keyboard too](adr/0073-text-is-selected-from-the-keyboard-too.md)
+  - [0074. What a command writes is shown, live](adr/0074-what-a-command-writes-is-shown.md)
   - [Template](adr/template.md)
 
 # Project

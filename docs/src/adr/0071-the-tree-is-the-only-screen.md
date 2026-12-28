@@ -112,7 +112,8 @@ when there is no room, and to see what is running in the tree, but not what has 
 15. **`+` shows all that the room allows**, in the sentences of ADR 0055 and in their order, on the
     team of the selected agent, then: what has ended, with how long it took, the last tool calls,
     the curve. On a lead, one card per mission, with each of its agents, what they do and what
-    they run. `esc` and `-` go back to the cards.
+    they run. `esc` and `-` go back to the cards. Amended by
+    [0074](0074-what-a-command-writes-is-shown.md): it stays a tree, and what runs is a card.
 
 ### The list
 
