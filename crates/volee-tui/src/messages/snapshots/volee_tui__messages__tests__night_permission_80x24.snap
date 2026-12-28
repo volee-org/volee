@@ -2,14 +2,14 @@
 source: crates/volee-tui/src/messages/tests.rs
 expression: "screen(&mut app, size)"
 ---
- VOLEE   ◉ 3 wait for you  actions-daemon   +2       ◐ 1 opinion   ✓ 2 to read
+ VOLEE   ◉ 2 wait for you  actions-daemon   +1       ◐ 1 opinion   ✓ 2 to read
 ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════ esc close ═╗
 ║  ▌ For you  2 to answer · 1 opinion · 2 to read     Between agents           ║
 ║  ──────────────────────────────────────────────────────────────────────────  ║
 ║   ◉ actions-daemon   ◉   ◐   ✓   ✓   ◷                               n next  ║
 ║                                                                              ║
 ║   O>    actions-daemon · worker of volee-0-25-0                              ║
-║   AD    ◉ asks you a permission · 4 min   its terminal asks in 5 min         ║
+║   AD    ◉ asks you a permission · 4 min   its terminal asks too              ║
 ║                                                                              ║
 ║  It wants to run this command:                                               ║
 ║   $ git push origin mission/volee-0-25-0                                     ║
@@ -19,7 +19,7 @@ expression: "screen(&mut app, size)"
 ║     1 Allow, this time only                                                  ║
 ║     2 Deny                                                                   ║
 ║     3 Allow, and do not ask again                                            ║
-║     4 Let its own terminal ask                                               ║
+║     4 Answer it in its own terminal                                          ║
 ║     i deny it, and say why in your own words                                 ║
 ║                                                                              ║
 ║                                                                              ║

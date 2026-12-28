@@ -305,8 +305,11 @@ fn role_of(app: &App, session: &str) -> String {
     }
 }
 
-/// How much changed, or how long volee still holds the request.
-fn beside_state(app: &App, item: &Item) -> Vec<Span> {
+/// How much changed, or that the agent's terminal asks as well (ADRs 0010 and
+/// 0027), in `room` columns. Near the end, how long volee still holds it. A
+/// question held by hooks written before 0.20 has no dialog: the card does not
+/// tell it apart.
+fn beside_state(app: &App, item: &Item, room: usize) -> Vec<Span> {
     if let Some((plus, minus, rest)) = &item.delta {
         return vec![
             span(format!("{plus} "), fg(theme::GREEN)),
@@ -318,15 +321,20 @@ fn beside_state(app: &App, item: &Item) -> Vec<Span> {
         return Vec::new();
     };
     let left = (ends - app.now).max(0) / 1_000;
-    let left = if left >= 60 {
-        format!("{} min", left / 60)
+    let words = if left < 60 {
+        [
+            format!("volee lets go of it in {left} s"),
+            format!("{left} s left"),
+        ]
     } else {
-        format!("{left} s")
+        [
+            "its terminal asks too: the first answer wins".to_owned(),
+            "its terminal asks too".to_owned(),
+        ]
     };
-    vec![span(
-        format!("its terminal asks in {left}"),
-        fg(theme::PEACH),
-    )]
+    let fits = words.into_iter().find(|words| words.width() <= room);
+    let said = fits.map(|words| span(words, fg(theme::PEACH)));
+    said.into_iter().collect()
 }
 
 /// Lines beside a portrait, which starts on the first one.
@@ -355,13 +363,13 @@ fn head(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     if !since.is_empty() {
         state.push(span(format!(" · {since}"), age_style(app, item)));
     }
-    let side = beside_state(app, item);
     let name = |room: usize| span(cut(&item.name, room), bold(color));
     if room == Room::Tight {
         let left = width.saturating_sub(self::width(&state) + 3);
         let mut line = vec![name(left), span("   ", soft())];
         line.extend(state);
         let used = self::width(&line);
+        let side = beside_state(app, item, width.saturating_sub(used + 2));
         let right = if used + self::width(&side) + 2 <= width {
             side
         } else {
@@ -383,6 +391,12 @@ fn head(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     if self::width(&first) + role.width() <= inner {
         first.push(span(role, fg(theme::DIM)));
     }
+    let taken = if crop == Crop::Bust {
+        0
+    } else {
+        self::width(&state) + 3
+    };
+    let side = beside_state(app, item, inner.saturating_sub(taken));
     let mut texts = vec![first, state];
     if !side.is_empty() {
         if crop == Crop::Bust {

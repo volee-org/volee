@@ -40,7 +40,7 @@ nothing chosen sends nothing and says so.
   all of them are read again and leave together.
 
 On a permission the answers are: allow this time only, deny, allow and do not ask again
-(the first rule Claude Code suggests), and let its own terminal ask. A question held for
+(the first rule Claude Code suggests), and answer it in its own terminal. A question held for
 a session of Claude Code has that last one too. Claude Code shows its own dialog in the
 agent's terminal at the same time: answer where you see it first, and the other closes.
 

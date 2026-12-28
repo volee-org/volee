@@ -17,6 +17,7 @@ and a change kept with `↵` is written to `sound.json` and read by `volee sound
 import os
 import time
 
+import common as C
 import journey as J
 
 ASK = ("Use the AskUserQuestion tool exactly once, with one question \"{q}\" "
@@ -89,16 +90,16 @@ def run(j):
     j.require("the interface shows the session", ui.sees(j.prefix + "-ask", timeout=30))
     agent.pane.type(ASK.format(q="Which colour?", a="Red", b="Blue"), pause=1)
     agent.pane.keys("Enter")
-    j.require("a question shows as a card", ui.card("Which colour?", "Blue"))
+    j.require("a question shows in Messages", C.request(ui, "Which colour?", "1 Red", "2 Blue"),
+              ui.screen())
     j.check("a second sound is played, with the interface open",
             j.wait(lambda: len(lines(played)) == 2, 15, 0.2), str(lines(played)))
     time.sleep(6)
     j.check("and still only one for that question", len(lines(played)) == 2, str(lines(played)))
     # Answered in volee this time.
-    ui.keys("o")
-    j.require("o opens the question", ui.sees("Red", "Blue", "Other answer"))
-    ui.keys("1", "Enter")
-    j.require("the question is answered in volee", ui.lacks("Which colour?", timeout=40))
+    j.require("the question is answered in volee", C.answer(ui, "1") and C.nobody_waits(ui),
+              ui.screen())
+    C.back(ui)
     time.sleep(6)
     j.check("answering in volee made no sound either", len(lines(played)) == 2,
             str(lines(played)))
