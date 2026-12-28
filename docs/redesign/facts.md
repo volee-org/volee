@@ -168,11 +168,11 @@ Say the exception in the same sentence as the rule.
 | 4 | Decides a permission for you | None in volee: a lead cannot either. Claude Code itself decides in its `auto` mode, and then **nothing reaches volee**. | `daemon/delegation.rs:540` `may_decide` |
 | 5 | Merges without a decision | An automatic merge **you turned on in your own rules**: off by default, repository by repository, never for a high risk, never when the base is a guess. **Low risk is the default, not a limit**: your own `auto_merge` function may accept a medium one, and your own `risk` function decides what is high. And a **lead** merges work under it: it is told to do so only when you ask, but volee cannot prove that you did (ADR 0036). | `rules/settings.rs:155`; `rules/defaults.rs:95`; `rules/engine.rs` `auto_merge_of_these_files`; `daemon/actions/mod.rs:600` |
 | 6 | Pushes, or deletes a remote branch | A merge through `gh` changes the remote. Whether the forge then deletes the branch is a setting of the forge. | `git/forge.rs:384` |
-| 7 | Forces the removal of a worktree | None. Uncommitted or untracked files, a lock, a living agent or program: it is kept. A file git ignores keeps it too, unless a build makes it again (`target`, `node_modules`: `git/sensitive.rs:21`). You, not a lead, may agree to lose the others, one worktree at a time. | `git/cli.rs:612` `removal_refusal`; `daemon/acts.rs:1660` |
-| 8 | Kills an agent (`SIGKILL`) | It asks it to end, with `SIGTERM` or `claude stop`: when you confirm it, when a mission is closed, or when a worker is released by its coordinator or its lead (`daemon/release.rs:54`). Closing a mission also stops **the programs its agents left**, one by one, only those proven theirs, with `SIGTERM`. `SIGKILL` is only for what volee started itself and that does not end: git after 2 s, a preparation command. | `tui/close/programs.rs:1`, `:252`; `git/command.rs:7`; `prepare/run.rs:181` |
-| 9 | Lets a repository loosen your rules | None: `.volee/rules.lua` can raise a risk, not lower it, unless you listed that repository as trusted. | `rules/engine.rs:88` |
+| 7 | Forces the removal of a worktree | None. Uncommitted or untracked files, a lock, a living agent or program: it is kept. A file git ignores keeps it too, unless its name is one builds use (`target`, `node_modules`, `build`, `out`, `dist`, `coverage`, `venv`...: `git/sensitive.rs:21`, `:192`). **It is judged by the name only**: a hand-filled `out/` goes with the worktree, unsaid. Freeing the disk is stricter, it wants the file that makes the folder again beside it (`git/builds.rs`), and only the person may (`daemon/disk.rs:255`). You, not a lead, may agree to lose the others, one worktree at a time. | `git/cli.rs:612` `removal_refusal`; `daemon/acts.rs:1660` |
+| 8 | Kills an agent (`SIGKILL`) | It asks it to end, with `SIGTERM` or `claude stop`: when you confirm it, when a mission is closed, or when a worker is released by its coordinator or its lead (`daemon/release.rs:54`). Closing a mission also stops **the programs its agents left**, one by one, only those proven theirs, with `SIGTERM`. A copy that Claude Code started instead of resuming a session is stopped at once, without asking (`daemon/actions/fix.rs:560`, `:650`; `tui/again.rs:158`). `SIGKILL` is only for what volee started itself and that does not end: git after 2 s, a preparation command. | `tui/close/programs.rs:1`, `:252`; `git/command.rs:7`; `prepare/run.rs:181` |
+| 9 | Lets a repository loosen your rules | None: `.volee/rules.lua` can raise a risk, not lower it, and its `auto_merge` and `editors` are ignored, unless you trusted that repository. **The rest applies, trusted or not**: it can choose or skip the AI review, change the held question delay, and its `finished` function decides what counts as finished work (reference/rules.md does not name that one). | `rules/engine.rs:88` |
 | 10 | Changes another setting of Claude Code | None found. | `setup/agents/claude.rs` |
-| 11 | Runs a repository's setup commands without a yes | None. Never agreed: the agent starts without them. A yes, the person's only, is for these exact commands and for the content of the files known to change what runs: a change asks again, and the agent waits. ADR 0053 says that this list of files is never complete. Variables whose names look like secrets are not passed on. | ADR 0053; `prepare/run.rs:277` |
+| 11 | Runs a repository's setup commands without a yes | None. Never agreed: the agent starts without them. A yes, the person's only, is for these exact commands and for the content of the files known to change what runs: all is read again before each command, and any content not agreed to asks again, while the agent waits (`prepare/recipe.rs:170` `changed`; `daemon/prepare.rs:618`, `:649`). ADR 0053 says that this list of files is never complete. Variables whose names look like secrets are not passed on. | ADR 0053; `prepare/run.rs:277` |
 
 **The limit to state plainly.** volee protects against an agent that oversteps,
 not against a program built to deceive. Anything that runs as you can open a
@@ -193,6 +193,7 @@ person** (`daemon/delegation.rs:134` `caller`, ADR 0059).
 | Allow or deny a permission | Yes | **Never** | Never | `daemon/delegation.rs:540` |
 | Answer an agent's question | Yes | Only with `lead = { answers = true }` (off by default), and only for agents under it | Never | `daemon/delegation.rs:275`; `config/lib.rs:408` |
 | Merge | Yes, after a confirmation | Work under it only; refused if the base is a guess, the last tests failed, or the checks fail or still run | Never | `daemon/acts.rs:697`; `daemon/actions/merge.rs:175` |
+| Deliver a worker's work into its mission's branch (forward only, no question asked) | | | The worker itself | `daemon/trees.rs:1076` |
 | Remove a worktree | Yes | Where an agent under it worked | Never, but for a release | `daemon/acts.rs:1678` |
 | Close a mission, set work aside | Yes | What is under it, or under no lead that runs | Never: a coordinator does not close its own mission | `daemon/delegation.rs:615`; `daemon/set_aside.rs:1` |
 | Release a worker that is done (end it, remove its worktree) | Yes | A worker under it | The coordinator of its mission: once its work is delivered, or when it says that another worker went on with it | `daemon/release.rs:54` |
@@ -275,10 +276,12 @@ permission at all.
 
 ## 9. What the coming versions change here
 
-Not true today: write these only once the version is out.
+Not true today: write these only once the version is out. The sentence to publish is
+always that of the version out on that day.
 
 | Version | Changes this register | Source |
 | --- | --- | --- |
+| 0.28.0, else 0.29.0 | A folder named `out`, `build` or `dist` no longer goes with a worktree on its name alone: a file beside it must show that a build makes it again. Announced, **not read in any code yet**. Section 5, line 7. The next sentences are in [security-md-fixes.md](security-md-fixes.md). | To come |
 | 0.28.0 | A new file, `~/.config/volee/settings.json`, for what is chosen inside volee; `config.lua` still wins. | ADR 0066 on `mission/volee-0-28-0` |
 | 0.28.0 | `volee tune` changes the model or effort of one agent: the daemon stops and resumes it, at rest. A new exception to section 5, line 1. No agent can change a permission mode. | ADR 0067, same branch |
 | 0.28.0 | More than three agents at once needs a yes. It is an instruction to agents, **not a lock**: do not sell it as protection. | ADR 0070, same branch |

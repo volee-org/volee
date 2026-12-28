@@ -1,11 +1,12 @@
 <!-- Page 6 de plan.md, en français. Mêmes faits que ../en/security.md, vrais pour
      la 0.27.0. À essayer avant de publier : ../to-try.md. Une exception à une
-     promesse n'est jamais seulement dans un repli <details>. -->
+     promesse n'est jamais seulement dans un repli <details>. La phrase sur les
+     dossiers jugés à leur nom change avec une version à venir : la suivante est prête
+     dans ../../security-md-fixes.md -->
 
 # Est-ce sans danger ?
 
-Ce que volee fait sur votre machine, ses limites, et comment vérifier chaque point
-vous-même. Vous êtes pressé ? Lisez le tableau. Et vous pouvez toujours [tout
+Vous êtes pressé ? Lisez le tableau. Et vous pouvez toujours [tout
 enlever](#tout-enlever).
 
 ## En bref
@@ -128,13 +129,16 @@ anglais).
 - **Il ne prépare jamais un projet sans votre oui**, par exemple pour installer ses
   paquets. Vous acceptez des commandes exactes, pas tout ce qu'elles peuvent faire.
 - **Il ne supprime jamais une copie de force.** Ce qui n'est pas enregistré dans git la
-  retient. Les fichiers que git ignore aussi, sauf ceux qu'une compilation refait, et sauf
-  si vous acceptez de les perdre.
+  retient. Les fichiers que git ignore aussi, sauf si vous acceptez de les perdre, ou s'ils
+  sont dans un dossier dont le nom sert aux compilations, comme `build`, `out` ou `dist` :
+  **volee se fie au nom**, n'y rangez donc rien à vous.
 - **Il ne supprime jamais une branche sur GitHub.** Sur votre machine, il supprime les
   siennes : quand il est prouvé que leur travail est dans la base, la branche où vous
   fusionnez, ou quand personne ne s'en est servi.
-- **Il ne tue jamais un agent.** Il lui demande de s'arrêter. Clore une mission demande
-  aussi aux programmes laissés par ses agents de s'arrêter.
+- **Il ne tue jamais un agent.** Il lui demande de s'arrêter. Sans vous le demander,
+  seulement une copie que Claude Code a démarrée par erreur. Clore une mission, ce qu'un
+  lead peut faire aussi, demande également aux programmes laissés par ses agents de
+  s'arrêter.
 
 <details><summary>Le détail de ces promesses</summary>
 
@@ -152,12 +156,17 @@ qu'il a créée si son travail est dans la base, et note la commande qui la fait
 reprend aussi une branche qu'il venait de créer, si l'agent n'a jamais démarré.
 
 **Arrêter un agent.** Quand vous le confirmez, quand sa mission est close, ou quand l'agent
-au-dessus de lui dit que son travail est livré. Les programmes laissés par une mission
+au-dessus de lui dit que son travail est livré. Quand Claude Code démarre une copie d'une
+session au lieu de la reprendre, volee arrête aussitôt cette copie. Les programmes laissés par une mission
 reçoivent la demande un par un, et seulement ceux dont il est prouvé qu'ils viennent de
 ses agents.
 
-**Les règles d'un projet.** Elles peuvent seulement rendre volee plus strict, sauf si vous
-dites que vous faites confiance à ce projet.
+**Les règles d'un projet.** Sauf si vous dites que vous faites confiance à ce projet, elles
+peuvent relever un risque, jamais l'abaisser, et jamais permettre une fusion. Elles peuvent
+quand même sauter la relecture par l'IA, ou décider de ce qui compte comme un travail fini.
+
+**Dans une mission.** Ce qu'un agent livre rejoint la branche de la mission sans qu'on vous
+le demande. volee ne fait avancer votre branche de base que par une fusion.
 
 **Un programme fait pour tromper.** Il peut ouvrir un terminal semblable au vôtre, ou
 modifier les fichiers de volee. volee arrête un agent qui sort de son rôle, pas un

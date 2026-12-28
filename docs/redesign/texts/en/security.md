@@ -1,13 +1,12 @@
 <!-- Page 6 of plan.md. Facts: sections 1 to 8 of facts.md. True of 0.27.0; section 9
      says what to change for the later versions. Checks to run before publishing:
      ../to-try.md. Goal: 900 to 1,100 words outside the <details>. An exception to a
-     promise is never only inside one. -->
+     promise is never only inside one. The sentence on folders judged by their name
+     changes with a later version: the next one is ready in ../../security-md-fixes.md -->
 
 # Is it safe?
 
-What volee does on your machine, its limits, and how to check each point yourself.
-In a hurry: the table below. And you can always [remove
-everything](#remove-everything).
+In a hurry? Read the table. And you can always [remove everything](#remove-everything).
 
 ## In short
 
@@ -118,12 +117,14 @@ a problem? [Report it privately](https://github.com/volee-org/volee/security/adv
 - **It never prepares a project without your yes**, to install its packages for
   example. You agree to exact commands, not to all they may do.
 - **It never forces the removal of a copy.** What is not committed keeps it there.
-  Files that git ignores do too, except what a build makes again, and unless you
-  accept to lose them.
+  Files that git ignores do too, unless you accept to lose them, or they are in a
+  folder with a name builds use, such as `build`, `out` or `dist`: **volee goes by the
+  name**, so keep nothing of yours there.
 - **It never deletes a branch on GitHub.** On your machine it deletes its own: once the
   work is proven to be in the base, the branch you merge into, or when nobody used it.
-- **It never kills an agent.** It asks it to stop. Closing a mission also asks the
-  programs its agents left running to stop.
+- **It never kills an agent.** It asks it to stop. Without asking you, only a copy that
+  Claude Code started by mistake. Closing a mission, which a lead may do too, also asks
+  the programs its agents left to stop.
 
 <details><summary>The details of these promises</summary>
 
@@ -140,11 +141,16 @@ work is in the base, and writes down the command that brings it back. It also ta
 back a branch it had just made, if the agent never started.
 
 **Stopping an agent.** When you confirm it, when its mission is closed, or when the
-agent above it says that its work is delivered. The programs left by a mission are
-asked one by one, only those proven to come from its agents.
+agent above it says that its work is delivered. When Claude Code starts a copy of a
+session instead of resuming it, volee stops that copy at once. The programs left by a
+mission are asked one by one, only those proven to come from its agents.
 
-**A project's own rules.** They can only make volee stricter, unless you say that you
-trust that project.
+**A project's own rules.** Unless you say that you trust that project, they can raise a
+risk, never lower it, and never allow a merge. They can still skip the AI review, or
+decide what counts as finished work.
+
+**Inside a mission.** What a worker delivers joins the mission's own branch without
+asking. volee moves your base branch only by a merge.
 
 **A program built to deceive.** It can open a terminal that looks like yours, or change
 volee's files. volee stops an agent that oversteps, not one made to cheat.
