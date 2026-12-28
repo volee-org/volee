@@ -1485,3 +1485,36 @@ fn what_it_does_is_not_said_twice_when_it_is_what_it_runs() {
     let shown = text(&draws(&mut app, (200, 56)));
     assert!(!shown.contains("Last said"), "{shown}");
 }
+
+#[test]
+fn a_mission_whose_agents_work_is_not_said_to_be_idle() {
+    // The third mission has three agents.
+    let mut machine = busy(3);
+    let chief = |a: &&mut UiAgent| a.session_id == "chief-02";
+    machine.agents.iter_mut().find(chief).unwrap().state = Some(Idle);
+    let shown = |machine: &Snapshot, selected: &str, keys: &str| {
+        let mut app = on(selected, machine.clone());
+        draws(&mut app, (200, 56));
+        for c in keys.chars() {
+            key(&mut app, KeyCode::Char(c));
+        }
+        let buffer = draws(&mut app, (200, 56));
+        let tree = app.zoom.area;
+        let rows = (tree.y..tree.bottom()).map(|y| row(&buffer, tree, y));
+        rows.collect::<Vec<_>>().join("\n")
+    };
+    for (selected, keys) in [("lead", ""), ("lead", "+"), ("chief-02", "+")] {
+        let tree = shown(&machine, selected, keys);
+        assert_eq!(tree.matches("3 at work").count(), 1, "{keys}: {tree}");
+        assert!(!tree.contains("idle"), "{keys}: {tree}");
+    }
+    assert!(!shown(&machine, "lead", "-").contains('○'));
+    // Its agents at rest too, it is.
+    for agent in &mut machine.agents {
+        if agent.session_id.starts_with("hand-02") {
+            agent.state = Some(Idle);
+        }
+    }
+    let tree = shown(&machine, "lead", "");
+    assert!(!tree.contains("at work") && tree.contains("○"), "{tree}");
+}

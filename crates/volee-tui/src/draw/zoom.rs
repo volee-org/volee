@@ -12,7 +12,7 @@ use super::cards::face::does_or_asks;
 use super::cards::{Window, border, leads_what, offer, subagent_mark};
 use super::{Frame, age, aside, color, glyph, place_of, put, sentences, since};
 use crate::act::draw::wrapped;
-use crate::app::App;
+use crate::app::{App, Status};
 use crate::launched;
 use crate::layout::Node;
 use crate::select::map;
@@ -33,8 +33,9 @@ pub(crate) const ASKS: usize = 2;
 pub(super) fn line(app: &App, window: &Window, buffer: &mut Buffer, node: &Node) {
     let agent = node.agent;
     let status = app.status(agent);
-    let state = app.call_of(agent, status).unwrap_or_else(|| color(status));
-    let state = (glyph(app, status), fg(state));
+    let shown = app.at_work(agent).map_or(status, |_| Status::Working);
+    let state = app.call_of(agent, status).unwrap_or_else(|| color(shown));
+    let state = (glyph(app, shown), fg(state));
     let selected = Some(&agent.session_id) == app.selected.as_ref();
     let mut after = Vec::new();
     let mark = if app.leads(agent) {
@@ -220,12 +221,16 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     let room = usize::try_from(width - 4).unwrap_or(0);
     let (text, dim) = (fg(theme::TEXT), fg(theme::DIM));
     let status = app.status(agent);
-    let mut state = format!("{} {}", glyph(app, status), app.words(agent, status));
     let lasts = since(app, agent);
-    if agent.preparation.is_none() && !lasts.is_empty() {
-        state = format!("{state} · {lasts}");
-    }
-    let mut lines = vec![Said::of(state, fg(color(status)))];
+    let (words, shown) = match app.at_work(agent) {
+        Some(working) => (format!("{working} at work"), Status::Working),
+        None if agent.preparation.is_none() && !lasts.is_empty() => {
+            (format!("{} · {lasts}", app.words(agent, status)), status)
+        }
+        None => (app.words(agent, status), status),
+    };
+    let state = format!("{} {words}", glyph(app, shown));
+    let mut lines = vec![Said::of(state, fg(color(shown)))];
     let mission = app.card_of(agent);
     let goal = mission.and_then(|card| card.objective.as_deref());
     let goal = goal.or(agent.objective.as_deref());
@@ -238,14 +243,11 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
         lines.push(Said::of(leads_what(app, agent), dim));
     }
     let of_lead = is_of_a_lead(app, agent);
-    if of_lead {
-        lines.extend(of_a_lead(app, agent, parts));
-    }
     let runs = tree::programs(app, agent);
     let does = sentences::does(app, agent);
     // Said again below, with since when: what it wrote last says more.
     let again = does.clone().filter(|does| {
-        app.own_status(agent) == crate::app::Status::Working
+        app.own_status(agent) == Status::Working
             && runs.iter().any(|drone| launched::repeats(does, drone))
     });
     let instead = again.and_then(|_| sentences::last_said(agent));
@@ -256,6 +258,11 @@ fn said(app: &App, agent: &UiAgent, width: i32, parts: usize) -> Vec<Said> {
     }
     let opinion = app.opinion_of(agent).map(|card| format!("◐ {}", card.text));
     tell(&mut lines, opinion, room, fg(theme::YELLOW));
+    // After the words of whoever coordinates: under the last agent they would be read
+    // as its own.
+    if of_lead {
+        lines.extend(of_a_lead(app, agent, parts));
+    }
     if app.is_mission(agent) && !of_lead {
         let out = crate::layout::overflows(app, agent, app.room().0, lines.len() + 3);
         tell(&mut lines, sentences::crew(app, agent, out), room, text);

@@ -1135,6 +1135,8 @@ fn a_zoom_on_a_lead_says_what_each_agent_does_and_runs_while_there_is_room() {
                 // Who waits for the person comes first.
                 let at = |words: &str| shown.find(words);
                 assert!(at("cart-tests") < at("cart-web"), "{shown}");
+                // The words of whoever coordinates are above its agents.
+                assert!(at("Two parts are left") < at("cart-tests  "), "{shown}");
             }
             (does, runs) = (does + usize::from(said), runs + usize::from(run));
             sizes += 1;

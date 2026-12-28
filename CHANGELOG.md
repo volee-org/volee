@@ -63,6 +63,7 @@ Upgrading:
 - When a launch seems lost, look at the card of the agent before you give its action to another one: if the first one starts late, both do the work.
 - When you ask for a new agent and its launch fails, the action goes after two minutes to an agent of the mission that is free.
 - When git stays silent for more than about two minutes, even in one repository only, finished work may leave what is to read, and other agents wait for their news. It all comes back within seconds once git answers. 0.29.0 does it too.
+- When you merge a finished work that you opened in Messages, the bottom line may say "That request is gone" and "Nothing was sent" although the merge is done. Trust the window: it says `Merged`, or why it did not merge.
 - A small screen shows Messages, the Journal and the Worktrees instead of the tree, no longer beside it.
 - In herdr, `esc` twice in quick succession then `/` may not open the filter, and what you type next acts as keys. Wait for the filter line before you type. 0.29.0 does it too.
 

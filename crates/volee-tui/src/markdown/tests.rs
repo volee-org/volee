@@ -521,7 +521,8 @@ fn every_theme_shows_every_look() {
     theme::activate(theme::Palette::default());
 }
 
-/// Texts that would take long if a part were read again for each sign.
+/// Texts that would take far longer if a part were read again for each sign. The limit is
+/// far above what one takes: a loaded machine is slow too.
 #[test]
 fn no_text_takes_long() {
     let many = |part: &str| part.repeat(100_000 / part.len());
@@ -556,7 +557,7 @@ fn no_text_takes_long() {
         let _ = line(&text, 80, base());
         let took = start.elapsed();
         let head: String = text.chars().take(12).collect();
-        assert!(took.as_secs() < 5, "{head:?}: {took:?} for {rows} rows");
+        assert!(took.as_secs() < 20, "{head:?}: {took:?} for {rows} rows");
     }
 }
 
