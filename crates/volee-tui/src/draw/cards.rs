@@ -112,9 +112,9 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
 /// The agents not whole on screen on one side, and how many of them wait for
 /// the person.
 #[derive(Clone, Copy, Default)]
-struct Gone {
-    agents: usize,
-    waits: usize,
+pub(super) struct Gone {
+    pub(super) agents: usize,
+    pub(super) waits: usize,
 }
 
 impl Gone {
@@ -147,9 +147,9 @@ impl Gone {
 
 /// What a view leaves out of sight.
 #[derive(Clone, Copy, Default)]
-struct Out {
-    above: Gone,
-    below: Gone,
+pub(super) struct Out {
+    pub(super) above: Gone,
+    pub(super) below: Gone,
 }
 
 impl Out {
@@ -175,7 +175,7 @@ impl Out {
     }
 
     /// The columns its words take on the lower edge.
-    fn low(self) -> u16 {
+    pub(super) fn low(self) -> u16 {
         let text = self.below.words("▾", u16::MAX);
         text.map_or(0, |text| u16::try_from(text.width()).unwrap_or(0) + 1)
     }
@@ -183,7 +183,7 @@ impl Out {
 
 /// How many agents are out of sight, on the edges of the frame; returns the
 /// width taken on the lower one, where `kept` is left free when it can be.
-fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
+pub(super) fn edges(buffer: &mut Buffer, area: Rect, left: u16, kept: u16, out: Out) -> u16 {
     let long = |text: &str| u16::try_from(text.width()).unwrap_or(0);
     // Over the end of a long title: the count matters more.
     if let Some(text) = out.above.words("▴", area.width.saturating_sub(12)) {
