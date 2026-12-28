@@ -103,7 +103,9 @@ test("the language taken is kept, on a page that is only in English too", async 
   await page.goto("");
   await expect(page).toHaveURL(/\/volee\/$/);
   await button(page, "Français").click();
+  await expect(page).toHaveURL(/\/volee\/fr\/$/);
   await button(page, "English").click();
+  await expect(page).toHaveURL(/\/volee\/$/);
   await page.goto("project/roadmap/");
   await expect(page.locator(".in-english")).toBeHidden();
   expect(new Set(await homeLinks(page))).toEqual(new Set(["/volee/"]));
