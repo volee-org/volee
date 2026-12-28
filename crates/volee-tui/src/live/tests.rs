@@ -2026,6 +2026,30 @@ fn a_conversation_opens_again_when_its_agent_is_back_from_a_change() {
     }
 }
 
+/// The session a copy was made of stays listed, stopped.
+#[test]
+fn the_session_the_agent_left_hides_its_copy_in_no_order() {
+    for old_first in [true, false] {
+        for change_stays in [true, false] {
+            let mut app = stopped(launched(reading(80, 24)), true);
+            let mut agents = app.snapshot.agents.iter();
+            let old = agents.find(|a| a.session_id == "api-orders").unwrap();
+            let mut old = old.clone();
+            old.alive = false;
+            if !change_stays {
+                old.change = None;
+            }
+            let mut next = changing(&app, "api-orders-2", back("api-orders-2"));
+            let at = if old_first { 0 } else { next.agents.len() };
+            next.agents.insert(at, old);
+            let opened = app.by_itself(|app| app.take(next));
+            let copy = Some(Effect::View("api-orders-2".to_owned()));
+            assert_eq!(opened, copy, "{old_first} {change_stays}");
+            assert_eq!(app.selected.as_deref(), Some("api-orders-2"));
+        }
+    }
+}
+
 #[test]
 fn no_conversation_opens_for_an_agent_that_did_not_come_back_or_was_left() {
     // One that does not run, or closed by the person: nothing opens.
