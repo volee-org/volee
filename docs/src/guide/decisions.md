@@ -64,7 +64,10 @@ without asking one, is in [the interface](interface.md#a-question-volee-no-longe
 ## For you
 
 `M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
-those that ask **your opinion** (`◐`), and what is **to read** (`✓`). The chosen one is
+those that ask **your opinion** (`◐`), and what is **to read** (`✓`). A fourth one,
+**another agent answers**, shows the questions an agent wrote to the one above it:
+nothing is asked of you, and one of them joins what waits for you when nobody answers
+it in five minutes, or as soon as the one above has stopped. The chosen one is
 on the right, with the bird of its agent; on a small screen the list is one line over it.
 `tab` goes to [what the agents wrote to one another](interface.md#between-agents), and
 `esc` closes the window.
