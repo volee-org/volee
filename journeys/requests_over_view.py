@@ -12,6 +12,7 @@ read in its own prompt, never in volee; what the second was answered, in its tra
 import os
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -131,7 +132,7 @@ def run(j):
     j.require("esc closes it, and i writes again", N.write(ui, talk.name))
     ui.type("ghi")
     j.check("the keys are the agent's", j.wait(lambda: prompt() == "abcdefghi", 5), prompt())
-    j.check("ctrl+q, twice, goes back to volee", N.leave(ui, talk.name) and ui.sees("W Worktrees"))
+    j.check("ctrl+q, twice, goes back to volee", N.leave(ui, talk.name) and C.up(ui))
     ui.keys("q")
     j.check("q quits", ui.sees("volee-ended 0"))
 

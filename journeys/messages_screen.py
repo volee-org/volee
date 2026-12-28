@@ -14,6 +14,7 @@ sandbox, never in what it says.
 import os
 import time
 
+import common as C
 import journey as J
 import livekit as K
 
@@ -40,9 +41,6 @@ def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     os.makedirs(j.sandbox.trials, exist_ok=True)
     other = j.agent("reader")
-    done = j.prefix + "-work.txt"
-    j.agent("maker", WORK.format(done), mode="acceptEdits",
-            extra=("-w", j.prefix + "-maker", "--allowedTools", "Bash(git:*)"))
     agent = j.agent("writer", ASK.format("Which fruit?", "single choice"),
                     extra=("--allowedTools", "SendMessage,ToolSearch,ListAgents"))
     ui = j.interface(cols=200, rows=56)
@@ -96,7 +94,7 @@ def run(j):
     j.require("the answer waits, and says for how long", ui.sees("leaves in", "u undo", timeout=2),
               ui.screen())
     j.check("whoever was answered waits no more, on the top line either",
-            "waits for you" not in ui.screen().splitlines()[0], ui.screen().splitlines()[0])
+            C.nobody_waits(ui, 2), ui.screen()[:200])
     time.sleep(max(0, pressed + 4 - time.time()))
     ui.keys("u")
     j.check("u takes it back after four seconds", ui.sees("Taken back", timeout=3), ui.screen())
@@ -117,7 +115,7 @@ def run(j):
     # ---- a permission, refused with the arrows --------------------------------------------------
     denied, allowed = j.prefix + "-denied.txt", j.prefix + "-allowed.txt"
     ask(TOUCH.format(denied))
-    j.require("a permission shows its command", ui.card("$ touch trials/" + denied, "1 Allow", "2 Deny"),
+    j.require("a permission shows its command", C.request(ui, "$ touch trials/" + denied, "1 Allow", "2 Deny"),
               ui.screen())
     at_every_size("a permission")
     ui.keys("Down", "Down")
@@ -131,6 +129,7 @@ def run(j):
             and not os.path.exists(path(denied)), got)
 
     # ---- typed as it arrives ----------------------------------------------------------------------
+    ui.keys("Enter")  # From the answer that left: nothing is on the screen now.
     ask(TOUCH.format(allowed))
     arrived = None
     until = time.time() + 60
@@ -147,7 +146,7 @@ def run(j):
 
     # ---- several answers, with words ----------------------------------------------------------------
     ask(ASK.format("Which fruits?", "with multiSelect true"))
-    j.require("a question that takes several answers", ui.card("Which fruits?", "[ ] Apple"), ui.screen())
+    j.require("a question that takes several answers", C.request(ui, "Which fruits?", "[ ] Apple"), ui.screen())
     ui.keys("1", "3")
     j.check("digits tick", ui.sees("[x] Apple", "[ ] Banana", "[x] Cherry", timeout=3), ui.screen())
     at_every_size("several answers")
@@ -160,7 +159,7 @@ def run(j):
 
     # ---- the person's own words -----------------------------------------------------------------------
     ask(ASK.format("Which snack?", "single choice"))
-    j.require("another question", ui.card("Which snack?", "1 Apple"), ui.screen())
+    j.require("another question", C.request(ui, "Which snack?", "1 Apple"), ui.screen())
     ui.keys("i")
     ui.type("no 1 of them, yes a nut")
     j.check("no letter of it acted", ui.sees("no 1 of them, yes a nut", timeout=3)
@@ -171,7 +170,7 @@ def run(j):
 
     # ---- answered in the terminal while the person writes ------------------------------------------------
     ask(ASK.format("Which drink?", "single choice"))
-    j.require("one that will leave", ui.card("Which drink?", "1 Apple"), ui.screen())
+    j.require("one that will leave", C.request(ui, "Which drink?", "1 Apple"), ui.screen())
     ui.keys("i")
     ui.type("half of my ")
     agent.pane.keys("Enter")
@@ -187,14 +186,12 @@ def run(j):
     # ---- two in a row from the same agent ------------------------------------------------------------------
     first, second = j.prefix + "-one.txt", j.prefix + "-two.txt"
     ask(TWO.format(first, second))
-    j.require("the first of two", ui.card("$ touch trials/" + first), ui.screen())
+    j.require("the first of two", C.request(ui, "$ touch trials/" + first), ui.screen())
     ui.keys("1", "Enter")
     j.require("it runs", j.wait(lambda: os.path.exists(path(first)), UNDO + 20))
     j.require("the second is asked", j.wait(lambda: asked("Bash", second), 40), ui.screen())
     ui.show("the second, as it arrives")
-    if "$ touch trials/" + second not in ui.screen():
-        ui.keys("Enter")  # From the answer that left to the next request.
-    j.require("it is on the screen", ui.card("$ touch trials/" + second), ui.screen())
+    j.require("it is on the screen", C.request(ui, "$ touch trials/" + second), ui.screen())
     ui.keys("Enter")
     time.sleep(UNDO + 2)
     j.check("the answer to the first is not one to the second",
@@ -204,14 +201,18 @@ def run(j):
     j.check("which has its own", got and got["error"] and not os.path.exists(path(second)), got)
 
     # ---- finished work --------------------------------------------------------------------------------------
+    # Started only now: its line to read would be under the cursor before what is asked.
+    done = j.prefix + "-work.txt"
+    j.agent("maker", WORK.format(done), mode="acceptEdits",
+            extra=("-w", j.prefix + "-maker", "--allowedTools", "Bash(git:*)"))
     branch = "worktree-" + j.prefix + "-maker"
     j.require("the maker committed", j.wait(
         lambda: j.sandbox.git("log", "--format=%s", "main.." + branch).stdout.strip(), 120, 1))
     main = j.sandbox.head()
-    for _ in range(3):
+    for _ in range(5):
         if ui.sees("1 Merge it", "2 Read the change", timeout=8):
             break
-        ui.keys("n")
+        ui.keys("Enter" if " ↵ Next " in ui.screen() else "n")
     j.require("its work is to read, in the same window", ui.card("1 Merge it", "2 Read the change"),
               ui.screen())
     at_every_size("finished work")
@@ -229,10 +230,9 @@ def run(j):
     time.sleep(1)
     ui.keys("Escape")
     j.check("esc merges nothing", j.sandbox.head() == main)
-    if "For you" not in ui.screen():
+    if C.window(ui) is None:
         ui.keys("Escape")
-    if "For you" not in ui.screen():
-        ui.keys("M")
+    C.show(ui, "Messages")
 
     # ---- between agents ----------------------------------------------------------------------------------------
     ask(SEND.format(other.name))
@@ -260,10 +260,11 @@ def run(j):
 
     # ---- leaving volee while an answer waits ---------------------------------------------------------------------
     ask(ASK.format("Which cake?", "single choice"))
-    j.require("a last question", ui.card("Which cake?", "3 Cherry"), ui.screen())
+    j.require("a last question", C.request(ui, "Which cake?", "3 Cherry"), ui.screen())
     ui.keys("3")
     pressed = time.time()
-    ui.keys("Enter", "q", "q", pause=0)
+    ui.keys("Enter", "q", pause=1)  # A `q` right after the one that closed a window does nothing.
+    ui.keys("q", pause=0)
     j.check("q quits, before the answer would have left", ui.sees("volee-ended 0", timeout=4)
             and time.time() - pressed < UNDO, ui.screen())
     got = answered("AskUserQuestion", "Which cake?", 10)
