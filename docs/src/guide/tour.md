@@ -84,14 +84,15 @@ does not stop the session. See
 
 <figure class="tour">
   <img src="../images/tour/question.gif" alt="volee demo: a permission allowed with y, then a question answered with 2">
-  <figcaption>Allow a permission with <kbd>y</kbd>; choose an answer with its number, then <kbd>↵</kbd>.</figcaption>
+  <figcaption>Choose an answer with its number, then send it with <kbd>↵</kbd>.</figcaption>
 </figure>
 
-An agent that needs you is marked `permission` or `question`, and the panel
-shows what it asks. On a **permission**, <kbd>y</kbd> allows once,
-<kbd>a</kbd> allows always, <kbd>n</kbd> denies, <kbd>r</kbd> denies with a
-reason the model reads. On a **question**, the proposed answers are numbered,
-and the last line takes your own words.
+An agent that needs you is marked `permission` or `question`, and
+<kbd>M</kbd> opens **Messages** on what it asks. The answers are numbered: a
+digit or an arrow chooses one and sends nothing, <kbd>↵</kbd> sends it.
+<kbd>i</kbd> answers in your own words; on a **permission**, they deny it and
+the model reads why. The answer leaves five seconds later: until then
+<kbd>u</kbd> takes it back. <kbd>n</kbd> goes to the next one that waits.
 
 You can also answer in the agent's own terminal: Claude Code shows its dialog
 there at the same time, and **the first answer wins**. If volee is not running,

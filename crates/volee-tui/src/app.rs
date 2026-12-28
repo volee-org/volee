@@ -1124,7 +1124,8 @@ impl App {
     }
 
     /// Who waits for the person, then whose work is finished and unread, for the
-    /// top line and Messages. The filter of the tree hides none of them.
+    /// top line and Messages. The filter of the tree hides none of them. Whoever
+    /// has an answer given here waits no more, unless it is taken back or lost.
     pub(crate) fn column(&self) -> (Vec<&UiAgent>, Vec<&UiAgent>) {
         let urgent = self.by_urgency(|agent| self.listed(agent));
         (
@@ -1132,6 +1133,7 @@ impl App {
                 .iter()
                 .copied()
                 .filter(|a| self.status(a).waits_for_you())
+                .filter(|a| !self.just_settled(&a.session_id))
                 .collect(),
             urgent
                 .iter()
