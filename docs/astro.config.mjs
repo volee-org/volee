@@ -1,7 +1,7 @@
 // The site of volee: https://volee-org.github.io/volee/. See site/pages.mjs for its menu.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { voleeSite } from './site/integration.mjs';
+import { oneEnglishPage, voleeSite } from './site/integration.mjs';
 import { BASE, REPO, sidebar } from './site/pages.mjs';
 
 export default defineConfig({
@@ -9,6 +9,7 @@ export default defineConfig({
   base: BASE,
   trailingSlash: 'always',
   integrations: [
+    oneEnglishPage(), // before the search is made
     starlight({
       title: 'volee',
       description: 'See which of your coding agents needs you, from your terminal.',
@@ -24,6 +25,7 @@ export default defineConfig({
       markdown: { processedDirs: ['./src/architecture', './src/adr'] },
       components: {
         Head: './src/components/Head.astro',
+        PageTitle: './src/components/PageTitle.astro',
         LanguageSelect: './src/components/Languages.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         ThemeProvider: './src/components/ThemeScript.astro',

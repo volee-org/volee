@@ -40,6 +40,7 @@ const title = `volee: ${plain(t('h1'))}`, about = plain(t('sub')), at = (path) =
     <link rel="canonical" href={at(home)} />
     <link rel="alternate" hreflang="en" href={at(inLang(Astro.url, 'en'))} />
     <link rel="alternate" hreflang="fr" href={at(inLang(Astro.url, 'fr'))} />
+    <link rel="alternate" hreflang="x-default" href={at(inLang(Astro.url, 'en'))} />
     <link rel="preload" href={`${BASE}fonts/pixelify-sans.woff2`} as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />

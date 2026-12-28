@@ -1,10 +1,10 @@
 // What volee adds to the build: its links, the addresses of the first site, and a last check.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { frameTables, siteMarkdown } from './links.mjs';
 import { check } from './check.mjs';
-import { BASE, COMPLETE, moved } from './pages.mjs';
+import { BASE, COMPLETE, PAGES, KEPT, englishOnly, moved } from './pages.mjs';
 
 /** A page that sends to `to`, and keeps the anchor. It also works without a script. */
 const page = (to, anchors) => {
@@ -25,6 +25,22 @@ const page = (to, anchors) => {
 `;
 };
 
+/** Starlight makes a French copy of every page. What is only in English keeps one page: its copy
+    goes before the search reads the pages. */
+const copies = [...KEPT, ...PAGES.filter(englishOnly)].map((slug) => `fr/${slug}`);
+export const oneEnglishPage = () => ({
+  name: 'volee-one-english-page',
+  hooks: { 'astro:build:done': async ({ dir }) => { for (const copy of copies) await rm(new URL(`${copy}/`, dir), { recursive: true, force: true }); } },
+});
+/** ... and their addresses leave the map of the site. */
+async function mapped(dir) {
+  const gone = new RegExp(copies.map((copy) => `${BASE}${copy}/`).join('|'));
+  for (const name of (await readdir(dir)).filter((f) => /^sitemap-\d+\.xml$/.test(f))) {
+    const file = new URL(name, dir), map = await readFile(file, 'utf8');
+    await writeFile(file, map.replace(/<url>.*?<\/url>/gs, (url) => (gone.test(/<loc>(.*?)<\/loc>/.exec(url)[1]) ? '' : gone.test(url) ? url.replace(/<xhtml:link[^>]*\/>/g, '') : url)));
+  }
+}
+
 export function voleeSite() {
   return {
     name: 'volee-site',
@@ -38,6 +54,7 @@ export function voleeSite() {
       'astro:build:done': async ({ dir, logger }) => {
         const out = fileURLToPath(dir), all = moved();
         for (const { from, to, anchors } of all) { const file = `${out}${from}.html`; await mkdir(dirname(file), { recursive: true }); await writeFile(file, page(to, anchors)); }
+        await mapped(dir);
         logger.info(`${all.length} addresses of the first site kept`);
         const found = await check(out);
         /* The architecture speaks of decisions that come with the next version of volee. */

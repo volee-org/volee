@@ -9,7 +9,7 @@ import { OF, architecture } from '../src/pictures/architecture.mjs';
 import { flow, isFlow } from '../src/pictures/flow.mjs';
 import { roles } from '../src/pictures/roles.mjs';
 import { screen } from '../src/pictures/screens.mjs';
-import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, moved } from './pages.mjs';
+import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, englishOnly, moved } from './pages.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const old = new Map(moved().map((m) => [m.from, m]));
@@ -23,7 +23,7 @@ export function addressOf(url, file, warn = () => {}) {
   if (url.startsWith('/')) throw lost('starts with "/": write the path of the file, as "../reference/keys.md"');
   const [, path, hash = ''] = /^([^#]*)(#.*)?$/.exec(url), target = resolve(dirname(file), decodeURIComponent(path));
   if (target.startsWith(DOCS)) {
-    const slug = slugOf(relative(DOCS, target)), french = file.startsWith(DOCS + 'fr/') && !slug.startsWith('fr');
+    const slug = slugOf(relative(DOCS, target)), french = file.startsWith(DOCS + 'fr/') && !slug.startsWith('fr') && !englishOnly(slug);
     if (existsSync(target)) return address(french ? `fr/${slug}` : slug, hash);
     if (!COMPLETE && PAGES.includes(slug)) { warn(`${relative(ROOT, file)}: "${url}" is not written yet`); return address(''); }
     throw lost('leads to no file');

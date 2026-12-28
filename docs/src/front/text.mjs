@@ -8,7 +8,7 @@ import homeEn from './texts/home.en.md?raw';
 import homeFr from './texts/home.fr.md?raw';
 import wordsEn from './texts/words.en.json';
 import wordsFr from './texts/words.fr.json';
-import { BASE, PAGES, written } from '../../site/pages.mjs';
+import { BASE, PAGES, pageIn, written } from '../../site/pages.mjs';
 
 const SECTIONS = ['demo', 'problem', 'missions', 'roles', 'ask', 'guard', 'settings', 'works', 'away', 'install', 'faq'];
 const HOME = { en: homeEn, fr: homeFr }, WORDS = { en: wordsEn, fr: wordsFr };
@@ -27,7 +27,7 @@ function address(url, lang) {
   const [, path, hash = ''] = /^([^#]*)(#.*)?$/.exec(url), name = path.replace(/\.md$/, '').split('/').pop(), slug = PAGES.find((p) => p.endsWith(`/${name}`));
   if (!slug) throw new Error(`home.${lang}.md: "${url}" is no page of the site`);
   if (!written(slug)) { console.warn(`home.${lang}.md: "${url}" is not written yet`); return BASE; }
-  return `${BASE}${lang === 'fr' ? 'fr/' : ''}${slug}/${hash}`;
+  return pageIn(lang, slug) + hash;
 }
 
 function reader(lang) {
