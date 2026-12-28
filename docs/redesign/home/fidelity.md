@@ -23,6 +23,7 @@ tree.
 | `ctrl+q` leaves the live conversation | `esc` does it (`ctrl+q` too, where the browser allows it) | browsers keep that key for themselves |
 | the terminal asks for at least 80 columns to show windows beside each other | on a phone, a layout of ours: rows of two lines, windows as large as the screen, buttons for the keys | a finger, and 320 pixels |
 | the colours of Catppuccin Latte | some are darker in the light theme | contrast of 4.5 on this ground |
+| real model names on the cards and in the rail | `large`, `medium` and `small` | volee is for coding agents, not for the models of one company |
 | birds drawn with half blocks | the same birds, finer | they are pictures here |
 | the second line of `volee demo` | says that tab leaves the screen | same reason as the first row |
 
