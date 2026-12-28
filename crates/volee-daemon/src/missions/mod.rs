@@ -232,12 +232,23 @@ pub(crate) fn letter_key(mission: &str, action: &Action) -> String {
     format!("action:{mission}:{}:{at}", action.id)
 }
 
-/// Why nobody has an action whose new agent was given up before it started: whoever did
-/// that knows it, and is told nothing.
+/// Why nobody has an action whose new agent was given up before it started: nothing failed,
+/// and whoever did that knows it.
 pub(crate) const GIVEN_UP: &str = "the launch of its new agent was given up";
 
 /// Why an action has no agent when it had one.
 const GONE: &str = "its agent is gone";
+
+/// Who is told of what waits in a mission: its coordinator, or the lead above when nobody
+/// coordinates it.
+fn who_is_told(mission: &LaunchRecord) -> Option<&str> {
+    let above = if mission.no_session {
+        &mission.parent
+    } else {
+        &mission.session_id
+    };
+    above.as_deref()
+}
 
 /// Takes what the agent of `launch` had from it: that launch is closed. What was asked
 /// stays asked, and says why nobody has it: it goes to no other agent in silence.
@@ -253,13 +264,13 @@ pub(crate) fn put_back(record: &mut LaunchRecord, launch: &str, is_new: impl Fn(
             action.lost_at = action.started_at;
         } else {
             action.missed = Some(if new { NEVER_CAME } else { GONE }.to_owned());
-            action.lost_at = None;
+            (action.lost_at, action.nobody_at) = (None, None);
         }
         (action.state, action.agent) = (Step::Next, None);
         if action.release {
             // Nothing starts it but a choice, and its list is open until then.
             (action.started_by, action.started_at) = (None, None);
-            (action.missed, action.lost_at) = (None, None);
+            (action.missed, action.lost_at, action.nobody_at) = (None, None, None);
         }
     }
 }

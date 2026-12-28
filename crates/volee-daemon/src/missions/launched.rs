@@ -14,7 +14,7 @@ use volee_proto::work::{Action, Origin, Step, frozen};
 
 use super::rights::open_one;
 use super::under_way::{Launches, STARTS_MS};
-use super::{GIVEN_UP, letter_key, put_back, record_of};
+use super::{GIVEN_UP, letter_key, put_back, record_of, who_is_told};
 use super::{
     add, asker, begin, is_only, is_open, is_taken, led, may_lead, new, next, opened_by, shown_by,
 };
@@ -550,23 +550,24 @@ pub(crate) async fn not_started(
     let known = crate::ui::known_launch(shared, &params.id).await;
     let done = crate::ui::close_record(shared, peer, params).await?;
     if let Some(worker) = known {
-        given_up(shared, worker, false).await?;
+        given_up(shared, worker, None).await?;
     }
     Ok(done)
 }
 
 /// The launch of `worker`, which never came, was closed. A mission that was only
-/// that is taken back with it; else what it was started for waits again. `on_purpose`:
-/// nothing failed, somebody gave it up.
+/// that is taken back with it; else what it was started for waits again. `by`
+/// gave it up: nothing failed.
 pub(crate) async fn given_up(
     shared: &Arc<Shared>,
     worker: LaunchRecord,
-    on_purpose: bool,
+    by: Option<Caller>,
 ) -> Result<(), DaemonError> {
     let (Place::Worker, Some(name)) = (worker.kind, worker.mission) else {
         return Ok(());
     };
     let (store, machine) = (crate::ui::launch_store(shared)?, shared.programs);
+    let now = crate::acts::now_ms();
     blocking(move || {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let launches = store.open()?;
@@ -583,13 +584,21 @@ pub(crate) async fn given_up(
         store
             .rewrite(&mission.id, |record| {
                 put_back(record, &worker.id, |a| worker.action == Some(a.id));
+                let Some(by) = &by else {
+                    return;
+                };
+                let told = who_is_told(record);
+                let knows = matches!(by, Caller::Agent(by) if told == Some(by.as_str()));
                 let its = |a: &&mut Action| {
                     let nobody = a.agent.is_none() && a.missed.is_some();
-                    on_purpose && nobody && worker.action == Some(a.id)
+                    nobody && worker.action == Some(a.id)
                 };
                 for action in record.actions.iter_mut().filter(its) {
                     action.missed = Some(GIVEN_UP.to_owned());
-                    action.lost_at = action.started_at;
+                    if knows {
+                        // Else the next round of the daemon tells them.
+                        (action.lost_at, action.nobody_at) = (action.started_at, Some(now));
+                    }
                 }
             })
             .map(|_| ())
