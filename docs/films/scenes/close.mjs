@@ -35,7 +35,7 @@ export default {
     { hold: 0.6 },
     { key: "a" },
     { see: "k end agent" },
-    { hold: 0.6 },
+    { hold: 1.1 },
     { key: "c" },
     { see: "Would stop" },
     { still: true },

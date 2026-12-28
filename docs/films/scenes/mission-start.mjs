@@ -4,7 +4,8 @@ export default {
   rows: 23,
   command: ["demo"],
   start: "refunds-api               ◉ permission",
-  before: [
+  steps: [
+    { hold: 0.6 },
     { key: "Space" },
     { see: "a agents…" },
     { hold: 0.6 },
@@ -13,10 +14,7 @@ export default {
     { hold: 0.6 },
     { key: "m" },
     { see: "repositories" },
-    { hold: 0.8 },
-  ],
-  steps: [
-    { hold: 0.8 },
+    { hold: 1 },
     { write: "Let people ask for a refund" },
     { see: "let-people-ask-refund" },
     { hold: 1 },
