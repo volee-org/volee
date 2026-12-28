@@ -114,9 +114,10 @@ def protected(home, sockets=(), unlisted=()):
 
 # At each start the background daemon of Claude Code lists DAEMON_ROOT and calls every other
 # daemon in it (measured with 2.1.358: 10 starts out of 10). The run's must see only its own,
-# whose path it knows without a list.
+# whose path it knows without a list. In a lane, neither are the copies of the sandboxes made for
+# the other lanes: an agent that looks for projects proposed those, and they go with their journey.
 PROTECTED = protected(REAL_HOME, sockets=[os.path.join(DAEMON_ROOT, REAL_DAEMON_KEY)],
-                      unlisted=[DAEMON_ROOT])
+                      unlisted=[DAEMON_ROOT] + ([os.path.dirname(SANDBOXES)] if os.environ.get(LANE) else []))
 
 
 def claude_install(home):

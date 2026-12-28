@@ -586,6 +586,31 @@ def check_parts(root):
           stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
 
 
+def check_lanes_apart(root):
+    """A journey of a lane works in its own copies of the sandboxes, and finds no other."""
+    if not fence.available():
+        return
+    top = os.path.join(root, "apart")
+    mine, theirs = os.path.join(top, "1-mine"), os.path.join(top, "2-theirs")
+    for folder in (mine, theirs):
+        os.makedirs(folder)
+        subprocess.run(["git", "init", "-q", os.path.join(folder, "beta")], check=True)
+    # The very profile of a journey, made as a journey of that lane makes it.
+    code = ("import sys; sys.path.insert(0, {!r}); import fence, journey as J; "
+            "print(fence.rules(J.PROTECTED, 'tag', {!r}))".format(R.HERE, os.path.join(root, "canary")))
+    look = "ls {top}; find {top} -maxdepth 2 -name beta; cd {mine}/beta && ls ../.. ; touch new && git status --short"
+    for lane, found in ((None, True), ("1", False)):
+        env = dict(os.environ, VOLEE_JOURNEY_SANDBOXES=mine, **({J.LANE: lane} if lane else {}))
+        profile = os.path.join(root, "apart.sb")
+        J.write_text(profile, subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
+                                             text=True, check=True).stdout)
+        seen = subprocess.run([fence.SANDBOX, "-f", profile, "/bin/sh", "-c", look.format(top=top, mine=mine)],
+                              capture_output=True, text=True, check=False).stdout
+        check("the copies of the other lanes are {}, and its own work".format(
+            "hidden in a lane" if lane else "there to see without one"),
+              ("2-theirs" in seen) == found and "?? new" in seen, seen)
+
+
 # A run that says when its cleanup begins and ends: what it is sent meanwhile must not end it.
 CLEANS_UP = """import sys, time, types
 sys.path.insert(0, {here!r})
@@ -845,6 +870,7 @@ def main():
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
+    check_lanes_apart(os.path.realpath(root))
     check_interruptions()
     check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
