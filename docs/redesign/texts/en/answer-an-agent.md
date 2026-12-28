@@ -15,7 +15,8 @@ stops writing, and `esc` goes back.
 
 **In Messages.** `M` gathers all that the agents want from you, so that nothing gets lost. You see
 in one place who waits and for what, and you can answer there without opening them one by one. It
-is a shortcut: you never have to go through it.
+is a shortcut, not a step you have to take. Only [another AI](agents.md#an-ai-that-is-not-in-this-list),
+which has no conversation in volee, is always answered there.
 
 A request is in both places at the same time. **The first answer counts**, and the other side
 closes by itself.
@@ -35,9 +36,9 @@ agent, to answer there or to see what led to its question.
 
 ## Allow or refuse a command
 
-You read the command as the agent wants to run it. In Messages, when volee knows for certain what it does,
-such as deleting a folder, it says so under it. When it says nothing, it does not know: read
-the command.
+You read the command as the agent wants to run it. In Messages, when volee knows for certain what
+it does, such as deleting a folder, it says so under it. When it says nothing, it does not know:
+read the command.
 
 | Answer | What it does |
 | --- | --- |
