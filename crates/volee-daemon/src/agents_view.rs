@@ -1048,12 +1048,19 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory) -> 
             let facts = cached_git_facts(sources, git, &tree.folder, &tree.folder, memory);
             let mut card = cards[at].clone();
             match facts {
+                // The card speaks of this folder now, never of the coordinator's own:
+                // neither its numbers, nor why git could not read it.
                 Ok(Some((repo, facts))) => {
                     card.repo = Some(repo);
                     card.git = facts;
+                    card.git_error = None;
                 }
                 Ok(None) => continue,
-                Err(error) => card.git_error = Some(error),
+                Err(error) => {
+                    card.repo = None;
+                    card.git = None;
+                    card.git_error = Some(error);
+                }
             }
             if !card.alive {
                 note_landed(&mut card, &tree.folder, sources, memory);
@@ -1827,18 +1834,114 @@ mod tests {
         assert!(rests(&[there, works(&folder)]));
     }
 
+    fn git(at: &Path, args: &[&str]) {
+        let mut git = std::process::Command::new("git");
+        git.arg("-C").arg(at);
+        git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
+        git.args(["-c", "commit.gpgsign=false"]).args(args);
+        let out = git.output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    }
+
+    /// A repository on the branch `mission/refunds`, with one commit `main` lacks.
+    fn on_its_branch(repo: &Path) {
+        std::fs::create_dir(repo).unwrap();
+        git(repo, &["init", "-q", "-b", "main"]);
+        git(repo, &["commit", "-q", "--allow-empty", "-m", "root"]);
+        git(repo, &["switch", "-q", "-c", "mission/refunds"]);
+        std::fs::write(repo.join("refund.rs"), "pub fn refund() {}\n").unwrap();
+        git(repo, &["add", "refund.rs"]);
+        git(repo, &["commit", "-q", "-m", "refund"]);
+    }
+
+    /// What git says of one repository of a mission says nothing of another one, nor
+    /// of the folder its coordinator is in.
+    #[test]
+    fn the_work_of_a_mission_is_judged_on_the_folder_of_its_branch_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (docs, shop) = (root.join("docs"), root.join("shop"));
+        for repo in [&docs, &shop] {
+            on_its_branch(repo);
+        }
+        // git fails in this one.
+        std::fs::write(docs.join(".git/index"), "not an index").unwrap();
+
+        let tree = |repo: &Path| volee_proto::records::MissionTree {
+            repo: repo.to_owned(),
+            branch: "mission/refunds".to_owned(),
+            folder: repo.to_owned(),
+            base: "main".to_owned(),
+            made_at: 1_000,
+            ..Default::default()
+        };
+        let worker = volee_proto::records::LaunchRecord {
+            id: "w".to_owned(),
+            session_id: Some("worker".to_owned()),
+            mission: Some("refunds".to_owned()),
+            seat: Some(volee_proto::records::Seat {
+                branch: "mission/refunds".to_owned(),
+                mission_folder: shop.clone(),
+                folder: root.join("own"),
+                own: true,
+                given_at: 1_000,
+            }),
+            ..Default::default()
+        };
+        // The card of the coordinator, whose own folder is `cwd`, once the mission on
+        // `trees` was read; its worker in `shop` has so many commits to deliver.
+        let read = |name: &str, trees: &[&Path], cwd: &Path, undelivered: u32| {
+            let store = Store::open(&root.join(name)).unwrap();
+            let mission = volee_proto::records::LaunchRecord {
+                id: "m".to_owned(),
+                kind: volee_proto::ui::Place::Mission,
+                session_id: Some("lead".to_owned()),
+                mission: Some("refunds".to_owned()),
+                trees: Some(trees.iter().map(|repo| tree(repo)).collect()),
+                ..Default::default()
+            };
+            for record in [&mission, &worker] {
+                let body = serde_json::to_string(record).unwrap();
+                store.put_launch(&record.id, &body, 1).unwrap();
+            }
+            let git = volee_git::GitCli::new().env("GIT_CONFIG_GLOBAL", "/dev/null");
+            let sources = no_sources(Some(Arc::new(git)));
+            let mut memory = Memory {
+                bases: Bases::read(&store),
+                ..Memory::default()
+            };
+            let mut one = session("lead", AgentState::Idle, true);
+            one.cwd = cwd.to_owned();
+            let mut lead = card(&one, &sources, &mut memory);
+            lead.hooks.activity.last_stop_at = Some(1);
+            let own = session("worker", AgentState::Idle, true);
+            let mut worker = card(&own, &no_sources(None), &mut Memory::default());
+            worker.git = Some(ahead_by(undelivered));
+            let mut cards = [lead, worker];
+            missions(&mut cards, &sources, &mut memory);
+            let [lead, _] = cards;
+            lead
+        };
+
+        // Its coordinator is where git answers, and has a commit there.
+        let silent = read("1.db", &[&docs], &shop, 0);
+        assert!(silent.git_error.is_some() && silent.git.is_none());
+        assert!(!silent.finished_work, "nobody knows what the mission did");
+        // The other way round.
+        let known = read("2.db", &[&shop], &docs, 0);
+        assert!(known.finished_work && known.git_error.is_none());
+        // Two repositories, and git fails in the first.
+        let holds = read("3.db", &[&docs, &shop], &shop, 1);
+        assert!(!holds.finished_work, "its worker did not deliver");
+        let done = read("4.db", &[&docs, &shop], &shop, 0);
+        assert!(done.finished_work && done.git_error.is_none());
+        assert_eq!(done.repo.unwrap().root, shop);
+    }
+
     /// No number is not zero: the work of its mission would be merged without it.
     #[test]
     fn a_worker_git_says_nothing_of_has_delivered_only_once_that_is_known() {
         let dir = tempfile::tempdir().unwrap();
-        let git = |at: &Path, args: &[&str]| {
-            let mut git = std::process::Command::new("git");
-            git.arg("-C").arg(at);
-            git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
-            git.args(["-c", "commit.gpgsign=false"]).args(args);
-            let out = git.output().unwrap();
-            assert!(out.status.success(), "git {args:?}: {out:?}");
-        };
         let path = |name: &str| dir.path().join(name);
         let (shop, refunds, own) = (path("shop"), path("refunds"), path("own"));
         std::fs::create_dir(&shop).unwrap();
