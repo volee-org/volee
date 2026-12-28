@@ -800,6 +800,7 @@ impl App {
                 }
                 self.act.mode = Mode::Work(session.clone());
                 self.act.busy = Some("sending the fix request…");
+                self.acts_on(&session);
                 self.sent("fix request", &text, &text);
                 Some(Effect::Call(Call::Fix(session, text)))
             }
@@ -827,6 +828,7 @@ impl App {
                 self.close();
                 self.act.busy = Some("closing the mission, tidying what is done…");
                 self.sent("close", &name, &text);
+                self.acts_on(&name);
                 Some(Effect::Close(Box::new(plan), text))
             }
             _ => None,
@@ -1077,6 +1079,7 @@ impl App {
                 self.close();
                 self.act.busy = Some("closing the mission, tidying what is done…");
                 self.sent("close", mission, &text);
+                self.acts_on(mission);
                 return Some(Effect::Close(Box::new(found), text));
             }
             Ok(found) => {
@@ -1363,6 +1366,7 @@ impl App {
                 if code == KeyCode::Char('y') && !offline {
                     self.act.mode = Mode::Work(session.clone());
                     self.act.busy = Some("reading git, then merging…");
+                    self.acts_on(&session);
                     return Some(Some(Effect::Call(Call::Merge(session, tip, base))));
                 }
                 if matches!(code, KeyCode::Esc | KeyCode::Char('q')) {
@@ -1523,6 +1527,7 @@ impl App {
                 if code == KeyCode::Char('y') && !offline && self.now - since >= GUARD_MS {
                     self.act.mode = Mode::None;
                     self.act.busy = Some("working… ending it");
+                    self.acts_on(&session);
                     return Some(Some(Effect::End(session, target)));
                 }
                 if code == KeyCode::Char('y') {
@@ -1706,6 +1711,9 @@ impl App {
         refused: Option<String>,
     ) -> Option<Effect> {
         self.act.busy = None;
+        if !acted.ok {
+            self.acted_on_nothing();
+        }
         if title == "resume" {
             self.act.resuming = false;
         }
@@ -1857,6 +1865,7 @@ impl App {
             Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
+                self.acted_on_nothing();
                 self.act.removing = None;
                 self.act.reading = false;
                 self.act.weighing = false;
