@@ -254,7 +254,7 @@ impl App {
     pub(crate) fn answer_said(&mut self, id: &str, acted: &Acted) {
         if !acted.ok {
             self.inbox.out.forget(id);
-            self.came_back(id);
+            self.turned_down(id);
             return;
         }
         let now = self.now;
@@ -298,12 +298,22 @@ impl App {
         let given = self.inbox.out.given(&answer.id).cloned();
         self.inbox.out.forget(&answer.id);
         self.came_back(&answer.id);
+        if let Some(pick) = self.inbox.picks.get_mut(&answer.id) {
+            pick.left = false;
+        }
         let Some(given) = given else {
             return;
         };
         self.back_to_request(&given.line);
+        // It is not shown over the conversation of the agent that asks it.
+        let shown = self.line_here() == Some(given.line.as_str());
+        let there = if shown {
+            " Your choice is still there."
+        } else {
+            ""
+        };
         self.mention(format!(
-            "Taken back: nothing left for {}. Your choice is still there.",
+            "Taken back: nothing left for {}.{there}",
             given.name
         ));
     }

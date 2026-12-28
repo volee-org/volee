@@ -19,6 +19,9 @@ use crate::drawer::Drawer;
 /// Why nothing goes to the daemon.
 pub(crate) const UNREACHABLE: &str = "The daemon is unreachable: nothing can be asked of it now.";
 
+/// Why no key of the tree answers a request.
+const READ_FIRST: &str = "Nothing is answered from here: M opens the request, to read it first.";
+
 /// An action a key or a line of the menu does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Do {
@@ -196,11 +199,17 @@ impl App {
                 self.agent_here().map(drop)
             }
             // Nobody answers what they have not read whole (ADR 0071).
-            Do::Answer => no(if self.request().is_some() {
-                "Nothing is answered from here: M opens the request, to read it first."
-            } else {
-                "Nothing here waits for an answer."
-            }),
+            Do::Answer => {
+                let agent = self.selected_agent();
+                let status = agent.map(|agent| self.status(agent));
+                no(match status {
+                    _ if self.request().is_some() => READ_FIRST,
+                    // Its own terminal asks: Messages shows it too.
+                    Some(status) if status.waits_for_you() => READ_FIRST,
+                    Some(Status::Waits(_)) => "M opens the requests of its agents.",
+                    _ => "Nothing here waits for an answer.",
+                })
+            }
             Do::Diff => {
                 let agent = self.agent_here()?;
                 let name = Self::name(agent);
@@ -660,6 +669,13 @@ mod tests {
                 "Nothing here waits for an answer",
             ),
             ("api-orders", "a", "a always", "M opens the request"),
+            // The mission of the one that asks.
+            (
+                "checkout",
+                "y",
+                "y allow",
+                "M opens the requests of its agents.",
+            ),
             ("web-checkout", "R", "R risk", "set on the open work"),
         ] {
             let mut app = app(who);
@@ -669,6 +685,19 @@ mod tests {
             let note = app.note.clone().unwrap_or_default();
             assert!(note.contains(why), "{who}, {key}: {note:?}");
             assert!(screen(&mut app).contains(why), "the bottom line says it");
+        }
+    }
+
+    /// An agent that only its own terminal can be answered in waits too.
+    #[test]
+    fn a_key_that_answered_never_says_nothing_waits_of_one_who_does() {
+        let mut app = app("api-orders");
+        app.snapshot.decisions.clear();
+        let agent = app.selected_agent().unwrap();
+        assert!(app.status(agent).waits_for_you() && app.request().is_none());
+        for key in ["y", "a", "t"] {
+            assert_eq!(press(&mut app, key), None);
+            assert_eq!(app.note.as_deref(), Some(READ_FIRST), "{key}");
         }
     }
 

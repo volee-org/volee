@@ -27,6 +27,15 @@ nothing chosen sends nothing and says so.
   as long as a yes. Several answers can wait, each for its own time: `u` takes back
   the last one, and the screen says which. Leaving volee, or giving the terminal to
   an editor, sends what waits.
+- **Closing Messages forgets a choice you did not send**, ticks included: when you
+  come back, `↵` alone sends nothing. The birds do the same when they come, and so
+  does the window over a conversation when it closes. What stays:
+  - the request you were on: Messages opens on it again, unless you selected another
+    agent in the tree since;
+  - what you wrote, as a text that is no answer until you take it up again with `i`;
+  - the answers you kept with `↵`, when several questions are asked together. If you
+    were reading them again, you come back to the last question: one `↵` shows them
+    all, a second one sends them.
 - A request that would end within that time is answered at once, and the line of `↵`
   says so before.
 - After it left, an answer cannot be taken back: `o` opens the conversation, to write

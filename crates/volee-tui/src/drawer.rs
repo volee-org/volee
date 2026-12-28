@@ -147,8 +147,10 @@ impl App {
     }
 
     /// Opens `drawer`, in the place of another one, and reads what it shows.
-    /// Messages starts on the request of the agent selected in the tree.
+    /// Messages starts on the request of the agent selected in the tree, or on the
+    /// one it was closed on when nobody else was selected since.
     pub(crate) fn open_drawer(&mut self, drawer: Drawer) -> Option<Effect> {
+        self.note_the_line();
         if self.drawers.open.is_none() {
             self.drawers.under = Under {
                 selected: self.selected.clone(),
@@ -164,6 +166,9 @@ impl App {
             self.selected = first;
         }
         self.drawers.open = Some(drawer);
+        if drawer == Drawer::Messages {
+            self.back_on_the_line();
+        }
         self.opened = true;
         self.zone = Zone::View;
         self.entered()
@@ -180,6 +185,7 @@ impl App {
 
     /// Closes the drawer: what is under it is as it was when it opened.
     pub(crate) fn close_drawer(&mut self) {
+        self.note_the_line();
         if self.drawers.open.take().is_none() {
             return;
         }
