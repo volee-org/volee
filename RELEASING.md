@@ -174,7 +174,7 @@ two binaries get the same load in turns, and only the difference between them de
 - **not worse** (0): commit `journeys/perf-results/X.Y.Z.json` with the release.
 - **worse** (1): read which measure, and with how many agents. It is corrected, or the report of the
   release says what the version gives for that price and the person accepts it.
-- **too busy** (2): something else used the machine. Nothing is proven: run it again later.
+- **too busy** (2), or **not run to its end** (3): nothing is proven, run it again.
 
 After a change of what volee keeps in memory or in its database, run a week of work too
 (`--hours 0.5`): the memory must stop rising once the number of agents no longer changes.

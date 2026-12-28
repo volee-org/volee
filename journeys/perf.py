@@ -14,7 +14,8 @@ one is worse on a measure when all of its turns are above all those of the other
 the threshold of that measure (`MEASURES`). `--spread` says what a threshold must be above: how far
 two runs of the same binary are from each other. Those here are provisional, not measured yet. What looks worse is measured once more before it is said.
 
-Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude.
+Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did
+not run to its end.
 """
 import argparse
 import collections
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 import journey as J
 import perfkit
@@ -477,13 +479,16 @@ def main():
         return 0
     binaries = (after if args.spread else os.path.abspath(args.before), after)
     began = time.time()
-    print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
     try:
+        print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
         runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene],
                               say=lambda line: print(line, flush=True))
     except TooBusy:
         print("the machine is too busy: nothing is concluded")
         return 2
+    except Exception:  # Not 1, which says that this version is worse.
+        traceback.print_exc()
+        return 3
     print("\n".join(table(runs, worse)))
     if args.save:
         print("\nkept in " + save(args.save, runs, worse, binaries, args.scene))
