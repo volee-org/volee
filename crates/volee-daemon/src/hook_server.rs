@@ -172,13 +172,19 @@ async fn hook(
     let store = Arc::clone(&shared.store);
     let name = event.event.clone();
     let session = event.session_id.clone();
+    let prompt = prompt_of(&name, payload);
     let stored = tokio::task::spawn_blocking(move || {
         let store = store.lock().unwrap_or_else(PoisonError::into_inner);
-        store.append_hook_event(&event)
+        store.append_hook_event(&event)?;
+        // Before the interfaces look again: what it answers is gone with it.
+        let said = event.session_id.zip(prompt);
+        Ok::<_, volee_store::StoreError>(said.and_then(|(session, prompt)| {
+            crate::questions::feedback::heard(&store, &session, &prompt, now_millis())
+        }))
     })
     .await;
-    match stored {
-        Ok(Ok(_)) => {}
+    let taken = match stored {
+        Ok(Ok(taken)) => taken,
         Ok(Err(error)) => {
             tracing::error!(%error, "cannot store a hook event");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -187,7 +193,7 @@ async fn hook(
             tracing::error!(%error, "the hook storing task failed");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
-    }
+    };
     if let Some(agents) = &shared.agents {
         agents.nudge();
     }
@@ -211,6 +217,7 @@ async fn hook(
         role_notice(&shared, own, &name),
         child_reports(&shared, own, &name),
         aside(&shared, own, &name),
+        taken,
     ]
     .into_iter()
     .flatten()
@@ -304,6 +311,15 @@ fn hold_back(shared: &Shared, session: Option<&str>) {
     if let Err(error) = held {
         tracing::warn!(%error, "cannot say that a report waits for an answer");
     }
+}
+
+/// The words of a prompt the session itself got, when this hook is of one.
+fn prompt_of(event: &str, payload: &str) -> Option<String> {
+    if event != "UserPromptSubmit" || of_a_subagent(payload) {
+        return None;
+    }
+    let value: serde_json::Value = serde_json::from_str(payload).ok()?;
+    value.get("prompt")?.as_str().map(str::to_owned)
 }
 
 /// Whether a hook was sent from within a subagent.

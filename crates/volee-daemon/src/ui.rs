@@ -2053,6 +2053,13 @@ impl Sources {
             });
             (crate::waits::Kept::read(&store), went_on)
         });
+        let asked = self.store().and_then(|store| {
+            let asked = store.opinions_asked_at();
+            asked
+                .inspect_err(|error| tracing::warn!(%error, "cannot read who asked for an opinion"))
+                .ok()
+        });
+        let asked = asked.unwrap_or_default();
         let read = |session: &str| self.digest(session);
         for agent in &mut agents {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
@@ -2076,6 +2083,7 @@ impl Sources {
                     let letter = self.store()?.letter_of(key).ok()??;
                     Some(crate::letters::view(letter))
                 },
+                asked: &|session| asked.get(session).copied(),
                 now: crate::acts::now_ms(),
             },
         );

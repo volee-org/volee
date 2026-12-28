@@ -556,7 +556,9 @@ impl Post {
         if let Some(folder) = &taken.folder {
             subject.cwd.clone_from(folder);
         }
-        let text = words_of(&snapshot, letter);
+        let taken = self.store().taken_for(letter.id)?;
+        let taken = taken.map(|(one, others)| crate::questions::feedback::taken_text(&one, others));
+        let text = words_of(&snapshot, letter, taken.as_deref());
         let mut failed = None;
         // The mark first: a daemon that dies after it hands nothing twice.
         let handed = self.actions.hand(&subject, (&text, !is_reminder), || {
@@ -684,9 +686,14 @@ impl Post {
 }
 
 /// The text the agent reads, which says who writes to it.
-fn words_of(snapshot: &Snapshot, letter: &StoredLetter) -> String {
+fn words_of(snapshot: &Snapshot, letter: &StoredLetter, note: Option<&str>) -> String {
     let (session, name) = match &letter.sender {
-        None => return fix::message_text(&letter.text, &letter.nonce),
+        None => {
+            return match note {
+                Some(note) => fix::noted_text(&letter.text, note, &letter.nonce),
+                None => fix::message_text(&letter.text, &letter.nonce),
+            };
+        }
         Some((session, _)) if session == VOLEE || session == REMINDER => {
             return fix::volee_text(&letter.text, &letter.nonce);
         }
@@ -894,9 +901,19 @@ pub(crate) async fn send(
         nonce: post.actions.nonce(),
         at: now_ms(),
     };
+    // The answer to a question it waits on speaks of nothing else.
+    let free = new.sender.is_none() && !new.key.starts_with(crate::waits::CARD_PREFIX);
     let kept = {
         let post = Arc::clone(&post);
-        blocking(move || post.store().put_letter(&new)).await?
+        let put = move || {
+            let store = post.store();
+            if free {
+                store.put_letter_of_the_person(&new)
+            } else {
+                store.put_letter(&new)
+            }
+        };
+        blocking(put).await?
     };
     let letter = stored(kept)?;
     post.knock.notify_one();

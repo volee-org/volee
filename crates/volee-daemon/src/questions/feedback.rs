@@ -19,9 +19,10 @@ use volee_proto::questions::{
 };
 use volee_proto::rpc::{self, RpcError};
 use volee_proto::waits::Lost;
-use volee_store::{Asking, Ended, Feedback, NewFeedback};
+use volee_store::{Asking, Ended, Feedback, NewFeedback, Store};
 
 use super::{MAX_OPTION, Questions, stored};
+use crate::actions::fix::typed_by_the_person;
 use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
@@ -280,10 +281,8 @@ impl Questions {
         let mut cards = Vec::new();
         for one in store.open_feedback()? {
             let mut card = card(one);
-            if card.typed.is_some() {
-                let lost = store.opinion_lost(card.id)?;
-                card.lost = lost.map(|(why, at)| Lost { why, at });
-            }
+            let lost = store.opinion_lost(card.id)?;
+            card.lost = lost.map(|(why, at)| Lost { why, at });
             cards.push(card);
         }
         Ok(cards)
@@ -303,7 +302,7 @@ impl Questions {
         &self,
         id: i64,
         done: &str,
-        act: impl FnOnce(&volee_store::Store) -> Result<bool, volee_store::StoreError>,
+        act: impl FnOnce(&Store) -> Result<bool, volee_store::StoreError>,
     ) -> Result<Acted, DaemonError> {
         let store = self.store();
         if !act(&store)? {
@@ -475,6 +474,58 @@ fn answer_text(asked: &NewFeedback, words: &str) -> String {
          {NOT_A_PERMISSION}",
         quoted(&asked.text)
     )
+}
+
+// ---- a word of the person ----------------------------------------------------------
+
+/// Whether the person typed `prompt` in the terminal of the agent, to tell it
+/// something. What came through volee answers what volee knows, and a command says
+/// nothing to the agent.
+fn typed(prompt: &str) -> bool {
+    let mut words = prompt.split_whitespace();
+    let Some(first) = words.next() else {
+        return false;
+    };
+    // `/clear`, and not the path of a file.
+    let command = first
+        .strip_prefix('/')
+        .is_some_and(|rest| !rest.contains('/'));
+    !command
+        && !first.starts_with("<command-")
+        && crate::waits::Opener::of(prompt, false).is_the_person()
+        && typed_by_the_person(prompt).is_none()
+}
+
+/// What an agent reads with a word of the person that ended its demand `one`,
+/// while `others` stay open.
+pub(crate) fn taken_text(one: &Feedback, others: usize) -> String {
+    let what = match &one.asked.about {
+        Some(about) => format!("about `{about}`"),
+        None => format!("\"{}\"", one.asked.text.lines().next().unwrap_or_default()),
+    };
+    let others = match others {
+        0 => String::new(),
+        1 => " The other one you asked for is still open.".to_owned(),
+        many => format!(" The {many} others you asked for are still open."),
+    };
+    format!(
+        "volee takes this message of the person as their answer to the opinion you asked for, \
+         {what}: they no longer see it. If they speak of something else, ask again.{others}"
+    )
+}
+
+/// The person may have just spoken to `session` in its terminal: what it asked
+/// last ends with that, and these are the words that tell it. `None` when nothing
+/// ends.
+pub(crate) fn heard(store: &Store, session: &str, prompt: &str, at: i64) -> Option<String> {
+    if !typed(prompt) {
+        return None;
+    }
+    let taken = store.take_feedback(session, at).unwrap_or_else(|error| {
+        tracing::warn!(%error, "cannot end an opinion the person answered in a terminal");
+        None
+    });
+    taken.map(|(one, others)| taken_text(&one, others))
 }
 
 #[cfg(test)]

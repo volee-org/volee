@@ -319,12 +319,21 @@ pub(crate) const MARK: &str = "(volee message ";
 pub(crate) fn typed_by_the_person(text: &str) -> Option<&str> {
     let (_, relayed) = text.split_once(FROM_THE_PERSON)?;
     let (_, typed) = relayed.split_once("\n\n")?;
+    let typed = typed.rsplit_once(MARK).map_or(typed, |(typed, _)| typed);
     Some(
         typed
-            .rsplit_once(MARK)
+            .rsplit_once(NOTE)
             .map_or(typed, |(typed, _)| typed)
             .trim(),
     )
+}
+
+/// What stands between the words of the person and what volee adds to them.
+const NOTE: &str = "\n\n(Not the person's words, but volee's: ";
+
+/// [`message_text`], with what volee has to say of it: the agent reads both at once.
+pub(crate) fn noted_text(request: &str, note: &str, nonce: &str) -> String {
+    message_text(&format!("{}{NOTE}{note})", request.trim()), nonce)
 }
 
 /// The text the agent receives. Its first line says it is the person's own
@@ -1237,6 +1246,15 @@ mod tests {
         let gone = subject(&dir.path().join("gone"), 1, false);
         let handed = hand(&gone, ("hello", true), &quick(dir.path()), &NoResume);
         assert!(matches!(&handed, Handed::Nothing(why) if why.contains("no longer exists")));
+    }
+
+    #[test]
+    fn what_volee_adds_to_a_message_is_not_the_words_of_the_person() {
+        let text = noted_text("Make it blue.\n\nNow.", "It ends what you asked.", "n1");
+        assert!(text.contains("volee's: It ends what you asked.)"));
+        assert_eq!(typed_by_the_person(&text), Some("Make it blue.\n\nNow."));
+        let plain = message_text("Make it blue.", "n1");
+        assert_eq!(typed_by_the_person(&plain), Some("Make it blue."));
     }
 
     #[test]

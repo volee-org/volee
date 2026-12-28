@@ -55,8 +55,11 @@ blocked.
 7. **It ends** when:
    - the person answers it in volee;
    - the person writes to that agent, in volee or in its terminal. The agent is told, with that same
-     message, which demand it is taken for, and to ask again if it was about something else. A
-     command (`/clear`, `/compact`) is not an answer;
+     message, which demand it is taken for (its last one), and to ask again if it was about something
+     else. A command (`/clear`, `/compact`) is not an answer, nor is what answers another thing:
+     another opinion, a question it waits on, a request to fix finished work. A message sent from
+     volee closes it when it arrives, not when it is sent. In between the demand leaves the list, and
+     it comes back, with why, when the message does not arrive;
    - the person sets it aside (`x`): nothing is sent;
    - the agent withdraws it, or asks again **on the same subject**, which replaces it. An answer
      written for the old one is refused and shown again
@@ -92,6 +95,8 @@ blocked.
   ask again: better than a mark that stays after the person has answered in the terminal.
 - An agent of another AI has no card: its demand is in the box and on the top line only.
 - A guess of ADR 0065 made in the turn of a demand is dropped: the agent has said what it wanted.
+  It stays dropped once the person sets the opinion aside. What the agent declared with
+  `volee waits` is a wait all the same.
 
 ## Alternatives considered
 

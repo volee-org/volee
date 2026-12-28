@@ -141,6 +141,18 @@ impl Store {
         Ok(put(&self.connection, new)?)
     }
 
+    /// The same for words of the person that answer nothing else: they are taken for
+    /// what they think of the last thing its agent asked them about (ADR 0072).
+    pub fn put_letter_of_the_person(&self, new: &NewLetter) -> Result<StoredLetter, StoreError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let kept = put(&transaction, new)?;
+        if kept.nonce == new.nonce {
+            crate::questions::letter_written(&transaction, kept.id, &kept.session_id)?;
+        }
+        transaction.commit()?;
+        Ok(kept)
+    }
+
     /// The message `id`.
     pub fn letter(&self, id: i64) -> Result<Option<StoredLetter>, StoreError> {
         Ok(self

@@ -1,5 +1,4 @@
 use volee_proto::questions::{Asker, NOT_A_PERMISSION};
-use volee_store::Store;
 
 use super::*;
 
@@ -262,6 +261,46 @@ fn an_opinion_wakes_the_interface_and_is_never_a_decision() {
         .end(id, "", |store| store.end_feedback(id, Ended::SetAside, 2))
         .unwrap();
     assert!(changes.has_changed().unwrap());
+}
+
+#[test]
+fn only_a_word_typed_in_the_terminal_takes_the_last_demand() {
+    use crate::actions::fix::{agent_text, message_text, volee_text};
+    let store = Store::open_in_memory().unwrap();
+    let ask = |about: &str, at: i64| {
+        store
+            .ask_feedback(&new(Some("s1"), Some(about), at), MAX_OPEN_FEEDBACK)
+            .unwrap();
+    };
+    ask("home", 1);
+    ask("logo", 2);
+    for other in [
+        "  ",
+        "/clear",
+        " /compact keep the plan",
+        "<command-name>/clear</command-name>",
+        // Through volee: a fix, or the answer to something else.
+        &message_text("Make it blue.", "n1"),
+        &volee_text("Here is your next action.", "n2"),
+        &agent_text("the lead \"boss\"", "Go on.", "n3"),
+        "<task-notification><task-id>a</task-id></task-notification>",
+        "<cross-session-message from=\"a\" from-name=\"boss\">Hi</cross-session-message>",
+    ] {
+        assert_eq!(heard(&store, "s1", other, 3), None, "{other}");
+    }
+    assert_eq!(heard(&store, "s2", "I like it", 3), None);
+    let told = heard(&store, "s1", "/work/logo.png is better", 4).unwrap();
+    assert!(told.contains("about `logo`"), "{told}");
+    assert!(told.contains("The other one"), "{told}");
+    let told = heard(&store, "s1", "I like it", 5).unwrap();
+    assert!(told.contains("about `home`") && !told.contains("still open"));
+    assert_eq!(heard(&store, "s1", "I like it", 6), None);
+    // With no subject, its first line says which one.
+    store
+        .ask_feedback(&new(Some("s1"), None, 7), MAX_OPEN_FEEDBACK)
+        .unwrap();
+    let told = heard(&store, "s1", "Yes", 8).unwrap();
+    assert!(told.contains("\"The home page is ready."), "{told}");
 }
 
 #[test]
