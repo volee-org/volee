@@ -2,7 +2,7 @@
 
 Two haiku sessions, one of them in a worktree of its own. In the tree, both have a bird; a commit is
 made, a message goes from one to the other and is read in the bubble, then whole with `m`; a request
-turns the badge on and `n` opens it over the tree; Enter opens the conversation and `ctrl+q`
+turns the badge on, `n` opens it over the tree, a digit then Enter answers it; Enter opens the conversation and `ctrl+q`
 gives the tree back. `esc` closes it, and volee writes nothing more. volee is closed and opened: the
 film of the time since then is empty, the one of the last hour stops on the commit, the message
 and the request, and Enter opens the message. What the agents did is read from their transcripts.
@@ -11,6 +11,7 @@ and the request, and Enter opens the message. What the agents did is read from t
 """
 import os
 
+import common as C
 import journey as J
 import livekit as K
 import nomux as N
@@ -86,12 +87,12 @@ def run(j):
     j.wait(lambda: False, 4)
     ui.keys("n")
     j.require("n opens it over the tree", ui.sees("touch trials/" + name, timeout=10), ui.screen())
-    ui.keys("y")
-    j.check("y allows it: the command ran",
+    j.require("1 then enter allows it", C.answer(ui, "1"), ui.screen())
+    j.check("the command ran",
             j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 40))
     j.require("the agent rests", K.rest(j, reader))
-    if " BIRDS " not in ui.screen():
-        ui.keys("Escape")
+    if "╔═" in ui.screen():
+        ui.keys("Escape")  # The window stays, on what became of the answer.
     j.check("the tree is still there, and the badge is gone",
             ui.sees(" BIRDS ") and ui.lacks("FOR YOU"), ui.screen())
 
@@ -113,8 +114,7 @@ def run(j):
     j.tmux("pipe-pane", "-t", ui.window)
 
     # ---- the film ------------------------------------------------------------------------------
-    ui.keys("q")
-    j.require("volee is closed", ui.sees("volee-ended 0"))
+    j.require("volee is closed", C.quits(ui))
     ui = j.interface(cols=150, rows=44)
     j.require("and opened again", ui.sees(writer.name[:18], timeout=40))
     ui.keys("b")
@@ -152,8 +152,8 @@ def run(j):
     j.check("the left arrow goes back", "nothing" not in bottom(ui), bottom(ui))
     ui.keys("Escape")
     j.check("esc: the birds as they are now", ui.sees(" BIRDS "), bottom(ui))
-    ui.keys("Escape", "q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    ui.keys("Escape")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

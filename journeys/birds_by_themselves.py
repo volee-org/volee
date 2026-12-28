@@ -3,10 +3,10 @@
 One haiku session, and a wait of a few seconds instead of minutes (`VOLEE_BIRDS_AFTER_MS`, which
 every other journey sets to `0`: never). Left alone, volee shows the birds. The key that brings the
 screen back does nothing else, even `q`, nor does what is typed with it; the same for a key held
-down, the wheel, a click on a tab, two on a card, and, while a permission waits, `space a` at the
+down, the wheel, a click on List, two on a card, and, while a permission waits, `space a` at the
 pace of a hand and a paste of several lines. They do not come over a
-text being written. A request that arrives keeps them there, its bird calls, and `n` opens it: `y`
-runs the command. `space u b` keeps "never", still kept after a restart, and what `config.lua` says
+text being written. A request that arrives keeps them there, its bird calls, and `n` opens it: `1`
+then Enter runs the command. `space u b` keeps "never", still kept after a restart, and what `config.lua` says
 wins over it.
 
     python3 journeys/birds_by_themselves.py
@@ -15,6 +15,7 @@ import json
 import os
 import time
 
+import common as C
 import journey as J
 import livekit as K
 import mousekit as M
@@ -46,7 +47,7 @@ def first(j, ui, what, gesture):
     quiet(j, 0.6)
     screen = ui.screen()
     j.check(what + " only brings the screen back",
-            "RAIL" in screen and "[1 Tree]" in screen and "MENU" not in bottom(ui)
+            "RAIL" in screen and C.shape(ui) == "tree" and "MENU" not in bottom(ui)
             and "esc close" not in screen and "volee-ended" not in screen, screen)
 
 
@@ -72,20 +73,20 @@ def run(j):
 
     ui = j.interface(cols=150, rows=44)
     j.require("volee lists it", ui.sees(agent.name[:18], "RAIL", timeout=60))
-    ui.keys("1")
-    j.require("the tree is on screen", ui.sees("[1 Tree]", timeout=5), ui.screen())
+    C.to_tree(ui)
     j.require("left alone, the birds come", ui.sees(BIRDS, "any key brings volee back",
                                                     timeout=WAIT + 10), ui.screen())
     ui.show("nobody here")
     ui.keys("Escape", pause=1)
-    card = M.find(ui, agent.name[:12], last=True)
-    tab = M.find(ui, "2 All")
-    j.require("the card and the tab are there", card and tab, ui.screen())
+    corner = M.find(ui, "┏━ " + agent.name[:12])
+    tab = M.find(ui, "List  v")
+    j.require("the card, and List on the frame, are there", corner and tab, ui.screen())
+    card = corner[0] + 4, corner[1] + 1
 
     def held():
-        ui.keys("2", pause=0.45)
+        ui.keys("v", pause=0.45)
         for _ in range(25):
-            ui.keys("2", pause=0.03)
+            ui.keys("v", pause=0.03)
 
     def wheel():
         for _ in range(6):
@@ -93,22 +94,23 @@ def run(j):
             time.sleep(0.05)
     first(j, ui, "a key held down", held)
     first(j, ui, "the wheel", wheel)
-    first(j, ui, "a click on another tab", lambda: M.click(ui, tab))
+    first(j, ui, "a click on List", lambda: M.click(ui, tab))
     first(j, ui, "a double click on a card", lambda: M.click(ui, card, times=2))
     j.require("the birds again", ui.sees(BIRDS, timeout=WAIT + 15), ui.screen())
-    ui.type("qq2", pause=0.6)
-    j.check("what is typed only brings the screen back: volee did not quit, the view is the same",
-            ui.sees("RAIL", "[1 Tree]", timeout=5) and ui.lacks("volee-ended"), ui.screen())
+    ui.type("qqv", pause=0.6)
+    j.check("what is typed only brings the screen back: volee did not quit, the tree is still a tree",
+            C.up(ui, timeout=5) and C.shape(ui) == "tree", ui.screen())
     quiet(j, 1)
-    ui.keys("2")
-    j.check("the next key does what it does", ui.sees("[2 All]", timeout=5), ui.screen())
+    ui.keys("v")
+    j.check("the next key does what it does", j.wait(lambda: C.shape(ui) == "list", 5), ui.screen())
 
     ui.keys("/")
     ui.type("wren")
     quiet(j, WAIT + 3)
     j.check("they do not come over a text", BIRDS not in ui.screen() and "wren" in ui.screen(),
             ui.screen())
-    ui.keys("Escape", "1")
+    ui.keys("Escape")
+    C.to_tree(ui)
 
     # ---- a request while nobody is there -------------------------------------------------------
     name = j.prefix + "-saver.txt"
@@ -126,7 +128,7 @@ def run(j):
         ui.keys("Space", pause=0.4)
         ui.keys("a", pause=0.4)
     first(j, ui, "space then a, at the pace of a hand", sequence)
-    first(j, ui, "a paste of several lines", lambda: paste(j, ui, "y\na\nq\n2\n"))
+    first(j, ui, "a paste of several lines", lambda: paste(j, ui, "1\ny\nq\nv\n"))
     quiet(j, 2)
     j.check("the permission still waits: nothing allowed it",
             not os.path.exists(file) and ui.sees("FOR YOU", timeout=2), ui.screen())
@@ -135,13 +137,15 @@ def run(j):
     ui.keys("n")
     j.require("n opens it", ui.sees("touch trials/" + name, timeout=10), ui.screen())
     quiet(j, WAIT + 2)
-    j.check("nothing comes over it", ui.sees("touch trials/" + name, "y allow", timeout=2)
+    j.check("nothing comes over it", ui.sees("touch trials/" + name, "1 Allow", timeout=2)
             and "any key brings" not in ui.screen(), ui.screen())
-    ui.keys("y")
-    j.check("y allows it: the command ran",
+    j.require("1 then enter allows it", C.answer(ui, "1"), ui.screen())
+    j.check("the command ran",
             j.wait(lambda: os.path.exists(os.path.join(j.sandbox.trials, name)), 40))
-    j.check("the request answered, the screen that was there is back",
-            ui.sees("RAIL", "[1 Tree]", timeout=8), ui.screen())
+    if "╔═" in ui.screen():
+        ui.keys("Escape")  # The window stays, on what became of the answer.
+    j.check("esc: the screen that was there is back",
+            ui.sees("RAIL", timeout=8) and C.shape(ui) == "tree", ui.screen())
     j.require("the agent rests", K.rest(j, agent))
     j.require("left alone again, they come", ui.sees(BIRDS, timeout=WAIT + 15), ui.screen())
     ui.keys("Escape", pause=1)

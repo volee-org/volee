@@ -17,6 +17,7 @@ exit codes, `volee mission ls --all` and git, never by what an agent says.
 import json
 import os
 
+import common as C
 import journey as J
 from common import REST, Rest, launch, listed, new_lead, state
 
@@ -28,7 +29,7 @@ def run(j):
     git = j.sandbox.git
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
 
     task = ('Run exactly this one shell command, then stop and do nothing else: {} launch mission '
             '{} "Never release a worker. Launch exactly one worker named {} in the repository {} with this task: run '
@@ -132,8 +133,7 @@ def run(j):
     j.check("closing a closed mission says so and changes nothing",
             again.returncode != 0 or "closed" in (again.stdout + again.stderr).lower(),
             (again.returncode, again.stderr[:200]))
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":

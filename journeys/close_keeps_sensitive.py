@@ -23,6 +23,7 @@ import signal
 import subprocess
 import time
 
+import common as C
 import journey as J
 import ours
 from common import launch, listed, new_lead, rest_for_good
@@ -96,7 +97,7 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     workers = [m + "-w" for m in missions]
     j.require("the journey's daemon starts", j.start_daemon())
     ui = j.interface()
-    j.require("the Tree is up", ui.sees("1 Tree"))
+    j.require("the Tree is up", C.up(ui))
     task = ("Run exactly these four shell commands, one after the other, then stop and do "
             "nothing else:\n" + "\n".join("{}. {}".format(n + 1, order(j, m, sandbox))
                                           for n, m in enumerate(missions)))
@@ -190,7 +191,7 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     left = j.wait(lambda: listed(j).get(w2, {}).get("left_by") == m2 and w1 not in listed(j), 30)
     j.check("the worker whose work did not land stays listed as left by the mission, the one whose "
             "work landed leaves the list", bool(left), {w: listed(j).get(w) for w in (w1, w2)})
-    ui.keys("5")
+    C.show(ui, "Worktrees")
     j.require("Worktrees lists the worktree with the lab, and says why it stays",
               j.wait(lambda: unfold(ui) or "lab/ ({} files".format(FILES) in row_of(
                   ui, branch_of(m1)), 30),
@@ -204,11 +205,9 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     j.check("`c` does not remove it, and names the lab",
             ui.sees("Not removed: ", "lab/ ({} files".format(FILES), timeout=10)
             and os.path.isdir(labs[m1]), ui.screen()[-900:])
-    ui.keys("1", ".")
-    ui.keys("/")
-    ui.type(w1)
-    ui.keys("Enter")
-    j.check("`.` brings back the agent whose work landed", ui.sees("─ worker · " + w1), ui.screen()[:3000])
+    C.back(ui)
+    ui.keys(".")
+    j.check("`.` brings back the agent whose work landed", C.find(ui, w1), ui.screen())
     ui.keys("Space", "a", "c")
     j.check("`space a c` on it offers to tidy what the mission left, and says that the lab stays",
             ui.sees("tidy what " + m1 + " left?", "lab/ ({} files".format(FILES), timeout=60),
@@ -288,22 +287,21 @@ def _run(j, sandbox, lead, missions, tree, branch_of, branches, git, sleepers, e
     j.check("the journey stops its sleep", j.wait(lambda: sleeper.poll() is not None, 10))
 
     # ---- what stayed can also go from Worktrees, by keyboard ------------------------------
-    ui.keys("5")
+    C.show(ui, "Worktrees")
     j.require("Worktrees says that the worktree the sleep was in can go",
               j.wait(lambda: unfold(ui) or "can go: merged into main" in row_of(
                   ui, branch_of(m4)), 30),
               ui.screen()[:3000])
     j.require("the cursor goes to its row", select(ui, branch_of(m4)))
     ui.keys("c")
-    j.require("`c` asks", ui.sees("remove", timeout=5), ui.screen()[-900:])
+    j.require("`c` asks", ui.sees("remove this worktree?", timeout=5), ui.screen()[-900:])
     time.sleep(1)  # A decision key is ignored for half a second after a window opens.
     ui.keys("y")
     j.check("`y` removes the worktree, and its branch stays",
             j.wait(lambda: not os.path.isdir(tree(m4)), 60) and branch_of(m4) in branches(),
             ui.screen()[:3000])
-    ui.keys("Escape", "1")
-    ui.keys("q")
-    j.check("q quits", ui.sees("volee-ended 0"))
+    ui.keys("Escape")
+    j.check("q quits", C.quits(ui))
 
 
 if __name__ == "__main__":
