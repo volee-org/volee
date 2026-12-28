@@ -4,7 +4,7 @@ A repository of the run's own. `space a w` launches a mission that one agent doe
 what is asked: it answers a question, writes nothing and proposes a next step with `volee done`.
 The mission is one line, `result to read`, with no branch. `o` shows the whole answer and the
 step on a digit; the digit starts it in the same session. The agent writes and commits: the
-branch is shown. The zoom lists both actions, `a` asks one more, and the mission closes through
+branch is shown. The zoom lists both actions, `a` asks one more, which it gets and does, and the mission closes through
 its window, which keeps the commit. Proved by git, the transcript and `volee mission show`.
 
     python3 journeys/mission_actions.py
@@ -85,7 +85,8 @@ def run(j):
     j.require("Enter starts it", j.wait(lambda: "cherries" in git(
         "show", "mission/" + name + ":cart.txt") or "cherries" in (J.read_text(os.path.join(
             shop, ".claude", "worktrees", name, "cart.txt")) or ""), 180), shown())
-    prompts = J.Agent(j, name, session["sessionId"], None).prompts()
+    agent = J.Agent(j, name, session["sessionId"], None)
+    prompts = agent.prompts()
     j.check("in the same session", any("cherries" in p for p in prompts[1:]), prompts)
     j.check("and no other agent was started",
             len([a for a in listed(j) if a and a.startswith(j.prefix)]) == 1, list(listed(j)))
@@ -102,7 +103,8 @@ def run(j):
     j.check("its branch is shown now", ui.sees("mission/" + name), ui.screen())
     ui.keys("a")
     j.require("a asks for one more", ui.sees("one more action for"), ui.screen())
-    ui.type("Say in one word whether cart.txt has a line cherries")
+    more = "Say in one word whether cart.txt has a line cherries"
+    ui.type(more)
     ui.show("one more action")
     ui.keys("Enter")
     j.require("it is in the list", ui.sees("Say in one word"), ui.screen())
@@ -119,6 +121,23 @@ def run(j):
     j.check("with its branch, now that it wrote", ui.sees("·  branch mission/" + name),
             ui.screen())
     ui.keys("C-q")
+
+    # ---- the action asked with `a`, to its end ----------------------------------------------------
+    j.require("its agent has the action asked with a (its transcript)", j.wait(
+        lambda: any(more in p for p in agent.prompts()), 90, 1), agent.prompts()[-2:])
+    ended = j.wait(lambda: re.search(r"(?m)^ *(\d+) +done +" + re.escape(more), shown()), 180, 1)
+    j.require("volee has it done", ended, shown())
+    said = [c for c in agent.tool_calls("Bash") if " done " in str(c["input"].get("command"))
+            and "{}/{}".format(name, ended[1]) in str(c["input"].get("command"))]
+    j.check("the agent itself said so, with what came of it",
+            said and said[-1]["result"] is not None and not said[-1]["error"], said or agent.tool_calls("Bash")[-2:])
+    C.back(ui)
+    C.to_tree(ui)
+    ui.keys("+")
+    j.check("the zoom has it done, over what came of it", ui.sees(
+        "✓ {}  {}".format(ended[1], more), timeout=15), ui.screen())
+    ui.show("the action asked with a, done")
+    ui.keys("Escape")
 
     # ---- the closing window -------------------------------------------------------------------
     j.require("its agent rests again", j.wait(
