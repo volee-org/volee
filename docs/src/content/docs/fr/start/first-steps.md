@@ -5,10 +5,7 @@ description: Installer volee, répondre à un agent, lui confier un travail, et 
 
 ## Ce qu'il vous faut
 
-- macOS ou Linux.
-- Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent, déjà connecté à
-  votre compte : `claude --version`.
-- git 2.40 ou plus récent.
+- Claude Code, l'agent que volee prend en charge aujourd'hui, déjà connecté à votre compte.
 - Un projet dans git. **Vous n'en avez pas ?** Créez-en un pour vous exercer :
 
   ```sh
@@ -20,21 +17,11 @@ description: Installer volee, répondre à un agent, lui confier un travail, et 
   Si git demande qui vous êtes, lancez les deux lignes qu'il affiche, avec votre nom et votre adresse,
   puis de nouveau la dernière ligne.
 
-Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux. Les versions exactes, et ce qui
-est facultatif, sont dans [Installation](../../start/installation.md#what-you-need) (en anglais).
+Il ne faut ni compte volee, ni clé, ni outil comme tmux.
 
 ## Installer volee
 
-```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
-```
-
-Elle pose un seul programme dans `~/.local/bin`, et ajoute ce dossier à votre `PATH` s'il n'y est
-pas. Elle ne démarre rien et ne touche pas à votre agent. Pour lire le script avant, remplacez le `sh`
-de la fin par `less`. [D'autres façons
-d'installer](../../start/installation.md#other-ways-to-install) (en anglais)
-
-**Vous verrez** `Type volee to start`. Ouvrez un nouveau terminal, et vérifiez :
+[Une seule commande](installation.md) suffit. Ouvrez ensuite un nouveau terminal, et vérifiez :
 
 ```sh
 volee --version
@@ -106,7 +93,7 @@ projet où vous êtes.
   Worktrees (les copies où travaillent les agents).
 
 Trois signes à connaître : un `◉` rouge vous attend, un `◐` jaune voudrait votre avis et
-continue, un `✓` vert a fini. [Tous les autres](../../reference/signs.md) (en anglais).
+continue, un `✓` vert a fini. [Tous les autres](../../reference/signs.md).
 
 **Vous parlez à un agent quand vous voulez**, qu'il vous attende ou non. `↵` ouvre la
 conversation de celui qui est sélectionné. Vous la lisez, et rien de ce que vous tapez
@@ -119,7 +106,7 @@ une conversation, `w` pour un mot en passant.
 
 ## Répondre à votre première demande
 
-Dans certains [modes](../../reference/agents.md#permission-modes) (en anglais), un agent accorde lui-même les
+Dans certains [modes](../../reference/agents.md#permission-modes), un agent accorde lui-même les
 autorisations, et volee n'en a aucune à vous montrer. Lancez donc un agent qui demande. Laissez volee
 ouvert, ouvrez un deuxième terminal, et allez dans un de vos projets :
 
@@ -161,7 +148,7 @@ parler quand vous voulez, avec `↵` puis `i`.
 veut dire qu'il travaille.
 
 Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs : [les
-rôles](../../guides/roles.md) (en anglais).
+rôles](../guides/roles.md).
 
 ## Lire son travail, puis fusionner
 
@@ -188,7 +175,7 @@ la commande de GitHub, connectée à votre compte.
 3. `m`, puis `y`.
 
 **Il est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
-là-bas](../../reference/code-hosts.md#hosted-elsewhere) (en anglais).
+là-bas](../../reference/code-hosts.md#hosted-elsewhere).
 
 **Vous verrez** `Merged` (fusionné), avec le nom de la branche où c'est entré, et `✓ merged` à côté de
 l'agent. volee fusionne exactement ce que vous avez lu, et fusionner n'efface aucune branche. Et vos
@@ -202,7 +189,7 @@ fichiers à vous ?
 ## Si vous vous arrêtez là
 
 `q` ferme l'écran. Vos agents continuent, et `volee` le rouvre. La mission reste à l'écran tant que
-vous ne l'avez pas [close](../../guides/tidy-up.md#close-a-mission) (en anglais).
+vous ne l'avez pas [close](../../guides/tidy-up.md#close-a-mission).
 
 Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).
