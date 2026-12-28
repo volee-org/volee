@@ -9,7 +9,8 @@ One command installs volee:
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/releases/latest/download/volee-cli-installer.sh | sh
 ```
 
-It ends with `Type volee to start`. Open a new terminal, then follow the [First steps](first-steps.md).
+**You will see** `Type volee to start`. Open a new terminal, then follow the [First
+steps](first-steps.md): they connect your agent too. The rest of this page is there if you need it.
 
 ## What you need
 
@@ -33,10 +34,11 @@ These are optional. volee uses them if they are there:
 ## What the installer does
 
 It picks the program for your machine, and puts it in `~/.local/bin`. If that folder is not on your
-`PATH`, it adds a line to your shell files. It checks that the download arrived whole when your
-machine has `sha256sum`.
+`PATH`, it adds a line to your shell files. It starts nothing, and does not touch your agent.
 
-It starts nothing, and does not touch your agent.
+**It checks that the download arrived whole**, with the command `sha256sum`. Some Macs do not have it.
+The installer then says `skipping sha256 checksum verification`, and installs volee without that
+check. To check it yourself, install [by hand](#by-hand).
 
 **To read it first**, replace `sh` at the end of the command with `less`.
 
@@ -52,8 +54,15 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 ### By hand
 
 Take the archive of your machine on the
-[releases page](https://github.com/volee-org/volee/releases). Check it against the `.sha256` file
-beside it, and put `volee` in a folder of your `PATH`.
+[releases page](https://github.com/volee-org/volee/releases), and the `.sha256` file beside it. The two
+must give the same long number:
+
+```sh
+shasum -a 256 volee-cli-aarch64-apple-darwin.tar.xz
+cat volee-cli-aarch64-apple-darwin.tar.xz.sha256
+```
+
+Then open the archive, and put `volee` in a folder of your `PATH`.
 
 | Your machine | The archive |
 | --- | --- |
@@ -78,12 +87,31 @@ volee --version
 volee doctor
 ```
 
-`volee doctor` says what is there and what is missing: Claude Code, git, `gh`, your settings, the
-connection to your agent. It changes nothing, and names the command that puts each thing right.
+`volee doctor` says what is there and what is missing, and changes nothing. Before the first start,
+some lines are missing, **and that is normal**. Here are the ones to read, shortened:
+
+```text
+  ok       claude 2.1.346 (Claude Code)
+  ok       git 2.50.1
+  optional gh: not found. ...
+  hooks    not set up for the account ...
+  daemon   not answering on 127.0.0.1:47835 ...
+```
+
+After the first start, the last two have changed:
+
+```text
+  hooks    the account's hooks cover every session ...
+  daemon   hook server answers on 127.0.0.1:47835
+```
+
+*hooks* is the connection to your agent, and *daemon* the part of volee that listens in the background.
+Only a line that says `MISSING` stops volee from working.
 
 ## Connect your agent
 
-The first time you type `volee`, it offers to do this for you. You can also do it by hand:
+**There is nothing to do here**: the first time you type `volee`, it does this with you. If you skipped
+it, or for a script, by hand:
 
 ```sh
 volee agents setup --dry-run   # says what would be written
@@ -120,8 +148,8 @@ volee runs beside the first one, without sharing anything with it.
 
 - **Update**: run the installer again. [The whole procedure](../reference/update.md), with the way
   back to an older version.
-- **Remove**: [everything volee wrote](security.md#remove-everything), in five commands. Your
-  projects and your branches stay as they are.
+- **Remove**: [everything volee wrote](security.md#remove-everything), what the installer left
+  included. Your projects and your branches stay as they are.
 
 ## Next
 

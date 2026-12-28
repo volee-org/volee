@@ -1,0 +1,86 @@
+---
+title: The promises in detail
+description: Each promise of volee about your agents, your files and your branches, with its exact limits.
+---
+
+[Is it safe?](../start/security.md) says what volee never does. Here is each promise with its
+limits, for when you want to know exactly.
+
+## Preparing a project
+
+volee shows you the exact commands. Until you agree, they do not run, and the agent starts without
+them. If one of the files it knows to change what they do is modified, such as the list of packages,
+it asks again. That list cannot be complete: agree only for a project you trust.
+
+## Changing an agent's settings
+
+Claude Code takes a model, an effort or a permission mode when a session starts. So volee waits
+until the agent rests, stops it, and starts it again on its conversation. What it left running ends
+too, such as a server: volee names it first, and asks for a new yes if something else came. Words
+typed at its prompt and not sent are lost. If it does not come back, volee puts its old settings
+back, once, and says why. When it cannot tell whether the agent runs, it starts nothing and tells
+you.
+
+## Removing a copy
+
+A program still in it keeps it too, and so does a folder volee cannot read, or another repository
+inside. For a few folders that only a tool writes, such as `__pycache__`, the name is enough. Work
+that is not merged can be set aside: the copy goes, the branch stays.
+
+## Deleting a branch
+
+When you close a mission, volee deletes a branch it made if its work is in the base, and writes down
+the command that brings it back. It also takes back a branch it had just made, if the agent never
+started.
+
+## Stopping an agent
+
+volee asks an agent to quit:
+
+- when you confirm it;
+- when its mission is closed, by you or by a lead;
+- when the agent above it says that its work is delivered;
+- when its settings change, for a few seconds.
+
+When Claude Code starts a copy of a session instead of resuming it, volee stops that copy at once.
+When a mission is closed, the programs it left are asked one by one, only those proven to come from
+its agents.
+
+## A project's own rules
+
+Unless you say that you trust that project, they can raise a risk, never lower it, and never allow a
+merge. They can still skip the AI review, or decide what counts as finished work.
+
+## Inside a mission
+
+What a worker delivers joins the mission's own branch without asking. volee moves your base branch
+only by a merge.
+
+## What an agent shows you
+
+With a request for your opinion, it can give the address of a page, or a file. volee opens it only
+when you press `e`, and refuses an address made to look like another.
+
+## A program built to deceive
+
+It can open a terminal that looks like yours, or change volee's files, your settings included. volee
+stops an agent that oversteps, not one made to cheat.
+
+## The network
+
+volee listens on `127.0.0.1`, and asks for a secret kept in a file only you can read. With volee
+running, `lsof -nP -iTCP -sTCP:LISTEN | grep volee` shows it.
+
+## What it keeps, and for how long
+
+Events are erased after 14 days. A summary of each session stays longer, with the first request you
+made in it (8,000 characters at most). It goes once the session is gone, unless volee started that
+session. The record of decisions stays, and what agents asked you.
+
+The first time, volee looks for your projects: it goes through your home folder, four levels deep,
+for the names of folders and the marks of a project. `volee setup --detect` prints what it finds and
+writes nothing.
+
+volee starts with your computer only if you run `volee daemon install`.
+
+To choose what volee may do: the [settings](settings.md) and the [rules](rules.md).

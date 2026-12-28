@@ -1,18 +1,19 @@
 # Brand assets
 
 The name comes from the French *volée*: a flight of birds moving together. The
-logo is that flight: seven birds in V formation that draw the "v" of volee,
-with the leading bird in mauve. One lead, many workers, moving together.
+logo is one of them, on its branch: the bird with a crest, the lead, as volee
+draws it in its oak.
 
 ## Files
 
 | File | Use |
 | --- | --- |
-| `mark-dark.svg`, `mark-light.svg` | The mark alone. |
-| `wordmark-dark.svg`, `wordmark-light.svg` | The mark and the name: README header, slides, posts. |
-| `icon.svg` | The mark on a dark rounded square: favicon (copied to `docs/theme/favicon.svg`) and app icon. |
+| `mark-dark.svg`, `mark-light.svg` | The bird alone. |
+| `wordmark-dark.svg`, `wordmark-light.svg` | The bird and the name: README header, slides, posts. |
+| `icon.svg` | The bird on a dark tile: app icon, and icon of the site. |
 | `avatar.svg`, `avatar.png` | Square avatar, 512 x 512 px, for platforms that round or crop avatars themselves (GitHub, chat apps). |
-| `social-preview.svg`, `social-preview.png` | Repository social preview card, 1280 x 640 px. |
+| `social-preview.png` | The card of the repository and of the site, 1280 x 640 px. |
+| `build.mjs` | Draws all of these, and the copies the site uses. |
 
 Files ending in `-dark` go on dark backgrounds and files ending in `-light` on
 light ones. On GitHub, switch between them with a `<picture>` element:
@@ -26,48 +27,39 @@ light ones. On GitHub, switch between them with a `<picture>` element:
 
 ## Colors
 
-The palette is [Catppuccin](https://catppuccin.com/palette): Mocha on dark
-backgrounds, Latte on light ones.
-
-| Role | Mocha (dark) | Latte (light) |
+| Role | On dark | On light |
 | --- | --- | --- |
-| Birds | lavender `#b4befe` | lavender `#7287fd` |
-| Leading bird | mauve `#cba6f7` | mauve `#8839ef` |
-| Name | text `#cdd6f4` | text `#4c4f69` |
-| Background | base `#1e1e2e` | base `#eff1f5` |
-| Links and highlights | blue `#89b4fa` | blue `#1e66f5` |
+| Bird | `#cba6f7` | `#7a3fc4` |
+| Crest and beak | `#f9e2af` | `#b06a00` |
+| Eye | `#14101f` | `#ffffff` |
+| Leg | `#d89a57` | `#8a5a34` |
+| Branch | `#b98a5c` | `#7d5236` |
+| Name | `#f3ecff` | `#2c1f4a` |
+| Tile of the icon | `#1d1a38` | the same |
 
 ## Usage rules
 
 - Write the name in lowercase, even at the start of a sentence: volee.
 - Use the files as they are. Do not recolor, stretch, rotate or outline the
-  mark, add shadows or gradients, or change the number or the order of the
-  birds. The leading bird is always mauve.
+  bird, and add no shadow or gradient.
 - Use the `-dark` files on dark backgrounds and the `-light` files on light
   ones. On a photo or a busy background, use `icon.svg`.
-- Leave clear space around the mark and the wordmark of at least half the
-  height of the mark.
-- Minimum widths: 24 px for the mark, 120 px for the wordmark. Below that, use
-  `icon.svg`, which stays readable down to 16 px.
+- The bird is made of 16 x 16 square pixels: show it at a whole multiple of
+  that size when you can, so that every pixel stays square.
+- Leave clear space around the bird and the wordmark of at least half the
+  height of the bird.
 - The letters of the wordmark are drawn, not typed: no font is needed. Do not
-  set "volee" next to the mark in another typeface.
+  set "volee" next to the bird in another typeface.
 
-## Editing and rendering
+## Editing
 
-The SVG files are written by hand and kept small: every file draws the mark
-with the same two paths, placed with a `transform`, with the leading bird at
-the origin. Edit the source, then render the PNG files with
-[librsvg](https://gitlab.gnome.org/GNOME/librsvg):
+The pixels are written as text at the top of `build.mjs`. Change them there, then:
 
 ```sh
-rsvg-convert -w 512 -h 512 assets/brand/avatar.svg -o assets/brand/avatar.png
-rsvg-convert -w 1280 -h 640 assets/brand/social-preview.svg -o assets/brand/social-preview.png
-rsvg-convert -w 64 -h 64 assets/brand/icon.svg -o docs/theme/favicon.png
-cp assets/brand/icon.svg docs/theme/favicon.svg
+node assets/brand/build.mjs
 ```
 
-The social preview tagline is set in Avenir Next and the address in JetBrains
-Mono; render it on a machine that has both fonts, or the text falls back to
-another sans-serif. The organization profile in
+It needs Node.js and nothing else. It also writes the icons and the card of the
+site in `docs/public`. The organization profile in
 [volee-org/.github](https://github.com/volee-org/.github) keeps its own copy of
 the wordmarks: update it when the wordmarks change.

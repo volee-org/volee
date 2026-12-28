@@ -1,0 +1,41 @@
+---
+// Shown for every address that leads nowhere, whatever its language: it speaks both.
+import '../styles/tokens.css';
+import '../front/css/frame.css';
+import Card from '../components/Card.astro';
+import Languages from '../components/Languages.astro';
+import Logo from '../components/Logo.astro';
+import ThemeButton from '../components/ThemeButton.astro';
+import ThemeScript from '../components/ThemeScript.astro';
+import { BASE, REPO } from '../../site/pages.mjs';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>No page here | volee</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={`${BASE}favicon.svg`} type="image/svg+xml" />
+    <Card />
+    <ThemeScript />
+  </head>
+  <body>
+    <header class="top"><a class="logo" href={BASE} aria-label="volee"><Logo /></a><span class="push"></span><Languages /><ThemeButton /></header>
+    <main>
+      <svg class="empty" viewBox="0 0 48 14" width="384" height="112" shape-rendering="crispEdges" aria-hidden="true">
+        <path class="branch" d="M0 9h30v1H0zM6 10h38v1H6zM30 8h18v1H30zM2 8h3v1H2z" />
+        <path class="nest" d="M12 5h2v1h-2zM26 5h2v1h-2zM12 6h16v1H12zM13 7h14v1H13zM15 8h10v1H15z" />
+        <path class="leaf" d="M36 6h2v1h1v1h-3zM42 11h2v1h-1v1h-1zM4 6h2v2H4z" />
+      </svg>
+      <section><h1>No page here</h1><p>The nest is empty: this address leads to no page. <a href={BASE}>The home page</a>, <a href={`${BASE}start/first-steps/`}>First steps</a>. If a link brought you here, <a href={`${REPO}/issues`}>tell us which one</a>.</p></section>
+      <section lang="fr"><h2>Aucune page ici</h2><p>Le nid est vide : cette adresse ne mène à aucune page. <a href={`${BASE}fr/`}>L’accueil</a>, <a href={`${BASE}fr/start/first-steps/`}>Premiers pas</a>. Si un lien vous a mené ici, <a href={`${REPO}/issues`}>dites-nous lequel</a>.</p></section>
+    </main>
+  </body>
+</html>
+<style>
+  .push { margin-left: auto; }
+  main { max-width: 42rem; margin: 0 auto; padding: 4rem 1.5rem; display: grid; gap: 2rem; }
+  h1 { font-size: 2.25rem; } h2 { font-size: 1.625rem; } p { margin-top: .75rem; font-size: 1rem; } a { font-weight: 550; }
+  .empty { max-width: 100%; height: auto; } .branch { fill: #8d6146; } .nest { fill: #b98a5c; } .leaf { fill: #3f8b50; }
+</style>

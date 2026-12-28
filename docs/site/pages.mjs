@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 export const BASE = '/volee/';
 export const REPO = 'https://github.com/volee-org/volee';
-export const SRC = fileURLToPath(new URL('../src/', import.meta.url));
+/* This file is also put into the bundle that draws the pages: there, its own place says nothing. */
+export const SRC = [fileURLToPath(new URL('../src/', import.meta.url)), `${process.cwd()}/src/`].find((d) => existsSync(`${d}content/docs`));
+if (!SRC) throw new Error('site/pages.mjs: build the site from the folder "docs"');
 export const DOCS = SRC + 'content/docs/';
 
 /** Folders that stay where they are, outside `content/docs`: the repository links to them. */
@@ -43,6 +45,7 @@ export const GROUPS = [
     ['reference/agents', 'Agents', 'Les agents'],
     ['reference/code-hosts', 'Code hosts', 'Les hébergeurs de code'],
     ['reference/themes', 'Themes', 'Les thèmes'],
+    ['reference/promises', 'The promises in detail', 'Le détail des promesses'],
     ['reference/update', 'Update and go back', 'Mettre à jour, revenir en arrière'],
   ]],
   ['Project', 'Le projet', [

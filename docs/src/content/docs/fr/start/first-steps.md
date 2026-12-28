@@ -6,9 +6,16 @@ description: Installer volee, répondre à un agent, lui confier un travail, et 
 ## Ce qu'il vous faut
 
 - macOS ou Linux.
-- Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent :
-  `claude --version`.
+- Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent, déjà connecté à
+  votre compte : `claude --version`.
 - git 2.40 ou plus récent.
+- Un projet dans git. **Vous n'en avez pas ?** Créez-en un pour vous exercer :
+
+  ```sh
+  git init -b main ~/practice && cd ~/practice
+  echo "# Practice" > README.md
+  git add README.md && git commit -m "First commit"
+  ```
 
 Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux. Les versions exactes, et ce qui
 est facultatif, sont dans [Installation](../../start/installation.md#what-you-need) (en anglais).
@@ -30,6 +37,8 @@ d'installer](../../start/installation.md#other-ways-to-install) (en anglais)
 volee --version
 ```
 
+**Vous verrez** `volee` et un numéro.
+
 ## Regarder d'abord
 
 ```sh
@@ -44,6 +53,8 @@ Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent
 les touches de l'écran où vous êtes, `q` ferme. Une majuscule veut dire `maj` : `M`, c'est `maj` et
 `m`.
 
+**Vous verrez**, après `q`, votre propre terminal. Rien n'a changé sur votre machine.
+
 ## Ouvrir volee pour la première fois
 
 ```sh
@@ -56,20 +67,27 @@ La première fois, quatre petits écrans s'ouvrent. Rien n'est écrit sans votre
 2. **Les couleurs.** Choisissez un thème ; l'écran change à mesure que vous avancez.
 3. **Vos choix.** *connect volee to Claude Code* (relier volee à Claude Code) est coché :
    volee ajoute ses propres lignes dans `~/.claude/settings.json`, pour que vos agents le
-   préviennent quand ils vous attendent. La relecture automatique n'est pas cochée : elle
-   utilise votre quota Claude. `espace` coche ou décoche, `o` montre les fichiers, `↵` puis
-   `y` écrit.
+   préviennent quand ils vous attendent. La relecture automatique n'est pas cochée : c'est une
+   deuxième IA qui lit chaque travail fini, sur votre quota Claude. `espace` coche ou décoche,
+   `o` montre les fichiers, `↵` puis `y` écrit.
 4. **Vos projets.** Une IA peut les trouver pour vous : elle lit, ne peut modifier aucun
    fichier, et utilise votre quota Claude. Ou tapez `m` et cochez-les vous-même.
+
+**Il affiche *No project seen* (aucun projet vu) ?** Il ne liste que ceux où une IA a travaillé. `↵`
+continue. Vous ajouterez le vôtre plus tard depuis un terminal, avec son dossier :
+`volee repos add ~/practice`.
 
 Si des sessions tournent, ou si vous n'avez pas encore de lead, un écran de plus suit : **your
 sessions** (vos sessions). La ligne *Create your lead* est cochée. Un lead est un agent qui
 distribue le travail à d'autres, et en démarrer un utilise votre quota. Vous n'en avez pas
 besoin aujourd'hui : `espace` décoche la ligne.
 
-`esc` permet de sortir à chaque étape. `espace`, `u`, `s` ramène ces écrans. Si vous sortez
-avant que **vos choix** soient écrits, la relecture automatique est activée : `,` ouvre les
-réglages, où vous la coupez.
+**Vous verrez** l'écran principal, avec vos agents si certains sont ouverts.
+
+`esc` permet de sortir à chaque étape, et `espace`, `u`, `s` ramène ces écrans. **Si vous sortez avant que
+vos choix soient écrits, la relecture automatique est activée** : les changements de chaque travail
+fini partent chez Anthropic, avec votre compte Claude, et comptent dans votre quota. Pour la couper,
+tapez `,` et allez sur *automatic review*.
 
 **Vous préférez la ligne de commande, ou un seul projet ?** `volee agents setup --dry-run` dit
 ce qui serait écrit, `volee agents setup` l'écrit, et avec `--project .` seulement pour le
@@ -93,17 +111,21 @@ ne lui parvient. `i` permet de lui écrire, `ctrl+q` arrête d'écrire, et une s
 la conversation. Le bord du bas de la fenêtre donne ses touches, et la dernière ligne de l'écran
 dit en toutes lettres qui reçoit ce que vous tapez : volee, ou l'agent.
 
+`w` écrit à l'agent sélectionné sans rien ouvrir : un seul message, que volee lui remet. Prenez `i` pour
+une conversation, `w` pour un mot en passant.
+
 ## Répondre à votre première demande
 
 Dans certains [modes](../../reference/agents.md#permission-modes) (en anglais), un agent accorde lui-même les
-autorisations, et volee n'en a aucune à vous montrer. Lancez donc un agent qui demande, dans un
-de vos projets :
+autorisations, et volee n'en a aucune à vous montrer. Lancez donc un agent qui demande. Laissez volee
+ouvert, ouvrez un deuxième terminal, et allez dans un de vos projets :
 
 ```sh
+cd ~/practice
 claude --permission-mode default
 ```
 
-Puis demandez-lui de lancer une commande, par exemple : « crée un fichier vide avec touch ».
+Puis demandez-lui : « crée un fichier vide nommé try.txt avec touch ».
 
 1. Dans volee, la ligne du haut nomme cet agent.
 2. `M` ouvre Messages, où tout ce qui vous attend est réuni. Sa demande y est, avec la commande
@@ -111,6 +133,9 @@ Puis demandez-lui de lancer une commande, par exemple : « crée un fichier vide
 3. `1` choisit *Allow, this time only* (autoriser cette fois seulement), `2` choisit *Deny*
    (refuser). Rien ne part encore.
 4. `↵` envoie. Pendant cinq secondes, `u` reprend votre réponse.
+
+**Vous verrez** la demande quitter Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
+le fichier est là. Ce n'était qu'un essai, supprimez-le : `rm ~/practice/try.txt`.
 
 Messages est un raccourci, pas un passage obligé. L'agent pose la question en même temps dans sa
 conversation : ici, dans le terminal où vous l'avez lancé. Répondez où vous voulez : la première
@@ -122,39 +147,58 @@ répondre.
 Tapez `espace`, `a`, `w`. Dites ce que vous voulez, avec vos mots, et vérifiez le projet. volee
 trouve un nom et montre la commande sous **WILL RUN** (ce qui va être lancé). `↵` la lance.
 
+Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
+
 L'agent travaille sur une copie séparée de votre projet : vos propres fichiers ne bougent pas.
 Il s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez là. Revenez lui
 parler quand vous voulez, avec `↵` puis `i`.
 
-Commencez petit : « ajoute une ligne sur l'installation dans le README, et fais un commit ».
+**Vous verrez** son nom sous *MISSIONS* : c'est ainsi que volee appelle un travail que vous confiez. `●`
+veut dire qu'il travaille.
 
 Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs : [les
 rôles](../../guides/roles.md) (en anglais).
 
 ## Lire son travail, puis fusionner
 
+Fusionner, c'est faire entrer son travail dans votre branche principale. **Rien n'est fusionné tant que
+vous n'avez pas tapé `m`, puis `y`.** Le premier choix ci-dessous s'appelle *Merge it* (le fusionner), et
+il ne fait qu'ouvrir le travail.
+
 Quand l'agent a fait son commit et s'arrête, la ligne du haut dit `1 to read` (1 à lire). `M`
-le range sous **TO READ**. `1`, *Merge it* (le fusionner), puis `↵` ouvre d'abord son travail :
-rien n'est encore fusionné. Vous voyez :
+le range sous **TO READ**. `1`, puis `↵`, l'ouvre. **Vous verrez :**
 
 - Le résumé, le risque estimé, les fichiers.
 - **Ce qui reste à faire** : une étape oubliée, des tests en échec ou que personne n'a lancés.
 - `d` montre les changements. `f` demande une correction, avec vos mots.
 
+**Il n'est que sur votre machine, comme celui d'exercice ?** Quand le résultat vous convient, `m`, puis
+`y`.
+
 **Le projet est sur GitHub ?** Son travail y entre par une pull request, et volee a besoin de `gh`,
-la commande de GitHub, connectée à votre compte. Un agent lancé par volee a pour consigne de ne rien
-pousser. Tapez `w` et demandez-lui : « pousse ta branche et ouvre une pull request ». Chez un autre
-hébergeur de code, comme GitLab, [vous fusionnez
+la commande de GitHub, connectée à votre compte.
+
+1. Un agent lancé par volee a pour consigne de ne rien pousser. Tapez `w` et demandez-lui : « pousse ta
+   branche et ouvre une pull request ».
+2. Quand il dit que c'est fait, rouvrez son travail : `M`, `1`, `↵`.
+3. `m`, puis `y`.
+
+**Il est chez un autre hébergeur de code**, comme GitLab ? [Vous fusionnez
 là-bas](../../reference/code-hosts.md#hosted-elsewhere) (en anglais).
 
-**Il n'est que sur votre machine ?** Rien de plus à faire.
+**Vous verrez** `Merged` (fusionné), avec le nom de la branche où c'est entré, et `✓ merged` à côté de
+l'agent. volee fusionne exactement ce que vous avez lu, et fusionner n'efface aucune branche. Et vos
+fichiers à vous ?
 
-Quand le résultat vous convient, `m`, puis `y`. volee fusionne exactement ce que vous avez lu,
-et n'efface aucune branche.
+- **Projet sur votre machine seulement :** ils contiennent maintenant le changement. C'est la première
+  fois qu'ils bougent.
+- **Projet sur GitHub :** ils n'ont pas bougé. `git pull`, sur votre branche principale, apporte le
+  changement.
 
 ## Si vous vous arrêtez là
 
-`q` ferme l'écran. Vos agents continuent, et `volee` le rouvre.
+`q` ferme l'écran. Vos agents continuent, et `volee` le rouvre. La mission reste à l'écran tant que
+vous ne l'avez pas [close](../../guides/tidy-up.md#close-a-mission) (en anglais).
 
 Pour retirer les lignes de volee des réglages de votre agent : `volee agents remove`. Pour
 enlever aussi le reste : [Tout enlever](security.md#tout-enlever).

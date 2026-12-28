@@ -1,13 +1,16 @@
 // Links between pages are written as files (`../reference/keys.md#move`), so that they also
 // work on GitHub. This turns them into addresses of the site, and stops the build at a link
 // to a file that does not exist. `check.mjs` then checks the anchors in what was built.
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OF, architecture } from '../src/pictures/architecture.mjs';
+import { flow, isFlow } from '../src/pictures/flow.mjs';
 import { roles } from '../src/pictures/roles.mjs';
+import { screen } from '../src/pictures/screens.mjs';
 import { BASE, COMPLETE, DOCS, KEPT, PAGES, REPO, SRC, moved } from './pages.mjs';
 
-const DRAWINGS = { roles };
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const old = new Map(moved().map((m) => [m.from, m]));
 const address = (slug, hash = '') => BASE + (slug ? `${slug}/` : '') + hash;
@@ -50,8 +53,16 @@ export function siteMarkdown(logger) {
     const kept = KEPT.some((d) => file.startsWith(`${SRC}${d}/`)), said = (s) => logger.warn(s);
     const point = (node, ctx) => { const to = addressOf(node.url, file, said); if (to !== node.url) ctx.setProperty(node, 'url', to); };
     const lang = file.startsWith(DOCS + 'fr/') ? 'fr' : 'en';
-    /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing. */
-    const draw = (node, ctx) => { const name = /^<!-- PICTURE: (\w+)/.exec(node.value)?.[1]; if (DRAWINGS[name]) ctx.replaceNode(node, { raw: DRAWINGS[name](lang), mdxExpressions: false }); };
-    return { name: 'volee-site', link: point, definition: point, html: draw, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
+    /* `<!-- PICTURE: roles ... -->` in a page is the place of that drawing; so for a screen. */
+    const draw = (node, ctx) => { const raw = node.value.startsWith('<!-- PICTURE: roles') ? roles(lang) : screen(node.value, lang); if (raw) ctx.replaceNode(node, { raw, mdxExpressions: false }); };
+    /* The one Mermaid diagram has its drawing for the site. */
+    const diagram = (node, ctx) => {
+      if (isFlow(node.value)) return ctx.replaceNode(node, { raw: flow(lang), mdxExpressions: false });
+      if (node.lang !== 'mermaid') return;
+      const mark = createHash('sha256').update(node.value.trim()).digest('hex').slice(0, 12);
+      if (mark !== OF) throw new Error(`${relative(ROOT, file)}: this diagram (${mark}) has no drawing. Make src/pictures/architecture.mjs follow it, then put that mark there`);
+      ctx.replaceNode(node, { raw: architecture(), mdxExpressions: false });
+    };
+    return { name: 'volee-site', link: point, definition: point, html: draw, code: diagram, ...(kept && { heading(node, ctx) { if (node.depth === 1) ctx.removeNode(node); } }) };
   };
 }
