@@ -1401,6 +1401,43 @@ fn a_renamed_mission_that_does_not_close_is_said_with_its_new_name() {
 }
 
 #[test]
+fn an_opinion_nobody_gave_is_said_where_a_renamed_mission_closes() {
+    let plan = crate::close::Plan {
+        mission: "login-times".to_owned(),
+        called: Some("faster-login".to_owned()),
+        unanswered: 1,
+        ..crate::close::Plan::default()
+    };
+    let renamed = |machine: &mut volee_proto::ui::Snapshot| {
+        machine.missions[1].shown = Some("faster-login".to_owned());
+    };
+    // From its result: the window comes first.
+    let mut app = app("login-times");
+    change(&mut app, renamed);
+    key(&mut app, KeyCode::Char('o'));
+    key(&mut app, KeyCode::Char('c'));
+    assert_eq!(app.can_close("login-times", Ok(plan.clone())), None);
+    for (width, height) in SIZES {
+        let shown = screen(&mut app, width, height);
+        assert!(shown.contains("close mission faster-login?"), "{shown}");
+        assert!(shown.contains("1 opinion asked, not answered"), "{shown}");
+    }
+    // With all those that are over, it stays open.
+    let mut app = ended("login-times");
+    end_two(&mut app, renamed);
+    read_all(&mut app);
+    press(&mut app, " a");
+    key(&mut app, KeyCode::Char('z'));
+    let look = app.act.look;
+    let found = vec![("login-times".to_owned(), Ok(plan))];
+    app.by_itself(|app| app.can_close_over(look, found));
+    let shown = screen(&mut app, 100, 30);
+    assert!(shown.contains("STAYS OPEN · 1"), "{shown}");
+    assert!(shown.contains("faster-login"), "{shown}");
+    assert!(shown.contains("1 opinion asked, not answered"), "{shown}");
+}
+
+#[test]
 fn a_renamed_mission_that_went_on_is_said_with_its_new_name() {
     let mut app = ended("login-times");
     read_all(&mut app);
