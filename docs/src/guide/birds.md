@@ -85,7 +85,8 @@ The whole tree is drawn again only when it has to be:
 - a coordinator comes to a mission that had none, on a branch without room for it.
 
 What changes takes a moment to follow, and hides nothing: names, states and counts are those of now at
-once, and the bottom line says what just happened. Any key, or a click, ends it at once and
+once, and the bottom line says what just happened. A name whose place still has the bird of a closed mission waits
+for it to leave, less than a second. Any key, or a click, ends it at once and
 still does its own work.
 
 ## What they say

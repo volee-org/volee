@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use super::brood::{self, FULL, Held, Mood, STRAW};
 use super::flock::{Dress, Fate, Flock, Little, Member, Mission, State, lead_dress};
 use super::look::{Eye, LAMP_FLYING, Look, Plumage, Pose, Rank, Size};
-use super::oak::{self, Layout, Plan, Role, Seat, Step, Who};
+use super::oak::{self, Layout, Name, Plan, Role, Seat, Step, Who};
 use super::show::{Act, Cue, FAREWELL, HATCHING, Show, Turn};
 use unicode_width::UnicodeWidthStr as _;
 
@@ -39,6 +39,8 @@ const TOGETHER: i32 = 10;
 /// The V is formed, this long after its birds left; it is gone after that.
 const GOES: i32 = 34;
 const GONE: i32 = 84;
+/// The longest one waits for its turn to take off from a place where another is named.
+const SOON: i32 = 5;
 /// A nest is woven, or comes undone, in this many ticks.
 pub(crate) const WOVEN: i32 = 4;
 /// A new bough is long enough for its nest after this many ticks.
@@ -270,6 +272,16 @@ pub struct Scene {
     pub(crate) selected: Option<String>,
 }
 
+/// Whether this name would be read as the one of that bird: it is at its feet.
+fn under(name: &Name, b: &Bird) -> bool {
+    let Some((x, y)) = b.home else {
+        return false;
+    };
+    let u = b.size.u().max(0.5);
+    let below = 2. * f64::from(name.row) - y;
+    (-1. ..=6. * u + 6.).contains(&below) && (name.x - x).abs() <= 12. * u
+}
+
 /// One line for all of it: a dot says where a paragraph ends.
 fn one_line(text: &str) -> String {
     let parts = text.split("\n\n").map(clean).filter(|p| !p.is_empty());
@@ -486,7 +498,7 @@ impl Scene {
             self.finish();
         }
         if who == self.who {
-            if urgent && self.show.sweeps() {
+            if urgent && (self.show.sweeps() || self.hides_who_waits()) {
                 self.finish();
             }
             return;
@@ -523,7 +535,12 @@ impl Scene {
         while self.show.is_late() {
             self.skip_one();
         }
+        if self.hides_who_waits() {
+            self.finish();
+            return;
+        }
         self.hurry();
+        self.make_way();
     }
 
     /// Those the tree had no place for, and has one now: they come as somebody new does.
@@ -570,6 +587,103 @@ impl Scene {
         }
         if !leave.is_empty() {
             self.cue(Cue::Vee(leave));
+        }
+    }
+
+    /// The birds still on the place a name is for, when it is not theirs any more. None once the tree
+    /// of now has that name there: its own bird is there too.
+    fn holders<'a>(&'a self, name: &'a Name) -> impl Iterator<Item = &'a Bird> {
+        let same = |n: &Name| n.id == name.id && n.row == name.row && (n.x - name.x).abs() < 0.1;
+        let settled = self.show.is_over() || self.plan.names.iter().any(same);
+        let owner = self.birds.iter().find(|b| b.id == name.id && !b.parting);
+        // The name of a mission is right under whoever is of it.
+        let sign = owner.map_or(Some(&name.id), |b| {
+            (b.rank == Rank::Coordinator).then_some(&b.group)
+        });
+        let seats = &self.named().seats;
+        self.birds.iter().filter(move |b| {
+            let theirs = b.id == name.id && !b.parting || sign == Some(&b.group);
+            let place = seats.get(&b.id).map(|s| (s.x, s.y));
+            let left = b.parting || place != b.home;
+            !settled && !theirs && left && b.in_sight() && under(name, b)
+        })
+    }
+
+    /// The names, each on the place its bird goes to, or under it while it still sits where it was.
+    pub(crate) fn names(&self) -> impl Iterator<Item = &Name> {
+        self.named().names.iter().map(|n| {
+            let was = |b: &&Bird| {
+                let seat = self.plan.seats.get(&b.id).map(|s| (s.x, s.y));
+                b.id == n.id && !b.parting && b.sits() && seat == b.home
+            };
+            let old = |b: &Bird| self.plan.names.iter().find(|o| o.id == b.id);
+            self.birds.iter().find(was).and_then(old).unwrap_or(n)
+        })
+    }
+
+    /// Whether another bird still sits over the place of this name: it would be read as its own.
+    pub(crate) fn is_taken(&self, name: &Name) -> bool {
+        self.holders(name).any(Bird::sits)
+    }
+
+    /// The birds that have yet to leave a place where another one is named.
+    fn in_the_way(&self) -> Vec<String> {
+        let leaves = |b: &&Bird| {
+            matches!(
+                b.flight,
+                Some(Flight::Formation { .. } | Flight::Away { .. })
+            )
+        };
+        let names = self.names();
+        let all = names.flat_map(|n| self.holders(n)).filter(|b| !leaves(b));
+        all.map(|b| b.id.clone()).collect()
+    }
+
+    /// Whether who needs the person has its name on a place that is not free.
+    fn hides_who_waits(&self) -> bool {
+        let mut taken = self.names().filter(|n| self.is_taken(n));
+        taken.any(|n| {
+            let owner = self.birds.iter().find(|b| b.id == n.id && !b.parting);
+            let group = owner.map_or(&n.id, |b| &b.group);
+            let calls = |b: &Bird| {
+                let mine = b.id == n.id || b.folded && b.group == *group;
+                mine && !b.parting && matches!(b.state, State::Waiting | State::Blocked)
+            };
+            self.birds.iter().any(calls)
+        })
+    }
+
+    /// A name waits less than a second for the birds that leave its place: what comes before is over
+    /// now, and they leave at the next tick.
+    fn make_way(&mut self) {
+        while !self.show.is_over() && !self.show.will_sweep() {
+            let way = self.in_the_way();
+            let moves = |id: &String| {
+                let bough = self.birds.iter().find(|b| b.id == *id).map(|b| &b.bough);
+                match self.show.tree() {
+                    Some(Step::Close { groups, .. }) => bough.is_some_and(|b| groups.contains(b)),
+                    Some(Step::Leave { ids, .. }) => ids.contains(id),
+                    _ => false,
+                }
+            };
+            let begins = self.show.begins() && way.iter().all(moves);
+            if way.is_empty() || begins || self.show.lets_go(&way) {
+                return;
+            }
+            if self.show.begins() {
+                self.begin();
+            }
+            for cue in self.show.skip() {
+                match cue {
+                    Cue::Arrive(id) => {
+                        if let Some(i) = self.find(&id) {
+                            self.birds[i].absent = false;
+                        }
+                    }
+                    Cue::Vee(_) | Cue::Leave(_) => self.cue(cue),
+                    Cue::Undo(_) | Cue::Cheer(_) => {}
+                }
+            }
         }
     }
 
@@ -775,6 +889,9 @@ impl Scene {
                 let n = trip(from, to);
                 b.flight = Some(Flight::Home { from, t: 0, n });
                 b.woven = 0;
+            } else if b.folded && b.flight.is_none() && b.weaves < 0 {
+                // The nest that came undone was where its team was before.
+                b.weaves = 1;
             }
         }
         self.tuck();
@@ -1523,12 +1640,15 @@ impl Scene {
             Cue::Vee(teams) => {
                 self.farewells += 1;
                 let party = self.farewells;
+                let way = self.in_the_way();
                 for (team, ids) in teams.iter().enumerate() {
                     self.talk.take_off(ids);
                     for (rank, id) in ids.iter().enumerate() {
                         let Some(i) = self.find(id) else { continue };
                         let b = &mut self.birds[i];
                         let t = -(rank.div_ceil(2) as i32) * 2 - team as i32 * 6;
+                        // A name waits for its place.
+                        let t = if way.contains(id) { t.max(-SOON) } else { t };
                         b.flight = b.home.map(|from| Flight::Formation {
                             from,
                             t,
@@ -2230,6 +2350,16 @@ impl Bird {
     /// Whether it is on its perch, or in the air: not in a nest, not on its way.
     pub(crate) fn in_sight(&self) -> bool {
         self.home.is_some() && !self.absent && !self.is_tucked()
+    }
+
+    /// Whether it is still on its perch.
+    fn sits(&self) -> bool {
+        self.in_sight()
+            && match self.flight {
+                None => true,
+                Some(Flight::Formation { t, .. }) => t < 0,
+                _ => false,
+            }
     }
 
     /// In the nest of its team: it flew there first when it was in sight.
@@ -3886,6 +4016,207 @@ mod tests {
                 assert!(s.birds.iter().all(|b| b.in_sight() && !b.teamed));
                 assert_eq!(birds_of(&s), listed(&full));
             }
+        }
+    }
+
+    /// The names written at the feet of a bird that sits where another one has its place.
+    fn wrong(s: &Scene) -> Vec<String> {
+        let sits = |b: &&Bird| {
+            let at = s.posture(b, Plumage::Swallow);
+            b.parting && at.is_some_and(|p| !p.look.air)
+        };
+        let old: Vec<&Bird> = s.birds.iter().filter(sits).collect();
+        let at_its_feet = |l: &crate::birds::names::Label<'_>| {
+            old.iter().any(|b| {
+                let (x, y) = b.home.expect("it sits");
+                let (middle, u) = (f64::from(l.x) + f64::from(l.wide()) / 2., b.size.u());
+                let below = 2. * f64::from(l.row) - y;
+                (middle - x).abs() < 9. * u && (0. ..6. * u + 5.).contains(&below)
+            })
+        };
+        let all = labels(s).into_iter().filter(at_its_feet);
+        all.map(|l| l.text).collect()
+    }
+
+    /// A mission takes the place of one that was closed, whose birds are still there: no name is under
+    /// another bird, and it waits less than a second. Who waits for the person is named at once.
+    #[test]
+    fn a_name_is_never_under_a_bird_that_leaves() {
+        const SECOND: i32 = TICKS as i32;
+        let mut late = 0;
+        for (cols, rows) in [(80, 24), (120, 40), (190, 50)] {
+            for (wait, eggs) in [0, 1, 10, 30]
+                .into_iter()
+                .flat_map(|t| [(t, false), (t, true)])
+            {
+                for state in [State::Working, State::Waiting] {
+                    let what = format!("{cols}x{rows}, {wait} ticks, eggs {eggs}, {state:?}");
+                    let mut flock = missions(3);
+                    let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+                    if eggs {
+                        for w in &mut flock.missions[0].workers {
+                            w.member.state = State::Published;
+                        }
+                        s.update(flock.clone());
+                    }
+                    let mut new = flock.missions.remove(0);
+                    s.leave(&new.id, "Off we go!");
+                    if wait > 0 {
+                        s.update(flock.clone());
+                        run(&mut s, wait);
+                    }
+                    (new.id, new.name) = ("harbor".to_owned(), "harbor".to_owned());
+                    let chief = new.coordinator.as_mut().expect("one");
+                    (chief.id, chief.name) = ("harbor/chief".to_owned(), "harbor".to_owned());
+                    chief.state = state;
+                    for (n, w) in new.workers.iter_mut().enumerate() {
+                        w.member.id = format!("harbor/{n}");
+                        w.member.name = format!("pier{n}");
+                        w.member.state = State::Working;
+                    }
+                    flock.missions.push(new);
+                    s.update(flock.clone());
+                    let named = |s: &Scene| labels(s).iter().any(|l| l.text == "harbor");
+                    let mut waited = 0;
+                    while !named(&s) && waited < 400 {
+                        assert_eq!(wrong(&s), [""; 0], "{what}, after {waited}");
+                        s.tick();
+                        waited += 1;
+                    }
+                    assert!(waited < SECOND, "{what}: {waited} ticks");
+                    late += waited;
+                    if state == State::Waiting {
+                        assert_eq!(waited, 0, "{what}");
+                    } else {
+                        assert!(
+                            s.birds.iter().any(|b| b.parting),
+                            "{what}: they still leave"
+                        );
+                    }
+                    for t in 0..200 {
+                        assert_eq!(wrong(&s), [""; 0], "{what}, tick {t}");
+                        s.tick();
+                    }
+                    run(&mut s, 200);
+                    assert!(!s.is_playing(), "{what}");
+                    assert_eq!(birds_of(&s), listed(&flock), "{what}");
+                }
+            }
+        }
+        assert_ne!(late, 0, "no place was still taken");
+    }
+
+    /// However many leave, one after the other: each name of the mission that takes their place waits
+    /// less than a second, and none once it calls.
+    #[test]
+    fn a_large_team_leaves_its_places_within_a_second() {
+        let team = |mission: &str| {
+            let mut flock = missions(1);
+            let one = flock.missions[0].workers[0].clone();
+            let worker = |n: usize| {
+                let mut w = one.clone();
+                w.member.id = format!("{mission}/{n}");
+                w.member.name = format!("{mission}{n}");
+                w.member.state = State::Working;
+                w
+            };
+            flock.missions[0].workers = (0..14).map(worker).collect();
+            (flock.missions[0].id, flock.missions[0].name) = (mission.into(), mission.into());
+            let chief = flock.missions[0].coordinator.as_mut().expect("one");
+            (chief.id, chief.name) = (format!("{mission}/chief"), mission.into());
+            flock
+        };
+        let mut s = Scene::new(190, 50, team("quay")).expect("a tree");
+        s.leave("quay", "Off we go!");
+        s.update(team("pier"));
+        let mut calls = s.clone();
+        let mut end = s.clone();
+        end.finish();
+        assert!(written(&end).len() > 10);
+        let at_first = written(&s).len();
+        assert!(at_first < written(&end).len(), "their places are taken");
+        for _ in 1..TICKS {
+            s.tick();
+        }
+        assert_eq!(written(&s), written(&end));
+        assert!(s.birds.iter().any(|b| b.parting), "they still leave");
+
+        let named = |s: &Scene, id: &str| {
+            let all = labels(s);
+            all.iter().any(|l| l.bird.is_some_and(|b| b.id == id))
+        };
+        let mut flock = team("pier");
+        let hidden = |w: &&mut Worker| named(&end, &w.member.id) && !named(&calls, &w.member.id);
+        let worker = flock.missions[0].workers.iter_mut().find(hidden);
+        let worker = worker.expect("one without its name");
+        worker.member.state = State::Waiting;
+        let id = worker.member.id.clone();
+        calls.update(flock);
+        assert!(named(&calls, &id));
+    }
+
+    /// The daemon may still list the agents of a closed mission, out of it: each keeps its name under
+    /// it until they leave, and nothing hurries them.
+    #[test]
+    fn who_is_about_to_leave_is_named_where_it_sits() {
+        for (cols, rows) in [(120, 40), (190, 50)] {
+            let mut flock = small_flock();
+            let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+            s.leave("basket", "Off we go!");
+            on_their_own(&mut flock);
+            s.update(flock);
+            let mut seen = 0;
+            for t in 0..FAREWELL / 2 {
+                for l in labels(&s) {
+                    let Some(b) = l.bird.filter(|b| b.group == "own") else {
+                        continue;
+                    };
+                    let (x, y) = b.home.expect("a perch");
+                    let middle = f64::from(l.x) + f64::from(l.wide()) / 2.;
+                    let below = 2. * f64::from(l.row) - y;
+                    let near = (middle - x).abs() < 12. * b.size.u() && (0. ..20.).contains(&below);
+                    assert!(near, "{cols}x{rows}, tick {t}: {}", l.text);
+                    seen += 1;
+                }
+                assert!(s.parties.is_empty(), "{cols}x{rows}, tick {t}");
+                s.tick();
+            }
+            assert_ne!(seen, 0);
+        }
+    }
+
+    /// The same for a worker that takes the perch of another, while a closed mission has the stage.
+    #[test]
+    fn a_worker_is_not_named_under_the_one_it_follows() {
+        for (cols, rows) in [(120, 40), (190, 50)] {
+            let mut flock = small_flock();
+            let mut s = Scene::new(cols, rows, flock.clone()).expect("a tree");
+            for w in &mut flock.missions[0].workers {
+                w.member.state = State::Published;
+            }
+            s.update(flock.clone());
+            s.leave("basket", "Off we go!");
+            flock.missions.remove(0);
+            s.update(flock.clone());
+            run(&mut s, 5);
+            let next = &mut flock.missions[0].workers[0].member;
+            (next.id, next.name) = ("search/quay".to_owned(), "quay".to_owned());
+            s.update(flock.clone());
+            assert!(labels(&s).iter().all(|l| l.text != "quay"), "it is taken");
+            let named = |s: &Scene| labels(s).iter().any(|l| l.text == "quay");
+            let mut waited = 0;
+            while !named(&s) && waited < 400 {
+                s.tick();
+                waited += 1;
+            }
+            assert!(waited < TICKS as i32, "{cols}x{rows}: {waited} ticks");
+            assert!(
+                !s.parties.is_empty(),
+                "the closed mission still leaves in its V"
+            );
+            run(&mut s, 400);
+            assert!(!s.is_playing());
+            assert_eq!(birds_of(&s), listed(&flock));
         }
     }
 

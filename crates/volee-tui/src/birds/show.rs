@@ -230,6 +230,32 @@ impl Show {
         cues
     }
 
+    /// When these birds all leave in the step of now, that moment is the next tick.
+    pub(crate) fn lets_go(&mut self, ids: &[String]) -> bool {
+        let t = self.t.unwrap_or(-1);
+        let act = self.acts.front().filter(|act| act.tree.is_none());
+        let cues = act.map_or(&[][..], |act| &act.cues);
+        let when = |id: &String| {
+            let takes = |(at, cue): &&(i32, Cue)| {
+                let theirs = match cue {
+                    Cue::Vee(teams) => teams.iter().flatten().any(|i| i == id),
+                    Cue::Leave(i) => i == id,
+                    _ => false,
+                };
+                theirs && *at > t
+            };
+            cues.iter().find(takes).map(|(at, _)| *at)
+        };
+        let all: Option<Vec<i32>> = ids.iter().map(when).collect();
+        let Some(first) = all.and_then(|all| all.into_iter().min()) else {
+            return false;
+        };
+        if first > 0 {
+            self.t = Some(first - 1);
+        }
+        true
+    }
+
     /// Everything before the last time everything moves is taken as seen: what is left of it. The
     /// next tick begins that one.
     pub(crate) fn hurry(&mut self) -> Vec<Cue> {

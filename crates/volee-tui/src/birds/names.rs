@@ -50,9 +50,8 @@ struct Tag<'a> {
 
 pub(crate) fn labels(scene: &Scene) -> Vec<Label<'_>> {
     let mut tags: Vec<Tag<'_>> = scene
-        .named()
-        .names
-        .iter()
+        .names()
+        .filter(|n| !scene.is_taken(n))
         .filter_map(|n| tag(scene, n))
         .collect();
     // Who is chosen, then who needs the person, then the ranks.

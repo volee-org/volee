@@ -137,6 +137,12 @@ somebody who has no place yet, what comes before it ends at once and the new tre
 person, nothing moves: the tree of now is there directly. The counts and the bottom line are right from the
 first frame in every case.
 
+So it is when a mission, or a worker, takes the place of birds that have yet to leave: under them, its name
+would be theirs. It is not written there while they sit, what comes before their leaving ends at once, and
+they take off at the next tick. The bottom line says who comes from the first frame. When the one that comes
+waits for the person, nothing moves, as above. Whoever is still listed after its mission closed keeps its name
+under it until it leaves.
+
 What a full redraw replaces is not played first: when a closed mission makes room for folded teams, its bough
 does not go back before the new tree comes, which has the cut. The eggs of a mission open one after the
 other, within a second. Its last words wait for them, since a bubble as wide as the window would cover them, and
