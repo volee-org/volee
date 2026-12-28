@@ -18,17 +18,17 @@ expression: "screen(app, width, height)"
 │     ║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯    default │ the agent of another lead.                 ║38%  ┃
 │     ║      a question                 Glass               default │                                            ║22%  ┃
 │     ║      a permission               none                default │ No agent that volee knows can turn it on.  ║     ┃
-│     ║      finished work              none                default │ Written by a program, it counts in         ║     ┃
-│     ║    system notification          when unseen         default │ config.lua only, and the Journal says so.  ║     ┃
-│     ║    remind me after              30 min              default │                                            ║     ┃
-│     ║    quiet hours                  none                default │ y yes, I let it   esc no                   ║     ┃
+│     ║      an opinion                 none                default │ Written by a program, it counts in         ║     ┃
+│     ║      finished work              none                default │ config.lua only, and the Journal says so.  ║     ┃
+│     ║    system notification          when unseen         default │                                            ║     ┃
+│     ║    remind me after              30 min              default │ y yes, I let it   esc no                   ║     ┃
+│     ║    quiet hours                  none                default │                                            ║     ┃
 │     ║                                                             │                                            ║     ┃
 │     ║  HOW IT LOOKS ───────────────────────────────────────────── │                                            ║     ┃
 │     ║    theme                        auto                default │                                            ║     ┃
-│     ║    animations                   on                  default │                                            ║     ┃
-╰─ ? k║    birds at rest                after 5 min         default │                                            ║     ┃
-╭─ api║    plumage                      swallow             default │                                            ║     ┃
-│ ◉ pe║                                                             │                                            ║     ┃
+╰─ ? k║    animations                   on                  default │                                            ║     ┃
+╭─ api║    birds at rest                after 5 min         default │                                            ║     ┃
+│ ◉ pe║    plumage                      swallow             default │                                            ║     ┃
 │ Bash║                                                             │                                            ║     ┃
 │ test║                                                             │                                            ║     ┃
 │ Run ║                                                             │                                            ║     ┃
@@ -40,5 +40,5 @@ expression: "screen(app, width, height)"
 │ mode╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝     ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
  SETTINGS   esc close

@@ -25,10 +25,10 @@ expression: shown
 │ Mission: Fixes after     │┃                                                                      ┃
 │ 0.25.0                   │┃                                                                      ┃
 │ 3 done                   │┃  volee 0.25.1 · tests not known: no run seen · 3 fixes               ┃
-│ repo     volee           │┃  1    Release 0.25.1                                                 ┃
+│ repo     volee           │┃  V    Release 0.25.1...                                              ┃
 │ branch   mission/volee-… │┃       freezes this list; it asks you before it pushes                ┃
 │ changes  +84 −12 ↑2      │┃  a    One more fix first...                                          ┃
 │ mission  volee-0.25.1    │┃  esc  Wait                    the next fix joins this version        ┃
-│ role     mission         │┃  ↵ view the agent   o whole result   V change the number   esc back  ┃
+│ role     mission         │┃  ↵ view the agent   o whole result   w write to it   esc back        ┃
 ╰ M read  ↵ open  d diff ──╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

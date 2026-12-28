@@ -8,6 +8,7 @@
 mod born;
 mod plumage;
 pub(crate) mod programs;
+mod real;
 mod records;
 mod registry;
 pub(crate) mod roles;
@@ -200,6 +201,8 @@ struct Sources {
     /// The deliveries the journal had when it was last read, and the id of its
     /// last entry then.
     delivered: Mutex<(i64, Vec<volee_store::Delivery>)>,
+    /// Where the folders reached through a link really are.
+    real: real::Folders,
 }
 
 #[derive(Clone)]
@@ -240,6 +243,7 @@ impl Ui {
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
                 delivered: Mutex::default(),
+                real: real::Folders::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -320,7 +324,9 @@ pub(crate) fn start(
             life.beat(&dir);
         });
     }
+    let (launched, seen_launches) = watch::channel(0);
     let sources = Arc::new(Sources {
+        real: real::Folders::waking(launched.clone()),
         life,
         files,
         store,
@@ -334,7 +340,6 @@ pub(crate) fn start(
         delivered: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
-    let (launched, seen_launches) = watch::channel(0);
     let opened = Arc::new(Notify::new());
     let open = Open::default();
     let task = tokio::spawn(feed(
@@ -460,6 +465,7 @@ async fn feed(
             .map(|decisions| decisions.cards())
             .unwrap_or_default();
         cards.extend(shared.questions.cards());
+        let opinions = shared.questions.opinions();
         let settled = decisions
             .as_ref()
             .map(|decisions| decisions.settled())
@@ -470,6 +476,7 @@ async fn feed(
         let settings = Arc::clone(&shared);
         let built = tokio::task::spawn_blocking(move || {
             let mut built = reader.snapshot(&view, cards, settled, watched, all.as_deref());
+            built.opinions = opinions;
             let roots = view.agents.iter().filter_map(|card| card.repo.as_ref());
             built.disk_low = crate::disk::low(&settings, roots.map(|repo| repo.root.clone()));
             let settled = settings.live.read_now();
@@ -488,6 +495,7 @@ async fn feed(
                     a.agents == b.agents
                         && a.decisions == b.decisions
                         && a.lapsed == b.lapsed
+                        && a.opinions == b.opinions
                         && a.error == b.error
                         && a.missions == b.missions
                         && a.settled == b.settled
@@ -1300,6 +1308,13 @@ pub(crate) async fn close_mission(
     let linked = shared.ui.get().map_or_else(Vec::new, |ui| {
         roles::as_launches(&ui.sources.roles(), &params.name, &snapshot.agents)
     });
+    // Those of its agents that do not stay: what they would like an opinion on ends
+    // with it (ADR 0072).
+    let mut gone: Vec<String> = (snapshot.agents.iter())
+        .filter(|a| a.mission.as_deref() == Some(&params.name) && a.place != Place::Lead)
+        .filter(|a| !keep.contains(&a.session_id))
+        .map(|a| a.session_id.clone())
+        .collect();
     // What the store held: an open mission, or what a closed one left.
     let found = Arc::new(Mutex::new(None));
     let seen = Arc::clone(&found);
@@ -1353,6 +1368,9 @@ pub(crate) async fn close_mission(
             store.put_launch(id, body, now)?;
         }
         store.close_mission(&mission, &taken, &moved)?;
+        let closed = launches.iter().filter(|record| taken.contains(&record.id));
+        gone.extend(closed.filter_map(|record| record.session_id.clone()));
+        store.close_feedback_of(&gone, now)?;
         if let Some(path) = &roles_file
             && let Err(error) = roles::forget(path, &mission.name)
         {
@@ -1979,6 +1997,11 @@ impl Sources {
             agent.worked_in = (folder != agent.cwd).then_some(folder);
             agent.place_guessed = !sure;
         }
+        let folders: Vec<PathBuf> = agents.iter().map(|a| a.folder().to_owned()).collect();
+        let links = self.real.of(&folders);
+        for (agent, folder) in agents.iter_mut().zip(&folders) {
+            agent.real_folder = links.get(folder).cloned();
+        }
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.
             crate::agents_view::git_root(agent.folder())
@@ -2050,6 +2073,13 @@ impl Sources {
             });
             (crate::waits::Kept::read(&store), went_on)
         });
+        let asked = self.store().and_then(|store| {
+            let asked = store.opinions_asked_at();
+            asked
+                .inspect_err(|error| tracing::warn!(%error, "cannot read who asked for an opinion"))
+                .ok()
+        });
+        let asked = asked.unwrap_or_default();
         let read = |session: &str| self.digest(session);
         for agent in &mut agents {
             let digest = crate::waits::digest_of(&agent.session_id, &went_on, &read);
@@ -2073,6 +2103,7 @@ impl Sources {
                     let letter = self.store()?.letter_of(key).ok()??;
                     Some(crate::letters::view(letter))
                 },
+                asked: &|session| asked.get(session).copied(),
                 now: crate::acts::now_ms(),
             },
         );
@@ -2098,6 +2129,7 @@ impl Sources {
         let rows = |found: Vec<(Start, bool)>| found.into_iter().map(|(s, _)| s.agent).collect();
         Snapshot {
             lapsed,
+            opinions: Vec::new(),
             revision: 0,
             updated_at: view.updated_at.map(volee_core::time::Timestamp::as_millis),
             error: view.error.clone(),
@@ -2296,8 +2328,19 @@ impl Sources {
                 continue;
             };
             let repo = record.cwd.to_string_lossy();
+            // One started again under its name delivers for itself from then on.
+            let next = launches
+                .iter()
+                .filter(|r| r.name == record.name && r.cwd == record.cwd)
+                .filter_map(|r| r.seat.as_ref())
+                .filter(|s| s.branch == seat.branch && s.given_at > seat.given_at)
+                .map(|s| s.given_at)
+                .min();
             let its = told.iter().filter(|told| {
-                told.at >= seat.given_at && told.repo == repo && told.branch == seat.branch
+                told.at >= seat.given_at
+                    && next.is_none_or(|next| told.at < next)
+                    && told.repo == repo
+                    && told.branch == seat.branch
             });
             let commits = its.filter_map(|told| {
                 crate::trees::commits_said(&told.message, &record.name, &seat.branch)
@@ -2716,6 +2759,21 @@ mod tests {
             assert_eq!(agents[0].delivered, Some(4));
             assert_eq!(ui.sources.delivered.lock().unwrap().1.len(), 3);
         }
+        // Released, and another one started under its name: each has its own.
+        let mut launches = launches.to_vec();
+        let mut again = launches[0].clone();
+        again.id = "own-again".to_owned();
+        again.seat.as_mut().unwrap().given_at = 20;
+        launches.push(again);
+        agents[1].launch = Some("own-again".to_owned());
+        told(
+            &ui,
+            21,
+            "own: Delivered into mission/cart: 2 commits, 1 file",
+        );
+        ui.sources.count_deliveries(&launches, &mut agents);
+        assert_eq!(agents[0].delivered, Some(4), "not what came after it");
+        assert_eq!(agents[1].delivered, Some(2));
     }
 
     #[test]

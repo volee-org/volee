@@ -62,9 +62,11 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
             Some(under) => upright(app, buffer, under, level),
             None => Out::default(),
         },
-        Level::Zoom => upright(app, buffer, inside, level),
+        Level::Zoom => {
+            let under = app.draw_no_action(buffer, inside);
+            upright(app, buffer, under, level)
+        }
     };
-    let left = levels(app, buffer, area, level, out);
     // What is not in this tree, in full then in fewer words: first who the
     // filter shows elsewhere, else what is hidden. A zoom hides nothing.
     let missing = match (level, tree::elsewhere(app), app.hidden()) {
@@ -81,6 +83,7 @@ pub(super) fn tree(app: &mut App, buffer: &mut Buffer, area: Rect) {
     let kept = missing.as_ref().map_or(0, |(_, brief)| {
         u16::try_from(brief.width()).unwrap_or(0) + 2
     });
+    let left = levels(app, buffer, area, level, (out.low(), kept));
     let left = left + edges(buffer, area, left, kept, out);
     crate::demo::notes(app, buffer, inside);
     if let Some((mut text, brief)) = missing {
@@ -227,8 +230,15 @@ fn why(app: &App, buffer: &mut Buffer, inside: Rect) -> Rect {
 }
 
 /// The keys that show more or less, on the lower edge; returns their width.
-/// What is out of sight is said there too, and matters more: it keeps its room.
-fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) -> u16 {
+/// What is out of sight is said there too, and matters more: it keeps its room,
+/// `low`. `missing` is that of what is not in this tree.
+fn levels(
+    app: &App,
+    buffer: &mut Buffer,
+    area: Rect,
+    level: Level,
+    (low, missing): (u16, u16),
+) -> u16 {
     // A new person's screen teaches few keys.
     if app.newcomer() || app.demo.is_some() {
         return 0;
@@ -248,10 +258,13 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) ->
         Level::Cards | Level::Zoom => Vec::new(),
     };
     keys.extend([(less, Do::ZoomOut), ("0 auto", Do::ZoomAuto)]);
-    let text = format!(
-        " {} ",
-        app.key_line(&keys, " · ", area.width.saturating_sub(6 + out.low()))
-    );
+    let room = area.width.saturating_sub(6 + low);
+    // Beside `M`, what `o` opens is said where nothing is lost for it.
+    let all = app.offered(&keys).join(" · ").width();
+    if all > usize::from(room.saturating_sub(missing)) && keys.iter().any(|k| k.0 == ANSWER) {
+        keys.retain(|(key, _)| !key.starts_with("o "));
+    }
+    let text = format!(" {} ", app.key_line(&keys, " · ", room));
     let width = u16::try_from(text.width()).unwrap_or(0);
     if text.trim().is_empty() || area.width < width + 4 {
         return 0;
@@ -267,16 +280,28 @@ fn levels(app: &App, buffer: &mut Buffer, area: Rect, level: Level, out: Out) ->
     width + 2
 }
 
+/// The one key said to answer, on a card.
+const ANSWER: &str = "M answer";
+
+/// What `o` opens of `agent`. A request opens in Messages, where `M` answers it:
+/// one key is said for that, and it is not this one.
+pub(super) fn opens(app: &App, agent: &UiAgent) -> Option<(&'static str, Do)> {
+    let words = match app.status(agent) {
+        _ if app.decision(&agent.session_id).is_some() => return None,
+        Status::Finished => "o read",
+        _ if app.has_result(agent) => "o result",
+        _ => "o detail",
+    };
+    Some((words, Do::Open))
+}
+
 /// What the person can do with the selected agent, the most useful first;
 /// `closer` is what `+` does here. A mission that is over is closed first.
 fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
     let agent = app.selected_agent();
-    let open = match agent.map(|agent| (agent, app.status(agent))) {
-        Some((agent, _)) if app.decision(&agent.session_id).is_some() => "o answer",
-        Some((_, Status::Finished)) => "o read",
-        Some((agent, _)) if app.has_result(agent) => "o result",
-        _ => "o detail",
-    };
+    let waits = agent.is_some_and(|agent| {
+        app.decision(&agent.session_id).is_some() || app.status(agent).waits_for_you()
+    });
     let mut keys = Vec::new();
     if app.on_one_over() && app.can_press(Do::SetAside).is_ok() {
         keys.push(("space a z close", Do::SetAside));
@@ -284,7 +309,10 @@ fn gestures<'a>(app: &App, closer: &'a str) -> Vec<(&'a str, Do)> {
         // On the line of the mission itself, that key has no agent to act on.
         keys.push(("space a c close", Do::CloseMission));
     }
-    keys.extend([(closer, Do::ZoomIn), (open, Do::Open), ("↵ open", Do::View)]);
+    keys.push((closer, Do::ZoomIn));
+    keys.extend(waits.then_some((ANSWER, Do::Open)));
+    keys.extend(agent.map_or(Some(("o detail", Do::Open)), |agent| opens(app, agent)));
+    keys.push(("↵ open", Do::View));
     keys
 }
 

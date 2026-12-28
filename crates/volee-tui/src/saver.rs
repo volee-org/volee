@@ -228,8 +228,7 @@ impl App {
                 self.overlay = None;
                 return self.open_birds();
             }
-            KeyCode::Char('q') => return Some(Effect::Quit),
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.overlay = None;
                 return None;
             }

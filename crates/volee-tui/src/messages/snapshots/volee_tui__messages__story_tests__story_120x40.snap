@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║                                                                                                              ║   ┃
 │ ct║                                                                                                              ║   ┃
 │ wh╚═ ↑↓ choose   ↵ unfold   i write to actions-daemon   / filter   tab for you ══════════════════════════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

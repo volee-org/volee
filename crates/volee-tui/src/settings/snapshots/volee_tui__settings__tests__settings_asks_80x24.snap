@@ -14,8 +14,8 @@ expression: "screen(app, width, height)"
 ┃║      volume                     70%                               default  ║┃
 ┃║      a question                 Glass                             default  ║┃
 ┃║      a permission               none                              default  ║┃
-┃║      finished work              none                              default  ║┃
-┃║──────────────────────────────────────────────────────────────── ▾ 7 more ──║┃
+┃║      an opinion                 none                              default  ║┃
+┃║──────────────────────────────────────────────────────────────── ▾ 8 more ──║┃
 ┃║  Let the lead answer in your place, even to publish or to install?         ║┃
 ┃║  It can never accept the permission of a tool, change this setting, or     ║┃
 ┃║  answer for the agent of another lead.                                     ║┃

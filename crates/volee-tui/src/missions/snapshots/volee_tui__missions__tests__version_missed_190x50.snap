@@ -48,7 +48,7 @@ expression: shown
 │ model    Opus 5.5              │┃                                                                                                                                                          ┃
 │ ctx      38%                   │┃                                                                                                                                                          ┃
 │ where    a terminal            │┃  volee 0.25.1: its release was not received: its session ended                                                                                           ┃
-│                                │┃  1    Start it again                                                                                                                                     ┃
+│                                │┃  V    Release it again...     then ↓: it asks you first                                                                                                  ┃
 │                                │┃  ↵ view the agent   o whole result   w write to it   esc back                                                                                            ┃
 ╰ M read  ↵ open  d diff ────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -11,20 +11,26 @@ use std::sync::Arc;
 use serde_json::Value;
 use volee_proto::act::Acted;
 use volee_proto::methods::Method;
+use volee_proto::mission::display_name;
 use volee_proto::questions::{
-    AnswerFeedback, AskFeedback, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
-    MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_LOOK, MAX_OPEN_FEEDBACK, MAX_OPTIONS,
-    MIN_OPTIONS, OpenFeedback, SetFeedbackAside, WithdrawFeedback, WithdrawParams,
+    AnswerFeedback, AskFeedback, Asker, FeedbackAnswer, FeedbackCard, FeedbackParams, FeedbackRef,
+    MAX_ABOUT, MAX_FEEDBACK, MAX_FEEDBACK_ANSWER, MAX_OPEN_FEEDBACK, MAX_OPTIONS, MIN_OPTIONS,
+    NOT_A_PERMISSION, OpenFeedback, SetFeedbackAside, WithdrawFeedback, WithdrawParams,
 };
 use volee_proto::rpc::{self, RpcError};
-use volee_store::{Asking, Ended, Feedback, NewFeedback};
+use volee_proto::ui::Snapshot;
+use volee_proto::waits::Lost;
+use volee_proto::web::{self, MAX_ADDRESS, NotOpened};
+use volee_store::{Asking, Ended, Feedback, NewFeedback, Store};
 
 use super::{MAX_OPTION, Questions, stored};
-use crate::acts::caller_of;
+use crate::actions::fix::typed_by_the_person;
+use crate::acts::{caller_of, now_ms};
 use crate::delegation::{Caller, person_only};
 use crate::error::DaemonError;
 use crate::handlers::{parse, respond};
-use crate::letters::cleaned;
+use crate::letters::{self, cleaned};
+use crate::missions::quoted;
 use crate::server::Shared;
 use crate::support::blocking;
 
@@ -82,8 +88,8 @@ fn offered(answers: &[String]) -> Result<Vec<String>, String> {
         .collect();
     if !answers.is_empty() && !(MIN_OPTIONS..=MAX_OPTIONS).contains(&answers.len()) {
         return Err(format!(
-            "offer no answer, or from {MIN_OPTIONS} to {MAX_OPTIONS}: the person can always \
-             write their own"
+            "offer no answer, or from {MIN_OPTIONS} to {MAX_OPTIONS}: another one can always be \
+             written"
         ));
     }
     if answers.iter().any(|a| a.chars().count() > MAX_OPTION) {
@@ -113,7 +119,7 @@ fn one_line(text: &str) -> String {
 /// What a demand shows.
 #[derive(Debug, PartialEq, Eq)]
 enum Look {
-    /// A web address, as it is.
+    /// A web address, as a browser gets it.
     Address(String),
     /// A file, which may not exist, from the folder of who asks.
     File(PathBuf),
@@ -132,9 +138,8 @@ fn look(shown: &str, folder: &Path) -> Result<Look, String> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
     });
-    if let Some((scheme, rest)) = scheme {
-        address(scheme, rest)?;
-        return Ok(Look::Address(shown.to_owned()));
+    if scheme.is_some() {
+        return address(shown).map(Look::Address);
     }
     let file = folder.join(shown);
     if !file.is_absolute() {
@@ -143,33 +148,21 @@ fn look(shown: &str, folder: &Path) -> Result<Look, String> {
     Ok(Look::File(file))
 }
 
-/// Whether the address leads where it seems to, by the rules of the interface
-/// that opens it.
-fn address(scheme: &str, rest: &str) -> Result<(), String> {
-    let web = ["http", "https"];
-    if !web.iter().any(|known| scheme.eq_ignore_ascii_case(known)) {
-        return Err(format!(
-            "`{scheme}://` is not shown: give an http or https address, or the path of a file"
-        ));
+/// The address as a browser gets it: checked here as where it opens, so nothing is
+/// shown that would be refused then.
+fn address(shown: &str) -> Result<String, String> {
+    // Two things, or a sentence: not one address.
+    if shown.contains(char::is_whitespace) {
+        return Err("this address has a space: percent-encode it".to_owned());
     }
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let host = &rest[..end];
-    if host.contains('@') {
-        return Err("this address has a name before its host: give it without".to_owned());
-    }
-    let plain = |c: char| c.is_ascii_alphanumeric() || "-._:[]".contains(c);
-    if !host.chars().any(|c| c.is_ascii_alphanumeric()) || !host.chars().all(plain) {
-        return Err("the host of this address is not plain letters".to_owned());
-    }
-    if !rest.chars().all(|c| c.is_ascii_graphic()) {
-        return Err(
-            "this address has a space or a letter that is not ASCII: percent-encode it".to_owned(),
-        );
-    }
-    if scheme.len() + "://".len() + rest.len() > MAX_LOOK {
-        return Err(format!("this address is longer than {MAX_LOOK} characters"));
-    }
-    Ok(())
+    web::address(shown).map_err(|why| match why {
+        NotOpened::Scheme => {
+            "only an http or https address is shown, or the path of a file".to_owned()
+        }
+        NotOpened::User => format!("{why}: give it without"),
+        NotOpened::Host => why.to_string(),
+        NotOpened::Long => format!("{why}: {MAX_ADDRESS} characters at most"),
+    })
 }
 
 /// The file to show, by its real path: a link changed later shows nothing else.
@@ -257,9 +250,16 @@ impl Questions {
                 } else {
                     ""
                 };
+                let answer = if new.session_id.is_some() {
+                    "Their answer will reach you as a message."
+                } else {
+                    "Read their answer later with read_answers."
+                };
                 said(
                     true,
-                    format!("The person sees it when they look.{again} Go on: nothing waits."),
+                    format!(
+                        "The person sees it when they look.{again} Go on: nothing waits. {answer}"
+                    ),
                 )
             }
             Asking::TooMany(open) => refused(&format!(
@@ -273,8 +273,23 @@ impl Questions {
 
     /// The opinions asked for and still open.
     pub(crate) fn feedback(&self) -> Result<Vec<FeedbackCard>, DaemonError> {
-        let open = self.store().open_feedback()?;
-        Ok(open.into_iter().map(card).collect())
+        let store = self.store();
+        let mut cards = Vec::new();
+        for one in store.open_feedback()? {
+            let mut card = card(one);
+            let lost = store.opinion_lost(card.id)?;
+            card.lost = lost.map(|(why, at)| Lost { why, at });
+            cards.push(card);
+        }
+        Ok(cards)
+    }
+
+    /// The same for the interfaces, which show none rather than nothing at all.
+    pub(crate) fn opinions(&self) -> Vec<FeedbackCard> {
+        self.feedback().unwrap_or_else(|error| {
+            tracing::warn!(%error, "cannot read the opinions agents would like");
+            Vec::new()
+        })
     }
 
     /// Does `act` on the demand `id`, which works once: says `done`, or why it is
@@ -283,7 +298,7 @@ impl Questions {
         &self,
         id: i64,
         done: &str,
-        act: impl FnOnce(&volee_store::Store) -> Result<bool, volee_store::StoreError>,
+        act: impl FnOnce(&Store) -> Result<bool, volee_store::StoreError>,
     ) -> Result<Acted, DaemonError> {
         let store = self.store();
         if !act(&store)? {
@@ -306,6 +321,8 @@ fn card(one: Feedback) -> FeedbackCard {
         answers: one.asked.options,
         about: one.asked.about,
         since: one.asked.at,
+        lost: None,
+        typed: one.answer,
     }
 }
 
@@ -315,15 +332,44 @@ async fn ask(
     peer: Option<u32>,
     params: FeedbackParams,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
+    let asker = match named_by(params.asker, &caller, &snapshot) {
+        Ok(asker) => asker,
+        Err(why) => return Ok(refused(&why)),
+    };
+    let params = FeedbackParams { asker, ..params };
     let read = move || read(params, session_of(caller));
     match blocking(read).await? {
         Ok(new) => shared.questions.ask_feedback(&NewFeedback {
-            at: shared.now(),
+            at: now_ms(),
             ..new
         }),
         Err(why) => Ok(refused(&why)),
     }
+}
+
+/// Who asks. A command gives no name: it is that of the agent that typed it, which
+/// hears the answer in its session. One volee does not list could not hear it.
+fn named_by(asker: Asker, caller: &Caller, snapshot: &Snapshot) -> Result<Asker, String> {
+    if !asker.name.trim().is_empty() {
+        return Ok(asker);
+    }
+    let doubt = match caller {
+        Caller::Agent(session) => {
+            let mut agents = snapshot.agents.iter();
+            let agent = agents.find(|agent| agent.session_id == *session);
+            let name = agent.map_or_else(|| session.chars().take(8).collect(), display_name);
+            return Ok(Asker { name, ..asker });
+        }
+        Caller::Person => {
+            return Err("an agent asks for an opinion, from its own session".to_owned());
+        }
+        Caller::Unknown(doubt) => doubt,
+    };
+    Err(format!(
+        "volee cannot tell which agent asks: {doubt}. It lists the sessions of Claude Code: from \
+         another AI, use `ask_feedback` of volee's MCP server"
+    ))
 }
 
 /// The parts of a demand, each by its rule.
@@ -356,7 +402,11 @@ async fn withdraw(
     peer: Option<u32>,
     params: WithdrawParams,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
+    let asker = match named_by(params.asker, &caller, &snapshot) {
+        Ok(asker) => asker,
+        Err(why) => return Ok(refused(&why)),
+    };
     let session = session_of(caller);
     let about = match subject(params.about.as_deref()) {
         Ok(about) => about,
@@ -365,12 +415,12 @@ async fn withdraw(
     let questions = &shared.questions;
     let open = questions
         .store()
-        .open_feedback_of(&stored(&params.asker), session.as_deref())?;
+        .open_feedback_of(&stored(&asker), session.as_deref())?;
     let id = match taken_back(&open, about.as_deref()) {
         Ok(id) => id,
         Err(why) => return Ok(said(false, why)),
     };
-    let at = shared.now();
+    let at = now_ms();
     questions.end(
         id,
         "Taken back: the person no longer sees it.",
@@ -388,7 +438,7 @@ async fn set_aside(
     if let Err(why) = person_only(&caller, "sets aside what they were asked") {
         return Ok(said(false, why));
     }
-    let at = shared.now();
+    let at = now_ms();
     shared
         .questions
         .end(params.id, "Set aside: nothing was sent.", move |store| {
@@ -402,7 +452,7 @@ async fn answer(
     peer: Option<u32>,
     params: FeedbackAnswer,
 ) -> Result<Acted, DaemonError> {
-    let (caller, _) = caller_of(shared, peer, None).await;
+    let (caller, snapshot) = caller_of(shared, peer, None).await;
     if let Err(why) = person_only(&caller, "says what they think") {
         return Ok(said(false, why));
     }
@@ -416,10 +466,95 @@ async fn answer(
             ),
         ));
     }
-    let at = shared.now();
-    shared.questions.end(params.id, "Answered.", move |store| {
-        store.answer_feedback(params.id, &words, at)
-    })
+    let one = shared.questions.store().feedback(params.id)?;
+    let open = one.filter(|one| one.ended.is_none());
+    let to = open.and_then(|one| Some((one.asked.session_id.clone()?, one.asked)));
+    let Some((session, asked)) = to else {
+        // Its agent has no session in volee: it reads the answer with `read_answers`.
+        let at = now_ms();
+        return shared.questions.end(params.id, "Answered.", move |store| {
+            store.answer_feedback(params.id, &words, at)
+        });
+    };
+    let text = answer_text(&asked, &words);
+    let letter = match letters::answer_to(shared, &snapshot, &session, text).await? {
+        Ok(letter) => letter,
+        Err(why) => return Ok(said(false, why)),
+    };
+    let answered = shared.questions.end(params.id, "Answered.", move |store| {
+        let kept = store.answer_feedback_by(params.id, &words, &letter)?;
+        Ok(kept.is_some())
+    })?;
+    if answered.ok {
+        letters::knock(shared)?;
+    }
+    Ok(answered)
+}
+
+/// What an agent reads for an answer: the words of the person first, then what it
+/// had asked and shown, since it went on with something else.
+fn answer_text(asked: &NewFeedback, words: &str) -> String {
+    let about = asked.about.as_ref();
+    let about = about.map_or_else(String::new, |about| format!(" about `{about}`"));
+    let shown = asked.look.as_ref();
+    let shown = shown.map_or_else(String::new, |look| format!("\n\nYou showed: {look}"));
+    format!(
+        "Their answer to the opinion you asked for{about}:\n\n{words}\n\nYou had asked:\n{}{shown}\n\n\
+         {NOT_A_PERMISSION}",
+        quoted(&asked.text)
+    )
+}
+
+// ---- a word of the person ----------------------------------------------------------
+
+/// Whether the person typed `prompt` in the terminal of the agent, to tell it
+/// something. What came through volee answers what volee knows, and a command says
+/// nothing to the agent.
+fn typed(prompt: &str) -> bool {
+    let mut words = prompt.split_whitespace();
+    let Some(first) = words.next() else {
+        return false;
+    };
+    // `/clear`, and not the path of a file.
+    let command = first
+        .strip_prefix('/')
+        .is_some_and(|rest| !rest.contains('/'));
+    !command
+        && !first.starts_with("<command-")
+        && crate::waits::Opener::of(prompt, false).is_the_person()
+        && typed_by_the_person(prompt).is_none()
+}
+
+/// What an agent reads with a word of the person that ended its demand `one`,
+/// while `others` stay open.
+pub(crate) fn taken_text(one: &Feedback, others: usize) -> String {
+    let what = match &one.asked.about {
+        Some(about) => format!("about `{about}`"),
+        None => format!("\"{}\"", one.asked.text.lines().next().unwrap_or_default()),
+    };
+    let others = match others {
+        0 => String::new(),
+        1 => " The other one you asked for is still open.".to_owned(),
+        many => format!(" The {many} others you asked for are still open."),
+    };
+    format!(
+        "volee takes this message of the person as their answer to the opinion you asked for, \
+         {what}: they no longer see it. If they speak of something else, ask again.{others}"
+    )
+}
+
+/// The person may have just spoken to `session` in its terminal: what it asked
+/// last ends with that, and these are the words that tell it. `None` when nothing
+/// ends.
+pub(crate) fn heard(store: &Store, session: &str, prompt: &str, at: i64) -> Option<String> {
+    if !typed(prompt) {
+        return None;
+    }
+    let taken = store.take_feedback(session, at).unwrap_or_else(|error| {
+        tracing::warn!(%error, "cannot end an opinion the person answered in a terminal");
+        None
+    });
+    taken.map(|(one, others)| taken_text(&one, others))
 }
 
 #[cfg(test)]

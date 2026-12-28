@@ -40,5 +40,5 @@ expression: "screen(&mut app, size)"
 │ mo║                                     │                                                                        ║   ┃
 │ ct║                                     │ Choose with ↓ or a digit: nothing leaves without ↵.                    ║   ┃
 │ wh╚═ ↑↓ 1-2 choose   i write   u undo   e see what it shows   x set aside   n next, it comes back ═══════════════╝   ┃
-╰ M answer  ↵ open ────────╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M answer  ↵ open ────────╯┗━ + zoom · M answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  MESSAGES   esc back to the tree  │ J Journal  W Worktrees  │ ? keys

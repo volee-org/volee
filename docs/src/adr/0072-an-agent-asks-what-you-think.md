@@ -32,7 +32,9 @@ blocked.
    ```
 
    Any agent has the same thing over MCP, as `ask_feedback` and `withdraw_feedback`. The command
-   returns at once and says that the answer will come as a message.
+   returns at once and says that the answer will come as a message. It is for an agent volee lists,
+   whose name volee reads from the process: another one could not receive the answer, and is sent to
+   the MCP server.
 2. **It says something short, and shows something.** A text of 400 characters at most; one
    address, `http` or `https` with no user part, or one file that exists; no answer, or from two
    to six. volee invents no answer: with none offered, the person writes or sets it aside.
@@ -44,16 +46,23 @@ blocked.
    goes there only once nobody is blocked. A mission with one is never reduced (ADR 0071).
 5. **It stops nothing.** An agent with one open is not waiting for the person: its next action is
    given, its reminder is sent, its mission can be closed, and closing says what is left without
-   an answer. Only `volee release` refuses to end a worker that has one open.
+   an answer. Only `volee release` refuses to end a worker that has one open, its session ended or
+   not: the answer would start it again.
 6. **The person answers as they answer a question**, with a choice or their own words, and has
    the same five seconds to take it back. The answer goes to the agent as a letter of the person
    (ADR 0051), stored first, proven, with what had been asked and shown. An agent that rests
-   starts again on it. An agent that has no session in volee reads it with `read_answers`.
+   starts again on it. An agent that has no session in volee reads it with `read_answers`. It goes
+   one way only: one that went as a letter is never given by `read_answers`. When the letter cannot
+   leave, it is refused with why, and the demand stays. When it does not arrive, the demand comes
+   back with why, and with the answer to send again, as a question does (ADR 0065).
 7. **It ends** when:
    - the person answers it in volee;
    - the person writes to that agent, in volee or in its terminal. The agent is told, with that same
-     message, which demand it is taken for, and to ask again if it was about something else. A
-     command (`/clear`, `/compact`) is not an answer;
+     message, which demand it is taken for (its last one), and to ask again if it was about something
+     else. A command (`/clear`, `/compact`) is not an answer, nor is what answers another thing:
+     another opinion, a question it waits on, a request to fix finished work. A message sent from
+     volee closes it when it arrives, not when it is sent. In between the demand leaves the list, and
+     it comes back, with why, when the message does not arrive;
    - the person sets it aside (`x`): nothing is sent;
    - the agent withdraws it, or asks again **on the same subject**, which replaces it. An answer
      written for the old one is refused and shown again
@@ -68,10 +77,13 @@ blocked.
    carries the sentence. Only the person answers: a lead that answers questions in their place
    ([0031](0031-the-lead-answers-for-the-person.md)) does not have their taste.
 9. **It is called once at most, and by default not at all.** It is one more kind among the sounds, off
-   like finished work, with no reminder.
+   like finished work, with no reminder, nothing at the end of the quiet hours and no system
+   notification. Asked again on the same subject, it does not call again.
 10. **The launch briefs say when**: what you cannot go on without, ask with the question tool; what
     you show, hoping for a word while you go on, with `volee feedback`. An agent under another one
     still reports to it, and uses this only for what the person should see for themselves.
+    `volee ls` says it beside the state, and its JSON gives the subject without the text: what a
+    command prints goes to files and to other programs.
 11. **It is a question that does not block.** It is kept in the table of `ask_human`, with whether it
     blocks, what it shows, its subject, its session and how it ended. The state given to the
     interfaces has it in a list of its own, not among the decisions: an older interface shows nothing
@@ -89,6 +101,8 @@ blocked.
   ask again: better than a mark that stays after the person has answered in the terminal.
 - An agent of another AI has no card: its demand is in the box and on the top line only.
 - A guess of ADR 0065 made in the turn of a demand is dropped: the agent has said what it wanted.
+  It stays dropped once the person sets the opinion aside. What the agent declared with
+  `volee waits` is a wait all the same.
 
 ## Alternatives considered
 

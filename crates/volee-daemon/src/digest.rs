@@ -289,6 +289,11 @@ impl Digest {
         self.heeded.get(name).copied()
     }
 
+    /// When the turn that runs, or the last one, began.
+    pub(crate) fn turn_began(&self) -> i64 {
+        self.turn_at
+    }
+
     /// Whether the session only started: no turn is its own yet.
     pub(crate) fn is_untouched(&self) -> bool {
         self.prompts == 0

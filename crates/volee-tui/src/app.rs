@@ -572,6 +572,7 @@ impl App {
         self.launching.busy = launch::Busy::of(&snapshot);
         let (missions, on) = (self.missions_zoomed(), self.mission_selected());
         self.snapshot = crate::missions::facts::with_nodes(snapshot);
+        self.opinions.clone_from(&self.snapshot.opinions);
         self.follow_sessions();
         self.follow_missions(missions);
         self.follow_selected(on);
@@ -1108,7 +1109,20 @@ impl App {
         agents
     }
 
-    /// The place of an agent among others: the smallest is the most urgent.
+    /// What the person is wanted for by the agent or one under it: 0 when one is
+    /// blocked, 1 for an opinion, 2 for neither (ADR 0072).
+    pub(crate) fn wanted(&self, agent: &UiAgent) -> u8 {
+        if self.calls(agent) {
+            0
+        } else if self.seeks_opinion(agent) {
+            1
+        } else {
+            2
+        }
+    }
+
+    /// The place of an agent among others: the smallest is the most urgent. An
+    /// opinion comes after what is blocked, before what is to read.
     pub(crate) fn urgency(&self, agent: &UiAgent) -> impl Ord + use<> {
         let status = self.status(agent);
         let since = agent.since.unwrap_or(0);
@@ -1117,7 +1131,10 @@ impl App {
         } else {
             -since
         };
+        let after = !status.waits_for_you();
         (
+            after,
+            after && self.opinion_of(agent).is_none(),
             status.rank(),
             order,
             Self::name(agent),
@@ -1885,11 +1902,15 @@ impl App {
             let there = key.code == KeyCode::Enter
                 && key.modifiers.contains(KeyModifiers::SHIFT)
                 && self.on_an_agent();
+            let under = self.under_a_window();
             let effect = self.press(if there {
                 KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)
             } else {
                 key
             });
+            if key.code == KeyCode::Char('q') && under && !self.under_a_window() {
+                self.closed_by_a_key();
+            }
             self.settle_zoom();
             self.leave_words();
             self.arm();
@@ -1897,6 +1918,11 @@ impl App {
         };
         self.catch_up();
         effect
+    }
+
+    /// Whether something is over the tree and its windows, and has the keys.
+    fn under_a_window(&self) -> bool {
+        self.overlay.is_some() || self.act.mode != crate::act::Mode::None
     }
 
     /// Whether the keys are those of an agent: no window, no text to type.

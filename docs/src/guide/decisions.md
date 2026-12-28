@@ -78,6 +78,11 @@ An agent may ask what you think, and go on without waiting. It is never counted 
 what waits for you. It is answered like a question; `e` opens what it shows (a page, an
 image, a file), and `x` sets it aside: nothing is sent, and the agent goes on.
 
+Your answer goes to it as a message, and starts it again when it rests. What you write to that
+agent, from volee or in its terminal, counts as your answer to the last one it asked for: it is
+told so, and asks again if you spoke of something else. An answer that did not arrive comes back
+here with the reason, ready to send again. An opinion is never a permission, whatever you answer.
+
 ## Finished work
 
 Finished work stays to read (Messages, under what waits for you) until you merge it or tidy

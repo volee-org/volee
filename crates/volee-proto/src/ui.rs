@@ -120,6 +120,11 @@ pub struct Snapshot {
     /// The questions whose hold ended with no answer, oldest first (ADR 0065).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lapsed: Vec<crate::waits::Lapsed>,
+    /// What agents would like the person's opinion on, oldest first (ADR 0072). They
+    /// go on without it: never among what waits, which an older interface would show
+    /// as such.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opinions: Vec<crate::questions::FeedbackCard>,
     /// The missions volee launched: the open ones by name, then the closed
     /// ones, the newest first.
     #[serde(default)]
@@ -322,6 +327,10 @@ pub struct UiAgent {
     /// its last hook may name the main checkout, or somebody else's worktree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worked_in: Option<PathBuf>,
+    /// Where that place really is, when a link leads there: git names a worktree by
+    /// its real path. Absent until the disk said it, and from an older daemon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub real_folder: Option<PathBuf>,
     /// Only its last hook says that it works in `cwd`: it was given no
     /// worktree, and started in another checkout. Nothing is removed there on
     /// its account.
@@ -463,10 +472,12 @@ pub struct UiAgent {
 
 impl UiAgent {
     /// Where its work is: the worktree it was given or started in when volee
-    /// knows another one than its last directory.
+    /// knows another one than its last directory. By its real path, to be compared
+    /// with those of git, and not with `cwd`.
     #[must_use]
     pub fn folder(&self) -> &Path {
-        self.worked_in.as_deref().unwrap_or(&self.cwd)
+        let given = self.worked_in.as_ref().unwrap_or(&self.cwd);
+        self.real_folder.as_ref().unwrap_or(given)
     }
 
     /// Whether it is listed apart, as launched before the missions. An older

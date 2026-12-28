@@ -822,7 +822,6 @@ mod tests {
             &[
                 "o Open its card",
                 "o whole",
-                " o answer",
                 " o detail",
                 " o result",
                 " o read",
