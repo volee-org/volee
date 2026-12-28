@@ -5,30 +5,30 @@ expression: "screen(&mut app, 100, 30)"
  VOLEE   ✓ 1 to read
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 0  at work 2  to read 1  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead-shop          ○ │┃   ◆ lead-shop                       lead        ○ idle          38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃ ▸ ╰─ ◆ checkout                     mission     ○ idle          38%  ┃
-│   ◆ auth-refactor      ● │┃      ├─ ● api-orders                worker      ○ idle          38%  ┃
-│▸  ◆ checkout           ○ │┃      ├─ ● docs-api                  worker      ✓ finished      38%  ┃
-│  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗  ┃
-│  ║                                                                                            ║  ┃
-│ ▾║  Would stop: checkout, api-orders, docs-api.                                               ║  ┃
-│  ║                                                                                            ║  ┃
-│  ║  The mission is marked closed, with today's date and this line:                            ║  ┃
-│  ║  │ Sell more than one thing per cart▏                                                      ║  ┃
-╰─ ║  No other branch is deleted. A worker that stays is listed under this mission.             ║  ┃
-╭─ ║                                                                                            ║  ┃
-│ ○║  ↵ close   ^u clear   esc cancel                                                           ║  ┃
-│ r║                                                                                            ║  ┃
-│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-│ mission  checkout        │┃                                                                      ┃
-│ role     mission         │┃                                                                      ┃
-│ model    Opus 5.5        │┃                                                                      ┃
-│ ctx      38%             │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead-shop ────────────────────────────── ○ idle · 41 min ─╮   ┃
+│   ◆ lead-shop          ○ │┃   │ missions 2  workers 3                                    38% │   ┃
+│                          │┃   │ shop                                                         │   ┃
+│ ▾ MISSIONS ───────────── │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│   ◆ auth-refactor      ● │┃                                   ┃                                  ┃
+│▸  ◆ checkout           ○ │┃  ╭─ ◆ auth-refactor ─ ● 7 min ─╮  ┃  ┏━ ◆ checkout ━━━━━━━ ○ idle ━┓ ┃
+│  ╔═ close mission checkout? ══════════════════════════════════════════════════════════════════╗┃ ┃
+│  ║                                                                                            ║┃ ┃
+│ ▾║  Would stop: checkout, api-orders, docs-api.                                               ║┛ ┃
+│  ║                                                                                            ║╮ ┃
+│  ║  The mission is marked closed, with today's date and this line:                            ║│ ┃
+│  ║  │ Sell more than one thing per cart▏                                                      ║│ ┃
+╰─ ║  No other branch is deleted. A worker that stays is listed under this mission.             ║╯ ┃
+╭─ ║                                                                                            ║╮ ┃
+│ ○║  ↵ close   ^u clear   esc cancel                                                           ║│ ┃
+│ r║                                                                                            ║│ ┃
+│ b╚════════════════════════════════════════════════════════════════════════════════════════════╝╯ ┃
+│ mission  checkout        │┃     ╰──────────────────────────╯      ┊ ╭─ web-checkout ─ ◌ ended ─╮ ┃
+│ role     mission         │┃                                       •┈│ Edit: src/cart/CartPage… │ ┃
+│ model    Opus 5.5        │┃                                         │ +96 −4 ↑1            22% │ ┃
+│ ctx      38%             │┃                                         ╰──────────────────────────╯ ┃
 │ where    a terminal      │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
 │                          │┃                                                                      ┃
-╰ ↵ open  o detail ────────╯┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━ 1 hidden · . show ━┛
+╰ ↵ open  o detail ────────╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  CONFIRM   ↵ close   esc cancel

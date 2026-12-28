@@ -6,29 +6,29 @@ expression: shown
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
 │ ▾ ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗   ┃
-│   ║                                                                                          ║%  ┃
-│   ║    what                                                                                  ║%  ┃
-│ ▾ ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║%  ┃
-│   ║  ▸ path         ▏                                                                        ║%  ┃
-│   ║    name                                                                                  ║   ┃
-│   ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║   ┃
-│ ▾ ║    under        ‹ nobody ›                                                               ║   ┃
-│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║n  ┃
-│   ║    effort       ‹ medium ›                                                               ║   ┃
-│   ║    its agents   ‹ sonnet ›                                                               ║%  ┃
-│   ║    their effort ‹ medium ›                                                               ║%  ┃
-╰─ ?║    [x] remember the repositories added by their path                                     ║   ┃
-╭─ a║                                                                                          ║   ┃
-│ ◉ ║  The coordinator splits it, starts one agent per action and reports.                     ║   ┃
-│ Ba║  Each agent spends your quota.                                                           ║   ┃
-│ te║                                                                                          ║   ┃
-│ Ru║  WILL RUN  '' --bg --name name --model opus --effort medium --append-system-prompt-fil…  ║   ┃
-│ re║            ctrl+o the whole command                                                      ║   ┃
-│ br║                                                                                          ║   ┃
-│ ch║                                                                                          ║   ┃
+│   ║                                                                                          ║   ┃
+│   ║    what                                                                                  ║   ┃
+│ ▾ ║    repositories +4  [ ] sandbox  [x] one  + a path                                       ║   ┃
+│   ║  ▸ path         ▏                                                                        ║   ┃
+│   ║    name                                                                                  ║─╮ ┃
+│   ║    agents       ‹ a coordinator ›   it starts one agent per action                       ║ │ ┃
+│ ▾ ║    under        ‹ nobody ›                                                               ║ │ ┃
+│   ║    coordinator  ‹ opus ›   best: coordinates a mission                                   ║─╯ ┃
+│   ║    effort       ‹ medium ›                                                               ║━┓ ┃
+│   ║    its agents   ‹ sonnet ›                                                               ║ ┃ ┃
+│   ║    their effort ‹ medium ›                                                               ║ ┃ ┃
+╰─ ?║    [x] remember the repositories added by their path                                     ║━┛ ┃
+╭─ a║                                                                                          ║─╮ ┃
+│ ◉ ║  The coordinator splits it, starts one agent per action and reports.                     ║ │ ┃
+│ Ba║  Each agent spends your quota.                                                           ║ │ ┃
+│ te║                                                                                          ║─╯ ┃
+│ Ru║  WILL RUN  '' --bg --name name --model opus --effort medium --append-system-prompt-fil…  ║─╮ ┃
+│ re║            ctrl+o the whole command                                                      ║ │ ┃
+│ br║                                                                                          ║ │ ┃
+│ ch║                                                                                          ║─╯ ┃
 │ mi║  path of one more repository   ↵ launch   tab next field   esc cancel                    ║   ┃
 │ ro║                                                                                          ║   ┃
 │ mo╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  NEW   esc close

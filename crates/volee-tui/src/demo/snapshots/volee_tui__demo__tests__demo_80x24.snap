@@ -5,24 +5,24 @@ expression: "screen(&mut demo, width, height)"
  VOLEE   ◉ 2 wait for you  refunds-api   search-spike              ✓ 3 to read
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ┏ Tree  List  v ━ all 9  waits for you 2  at work 3  to read 3  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead                                    lead        ● working       31%  ┃
-┃   ├─ ◆ refunds                              mission     ● working       22%  ┃
-┃ ▸ │  ├─ ● refunds-api                       worker      ◉ permission    48%  ┃
-┃   │  │  ├─ ◎ monitor: watch the migration                          ● 1 min   ┃
-┃   │  │  ├─ ▷ bash: cargo test --workspace                          ● 2 min   ┃
-┃   │  │  ├─ ◇ Explore: how orders are paid                          ● 3 min   ┃
-┃   │  │  ├─ ▫ gate.sh                                               ● 40 min  ┃
-┃   │  │  ╰─ ✗ bash: npm run lint                                    ✗ 1 min   ┃
-┃   │  ╰─ ● refunds-web                       worker      ● working       27%  ┃
-┃   ╰─ ◆ docs-fix                             mission     ✓ finished      14%  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃  A mission is one line while one agent does it: + shows its actions.         ┃
-┃  docs-fix is finished: select it and press o to read it.                     ┃
+┃       ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮       ┃
+┃       │ Waits for the report of the refunds mission                  │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃  ╭─ ◆ docs-fix ─────── ✓ finished ─╮  ┃  ╭─ ◆ refunds ───────── ● working ─╮ ┃
+┃  │ Fix the dead links of the guide │┈┈┃┈┈│ Let a customer be refunded fro… │ ┃
+┃  ╰─────────────────────────────────╯     ╰─────────────────────────────────╯ ┃
+┃  ╭─ ◆ slow-cart ─────── ✓ to read ─╮      ┊ ┏━ refunds… ━ ✗1 ◉ permission ━┓ ┃
+┃  │ Why is the cart slow?           │      •┈┃ Bash: make migrate           ┃ ┃
+┃  ╰─────────────────────────────────╯      ┊ ┗━ + zoom · o answer · ↵ open ━┛ ┃
+┃  ╭─ ◆ web 1.4.1 ─────── ✓ to read ─╮      ┊ ╭─ refunds-web ──── ● working ─╮ ┃
+┃  │ Fixes after 1.4.0               │      •┈│ Edit: src/orders/RefundButt… │ ┃
+┃  ╰─────────────────────────────────╯        ╰──────────────────────────────╯ ┃
+┃                                          ╭─ notes ──── ○ idle · 52 min ─╮    ┃
+┃                                          │ main                         │    ┃
+┃                                          ╰──────────────────────────────╯    ┃
+┃                                          ╭─ search-spike ── ◉ question ─╮    ┃
+┃                                          │ Which search index should I… │    ┃
+┃                                          ╰──────────────────────────────╯    ┃
 ┃                                                                              ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  DEMO   M Messages 5  J Journal  W Worktrees  │ ␣ menu  ? keys  q leave

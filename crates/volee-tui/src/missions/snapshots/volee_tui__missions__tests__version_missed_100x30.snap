@@ -30,5 +30,5 @@ expression: shown
 │ changes  +84 −12 ↑2      │┃  volee 0.25.1: its release was not received: its session ended       ┃
 │ mission  volee-0.25.1    │┃  1    Start it again                                                 ┃
 │ role     mission         │┃  ↵ view the agent   o whole result   w write to it   esc back        ┃
-╰ M read  ↵ open  d diff ──╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ M read  ↵ open  d diff ──╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 2  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -30,5 +30,5 @@ expression: shown
 │                          │┃                                                                      ┃
 │                          │┃  not ready: 1 in progress, 1 asked and not started                   ┃
 │                          │┃  ↵ view the agent   a add an action   esc back                       ┃
-╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff ──────────╯┗━ o result · ↵ open · esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

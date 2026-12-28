@@ -5,40 +5,40 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders 12 min                                     ✓ 1 to read   3 at work · 2 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  mission…  / ━━━━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                                          ┃
-│   ◆ lead-shop          ◉ │┃   ◆ lead-shop                                           lead        ◉ 1 waits       38%  ┃
-│                          │┃   ├─ ◆ auth-refactor                                    mission     ● working       38%  ┃
-│ ▾ MISSIONS ───────────── │┃   ╰─ ◆ checkout                                         mission     ◉ 1 waits       38%  ┃
-│   ◆ auth-refactor      ● │┃ ▸    ├─ ● api-orders                                    worker      ◉ permission    38%  ┃
-│   ◆ checkout           ◉ │┃      │  ├─ ◇ Explore: cart totals                                              ● 2 min   ┃
-│                          │┃      │  ├─ ◎ monitor: watch the build                                          ● 4 min   ┃
-│ ▾ ON THEIR OWN ───────── │┃   ╔═ filter ═════════════════════════════════════════════╗                     ● 5 min   ┃
-│   ● nightly-deps       ● │┃   ║                                                      ║                     ● 30 min  ┃
-│   ○ try-ratatui        ○ │┃   ║  / ▏ a word, or ↑↓                                   ║                     ✓ 3 min   ┃
-│                          │┃   ║                                                      ║rker      ✓ finished      38%  ┃
-│                          │┃   ║  ▌ everything                                     8  ║rker      ● working       22%  ┃
-│                          │┃   ║    waits for you                                  1  ║                               ┃
-│                          │┃   ║    at work                                        3  ║                               ┃
-│                          │┃   ║    to read                                        1  ║                               ┃
-│                          │┃   ║    opinion                                        0  ║                               ┃
-│                          │┃   ║    repo sandbox                                   1  ║                               ┃
-│                          │┃   ║    repo shop                                      3  ║                               ┃
-│                          │┃   ║    repo shop-api                                  2  ║                               ┃
-│                          │┃   ║    repo shop-docs                                 1  ║                               ┃
-│                          │┃   ║    repo shop-web                                  1  ║                               ┃
-╰─ ? keys ─────────────────╯┃   ║    mission checkout                               4  ║                               ┃
-╭─ api-orders ─────────────╮┃   ║                                                      ║                               ┃
-│ ◉ permission · 12 min    │┃   ║  ↵ keep   ↑↓ choose   esc as it was                  ║                               ┃
-│ Bash  pytest             │┃   ║                                                      ║                               ┃
-│ tests/orders -q          │┃   ╚══════════════════════════════════════════════════════╝                               ┃
-│ Run the order tests      │┃                                                                                          ┃
-│ repo     shop-api        │┃                                                                                          ┃
-│ branch   feat/orders     │┃                                                                                          ┃
-│ changes  +212 −18 ↑3     │┃                                                                                          ┃
-│ mission  checkout        │┃                                                                                          ┃
+│ ▾ LEADS ──────────────── │┃             ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮             ┃
+│   ◆ lead-shop          ◉ │┃             │ missions 2  workers 3                                        │             ┃
+│                          │┃             │ shop                                                         │             ┃
+│ ▾ MISSIONS ───────────── │┃             │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │             ┃
+│   ◆ auth-refactor      ● │┃             │ Opus 5.5                                                     │             ┃
+│   ◆ checkout           ◉ │┃             ╰──────────────────────────────────────────────────────────────╯             ┃
+│                          │┃                                             ┃                                            ┃
+│ ▾ ON THEIR OWN ───────── │┃  ╭╔═ filter ═════════════════════════════════════════════╗ut ─────── ◉ 1 worker waits ─╮ ┃
+│   ● nightly-deps       ● │┃  │║                                                      ║ than one thing per cart     │ ┃
+│   ○ try-ratatui        ○ │┃  │║  / ▏ a word, or ↑↓                                   ║ 1 working · 1 finished      │ ┃
+│                          │┃  │║                                                      ║ shop-docs, shop-web         │ ┃
+│                          │┃  ╰║  ▌ everything                                     8  ║▱▱▱ 38%                      │ ┃
+│                          │┃   ║    waits for you                                  1  ║─────────────────────────────╯ ┃
+│                          │┃   ║    at work                                        3  ║rders ━━━━━ ▷2 ◉ permission ━┓ ┃
+│                          │┃   ║    to read                                        1  ║pytest tests/orders -q       ┃ ┃
+│                          │┃   ║    opinion                                        0  ║18 ↑3                    38% ┃ ┃
+│                          │┃   ║    repo sandbox                                   1  ║m · o answer · ↵ open ━━━━━━━┛ ┃
+│                          │┃   ║    repo shop                                      3  ║ totals                 2 min  ┃
+│                          │┃   ║    repo shop-api                                  2  ║h the build             4 min  ┃
+│                          │┃   ║    repo shop-docs                                 1  ║api ─── ✓ finished · 26 min ─╮ ┃
+│                          │┃   ║    repo shop-web                                  1  ║ ↑1                          │ ┃
+╰─ ? keys ─────────────────╯┃   ║    mission checkout                               4  ║nts the orders endpoints     │ ┃
+╭─ api-orders ─────────────╮┃   ║                                                      ║rders                        │ ┃
+│ ◉ permission · 12 min    │┃   ║  ↵ keep   ↑↓ choose   esc as it was                  ║▰▱▱▱▱▱ 38%                   │ ┃
+│ Bash  pytest             │┃   ║                                                      ║─────────────────────────────╯ ┃
+│ tests/orders -q          │┃   ╚══════════════════════════════════════════════════════╝heckout ─ ● working · 3 min ─╮ ┃
+│ Run the order tests      │┃                                                 •┈│ Edit: src/cart/CartPage.tsx        │ ┃
+│ repo     shop-api        │┃                                                   │ +96 −4 ↑1                      22% │ ┃
+│ branch   feat/orders     │┃                                                   │ Rebuilds the checkout page         │ ┃
+│ changes  +212 −18 ↑3     │┃                                                   │ feat/checkout                      │ ┃
+│ mission  checkout        │┃                                                   ╰────────────────────────────────────╯ ┃
 │ role     worker          │┃                                                                                          ┃
 │ model    Opus 5.5        │┃                                                                                          ┃
 │ ctx      38%             │┃                                                                                          ┃
 │ where    a terminal      │┃                                                                                          ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  FILTER   ↵ keep   esc as it was

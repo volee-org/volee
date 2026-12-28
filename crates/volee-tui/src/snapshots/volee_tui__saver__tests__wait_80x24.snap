@@ -5,24 +5,24 @@ expression: shown
  VOLEE   ◉ 1 waits for you  api-orders                             ✓ 1 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead-s╔═ birds by themselves ════════════════════════════════╗      38%  ┃
-┃   ├─ ◆ aut║                                                      ║      38%  ┃
-┃   ╰─ ◆ che║    after 1 minute                                    ║      38%  ┃
-┃ ▸    ├─ ● ║  ▸ after 5 minutes ✓                                 ║on    38%  ┃
-┃      │  ├─║    after 10 minutes                                  ║ ● 2 min   ┃
-┃      │  ├─║    after 30 minutes                                  ║ ● 4 min   ┃
-┃      │  ├─║    never                                             ║ ● 5 min   ┃
-┃      │  ├─║                                                      ║ ● 30 min  ┃
-┃      │  ╰─║  With no key and no mouse for that long, the birds   ║ ✓ 3 min   ┃
-┃      ├─ ● ║  come. Anything you do brings back what was there,   ║      38%  ┃
-┃      ╰─ ● ║  and does nothing else.                              ║      22%  ┃
-┃           ║                                                      ║           ┃
-┃           ║  ↑↓ choose   b show them now                         ║           ┃
-┃           ║  ↵ keep   esc back                                   ║           ┃
-┃           ║                                                      ║           ┃
+┃       ╭─ ◆ lead-shop ───────────────────────────── ◉ 1 worker waits ─╮       ┃
+┃       │ mi╔═ birds by themselves ════════════════════════════════╗8% │       ┃
+┃       ╰───║                                                      ║───╯       ┃
+┃           ║    after 1 minute                                    ║           ┃
+┃  ╭─ ◆ auth║  ▸ after 5 minutes ✓                                 ║r waits ─╮ ┃
+┃  │ shop-ap║    after 10 minutes                                  ║g per c… │ ┃
+┃  ╰────────║    after 30 minutes                                  ║─────────╯ ┃
+┃           ║    never                                             ║mission ━┓ ┃
+┃     ╭─ try║                                                      ║rders -q ┃ ┃
+┃     │ Try ║  With no key and no mouse for that long, the birds   ║ ↵ open ━┛ ┃
+┃     ╰─────║  come. Anything you do brings back what was there,   ║inished ─╮ ┃
+┃     ╭─ nig║  and does nothing else.                              ║     38% │ ┃
+┃     │ deps║                                                      ║─────────╯ ┃
+┃     ╰─────║  ↑↓ choose   b show them now                         ║working ─╮ ┃
+┃           ║  ↵ keep   esc back                                   ║age.tsx  │ ┃
+┃           ║                                                      ║─────────╯ ┃
 ┃           ╚══════════════════════════════════════════════════════╝           ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
-┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  BIRDS   ↵ keep   esc back

@@ -5,26 +5,26 @@ expression: "screen(&mut demo, width, height)"
  VOLEE   ◉ 2 wait for you  refunds-api   search-spike                                  ✓ 3 to read
  DEMO · invented agents · no daemon, no Claude, no quota · q leaves
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 9  waits for you 2  at work 3  to read 3  / ━━━━━┓
-│ ▾ LEADS ──────────────── │┃                                                                      ┃
-│   ◆ lead               ◉ │┃   ◆ lead                            lead        ● working       31%  ┃
-│                          │┃   ├─ ◆ refunds                      mission     ● working       22%  ┃
-│ ▾ MISSIONS ───────────── │┃ ▸ │  ├─ ● refunds-api               worker      ◉ permission    48%  ┃
-│   ◆ docs-fix           ○ │┃   │  │  ├─ ◎ monitor: watch the migration                  ● 1 min   ┃
-│   ◆ refunds            ◉ │┃   │  │  ├─ ▷ bash: cargo test --workspace                  ● 2 min   ┃
-│   ◆ slow-cart   3 next ○ │┃   │  │  ├─ ◇ Explore: how orders are paid                  ● 3 min   ┃
-│   ◆ web 1.4.1          ○ │┃   │  │  ├─ ▫ gate.sh                                       ● 40 min  ┃
-│                          │┃   │  │  ╰─ ✗ bash: npm run lint                            ✗ 1 min   ┃
-│ ▾ ON THEIR OWN ───────── │┃   │  ╰─ ● refunds-web               worker      ● working       27%  ┃
-│   ○ notes              ○ │┃   ╰─ ◆ docs-fix                     mission     ✓ finished      14%  ┃
-│   ◉ search-spike       ◉ │┃                                                                      ┃
-╰─ ? keys ─────────────────╯┃                                                                      ┃
-╭─ refunds-api ────────────╮┃                                                                      ┃
-│ ◉ permission             │┃                                                                      ┃
-│ Bash  make migrate       │┃                                                                      ┃
-│ Apply the refunds table  │┃                                                                      ┃
-│ to the local database    │┃                                                                      ┃
-│ repo     api             │┃                                                                      ┃
-│ branch   refunds-api     │┃                                                                      ┃
+│ ▾ LEADS ──────────────── │┃   ╭─ ◆ lead ──────────────────────────────── ● working · 24 min ─╮   ┃
+│   ◆ lead               ◉ │┃   │ Waits for the report of the refunds mission                  │   ┃
+│                          │┃   ╰──────────────────────────────────────────────────────────────╯   ┃
+│ ▾ MISSIONS ───────────── │┃                                   ┃                                  ┃
+│   ◆ docs-fix           ○ │┃  ╭─ ◆ docs-fix ─── ✓ finished ─╮  ┃  ╭─ ◆ refunds ───── ● working ─╮ ┃
+│   ◆ refunds            ◉ │┃  │ Fix the dead links of the … │┈┈┃┈┈│ Let a customer be refunded… │ ┃
+│   ◆ slow-cart   3 next ○ │┃  ╰─────────────────────────────╯     ╰─────────────────────────────╯ ┃
+│   ◆ web 1.4.1          ○ │┃                                       ┊ ┏━ refund… ━ ◉ permission ━┓ ┃
+│                          │┃  ╭─ ◆ slow-cart ─── ✓ to read ─╮      •┈┃ Bash: make migrate       ┃ ┃
+│ ▾ ON THEIR OWN ───────── │┃  │ Why is the cart slow?       │      ┊ ┗━ + zoom · o answer ━━━━━━┛ ┃
+│   ○ notes              ○ │┃  ╰─────────────────────────────╯      ┊ ╭─ refunds-web ── ● 6 min ─╮ ┃
+│   ◉ search-spike       ◉ │┃                                       •┈│ Edit: src/orders/Refund… │ ┃
+╰─ ? keys ─────────────────╯┃  ╭─ ◆ web 1.4.1 ─── ✓ to read ─╮        ╰──────────────────────────╯ ┃
+╭─ refunds-api ────────────╮┃  │ Fixes after 1.4.0           │                                     ┃
+│ ◉ permission             │┃  ╰─────────────────────────────╯     ╭─ notes ───────── ○ idle ─╮    ┃
+│ Bash  make migrate       │┃                                      │ main                     │    ┃
+│ Apply the refunds table  │┃                                      ╰──────────────────────────╯    ┃
+│ to the local database    │┃                                      ╭─ search-s… ─ ◉ question ─╮    ┃
+│ repo     api             │┃                                      │ Which search index shou… │    ┃
+│ branch   refunds-api     │┃                                      ╰──────────────────────────╯    ┃
 │ changes  +184 −12 ↑2     │┃                                                                      ┃
 │ mission  refunds         │┃                                                                      ┃
 │ role     worker          │┃  A mission is one line while one agent does it: + shows its action…  ┃

@@ -6,23 +6,23 @@ expression: by_model
  ◇ 2 ╔═ web-checkout ═════════════════════════════════════════════════════╗
 ┏ Tre║                                                                    ║━━━━┓
 ┃    ║  about      Rebuilds the checkout page                             ║    ┃
-┃   ◆║  role       worker                                                 ║8%  ┃
-┃   ├║  state      ● working 3 min                                        ║8%  ┃
-┃   ╰║  mission    checkout                                               ║8%  ┃
-┃    ║  repo       shop-web                                               ║8%  ┃
-┃    ║  branch     feat/checkout                                          ║n   ┃
-┃    ║  base       main                                                   ║n   ┃
-┃    ║  changes    +96 −4 ↑1                                              ║n   ┃
-┃    ║  model      Opus 5.5                                               ║in  ┃
-┃    ║  ctx        22%                                                    ║n   ┃
-┃    ║  directory  /work/shop-web                                         ║8%  ┃
-┃ ▸  ║  process    48000                                                  ║2%  ┃
-┃    ║  session    web-checkout                                           ║    ┃
-┃    ║                                                                    ║    ┃
-┃    ║  Edit: src/cart/CartPage.tsx                                       ║    ┃
-┃    ║                                                                    ║    ┃
+┃    ║  role       worker                                                 ║    ┃
+┃    ║  state      ● working 3 min                                        ║    ┃
+┃    ║  mission    checkout                                               ║    ┃
+┃  ╭─║  repo       shop-web                                               ║ ─╮ ┃
+┃  │ ║  branch     feat/checkout                                          ║… │ ┃
+┃  ╰─║  base       main                                                   ║──╯ ┃
+┃    ║  changes    +96 −4 ↑1                                              ║ ─╮ ┃
+┃    ║  model      Opus 5.5                                               ║q │ ┃
+┃    ║  ctx        22%                                                    ║──╯ ┃
+┃    ║  directory  /work/shop-web                                         ║ ─╮ ┃
+┃    ║  process    48000                                                  ║% │ ┃
+┃    ║  session    web-checkout                                           ║──╯ ┃
+┃    ║                                                                    ║ ━┓ ┃
+┃    ║  Edit: src/cart/CartPage.tsx                                       ║  ┃ ┃
+┃    ║                                                                    ║ ━┛ ┃
 ┃    ║  esc close                                                         ║    ┃
 ┃    ║                                                                    ║    ┃
 ┃    ╚════════════════════════════════════════════════════════════════════╝    ┃
-┗━ + zoom · o detail · ↵ open · - overview ━━━━━━━━━━━━━━━━ 4 hidden · . show ━┛
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  TREE   esc close

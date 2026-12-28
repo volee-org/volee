@@ -30,5 +30,5 @@ expression: shown
 │                          │┃ │ │ Last said: The refunds are tested in euros only.               │ ┃
 │                          │┃ │ │ Waits for you: Which currency do the refunds use?              │ ┃
 │                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

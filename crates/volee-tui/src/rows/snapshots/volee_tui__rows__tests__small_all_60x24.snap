@@ -5,24 +5,24 @@ expression: "screen(&mut app, width, height)"
  VOLEE   ✓ 3 to read
  ◇ 2 without a role · L links them
 ┏ Tree  List  v ━ all 15  waits for you 0  at work 7  / ━━━┓
-┃ 13 agents, too tall with details here: + shows them      ┃
-┃                  ▸◆ lead-shop  ●                         ┃
-┃ ┌────────────┬───────────┴─────────┐                     ┃
-┃ │  ◆ mission-billing  ○   ◆ mission-mobile  ○            ┃
-┃ │    ├─ ● invoices ▷1       ├─ ● offline-cart ▷3         ┃
-┃ │    ├─ ● receipts ▷3       ├─ ● onboarding ▷1           ┃
-┃ │    └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2         ┃
-┃ └───────────┐                                            ┃
-┃    ◆ mission-search  ○                                   ┃
-┃      ├─ ● index ▷1                                       ┃
-┃      ├─ ✓ results-page ▷2                                ┃
-┃      └─ ● typo-tolerance ▷3                              ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┃                                                          ┃
-┗━ + cards · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃ ┏━ ◆ lead-shop ━━━━━━━━━━━━━━━━━━━ ● working · 12 min ━┓ ┃
+┃ ┃ missions 3  workers 9                            38% ┃ ┃
+┃ ┗━ + zoom · o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┃
+┃  ╭─ ◆ mission-mobi… ─ ○ ─╮  ┃  ╭─ ◆ mission-bill… ─ ○ ─╮ ┃
+┃  │ Coordinates mobile    │┈┈┃┈┈│ Coordinates billing   │ ┃
+┃  ╰───────────────────────╯  ┃  ╰───────────────────────╯ ┃
+┃  ╭─ offline-… ─ ▷3 ● ─╮ ┊   ┃   ┊ ╭─ invoices ── ▷1 ● ─╮ ┃
+┃  │ shop-ios           │┈•   ┃   •┈│ shop-api           │ ┃
+┃  ╰────────────────────╯ ┊   ┃   ┊ ╰────────────────────╯ ┃
+┃  ╭─ onboardi… ─ ▷1 ● ─╮ ┊   ┃   ┊ ╭─ receipts ── ▷3 ● ─╮ ┃
+┃  │ shop-ios           │┈•   ┃   •┈│ shop-web           │ ┃
+┃  ╰────────────────────╯ ┊   ┃   ┊ ╰────────────────────╯ ┃
+┃  ╭─ push-not… ─ ▷2 ✓ ─╮ ┊   ┃   ┊ ╭─ taxes ───── ▷2 ✓ ─╮ ┃
+┃  │ shop-api           │┈•   ┃   •┈│ shop-api           │ ┃
+┃  ╰────────────────────╯     ┃     ╰────────────────────╯ ┃
+┃     ╭─ nightly-deps ─ ○ ─╮  ┃  ╭─ ◆ mission-sear… ─ ○ ─╮ ┃
+┃     │ main               │  ┃┈┈│ Coordinates search    │ ┃
+┃     ╰────────────────────╯     ╰───────────────────────╯ ┃
+┃     ╭─ try-ratatui ── ○ ─╮      ┊ ╭─ index ───── ▷1 ● ─╮ ┃
+┗━ - overview ━━ ▾ 4 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 3  J Journal  W Worktrees  │ ␣ menu

@@ -5,14 +5,14 @@ expression: "screen(&mut app, size)"
  VOLEE   ✓ 3 to read                                                                                                                                                  7 at work · 3 missions
  ◇ 2 without a role · L links them
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 15  waits for you 0  at work 7  to read 3  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃ 13 agents, too wide as cards here: + shows the cards                                                                                                     ┃
-│▸  ◆ lead-shop                ● │┃                                                                     ▸◆ lead-shop  ●                                                                      ┃
-│                                │┃                                                   ┌─────────────────────┬───┴────────────────────┐                                                       ┃
-│ ▾ MISSIONS ─────────────────── │┃                                         ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                                              ┃
-│   ◆ mission-billing          ○ │┃                                           ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                                                  ┃
-│   ◆ mission-mobile           ○ │┃                                           ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                                           ┃
-│   ◆ mission-search           ○ │┃                                           └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                                         ┃
-│                                │┃                                                                                                                                                          ┃
+│ ▾ LEADS ────────────────────── │┃                                                                     ▸◆ lead-shop  ●                                                                      ┃
+│▸  ◆ lead-shop                ● │┃                                                   ┌─────────────────────┬───┴────────────────────┐                                                       ┃
+│                                │┃                                         ◆ mission-billing  ○   ◆ mission-mobile  ○      ◆ mission-search  ○                                              ┃
+│ ▾ MISSIONS ─────────────────── │┃                                           ├─ ● invoices ▷1       ├─ ● offline-cart ▷3     ├─ ● index ▷1                                                  ┃
+│   ◆ mission-billing          ○ │┃                                           ├─ ● receipts ▷3       ├─ ● onboarding ▷1       ├─ ✓ results-page ▷2                                           ┃
+│   ◆ mission-mobile           ○ │┃                                           └─ ✓ taxes ▷2          └─ ✓ push-notices ▷2     └─ ● typo-tolerance ▷3                                         ┃
+│   ◆ mission-search           ○ │┃                                                                                                                                                          ┃
+│                                │┃  ○ nightly-deps   ○ try-ratatui                                                                                                                          ┃
 │ ▾ ON THEIR OWN ─────────────── │┃                                                                                                                                                          ┃
 │   ○ nightly-deps             ○ │┃                                                                                                                                                          ┃
 │   ○ try-ratatui              ○ │┃                                                                                                                                                          ┃

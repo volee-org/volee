@@ -2,7 +2,7 @@
 source: crates/volee-tui/src/motion/tests.rs
 expression: "shades.join(\"\\n\")"
 ---
-  0 ms  api-orders #8e6c84  docs-api #738b81
-250 ms  api-orders #cb7f99  docs-api #7d9c88
-500 ms  api-orders #f38ba8  docs-api #92c094
-750 ms  api-orders #cb7f99  docs-api #9cd19b
+  0 ms  api-orders #cc7f9a  docs-api #93c195
+250 ms  api-orders #e486a2  docs-api #96c897
+500 ms  api-orders #f38ba8  docs-api #9ed59c
+750 ms  api-orders #e486a2  docs-api #a2dc9f

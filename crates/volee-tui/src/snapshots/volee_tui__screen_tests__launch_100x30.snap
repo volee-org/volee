@@ -6,29 +6,29 @@ expression: shown
  ◇ 2 without a role · L links them
 ╭─ RAIL ───────────────────╮┏ Tree  List  v ━ all 8  waits for you 1  at work 3  to read 1  / ━━━━━┓
 │ ▾ ╔═ new mission ════════════════════════════════════════════════════════════════════════════╗   ┃
-│   ║                                                                                          ║%  ┃
-│   ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║%  ┃
-│ ▾ ║    repository   ‹ shop-api ›   /work/shop-api                                            ║%  ┃
-│   ║    name         checkout-slow   from your words                                          ║%  ┃
-│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║   ┃
-│   ║    under        ‹ nobody ›                                                               ║   ┃
-│ ▾ ║    model        ‹ opus ›   best: looks at something                                      ║   ┃
-│   ║    effort       ‹ medium ›                                                               ║n  ┃
 │   ║                                                                                          ║   ┃
-│   ║  One agent does it all. No branch is shown until it writes something.                    ║%  ┃
-│   ║                                                                                          ║%  ┃
-╰─ ?║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opus --effort…      ║   ┃
-╭─ a║            ctrl+o the whole command                                                      ║   ┃
-│ ◉ ║                                                                                          ║   ┃
-│ Ba║                                                                                          ║   ┃
-│ te║                                                                                          ║   ┃
-│ Ru║                                                                                          ║   ┃
-│ re║                                                                                          ║   ┃
-│ br║                                                                                          ║   ┃
-│ ch║                                                                                          ║   ┃
+│   ║  ▸ what         Is the checkout slow? Look at the cart queries▏                          ║   ┃
+│ ▾ ║    repository   ‹ shop-api ›   /work/shop-api                                            ║   ┃
+│   ║    name         checkout-slow   from your words                                          ║   ┃
+│   ║    agents       ‹ one ›   or a coordinator that starts several                           ║─╮ ┃
+│   ║    under        ‹ nobody ›                                                               ║ │ ┃
+│ ▾ ║    model        ‹ opus ›   best: looks at something                                      ║ │ ┃
+│   ║    effort       ‹ medium ›                                                               ║─╯ ┃
+│   ║                                                                                          ║━┓ ┃
+│   ║  One agent does it all. No branch is shown until it writes something.                    ║ ┃ ┃
+│   ║                                                                                          ║ ┃ ┃
+╰─ ?║  WILL RUN  claude --bg -w checkout-slow --name checkout-slow --model opus --effort…      ║━┛ ┃
+╭─ a║            ctrl+o the whole command                                                      ║─╮ ┃
+│ ◉ ║                                                                                          ║ │ ┃
+│ Ba║                                                                                          ║ │ ┃
+│ te║                                                                                          ║─╯ ┃
+│ Ru║                                                                                          ║─╮ ┃
+│ re║                                                                                          ║ │ ┃
+│ br║                                                                                          ║ │ ┃
+│ ch║                                                                                          ║─╯ ┃
 │ mi║  tab next field   ↵ launch   esc cancel                                                  ║   ┃
 │ ro║                                                                                          ║   ┃
 │ mo╚══════════════════════════════════════════════════════════════════════════════════════════╝   ┃
 │ ctx      38%             │┃                                                                      ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
  NEW   esc close

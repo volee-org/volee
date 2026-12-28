@@ -24,5 +24,5 @@ expression: "screen(&mut app, size)"
 ┃ │ │ ◇ subagent: reads part 0 of results-page                         2 min │ ┃
 ┃ │ │ ◇ subagent: reads part 2 of results-page                         4 min │ ┃
 ┃ │ ╰────────────────────────────────────────────────────────────────────────╯ ┃
-┗━ esc back · 0 auto ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┗━ esc back ━━ ▾ 1 more ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

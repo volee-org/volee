@@ -4,12 +4,12 @@ expression: "screen(&mut app, size)"
 ---
  VOLEE   ◉ 3 wait for you  actions-daemon 4 min   birds-nests 21 min   volee-0-25-0 12 min                                                                        ✓ 2 to read   1 at work · 3 missions
 ╭─ RAIL ─────────────────────────╮┏ Tree  List  v ━ all 8  waits for you 3  at work 1  to read 2  repo…  mission…  / ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│ ▾ LEADS ────────────────────── │┃                                                            ╭─ lead · Opus 5.5 ────────────────────────╮                                                            ┃
-│   ◆ lead                     ◉ │┃                                                            │ ◉ 3 workers wait                         │                                                            ┃
-│                                │┃                                                            │ missions 3  workers 4                    │                                                            ┃
-│ ▾ MISSIONS ─────────────────── │┃                                                            │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                                            ┃
-│   ◆ birds-nests              ◉ │┃                                                            │ work                                     │                                                            ┃
-│   ◆ shop-design              ○ │┃                                                            ╰──────────────────────────────────────────╯                                                            ┃
+│ ▾ LEADS ────────────────────── │┃                                                  ╭─ ◆ lead ────────────────────────────────── ◉ 3 workers wait ─╮                                                  ┃
+│   ◆ lead                     ◉ │┃                                                  │ missions 3  workers 4                                        │                                                  ┃
+│                                │┃                                                  │ work                                                         │                                                  ┃
+│ ▾ MISSIONS ─────────────────── │┃                                                  │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │                                                  ┃
+│   ◆ birds-nests              ◉ │┃                                                  │ Opus 5.5                                                     │                                                  ┃
+│   ◆ shop-design              ○ │┃                                                  ╰──────────────────────────────────────────────────────────────╯                                                  ┃
 │   ◆ volee-0-25-0    ╔═ Messages ═ J Journal ═ W Worktrees ═════════════════════════════════════════════════════════════════════════════════════════════════════════ esc close ═╗                     ┃
 │                     ║    For you  3 to answer · 2 to read   ▌ Between agents  216 messages                                                                 tab the other part  ║                     ┃
 │                     ║  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ║                     ┃
@@ -18,24 +18,24 @@ expression: "screen(&mut app, size)"
 │                     ║     02:08 ●  shop-design          Page of the offers: nothing to fix                                                                     3 messages ▸↑   ║                     ┃
 │                     ║     02:19 ●  volee-0-25-0         Screen saver: nothing to fix                                                                           3 messages ▸    ║                     ┃
 │                     ║     02:26 ●  birds-nests          Names: nothing to fix                                                                                  3 messages ▸    ║                     ┃
-│                     ║     02:33 ●  shop-design          Sign in: nothing to fix                                                                                3 messages ▸    ║                     ┃
-│                     ║     02:45 ●  volee-0-25-0         Launches on their way: nothing to fix                                                                  3 messages ▸    ║                     ┃
-│                     ║     02:52 ●  birds-nests          Nests: nothing to fix                                                                                  3 messages ▸    ║                     ┃
-│                     ║     02:59 ●  shop-design          Palette: nothing to fix                                                                                3 messages ▸    ║                     ┃
-│                     ║     03:11 ●  volee-0-25-0         Sounds: nothing to fix                                                                                 3 messages ▸    ║                     ┃
-│                     ║     03:18 ●  birds-nests          80x24: nothing to fix                                                                                  3 messages ▸    ║                     ┃
-│                     ║     03:25 ●  shop-design          Menu: nothing to fix                                                                                   3 messages ▸    ║                     ┃
+│                     ║     02:33 ●  shop-design          Sign in: nothing to fix                                                                                3 messages ▸    ║ ━━━ ◉ permission ━┓ ┃
+│                     ║     02:45 ●  volee-0-25-0         Launches on their way: nothing to fix                                                                  3 messages ▸    ║                   ┃ ┃
+│                     ║     02:52 ●  birds-nests          Nests: nothing to fix                                                                                  3 messages ▸    ║-25-0              ┃ ┃
+│                     ║     02:59 ●  shop-design          Palette: nothing to fix                                                                                3 messages ▸    ║                   ┃ ┃
+│                     ║     03:11 ●  volee-0-25-0         Sounds: nothing to fix                                                                                 3 messages ▸    ║%                  ┃ ┃
+│                     ║     03:18 ●  birds-nests          80x24: nothing to fix                                                                                  3 messages ▸    ║                   ┃ ┃
+│                     ║     03:25 ●  shop-design          Menu: nothing to fix                                                                                   3 messages ▸    ║wer · ↵ open ━━━━━━┛ ┃
 │                     ║     03:44 ●  volee-0-25-0         Closing missions: nothing to fix                                                                       3 messages ▸    ║                     ┃
 │                     ║     03:51 ●  birds-nests          Branches in the void: nothing to fix                                                                   3 messages ▸    ║                     ┃
 │                     ║     03:58 ●  shop-design          Page of the offers: nothing to fix                                                                     3 messages ▸    ║                     ┃
 │                     ║     04:09 ●  volee-0-25-0         Screen saver: nothing to fix                                                                           3 messages ▸    ║                     ┃
 │                     ║     04:16 ●  birds-nests          Names: nothing to fix                                                                                  3 messages ▸    ║                     ┃
 │                     ║     04:23 ●  shop-design          Sign in: nothing to fix                                                                                3 messages ▸    ║                     ┃
-│                     ║     04:35 ●  volee-0-25-0         Launches on their way: nothing to fix                                                                  3 messages ▸    ║                     ┃
-│                     ║     04:42 ●  birds-nests          Nests: nothing to fix                                                                                  3 messages ▸    ║                     ┃
-│                     ║     04:49 ●  shop-design          Palette: nothing to fix                                                                                3 messages ▸    ║                     ┃
-│                     ║     05:01 ●  volee-0-25-0         Sounds: nothing to fix                                                                                 3 messages ▸    ║                     ┃
-│                     ║     05:08 ●  birds-nests          80x24: nothing to fix                                                                                  3 messages ▸    ║                     ┃
+│                     ║     04:35 ●  volee-0-25-0         Launches on their way: nothing to fix                                                                  3 messages ▸    ║─────── ● working ─╮ ┃
+│                     ║     04:42 ●  birds-nests          Nests: nothing to fix                                                                                  3 messages ▸    ║                   │ ┃
+│                     ║     04:49 ●  shop-design          Palette: nothing to fix                                                                                3 messages ▸    ║%                  │ ┃
+│                     ║     05:01 ●  volee-0-25-0         Sounds: nothing to fix                                                                                 3 messages ▸    ║                   │ ┃
+│                     ║     05:08 ●  birds-nests          80x24: nothing to fix                                                                                  3 messages ▸    ║───────────────────╯ ┃
 │                     ║     05:15 ●  shop-design          Menu: nothing to fix                                                                                   3 messages ▸    ║                     ┃
 │                     ║     05:34 ●  volee-0-25-0         Closing missions: nothing to fix                                                                       3 messages ▸    ║                     ┃
 │                     ║     05:41 ●  birds-nests          Branches in the void: nothing to fix                                                                   3 messages ▸    ║                     ┃

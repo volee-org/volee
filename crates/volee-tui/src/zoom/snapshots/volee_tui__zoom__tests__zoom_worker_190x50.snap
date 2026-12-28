@@ -50,5 +50,5 @@ expression: "screen(&mut app, size)"
 │ ◇ reads part 0 of typo-tolera… │┃                                                                                                                                                          ┃
 │ ◇ reads part 2 of typo-tolera… │┃                                                                                                                                                          ┃
 │ ◇ reads part 4 of typo-tolera… │┃                                                                                                                                                          ┃
-╰ ↵ open  d diff  o detail ──────╯┗━ esc back · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  d diff  o detail ──────╯┗━ esc back ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 3  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

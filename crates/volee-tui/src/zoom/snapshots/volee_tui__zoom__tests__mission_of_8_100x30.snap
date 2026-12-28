@@ -30,5 +30,5 @@ expression: shown
 │                          │┃ │ ╰────────────────────────────────────────────────────────────────╯ ┃
 │                          │┃ ├──────────────────────────────────┐                                 ┃
 │                          │┃ │ ╭─ cart-images ──────────────────────────────────────────────────╮ ┃
-╰ ↵ open  o detail ────────╯┗━ esc back · 0 auto ━━ ▾ 6 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╰ ↵ open  o detail ────────╯┗━ esc back ━━ ▾ 6 more · 1 waits ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   ↵ open  v list  / filter  │ M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit

@@ -10,25 +10,25 @@ expression: "screen(&mut app, width, height)"
 │ ║line 4 ─────║                                                                    ║──────────›║  ┃
 │ ║line 5 ─────║  NORMAL: THE KEYS ARE VOLEE'S                                      ║──────────›║  ┃
 │ ║line 6 ─────║    i            write to the agent (INSERT)                        ║──────────›║  ┃
-│ ║line 7 ─────║    j k  ↓ ↑     move in what it wrote before, line by line         ║──────────›║  ┃
-│ ║line 8 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║  ┃
-│ ║line 9 ─────║    n            what waits for you elsewhere                       ║──────────›║  ┃
-│ ║line 10 ────║    d            the diff of its work                               ║──────────›║  ┃
-│ ║line 11 ────║    ] [          the next agent, the one before                     ║──────────›║  ┃
-│ ║line 12 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║  ┃
-│ ║line 13 ────║    q  esc       close: the agent goes on                           ║──────────›║  ┃
-╰─║line 14 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║  ┃
-╭─║line 15 ────║    ctrl+q       back to NORMAL; once more: close                   ║──────────›║  ┃
-│ ║line 16 ────║    esc ctrl+c   the agent's, as in its own terminal                ║──────────›║  ┃
-│ ║line 17 ────║  IN BOTH                                                           ║──────────›║  ┃
-│ ║line 18 ────║    wheel        move in what it wrote before                       ║──────────›║  ┃
-│ ║line 19 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║  ┃
-│ ║line 20 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║  ┃
-│ ║line 21 ────║                                                                    ║──────────›║  ┃
-│ ║line 22 ────║  esc close                                                         ║──────────›║  ┃
+│ ║line 7 ─────║    j k  ↓ ↑     move in what it wrote before, line by line         ║──────────›║╮ ┃
+│ ║line 8 ─────║    ctrl+u/d     the same, half a screen                            ║──────────›║│ ┃
+│ ║line 9 ─────║    n            what waits for you elsewhere                       ║──────────›║│ ┃
+│ ║line 10 ────║    d            the diff of its work                               ║──────────›║╯ ┃
+│ ║line 11 ────║    ] [          the next agent, the one before                     ║──────────›║┓ ┃
+│ ║line 12 ────║    f            the whole screen, or a window: it is remembered    ║──────────›║┃ ┃
+│ ║line 13 ────║    q  esc       close: the agent goes on                           ║──────────›║┃ ┃
+╰─║line 14 ────║  INSERT: EVERY KEY GOES TO THE AGENT                               ║──────────›║┛ ┃
+╭─║line 15 ────║    ctrl+q       back to NORMAL; once more: close                   ║──────────›║╮ ┃
+│ ║line 16 ────║    esc ctrl+c   the agent's, as in its own terminal                ║──────────›║│ ┃
+│ ║line 17 ────║  IN BOTH                                                           ║──────────›║│ ┃
+│ ║line 18 ────║    wheel        move in what it wrote before                       ║──────────›║╯ ┃
+│ ║line 19 ────║    mouse        drag: copy a text   ctrl+click: open an address    ║──────────›║╮ ┃
+│ ║line 20 ────║  In NORMAL, a text typed in one go acts on nothing.                ║──────────›║│ ┃
+│ ║line 21 ────║                                                                    ║──────────›║│ ┃
+│ ║line 22 ────║  esc close                                                         ║──────────›║╯ ┃
 │ ║line 23 ────║                                                                    ║──────────›║  ┃
 │ ║line 24 ────╚════════════════════════════════════════════════════════════════════╝──────────›║  ┃
 │ ║line 25 ────────────────────────────────────────────────────────────────────────────────────›║  ┃
 │ ╚═════════════════════════════════════════════════════════════════════════════════════════════╝  ┃
-╰ M answer  ↵ open  d diff ╯┗━ + zoom · o answer · ↵ open · - overview ━━━━━━━━ 4 hidden · . show ━┛
+╰ M answer  ↵ open  d diff ╯┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛
   NORMAL   i writes to api-orders · j k scroll · d diff · ] [ agents    ? keys   esc back to volee

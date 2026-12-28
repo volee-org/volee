@@ -4,25 +4,25 @@ expression: shown
 ---
  VOLEE   ✓ 1 to read
 ┏ Tree  List  v ━ all 4  waits for you 0  at work 2  to read 1  repo…  / ━━━━━━┓
-┃                                                                              ┃
-┃   ◆ lead                                    lead        ○ idle          38%  ┃
-┃   ├─ ◆ checkout-slow  2 next                mission     ● working       38%  ┃
-┃   │  ╰─ ◇ Explore: product reads                                   ● 1 min   ┃
-┃   ├─ ◆ volee 0.25.1  1 next                 mission     ● working       38%  ┃
-┃ ▸ ╰─ ◆ login-times  1 done · 3 next         mission     ✓ to read       38%  ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━ + zoom · o result · ↵ open · - overview · 0 auto ━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┃       ╭─ ◆ lead ──────────────────────────────────── ○ idle · 5 min ─╮       ┃
+┃       │ missions 3  workers 0                                        │       ┃
+┃       │ shop                                                         │       ┃
+┃       │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                                         │       ┃
+┃       │ Opus 5.5                                                     │       ┃
+┃       ╰──────────────────────────────────────────────────────────────╯       ┃
+┃                                       ┃                                      ┃
+┃  ╭─ ◆ volee 0.25.1 ──── ● working ─╮  ┃  ╭─ ◆ checkout-slow ─── ● working ─╮ ┃
+┃  │ Fixes after 0.25.0              │┈┈┃┈┈│ Why is the checkout slow?       │ ┃
+┃  │ +84 −12 ↑2                  38% │  ┃  │ +36 −8 ↑1                   38% │ ┃
+┃  │ 1 done · 1 doing · 1 next       │  ┃  │ Edit: src/cart/query.rs         │ ┃
+┃  │ volee                           │  ┃  ╰─────────────────────────────────╯ ┃
+┃  ╰─────────────────────────────────╯  ┃    ◇ product reads            1 min  ┃
+┃                                       ┃                                      ┃
+┃                                       ┃  ┏━ ◆ login-times ━━━━━ ✓ to read ━┓ ┃
+┃                                       ┃┈┈┃ How long does a login last?     ┃ ┃
+┃                                          ┃ 1 done · 3 next                 ┃ ┃
+┃                                          ┃ shop-web                        ┃ ┃
+┃                                          ┃ ctx ▰▰▰▱▱▱▱▱ 38%                ┃ ┃
+┃                                          ┗━ + zoom · o result · ↵ open ━━━━┛ ┃
+┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  TREE   M Messages 1  J Journal  W Worktrees  │ ␣ menu  ? keys  q quit
