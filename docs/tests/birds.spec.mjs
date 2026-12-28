@@ -52,7 +52,7 @@ test("the birds move when they come, and one button stops them all", async ({ pa
   await button(page).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => moving(page)).toBe(0);
-  await expect(button(page)).toHaveAccessibleName("Let the birds move");
+  await expect(button(page)).toHaveAccessibleName("Play the movement of the birds");
   // Those further down stay still too.
   await page.locator(".bird-card").last().evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(300);

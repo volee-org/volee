@@ -13,7 +13,7 @@ import { BASE } from './pages.mjs';
 const BIRDS = fileURLToPath(new URL('../public/birds/', import.meta.url)), MOST = 150 * 1024;
 const files = existsSync(BIRDS) ? readdirSync(BIRDS).filter((f) => f.endsWith('.webp')) : [];
 const sizes = new Map(await Promise.all(files.map(async (f) => [f.slice(0, -5), await imageMetadata(readFileSync(BIRDS + f), f)])));
-const WORDS = { en: { play: ['Play', 'Let the birds move'], pause: ['Pause', 'Pause the birds'] }, fr: { play: ['Lire', 'Lire : les oiseaux bougent'], pause: ['Pause', 'Pause : les oiseaux s’arrêtent'] } };
+const WORDS = { en: { play: ['Play', 'Play the movement of the birds'], pause: ['Pause', 'Pause the birds'] }, fr: { play: ['Lire', 'Lire : les oiseaux bougent'], pause: ['Pause', 'Pause : les oiseaux s’arrêtent'] } };
 const escaped = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** The bird that the picture `node` asks for, in HTML; nothing when it is another picture. */
