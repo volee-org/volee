@@ -17,7 +17,7 @@ use volee_core::state::AgentState;
 use volee_git::{Forge, Git, MergeMethod};
 use volee_proto::methods::AgentCard;
 use volee_proto::records::LaunchRecord;
-use volee_proto::reread::Held;
+use volee_proto::reread::Held as HeldMerge;
 use volee_rules::Risk;
 use volee_store::{JournalEntry, NewJournalEntry, Store};
 
@@ -140,11 +140,11 @@ pub(crate) struct Actions {
     counter: AtomicU64,
 }
 
-/// A merge the rules allow that does not go ([`Actions::read_again`]).
+/// A merge the rules allow that does not go ([`Actions::look_again`]).
 #[derive(Debug)]
 struct Waiting {
     tip: String,
-    why: Held,
+    why: HeldMerge,
     /// When it was last looked at.
     at: Instant,
 }
@@ -162,7 +162,7 @@ enum Again {
     Same,
     /// It is something else, or about to be: the next reading says what.
     Moved,
-    Held(Held),
+    Held(HeldMerge),
 }
 
 /// How long after an end that nobody asked for a session is not started again: that
@@ -829,7 +829,7 @@ impl Actions {
     /// work is at it, and whether everything is committed, in the worktree of the branch
     /// and in that of each worker that has its own. Another repository of a mission has
     /// its own branch, and its own merge. Blocking.
-    fn read_again(
+    fn look_again(
         &self,
         handle: &tokio::runtime::Handle,
         agent: &AgentCard,
@@ -838,7 +838,7 @@ impl Actions {
     ) -> Again {
         let name = crate::agents_view::called(agent);
         let unread = |why: String| {
-            Again::Held(Held::Unread {
+            Again::Held(HeldMerge::Unread {
                 agent: name.clone(),
                 why,
             })
@@ -861,8 +861,8 @@ impl Actions {
         let stands = |max_age| match self.agents.stand_now(handle, max_age, &sessions, &folders) {
             Stand::Rests => None,
             Stand::Moved => Some(Again::Moved),
-            Stand::Works(agent) => Some(Again::Held(Held::Works { agent })),
-            Stand::Asks(agent) => Some(Again::Held(Held::Asks { agent })),
+            Stand::Works(agent) => Some(Again::Held(HeldMerge::Works { agent })),
+            Stand::Asks(agent) => Some(Again::Held(HeldMerge::Asks { agent })),
             Stand::Unlisted(why) => Some(unread(why)),
         };
         // Held for long, it is looked at again and again: the last listing will do.
@@ -879,7 +879,7 @@ impl Actions {
             match git.uncommitted(folder) {
                 Ok(files) if files.is_empty() => {}
                 Ok(files) => {
-                    return Again::Held(Held::Files {
+                    return Again::Held(HeldMerge::Files {
                         agent: whose.to_owned(),
                         count: files.len(),
                     });
@@ -909,7 +909,7 @@ impl Actions {
     }
 
     /// Why the merge the rules allow of the work of `session`, at `tip`, does not go.
-    pub(crate) fn why_not_merged(&self, session: &str, tip: &str) -> Option<Held> {
+    pub(crate) fn why_not_merged(&self, session: &str, tip: &str) -> Option<HeldMerge> {
         let waiting = self.waiting();
         let its = waiting.get(session).filter(|its| its.tip == tip)?;
         Some(its.why.clone())
@@ -917,7 +917,7 @@ impl Actions {
 
     /// Notes that a merge does not go now, and says it in the Journal: once for each tip
     /// and kind of reason, and never as the attempt of that tip.
-    fn hold(&self, agent: &AgentCard, target: &Target, tip: &str, why: Held) {
+    fn hold(&self, agent: &AgentCard, target: &Target, tip: &str, why: HeldMerge) {
         let (kind, words) = (why.kind(), why.journal());
         let its = Waiting {
             tip: tip.to_owned(),
@@ -971,7 +971,7 @@ impl Actions {
                 continue;
             }
             let leash = self.agents.leash();
-            let again = leash.hold(|| self.read_again(handle, agent, &target, &tip));
+            let again = leash.hold(|| self.look_again(handle, agent, &target, &tip));
             // What ends with volee says nothing of this work.
             if *stop.borrow() {
                 return;

@@ -681,7 +681,7 @@ async fn a_repository_that_hangs_holds_back_no_act_in_another_one() {
     let both = |state| {
         world
             .harness
-            .set(vec![world.session(ID, state), silent.clone()])
+            .set(vec![world.session(ID, state), silent.clone()]);
     };
     both(AgentState::Working);
     let marked = async {

@@ -136,13 +136,17 @@ pub(super) fn root_of(folder: &Path) -> PathBuf {
 /// What git said.
 #[derive(Clone, Debug)]
 pub(super) enum Said {
-    Work {
-        read: Option<Facts>,
-        /// The numbers once it was looked for whether the work landed, when somebody
-        /// who did it ended.
-        landed: Option<GitFacts>,
-    },
+    Work(Box<Worked>),
     Left(bool),
+}
+
+/// What the work in a folder is.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Worked {
+    pub(super) read: Option<Facts>,
+    /// The numbers once it was looked for whether the work landed, when somebody who did
+    /// it ended.
+    pub(super) landed: Option<GitFacts>,
 }
 
 #[derive(Clone, Debug)]
@@ -474,7 +478,7 @@ impl Repos {
                 if let Some(run) = run.filter(|run| run.awaited) {
                     let left = self.gives_up.saturating_sub(run.asked.age());
                     run.awaited = !left.is_zero();
-                    open.extend(Some(left).filter(|_| run.awaited));
+                    open.extend(run.awaited.then_some(left));
                 }
             }
             while open.len() < AT_ONCE
@@ -488,8 +492,8 @@ impl Repos {
             let Some(soonest) = open.into_iter().min() else {
                 break;
             };
-            let waited = self.ended.wait_timeout(state, soonest);
-            state = waited.unwrap_or_else(PoisonError::into_inner).0;
+            let woken = self.ended.wait_timeout(state, soonest);
+            state = woken.unwrap_or_else(PoisonError::into_inner).0;
         }
         let mut found = HashMap::new();
         let mut broke = None;
@@ -1387,6 +1391,7 @@ mod tests {
     /// delivered: the work of its mission is still to be read by what git said last, and
     /// an act on it waits for the answer.
     #[test]
+    #[allow(clippy::too_many_lines)] // One mission, from its first reading to its last.
     fn work_to_read_stays_while_git_looks_for_what_a_worker_left() {
         use volee_core::harness::{HarnessKind, SessionKey};
         use volee_core::reconcile::{ListedSession, Listing};

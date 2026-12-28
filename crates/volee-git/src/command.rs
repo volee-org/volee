@@ -634,15 +634,12 @@ impl Limiter {
             if counted < self.max {
                 break;
             }
-            running = match soonest {
-                Some(left) => {
-                    let waited = self.freed.wait_timeout(running, left);
-                    waited.unwrap_or_else(PoisonError::into_inner).0
-                }
-                None => {
-                    let waited = self.freed.wait(running);
-                    waited.unwrap_or_else(PoisonError::into_inner)
-                }
+            running = if let Some(left) = soonest {
+                let waited = self.freed.wait_timeout(running, left);
+                waited.unwrap_or_else(PoisonError::into_inner).0
+            } else {
+                let waited = self.freed.wait(running);
+                waited.unwrap_or_else(PoisonError::into_inner)
             };
         }
         let id = running.next;
@@ -815,7 +812,7 @@ mod tests {
         }
         let peak = peak.load(Ordering::SeqCst);
         assert!((1..=2).contains(&peak), "peak was {peak}");
-        assert!(limiter.running.lock().unwrap().commands.is_empty());
+        assert_eq!(limiter.running.lock().unwrap().commands.len(), 0);
     }
 
     #[test]

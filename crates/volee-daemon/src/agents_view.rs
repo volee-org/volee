@@ -25,7 +25,7 @@ use volee_proto::work::waiting;
 use volee_rules::FinishedFacts;
 
 use self::newest::Newest;
-use self::repos::{Answers, Cache, Call, Question, Repos, Said, Wanted};
+use self::repos::{Answers, Cache, Call, Question, Repos, Said, Wanted, Worked};
 use self::silence::{Failure, Last};
 use crate::digest::{Digest, Digests};
 use crate::error::DaemonError;
@@ -792,7 +792,7 @@ impl Agents {
             self.show_listing(&listing, asked_at, count).await;
         }
         let (sources, repos) = (Arc::clone(&self.sources), Arc::clone(&self.repos));
-        let moves = newest.moved;
+        let last_moved = newest.moved;
         // Lent, not given: a reading that breaks does not lose it.
         let memory = Arc::new(Mutex::new(std::mem::take(&mut inner.memory)));
         let lent = Arc::clone(&memory);
@@ -805,7 +805,7 @@ impl Agents {
             }
             memory.answers = Answers {
                 count,
-                moved: moves,
+                moved: last_moved,
                 ..Answers::default()
             };
             let cards = read_cards(&listing, &sources, memory, &repos)?;
@@ -1368,14 +1368,15 @@ fn missions(cards: &mut [AgentCard], sources: &Sources, memory: &mut Memory, now
             (card.git_error, card.git_silence) = (None, None);
             let mut failure = None;
             match answer.said {
-                Ok(Said::Work {
-                    read: Some((repo, facts)),
-                    landed,
-                }) => {
+                Ok(Said::Work(work)) => {
+                    let Some((repo, facts)) = work.read else {
+                        continue;
+                    };
+                    let landed = work.landed;
                     card.repo = Some(repo);
                     card.git = landed.filter(|_| !card.alive).or(facts);
                 }
-                Ok(_) => continue,
+                Ok(Said::Left(_)) => continue,
                 Err(error) => {
                     (card.repo, card.git) = (None, None);
                     failure = Some(error);
@@ -1597,7 +1598,8 @@ fn card(session: &ListedSession, sources: &Sources, memory: &mut Memory) -> Agen
         let id = card.session_id.as_str();
         let behind = memory.answers.is_behind(&answer, [id].into_iter());
         match answer.said {
-            Ok(Said::Work { read, landed }) => {
+            Ok(Said::Work(work)) => {
+                let Worked { read, landed } = *work;
                 let (repo, facts) = read.unzip();
                 card.repo = repo;
                 card.git = landed.filter(|_| !card.alive).or(facts.flatten());
@@ -1765,10 +1767,7 @@ fn answer(
             return Ok(Said::Left(!git.undelivered(folder, branch)?.is_empty()));
         }
     };
-    let nothing = Said::Work {
-        read: None,
-        landed: None,
-    };
+    let nothing = Said::Work(Box::default());
     let (Some(git), Some(top)) = (sources.git.as_deref(), git_root(cwd)) else {
         return Ok(nothing);
     };
@@ -1781,7 +1780,7 @@ fn answer(
         }
         _ => None,
     };
-    Ok(Said::Work { read, landed })
+    Ok(Said::Work(Box::new(Worked { read, landed })))
 }
 
 /// The git facts of `cwd`, in the tree at `top`, read again only when the tree moved

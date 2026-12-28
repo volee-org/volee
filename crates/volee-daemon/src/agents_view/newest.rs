@@ -646,7 +646,7 @@ mod tests {
         }
         let before = ["rests", "worked"].map(|id| session(id, AgentState::Idle));
         let mut read = whole(&before);
-        let done = volee_core::finished::Activity {
+        let done = Activity {
             last_activity_at: Some(1),
             last_stop_at: Some(2),
         };
