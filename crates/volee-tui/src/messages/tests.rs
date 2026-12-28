@@ -1881,20 +1881,26 @@ fn what_an_opinion_shows_is_checked_before_it_opens() {
     }
 }
 
+/// `e` and `E` open a folder elsewhere: on an opinion, only what it shows opens.
 #[test]
-fn e_opens_nothing_on_an_opinion_that_shows_nothing() {
+fn an_opinion_opens_no_folder() {
     for session in [Some("web-checkout"), None] {
-        let mut app = inbox(night());
-        let card = FeedbackCard {
-            look: None,
-            ..opinion(7, session)
-        };
-        app.by_itself(|app| app.opinions = vec![card]);
-        select(&mut app, &opinion_numbered(7));
-        assert_eq!(key(&mut app, KeyCode::Char('e')), None, "{session:?}");
-        let said = app.note.clone().unwrap_or_default();
-        assert!(said.starts_with("e opens nothing here"), "{said}");
-        assert!(app.drawn(Drawer::Messages), "{session:?}");
+        for (look, code) in [(false, 'e'), (false, 'E'), (true, 'E')] {
+            let mut app = inbox(night());
+            let mut card = opinion(7, session);
+            card.look = card.look.filter(|_| look);
+            app.by_itself(|app| app.opinions = vec![card]);
+            select(&mut app, &opinion_numbered(7));
+            assert_eq!(
+                key(&mut app, KeyCode::Char(code)),
+                None,
+                "{code} {session:?}"
+            );
+            let said = app.note.clone().unwrap_or_default();
+            let words = format!("{code} opens nothing here");
+            assert!(said.starts_with(&words), "{said}");
+            assert!(app.drawn(Drawer::Messages), "{code} {session:?}");
+        }
     }
 }
 
