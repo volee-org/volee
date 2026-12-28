@@ -11,7 +11,7 @@ description: Choisir l'apparence de volee, et quand il vous appelle.
 2. Choisissez une ligne avec `↑` `↓` et changez-la avec `←` `→`. Le changement prend effet immédiatement.
 3. Fermez avec `esc`.
 
-À côté de chaque ligne, vous lisez ce qu'elle fait et sa valeur de départ. `r` revient à cette valeur.
+La fenêtre dit ce que fait la ligne choisie. `r` revient à sa valeur de départ.
 
 <!-- PICTURE: the window of the settings.
      Recorded screen: settings__tests__settings_sound_120x40. -->

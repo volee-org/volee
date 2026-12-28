@@ -7,7 +7,7 @@ description: Lire ce qu'un agent a fait, lui demander une correction s'il le fau
 
 La ligne du haut dit `1 to read` (1 à lire). Il y a deux façons de l'ouvrir :
 
-- Dans Messages (`M`, c'est-à-dire `maj` et `m`), il est sous **TO READ**. *Merge it* (le fusionner) ouvre
+- Dans Messages (`M`, c'est-à-dire `maj` et `m`), il est sous **TO READ** (à lire), ou c'est un `✓` dans la rangée du haut d'un terminal étroit. *Merge it* (le fusionner) ouvre
   d'abord le travail : rien n'est encore fusionné.
 - Dans l'arbre, sélectionnez l'agent marqué d'un `✓` vert et tapez `o`. S'il est seul dans sa mission,
   son résultat vient d'abord, avec [ce qui pourrait venir

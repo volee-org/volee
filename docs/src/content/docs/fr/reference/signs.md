@@ -22,7 +22,7 @@ Un seul tableau pour les deux écrans : l'arbre, et [les oiseaux](../guides/bird
 | `◉` rouge, *1 waits*, *2 wait* (1 attend, 2 attendent) | Il est au repos, et des agents sous ses ordres vous attendent | Il dort. Ceux qui attendent sont rouges | Répondez-leur |
 | `●` *working* | Il est au travail | [Il tisse son nid](../guides/birds.md#il-travaille) | Rien |
 | `✓` gris, *merged* (fusionné) | Il est au repos, et son travail est fusionné | [Fier, près d'une moitié de coquille](../guides/birds.md#son-travail-est-fusionné) | Rien |
-| `○` *idle* (au repos) | Il est là, sans rien à faire | [Il dort](../guides/birds.md#il-est-au-repos), ou reste [éveillé](../guides/birds.md#il-est-éveillé-sans-rien-faire) quand volee ne sait encore rien de lui | Rien |
+| `○` *idle* (au repos) | Il est là, sans rien à faire | [Il dort](../guides/birds.md#il-est-au-repos) | Rien |
 | `◌` *ended* (terminé) | Sa session est terminée. `.` montre ou cache ces agents-là | Aucun. Un lead qui dirige des agents, ou un agent d'une mission ouverte, garde son oiseau, endormi | Rien |
 
 **Les deux écrans ne disent pas toujours la même chose.** L'œuf veut dire : des commits à lire. Un résultat sans
@@ -80,6 +80,6 @@ Ce qui a échoué porte un `✗`.
 | *auto* | volee l'a fait de lui-même, comme une fusion que [vos règles](rules.md#fusionner-tout-seul) permettent |
 | Rien | Un réglage a été changé : la ligne dit d'où |
 
-Sur un écran étroit, `↵` ouvre la ligne, qui le dit aussi.
+Dans un terminal étroit, c'est écrit sous la liste, pour la ligne choisie.
 
 Les signes des actions d'une mission sont dans [Mener une mission](../guides/run-a-mission.md#voir-où-elle-en-est).

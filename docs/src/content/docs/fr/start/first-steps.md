@@ -39,6 +39,9 @@ C'est la vraie interface, avec des agents inventés. Répondez-leur, ouvrez-les,
 travail : rien de tout cela n'existe. La démo ne lance aucun agent et ne coûte rien.
 L'interface est en anglais.
 
+Les films de ce guide sont pris dans un terminal étroit, pour rester lisibles sur un téléphone. Dans un terminal plus
+large, les mêmes écrans montrent plus de choses à la fois : vos agents à gauche, et une carte pour chacun dans l'arbre.
+
 Trois touches suffisent pour l'instant : `M` réunit ce que les agents attendent de vous, `?` donne
 les touches de l'écran où vous êtes, `q` ferme. Les majuscules se tapent avec `maj` : `M`, c'est `maj` et
 `m`.
@@ -93,7 +96,8 @@ où vous êtes.
 
 - **La ligne du haut** nomme les agents qui vous attendent et dit depuis quand. Si elle ne nomme personne,
   aucun agent n'est bloqué.
-- **À gauche**, vos agents, chacun avec son état.
+- **À gauche**, vos agents, chacun avec son état. Dans un terminal de moins de 100 colonnes, cette liste est cachée :
+  `tab` l'ouvre.
 - **Au milieu**, vos agents encore : en arbre, qui montre qui travaille pour qui, ou en liste. volee commence par
   la liste quand vous avez ouvert tous vos agents vous-même. `v` passe de l'un à l'autre.
 - **La ligne du bas** donne les touches : `M` Messages (tout ce qui vous attend), `J` Journal (ce qui a été décidé), `W`
@@ -132,7 +136,7 @@ Dans un dossier neuf, il demande d'abord si vous lui faites confiance : dites ou
    (refuser). Rien ne part encore.
 4. `↵` envoie. Pendant cinq secondes, `u` annule l'envoi.
 
-**Vous verrez** la demande quitter Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
+**Vous verrez** *It arrived* (elle est arrivée) dans Messages, puis l'agent reprendre. Dans le deuxième terminal, il dit que
 le fichier est là. Ce n'était qu'un essai, supprimez-le : `rm ~/practice/try.txt`.
 
 Messages est un raccourci, pas un passage obligé. L'agent pose la question en même temps dans sa
@@ -153,8 +157,8 @@ L'agent travaille sur une copie séparée de votre projet : vos propres fichiers
 dans un nouveau dossier du projet, `.claude/`, que `git status` montre ensuite. L'agent s'ouvre dans volee. S'il demande si vous faites confiance au dossier, répondez-lui dans sa
 conversation. Revenez lui parler quand vous voulez, avec `↵` puis `i`.
 
-**Vous verrez** son nom sous *MISSIONS* : c'est ainsi que volee appelle un travail que vous confiez. `●`
-veut dire qu'il travaille.
+**Vous verrez** son nom sur l'écran principal. Dans la liste de gauche, il est sous *MISSIONS* : c'est ainsi que volee
+appelle un travail que vous confiez. `●` veut dire qu'il travaille.
 
 Un seul agent suffit pour commencer. Le jour où vous en voudrez plusieurs, lisez [les
 rôles](../guides/roles.md).
@@ -167,7 +171,7 @@ aussi fusionner, une fois que vous les avez mis en place.) Dans Messages, le pre
 *Merge it* (le fusionner), mais il ne fait qu'ouvrir le travail.
 
 Quand l'agent a fait son commit et fini son tour, la ligne du haut dit `1 to read` (1 à lire). `M`
-montre son travail sous **TO READ** (à lire). `1`, puis `↵`, l'ouvre. **Vous verrez :**
+montre son travail sous **TO READ** (à lire), ou par un `✓` dans la rangée du haut si votre terminal est étroit. `1`, puis `↵`, l'ouvre. **Vous verrez :**
 
 - Le résumé, le risque estimé, les fichiers.
 - **Ce qui reste à faire**, s'il y a quelque chose : une étape oubliée, des tests en échec. *no test run seen*, à

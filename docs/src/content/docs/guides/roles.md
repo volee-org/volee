@@ -94,8 +94,8 @@ told not to push.
 > The order total leaves out refunded lines. Fix it, with a test that shows it. Then do the same for
 > the invoice.
 
-**What you see.** Its name under *MISSIONS*: in volee, any work you hand out is a **mission**, even
-with a single agent. A green `✓` says that there is something to read.
+**What you see.** Its name, under *MISSIONS* in the list on the left: in volee, any work you hand out is a
+**mission**, even with a single agent. A green `✓` says that there is something to read.
 
 ## You no longer want to follow it all: a lead
 
@@ -162,7 +162,7 @@ one change for each project.
 > Customers can ask for a refund from the order page. It touches the site and the API. Agree on the
 > route first, then do both sides at the same time.
 
-**What you see.** The mission, and its workers side by side under it. At the end, one change to read
+**What you see.** The mission, and its workers under it. At the end, one change to read
 for each project, however many workers there were.
 
 ## At the end of a mission

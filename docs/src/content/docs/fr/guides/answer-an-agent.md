@@ -19,7 +19,8 @@ disparaît alors de l'autre endroit.
 
 ## Répondre depuis Messages
 
-1. Ouvrez Messages avec `M`. La liste est à gauche, la demande sélectionnée est à droite, en entier.
+1. Ouvrez Messages avec `M`. Vous voyez la demande sélectionnée, en entier, et tout ce qui vous attend : une liste à
+   gauche ou, dans un terminal étroit, une rangée de signes en haut, avec `◉` pour répondre et `✓` pour lire.
 2. Choisissez une réponse avec son chiffre. Rien n'est encore parti.
 3. Envoyez-la avec `↵`.
 4. Pendant cinq secondes, `u` annule l'envoi.

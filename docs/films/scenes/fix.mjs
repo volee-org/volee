@@ -1,0 +1,31 @@
+// A correction is asked for from the work itself.
+export default {
+  columns: 60,
+  rows: 26,
+  command: ["demo"],
+  start: "refunds-api               ◉ permission",
+  before: [
+    { key: "Down" },
+    { see: "▸ │  ╰─" },
+    { key: "Down" },
+    { see: "▸ ╰─ ◆ docs-fix" },
+    { key: "o" },
+    { see: "Fix the dead links of the guide" },
+    { hold: 0.5 },
+    { key: "m" },
+    { see: "m merge  ↵ view" },
+    { hold: 0.8 },
+  ],
+  steps: [
+    { hold: 1.2 },
+    { key: "f" },
+    { see: "ask docs-fix for a fix" },
+    { hold: 0.8 },
+    { write: "Say which page the link is on" },
+    { still: true },
+    { hold: 1 },
+    { key: "Enter" },
+    { see: "Sent to docs-fix." },
+    { hold: 2 },
+  ],
+};

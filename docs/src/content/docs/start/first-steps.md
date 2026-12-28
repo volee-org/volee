@@ -38,6 +38,9 @@ volee demo
 This is the real interface, on invented agents. Answer them, open them, merge their work:
 none of it exists. The demo starts no agent and costs nothing.
 
+The films of this guide are taken in a narrow terminal, so that you can read them on a phone. In a wider one, the
+same screens show more at once: your agents on the left, and a card for each of them in the tree.
+
 Three keys are enough for now: `M` gathers what the agents want from you, `?` lists the keys of
 the screen you are on, `q` closes. A capital letter means `shift`: `M` is `shift` and `m`.
 
@@ -88,7 +91,7 @@ project you are in only.
 
 - **The top line** names who waits for you, and since when. When nobody does, no agent is
   held up.
-- **On the left**, your agents, each with its state.
+- **On the left**, your agents, each with its state. In a terminal under 100 columns, this list is hidden: `tab` opens it.
 - **In the middle**, your agents again: as a tree, which shows who works for whom, or as a list. volee starts
   with the list when you opened them all yourself. `v` goes from one to the other.
 - **The bottom line** gives the keys: `M` Messages (all that waits for you), `J` Journal (what was decided), `W`
@@ -125,7 +128,7 @@ In a new folder, it first asks whether you trust it: say yes. Then ask it: "crea
 3. `1` chooses *Allow, this time only*, `2` chooses *Deny*. Nothing leaves yet.
 4. `↵` sends. For five seconds, `u` takes your answer back.
 
-**You will see** the request leave Messages, then the agent go on. In the second terminal, it says that
+**You will see** *It arrived* in Messages, then the agent go on. In the second terminal, it says that
 the file is there. It was only a trial, so delete it: `rm ~/practice/try.txt`.
 
 Messages is a shortcut, not the only way. The agent asks in its conversation at the same time:
@@ -146,8 +149,8 @@ the project, `.claude/`, which `git status` then shows. The agent opens
 inside volee. If it asks whether you trust the folder, answer there. Come back to talk to it when
 you like, with `↵` then `i`.
 
-**You will see** its name under *MISSIONS*: that is what volee calls work you hand out. `●` means that it
-works.
+**You will see** its name on the main screen. In the list on the left, it is under *MISSIONS*: that is what volee
+calls work you hand out. `●` means that it works.
 
 One agent is enough to start. For the day you want several: [Roles](../guides/roles.md).
 
@@ -158,7 +161,7 @@ To merge is to bring its work into your main branch. **Here, nothing is merged u
 first choice below is called *Merge it*, and it only opens the work.
 
 When the agent has committed and finished its turn, the top line says `1 to read`. `M` lists it under
-**TO READ**. `1`, then `↵`, opens it. **You will see:**
+**TO READ**, or as a `✓` in the row at the top if your terminal is narrow. `1`, then `↵`, opens it. **You will see:**
 
 - The summary, how risky the change looks, the files.
 - **What was left open**, if there is something: a step not done, tests that failed. *no test run seen*, beside

@@ -22,7 +22,7 @@ One table for both screens: the tree, and [the birds](../guides/birds.md).
 | `◉` red, *1 waits*, *2 wait* | It rests, and agents under it wait for you | It sleeps. Those that wait are red | Answer them |
 | `●` *working* | It is at work | [It weaves its nest](../guides/birds.md#working) | Nothing |
 | `✓` gray, *merged* | It rests, and its work is merged | [Proud, beside half of a shell](../guides/birds.md#merged) | Nothing |
-| `○` *idle* | It is there, with nothing to do | [It sleeps](../guides/birds.md#resting), or stands [awake](../guides/birds.md#idle) when volee knows nothing of it yet | Nothing |
+| `○` *idle* | It is there, with nothing to do | [It sleeps](../guides/birds.md#resting) | Nothing |
 | `◌` *ended* | Its session is over. `.` shows or hides these | None. A lead with agents under it, or an agent of an open mission, keeps its bird, asleep | Nothing |
 
 **The two screens do not always say the same.** The egg means commits to read. A result with no commit, or a
@@ -79,6 +79,6 @@ One that failed has a `✗`.
 | *auto* | volee did it by itself, such as a merge that [your rules](rules.md#merge-by-itself) allow |
 | Nothing | A setting was changed: the line says from where |
 
-On a narrow screen, `↵` opens the line, which says it too.
+In a narrow terminal, it is written under the list, for the line you choose.
 
 The signs of the actions of a mission are in [Run a mission](../guides/run-a-mission.md#see-where-it-is).

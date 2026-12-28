@@ -19,7 +19,8 @@ closes by itself.
 
 ## Answer from Messages
 
-1. `M` opens it. The list is on the left, and the request you select is on the right, whole.
+1. `M` opens it. You see the request you select, whole, and all that waits: a list on the left, or a row of signs
+   at the top in a narrow terminal, with `◉` to answer and `✓` to read.
 2. A digit chooses an answer. Nothing has left yet.
 3. `↵` sends it.
 4. For five seconds, `u` takes it back.

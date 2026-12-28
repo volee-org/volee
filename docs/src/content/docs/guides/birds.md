@@ -15,12 +15,11 @@ To see it with no agent at all, run `volee demo`, then press `b`.
 
 ## State by state
 
-Look at how it stands: the color only confirms it. Each state but the last also has its light, on the branch
-under the bird. The word is the one the bottom line gives for the bird you choose.
+Look at how it stands: the color only confirms it. Each state also has its light, on the branch under the bird. The word is the one the bottom line gives for the bird you choose.
 
 Three of them need you, and come first.
 
-<!-- PICTURE: birds, the seven states, one small picture for each heading below. -->
+<!-- PICTURE: birds, the six states, one small picture for each heading below. -->
 
 ### Waiting for you
 
@@ -61,20 +60,16 @@ Three of them need you, and come first.
 ### Resting
 
 - **You know it by:** a ball of feathers, eyes closed, with a `z` that rises.
-- **Its word:** *resting*. A faint blue light.
+- **Its word:** *resting*, where the tree says *idle*. A faint blue light.
 - **Your agent:** ended its turn. Or its session is over, and it keeps its place because its mission is open.
 - **You:** nothing, as a rule. **It also sleeps in two cases where there is something to see:** it gave you a result with
   no commit, or it asked the agent above it. The tree says so, with *to read* or *asked*.
 
-### Idle
-
-- **You know it by:** upright, eyes open, and still: no twig, no `z`, no light on the branch.
-- **Its word:** *idle*. The tree also says *idle* of an agent that rests.
-- **Your agent:** is there, and volee has not heard yet what it does.
-- **You:** nothing.
-
 These are the postures of the swallow, the feathers you have at first. With the two others, look at the
 nest, the light, the `z` and the `!`: they stay the same.
+
+In the replay (`r`), a bird that has just arrived stands upright for an instant, eyes open and nothing in its beak:
+nothing is known of its agent yet. You do not see it anywhere else.
 
 Do you know the signs of the tree better? [Each sign, with its bird](../reference/signs.md#the-state-of-an-agent).
 

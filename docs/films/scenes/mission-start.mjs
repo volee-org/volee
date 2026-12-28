@@ -1,0 +1,33 @@
+// A goal and two projects. It stops before anything starts.
+export default {
+  columns: 60,
+  rows: 23,
+  command: ["demo"],
+  start: "refunds-api               ◉ permission",
+  before: [
+    { key: "Space" },
+    { see: "a agents…" },
+    { hold: 0.6 },
+    { key: "a" },
+    { see: "m coordinated" },
+    { hold: 0.6 },
+    { key: "m" },
+    { see: "repositories" },
+    { hold: 0.8 },
+  ],
+  steps: [
+    { hold: 0.8 },
+    { write: "Let people ask for a refund" },
+    { see: "let-people-ask-refund" },
+    { hold: 1 },
+    { key: "Tab" },
+    { see: "›[x] api" },
+    { hold: 0.6 },
+    { key: "Right" },
+    { see: "›[ ] web" },
+    { hold: 0.6 },
+    { key: "Space" },
+    { see: "›[x] web" },
+    { hold: 3 },
+  ],
+};
