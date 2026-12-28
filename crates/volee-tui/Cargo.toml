@@ -19,6 +19,7 @@ serde_json.workspace = true
 terminal-colorsaurus.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+unicode-segmentation.workspace = true
 unicode-width.workspace = true
 volee-config.workspace = true
 volee-core.workspace = true

@@ -2477,6 +2477,7 @@ dependencies = [
  "terminal-colorsaurus",
  "thiserror",
  "tracing",
+ "unicode-segmentation",
  "unicode-width",
  "volee-config",
  "volee-core",

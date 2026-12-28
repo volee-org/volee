@@ -7,6 +7,7 @@
 //! - [`theme`]: the colors, chosen with `space u t`.
 //! - [`see`]: finding an agent's terminal and saying where it is.
 //! - `live`: the live view of an agent inside volee.
+//! - `markdown`: what agents write, laid out as it is meant to be read.
 //! - `teach` and `demo`: what a new user is shown, and an invented machine.
 //! - [`launch`]: starting a worker, a mission or a lead, proposing a command.
 //! - [`setup`]: the first run and the list of repositories.
@@ -43,6 +44,9 @@ pub use end::Target as EndTarget;
 pub mod launch;
 pub mod list;
 mod live;
+// The screens are moved to it one by one.
+#[cfg_attr(not(test), expect(dead_code, reason = "no screen uses it yet"))]
+mod markdown;
 mod messages;
 mod missions;
 mod motion;
