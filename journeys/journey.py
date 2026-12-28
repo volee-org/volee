@@ -1450,8 +1450,25 @@ def arguments(description=None, argv=None):
     return parser.parse_args(argv)
 
 
-def _interrupted(_signal, _frame):
-    raise KeyboardInterrupt
+class Interruptions:
+    """What ctrl+c and SIGTERM do to a run: the first ends it, and none ends its cleanup, which
+    would leave volee, its daemon and Claude Code's running for hours. Those are only noted: such
+    a run fails."""
+
+    def __init__(self):
+        self.cleaning = False
+        self.late = 0
+
+    def __call__(self, _signal, _frame):
+        if self.cleaning:
+            self.late += 1
+            return
+        self.cleaning = True
+        raise KeyboardInterrupt
+
+    def watch(self):
+        for number in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(number, self)
 
 
 def as_the_person():
@@ -1506,6 +1523,48 @@ def verdict(name, results, seconds, stopped=None):
             1 if failed or not results or stopped is not None else 0)
 
 
+def play(journey, run, sandbox=None, keep=False):
+    """Runs `run(journey)` and cleans up, whatever happens. Returns why it could not go on, when
+    something the journey needs is not there."""
+    interruptions, stopped = Interruptions(), None
+    interruptions.watch()
+    try:
+        journey.check_account_isolated()
+        # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
+        # usual one is taken by a run that is going on.
+        sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
+        if sandbox:
+            journey.use(sandbox)
+        run(journey)
+    except Stop:
+        pass
+    except SystemExit as cannot:  # Something the journey needs is not there.
+        stopped = cannot
+    except KeyboardInterrupt:
+        journey.check("the run was stopped at once because the person's settings.json changed"
+                      if journey.guard.tripped else "the run was not interrupted",
+                      False)
+    except Exception:  # A broken journey is a failed one, and still cleans up.
+        traceback.print_exc()
+        journey.check("the journey runs to its end", False)
+    finally:
+        interruptions.cleaning = True
+        if any(not passed for _, passed in journey.results):
+            rex = [entry for entry in journey.panes if isinstance(entry[1], RexPane)]
+            for title, pane in journey.windows() + rex:
+                if pane.runs():
+                    pane.show("at the failure: " + title)
+        if keep:
+            journey.say("kept: tmux -L {} attach · state in {}".format(journey.tmux_name,
+                                                                       journey.workdir))
+        else:
+            journey.cleanup()
+        if interruptions.late:
+            journey.first_failure_shown = True  # Its screens and its folder are gone.
+            journey.check("the run was not interrupted while it cleaned up", False)
+    return stopped
+
+
 def main(name, run, sandbox=None, description=None, rex=False):
     """Runs one journey, `run(journey)`, cleans up and exits: 0 when every check
     passed. It runs inside the fence where there is one, unless it opens panes in `rex`."""
@@ -1534,43 +1593,12 @@ def main(name, run, sandbox=None, description=None, rex=False):
     sys.stdout = Redactor(sys.stdout, SECRET[0])
     sys.stderr = Redactor(sys.stderr, SECRET[0])
     binary = os.path.abspath(args.volee) if args.volee else build()
-    signal.signal(signal.SIGTERM, _interrupted)
     journey = Journey(name, binary, model=args.model, keep=args.keep)
     started = time.time()
-    stopped = None
-    try:
-        journey.check_account_isolated()
-        # VOLEE_JOURNEY_SANDBOX puts a journey in another sandbox than its own, when the
-        # usual one is taken by a run that is going on.
-        sandbox = sandbox and os.environ.get("VOLEE_JOURNEY_SANDBOX") or sandbox
-        if sandbox:
-            journey.use(sandbox)
-        run(journey)
-    except Stop:
-        pass
-    except SystemExit as cannot:  # Something the journey needs is not there.
-        stopped = cannot
-    except KeyboardInterrupt:
-        journey.check("the run was stopped at once because the person's settings.json changed"
-                      if journey.guard.tripped else "the run was not interrupted",
-                      False)
-    except Exception:  # A broken journey is a failed one, and still cleans up.
-        traceback.print_exc()
-        journey.check("the journey runs to its end", False)
-    finally:
-        if any(not passed for _, passed in journey.results):
-            rex = [entry for entry in journey.panes if isinstance(entry[1], RexPane)]
-            for title, pane in journey.windows() + rex:
-                if pane.runs():
-                    pane.show("at the failure: " + title)
-        if args.keep:
-            journey.say("kept: tmux -L {} attach · state in {}".format(journey.tmux_name,
-                                                                       journey.workdir))
-        else:
-            journey.cleanup()
-        lines, status = verdict(name, journey.results, time.time() - started, stopped)
-        for line in lines:
-            journey.say(line)
+    stopped = play(journey, run, sandbox, args.keep)
+    lines, status = verdict(name, journey.results, time.time() - started, stopped)
+    for line in lines:
+        journey.say(line)
     sys.exit(status)
 
 

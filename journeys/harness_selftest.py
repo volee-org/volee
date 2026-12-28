@@ -580,6 +580,65 @@ def check_parts(root):
           stopped and len(ended) == 1 and time.time() - started < 5, time.time() - started)
 
 
+# A run that says when its cleanup begins and ends: what it is sent meanwhile must not end it.
+CLEANS_UP = """import sys, time, types
+sys.path.insert(0, {here!r})
+import journey as J
+
+class Run:
+    results, panes, guard = [], [], types.SimpleNamespace(tripped=False)
+    def say(self, text):
+        print(text, flush=True)
+    def check(self, what, passed, seen=""):
+        self.results.append((what, bool(passed)))
+        time.sleep(0.5)
+    def check_account_isolated(self):
+        self.check("isolated", True)
+    def windows(self):
+        return []
+    def cleanup(self):
+        self.say("cleaning")
+        time.sleep(1)
+        self.say("cleaned")
+
+def run(j):
+    j.say("running")
+    time.sleep({seconds})
+
+j = Run()
+stopped = J.play(j, run)
+lines, status = J.verdict("x", j.results, 1, stopped)
+print("; ".join(lines), flush=True)
+sys.exit(status)
+"""
+
+
+def check_interruptions():
+    """A run that is stopped cleans up all the same, and fails."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    def played(seconds, *moments):
+        """Its lines and its status, SIGTERM sent once it says each of `moments`."""
+        script = CLEANS_UP.format(here=here, seconds=seconds)
+        child = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True)
+        lines, left = [], list(moments)
+        for line in child.stdout:
+            lines.append(line.strip())
+            while left and left[0] == lines[-1]:
+                left.pop(0)
+                time.sleep(0.2)
+                ours.send(child, signal.SIGTERM)
+        child.stdout.close()
+        return lines, child.wait()
+    lines, status = played(0)
+    check("a run nobody stops passes", status == 0 and "cleaned" in lines, lines)
+    lines, status = played(0, "cleaning")
+    check("stopped while it cleans up, it cleans up to the end, and fails",
+          status == 1 and "cleaned" in lines and "while it cleaned up" in lines[-1], lines)
+    lines, status = played(30, "running", "running", "cleaning")
+    check("stopped in its run, then again, it cleans up once, to the end",
+          status == 1 and lines.count("cleaned") == 1 and "the run was not interrupted;" in lines[-1] + ";", lines)
+
+
 def check_account_errors():
     """What the test account says of a limit is told, green or not; a model asked for on purpose
     that does not exist is not."""
@@ -780,6 +839,7 @@ def main():
     check_signals()
     check_lanes(os.path.realpath(root))
     check_account_errors()
+    check_interruptions()
     check_parts(tempfile.mkdtemp(dir=root))
     check_fence_of_lanes(root)
     check_fence(os.path.realpath(root))
