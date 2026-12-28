@@ -5014,13 +5014,17 @@ async fn a_worker_is_tied_to_its_launch_from_its_card_to_its_conversation() {
 async fn a_session_nothing_proves_is_the_agent_once_the_person_links_it() {
     let world = start().await;
     let given = world.launched("cart", None, common::a_process()).await;
-    let nothing = LaunchRecord {
-        session_id: None,
-        starts_at: None,
-        ..given.clone()
+    let nothing = |record: &mut LaunchRecord| {
+        if record.id == given.id {
+            *record = LaunchRecord {
+                session_id: None,
+                starts_at: None,
+                plumage: record.plumage.take(),
+                ..given.clone()
+            };
+        }
     };
-    let body = serde_json::to_string(&nothing).unwrap();
-    world.store.put_launch(&given.id, &body, 1).unwrap();
+    world.rewrite(nothing).await;
     // Any launch makes the interface read them again.
     world.lead("boss").await;
     let is = |s: &Snapshot, wanted: &dyn Fn(&UiAgent) -> bool| {
