@@ -22,13 +22,6 @@ extend-exclude = [
     "docs/src/front/demo/guide.fr.js",
     "docs/src/pictures/",
     "docs/src/pages/404.astro",
-    "docs/redesign/texts/fr/",
-    "docs/redesign/home-texts/*.fr.md",
-    # English and French side by side.
-    "docs/redesign/home-texts/menu.md",
-    "docs/redesign/styles/shared/words.fr.js",
-    "docs/redesign/home/**/*.fr.js",
-    "docs/redesign/home/words.fr.json",
     # Terminal captures: color codes split the words.
     "*.ansi",
 ]
