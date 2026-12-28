@@ -7,7 +7,7 @@ volee réunit vos agents de code sur un seul écran, dans votre terminal. Ouvrez
 et parlez-lui quand vous voulez. Tout ce qu'ils attendent de vous est réuni au même endroit, pour
 que rien ne se perde.
 
-*Gratuit et ouvert. macOS et Linux. L'interface est en anglais.*
+*Libre et gratuit. macOS et Linux. L'interface est en anglais.*
 
 Agent pris en charge aujourd'hui : Claude Code.
 
@@ -23,7 +23,7 @@ rien.
 
 ### 2. Vous parlez à un agent
 
-Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille, et ne vous attend
+Vous parlez à n'importe quel agent, quand vous voulez : `refunds-web` travaille et ne vous attend
 pas. `↵` ouvre sa conversation, pour la lire. `i` permet de lui écrire, et il s'occupe de votre
 demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
@@ -31,7 +31,7 @@ demande. `ctrl+q` arrête d'écrire, `esc` revient à l'arbre.
 
 `M` ouvre Messages : ce que plusieurs agents attendent de vous, réuni pour que rien ne se perde.
 Vous pouvez répondre ici, ou dans la conversation. Pour `search-spike`, `1` choisit et `↵` envoie.
-Pendant cinq secondes, `u` reprend votre réponse. Puis il repart avec elle.
+Pendant cinq secondes, `u` reprend votre réponse. Il reprend ensuite son travail.
 
 ### 4. Vous donnez votre avis
 
@@ -41,13 +41,13 @@ jamais une autorisation.
 
 ### 5. Vous lisez le changement
 
-`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait, et ce qu'il laisse ouvert. `d` ouvre
+`docs-fix` a fini. `o` ouvre son résultat : ce qu'il a fait et ce qu'il laisse ouvert. `d` ouvre
 le diff. Rien n'est encore dans `main`. Une erreur ? `f` demande une correction.
 
 ### 6. Vous fusionnez
 
 `m` ouvre le travail entier, avec son risque : faible, car il n'a touché qu'à la documentation.
-Encore `m` montre le commit exact, et où il va. `y` le fusionne, `esc` ne change rien. Si la
+Encore `m` montre le commit exact et où il va. `y` le fusionne, `esc` ne change rien. Si la
 branche a bougé depuis, volee refuse. La branche reste, et le journal garde la trace.
 
 ## Le problème
@@ -66,15 +66,15 @@ questions, à tout moment :
 
 ## Une mission, une branche
 
-Une mission, c'est une chose que vous voulez voir faite. Tapez `espace`, `a`, `w` et dites
-laquelle : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
+Une mission, c'est un résultat que vous voulez obtenir. Tapez `espace`, `a`, `w` et
+décrivez-le : volee montre la commande qu'il va lancer, puis démarre un agent sur une copie
 séparée de votre projet.
 
 Pour un travail plus grand, `espace`, `a`, `m` le partage entre plusieurs agents. Quel que
 soit leur nombre, une mission a **une seule branche par dépôt**. Le premier agent y travaille
 directement, les autres y livrent leur travail. Quand deux changements se
 croisent, c'est le deuxième agent à livrer qui règle le conflit, pas vous. Une fois que tous
-ont fini, vous lisez un seul changement par dépôt, et vous le fusionnez une seule fois.
+ont fini, vous lisez un seul changement par dépôt et vous le fusionnez une seule fois.
 
 ## Qui fait quoi
 
@@ -84,23 +84,23 @@ où il y a plus à faire.
 1. **Une seule tâche.** Vous parlez à un agent, comme aujourd'hui.
 2. **Plusieurs tâches sans lien.** Un **worker** pour chacune, dans sa propre copie du projet, pour
    qu'ils ne se gênent pas.
-3. **Trop de choses à suivre.** Un **lead**. Vous lui dites ce que vous voulez. Il lance les workers,
-   vous dit où en sont les choses, et ne code pas.
-4. **Un but trop gros pour un seul agent**, ou sur plusieurs projets. Une **mission** : son
-   coordinateur partage le but entre des workers, et les suit jusqu'au bout.
+3. **Trop de choses à suivre.** Un **lead**. Vous lui dites ce que vous voulez. Il lance les workers
+   et vous dit où en sont les choses. Lui-même ne code pas.
+4. **Un objectif trop gros pour un seul agent**, ou sur plusieurs projets. Une **mission** : son
+   coordinateur partage l'objectif entre des workers et les suit jusqu'au bout.
 
-Dans tous les cas, une demande d'autorisation vient droit à vous, et vous pouvez ouvrir n'importe quel
+Dans tous les cas, une demande d'autorisation vous arrive directement, et vous pouvez ouvrir n'importe quel
 agent pour lui parler. [Lequel prendre](guides/roles.md)
 
 ## Une question, ou juste votre avis
 
 **Un agent arrêté**, `◉` rouge, ne peut pas continuer sans vous. Il passe avant tout le reste,
-et une question fait aussi entendre un son. Répondez dans sa conversation, ou dans Messages, qui
-les réunit toutes : la première réponse compte. Votre silence ne vaut jamais un oui.
+et une question déclenche aussi un son. Répondez dans sa conversation, ou dans Messages, qui
+les réunit toutes : la première réponse compte. Votre silence ne vaut jamais accord.
 
 **Un agent qui voudrait votre avis**, `◐` jaune, continue de travailler. Il peut vous montrer
-une page, une image ou un fichier. Il passe après ceux qui sont arrêtés, et ne sonne que si
-vous le voulez. Là aussi, vous pouvez simplement le lui dire.
+une page, une image ou un fichier. Il passe après ceux qui sont arrêtés et ne sonne que si
+vous le voulez. Là aussi, vous pouvez répondre dans sa conversation.
 
 ## Avant de fusionner ou d'effacer
 
@@ -182,7 +182,7 @@ Pas de version Windows. Pour regarder avant de relier quoi que ce soit, `volee d
 vraie interface avec des agents inventés : il n'en lance aucun et ne coûte rien.
 
 **Vous reliez votre agent une seule fois.** La première fois, `volee` regarde votre machine et
-demande avant d'écrire quoi que ce soit. Si vous dites oui, il ajoute ses propres lignes aux
+demande avant d'écrire quoi que ce soit. Si vous êtes d'accord, il ajoute ses propres lignes aux
 réglages de votre agent. Ensuite, lancez vos agents comme d'habitude : ils apparaissent dans
 volee. [Premiers pas](first-steps.md) va de là à votre première fusion.
 

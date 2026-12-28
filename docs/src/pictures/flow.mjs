@@ -2,7 +2,7 @@
 // letters, which GitHub shows; the text under it says the same thing in full.
 const WORDS = {
   en: { agents: 'your agents', agent: 'agent', daemon: 'daemon', you: 'you', screen: ['volee, in', 'your terminal'], tells: 'tells', shows: 'shows', answers: 'answers', answer: 'answer', asks: 'asks', git: 'git, and your code host', alt: 'Your agents tell the daemon of volee what happens. The daemon shows it in your terminal, where you answer. Your answer goes back to the agent by the same way. The daemon asks git, and your code host, about the code.' },
-  fr: { agents: 'vos agents', agent: 'agent', daemon: 'daemon', you: 'vous', screen: ['volee, dans', 'votre terminal'], tells: 'dit', shows: 'montre', answers: 'répond', answer: 'réponse', asks: 'demande', git: 'git, et votre hébergeur de code', alt: 'Vos agents disent au daemon de volee ce qui se passe. Le daemon le montre dans votre terminal, où vous répondez. Votre réponse revient à l’agent par le même chemin. Pour le code, le daemon demande à git, et à votre hébergeur de code.' },
+  fr: { agents: 'vos agents', agent: 'agent', daemon: 'daemon', you: 'vous', screen: ['volee, dans', 'votre terminal'], tells: 'dit', shows: 'montre', answers: 'répond', answer: 'réponse', asks: 'demande', git: 'git et votre hébergeur de code', alt: 'Vos agents disent au daemon de volee ce qui se passe. Le daemon le montre dans votre terminal, où vous répondez. Votre réponse revient à l’agent par le même chemin. Pour le code, le daemon interroge git et votre hébergeur de code.' },
 };
 /** Is this block of letters the drawing of that page? */
 export const isFlow = (text) => /^\s*(your agents|vos agents)\s+volee\s+(you|vous)\b/.test(text);

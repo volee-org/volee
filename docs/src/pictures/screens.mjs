@@ -14,7 +14,7 @@ const SCREENS = {
     fr: 'Messages, sur une autorisation : à gauche, tout ce qui attend ; à droite, la commande que refunds-api veut lancer, et ses quatre réponses.' },
   'Messages on an opinion': { keys: ['M', { line: 'refunds-web:opinion' }, 900], tall: [28, 28],
     en: 'Messages, on an opinion: refunds-web asks which words you prefer, and goes on working.',
-    fr: 'Messages, sur un avis : refunds-web demande quels mots vous préférez, et continue de travailler.' },
+    fr: 'Messages, sur un avis : refunds-web demande quels mots vous préférez et continue de travailler.' },
   'a finished work, whole': { keys: [pick('docs-fix'), 'm'], tall: [30, 34],
     en: 'The finished work of docs-fix, whole: its summary, its risk, what is left open and its files.',
     fr: 'Le travail fini de docs-fix, en entier : son résumé, son risque, ce qui reste ouvert et ses fichiers.' },
