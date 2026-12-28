@@ -190,7 +190,8 @@ struct InHand {
 /// A session a client holds, or a change of settings.
 #[derive(Clone, Copy, Debug)]
 struct Claimed {
-    since: Instant,
+    /// When it ends by itself, unless its client speaks before.
+    until: Instant,
     what: For,
 }
 
@@ -220,7 +221,7 @@ impl Claimed {
     fn stands(&self) -> bool {
         // The daemon makes a change itself, and takes it up again when it
         // starts: no clock ends that one, or two sessions could run at once.
-        self.what.is_the_daemons() || self.since.elapsed() < CLAIM
+        self.what.is_the_daemons() || Instant::now() < self.until
     }
 
     fn said(&self) -> String {
@@ -237,7 +238,7 @@ impl Claimed {
             For::Folder => return "the worktree it worked in is being removed".to_owned(),
             For::End => {}
         }
-        let left = CLAIM.saturating_sub(self.since.elapsed()).as_secs() + 1;
+        let left = self.until.saturating_duration_since(Instant::now()).as_secs() + 1;
         format!(
             "a release of it is under way. If that one was cut, nothing holds it any more in \
              {left} s: try again then"
@@ -315,8 +316,8 @@ impl Handing {
         if held.started.contains_key(session) {
             return Err("it was started a moment ago".to_owned());
         }
-        let since = Instant::now();
-        let claim = Claimed { since, what };
+        let until = Instant::now() + CLAIM;
+        let claim = Claimed { until, what };
         held.claimed.insert(session.to_owned(), claim);
         Ok(())
     }
@@ -350,7 +351,7 @@ impl Handing {
             return None;
         }
         let claim = Claimed {
-            since: Instant::now(),
+            until: Instant::now() + CLAIM,
             what: For::Folder,
         };
         held.claimed.insert(session.to_owned(), claim);
@@ -368,7 +369,7 @@ impl Handing {
             if claim.what.is_the_daemons() {
                 return Err(claim.said());
             }
-            claim.since = Instant::now();
+            claim.until = Instant::now() + CLAIM;
             return Ok(());
         }
         drop(held);
@@ -405,7 +406,7 @@ pub(crate) struct Going<'a> {
 impl Drop for Going<'_> {
     fn drop(&mut self) {
         let ended = self.ended.then(|| Claimed {
-            since: Instant::now(),
+            until: Instant::now() + CLAIM,
             what: For::End,
         });
         let mut held = (self.handing.held.lock()).unwrap_or_else(PoisonError::into_inner);
