@@ -38,7 +38,7 @@ const WORK_PACE_MS: i64 = 5_000;
 /// under the cursor: it was meant for what was there before.
 pub(crate) const GUARD_MS: i64 = 500;
 /// How often typing an answer asks for more time.
-const EXTEND_EVERY_MS: i64 = 30_000;
+pub(crate) const EXTEND_EVERY_MS: i64 = 30_000;
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1084,7 +1084,7 @@ impl App {
     }
 
     /// Opens an editor, asking which one when there are several.
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         session_id: Option<String>,
         dir: Option<PathBuf>,

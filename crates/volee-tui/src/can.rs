@@ -596,7 +596,7 @@ impl App {
         })
     }
 
-    fn an_editor(&self) -> Result<(), String> {
+    pub(crate) fn an_editor(&self) -> Result<(), String> {
         if self.act.settings.editors.is_empty() {
             return no("No editor is known yet: the daemon did not answer.");
         }
@@ -796,14 +796,6 @@ mod tests {
         ('m', &["m merge"], Do::Merge),
         ('e', &["e/E edit"], Do::Edit),
         ('R', &["R risk"], Do::Risk),
-        ('y', &["y allow once"], Do::Allow),
-        ('a', &["a always", "a allow always"], Do::AllowAlways),
-        ('n', &["n deny"], Do::Deny),
-        (
-            't',
-            &["t terminal", "t answer in its terminal"],
-            Do::Terminal,
-        ),
         ('L', &["L Link"], Do::Link),
         ('w', &["w Write", "w write"], Do::Write),
         ('x', &["x It does not wait"], Do::NotWaiting),

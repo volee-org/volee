@@ -2,66 +2,72 @@
 
 ## A permission or a question
 
-A held request of the selected agent opens a panel at the bottom that shows it; `o`
-opens the whole of it. **No key decides during the first half second** a
-request is under the cursor, so a key already on its way answers nothing.
+What an agent asks is answered in **Messages**: `M` opens it, and `o` or `n` opens it
+on a request from the tree. No letter answers a permission from the tree or from the
+list: a request is read whole first.
 
-On a permission:
+**Choosing is not sending.** A digit or an arrow chooses, `↵` sends, and `↵` with
+nothing chosen sends nothing and says so.
 
 | Key | Effect |
 | --- | --- |
-| `y` | Allow once. When the command is not whole on screen, the first `y` only opens it |
-| `a` | Allow, with the first rule Claude Code suggests, so it does not ask again |
-| `n` | Deny |
-| `r` | Deny, with a reason the model reads |
-| `t` | Leave it to the agent's terminal |
+| `↑` `↓`, `1` to `9`, a click | Choose an answer. Where several can be given, a digit, `space` or a click ticks one |
+| `↵` | Send what is chosen. The last line of the request says what it does now |
+| `u` | Take the last answer back, for five seconds, from any screen |
+| `i` | Answer in your own words. On a permission they deny it, and are the reason. Beside what is ticked, they are one more answer. `esc` goes back to the answers, and your words stay |
+| `h` `l` | The question before, the next one, when several are asked together |
+| `n` | The next request. This one comes back as you left it |
+| `ctrl+d` `ctrl+u`, the wheel | Scroll a long request |
+| `c` | What the agent said last. It is beside the request on a wide screen |
+| `o` | The conversation of the agent |
+| `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended |
 
-On a question (Claude Code's `AskUserQuestion`), the arrows or `1` to `9`
-choose, `space` ticks when several answers are allowed, `↵` sends, and the last
-line, **Other answer**, takes free text (`ctrl+u` clears it). Claude Code shows
-its own question in the agent's terminal at the same time: answer wherever you
-see it first, and the other one closes. `t` leaves it to the terminal. A
-connection written by an earlier volee holds a question for ten minutes with
-nothing in the terminal; volee offers to update it when it starts.
+- **The answer leaves after five seconds.** Until then the agent still waits, the
+  screen counts, and `u` takes it back: your choice is there again. A refusal waits
+  as long as a yes. Several answers can wait, each for its own time: `u` takes back
+  the last one, and the screen says which. Leaving volee, or giving the terminal to
+  an editor, sends what waits.
+- A request that would end within that time is answered at once, and the line of `↵`
+  says so before.
+- After it left, an answer cannot be taken back: `o` opens the conversation, to write
+  to the agent.
+- **What just came takes no key** for a moment (0.7 s): what you type as a request
+  arrives, or as the next one takes its place, chooses and sends nothing.
+- A request is answered only once it was on the screen to its end.
+- A request answered elsewhere while you choose is said to be gone, and nothing is
+  sent. Words you wrote for it are given back to you.
+- Several questions asked together are answered one by one: `↵` keeps an answer, then
+  all of them are read again and leave together.
 
-If you answer in the agent's terminal first, the request leaves volee. Questions
-asked with [`ask_human`](../reference/mcp.md) appear among them and wait without
+On a permission the answers are: allow this time only, deny, allow and do not ask again
+(the first rule Claude Code suggests), and let its own terminal ask. A question held for
+a session of Claude Code has that last one too. Claude Code shows its own dialog in the
+agent's terminal at the same time: answer where you see it first, and the other closes.
+
+Only facts are said there: the agent's own words, the command as it is, and what volee
+is certain that it does. What will happen next, volee does not guess. When the agent
+wrote nothing about an answer, nothing is said.
+
+Questions asked with [`ask_human`](../reference/mcp.md) are among them and wait without
 limit. What becomes of a question volee can no longer hold, and of an agent that waits
 without asking one, is in [the interface](interface.md#a-question-volee-no-longer-holds).
 
 ## For you
 
-`3` opens Messages on what waits for you: a line for each request on the left,
-and the whole of the chosen one on the right, with **what each answer does**. The
-effect of a command comes from volee's own reading of it, and it says that it does
-not know when it does not. The effect of an answer to a question is what the agent
-wrote about it; when it wrote nothing, nothing is said.
+`M` opens Messages on what is for you, in three groups: what **waits for you** (`◉`),
+those that ask **your opinion** (`◐`), and what is **to read** (`✓`). The chosen one is
+on the right, with the bird of its agent; on a small screen the list is one line over it.
+`tab` goes to [what the agents wrote to one another](interface.md#between-agents), and
+`esc` closes the window.
 
-| Key | Effect |
-| --- | --- |
-| `1` to `9` | Give that answer, and go to the next request |
-| `u` | Take the last answer back, during three seconds |
-| `i` | Answer in your own words. Where only the agent's terminal can take them, its conversation opens and you write there |
-| `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended. The line says so, and `2` does it too where no answer is left to give |
-| `j` `k`, `J` `K` | Move; scroll a long request |
-| `l` | [What the agents wrote to one another](interface.md#between-agents) |
+The same request opens over the conversation of another agent, with the same keys:
+see [what waits for you while you are in an agent](interface.md#what-waits-for-you-while-you-are-in-an-agent).
 
-- During the three seconds the answer has not left: **the agent still waits**, and
-  the line says so. A refusal leaves at once, and so does an answer to a request
-  about to end. Going to another screen, opening an editor in this terminal, or
-  quitting, sends what waits. Words you typed for an answer that did not leave are
-  given back to you.
-- What you type as a request arrives never answers it. The next part of a question
-  counts as one that arrives.
-- A request that is not whole on the screen is not answered: `J` goes down to its
-  end. On a very small screen, only what an agent says of its command is cut to a
-  line, and `o` opens the whole request. A question, a command, and what an answer
-  does, are never cut.
-- A question whose time ran out stays there. It is answered the same way, unless
-  only the agent's terminal can still take the answer: the line then opens it.
-- `y`, `a`, `n`, `r`, `t` and the keys of finished work below do here what they do
-  everywhere.
-- What you settled in the last day is folded at the end; `↵` shows it.
+### An opinion
+
+An agent may ask what you think, and go on without waiting. It is never counted among
+what waits for you. It is answered like a question; `e` opens what it shows (a page, an
+image, a file), and `x` sets it aside: nothing is sent, and the agent goes on.
 
 ## Finished work
 
