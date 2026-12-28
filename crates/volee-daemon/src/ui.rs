@@ -8,6 +8,7 @@
 mod born;
 mod plumage;
 pub(crate) mod programs;
+mod real;
 mod records;
 mod registry;
 pub(crate) mod roles;
@@ -200,6 +201,8 @@ struct Sources {
     /// The deliveries the journal had when it was last read, and the id of its
     /// last entry then.
     delivered: Mutex<(i64, Vec<volee_store::Delivery>)>,
+    /// Where the folders reached through a link really are.
+    real: real::Folders,
 }
 
 #[derive(Clone)]
@@ -240,6 +243,7 @@ impl Ui {
                 life: crate::again::Lifetime::default(),
                 followed: Mutex::default(),
                 delivered: Mutex::default(),
+                real: real::Folders::default(),
             }),
             launched: watch::channel(0).0,
             opened: Arc::default(),
@@ -320,7 +324,9 @@ pub(crate) fn start(
             life.beat(&dir);
         });
     }
+    let (launched, seen_launches) = watch::channel(0);
     let sources = Arc::new(Sources {
+        real: real::Folders::waking(launched.clone()),
         life,
         files,
         store,
@@ -334,7 +340,6 @@ pub(crate) fn start(
         delivered: Mutex::default(),
     });
     let (sender, latest) = watch::channel(None);
-    let (launched, seen_launches) = watch::channel(0);
     let opened = Arc::new(Notify::new());
     let open = Open::default();
     let task = tokio::spawn(feed(
@@ -1991,6 +1996,11 @@ impl Sources {
             let (folder, sure) = self.place_of(&launches, agent);
             agent.worked_in = (folder != agent.cwd).then_some(folder);
             agent.place_guessed = !sure;
+        }
+        let folders: Vec<PathBuf> = agents.iter().map(|a| a.folder().to_owned()).collect();
+        let real = self.real.of(&folders);
+        for (agent, folder) in agents.iter_mut().zip(&folders) {
+            agent.real_folder = real.get(folder).cloned();
         }
         records::keep(&known, &mut agents, &|agent| {
             // A linked worktree has a `.git` file, the main checkout a folder.

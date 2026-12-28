@@ -512,6 +512,30 @@ async fn a_worker_launched_alone_opens_a_mission_and_no_session() {
     assert!(why.contains("--mission cart"), "{why}");
 }
 
+/// Closing compares where the agents are with the worktrees git names, by their real
+/// path: a repository opened through a link has both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_agent_reached_through_a_link_is_where_git_says() {
+    let world = start().await;
+    let tree = world.seat(world.worker("cart")).await.unwrap();
+    let real = tree.seat.unwrap().folder.canonicalize().unwrap();
+    let link = world.repo.with_file_name("linked");
+    std::os::unix::fs::symlink(&world.repo, &link).unwrap();
+    let through = link.join(real.strip_prefix(&world.repo).unwrap());
+    let pid = world.process.id();
+    world.list("mine", &through, AgentState::Idle, pid);
+    let is = |a: &volee_proto::ui::UiAgent| a.session_id == "mine" && a.folder() == real;
+    let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
+    let mine = shown.agents.iter().find(|a| is(a)).unwrap();
+    assert_eq!(mine.cwd, through, "it is started again as it was");
+    // Without a link there is nothing more to say.
+    world.list("mine", &real, AgentState::Idle, pid);
+    let is = |a: &volee_proto::ui::UiAgent| a.session_id == "mine" && a.cwd == real;
+    let shown = world.snapshot(|s| s.agents.iter().any(is)).await;
+    let mine = shown.agents.iter().find(|a| is(a)).unwrap();
+    assert_eq!(mine.real_folder, None);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_launch_that_never_came_leaves_nothing() {
     let world = start().await;

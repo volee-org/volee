@@ -482,6 +482,9 @@ fn a_worker_with_nothing_left_to_do_is_only_resumed_by_name() {
     assert!(found.len() == 1 && found[0].1, "{found:?}");
     assert!(found[0].0.agent.possible(), "it starts when it is named");
     assert!(!done.scene(true)[0].1, "a message or a decision waits");
+    let mut linked = world();
+    linked.agents[0].real_folder = Some("/elsewhere".into());
+    assert!(linked.scene(false)[0].1, "its hooks name the link too");
     let change = |change: fn(&mut Changes)| {
         let mut world = world();
         change(world.agents[0].changes.as_mut().unwrap());
