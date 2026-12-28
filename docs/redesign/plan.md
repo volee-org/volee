@@ -82,9 +82,8 @@ essential of both by itself.
 ## 2. The demo: three missions
 
 The invented team of `volee demo`, drawn as birds: a lead, a mission and its
-workers. A
-banner says all along: "This is a simulation. Nothing runs, nothing is sent."
-Each mission has at most four actions, in any order one likes, and stands alone.
+workers. A banner says all along: "This is a simulation. Nothing runs, nothing
+is sent." Each mission has at most four actions, in any order one likes, and stands alone.
 
 | | 1. An agent has a question | 2. Say no | 3. Take the work |
 | --- | --- | --- | --- |
