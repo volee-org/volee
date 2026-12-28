@@ -42,6 +42,7 @@ Upgrading:
 - **tui**: Take that answer away as soon as somebody asks: it stayed beside the badge that said the contrary
 - **daemon**: Work less while the birds or Between agents are on screen, when you ignore some projects: their folders were looked up again for every report volee keeps
 - **daemon**: Do not say that an agent `was launched, and never came` while its project is still prepared, or waits for your yes, however long that takes. When the preparation failed, or you stopped it, its card says so and asks you what to do. One that really never came is still said
+- **daemon**: When a session may be the agent that was launched for an action, and nothing proves it, say so instead of `never came`, and tell the coordinator not to give the action again: it could be done twice. The person says what that session is, with `L` on it
 
 ### Known limits
 
