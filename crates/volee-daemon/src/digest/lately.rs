@@ -85,16 +85,26 @@ impl Lately {
         self.fronts.iter().filter(|front| front.ended_at.is_none())
     }
 
+    /// Whether `id` is a command in front whose end nobody told: it is open, or the turn
+    /// went on without it. `esc` sends no hook (measured with Claude Code 2.1.358).
+    pub(crate) fn nobody_said(&self, id: &str) -> bool {
+        let of_id = self.fronts.iter().find(|front| front.id == id);
+        of_id.is_some_and(|front| front.how.is_none_or(|how| how == How::Unknown))
+    }
+
     /// Whether `id` failed and the agent has not gone on since.
     pub(super) fn stays(&self, id: &str) -> bool {
         self.stays.iter().any(|one| one == id)
     }
 
-    /// The commands in front that ended and lasted long enough to be shown.
+    /// The commands in front that ended and lasted long enough to be shown. When one
+    /// nobody told the end of stopped is not known here: only the process table saw it
+    /// ([`crate::ui::programs::wait`]).
     pub(super) fn ended(&self) -> impl Iterator<Item = Drone> {
         let over = self
             .fronts
             .iter()
+            .filter(|front| front.how != Some(How::Unknown))
             .filter(|front| front.ended_at.is_some_and(|end| end - front.at >= SHOWN_MS));
         over.map(|front| Drone {
             ended_at: front.ended_at,

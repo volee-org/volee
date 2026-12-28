@@ -2367,6 +2367,7 @@ impl Sources {
             && read.is_none_or(|at| at.elapsed() >= PROGRAMS_EVERY)
             && table.refresh()
         {
+            let lately = read.is_some_and(|at| at.elapsed() < 3 * PROGRAMS_EVERY);
             *read = Some(std::time::Instant::now());
             let pid = |agent: &UiAgent| agent.pid.filter(|_| agent.alive);
             let programs::Table { procs, shared, .. } = table;
@@ -2381,15 +2382,10 @@ impl Sources {
                     .filter_map(|d| Some((d.id.parse().ok()?, d.started_at)))
                     .collect();
                 let digest = self.digest(&agent.session_id);
-                let mut waited = machine.in_front(pid(agent), digest.lately.open(), now);
+                let waited = machine.in_front(pid(agent), digest.lately.open(), now);
                 let seen = in_front.entry(agent.session_id.clone()).or_default();
-                for front in &mut waited {
-                    // Ages are whole seconds: it would begin at another moment each time.
-                    if let Some(known) = seen.iter().find(|known| known.id == front.id) {
-                        front.started_at = known.started_at;
-                    }
-                }
-                *seen = waited;
+                let nobody = |id: &str| digest.lately.nobody_said(id);
+                programs::wait(seen, waited, nobody, lately, now);
                 let told: Vec<&str> = agent
                     .drones
                     .iter()
@@ -2414,8 +2410,9 @@ impl Sources {
             if let Some(waited) = in_front.get(&agent.session_id).filter(|w| !w.is_empty()) {
                 // Its hooks may have said since that it ended.
                 let digest = self.digest(&agent.session_id);
-                let runs = |one: &&Drone| digest.lately.open().any(|front| front.id == one.id);
-                agent.drones.extend(waited.iter().filter(runs).cloned());
+                let ours =
+                    |one: &&Drone| digest.lately.nobody_said(&one.id) && programs::shows(one, now);
+                agent.drones.extend(waited.iter().filter(ours).cloned());
                 agent.drones.sort_by_key(|drone| drone.started_at);
             }
             if let Some(programs) = known.get(&agent.session_id) {

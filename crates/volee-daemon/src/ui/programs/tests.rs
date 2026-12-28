@@ -179,6 +179,43 @@ fn a_command_in_front_is_shown_once_its_shell_is_found() {
 }
 
 #[test]
+fn a_command_cut_by_esc_ends_when_its_process_does() {
+    let running = |started_at| Drone {
+        id: "t1".to_owned(),
+        front: true,
+        started_at,
+        command: Some("make".to_owned()),
+        ..Drone::default()
+    };
+    let mut seen = Vec::new();
+    wait(&mut seen, vec![running(1_000)], |_| true, true, 6_000);
+    wait(&mut seen, vec![running(1_900)], |_| true, true, 11_000);
+    assert_eq!((seen[0].started_at, seen[0].ended_at), (1_000, None));
+    assert!(shows(&seen[0], 11_000));
+    let ran = seen.clone();
+    // Its process is gone: its hook may still be on its way.
+    wait(&mut seen, Vec::new(), |_| true, true, 16_000);
+    assert!(!shows(&seen[0], 16_000));
+    wait(&mut seen, Vec::new(), |_| true, true, 21_000);
+    assert!(shows(&seen[0], 21_000));
+    assert_eq!(
+        (seen[0].started_at, seen[0].ended_at, seen[0].how),
+        (1_000, Some(16_000), Some(How::Unknown))
+    );
+    assert_eq!(seen[0].command, None);
+    // Kept while nobody reads the table, but never made up after such a time.
+    wait(&mut seen, Vec::new(), |_| true, false, 900_000);
+    assert_eq!(seen[0].ended_at, Some(16_000));
+    let mut late = ran.clone();
+    wait(&mut late, Vec::new(), |_| true, false, 900_000);
+    assert_eq!(late, []);
+    // A hook said how it ended: its line comes from there.
+    let mut told = ran;
+    wait(&mut told, Vec::new(), |_| false, true, 16_000);
+    assert_eq!(told, []);
+}
+
+#[test]
 fn a_program_has_a_clear_name_and_an_end_nobody_told() {
     let procs = [
         proc(100, 1, 600, "claude", None),

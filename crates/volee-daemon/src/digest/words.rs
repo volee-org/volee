@@ -249,13 +249,19 @@ const WRAPPERS: &[(&str, &[&str], &[&str])] = &[
         &["-t", "-w"],
         &["-d", "-i", "-m", "-s", "-u", "-dims"],
     ),
+    ("lockf", &["-t"], &["-k", "-n", "-s"]),
+    (
+        "flock",
+        &["-w", "-E", "--timeout"],
+        &["-s", "-x", "-n", "-o", "-F"],
+    ),
 ];
 
 /// Commands that only prepare the next one.
 const PREPARE: &[&str] = &[
     "cd", "pushd", "popd", "export", "unset", "set", "source", ".", "alias", "shopt", "umask",
     "trap", "ulimit", "local", "declare", "readonly", "for", "case", "esac", "select", "function",
-    "fi", "done",
+    "fi", "done", "exit", "return", "break", "continue",
 ];
 
 /// Commands so small that another one of the same text says more.
@@ -432,8 +438,8 @@ fn unwrapped(mut words: &[Word]) -> Result<&[Word], &'static str> {
             };
             words = words.get(taken..).unwrap_or_default();
         }
-        if name.ends_with("timeout") {
-            // How long.
+        if name.ends_with("timeout") || name.ends_with("lockf") || name == "flock" {
+            // How long, or the lock.
             words = words.get(1..).unwrap_or_default();
         }
         if words.is_empty() {
@@ -466,8 +472,11 @@ fn simple(words: &[Word], deep: usize) -> Option<(Says, String)> {
     };
     let (first, args) = words.split_first()?;
     let program = base(&first.text);
-    if first.unsure || first.open {
+    if first.open {
         return None;
+    }
+    if first.unsure {
+        return script_somewhere(&first.text).map(|script| (Says::All, script.to_owned()));
     }
     if PREPARE.contains(&program) {
         return Some((Says::Nothing, program.to_owned()));
@@ -492,8 +501,35 @@ fn simple(words: &[Word], deep: usize) -> Option<(Says, String)> {
     Some((Says::All, name))
 }
 
+/// The script of `$DIR/gate.sh`: where it is, nobody knows, but its name is written.
+fn script_somewhere(text: &str) -> Option<&str> {
+    let plain = !text.contains(['`', '(', ' ', '\n', '\t']);
+    let below = text.starts_with('$') && text.contains('/');
+    file(text).filter(|_| plain && below)
+}
+
+/// The file `sed`, `head`, `tail` or `wc` reads, their last word.
+fn read_last<'a>(program: &str, args: &'a [Word]) -> Option<&'a str> {
+    if !matches!(program, "sed" | "head" | "tail" | "wc") {
+        return None;
+    }
+    let is_option = |word: &Word| word.text.starts_with('-');
+    let (last, before) = args.split_last()?;
+    // What `sed` writes may be a secret: its last word is a file only after a script.
+    let script = before
+        .last()
+        .is_some_and(|w| !is_option(w) && !w.text.is_empty());
+    if last.unsure || last.open || is_option(last) || program == "sed" && !script {
+        return None;
+    }
+    file(&last.text)
+}
+
 /// The argument of `program` that tells what it does, when it can be shown.
 fn argument(program: &str, args: &[Word]) -> Option<String> {
+    if let Some(read) = read_last(program, args) {
+        return Some(read.to_owned());
+    }
     let mut args = args.iter();
     // One that nobody can tell ends what is read.
     let mut next = || args.next().filter(|w| !w.unsure && !w.open);
