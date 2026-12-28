@@ -119,6 +119,10 @@ pub struct LaunchRecord {
     /// in milliseconds since the Unix epoch. Only the daemon writes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_at: Option<i64>,
+    /// On the launch of an agent: the first prompt it read. `None`: it had no turn yet, or
+    /// is from before this. Only the daemon writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_turn: Option<FirstTurn>,
     /// The colours of its agent, or those kept for the mission when nobody
     /// coordinates it (ADR 0062). Only the daemon writes it, once.
     #[serde(
@@ -278,7 +282,7 @@ pub struct LaunchCame;
 impl Method for LaunchCame {
     const NAME: &'static str = "launch.came";
     type Params = CameParams;
-    type Output = Empty;
+    type Output = Came;
 }
 
 /// Parameters of [`LaunchCame`].
@@ -290,6 +294,36 @@ pub struct CameParams {
     /// program it read already. It proves nothing.
     #[serde(default)]
     pub parent: Option<u32>,
+    /// What the agent is about to read, at the hook of a prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<FirstWords>,
+}
+
+/// A prompt an agent is about to read. It is compared with the task of its launch, and
+/// neither kept nor written in the log.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstWords {
+    /// The session that reads it.
+    pub session: String,
+    /// The prompt, whole.
+    pub prompt: String,
+}
+
+/// Answer of [`LaunchCame`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Came {
+    /// What the agent has to read with its prompt: its action is not its own any more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tell: Option<String>,
+}
+
+/// The first prompt the agent of a launch read. Of what it said, nothing is kept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstTurn {
+    /// The session that read it.
+    pub session: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: i64,
 }
 
 /// Parameters of [`RecordsClose`].
@@ -297,19 +331,18 @@ pub struct CameParams {
 pub struct FailedParams {
     /// The record's id.
     pub id: String,
-    /// Whether its agent may come all the same: `false` when nothing was started, `true`
-    /// when its program was, and nothing says what became of it. `None` when the client
-    /// cannot tell, or is from before this: the running programs are looked at.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub may_come: Option<bool>,
+    /// Whether its agent may come all the same: its program was started, and nothing says
+    /// what became of it. A client from before this never says so.
+    #[serde(default)]
+    pub may_come: bool,
 }
 
 impl FailedParams {
-    /// The launch `id` failed, and the client cannot tell more.
+    /// The launch `id` failed, and nothing was started.
     pub fn of(id: impl Into<String>) -> Self {
         Self {
             id: id.into(),
-            may_come: None,
+            may_come: false,
         }
     }
 }

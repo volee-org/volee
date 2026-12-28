@@ -550,21 +550,13 @@ pub(crate) async fn not_started(
     params: FailedParams,
 ) -> Result<volee_proto::methods::Empty, DaemonError> {
     let known = crate::ui::known_launch(shared, &params.id).await;
-    let mut its = known.iter();
-    let worker = its.find(|l| l.kind == Place::Worker && l.mission.is_some());
-    if let Some(worker) = worker.cloned() {
-        let may_come = match params.may_come {
-            Some(may_come) => may_come,
-            // What cannot be read may run.
-            None => blocking(move || !matches!(super::runs(&worker), Ok(None))).await?,
-        };
-        if may_come {
-            tracing::info!(
-                launch = params.id,
-                "a failed launch may still bring its agent"
-            );
-            return Ok(volee_proto::methods::Empty {});
-        }
+    let in_a_mission = |l: &LaunchRecord| l.kind == Place::Worker && l.mission.is_some();
+    if params.may_come && known.as_ref().is_some_and(in_a_mission) {
+        tracing::info!(
+            launch = params.id,
+            "a failed launch may still bring its agent"
+        );
+        return Ok(volee_proto::methods::Empty {});
     }
     let done = crate::ui::close_record(shared, peer, CloseParams { id: params.id }).await?;
     if let Some(worker) = known {

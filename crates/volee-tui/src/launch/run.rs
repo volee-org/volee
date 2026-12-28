@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use volee_mux::exec::NoAnswer;
 use volee_mux::{Multiplexer, Pane, Run, Whereabouts, exec};
@@ -97,7 +97,7 @@ fn put(setup: &Setup, record: LaunchRecord) -> Result<(), String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Unstarted {
     pub(crate) why: String,
-    pub(crate) may_come: Option<bool>,
+    pub(crate) may_come: bool,
 }
 
 /// What fails before its program is started.
@@ -105,7 +105,7 @@ impl From<String> for Unstarted {
     fn from(why: String) -> Self {
         Self {
             why,
-            may_come: Some(false),
+            may_come: false,
         }
     }
 }
@@ -116,7 +116,7 @@ impl From<Unstarted> for String {
     }
 }
 
-fn close(setup: &Setup, id: &str, may_come: Option<bool>) {
+fn close(setup: &Setup, id: &str, may_come: bool) {
     let params = FailedParams {
         id: id.to_owned(),
         may_come,
@@ -180,13 +180,13 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
             }
             Err(error) => {
                 // Without an answer in time, it may have been given since.
-                close(setup, &plan.record.id, Some(false));
+                close(setup, &plan.record.id, false);
                 return failed(format!("not launched: {error}"));
             }
         }
     } else if let Err(why) = put(setup, plan.record.clone()) {
         // Without an answer in time, it may have been taken since.
-        close(setup, &plan.record.id, Some(false));
+        close(setup, &plan.record.id, false);
         return failed(format!("the daemon did not take the record: {why}"));
     }
     let ready = match plan.record.seat.clone() {
@@ -218,7 +218,7 @@ pub fn launch(plan: &Plan, setup: &Setup, adapters: &[Box<dyn Multiplexer>]) -> 
         Err(Unstarted { why, may_come }) => {
             close(setup, &plan.record.id, may_come);
             let mut lines = vec![why];
-            if may_come == Some(true) && plan.record.kind == volee_proto::ui::Place::Worker {
+            if may_come && plan.record.kind == volee_proto::ui::Place::Worker {
                 lines.push(
                     "It may have started all the same: volee waits for it, and says so if \
                      nobody comes. Do not launch another one for this yet."
@@ -271,13 +271,7 @@ pub(super) fn place(
     match blocking::call::<LaunchStarts>(&setup.socket, params, RECORD) {
         // A daemon from before this cannot say.
         Ok(_) | Err(BlockingError::OlderDaemon) => {}
-        // It may be refused because the agent runs already.
-        Err(error) => {
-            return Err(Unstarted {
-                why: format!("no agent was started: {error}"),
-                may_come: None,
-            });
-        }
+        Err(error) => return Err(format!("no agent was started: {error}").into()),
     }
     match plan.place {
         Where::Tab(name) => in_tab(plan, setup, adapters, name),
@@ -370,11 +364,6 @@ fn in_tab(
     adapters: &[Box<dyn Multiplexer>],
     name: &str,
 ) -> Result<Placed, Unstarted> {
-    // The tab may have opened, or its agent have started and left it.
-    let unsure = |why: String| Unstarted {
-        why,
-        may_come: None,
-    };
     let adapter = adapters
         .iter()
         .find(|a| a.name() == name)
@@ -388,12 +377,17 @@ fn in_tab(
         argv: with_own_settings(plan, setup)?,
         ..plan.clone()
     };
+    let asked = Instant::now();
     let pane = adapter
         .open_tab("", &tab, &plan.cwd, &own.tab_argv())
-        .map_err(|error| unsure(error.to_string()))?;
+        .map_err(|error| Unstarted {
+            why: error.to_string(),
+            // A multiplexer that was too slow to answer may open it all the same.
+            may_come: asked.elapsed() >= exec::TIMEOUT,
+        })?;
     thread::sleep(SETTLE);
     if adapter.exists(&pane) == Ok(false) {
-        return Err(unsure(format!(
+        return Err(Unstarted::from(format!(
             "the new tab closed at once. Run it in a shell to see why:\n{}",
             plan.shown()
         )));
@@ -458,7 +452,7 @@ pub(crate) fn background(
 ) -> Result<String, Unstarted> {
     let doubt = |why: String| Unstarted {
         why,
-        may_come: Some(true),
+        may_come: true,
     };
     let command = background_command(argv, cwd, env, client);
     let said = exec::attempt(command, "", BACKGROUND).map_err(|error| match error {
@@ -468,7 +462,8 @@ pub(crate) fn background(
     if !said.status.success() {
         return Err(Unstarted {
             why: String::from_utf8_lossy(&said.stderr).trim().to_owned(),
-            may_come: None,
+            // It refused, unless something ended it before it could say so.
+            may_come: said.status.code().is_none(),
         });
     }
     let out = String::from_utf8_lossy(&said.stdout);
@@ -982,13 +977,14 @@ mod tests {
         };
         assert_eq!(of("echo 'backgrounded 28ea197e'").unwrap(), "28ea197e");
         let unnamed = of("echo started").unwrap_err();
-        assert_eq!(unnamed.may_come, Some(true), "{unnamed:?}");
+        assert!(unnamed.may_come, "{unnamed:?}");
         let refused = of("echo 'no such option' >&2; exit 2").unwrap_err();
         let said = (refused.why.as_str(), refused.may_come);
-        assert_eq!(said, ("no such option", None));
+        assert_eq!(said, ("no such option", false));
+        assert!(of("kill -9 $$").unwrap_err().may_come);
         let gone = [dir.path().join("gone").display().to_string()];
         let never = background(&gone, dir.path(), &[], &volee_mux::Vars::default());
-        assert_eq!(never.unwrap_err().may_come, Some(false));
+        assert!(!never.unwrap_err().may_come);
     }
 
     /// Its mission was closed while its project was prepared.
@@ -1027,7 +1023,7 @@ mod tests {
         };
         let Unstarted { why, may_come } = place(&plan, &setup, &[]).unwrap_err();
         assert!(why.contains("no agent was started: the mission cart was closed"));
-        assert_eq!(may_come, None, "another client may have started it");
+        assert!(!may_come, "nothing was started");
         let request = daemon.join().unwrap();
         assert_eq!(request["method"], "launch.starts");
         assert_eq!(request["params"]["id"], "l1");

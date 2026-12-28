@@ -1046,16 +1046,6 @@ pub(crate) async fn abandon(
     if job.view.phase.goes_on() {
         return Ok(acted(false, "it still runs: stop it first"));
     }
-    // Its client may have said too early that it did not start.
-    let its = record.clone();
-    match blocking(move || crate::missions::runs(&its)).await? {
-        Ok(None) => {}
-        Ok(Some(pid)) => {
-            let why = format!("its agent runs (pid {pid}): look at its terminal, or end it first");
-            return Ok(acted(false, why));
-        }
-        Err(why) => return Ok(acted(false, format!("{why}: try again in a moment"))),
-    }
     if job.made.is_none() {
         let store = crate::ui::launch_store(shared)?;
         let launches = blocking(move || store.open())
