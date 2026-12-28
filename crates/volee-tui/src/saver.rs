@@ -35,7 +35,7 @@ pub(crate) struct Waits {
 }
 
 impl Waits {
-    fn after(self) -> After {
+    pub(crate) fn after(self) -> After {
         self.config.or(self.chosen).unwrap_or_default()
     }
 

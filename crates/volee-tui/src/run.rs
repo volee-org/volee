@@ -944,13 +944,17 @@ fn view_size(screen: Option<ratatui::layout::Size>, full: bool) -> volee_live::S
     }
 }
 
-/// A demo to show over `app`, in its theme.
+/// A demo to show over `app`, which looks like it: its settings say so too.
 fn over(app: &App) -> Box<App> {
     let mut demo = crate::demo::app(&app.command, now());
     demo.look = app.look.clone();
-    let mut settings = demo.snapshot.settings.iter_mut();
-    if let Some(theme) = settings.find(|setting| setting.key == "theme") {
-        theme.value = app.look.theme.clone().into();
+    for setting in &mut demo.snapshot.settings {
+        match setting.key.as_str() {
+            "theme" => setting.value = app.look.theme.clone().into(),
+            "birds.feathers" => setting.value = app.aviary.taste.plumage.name().into(),
+            "birds_after" => setting.value = app.saver.waits.after().written(),
+            _ => {}
+        }
     }
     demo.aviary.taste = app.aviary.taste;
     demo.aviary.terminal = app.aviary.terminal;
@@ -2150,6 +2154,26 @@ mod tests {
             assert!(matches!(done, Message::Handed(select::desk::Done::Said(s)) if s == "copied"));
         }
         assert_eq!(std::fs::read_to_string(kept).unwrap(), "the whole line");
+    }
+
+    /// The settings of the demo say what is on screen: the look of the interface it is
+    /// shown over.
+    #[test]
+    fn the_settings_of_the_demo_say_what_the_person_sees() {
+        let mut app = App::new("volee");
+        app.look.theme = "nord".to_owned();
+        app.aviary.taste.plumage = crate::birds::Plumage::Pompon;
+        app.saver.waits.chosen = Some(After::Never);
+        let demo = over(&app);
+        assert_eq!(demo.aviary.taste, app.aviary.taste);
+        let says = |key: &str| {
+            let mut settings = demo.snapshot.settings.iter();
+            settings.find(|s| s.key == key).unwrap().value.clone()
+        };
+        assert_eq!(says("theme"), "nord");
+        assert_eq!(says("birds.feathers"), app.aviary.taste.plumage.name());
+        assert_ne!(says("birds.feathers"), "swallow");
+        assert_eq!(says("birds_after"), "never");
     }
 
     #[test]
