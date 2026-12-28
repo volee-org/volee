@@ -183,8 +183,11 @@ def shape(ui):
     """`tree` or `list` when nothing is over it, else None: the bottom line says which. The demo
     says its own name there: the list is then told by the title of its columns."""
     screen = ui.screen()
-    lines = [line for line in screen.splitlines() if line.strip()]
-    said = lines[-1].split()[0] if lines else ""
+    lines = [line.strip(" │┃") for line in screen.splitlines() if line.strip()]
+    # A multiplexer draws its own lines around volee's: the bottom line is one of the last.
+    last = lines[-4:] if getattr(ui, "framed", False) else lines[-1:]
+    said = next((line.split()[0] for line in last
+                 if line.split() and line.split()[0] in ("TREE", "LIST", "DEMO")), "")
     if said in ("TREE", "LIST"):
         return said.lower()
     if said == "DEMO" and window(ui) is None and "Tree  List" in screen:
@@ -195,6 +198,14 @@ def shape(ui):
 def up(ui, timeout=15):
     """Whether volee is on the screen, on its tree or its list, with nothing over it."""
     return bool(ui.journey.wait(lambda: shape(ui), timeout))
+
+
+def joined(ui, timeout=30):
+    """Whether volee is up and its daemon answers: the top line then says who waits, or that no
+    session is open, and no longer that it is connecting."""
+    return bool(ui.journey.wait(lambda: re.search(
+        r"^ VOLEE +(no session open|✓ |◉ )", ui.screen(), re.M)
+        and "daemon unreachable" not in ui.screen(), timeout))
 
 
 def _until(ui, what, there, timeout):
@@ -242,6 +253,80 @@ def to_list(ui, timeout=15):
     _turn(ui, "list", timeout)
 
 
+def _between(ui, side):
+    """What is between the first and the last `side` of each line: a card has sides too."""
+    return [line[line.index(side) + 1:line.rindex(side)]
+            for line in ui.screen().splitlines() if line.count(side) >= 2]
+
+
+def view(ui):
+    """What the tree or the list shows, line by line, without the rail and what is under it."""
+    return _between(ui, "┃")
+
+
+def on_view(ui, text):
+    """The column and the row where `text` starts in the tree or the list, for the mouse: the
+    rail and the panel under it name the same agents. Or None."""
+    for y, line in enumerate(ui.screen().splitlines()):
+        side = line.find("┃")
+        if side >= 0 and line.find(text, side) >= 0:
+            return line.find(text, side), y
+    return None
+
+
+def inside(ui):
+    """What the window that is open shows, line by line, without its frame."""
+    return _between(ui, "║")
+
+
+def selected(ui):
+    """The name on the row the cursor is on in the list, cut as it is there, or ''."""
+    for line in view(ui):
+        if line.startswith("▸"):
+            return next((word for word in line[1:].split() if len(word) > 1), "")
+    return ""
+
+
+def about(ui):
+    """The name of the agent the panel under the rail is about, or ''. From 100 columns."""
+    for line in ui.screen().splitlines():
+        found = re.match(r"╭─ (\S+) ─", line)
+        if found and found.group(1) != "RAIL":
+            return found.group(1)
+    return ""
+
+
+def find(ui, name, timeout=15):
+    """Finds the agent `name` with the filter of the list, and selects it. Whether it is the
+    one selected: the filter also keeps who is above it, and stays until esc."""
+    to_list(ui, timeout)
+    ui.keys("Escape", "/")
+    ui.type(name)
+    ui.keys("Enter")
+
+    def there():
+        on = selected(ui)
+        return on == name or (on.endswith("…") and name.startswith(on[:-1]))
+    if ui.journey.wait(there, 3):
+        return True
+    ui.keys("g")
+    end = time.monotonic() + timeout
+    while not there() and time.monotonic() < end:
+        ui.keys("Down")
+    return there()
+
+
+def quits(ui):
+    """Leaves volee with q, once nothing is over the tree or the list. Whether it ended well."""
+    for _ in range(4):
+        if shape(ui):
+            break
+        ui.keys("Escape", pause=0.6)
+    time.sleep(1)  # The q that closed a window, pressed twice, leaves nothing.
+    ui.keys("q")
+    return ui.sees("volee-ended 0")
+
+
 def waiting(ui):
     """How many the top line says wait for the person."""
     found = re.search(r"◉ (\d+) waits? for you", ui.screen())
@@ -265,9 +350,10 @@ def request(ui, *needles, timeout=90):
 
 
 def nobody_waits(ui, timeout=15):
-    """Whether the top line says that nobody waits for the person. An answer that waits to leave
-    counts as given."""
-    return bool(ui.journey.wait(lambda: "✓ nothing waits for you" in ui.screen(), timeout))
+    """Whether the top line is there and says that nobody waits for the person: what is left to
+    read is said in its place. An answer that waits to leave counts as given."""
+    return bool(ui.journey.wait(
+        lambda: re.search(r"^ VOLEE +✓ ", ui.screen(), re.M), timeout))
 
 
 def pick(ui, *digits):
@@ -443,10 +529,7 @@ def arguments(j, name):
 def tab_of(j, ui, name):
     """Selects `name` and presses `p`: the tab of the multiplexer that shows it."""
     before = {pane.window for _, pane in j.windows()}
-    ui.keys("Escape")
-    ui.keys("/")
-    ui.type(name)
-    ui.keys("Enter")
+    find(ui, name)
     j.require("p is offered for " + name, ui.sees("p view in tmux", timeout=40))
     ui.keys("p")
     pane = j.wait(lambda: next((p for _, p in j.windows() if p.window not in before), None), 20)
@@ -464,14 +547,16 @@ def closes(agent):
 
 
 def unfold(ui):
-    """Unfolds every folded group of the Worktrees view on the screen."""
-    if "▹" not in ui.screen():
+    """Unfolds every folded group of the Worktrees window on the screen."""
+    def folded():
+        return any("▹" in line for line in inside(ui))
+    if not folded():
         return
     ui.keys("g")
     for _ in range(40):
-        if "→ unfold" in ui.screen():
-            ui.keys("Right")
-        elif "▹" not in ui.screen():
+        if "↵ unfold" in ui.screen():
+            ui.keys("Enter")
+        elif not folded():
             return
         else:
             ui.keys("j")
