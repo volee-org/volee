@@ -2,8 +2,8 @@
 //! at most one of the three windows over it, which are called drawers here.
 //!
 //! [`App::open_drawer`] opens one and [`App::close_drawer`] closes it: nothing
-//! else changes which one is open, and [`App::drawer`] says it. Its frame and
-//! the room inside are [`frame`]: the drawers draw only what they show.
+//! else changes which one is open, and `App::drawer` says it. Its frame and
+//! the room inside are `frame`: the drawers draw only what they show.
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
