@@ -4234,7 +4234,10 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     assert!(said.ok, "{said:?}");
     let resumed = common::a_process();
     world.list("coord", &world.repo, AgentState::Idle, resumed);
-    world.snapshot(is(true)).await;
+    // Its new program, not the one that ended.
+    world
+        .snapshot(|s| s.agents.iter().any(|a| a.alive && a.pid == Some(resumed)))
+        .await;
     // It launches with the only name it was told.
     let given = {
         let _by = common::run_by(resumed);
@@ -4266,9 +4269,7 @@ async fn a_coordinator_resumed_goes_on_with_the_old_name() {
     );
     let agent = common::a_process();
     world.list("docs", &seat.folder, AgentState::Idle, agent);
-    world
-        .snapshot(|s| s.agents.iter().any(|a| a.pid == Some(agent)))
-        .await;
+    world.came("docs", agent).await;
     std::fs::write(seat.folder.join("docs.md"), "1\n").unwrap();
     git(&seat.folder, &["add", "."]);
     git(&seat.folder, &["commit", "-qm", "say it"]);
