@@ -29,6 +29,9 @@ for (const path of PAGES) {
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await page.goto(path);
+      // A block of code too wide takes the keyboard a moment after the page came.
+      await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".expressive-code pre")]
+        .filter((one) => one.scrollWidth > one.clientWidth && !one.hasAttribute("tabindex")).length)).toBe(0);
       const axe = new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]);
       // The decisions are kept as they were written: a corner of a table may be empty.
