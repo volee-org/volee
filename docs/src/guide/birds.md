@@ -117,7 +117,7 @@ who it is and why until you choose again.
 | `↵` | [Open its conversation](interface.md#the-live-view) in NORMAL, `i` in INSERT; closing it returns to the tree |
 | `m` | The [whole message](#what-they-say) of the bubble, or the last one of the bird |
 | `p`, `shift+enter` | Its pane, in your multiplexer |
-| `n`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree |
+| `n`, or a click on the badge | [What waits for you](interface.md#what-waits-for-you-while-you-are-in-an-agent), over the tree. When there is nothing to open there, the bottom line says who waits and where: in its terminal, for its lead |
 | `f` | The feathers: swallow, pompon, nightingale |
 | `x` | What it is drawn with: chosen by volee, octants, half blocks, words |
 | `r` | [The film](#the-film) |
