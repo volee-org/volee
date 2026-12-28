@@ -73,6 +73,8 @@ pub(crate) struct Shared {
     pub(crate) programs: volee_mux::programs::ReadMachine,
     /// How a caller's process and its ancestors are read.
     pub(crate) callers: volee_mux::process::ReadLine,
+    /// How the AI that runs a process is read.
+    pub(crate) agent_at: volee_mux::programs::ReadAgent,
     /// Who the open interfaces are.
     openers: crate::asked::Openers,
     /// What was asked and is being done.
@@ -199,6 +201,7 @@ impl Daemon {
             forge_client: config.evidence.forge.clone(),
             programs: config.evidence.programs,
             callers: config.evidence.callers,
+            agent_at: config.evidence.agent_at,
             openers: crate::asked::Openers::default(),
             under_way: crate::asked::UnderWay::default(),
             views: crate::release::Views::default(),

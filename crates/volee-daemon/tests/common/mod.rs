@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
@@ -13,8 +14,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use volee_core::harness::HarnessKind;
 use volee_core::reconcile::{ListedSession, Listing};
 use volee_harness::{Capabilities, Harness, HarnessError, Version};
+use volee_mux::programs::Program;
 use volee_proto::client::Client;
 use volee_proto::methods::{Empty, Method};
+use volee_proto::records::{CameParams, LaunchCame};
 use volee_proto::ui::{Snapshot, UiSubscribe};
 
 /// How many times a test looks, with a pause in between, for what must
@@ -35,6 +38,32 @@ pub(crate) fn typed(pid: u32) -> Option<volee_mux::process::Line> {
     Some(line)
 }
 
+/// Whether what calls the daemon of [`detached`] has nothing above it now.
+static ALONE: AtomicBool = AtomicBool::new(false);
+
+/// The same as [`typed`], but while [`from_nowhere`] is kept: then the caller has no
+/// terminal, and volee cannot tell who it is. For the daemon of one test only.
+pub(crate) fn detached(pid: u32) -> Option<volee_mux::process::Line> {
+    let line = typed(pid)?;
+    Some(volee_mux::process::Line {
+        terminal: !ALONE.load(SeqCst),
+        ..line
+    })
+}
+
+pub(crate) fn from_nowhere() -> FromNowhere {
+    ALONE.store(true, SeqCst);
+    FromNowhere
+}
+
+pub(crate) struct FromNowhere;
+
+impl Drop for FromNowhere {
+    fn drop(&mut self) {
+        ALONE.store(false, SeqCst);
+    }
+}
+
 /// The number of a process no machine has, and no other test.
 pub(crate) fn a_process() -> u32 {
     static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(5_000_000);
@@ -53,6 +82,95 @@ impl Drop for RunBy {
     fn drop(&mut self) {
         RUN_BY.lock().unwrap().retain(|pid| *pid != self.0);
     }
+}
+
+/// The programs of agents that do not exist, and the one that runs the hook being
+/// called.
+static AGENTS: Mutex<(Vec<Program>, Option<u32>)> = Mutex::new((Vec::new(), None));
+/// One hook at a time: which program runs it is said for all the tests.
+static HOOKS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Whether the programs do not answer yet, and how many times they were asked.
+static HELD: AtomicBool = AtomicBool::new(false);
+static ASKED: AtomicUsize = AtomicUsize::new(0);
+
+/// The AI that runs the process `pid`, as a daemon of a test reads it.
+#[allow(clippy::unnecessary_wraps)] // What the daemon takes.
+pub(crate) fn agent_at(pid: u32) -> Result<Option<Program>, String> {
+    let found = {
+        let agents = AGENTS.lock().unwrap();
+        let pid = match agents.1 {
+            Some(caller) if pid == std::process::id() => caller,
+            _ => pid,
+        };
+        agents.0.iter().rfind(|agent| agent.pid == pid).cloned()
+    };
+    ASKED.fetch_add(1, SeqCst);
+    while HELD.load(SeqCst) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(found)
+}
+
+/// The same as [`hook_came`], by a client that is gone before its answer: a hook does
+/// not wait for long.
+pub(crate) async fn hook_left(socket: &Path, launch: &str, pid: u32, command: &str) {
+    let _one = HOOKS.lock().await;
+    runs_the_hook(pid, command);
+    HELD.store(true, SeqCst);
+    let before = ASKED.load(SeqCst);
+    {
+        let client = Client::connect(socket).await.unwrap();
+        let params = CameParams {
+            id: launch.to_owned(),
+            parent: None,
+        };
+        let reads = async {
+            while ASKED.load(SeqCst) == before {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::select! {
+            said = client.call::<LaunchCame>(params) => panic!("answered: {said:?}"),
+            () = reads => {}
+        }
+    }
+    AGENTS.lock().unwrap().1 = None;
+    // Time for the daemon to see that it is gone: too short, this proves less, and
+    // fails nothing.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    HELD.store(false, SeqCst);
+}
+
+fn runs_the_hook(pid: u32, command: &str) {
+    let mut agents = AGENTS.lock().unwrap();
+    agents.0.push(Program {
+        pid,
+        start: "1".to_owned(),
+        command: command.to_owned(),
+        ..Program::default()
+    });
+    agents.1 = Some(pid);
+}
+
+/// The hook of the launch `launch` runs under the program `pid`, whose words are
+/// `command`.
+pub(crate) async fn hook_came(client: &Client, launch: &str, pid: u32, command: &str) {
+    let _one = HOOKS.lock().await;
+    runs_the_hook(pid, command);
+    let params = CameParams {
+        id: launch.to_owned(),
+        parent: None,
+    };
+    let said = client.call::<LaunchCame>(params).await;
+    AGENTS.lock().unwrap().1 = None;
+    said.unwrap();
+}
+
+/// The same, from the agent that was launched: its words name its own settings.
+pub(crate) async fn came(client: &Client, launch: &str, pid: u32) {
+    let command = format!("claude --settings /briefs/{launch}-{launch}.json");
+    hook_came(client, launch, pid, &command).await;
 }
 
 /// A harness whose listing the test sets.
@@ -84,6 +202,11 @@ impl FakeHarness {
     /// a round then judges the sessions it read while the test moves on.
     pub(crate) fn hold_listings(&self, hold: Duration) {
         *self.listing_hold.lock().unwrap() = hold;
+    }
+
+    /// What the listings return.
+    pub(crate) fn listed(&self) -> Vec<ListedSession> {
+        self.sessions.lock().unwrap().clone()
     }
 
     /// Sets what the next listings return.
