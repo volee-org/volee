@@ -319,6 +319,24 @@ line comes from the guide or the code.
 | Folded | Taken for an agent; copy; the old hook | same; ADR 0059 |
 | Still wrong? | Private report | SECURITY.md |
 
+## The README
+
+[Its text](../readme.md), read at `ddc9a6935`. It says less than the site, never something else:
+what it says of the machine comes from "Is it safe?", proven above.
+
+| Part | Claim | Proof |
+| --- | --- | --- |
+| Badge | Only the one of the CI, which GitHub makes | `.github/workflows/ci.yml` |
+| Try it | The install line, `volee demo`, `M`, `?`, `q` | "The home page" and "First steps", above |
+| What it does | The tree, the decisions, the merge, the missions | "Answer an agent", "Read and merge its work", "Give work to an agent" |
+| Your machine | What it writes and sends; the memory not encrypted; the review on when the step is skipped | "Is it safe?"; sections 1 to 4 of [facts.md](../facts.md) |
+| | The local files an agent can read | "Is it safe?", "What it reads and writes" |
+| | The exceptions: lead, branches, the three stops, a mission closed by the agent above | "Is it safe?", "Never, 7"; `daemon/delegation.rs`, `may_end` and `may_close` |
+| What you need | Versions, `gh`, no GitLab | "First steps"; `git/remote.rs:13`; `Cargo.toml`, `rust-version` |
+
+**Before publishing**: the picture; the four addresses of the site, listed at the top of the file;
+Rust 1.90 and Claude Code 2.1.330 read again.
+
 ## To try on the day, beside [to-try.md](../texts/to-try.md)
 
 1. All of "First steps", in order, on a machine that never had volee: the sentence

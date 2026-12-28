@@ -4,7 +4,7 @@
 # When something is wrong
 
 Find what you see, and do what is beside it. **Your agents do not stop because volee has a
-problem**: they go on in Claude Code, and ask you in their terminal.
+problem**: they go on without it, and ask you in their own terminal.
 
 ## Start here
 

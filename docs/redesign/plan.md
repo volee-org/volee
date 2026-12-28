@@ -176,6 +176,8 @@ the first gives them a new tree.
 
 ## 3. The README
 
+[Written](readme.md), for 0.30.0. It waits for the picture, and for the site its links lead to.
+
 About as long as today (600 to 900 words), but with one still picture instead of
 seven moving ones, and what volee does to the machine instead of the tour. In
 this order:
