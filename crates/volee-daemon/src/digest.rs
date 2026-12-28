@@ -23,7 +23,7 @@ use volee_proto::methods::HookFacts;
 use volee_proto::ui::{Drone, DroneEnd, DroneSource, Sent};
 use volee_store::{HookEvent, Store, StoreError};
 
-use crate::waits::{Asked, Opener, Said};
+use crate::waits::{self, Asked, Opener};
 
 /// How many of the newest messages sent are kept.
 const SENDS: usize = 5;
@@ -135,6 +135,51 @@ struct StillRunning {
     ids: Vec<String>,
 }
 
+/// A setting a hook said, and when.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Said {
+    pub(crate) value: String,
+    pub(crate) at: i64,
+}
+
+/// The settings of a session, as its own hooks say them. Not every hook says
+/// every one: a prompt says the permission mode only.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct RunsWith {
+    /// The full name of its model.
+    pub(crate) model: Option<Said>,
+    pub(crate) effort: Option<Said>,
+    /// The permission mode. Claude Code calls `manual` `default` there.
+    pub(crate) mode: Option<Said>,
+}
+
+impl RunsWith {
+    fn take(&mut self, event: &HookEvent, payload: &Value) {
+        // A start says a model that no turn proved, and a failed turn proves none.
+        if !matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "Stop"
+        ) {
+            return;
+        }
+        let at = event.received_at;
+        let note = |said: &mut Option<Said>, value: Option<&str>| {
+            if let Some(value) = value {
+                let value = value.to_owned();
+                *said = Some(Said { value, at });
+            }
+        };
+        note(&mut self.model, text(payload, "model"));
+        let effort = payload.pointer("/effort/level").and_then(Value::as_str);
+        note(&mut self.effort, effort);
+        let mode = text(payload, "permission_mode");
+        let mode = mode.map(|mode| if mode == "default" { "manual" } else { mode });
+        note(&mut self.mode, mode);
+    }
+}
+
 /// The summary of one session. Its shape is stored: a field is only added,
 /// with a default.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,11 +207,17 @@ pub(crate) struct Digest {
     pub(crate) prompted_at: Option<i64>,
     /// The newest tool call of the main thread.
     pub(crate) doing: Option<String>,
+    /// What the agent says that call is for, when it is a command.
+    pub(crate) doing_for: Option<String>,
     /// The turn that ended in an error, while nothing happened since.
     pub(crate) failed: Option<Failure>,
     pub(crate) sent: Vec<Sent>,
     /// The last turn that ended.
     pub(crate) ended: Option<Ended>,
+    /// What the newest of its last turns that said something said, for a card.
+    pub(crate) told: Option<String>,
+    /// How many turns ended since without saying anything.
+    told_ago: u32,
     /// The `SessionEnd` it said, while it did not start again.
     pub(crate) left: Option<Left>,
     /// Whether an end of its last start would be in `left`: not in a summary
@@ -182,6 +233,8 @@ pub(crate) struct Digest {
     pub(crate) first_started_in: Option<String>,
     /// The effort of its last turn.
     pub(crate) effort: Option<String>,
+    /// What its last hook said it runs with.
+    pub(crate) runs_with: RunsWith,
     /// The newest prompt or tool call: its number and time.
     pub(crate) active: Option<(i64, i64)>,
     /// The newest prompt of the session itself, not of a subagent.
@@ -198,7 +251,7 @@ pub(crate) struct Digest {
     /// question of its question tool.
     pub(crate) person_at: Option<i64>,
     /// Its last words say that it waits for the person (ADR 0065).
-    pub(crate) waits: Option<Said>,
+    pub(crate) waits: Option<waits::Said>,
     /// The question of its question tool that nothing answered.
     pub(crate) asked: Option<Asked>,
     /// Who started the turn that runs, or the last one.
@@ -219,6 +272,13 @@ pub(crate) struct Digest {
 }
 
 impl Digest {
+    /// What it said last, for a card. A summary an older volee kept has only its
+    /// last words.
+    pub(crate) fn last_said(&self) -> Option<String> {
+        let words = || self.ended.as_ref()?.words.as_deref();
+        self.told.clone().or_else(|| crate::said::said(words()?))
+    }
+
     /// The program its last start ran in, when its hook said it.
     pub(crate) fn program(&self) -> Option<u32> {
         self.pane.get("PPID")?.parse().ok()
@@ -336,11 +396,23 @@ impl Digest {
         if !main {
             return;
         }
+        self.runs_with.take(event, &payload);
         self.note_waits(&event.event, &payload, event.seq, at);
-        match event.event.as_str() {
+        self.note_failure(&event.event, &payload, at);
+        if matches!(
+            event.event.as_str(),
+            "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
+        ) {
+            self.active = Some((event.seq, at));
+        }
+    }
+
+    /// Whether the last turn failed.
+    fn note_failure(&mut self, event: &str, payload: &Value, at: i64) {
+        match event {
             "StopFailure" => {
                 self.failed = Some(Failure {
-                    kind: text(&payload, "error").map(line),
+                    kind: text(payload, "error").map(line),
                     at,
                 });
             }
@@ -348,12 +420,6 @@ impl Digest {
                 self.failed = None;
             }
             _ => {}
-        }
-        if matches!(
-            event.event.as_str(),
-            "UserPromptSubmit" | "PreToolUse" | "PostToolUse"
-        ) {
-            self.active = Some((event.seq, at));
         }
     }
 
@@ -392,7 +458,8 @@ impl Digest {
                     .get("last_assistant_message")
                     .and_then(Value::as_str);
                 let runs = self.ended.as_ref().is_some_and(|e| e.background > 0);
-                let found = words.and_then(|words| Said::read(words, self.opened_by, runs, at));
+                let found =
+                    words.and_then(|words| waits::Said::read(words, self.opened_by, runs, at));
                 // Only its last message counts. The same sentence, after a word
                 // that was not the person's, is the same wait.
                 let old = self.waits.take();
@@ -457,7 +524,7 @@ impl Digest {
             self.opened_by = by;
             self.turn_at = at;
             let by_an_agent = by == Opener::Agent;
-            self.turn_of = by_an_agent.then(|| crate::waits::writer(prompt)).flatten();
+            self.turn_of = by_an_agent.then(|| waits::writer(prompt)).flatten();
         }
         self.in_turn = true;
     }
@@ -536,14 +603,12 @@ impl Digest {
         };
         let input = payload.get("tool_input");
         if main {
-            let what = input.and_then(|input| {
-                ["command", "file_path", "description", "pattern", "url"]
-                    .iter()
-                    .find_map(|key| text(input, key))
-            });
-            self.doing = Some(
-                what.map_or_else(|| tool.to_owned(), |what| format!("{tool}: {}", line(what))),
-            );
+            self.doing = Some(doing(tool, input));
+            self.doing_for = input
+                .filter(|_| tool == "Bash")
+                .and_then(|input| text(input, "description"))
+                .map(line)
+                .filter(|what| !what.is_empty());
         }
         match (tool, input) {
             ("Edit" | "MultiEdit" | "Write" | "NotebookEdit", _) => self.edits = true,
@@ -663,10 +728,19 @@ impl Digest {
             self.effort = Some(level.to_owned());
         }
         let said = |key: &str| payload.get(key).and_then(Value::as_str).map(str::to_owned);
+        let words = said("last_assistant_message");
+        if let Some(told) = words.as_deref().and_then(crate::said::said) {
+            (self.told, self.told_ago) = (Some(told), 0);
+        } else {
+            self.told_ago = self.told_ago.saturating_add(1);
+            if self.told_ago >= crate::said::TURNS {
+                self.told = None;
+            }
+        }
         self.ended = Some(Ended {
             seq,
             at,
-            words: said("last_assistant_message"),
+            words,
             background: tasks.and_then(Value::as_array).map_or(0, Vec::len),
             error: (event == "StopFailure")
                 .then(|| said("error").unwrap_or_else(|| "unknown".to_owned())),
@@ -714,6 +788,7 @@ impl Digest {
                     DroneEnd::Done
                 },
                 last: note.and_then(|note| note.last.clone()),
+                uncertain: false,
             }
         });
         let mut drones: Vec<Drone> = subagents.chain(tasks).collect();
@@ -796,6 +871,16 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
         .get(key)
         .and_then(Value::as_str)
         .filter(|text| !text.trim().is_empty())
+}
+
+/// What a tool call of the main thread does, on one line: the command itself, for
+/// whoever judges it.
+fn doing(tool: &str, input: Option<&Value>) -> String {
+    let told = |key: &str| input.and_then(|input| text(input, key)).map(line);
+    ["command", "file_path", "description", "pattern", "url"]
+        .iter()
+        .find_map(|key| told(key))
+        .map_or_else(|| tool.to_owned(), |what| format!("{tool}: {what}"))
 }
 
 fn line(text: &str) -> String {

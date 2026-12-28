@@ -167,6 +167,43 @@ pub(crate) fn undelivered(git: &GitCli, seat: &Seat, taken: bool) -> Result<(), 
     }
 }
 
+/// The launch of the worker `who` means. The name of a launch goes first, even once
+/// it is in no list, then the one a session has now, when it is the one of a single
+/// agent.
+fn asked_for<'a>(
+    launches: &'a [LaunchRecord],
+    snapshot: &Snapshot,
+    who: &str,
+) -> Result<&'a LaunchRecord, String> {
+    let mut renamed = volee_proto::mission::agents_named(&snapshot.agents, who);
+    renamed.retain(|a| a.session_name.as_deref() == Some(who));
+    let found = crate::trees::launch_of(launches, snapshot, who)
+        .filter(|record| record.kind == Place::Worker && record.seat.is_some())
+        .or_else(|| called(launches, who));
+    match (found, renamed.as_slice()) {
+        (Some(record), _) => Some(record),
+        (None, [one]) => called(launches, &one.session_id),
+        (None, []) => None,
+        (None, several) => {
+            return Err(format!(
+                "refused: {who} is the name of the session of {} agents, {}: use the name of one",
+                several.len(),
+                volee_proto::mission::each_named(several)
+            ));
+        }
+    }
+    .ok_or_else(|| {
+        if crate::trees::opened_by_hand(launches, snapshot, who).is_some() {
+            return "refused: volee did not launch this session, the person opened it: only the \
+                    person ends it. What it delivered is in the mission"
+                .to_owned();
+        }
+        "refused: only a worker of a mission with a branch of its own is released. The others \
+         leave when the mission is closed"
+            .to_owned()
+    })
+}
+
 /// `mission.release`.
 pub(crate) async fn release(
     shared: &Arc<Shared>,
@@ -184,23 +221,9 @@ pub(crate) async fn release(
             ..Release::default()
         })
     };
-    let Some(record) = crate::trees::launch_of(&launches, &snapshot, &params.session_id)
-        .filter(|record| record.kind == Place::Worker && record.seat.is_some())
-        .or_else(|| called(&launches, &params.session_id))
-        .cloned()
-    else {
-        if crate::trees::opened_by_hand(&launches, &snapshot, &params.session_id).is_some() {
-            return refused(
-                "refused: volee did not launch this session, the person opened it: only the \
-                 person ends it. What it delivered is in the mission"
-                    .to_owned(),
-            );
-        }
-        return refused(
-            "refused: only a worker of a mission with a branch of its own is released. The \
-             others leave when the mission is closed"
-                .to_owned(),
-        );
+    let record = match asked_for(&launches, &snapshot, &params.session_id) {
+        Ok(record) => record.clone(),
+        Err(why) => return refused(why),
     };
     let taken_by = match crate::set_aside::taker(params.taken_by.as_deref()) {
         Ok(by) => by,
@@ -530,5 +553,44 @@ mod tests {
 
     fn waits_of(agent: &UiAgent) -> Option<String> {
         waits(&Snapshot::default(), agent)
+    }
+
+    #[test]
+    fn a_worker_is_released_by_its_launch_then_by_the_name_of_its_session() {
+        let record = |name: &str| LaunchRecord {
+            id: format!("launch-{name}"),
+            kind: Place::Worker,
+            name: name.to_owned(),
+            session_id: Some(format!("session-{name}")),
+            seat: Some(Seat::default()),
+            ..LaunchRecord::default()
+        };
+        let launches = ["cart", "till", "docs", "river"].map(record);
+        let agent = |name: &str, now: &str| UiAgent {
+            session_id: format!("session-{name}"),
+            name: Some(name.to_owned()),
+            session_name: Some(now.to_owned()),
+            launch: Some(format!("launch-{name}")),
+            ..UiAgent::default()
+        };
+        // The agent of "river" ended: it is in no list.
+        let snapshot = Snapshot {
+            agents: vec![
+                agent("cart", "river"),
+                agent("till", "both"),
+                agent("docs", "both"),
+            ],
+            ..Snapshot::default()
+        };
+        let found = |who| asked_for(&launches, &snapshot, who).map(|r| r.name.as_str());
+        assert_eq!(found("cart"), Ok("cart"));
+        assert_eq!(found("river"), Ok("river"), "a launch goes first");
+        assert_eq!(
+            asked_for(&launches[..3], &snapshot, "river").unwrap().name,
+            "cart"
+        );
+        let two = found("both").unwrap_err();
+        assert!(two.contains("till (session-), docs (session-)"), "{two}");
+        assert!(found("nobody").is_err());
     }
 }

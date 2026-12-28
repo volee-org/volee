@@ -35,9 +35,10 @@ use ratatui::layout::{Position, Rect};
 use volee_proto::act::{Acted, Decision};
 use volee_proto::waits::Lapsed;
 
-use crate::act::{Call, Form, Mode, asked};
+use crate::act::{Call, Form, Mode, ONLY_ITS_ANSWERS, asked};
 use crate::app::{App, Connection, Effect, View};
 use crate::can::{Do, UNREACHABLE};
+use crate::live::ViewMode;
 pub(crate) use items::SETTLED;
 use items::{Go, Item, Kind};
 
@@ -358,12 +359,12 @@ impl App {
     /// to leave does now, since nothing would send it until that program ends.
     pub(crate) fn step_aside<T>(
         &mut self,
-        mut send: impl FnMut(&Call),
+        mut send: impl FnMut(&Self, &Call),
         run: impl FnOnce() -> T,
     ) -> T {
         while let Some(left) = self.answer_left() {
             if let Some(Effect::Call(call)) = self.played(Some(left)) {
-                send(&call);
+                send(self, &call);
             }
         }
         run()
@@ -489,6 +490,7 @@ impl App {
                     } else {
                         "It ended: it has no conversation to open.".to_owned()
                     });
+                    self.hold_the_sentence();
                     return Some(None);
                 };
                 return Some(self.choose(&item, at));
@@ -505,6 +507,7 @@ impl App {
                     let early = !walked && !self.armed(&item.subject());
                     return early.then(|| {
                         self.dropped("key");
+                        self.hold_what_follows();
                         None
                     });
                 }
@@ -556,7 +559,7 @@ impl App {
                     1 => key(1, &format!("{from} {verb}")),
                     n => key(1, &format!("{from}-{} {verb}", from + n - 1)),
                 }
-                if !matches!(item.kind, Kind::Elsewhere | Kind::Failed | Kind::Unstarted) {
+                if item.takes_words() {
                     key(3, "i write");
                 }
             }
@@ -635,7 +638,11 @@ impl App {
             }
             Click::Choice(session, n) => {
                 // Drawn for a request that is no longer the one on screen.
-                let item = self.inbox_item().filter(|item| item.session == session)?;
+                let Some(item) = self.inbox_item().filter(|item| item.session == session) else {
+                    self.say("That line is no longer there.".to_owned());
+                    self.hold_the_sentence();
+                    return Some(None);
+                };
                 self.choose(&item, n)
             }
             Click::Reply(session) => {
@@ -713,13 +720,16 @@ impl App {
         // The digit may be meant for the line that was there.
         if !self.armed(&item.subject()) {
             self.dropped("key");
+            if choice.go == Go::Open {
+                self.hold_what_follows();
+            }
             return None;
         }
         match choice.go {
             Go::Read => return self.open_selected()?,
             Go::Merge => return self.act_key(KeyCode::Char('m').into())?,
             Go::Fix => return self.act_key(KeyCode::Char('f').into())?,
-            Go::Open => return self.open_it(),
+            Go::Open => return self.open_it(ViewMode::Normal),
             _ => {}
         }
         if !self.may_answer(item) {
@@ -755,21 +765,27 @@ impl App {
         self.decide(id, decision)
     }
 
-    /// The conversation of the selection, or what it has instead.
-    fn open_it(&mut self) -> Option<Effect> {
+    /// The conversation of the selection, or what it has instead: to read it, or
+    /// to write there (ADR 0064).
+    fn open_it(&mut self, mode: ViewMode) -> Option<Effect> {
         if self
             .selected_agent()
             .is_some_and(|a| a.preparation.is_some())
             && let Some(done) = self.open_selected()
         {
+            self.hold_the_sentence();
             return done;
         }
         if let Err(why) = self.can_press(Do::View) {
             self.say(why);
+            self.hold_the_sentence();
             return None;
         }
         let session = self.selected_agent()?.session_id.clone();
-        self.view_agent(session)
+        match mode {
+            ViewMode::Normal => self.view_agent(session, mode),
+            ViewMode::Insert => self.write_to(session),
+        }
     }
 
     /// The answers given so far to the question `id`.
@@ -826,6 +842,11 @@ impl App {
             return None;
         };
         match (item.kind, &item.card) {
+            (Kind::Question, Some(_)) if !item.takes_words() => {
+                self.say(ONLY_ITS_ANSWERS.to_owned());
+                self.hold_the_sentence();
+                None
+            }
             (Kind::Question | Kind::Lapsed, Some(id)) => {
                 if !self.may_answer(&item) {
                     return None;
@@ -848,7 +869,7 @@ impl App {
                 };
                 None
             }
-            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(),
+            (Kind::Elsewhere | Kind::Failed | Kind::Unstarted, _) => self.open_it(ViewMode::Insert),
             _ => {
                 self.open_write();
                 None

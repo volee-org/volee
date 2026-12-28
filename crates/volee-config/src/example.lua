@@ -1,6 +1,8 @@
 -- volee configuration (Lua). Every setting is optional.
 -- The file returns a table and runs in the same sandbox as the rules.
 -- Docs: https://volee-org.github.io/volee/guide/configuration.html
+-- What `,` changes in the interface (`volee config ls`) can be set here too:
+-- it then wins, and is no longer changed there.
 -- Decisions about a change (risk, merge, how long a question is
 -- held) are not here: they live in rules.lua next to this file.
 
@@ -107,11 +109,11 @@ return {
 
   -- The live view of an agent (Enter in the terminal interface).
   -- view = {
-  --   back = "ctrl+q",       -- the key that leaves it: ctrl+<key>, alt+<key>
-  --                          -- or f1 to f12
-  --   requests = "f2",       -- the key that opens, over the view, what waits
-  --                          -- for you elsewhere; taken only while the red
-  --                          -- badge shows
+  --   back = "ctrl+q",       -- the key that goes from INSERT to NORMAL, then
+  --                          -- closes it: ctrl+<key> or alt+<key>
+  --   requests = "alt+n",    -- also opens what waits for you elsewhere, in
+  --                          -- INSERT too; taken only while the red badge
+  --                          -- shows. Unset: `n`, in NORMAL
   -- },
 
   -- The mouse: a drag selects and copies, ctrl+click opens a web address.

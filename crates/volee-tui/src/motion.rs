@@ -332,7 +332,7 @@ impl App {
 
     /// The session an agent meant by `to`: its id, its name or the mission it
     /// leads.
-    fn addressed(&self, to: &str) -> Option<String> {
+    pub(crate) fn addressed(&self, to: &str) -> Option<String> {
         let agents = &self.snapshot.agents;
         agents
             .iter()

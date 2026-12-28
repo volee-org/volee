@@ -14,8 +14,11 @@ use std::path::{Path, PathBuf};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
+pub mod chosen;
 pub mod hook_port;
+pub mod locate;
 mod repos;
+pub mod settings;
 
 pub use repos::{
     Added, REPOS_FILE, read_added, repo_name, repos_file, starting_config, with_tilde, write_added,
@@ -107,6 +110,10 @@ pub struct Config {
     /// home directory, to see one written since.
     #[serde(skip)]
     pub absent: Option<(PathBuf, PathBuf)>,
+    /// The settings of [`settings::ROWS`] that the file says, as it says them:
+    /// what tells a value the person wrote from a default.
+    #[serde(skip)]
+    pub written: settings::Written,
     /// Accepted and ignored: a `config.lua` with a `messages` table loads.
     pub messages: Ignored,
     /// Accepted and ignored: a `config.lua` with a `git` table loads.
@@ -189,15 +196,16 @@ impl TryFrom<BirdsAfterWritten> for BirdsAfter {
     }
 }
 
-/// The live view of an agent (`view = { back = "ctrl+q", requests = "f2" }`).
+/// The live view of an agent (`view = { back = "ctrl+q" }`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LiveViewSettings {
-    /// The key that leaves the view: `ctrl+<key>`, `alt+<key>` or `f1` to
-    /// `f12`. `ctrl+q` when unset.
+    /// The key that goes from INSERT back to NORMAL, and then closes the
+    /// view: `ctrl+<key>` or `alt+<key>`. `ctrl+q` when unset.
     pub back: Option<String>,
-    /// The key that opens, over the view, what waits for the person. `f2`
-    /// when unset (`f3` when `back` is `f2`). It is taken only while something waits.
+    /// The key that opens, over the view, what waits for the person, in INSERT
+    /// too: `ctrl+<key>` or `alt+<key>`. It is taken only while something
+    /// waits. When unset, `n` does it, in NORMAL.
     pub requests: Option<String>,
 }
 
@@ -843,12 +851,6 @@ impl Config {
             .flatten()
     }
 
-    /// `review.auto` as it is now.
-    pub fn auto_review_now(&self) -> bool {
-        self.written_since()
-            .map_or(self.review.auto, |written| written.review.auto)
-    }
-
     /// Runs configuration text. `path` only names the file in errors.
     pub fn parse(text: &str, path: &Path, home: &Path) -> Result<Self, ConfigError> {
         let source = volee_rules::Source::new(path.display().to_string(), text);
@@ -858,6 +860,13 @@ impl Config {
                 message: error.to_string(),
             })?;
         config.resolve(path, home)?;
+        // It just loaded: what it returned is a table, and stays one.
+        config.written = volee_rules::load_data(&source, volee_rules::Limits::default())
+            .map(|table: serde_json::Value| settings::Written::of(&table))
+            .map_err(|error| ConfigError::Parse {
+                path: path.to_owned(),
+                message: error.to_string(),
+            })?;
         Ok(config)
     }
 
@@ -1338,8 +1347,16 @@ mod tests {
         assert!(parse("return { view = { requests = \"alt+a\" } }").is_ok());
         assert!(parse("return { view = { requests = \"a\" } }").is_err());
         assert!(parse("return { view = { requests = \"ctrl+q\" } }").is_err());
-        // Written before `requests` existed: still valid.
-        assert!(parse("return { view = { back = \"f2\" } }").is_ok());
+        // Function keys are not offered any more: a configuration that has one
+        // still loads.
+        assert!(parse("return { view = { back = \"f12\", requests = \"f2\" } }").is_ok());
+        for key in ["a", "f13"] {
+            let error = parse(&format!("return {{ view = {{ requests = \"{key}\" }} }}"))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("ctrl+<key> or alt+<key>"), "{error}");
+            assert!(!error.contains("f1 "), "{error}");
+        }
     }
 
     #[test]
@@ -1495,7 +1512,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(CONFIG_FILE);
         let config = Config::load(&file, Path::new("/home/ada")).unwrap();
-        assert!(config.auto_review_now(), "the default");
         assert!(config.current_repos().is_empty());
         let repos = [("api".to_owned(), PathBuf::from("/home/ada/api"))];
         std::fs::write(
@@ -1503,12 +1519,9 @@ mod tests {
             starting_config(&repos, Path::new("/home/ada"), false, "volee"),
         )
         .unwrap();
-        // The person said no review: the daemon must not start one.
-        assert!(!config.auto_review_now());
         assert_eq!(config.current_repos()["api"].path, repos[0].1);
         // A file that does not load changes nothing.
         std::fs::write(&file, "return {").unwrap();
-        assert!(config.auto_review_now());
         assert!(config.current_repos().is_empty());
     }
 

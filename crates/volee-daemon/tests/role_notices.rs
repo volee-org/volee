@@ -141,8 +141,11 @@ async fn start() -> Running {
     }
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    until(&mut updates, |s| s.agents.len() == 2).await;
+    // What is there already is in the answer: only a change comes after it.
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if first.agents.len() != 2 {
+        until(&mut updates, |s| s.agents.len() == 2).await;
+    }
     Running {
         client,
         updates,

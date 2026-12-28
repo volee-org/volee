@@ -115,7 +115,7 @@ impl LinkForm {
             }
             let coordinator = coordinator.map(crate::app::App::name);
             choices.push(Choice {
-                label: format!("worker of mission {}", mission.name),
+                label: format!("worker of mission {}", mission.called()),
                 detail: coordinator.map_or_else(
                     || {
                         let none = mission.no_session;
@@ -163,7 +163,7 @@ impl LinkForm {
         let now = if agent.place == Place::Own && agent.role_source.is_none() {
             "on its own, not linked".to_owned()
         } else {
-            role_words(agent)
+            role_words(snapshot, agent)
         };
         Self {
             session: agent.session_id.clone(),
@@ -270,8 +270,10 @@ impl LinkForm {
     }
 }
 
-fn role_words(agent: &UiAgent) -> String {
-    let words = match (agent.place, &agent.mission) {
+fn role_words(snapshot: &Snapshot, agent: &UiAgent) -> String {
+    let mission = agent.mission.as_deref();
+    let mission = mission.map(|name| volee_proto::mission::called(&snapshot.missions, name));
+    let words = match (agent.place, mission) {
         (Place::Lead, _) => "lead".to_owned(),
         (Place::Mission, Some(mission)) => format!("coordinator of {mission}"),
         (Place::Worker, Some(mission)) => format!("worker of {mission}"),

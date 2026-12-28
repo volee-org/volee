@@ -2,8 +2,9 @@
 //! from the stored hook events when the person looks at it, never before. The
 //! reports volee delivers (ADR 0030) are among them, marked as such.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -19,6 +20,7 @@ use volee_proto::ui::{Snapshot, UiAgent};
 use volee_store::{HookEvent, Store, StoreError};
 
 use crate::error::DaemonError;
+use crate::ignored::View;
 use crate::reports::Report;
 use crate::server::Shared;
 use crate::support::blocking;
@@ -52,17 +54,14 @@ pub(crate) async fn between(
         .ok_or_else(|| DaemonError::Unavailable("no hook event is stored here".to_owned()))?;
     let shared = Arc::clone(shared);
     blocking(move || {
-        let ignored = |cwd: &Path| {
-            shared
-                .agents
-                .as_ref()
-                .is_some_and(|agents| agents.ignored().covers(cwd))
-        };
+        // One view for the whole reading.
+        let view = shared.agents.as_ref().map(|agents| agents.ignored().view());
+        let ignored = |cwd: &Path| view.as_ref().is_some_and(|view| view.covers(cwd));
         let store = Store::open(&database)?;
         let people = People::new(&snapshot, &store.all_launches()?);
         let mut reports =
             reports_file.map_or_else(Vec::new, |path| crate::reports::read(&path).reports);
-        let hidden = hidden(&shared, &store, &people.launches);
+        let hidden = hidden_in(view.clone(), &shared, &store, &people.launches);
         reports.retain(|r| !hidden(&r.child) && !hidden(&r.parent));
         let (mut messages, more) = gather(&store, &people, &reports, since, limit, &ignored)?;
         if let Some(id) = &params.id {
@@ -87,27 +86,58 @@ pub(crate) fn launches(stored: &[String]) -> Vec<LaunchRecord> {
 }
 
 /// Tells whether a session, gone or not, works in a project the person
-/// ignores: by where its hooks came from, and where it was launched.
+/// ignores: by where its hooks came from, and where it was launched. For one
+/// reading only: what it answered once for a session, it answers again.
 pub(crate) fn hidden<'a>(
     shared: &'a Shared,
     store: &'a Store,
     launches: &'a [LaunchRecord],
 ) -> impl Fn(&str) -> bool + 'a {
-    let agents = shared
-        .agents
-        .as_ref()
-        .filter(|agents| !agents.ignored().list().is_empty());
-    move |session| {
-        agents.is_some_and(|agents| {
-            let covered = |cwd: &Path| agents.ignored().covers(cwd);
-            let digest = agents.digests().of(store, session);
-            let last = digest.last.as_ref().and_then(|last| last.cwd.as_ref());
-            let mut worked = digest.worked_in.iter().chain(last);
-            worked.any(|cwd| covered(Path::new(cwd)))
-                || launches
-                    .iter()
-                    .any(|l| l.session_id.as_deref() == Some(session) && covered(&l.cwd))
+    let view = shared.agents.as_ref().map(|agents| agents.ignored().view());
+    hidden_in(view, shared, store, launches)
+}
+
+fn hidden_in<'a>(
+    view: Option<View>,
+    shared: &'a Shared,
+    store: &'a Store,
+    launches: &'a [LaunchRecord],
+) -> impl Fn(&str) -> bool + 'a {
+    let agents = shared.agents.as_ref();
+    let hidden = view.map(|view| {
+        once_each(view, move |session| {
+            let digest = agents.map(|agents| agents.digests().of(store, session));
+            let worked = digest.iter().flat_map(|digest| {
+                let last = digest.last.as_ref().and_then(|last| last.cwd.as_ref());
+                digest.worked_in.iter().chain(last).map(PathBuf::from)
+            });
+            let started_in = launches
+                .iter()
+                .filter(|l| l.session_id.as_deref() == Some(session))
+                .map(|l| l.cwd.clone());
+            worked.chain(started_in).collect()
         })
+    });
+    move |session| hidden.as_ref().is_some_and(|hidden| hidden(session))
+}
+
+/// Whether one of the `places` of a session is ignored, looked for once per
+/// session: hundreds of reports speak of a few dozen.
+fn once_each<'a, R: Fn(&Path) -> PathBuf + 'a>(
+    view: View<R>,
+    places: impl Fn(&str) -> Vec<PathBuf> + 'a,
+) -> impl Fn(&str) -> bool + 'a {
+    let known: RefCell<HashMap<String, bool>> = RefCell::default();
+    move |session| {
+        if view.is_empty() {
+            return false;
+        }
+        if let Some(hidden) = known.borrow().get(session) {
+            return *hidden;
+        }
+        let hidden = places(session).iter().any(|place| view.covers(place));
+        known.borrow_mut().insert(session.to_owned(), hidden);
+        hidden
     }
 }
 
@@ -622,6 +652,47 @@ mod tests {
         );
         assert_eq!(found[0].from.name, "api");
         assert_eq!(found[0].mission.as_deref(), Some("refunds"));
+    }
+
+    #[test]
+    fn what_is_resolved_does_not_grow_with_the_reports() {
+        let dir = tempfile::tempdir().unwrap();
+        let ignored: Vec<_> = (0..19)
+            .map(|n| volee_proto::act::IgnoredProject {
+                path: dir.path().join(format!("p{n}")),
+                reason: None,
+            })
+            .collect();
+        let resolved = |reports: usize| {
+            let count = std::cell::Cell::new(0);
+            let resolve = |path: &Path| {
+                count.set(count.get() + 1);
+                path.to_path_buf()
+            };
+            // A session is hidden by any of its places, not by the first.
+            let places = |session: &str| {
+                let own = |n: &str| dir.path().join(n);
+                match session {
+                    "s-0" => vec![own("web"), own("p3/src")],
+                    _ => vec![own("web"), own("api")],
+                }
+            };
+            let hidden = once_each(View::new(&ignored, resolve), places);
+            for n in 0..reports {
+                assert_eq!(hidden(&format!("s-{}", n % 5)), n % 5 == 0);
+            }
+            drop(hidden);
+            count.get()
+        };
+        assert_eq!(resolved(5), 19 + 5 * 2);
+        assert_eq!(resolved(400), resolved(5));
+    }
+
+    #[test]
+    fn with_nothing_ignored_no_place_is_looked_for() {
+        let view = View::new(&[], |_: &Path| unreachable!("nothing to resolve"));
+        let hidden = once_each(view, |_| unreachable!("nothing to look for"));
+        assert!(!hidden("s-api"));
     }
 
     #[test]

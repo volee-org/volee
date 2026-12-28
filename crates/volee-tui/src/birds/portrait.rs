@@ -1,17 +1,9 @@
 //! One bird alone, standing still: for a photo of it outside of the tree.
 
-use super::flock::State;
+use super::flock::{Dress, State};
 use super::look::{self, Eye, Look, Plumage, Pose, Rank, Size};
 use super::paint::{CLEAR, DARK, Fineness, Grid, Ink, hue, mix};
 use super::swallow;
-
-/// What it wears.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct Dress {
-    pub(crate) coat: Ink,
-    pub(crate) scarf: Option<Ink>,
-    pub(crate) cap: bool,
-}
 
 /// The drawing, and where its eye is, in pixels of the grid: between both when
 /// it shows two.
@@ -32,18 +24,15 @@ pub(crate) fn portrait(
 ) -> Portrait {
     let look = still(plumage, dress, state, rank, size);
     let grid = draw(plumage, &look, fine);
-    // What changes with the eye is the eye.
-    let other = if look.eye == Eye::Closed {
-        Eye::Open
-    } else {
-        Eye::Closed
-    };
-    let blink = draw(plumage, &Look { eye: other, ..look }, fine);
-    let moved = |(at, ink): (usize, &Ink)| (blink.px[at] != *ink).then_some(at);
+    // What changes when it blinks is the eye, in the same place whatever it says: a narrow one is
+    // drawn lower, and would push the head out of the photo.
+    let [open, closed] =
+        [Eye::Open, Eye::Closed].map(|eye| draw(plumage, &Look { eye, ..look }, fine));
+    let moved = |(at, ink): (usize, &Ink)| (closed.px[at] != *ink).then_some(at);
     // The swallow sleeps with its eye closed, whatever is asked: it is the
     // darkest line of the drawing.
     let dark = |(at, ink): (usize, &Ink)| (*ink == DARK).then_some(at);
-    let eye = middle(&grid, grid.px.iter().enumerate().filter_map(moved))
+    let eye = middle(&open, open.px.iter().enumerate().filter_map(moved))
         .or_else(|| middle(&grid, grid.px.iter().enumerate().filter_map(dark)))
         .or_else(|| {
             let painted = |(at, ink): (usize, &Ink)| (*ink != CLEAR).then_some(at);
@@ -79,18 +68,18 @@ fn draw(plumage: Plumage, look: &Look, fine: Fineness) -> Grid {
 fn still(plumage: Plumage, dress: Dress, state: State, rank: Rank, size: Size) -> Look {
     let swallow = plumage == Plumage::Swallow && rank != Rank::Chick;
     let (pose, eye) = match state {
-        State::Awake | State::Published | State::Working => (Pose::Sit, Eye::Open),
+        State::Awake | State::Working => (Pose::Sit, Eye::Open),
         State::Resting => (Pose::Sleep, Eye::Closed),
         State::Waiting => (Pose::Up, Eye::Wide),
-        State::Finished if swallow => (Pose::Proud, Eye::Happy),
-        State::Finished => (Pose::Sit, Eye::Happy),
+        State::Finished | State::Published if swallow => (Pose::Proud, Eye::Happy),
+        State::Finished | State::Published => (Pose::Sit, Eye::Happy),
         State::Blocked if swallow => (Pose::Low, Eye::Cross),
         State::Blocked => (Pose::Sit, Eye::Cross),
     };
     let coat = match state {
         State::Waiting => hue::RED,
-        State::Resting if swallow => mix(dress.coat, 0x565a92, 0.5),
-        State::Blocked if swallow => mix(dress.coat, 0x7f8198, 0.6),
+        State::Resting if swallow => mix(dress.coat, 0x565a92, 0.42),
+        State::Blocked if swallow => mix(dress.coat, 0x7f8198, 0.5),
         _ => dress.coat,
     };
     Look {

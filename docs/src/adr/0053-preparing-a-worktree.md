@@ -82,7 +82,7 @@ takes the disk is npm, and what is built: `target`, `.next`.
   coordinator is refused.
 - **Never agreed: as before.** The agent starts without a preparation and volee
   says that it could have one. **Agreed, then changed: the agent waits.** It is
-  a request like another: the badge, `f2`, the sound. The agent above it hears
+  a request like another: the badge, the key that opens it, the sound. The agent above it hears
   that its worker did not start, and why. One the person stopped waits for their
   answer too, and rings nobody.
 - **A failure is seen and the agent does not start.** The card has the reason and
@@ -90,6 +90,11 @@ takes the disk is npm, and what is built: `target`, `.next`.
   up; its worktree then goes only when nothing was done in it. A folder is
   prepared once: a mission's worktree is not prepared for each of its workers,
   and resuming an agent prepares nothing.
+- **Until it runs, its card is the agent.** The daemon makes it for one launch, so
+  it is in that mission, under whoever leads it. A session that only has its name
+  gets nothing ([0015](0015-launching-and-proposing.md)). A message to it, or a
+  change of its settings, is refused with what starts it: it would be lost with the
+  card. When volee cannot tell which session came, the person says it with `L`.
 - **Local files are copied by exact name.** Files git ignores, chosen by the
   person among names. Those of production, keys, certificates, links and paths
   that leave the project are refused even when they are asked for, and also
@@ -198,6 +203,8 @@ When a command is not one volee guessed, or the install scripts were added, also
   elsewhere is not known to be used.
 - A folder of builds goes whole, with a file someone put in it. The window says
   so.
+- What goes with a worktree follows the same rule since 0.28.0, with a few more signs
+  ([0028](0028-closing-a-mission-tidies.md#what-a-build-makes-again)).
 - What is said to be free afterwards is the disk's own figure: another program
   writing at that moment changes it.
 

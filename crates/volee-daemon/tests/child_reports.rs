@@ -27,7 +27,7 @@ use volee_daemon::{
 use volee_harness::Harness;
 use volee_proto::act::{
     AnswerAgent, AnswerParams, Decide, DecideParams, Decision, IgnoreProject, JournalList,
-    JournalParams, ProjectsIgnore, RiskParams, SetRisk,
+    JournalParams, ProjectRef, ProjectsIgnore, ProjectsRestore, RiskParams, SetRisk,
 };
 use volee_proto::anomaly::{Anomalies, Anomaly, AnomalyKind};
 use volee_proto::between::{Between, BetweenParams};
@@ -89,6 +89,8 @@ struct Running {
     socket: std::path::PathBuf,
     /// Where the stand-in for the system's notifications writes.
     notified: std::path::PathBuf,
+    /// Where volee keeps what is chosen.
+    files: std::path::PathBuf,
     /// Where the stand-in for `claude` writes the sessions it is asked to
     /// resume; it never manages to.
     resumed: std::path::PathBuf,
@@ -164,8 +166,11 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     evidence.settings.reports.wake = wake;
     let rung = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = Arc::clone(&rung);
+    let (config_file, home) = (paths.config_file(), root.clone());
+    let files = config_file.parent().unwrap().to_owned();
+    std::fs::create_dir_all(&files).unwrap();
     evidence.chime = Some(volee_daemon::Chime::new(
-        volee_sound::Settings::default,
+        move || volee_sound::Settings::load(&config_file, &home),
         move |_, _| {
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         },
@@ -222,8 +227,11 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
     }
     let mut client = Client::connect(&socket).await.unwrap();
     let mut updates = client.take_notifications().unwrap();
-    client.call::<UiSubscribe>(Empty {}).await.unwrap();
-    until(&mut updates, |s| s.agents.len() == 3).await;
+    // What is there already is in the answer: only a change comes after it.
+    let first = client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if first.agents.len() != 3 {
+        until(&mut updates, |s| s.agents.len() == 3).await;
+    }
     let mut running = Running {
         client,
         updates,
@@ -233,6 +241,7 @@ async fn start_holding(coordinator: AgentState, wake: bool, hold: u64) -> Runnin
         sockets,
         socket,
         notified,
+        files,
         resumed,
         rung,
         _dir: dir,
@@ -920,6 +929,96 @@ async fn the_system_notifies_when_no_interface_is_open_and_only_then() {
     unseen.abort();
 }
 
+/// The interface closes: nothing but a hook or a file wakes the daemon then.
+async fn closes(running: &mut Running) {
+    use volee_proto::settings::{SetParams, SettingsSet};
+    // Only the person is told what is asked below.
+    called_by(running, "nobody").await;
+    running.client = Client::connect(&running.socket).await.unwrap();
+    running.updates.close();
+    // The daemon hears it a little later: this is refused once no interface is open.
+    let mut said = String::new();
+    for _ in 0..TRIES {
+        let from_an_interface = SetParams {
+            key: "lead.answers".to_owned(),
+            value: Some(false.into()),
+        };
+        let asked = running.client.call::<SettingsSet>(from_an_interface).await;
+        said = asked.unwrap().message;
+        if said.contains("never by a command") {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the interface never closed: {said}");
+}
+
+/// The notifications shown, once `wanted` is among them.
+async fn told(running: &Running, wanted: &str) -> String {
+    for _ in 0..TRIES {
+        let said = std::fs::read_to_string(&running.notified).unwrap_or_default();
+        if said.contains(wanted) {
+            return said;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("{wanted} was never told");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn quiet_hours_taken_away_by_hand_end_at_once() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let mut running = start(AgentState::Working, true).await;
+    closes(&mut running).await;
+    let at = |hours: i64| {
+        let time = chrono::Local::now() + chrono::Duration::hours(hours);
+        time.format("%H:%M").to_string()
+    };
+    let sounds = running.files.join("sound.json");
+    let write = |hours: Option<String>| {
+        let said = json!({"quiet_hours": hours, "permission": {"enabled": true}});
+        std::fs::write(&sounds, said.to_string()).unwrap();
+    };
+    write(Some(format!("{}-{}", at(-2), at(2))));
+    let asked = asks_to_run(&running, "make later");
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(running.rung.load(SeqCst), 0, "it is quiet");
+    assert!(!running.notified.exists(), "it is quiet");
+    write(None);
+    told(&running, "make later").await;
+    assert_eq!(running.rung.load(SeqCst), 1);
+    asked.abort();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_came_while_the_notifications_were_off_is_not_told_later() {
+    let mut running = start(AgentState::Working, true).await;
+    closes(&mut running).await;
+    let write = |on: bool| {
+        let said = json!({"notifications": {"enabled": on}});
+        std::fs::write(running.files.join("settings.json"), said.to_string()).unwrap();
+    };
+    // The sound comes right before the notification: it says that the daemon saw it.
+    let sounds = json!({"permission": {"enabled": true}});
+    std::fs::write(running.files.join("sound.json"), sounds.to_string()).unwrap();
+    write(false);
+    let muted = asks_to_run(&running, "make muted");
+    for _ in 0..TRIES {
+        if running.rung.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!running.notified.exists(), "they are off");
+    write(true);
+    let heard = asks_to_run(&running, "make heard");
+    let said = told(&running, "make heard").await;
+    assert!(!said.contains("make muted"), "{said}");
+    muted.abort();
+    heard.abort();
+}
+
 /// The coordinator's session stopped, its worker ends its turn after it.
 async fn ends_under_a_stopped_coordinator(running: &mut Running) {
     turn(running, "s-api", &["UserPromptSubmit", "Stop"]).await;
@@ -1219,6 +1318,13 @@ async fn the_reports_on_a_project_ignored_since_are_not_shown() {
     }
     assert_eq!(told().await, 0);
     assert_eq!(wrong().await, 0);
+    // Taken back, it is there at the next reading: nothing was kept.
+    let path = ignored.path.clone();
+    let back = running.client.call::<ProjectsRestore>(ProjectRef { path });
+    let back = back.await.unwrap();
+    assert!(back.ok, "{}", back.message);
+    assert_eq!(told().await, 1);
+    assert_eq!(wrong().await, 1);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1340,4 +1446,86 @@ async fn a_coordinator_with_no_lead_opened_again_hears_its_workers() {
     .await;
     ends_under_a_stopped_coordinator(&mut running).await;
     assert!(is_resumed(&running).await, "its reports never reach it");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_agent_changes_a_setting_and_what_the_person_changes_is_in_every_interface() {
+    use volee_proto::settings::{SetParams, SettingsList, SettingsSet, Source, find};
+    let mut running = start(AgentState::Working, false).await;
+    let set = |key: &str, on: bool| SetParams {
+        key: key.to_owned(),
+        value: Some(on.into()),
+    };
+    // The lead, its coordinator and the worker: none widens what an agent may do.
+    for caller in ["s-lead", "s-coord", "s-api"] {
+        called_by(&mut running, caller).await;
+        for key in ["lead.answers", "animations"] {
+            let asked = running.client.call::<SettingsSet>(set(key, true));
+            let refused = asked.await.unwrap();
+            assert!(
+                !refused.ok && refused.message.contains("only the person"),
+                "{caller}, {key}: {refused:?}"
+            );
+        }
+        let listed = running.client.call::<SettingsList>(Empty {}).await.unwrap();
+        assert!(listed.iter().all(|s| s.refused.is_some()), "{listed:?}");
+    }
+    // The person: not from a program with no interface open, whatever it says.
+    called_by(&mut running, "nobody").await;
+    running.client = Client::connect(&running.socket).await.unwrap();
+    let mut refused = Vec::new();
+    for _ in 0..TRIES {
+        let typed = running
+            .client
+            .call::<SettingsSet>(set("lead.answers", true));
+        refused.push(typed.await.unwrap());
+        // The daemon hears a little later that the interface left.
+        if !refused.last().unwrap().ok {
+            break;
+        }
+        let back = running
+            .client
+            .call::<SettingsSet>(set("lead.answers", false));
+        back.await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let last = refused.last().unwrap();
+    assert!(
+        !last.ok && last.message.contains("never by a command"),
+        "{last:?}"
+    );
+    running.updates = running.client.take_notifications().unwrap();
+    let on = |s: &Snapshot| {
+        find(&s.settings, "lead.answers").is_some_and(volee_proto::settings::Setting::on)
+    };
+    // What was turned off just before may still be on in the answer: turned on again
+    // at once, it would be no change.
+    let first = running.client.call::<UiSubscribe>(Empty {}).await.unwrap();
+    if on(&first) {
+        until(&mut running.updates, |s| !on(s)).await;
+    }
+    let before = journal_of_settings(&running).await.len();
+    let done = running
+        .client
+        .call::<SettingsSet>(set("lead.answers", true));
+    let done = done.await.unwrap();
+    assert!(done.ok, "{done:?}");
+    let seen = until(&mut running.updates, on).await;
+    let row = find(&seen.settings, "lead.answers").unwrap();
+    assert_eq!((row.source, &row.refused), (Source::Chosen, &None));
+    let said = journal_of_settings(&running).await;
+    assert_eq!(said.len(), before + 1, "{said:?}");
+    let line = "lead.answers: off → on, in volee, from a terminal, not proven to be you";
+    assert!(said[0].starts_with(line), "{said:?}");
+}
+
+/// What the Journal says of the settings, the newest first.
+async fn journal_of_settings(running: &Running) -> Vec<String> {
+    let last = JournalParams {
+        before: None,
+        limit: 50,
+    };
+    let journal = running.client.call::<JournalList>(last).await.unwrap();
+    let of = journal.entries.into_iter().filter(|e| e.kind == "setting");
+    of.map(|entry| entry.message).collect()
 }

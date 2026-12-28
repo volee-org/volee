@@ -1,8 +1,8 @@
 //! What a mission without a coordinator is on screen: with one agent, that
 //! agent's own card and line; with several, a line of its own above them.
 
-use volee_proto::ui::{MissionCard, Place, Snapshot, UiAgent};
-use volee_proto::work::{Action, Origin, Step};
+use volee_proto::ui::{Changes, MissionCard, Place, Snapshot, UiAgent};
+use volee_proto::work::{Action, Origin, Step, TreeCard, VersionCard};
 
 use crate::app::{App, Status, TO_CLOSE};
 
@@ -29,6 +29,44 @@ fn on_its_own(agent: &UiAgent) -> bool {
 
 pub(super) fn works_for(agent: &UiAgent, card: &MissionCard) -> bool {
     agent.place == Place::Worker && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
+}
+
+const MERGED_IN_PART: &str = "Merged, but some of its work is not.";
+
+/// Whether it is part of the mission: one of its agents, or the one that
+/// coordinates them.
+fn is_of(agent: &UiAgent, card: &MissionCard) -> bool {
+    let place = matches!(agent.place, Place::Worker | Place::Mission);
+    place && agent.mission.as_ref() == Some(&card.name) && !is_node(agent)
+}
+
+/// Whether the work on a branch is in the branch it goes into.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Landed {
+    /// It is, in this one when it has a name.
+    In(Option<String>),
+    /// It is not.
+    Not,
+}
+
+impl Landed {
+    /// What git said of the branch of `agent`; `None` when that proves nothing,
+    /// as for a branch that has nothing its base does not have.
+    fn of(agent: &UiAgent) -> Option<Self> {
+        let changes = agent.changes?;
+        if changes.merged && agent.merged_commit.is_some() {
+            let base = crate::draw::merged_into(agent);
+            return Some(Self::In(base.map(str::to_owned)));
+        }
+        (changes.dirty || changes.ahead > 0 && !changes.merged).then_some(Self::Not)
+    }
+}
+
+/// `shop-api, shop-web`, each once.
+fn listed(mut repos: Vec<String>) -> String {
+    repos.sort_unstable();
+    repos.dedup();
+    repos.join(", ")
 }
 
 /// Whether this agent is listed whatever the person reads or hides: it runs,
@@ -70,7 +108,7 @@ pub(crate) fn with_nodes(mut snapshot: Snapshot) -> Snapshot {
         let folder = card.trees.first().map(|tree| tree.folder.clone());
         nodes.push(UiAgent {
             session_id: id,
-            name: Some(card.name.clone()),
+            name: Some(card.called().to_owned()),
             place: Place::Mission,
             parent: card.parent.clone(),
             mission: Some(card.name.clone()),
@@ -98,13 +136,16 @@ pub(crate) fn folder_name(path: &std::path::Path) -> Option<String> {
     path.file_name().map(|n| n.to_string_lossy().into_owned())
 }
 
-/// The name of a mission on screen: that of the version it prepares, else its
-/// own.
+/// The name of a mission on screen: the one somebody gave it, with the version it
+/// prepares beside, else that of the version, else the one it was opened with.
 pub(crate) fn title_of(card: &MissionCard) -> String {
     let version = card.version.as_ref().map(|card| &card.version);
-    version
-        .and_then(|v| Some(format!("{} {}", folder_name(&v.repo)?, v.number)))
-        .unwrap_or_else(|| card.name.clone())
+    let version = version.and_then(|v| Some(format!("{} {}", folder_name(&v.repo)?, v.number)));
+    match (&card.shown, version) {
+        (Some(name), Some(version)) => format!("{name} · {version}"),
+        (None, Some(version)) => version,
+        (_, None) => card.called().to_owned(),
+    }
 }
 
 /// How many of its actions are done, in progress and not started, asked or
@@ -177,6 +218,174 @@ impl App {
             .filter(|card| is_node(agent) || stands_alone(card) && works_for(agent, card))
     }
 
+    /// The open mission this line is, one with a coordinator too.
+    pub(crate) fn card_of(&self, agent: &UiAgent) -> Option<&MissionCard> {
+        self.mission_shown(agent).or_else(|| {
+            let name = agent.mission.as_ref();
+            let name = name.filter(|_| agent.place == Place::Mission)?;
+            self.card(name)
+        })
+    }
+
+    /// What is known of the work of a mission on the branch it has in each
+    /// repository, with the name of that repository.
+    fn landings(&self, card: &MissionCard) -> Vec<(String, Option<Landed>)> {
+        if card.trees.is_empty() {
+            // Of before a mission had a branch: each agent has its own.
+            let team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+            let wrote = team.filter(|a| a.wrote || Landed::of(a).is_some());
+            return wrote
+                .map(|a| (a.repo.clone().unwrap_or_default(), Landed::of(a)))
+                .collect();
+        }
+        let shown = card.trees.iter().filter(|tree| tree.shown);
+        shown
+            .map(|tree| {
+                let landed = self.reads(card, tree).and_then(Landed::of);
+                (folder_name(&tree.repo).unwrap_or_default(), landed)
+            })
+            .collect()
+    }
+
+    /// The agent whose numbers are those of the branch `tree`: it works, or
+    /// worked, right on it. Whoever coordinates the mission may be that one.
+    pub(super) fn reads(&self, card: &MissionCard, tree: &TreeCard) -> Option<&UiAgent> {
+        let repo = folder_name(&tree.repo);
+        // The branch has the same name in every repository of the mission.
+        let names = card.trees.iter().map(|tree| folder_name(&tree.repo));
+        let one = names.filter(|name| *name == repo).count() == 1;
+        let here = |a: &UiAgent| {
+            a.folder().starts_with(&tree.folder) || card.trees.len() == 1 || one && a.repo == repo
+        };
+        let on = |a: &&UiAgent| {
+            is_of(a, card)
+                && !on_its_own(a)
+                && a.changes.is_some()
+                && a.branch.as_ref() == Some(&tree.branch)
+                && here(a)
+        };
+        let team = self.snapshot.agents.iter().filter(on);
+        team.max_by_key(|a| (a.alive, a.since))
+    }
+
+    /// Whether an agent of the mission has something that is not on its
+    /// branches: a change not committed, or a commit it did not deliver. Whoever
+    /// coordinates it counts when it is on one of them.
+    fn holds_work(&self, card: &MissionCard) -> bool {
+        let on = |a: &UiAgent| {
+            let mut trees = card.trees.iter();
+            let its = |t: &TreeCard| a.branch.as_ref() == Some(&t.branch) && !on_its_own(a);
+            card.trees.is_empty() || trees.any(its)
+        };
+        let left = |a: &UiAgent, c: Changes| c.dirty || c.ahead > 0 && !c.merged && !on(a);
+        let mut shown = card.trees.iter().filter(|tree| tree.shown);
+        let mut team = self.snapshot.agents.iter().filter(|a| works_for(a, card));
+        team.any(|a| a.changes.is_some_and(|changes| left(a, changes)))
+            || shown.any(|tree| {
+                let changes = self.reads(card, tree).and_then(|a| a.changes);
+                changes.is_some_and(|changes| changes.dirty)
+            })
+    }
+
+    /// Whether nothing is missing for its merge, all of it known: every action is
+    /// done, nobody works or waits, whoever coordinates it included, everything is
+    /// committed and delivered, and a version has its tests.
+    fn is_ready(&self, card: &MissionCard) -> bool {
+        let mut asked = card.actions.iter().filter(|a| !a.release);
+        let done = asked.clone().any(|a| a.state == Step::Done)
+            && asked.all(|a| a.state == Step::Done || super::doer::is_offered(a));
+        let rests = |a: &UiAgent| {
+            let status = self.own_status(a);
+            status != Status::Working
+                && !status.waits_for_you()
+                && crate::draw::zoom::running(a) == 0
+        };
+        let known = |a: &UiAgent| a.place != Place::Worker || a.changes.is_some();
+        let work = self.landings(card);
+        done && !work.is_empty()
+            && work.iter().all(|(_, w)| *w == Some(Landed::Not))
+            && !self.holds_work(card)
+            && self
+                .snapshot
+                .agents
+                .iter()
+                .filter(|a| is_of(a, card))
+                .all(|a| rests(a) && known(a))
+            && card.version.as_ref().is_none_or(VersionCard::ready)
+    }
+
+    /// What became of the work of a mission, in a sentence, in every repository
+    /// it has a branch in. Only what is known: nobody reads the branch of a
+    /// mission once those who worked right on it are gone, and nothing is said of
+    /// it then.
+    pub(crate) fn published(&self, card: &MissionCard) -> Option<String> {
+        const NOT: &str = "Not published yet.";
+        let version = card.version.as_ref();
+        let number = version.map(|version| version.version.number.as_str());
+        if let Some(number) = number.filter(|_| version.is_some_and(VersionCard::released)) {
+            return Some(format!("Published, {number}."));
+        }
+        let (mut merged, mut open, mut unknown) = (Vec::new(), Vec::new(), 0);
+        let mut into = Vec::new();
+        for (repo, landed) in self.landings(card) {
+            match landed {
+                Some(Landed::In(base)) => {
+                    merged.push(repo);
+                    into.push(base);
+                }
+                Some(Landed::Not) => open.push(repo),
+                None => unknown += 1,
+            }
+        }
+        let held = self.holds_work(card);
+        let said = if merged.is_empty() {
+            if open.is_empty() {
+                return None;
+            } else if self.is_ready(card) {
+                "Ready to merge.".to_owned()
+            } else if unknown > 0 && !open.is_empty() {
+                format!("Not published yet in {}.", listed(open))
+            } else {
+                NOT.to_owned()
+            }
+        } else if merged.iter().any(|repo| open.contains(repo)) {
+            // Two branches in one repository: neither can be named.
+            NOT.to_owned()
+        } else if !open.is_empty() {
+            format!("Merged in {}, not in {}.", listed(merged), listed(open))
+        } else if unknown > 0 {
+            format!("Merged in {}.", listed(merged))
+        } else if held {
+            MERGED_IN_PART.to_owned()
+        } else if let Some(number) = number {
+            format!("Merged, {number}.")
+        } else {
+            let base = into.pop().flatten();
+            let base = base.filter(|base| into.iter().all(|other| other.as_ref() == Some(base)));
+            base.map_or_else(
+                || "Merged.".to_owned(),
+                |base| format!("Merged into {base}."),
+            )
+        };
+        Some(said)
+    }
+
+    /// The same for one of its branches, beside its name.
+    pub(crate) fn published_in(&self, card: &MissionCard, tree: &TreeCard) -> Option<String> {
+        if card.trees.iter().filter(|tree| tree.shown).count() < 2 {
+            return self.published(card);
+        }
+        let on_it = self.reads(card, tree)?;
+        let dirty = on_it.changes.is_some_and(|changes| changes.dirty);
+        Some(match Landed::of(on_it)? {
+            Landed::In(_) if dirty => MERGED_IN_PART.to_owned(),
+            Landed::In(Some(base)) => format!("Merged into {base}."),
+            Landed::In(None) => "Merged.".to_owned(),
+            Landed::Not if self.is_ready(card) => "Ready to merge.".to_owned(),
+            Landed::Not => "Not published yet.".to_owned(),
+        })
+    }
+
     /// The mission this line is: the one its only agent works for, or the one
     /// written above its agents.
     pub(crate) fn mission_shown(&self, agent: &UiAgent) -> Option<&MissionCard> {
@@ -214,10 +423,29 @@ impl App {
         agent.place == Place::Lead || self.is_mission(agent)
     }
 
-    /// The name a line has: that of the mission it is, else the agent's.
+    /// The name a line has: that of the mission it is, else the agent's. The
+    /// session of a coordinator keeps its name when its mission is given another
+    /// one: its line has the new one.
     pub(crate) fn title(&self, agent: &UiAgent) -> String {
+        let renamed = || {
+            let name = agent.mission.as_deref();
+            let name = name.filter(|_| agent.place == Place::Mission)?;
+            self.card(name).filter(|card| card.shown.is_some())
+        };
         self.mission_shown(agent)
+            .or_else(renamed)
             .map_or_else(|| Self::name(agent), title_of)
+    }
+
+    /// What people call the mission opened as `name` (ADR 0068).
+    pub(crate) fn mission_called<'a>(&'a self, name: &'a str) -> &'a str {
+        volee_proto::mission::called(&self.snapshot.missions, name)
+    }
+
+    /// The same for the mission of `agent`, empty when it has none.
+    pub(crate) fn mission_named<'a>(&'a self, agent: &'a UiAgent) -> &'a str {
+        let name = agent.mission.as_deref();
+        name.map_or("", |name| self.mission_called(name))
     }
 
     /// The branch of an agent, once something is written on it: before that,
@@ -264,7 +492,7 @@ impl App {
                 said
             });
         }
-        let clean = |c: volee_proto::ui::Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
+        let clean = |c: Changes| c.files == 0 && c.ahead == 0 && !c.dirty;
         match &agent.branch {
             Some(branch)
                 if on_its_own(agent) && agent.wrote && agent.changes.is_some_and(clean) =>
@@ -278,7 +506,13 @@ impl App {
     /// The agent that works, or worked, right on the branch of the mission: its
     /// numbers are those of the mission.
     pub(crate) fn work_on(&self, card: &MissionCard) -> Option<&UiAgent> {
-        let on = |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some();
+        // One linked to it by hand is on a branch the mission knows nothing of.
+        let known = |a: &UiAgent| {
+            let mut trees = card.trees.iter();
+            card.trees.is_empty() || trees.any(|tree| Some(&tree.branch) == a.branch.as_ref())
+        };
+        let on =
+            |a: &&UiAgent| works_for(a, card) && !on_its_own(a) && a.changes.is_some() && known(a);
         let team = self.snapshot.agents.iter().filter(on);
         team.max_by_key(|a| (a.alive, a.since))
     }
@@ -335,7 +569,7 @@ impl App {
         }
         // An agent cut in the middle of a turn did not finish, and may have left
         // work all the same.
-        let holds = |c: volee_proto::ui::Changes| c.dirty || c.ahead > 0 && !c.merged;
+        let holds = |c: Changes| c.dirty || c.ahead > 0 && !c.merged;
         team.iter().all(|agent| {
             !agent.alive
                 && self.own_status(agent) == Status::Gone

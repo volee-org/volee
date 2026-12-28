@@ -19,12 +19,18 @@ fn read(snapshot: &Snapshot) -> App {
 
 /// The agents the interface lists, the ones that need the person first, as the
 /// daemon said them: the lines the interface adds for the missions are no
-/// agents.
+/// agents. Without the words of their messages: what a command prints goes to
+/// files and to other programs, and they may quote anything.
 pub fn listed(snapshot: &Snapshot) -> Vec<UiAgent> {
     let app = read(snapshot);
     let said = |id: &str| snapshot.agents.iter().find(|a| a.session_id == id);
     let rows = app.urgent().into_iter();
-    rows.filter_map(|a| said(&a.session_id)).cloned().collect()
+    let listed = rows.filter_map(|a| said(&a.session_id)).cloned();
+    let without = |agent| UiAgent {
+        last_said: None,
+        ..agent
+    };
+    listed.map(without).collect()
 }
 
 /// One line per listed agent. `command` is how this program is called.
@@ -38,7 +44,7 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
             [
                 App::name(agent),
                 role(agent).to_owned(),
-                agent.mission.clone().unwrap_or_default(),
+                app.mission_named(agent).to_owned(),
                 app.words(agent, app.status(agent)),
                 place_of(agent),
                 agent.branch.clone().unwrap_or_default(),
@@ -52,6 +58,15 @@ pub fn agents(snapshot: &Snapshot, command: &str) -> String {
         ["NAME", "ROLE", "MISSION", "STATE", "REPOSITORY", "BRANCH"],
         &rows,
     )
+}
+
+/// `volee-0.28 (proto)`: what it is called, and what its branch and its folder are,
+/// when that is another name.
+fn named(mission: &MissionCard) -> String {
+    match &mission.shown {
+        Some(called) => format!("{called} ({})", mission.name),
+        None => mission.name.clone(),
+    }
 }
 
 /// The open missions, and the closed ones when `all`, else how many there
@@ -85,7 +100,7 @@ pub fn missions(snapshot: &Snapshot, all: bool, command: &str) -> String {
                 };
                 let objective = mission.objective.as_deref().unwrap_or_default();
                 [
-                    mission.name.clone(),
+                    named(mission),
                     count,
                     fit(objective.lines().next().unwrap_or_default(), 70),
                 ]
@@ -109,7 +124,7 @@ pub fn missions(snapshot: &Snapshot, all: bool, command: &str) -> String {
         .map(|mission| {
             [
                 mission.closed_on.clone().unwrap_or_default(),
-                mission.name.clone(),
+                named(mission),
                 mission.summary.clone().unwrap_or_default(),
             ]
         })
@@ -170,6 +185,19 @@ mod tests {
             },
         ];
         snapshot
+    }
+
+    #[test]
+    fn a_command_prints_no_word_of_a_message() {
+        let mut snapshot = snapshot();
+        for agent in &mut snapshot.agents {
+            agent.last_said = Some("I told cart-api HELLO.".to_owned());
+        }
+        let listed = listed(&snapshot);
+        assert_ne!(listed, []);
+        let printed = serde_json::to_string(&listed).unwrap();
+        assert!(!printed.contains("HELLO"), "{printed}");
+        assert!(!agents(&snapshot, "volee").contains("HELLO"));
     }
 
     #[test]

@@ -535,7 +535,7 @@ pub struct Settings {
     #[serde(default)]
     pub back: String,
     /// The key that opens the requests that wait from the live view, such as
-    /// `f2`; empty for that default.
+    /// `alt+n`; empty when there is none, and `n` does it in NORMAL.
     #[serde(default)]
     pub requests: String,
     /// Whether the terminal interface animates; `false` until the daemon says.

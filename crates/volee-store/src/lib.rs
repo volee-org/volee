@@ -10,6 +10,7 @@ mod descriptions;
 mod error;
 mod history;
 mod hooks;
+mod kept;
 mod launches;
 mod letters;
 mod migrations;
@@ -22,7 +23,7 @@ mod risk;
 mod store;
 mod went_on;
 
-pub use actions::{JournalEntry, NewJournalEntry};
+pub use actions::{Delivery, JournalEntry, NewJournalEntry};
 pub use branches::CachedPullRequest;
 pub use descriptions::StoredDescription;
 pub use error::StoreError;

@@ -7,6 +7,7 @@ multiplexer (the pane that has the focus, the panes there are), never from volee
 """
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -44,8 +45,10 @@ class Mux:
     def client(self, command, cols=200, rows=50):
         """The multiplexer's own client, in a window of the journey's tmux."""
         pairs = ["{}={}".format(k, v) for k, v in self.env.items() if k.startswith(("XDG_", "TUIOS_", "HERDR_"))]
-        return self.j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", *pairs, *command],
+        pane = self.j.window(["env", "-u", "TMUX", "-u", "TMUX_PANE", *pairs, *command],
                              cols=cols, rows=rows, name=self.name)
+        pane.framed = True  # See nomux.mode.
+        return pane
 
     def shift_enter(self, ui):
         """The key as the terminal around the multiplexer sends it."""
@@ -255,12 +258,12 @@ def run(j, kind):
 
 
 def named_on_top(screen, agent, multiplexer):
-    """Whether the top line of the view of `agent` says it runs in `multiplexer`:
-    `━━ ○ idle  <agent>  ·  repo alpha  ·  in tmux ━━━ 100x28 ━━`. That line alone counts."""
-    top = next((line for line in screen.splitlines() if "━━ " in line), "")
-    said, _, _ = top.partition("━━ ")[2].partition(" ━")
-    parts = said.split("  ·  ")
-    return parts[0].split()[-1:] == [agent] and parts[-1] == "in " + multiplexer
+    """Whether the title of the conversation with `agent` ends with the multiplexer it runs in:
+    `╔═ ○ idle  <agent>  ·  repo alpha  ·  in tmux ═══ 98x26 ══╗` in a window, `━ NORMAL  ○ idle ...`
+    on the whole screen. That line alone counts."""
+    title = r"(?:╔═|━ (?:NORMAL|INSERT) ) .*?  " + re.escape(agent) + r"((?:  ·  .*?)?) *(?:[═━╗]|$)"
+    said = re.search(title, screen, re.MULTILINE)
+    return bool(said) and said[1].split("  ·  ")[-1] == "in " + multiplexer
 
 
 def steps(j, mux):
@@ -274,8 +277,8 @@ def steps(j, mux):
     # ---- Enter: in volee ----------------------------------------------------------------
     j.require("Enter opens the agent in volee", K.open_view(j, ui, agent))
     j.check("the top line of the view names the multiplexer",
-            j.wait(lambda: named_on_top(ui.screen(), agent.name, mux.name), 15),
-            [line for line in ui.screen().splitlines() if "━━ " in line][:1])
+            j.wait(lambda: named_on_top(ui.screen(), agent.name, mux.name), 15), ui.screen()[:400])
+    j.require("i writes to it", N.write(ui, agent.name))
     j.check("volee stays in front", mux.focused() == volee, mux.focused())
     text = "Reply OK only, no tools. Tag " + mux.name
     ui.type(text)
@@ -283,8 +286,7 @@ def steps(j, mux):
     j.check("what is typed reaches the agent", K.submitted(j, agent, text))
     j.require("the agent answers", K.rest(j, agent))
     j.say(ui.screen())
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", ui.lacks("keys go to " + agent.name))
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, agent.name))
     j.check("the agent is still there, in its pane",
             agent.listed() is not None and there in mux.panes())
 
@@ -306,8 +308,7 @@ def steps(j, mux):
     N.adopt_id(j, found)
     j.check("it opens at once inside volee", N.opened(ui, worker))
     j.check("no tab was opened", set(mux.panes()) == before, mux.panes())
-    ui.keys("ctrl+q")
-    j.check("ctrl+q gives the list back", N.closed(ui, worker))
+    j.check("ctrl+q gives the list back", N.leave(ui, worker))
     j.check("the worker lives", N.session_alive(j, worker))
 
     # ---- shift+enter, then p: one tab of the multiplexer --------------------------------

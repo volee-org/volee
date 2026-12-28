@@ -2,8 +2,8 @@
 
 A real haiku session runs in a Rex session no client displays (80x24, no owner), and volee in
 another one, which the journey sets to 100x30 and then 190x50 (Rex applies a size to a
-pane nobody owns). Enter opens the view: Rex reports the agent's pane at the view's size,
-owned by volee, the agent's own screen fills the view, and a key reaches the agent. `ctrl+q`
+pane nobody owns). Enter opens the view: Rex reports the agent's pane at the size of the inside
+of the window, then, after `f`, of the whole screen, owned by volee; a key reaches the agent. `ctrl+q`
 gives the pane back at 80x24 with no owner, and the agent is still there. The pane is read
 from Rex (`terminal.size`), never from volee.
 
@@ -18,6 +18,7 @@ import os
 
 import journey as J
 import livekit as K
+import nomux as N
 
 TAG = os.environ.get("VOLEE_R4_TAG", "after")
 CAPTURES = os.environ.get("VOLEE_R4_CAPTURES")
@@ -39,6 +40,12 @@ def size_of(j, pane):
     """(columns, rows, owner) of a pane, as Rex says."""
     now = terminal(j, pane, "size")
     return now.get("columns"), now.get("rows"), now.get("owner")
+
+
+def inside(columns, rows):
+    """The room of the agent's screen in its window: 95 % of the screen over the bottom line,
+    without the frame."""
+    return columns * 95 // 100 - 2, (rows - 1) * 95 // 100 - 2
 
 
 def save(name, text):
@@ -67,21 +74,35 @@ def run(j):
                   j.wait(lambda: size_of(j, ui)[:2] == (columns, rows), 10))
         j.require("volee lists the agent at " + name, ui.sees(agent.name, timeout=20))
         j.require("Enter opens its live view", K.open_view(j, ui, agent))
-        j.wait(lambda: size_of(j, agent.pane)[:2] == (columns, rows - 2), 10)
+        # An older volee has no window: its view is the whole screen from the start.
+        wanted = inside(columns, rows) if strict else (columns, rows - 2)
+        j.wait(lambda: size_of(j, agent.pane)[:2] == wanted, 10)
         during = size_of(j, agent.pane)
         j.say("pane during the view at {}: {}".format(name, during))
         save(name, ui.screen())
         if strict:
-            j.check("while the view is open Rex has the pane at the view's size, " + name,
-                    during[:2] == (columns, rows - 2), during)
+            j.check("while the view is open Rex has the pane at the size of the inside of the "
+                    "window, " + name, during[:2] == wanted, (during, wanted))
             j.check("and volee owns the block", during[2] is not None, during)
             j.check("the view shows no frame note", not ui.sees("the pane is", timeout=1))
+            ui.keys("f")
+            j.check("f gives it the whole screen, and the pane follows, " + name,
+                    j.wait(lambda: size_of(j, agent.pane)[:2] == (columns, rows - 2), 10),
+                    size_of(j, agent.pane))
+            ui.keys("f")
+            j.check("f again gives the window back, and the pane follows, " + name,
+                    j.wait(lambda: size_of(j, agent.pane)[:2] == wanted, 10),
+                    size_of(j, agent.pane))
+            j.require("i writes to the agent", N.write(ui, agent.name))
             text = "Reply OK only, no tools. Tag size" + str(columns)
             ui.type(text)
             ui.keys("Enter")
             j.check("a key still reaches the agent at " + name, K.submitted(j, agent, text))
             j.require("the agent answers", K.rest(j, agent))
-        ui.keys("ctrl+q")
+        if strict:
+            N.leave(ui, agent.name)
+        else:
+            ui.keys("ctrl+q")
         j.wait(lambda: size_of(j, agent.pane)[:2] == (80, 24), 10)
         after = size_of(j, agent.pane)
         j.say("pane after ctrl+q at {}: {}".format(name, after))

@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use volee_core::AgentState;
 use volee_proto::records::LaunchRecord;
-use volee_proto::ui::{Place, Snapshot, UiAgent};
+use volee_proto::ui::{MayBe, Place, Snapshot};
 use volee_proto::work::{Action, Step};
 use volee_store::{LetterState, NewLetter, StoredLetter, WentOn};
 
@@ -19,6 +19,7 @@ use super::under_way::STARTS_MS;
 use super::{begin, letter_key, received, record_of};
 use crate::digest::Digest;
 use crate::letters::{Post, REMINDER, VOLEE};
+use crate::prepare::cards::{is_card_of, was_started};
 use crate::reports::{StopFacts, settled};
 use crate::support::blocking;
 use crate::trees::ONE;
@@ -57,6 +58,46 @@ enum Way {
 /// since it has it: that turn was cut.
 const CUT_MS: i64 = 60_000;
 
+/// Whether the agent of `launch` did not start yet, and still may: its project
+/// is prepared, or that waits for the person, who reads why on its card. However
+/// long it takes, it is not lost. `false` once it was to be started and nothing
+/// showed it, and for one that has no such card.
+pub(crate) fn may_still_start(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let mut cards = snapshot.agents.iter().filter(|a| is_card_of(launch, a));
+    cards.any(|a| {
+        a.preparation
+            .as_ref()
+            .is_some_and(|view| !was_started(view))
+    })
+}
+
+/// Why an action is said missed when nothing showed the agent launched for it.
+const NEVER_CAME: &str = "it was launched, and never came";
+
+/// The same, while a session may be that agent: who reads it must not have the work
+/// done twice, and only the person can say what the session is.
+const MAY_RUN: &str = "it may run: a session has its name and its folder, and nothing proves \
+                       that it is that one. Do not give it again: the person says what it is, \
+                       with L on it";
+
+/// The key of the letter that says so at `now`. A reason that takes the place of the one
+/// `action` has is another letter, as often as it changes: who reads the last one must
+/// not be left with what the one before asked.
+fn missed_key(mission: &str, action: &Action, now: i64) -> String {
+    let first = format!("missed:{}", letter_key(mission, action));
+    match action.missed {
+        None => first,
+        Some(_) => format!("{first}:{now}"),
+    }
+}
+
+/// Whether a session that runs may be the agent of `launch`, which nothing proves.
+fn may_run(snapshot: &Snapshot, launch: &LaunchRecord) -> bool {
+    let of = |its: &MayBe| its.launch == launch.id && its.went_from.is_none();
+    let mut agents = snapshot.agents.iter().filter(|a| a.alive);
+    agents.any(|a| a.may_be.as_ref().is_some_and(of))
+}
+
 /// What becomes of an action that is on its way to the agent of `launch`, or
 /// that it missed: a late sign still counts.
 fn of_one_sent(
@@ -74,17 +115,25 @@ fn of_one_sent(
     let agent = next::agent_of(snapshot, launch);
     let since = action.started_at.unwrap_or(action.at);
     match way {
-        Way::Launch { heard } => {
-            let comes =
-                |a: &UiAgent| a.preparation.is_some() || a.state == Some(AgentState::Launching);
-            match agent {
-                Some(agent) if comes(agent) && !heard => None,
-                Some(_) => Some(Need::Got(since)),
-                None if *heard => Some(Need::Got(since)),
-                None if now - since >= STARTS_MS => missed("it was launched, and never came"),
-                None => None,
+        Way::Launch { heard: true } => Some(Need::Got(since)),
+        Way::Launch { heard: false } if may_still_start(snapshot, launch) => None,
+        // A card that is left stands for an agent that nothing showed.
+        Way::Launch { heard: false } => match agent.filter(|a| a.preparation.is_none()) {
+            Some(agent) if agent.state == Some(AgentState::Launching) => None,
+            Some(_) => Some(Need::Got(since)),
+            // As long as its client may still say which session came.
+            None if now - launch.starts_at.map_or(since, |at| at.max(since)) < STARTS_MS => None,
+            None => {
+                let (why, other) = if may_run(snapshot, launch) {
+                    (MAY_RUN, NEVER_CAME)
+                } else {
+                    (NEVER_CAME, MAY_RUN)
+                };
+                // The person said what that session is, it ended, or one came.
+                let changed = action.missed.as_deref() == Some(other);
+                (!said || changed).then(|| Need::Missed(why.to_owned()))
             }
-        }
+        },
         Way::Letter(None) => (!said).then_some(Need::Leave),
         Way::Letter(Some(letter)) => {
             let why = letter.why.as_deref();
@@ -443,7 +492,7 @@ impl Keeper {
                         .find(|l| Some(&l.id) == action.agent.as_ref());
                     let agent = agent.map_or("its agent", |l| l.name.as_str());
                     let text = next::missed(mission, action, agent, why, &self.program);
-                    let key = format!("missed:{}", letter_key(&mission.id, action));
+                    let key = missed_key(&mission.id, action, now);
                     self.leave(snapshot, above, (key, VOLEE), text, now)?;
                 }
                 Ok(written)
@@ -506,6 +555,7 @@ pub(crate) fn wait_for_an_agent(
 
 #[cfg(test)]
 mod tests {
+    use volee_proto::prepare::{Phase, Preparation};
     use volee_proto::ui::UiAgent;
     use volee_proto::work::{Asker, Origin};
 
@@ -990,5 +1040,178 @@ mod tests {
             of(launched(), action(Some("late")), true),
             Some(Need::Got(sent_at))
         );
+    }
+
+    /// A launch whose agent has no session yet.
+    fn unproven() -> LaunchRecord {
+        LaunchRecord {
+            session_id: None,
+            ..launch()
+        }
+    }
+
+    /// A session of the same name, which may be that agent when `may_be` says so.
+    fn namesake(may_be: bool) -> UiAgent {
+        UiAgent {
+            session_id: "other".to_owned(),
+            name: Some("api".to_owned()),
+            alive: true,
+            state: Some(AgentState::Working),
+            may_be: may_be.then(|| MayBe {
+                launch: "l".to_owned(),
+                place: Place::Worker,
+                mission: Some("cart".to_owned()),
+                went_from: None,
+            }),
+            ..UiAgent::default()
+        }
+    }
+
+    /// What the action `launch` was made for, of ten minutes ago, needs.
+    fn of_launch(launch: LaunchRecord, agents: Vec<UiAgent>, missed: Option<&str>) -> Option<Need> {
+        let snapshot = Snapshot {
+            agents,
+            ..Snapshot::default()
+        };
+        let action = Action {
+            id: 1,
+            agent: Some("l".to_owned()),
+            started_by: Some(Asker::person()),
+            started_at: Some(NOW - 600_000),
+            missed: missed.map(str::to_owned),
+            ..Action::default()
+        };
+        let ways = HashMap::from([(1, Way::Launch { heard: false })]);
+        let m = mission(vec![action], true);
+        let mut all = needs(&snapshot, &HashMap::new(), &m, &[launch], &ways, NOW);
+        assert!(all.len() < 2, "{all:?}");
+        all.pop().map(|(_, need)| need)
+    }
+
+    /// The same, by the card that stands for the agent. Another of its name runs,
+    /// and is not the one.
+    fn of_one_that_starts(card: Option<Preparation>, state: AgentState) -> Option<Need> {
+        let mut agents = vec![namesake(false)];
+        agents.extend(card.map(|view| UiAgent {
+            session_id: "launch:l".to_owned(),
+            name: Some("api".to_owned()),
+            launch: Some("l".to_owned()),
+            preparation: Some(view),
+            state: Some(state),
+            ..UiAgent::default()
+        }));
+        of_launch(unproven(), agents, None)
+    }
+
+    fn preparing(phase: Phase, step: &str) -> Preparation {
+        Preparation {
+            launch: "l".to_owned(),
+            phase,
+            step: step.to_owned(),
+            since: NOW - 500_000,
+            why: Some("exit 1".to_owned()),
+            ..Preparation::default()
+        }
+    }
+
+    #[test]
+    fn an_agent_whose_project_is_prepared_for_long_is_not_lost() {
+        for phase in [Phase::Queued, Phase::Running, Phase::Ready] {
+            let card = preparing(phase, "npm ci");
+            let need = of_one_that_starts(Some(card), AgentState::Launching);
+            assert_eq!(need, None, "{phase:?}");
+        }
+    }
+
+    #[test]
+    fn an_agent_that_waits_for_long_for_the_yes_of_the_person_is_not_lost() {
+        let asks = AgentState::NeedsInput {
+            request: volee_core::state::InputRequest::Question,
+        };
+        let card = preparing(Phase::Asks, "npm ci");
+        assert_eq!(of_one_that_starts(Some(card), asks), None);
+    }
+
+    /// Its action is not said lost: its card says why it did not start, and asks
+    /// the person what to do.
+    #[test]
+    fn a_preparation_that_failed_or_was_stopped_is_said_by_its_card() {
+        for (phase, state, says) in [
+            (
+                Phase::Failed,
+                AgentState::Failed,
+                "it did not start: npm ci failed, exit 1",
+            ),
+            (
+                Phase::Cancelled,
+                AgentState::Stopped,
+                "you stopped its preparation: it did not start",
+            ),
+        ] {
+            let card = preparing(phase, "npm ci");
+            assert!(phase.needs_the_person());
+            assert_eq!(crate::prepare::cards::words(&card), says);
+            assert_eq!(of_one_that_starts(Some(card), state), None, "{phase:?}");
+        }
+    }
+
+    #[test]
+    fn an_agent_that_never_came_is_said_lost_whether_a_card_is_left_or_not() {
+        let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
+        assert_eq!(of_one_that_starts(None, AgentState::Failed), lost);
+        // Its project was ready, it was to be started, and nothing showed it.
+        let card = preparing(Phase::Failed, crate::prepare::STARTING);
+        assert_eq!(of_one_that_starts(Some(card), AgentState::Failed), lost);
+    }
+
+    #[test]
+    fn an_agent_that_a_session_may_be_is_not_said_lost() {
+        let in_doubt = Some(Need::Missed(MAY_RUN.to_owned()));
+        let sees = |may_be, missed| of_launch(unproven(), vec![namesake(may_be)], missed);
+        assert_eq!(sees(true, None), in_doubt);
+        assert_eq!(sees(true, Some(MAY_RUN)), None, "said once");
+        // It is seen a little after the other was said.
+        assert_eq!(sees(true, Some(NEVER_CAME)), in_doubt);
+        // Who coordinates cannot say what it is, and must not have it done twice.
+        assert!(MAY_RUN.contains("Do not give it again: the person says"));
+        // Its client may still say which one came.
+        let starting = LaunchRecord {
+            starts_at: Some(NOW - 1_000),
+            ..unproven()
+        };
+        assert_eq!(of_launch(starting, vec![namesake(false)], None), None);
+    }
+
+    #[test]
+    fn what_the_person_says_of_that_session_settles_the_action() {
+        // It is that agent: its action reached it.
+        let its = LaunchRecord {
+            session_id: Some("other".to_owned()),
+            ..launch()
+        };
+        let reached = Some(Need::Got(NOW - 600_000));
+        assert_eq!(
+            of_launch(its, vec![namesake(false)], Some(MAY_RUN)),
+            reached
+        );
+        // It is not: now it is said lost, once, and by a letter of its own.
+        let lost = Some(Need::Missed(NEVER_CAME.to_owned()));
+        let sees = |missed| of_launch(unproven(), vec![namesake(false)], Some(missed));
+        assert_eq!(sees(MAY_RUN), lost);
+        assert_eq!(sees(NEVER_CAME), None, "said once");
+        let key = |missed: Option<&str>, now| {
+            let missed = missed.map(str::to_owned);
+            missed_key(
+                "m",
+                &Action {
+                    missed,
+                    ..Action::default()
+                },
+                now,
+            )
+        };
+        assert_eq!(key(None, 1), key(None, 2), "the first is said once");
+        assert_ne!(key(None, 1), key(Some(NEVER_CAME), 1));
+        assert_ne!(key(Some(MAY_RUN), 1), key(Some(MAY_RUN), 2));
     }
 }

@@ -5,7 +5,7 @@ records its environment before it starts volee: the proof, with the screens that
 say "No multiplexer here"). From the guided start, Enter on step 4 opens the setup session in
 volee, as a background session (`claude --bg`) shown by `claude attach` in the terminal volee
 holds; `ctrl+q` gives the list back and the session lives; Enter opens it again. A worker
-started with `+` opens in volee too, what is typed reaches it (proved by its transcript, never
+started with `+` opens in volee too, what is typed after `i` reaches it (proved by its transcript, never
 by its answer), `ctrl+q` leaves it running and Enter opens it again.
 
     python3 journeys/no_multiplexer.py
@@ -40,7 +40,7 @@ def run(j):
     ui.keys("Enter")
     j.require("choices", ui.sees("your choices"))
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     j.config()
@@ -53,8 +53,8 @@ def run(j):
     j.require("the setup session opens in volee: Claude Code's screen is in its frame",
               N.opened(ui, SETUP, 90))
     ui.show("the setup session in volee")
-    j.check("the foot says LIVE, whose keys, and ctrl+q back; the header names a terminal",
-            ui.sees("▸ terminal", SETUP))
+    j.check("it opens in NORMAL, and the title names the session",
+            ui.sees("i writes to " + SETUP, "esc back to the setup"), ui.screen()[-300:])
     j.check("volee does not say there is no multiplexer, nor that it opened a tab",
             N.OLD_REFUSAL not in ui.screen() and N.OLD_TAB_WORDS not in ui.screen())
     call = j.wait(lambda: N.named_call(j, SETUP), 30)
@@ -123,6 +123,7 @@ def run(j):
             N.opened(ui, worker, 60))
     j.check("under volee's process", j.wait(lambda: N.held_by_volee(j, found), 30))
     j.require("the worker has answered its first task", N.resting(j, worker))
+    j.require("i writes to it", N.write(ui, worker))
     first = TEXT + "alpha" + j.id
     ui.type(first)
     ui.keys("Enter")
@@ -131,8 +132,7 @@ def run(j):
     j.require("the agent answers", N.resting(j, worker))
 
     # ---- ctrl+q: it goes on, Enter opens it again ----------------------------------------------------------------
-    ui.keys(N.BACK)
-    j.check("ctrl+q gives the list back", N.closed(ui, worker))
+    j.check("ctrl+q, twice, gives the list back", N.leave(ui, worker))
     j.check("the worker continues: its process is alive and Claude Code lists it",
             N.session_alive(j, worker))
     ui.keys("/")
@@ -140,14 +140,14 @@ def run(j):
     ui.keys("Enter")
     ui.keys("Enter")
     j.check("Enter opens it again", N.opened(ui, worker, 30))
+    j.require("i writes to it", N.write(ui, worker))
     second = TEXT + "beta" + j.id
     ui.type(second)
     ui.keys("Enter")
     j.check("and it still takes what is typed: a second turn of its transcript",
             j.wait(lambda: second in agent.prompts(), 40), agent.prompts()[-2:])
     j.require("the agent answers", N.resting(j, worker))
-    ui.keys(N.BACK)
-    j.check("ctrl+q", N.closed(ui, worker) and N.session_alive(j, worker))
+    j.check("ctrl+q, twice", N.leave(ui, worker) and N.session_alive(j, worker))
     ui.show("the end")
     j.check("the person's own ~/.claude/settings.json did not change",
             J.account_left_alone(real))

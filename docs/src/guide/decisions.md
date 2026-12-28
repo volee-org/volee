@@ -41,7 +41,7 @@ wrote about it; when it wrote nothing, nothing is said.
 | --- | --- |
 | `1` to `9` | Give that answer, and go to the next request |
 | `u` | Take the last answer back, during three seconds |
-| `i` | Answer in your own words |
+| `i` | Answer in your own words. Where only the agent's terminal can take them, its conversation opens and you write there |
 | `x` | The agent does not wait for you: only where volee guessed it from its text, or once its session ended. The line says so, and `2` does it too where no answer is left to give |
 | `j` `k`, `J` `K` | Move; scroll a long request |
 | `l` | [What the agents wrote to one another](interface.md#between-agents) |
@@ -49,8 +49,8 @@ wrote about it; when it wrote nothing, nothing is said.
 - During the three seconds the answer has not left: **the agent still waits**, and
   the line says so. A refusal leaves at once, and so does an answer to a request
   about to end. Going to another screen, opening an editor in this terminal, or
-  quitting, sends what waits. Words you typed for an answer that did not leave are
-  given back to you.
+  [quitting](interface.md#what-you-did-right-before-quitting), sends what waits.
+  Words you typed for an answer that did not leave are given back to you.
 - What you type as a request arrives never answers it. The next part of a question
   counts as one that arrives.
 - A request that is not whole on the screen is not answered: `J` goes down to its

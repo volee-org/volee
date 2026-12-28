@@ -124,7 +124,7 @@ impl Exit {
     pub fn next_step(&self) -> String {
         match self {
             Self::InVolee { back } => {
-                format!("Press {back} to go back to volee, where the list waits for you.")
+                format!("Press {back} twice to go back to volee, where the list waits for you.")
             }
             Self::Here => {
                 "Quit this session (type /exit, then Enter twice: the first Enter closes Claude's command menu) so that volee shows the list: you validate it there."
@@ -593,7 +593,7 @@ mod tests {
                 Exit::InVolee {
                     back: "ctrl+g".to_owned(),
                 },
-                "Press ctrl+g to go back to volee, where the list waits for you.",
+                "Press ctrl+g twice to go back to volee, where the list waits for you.",
             ),
             (
                 Exit::Here,

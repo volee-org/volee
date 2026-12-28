@@ -1032,10 +1032,23 @@ fn deliver_from(
         )
     });
     Ok(Moved {
-        message: format!("Delivered into {branch}: {moved}"),
+        message: format!("{}{moved}", delivered_into(branch)),
         tip,
         tell,
     })
+}
+
+fn delivered_into(branch: &str) -> String {
+    format!("Delivered into {branch}: ")
+}
+
+/// How many commits an entry of the journal says that `name` delivered into
+/// `branch`: `cart-api: Delivered into mission/cart: 3 commits, 5 files`. None
+/// for another agent, and when all was there already.
+pub(crate) fn commits_said(entry: &str, name: &str, branch: &str) -> Option<u32> {
+    let said = entry.strip_prefix(name)?.strip_prefix(": ")?;
+    let said = said.strip_prefix(&delivered_into(branch))?;
+    said.split(' ').next()?.parse().ok()
 }
 
 /// The first names of a list.
@@ -1403,6 +1416,17 @@ mod tests {
     }
 
     #[test]
+    fn the_journal_says_how_many_commits_who_delivered() {
+        let entry = "cart-api: Delivered into mission/cart: 12 commits, 5 files";
+        let said = |name, branch| commits_said(entry, name, branch);
+        assert_eq!(said("cart-api", "mission/cart"), Some(12));
+        assert_eq!(said("cart", "mission/cart"), None);
+        assert_eq!(said("cart-api", "mission/car"), None);
+        let nothing = "cart-api: mission/cart has all your commits already";
+        assert_eq!(commits_said(nothing, "cart-api", "mission/cart"), None);
+    }
+
+    #[test]
     fn nothing_is_made_for_a_mission_closed_meanwhile() {
         for event in [Event::Closed, Event::ClosedLate] {
             let mut world = World::new(Some(Vec::new()));
@@ -1413,6 +1437,23 @@ mod tests {
             let listed = git(&world.repo, &["worktree", "list"]);
             assert_eq!(listed.lines().count(), 1);
         }
+    }
+
+    /// The worktree of a mission closed meanwhile stays with what someone put in
+    /// it, under the name of a build too.
+    #[test]
+    fn what_is_taken_back_keeps_a_folder_filled_by_hand() {
+        let mut world = World::new(Some(Vec::new()));
+        world.launch("cart").unwrap();
+        let tree = world.launches[0].trees.as_ref().unwrap()[0].clone();
+        fs::write(world.repo.join(".git/info/exclude"), "dist\n").unwrap();
+        fs::create_dir(tree.folder.join("dist")).unwrap();
+        fs::write(tree.folder.join("dist/notes.md"), "x").unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(tree.folder.join("dist/notes.md").is_file());
+        fs::remove_dir_all(tree.folder.join("dist")).unwrap();
+        unmake(&GitCli::new(), &tree);
+        assert!(!tree.folder.exists());
     }
 
     #[test]

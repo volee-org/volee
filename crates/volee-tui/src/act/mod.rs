@@ -38,6 +38,9 @@ const WORK_PACE_MS: i64 = 5_000;
 pub(crate) const GUARD_MS: i64 = 500;
 /// How often typing an answer asks for more time.
 const EXTEND_EVERY_MS: i64 = 30_000;
+/// What is said to one's own words about the settings of an agent.
+pub(crate) const ONLY_ITS_ANSWERS: &str =
+    "volee asks this one: choose an answer, it takes no text.";
 
 /// A request of the daemon, answered later by a [`Reply`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +80,12 @@ pub enum Call {
     Disk,
     /// Removes these builds, one worktree after the other.
     Clean(volee_proto::disk::CleanParams),
+    /// The settings of an agent today.
+    Tuning(String),
+    /// Change them.
+    Tune(Box<volee_proto::tune::AskParams>),
+    /// Let go of the change that waits for it.
+    TuneCancel(String),
     /// Record the role of a session.
     Link(String, volee_proto::roles::Role),
     /// Tell a session the role that waits for it, now.
@@ -97,6 +106,8 @@ pub enum Call {
     Restore(PathBuf),
     /// Change what a mission has to do.
     Act(Box<volee_proto::work::ActParams>),
+    /// Give a mission another name.
+    Rename(Box<volee_proto::work::RenameParams>),
 }
 
 /// A text on its way, given back if it is refused.
@@ -128,8 +139,14 @@ pub enum Reply {
         /// The outcome.
         acted: Acted,
     },
+    /// A setting was changed, or why it was not.
+    Setting(Acted),
     /// What came of preparing a worktree, or of reading what prepares it.
     Prepare(Result<crate::prepare::Said, String>),
+    /// The settings of an agent, or why they are not read.
+    Tuning(String, Result<volee_proto::tune::Tuning, String>),
+    /// What came of a change of them, or of a cancel.
+    Tuned(String, Acted),
     /// Whether volee holds a message: the session, its key, the answer.
     Letter(String, String, Result<LetterSent, String>),
     /// A message was taken back, or not: the session, its words.
@@ -161,6 +178,11 @@ pub enum Reply {
     /// What came of a change to a mission.
     Changed(
         Box<volee_proto::work::ActParams>,
+        Box<volee_proto::work::Answer>,
+    ),
+    /// What came of another name for a mission, with that name.
+    Renamed(
+        Box<volee_proto::work::RenameParams>,
         Box<volee_proto::work::Answer>,
     ),
     /// A call failed.
@@ -513,6 +535,10 @@ impl App {
     /// What a key would answer now: the request, or the line of « For you » that
     /// has none.
     fn subject(&self) -> Option<String> {
+        // Nothing, under a conversation: what came there meanwhile was not seen.
+        if self.live.is_some() && self.asks.is_none() {
+            return None;
+        }
         if self.act.mode == Mode::None && self.on_the_inbox() {
             return self.inbox_item().map(|item| item.subject());
         }
@@ -743,8 +769,8 @@ impl App {
             'r' => {
                 self.close();
                 self.act.mode = Mode::Reason {
+                    text: self.take_words(&card.id),
                     id: card.id,
-                    text: String::new(),
                 };
                 None
             }
@@ -767,14 +793,15 @@ impl App {
         let questions = asked(&card);
         let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
         let question = questions.get(form.step)?;
-        // The options, then "Other answer".
+        // The options, then "Other answer", where it takes one.
         let last = question.options.len();
+        let end = last.saturating_sub(usize::from(card.is_about_settings()));
         match code {
             KeyCode::Up | KeyCode::Char('k') => form.cursor = form.cursor.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(last),
+            KeyCode::Down | KeyCode::Char('j') => form.cursor = (form.cursor + 1).min(end),
             KeyCode::Char(c @ '1'..='9') => {
                 let at = usize::from(c as u8 - b'1');
-                if at <= last {
+                if at <= end {
                     form.cursor = at;
                     if question.multi && at < last && !form.ticked.remove(&at) {
                         form.ticked.insert(at);
@@ -801,6 +828,18 @@ impl App {
                 }
                 return self.decide(card.id, Decision::Terminal);
             }
+            KeyCode::Char('i') if !self.on_its_own() => {
+                self.drop_the_word(code.into());
+                return None;
+            }
+            KeyCode::Char('i') => {
+                if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
+                    self.dropped("key");
+                    self.hold_what_follows();
+                    return None;
+                }
+                return self.answer_in_words();
+            }
             KeyCode::Enter => {
                 // Nobody answers what was not on screen.
                 if !self.armed(&card.id) || self.act.whole.as_deref() != Some(&card.id) {
@@ -811,10 +850,7 @@ impl App {
                     return None;
                 }
                 if form.cursor == last {
-                    form.typing = Some(self.typed_before(&card.id, form.step));
-                    form.extended_at = self.now;
-                    self.act.form = Some(form);
-                    return (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)));
+                    return self.answer_in_words();
                 }
                 let answer = if question.multi {
                     form.ticked
@@ -835,6 +871,48 @@ impl App {
         }
         self.act.form = Some(form);
         None
+    }
+
+    /// Opens the field of "Other answer", under the question that is open.
+    fn answer_in_words(&mut self) -> Option<Effect> {
+        let card = self.request()?.clone();
+        if card.is_about_settings() {
+            self.tell(ONLY_ITS_ANSWERS.to_owned());
+            self.hold_the_sentence();
+            return None;
+        }
+        let mut form = self.act.form.clone().filter(|f| f.id == card.id)?;
+        form.cursor = asked(&card).get(form.step)?.options.len();
+        form.typing = Some(self.typed_before(&card.id, form.step));
+        form.extended_at = self.now;
+        self.act.form = Some(form);
+        (card.expires_at > 0).then_some(Effect::Call(Call::Extend(card.id)))
+    }
+
+    /// Opens the field for the person's own words on the request just opened:
+    /// the reason of a refusal, or an answer. Why not, when it takes none.
+    pub(crate) fn words_for_it(&mut self) -> Result<Option<Effect>, String> {
+        // What prepares a project takes no words: its window is there instead.
+        let Mode::Request(id) = &self.act.mode else {
+            return Err(String::new());
+        };
+        let id = id.clone();
+        if matches!(self.connection, crate::app::Connection::Offline(_)) {
+            return Err(crate::can::UNREACHABLE.to_owned());
+        }
+        let card = self.request();
+        if card.is_some_and(DecisionCard::is_about_settings) {
+            return Err(ONLY_ITS_ANSWERS.to_owned());
+        }
+        if card.map(|card| card.kind) == Some(DecisionKind::Question) {
+            return Ok(self.answer_in_words());
+        }
+        self.can_press(Do::Deny)?;
+        self.act.mode = Mode::Reason {
+            id,
+            text: String::new(),
+        };
+        Ok(None)
     }
 
     /// Takes the answer of the current step, sends when it was the last.
@@ -955,7 +1033,11 @@ impl App {
 
     fn back_from_text(&mut self) {
         match self.act.mode.clone() {
-            Mode::Reason { id, .. } => self.act.mode = Mode::Request(id),
+            Mode::Reason { id, text } => {
+                self.keep_words(&id, &text);
+                self.act.mode = Mode::Request(id);
+                self.arm();
+            }
             Mode::Fix { session, .. } => self.act.mode = Mode::Work(session),
             Mode::Write { back, .. } => self.act.mode = *back,
             Mode::CloseMission { .. } => self.close(),
@@ -994,6 +1076,9 @@ impl App {
     fn send_text(&mut self) -> Option<Effect> {
         match self.act.mode.clone() {
             Mode::Reason { id, text } => {
+                if self.read_first(&id, &text) {
+                    return None;
+                }
                 let message = Some(text.trim().to_owned()).filter(|t| !t.is_empty());
                 if let Some(text) = &message {
                     self.sent("decision", &id, text);
@@ -1065,7 +1150,7 @@ impl App {
 
     /// Text pasted: it goes where text is typed, and is never a key.
     pub fn paste(&mut self, pasted: &str) -> Option<Effect> {
-        if self.drops_paste() || self.late_for_the_asks() {
+        if self.drops_paste() || self.late_for_the_asks(None) {
             self.dropped("paste");
             return None;
         }
@@ -1252,7 +1337,7 @@ impl App {
             // One line per agent in the way: a window holds them all.
             Err((Some(mission), lines)) => {
                 self.overlay = Some(Overlay::Told(Report {
-                    title: format!("close mission {mission}"),
+                    title: format!("close mission {}", self.mission_called(&mission)),
                     lines,
                 }));
                 return None;
@@ -1312,7 +1397,8 @@ impl App {
             }
             Err(lines) => {
                 let text = std::mem::take(text);
-                let title = format!("close mission {mission}");
+                let called = volee_proto::mission::called(&self.snapshot.missions, mission);
+                let title = format!("close mission {called}");
                 if text.is_empty() {
                     self.act.mode = Mode::None;
                     self.hear(Report { title, lines });
@@ -1365,7 +1451,7 @@ impl App {
     }
 
     /// Opens an editor, asking which one when there are several.
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         session_id: Option<String>,
         dir: Option<PathBuf>,
@@ -1777,13 +1863,9 @@ impl App {
                     .is_some_and(|c| c.kind == DecisionKind::Question);
                 if offline {
                     self.say(crate::can::UNREACHABLE.to_owned());
-                    // The key that an answer in words may follow.
-                    let words = if question {
-                        KeyCode::Enter
-                    } else {
-                        KeyCode::Char('r')
-                    };
-                    if code == words {
+                    // The keys that words may follow, for the answer or for the
+                    // agent.
+                    if matches!(code, KeyCode::Enter | KeyCode::Char('i' | 'r')) {
                         self.hold_the_sentence();
                     }
                     return Some(None);
@@ -1804,8 +1886,20 @@ impl App {
                     KeyCode::Char(c @ ('y' | 'a' | 'n' | 't')) => self.permission_key(c),
                     KeyCode::Enter => {
                         let session = self.request().map(|c| c.session_id.clone());
-                        self.close();
-                        session.and_then(|session| self.view_agent(session))
+                        // It can still be answered when nothing opens.
+                        if !self.text_in_the_way() {
+                            self.close();
+                        }
+                        session.and_then(|session| {
+                            self.view_agent(session, crate::live::ViewMode::Normal)
+                        })
+                    }
+                    KeyCode::Char('i') => {
+                        let session = self.request().map(|c| c.session_id.clone());
+                        if self.on_its_own() && !self.text_in_the_way() {
+                            self.close();
+                        }
+                        session.and_then(|session| self.write_to(session))
                     }
                     KeyCode::Char('p') => {
                         // The card stays open when there is only a reason to say.
@@ -1839,7 +1933,10 @@ impl App {
                     }
                     return Some(None);
                 }
-                KeyCode::Enter => return Some(self.view_agent(session)),
+                KeyCode::Enter => {
+                    return Some(self.view_agent(session, crate::live::ViewMode::Normal));
+                }
+                KeyCode::Char('i') => return Some(self.write_to(session)),
                 KeyCode::Char(c) => {
                     if matches!(c, 'y' | 'a' | 'n' | 't') {
                         self.say("Nothing is decided here: esc goes back.".to_owned());
@@ -2055,8 +2152,11 @@ impl App {
     pub fn reply(&mut self, reply: Reply) -> Option<Effect> {
         match reply {
             Reply::Acted { title, acted } => return self.acted(title, &acted, None),
+            Reply::Setting(said) => return self.setting_said(&said),
             Reply::Aside(aside) => self.aside_read(aside),
             Reply::Prepare(said) => self.prepare_said(said),
+            Reply::Tuning(session, read) => self.tuning_read(&session, read),
+            Reply::Tuned(session, said) => return self.tuned(&session, &said),
             Reply::Letter(session, key, said) => self.letter_said(&session, &key, said),
             Reply::LetterBack(session, text, acted) => self.letter_back(&session, &text, &acted),
             Reply::Sent {
@@ -2150,6 +2250,7 @@ impl App {
             }
             Reply::Settings(settings) => self.act.settings = settings,
             Reply::Changed(asked, answer) => return self.change_answered(&asked, *answer),
+            Reply::Renamed(asked, answer) => self.name_answered(&asked, *answer),
             Reply::Failed(why) => {
                 self.act.busy = None;
                 self.act.removing = None;

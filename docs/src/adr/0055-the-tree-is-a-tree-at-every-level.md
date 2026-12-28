@@ -63,6 +63,26 @@ nothing, and the keys were far from the card.
 - **What the panel said of an agent at rest** is on the card that `o` opens, and beside the
   rail on a wide screen. Where its last message is goes on the bottom line.
 
+## Amended in 0.27.0
+
+`+` on a mission taught nothing: a state, a name, `322 commits` against `main` on each card
+and `13 done` for subagents, with three quarters of the screen empty.
+
+- **A larger card is sentences, not fields**, in one order: the state, what it is for, what it
+  does or said last, what it waits for and from whom, what became of its work, what still runs.
+  They are whole, on as many lines as they take. A line that would teach nothing is not there:
+  no raw command, no count of what is done, no number of commits that is not the agent's own.
+- **The mission says where it is**: its objective, the last words of its coordinator, who
+  waits for the person, and whether it is published. `Ready to merge.` is said only when all
+  of it is known, and `Merged` only when every repository of the mission is. A branch nobody
+  listed works on says nothing. This holds with and without actions.
+- **The last words come from the daemon** (`last_said`): the first one or two sentences of the
+  newest message that teaches something, by a rule on their length and no list of words, over
+  five turns. No model is asked. They may quote anything, so they are bounded, without control
+  characters, and never logged.
+- **On few lines a mission is not reduced to a line any more**: it is what is read first, and
+  its agents are one scroll away. A lead still is, for the room of its missions.
+
 ## Alternatives considered
 
 - **The indented list of narrow terminals for the overview.** It is a tree too, but one

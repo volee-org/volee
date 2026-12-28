@@ -5,11 +5,12 @@ or `$VOLEE_CONFIG_DIR`). Every file is optional.
 
 | File | Holds | Written by | Read |
 | --- | --- | --- | --- |
-| `config.lua` | The machine's settings | You, or the setup when there is none | When the daemon starts |
+| `config.lua` | The machine's settings | You, or the setup when there is none | When the daemon starts, and [some keys](#settings-chosen-in-volee) when it changes |
+| `settings.json` | [Settings chosen in volee](#settings-chosen-in-volee) that have no other file | volee | When it changes |
 | `repos.json` | Repositories added without editing Lua | `volee repos add`, `rm`, the setup | When it changes |
 | `rules.lua` | Risk, review, merge and held questions | You | When it changes |
-| `tui.json` | The theme chosen in the interface | volee | When the interface starts |
-| `sound.json` | The sounds chosen in the interface or with `volee sound set` | volee | At each sound |
+| `tui.json` | The theme and the birds chosen in volee | volee | When it changes |
+| `sound.json` | The sounds chosen in volee | volee | At each sound |
 
 Rules are covered in [Rules files](../reference/rules.md), since a repository
 can bring its own. The other files are described here.
@@ -22,9 +23,62 @@ volee config path                          # where it is
 ```
 
 Restart the daemon after changing `config.lua` (`volee daemon stop`; the next
-command starts it), except for [`lead`](#lead) and [`sound`](#sound), which are
+command starts it), except for the settings of the next section, which are
 read again by themselves. A `config.lua` written while the daemon runs without one is
 picked up as it is.
+
+## Settings chosen in volee
+
+`,` in the interface opens [the settings](interface.md#settings). They can also be
+written in `config.lua`, under the same names:
+
+| Name | In the window | Default |
+| --- | --- | --- |
+| `lead.answers` | the lead answers for me | off |
+| `review.auto` | automatic review | on |
+| `reports.enabled`, `reports.wake` | reports: `wake`, `wait` or `none` | `wake` |
+| `sound.enabled` | sounds | on |
+| `sound.volume` | volume | 70 |
+| `sound.question`, `sound.permission`, `sound.finished` | a question, a permission, finished work: a sound or `none` | a sound, `none`, `none` |
+| `sound.remind_after` | remind me after: minutes, `0` for never | 30 minutes |
+| `sound.quiet_hours` | quiet hours, such as `22:00-08:00`. For none, leave it out of `config.lua` | none |
+| `notifications.enabled`, `sound.notify_unfocused` | system notification: `unseen` (no volee in front of you, open or not), `closed` (only while none is open) or `none` | `unseen` |
+| `theme` | theme | `auto` |
+| `animations` | animations | on |
+| `birds_after` | birds at rest | 5 minutes |
+| `birds.feathers` | plumage: `swallow`, `pompon` or `nightingale`. Not in `config.lua` | `swallow` |
+
+**What `config.lua` says always wins**, then what you chose in volee, then the
+default. volee never writes `config.lua`: to change in volee a setting that is
+written there, remove its line. A change holds at once, in the daemon and in every
+open interface; an edit by hand, within two seconds.
+
+What you choose goes to `settings.json`, `tui.json` or `sound.json`. A `notify_unfocused`
+written in `sound.json` for volee 0.26 counts until you choose one here. volee keeps what
+it does not know in them. When one of them cannot be read, volee leaves it as it
+is, refuses to change it and says so in the window and in the Journal. The lead then
+does not answer for you, and nothing is reviewed by itself unless volee remembers
+that you chose it. When it is `config.lua` that does not load, what it said last holds.
+
+The automatic review switched off starts nothing more, not even a review that was
+waiting; one that runs already completes. Switched on again, it reads what finishes from then on: ask
+with `r` for the rest.
+
+```sh
+volee config ls                   # each setting, its value, where it comes from
+volee config set reports wait     # choose one
+volee config reset reports        # back to the default
+```
+
+No agent changes a setting: the daemon looks at who calls. A script with no terminal
+may change the theme, the animations, the birds and the sounds, among those of the
+system (`volee sound ls`), but neither the reminder nor the quiet hours. The rest
+needs a terminal of yours, and `lead.answers` the window or `config.lua`. A program
+in a terminal is not proven to be you, and the Journal says so: while the lead answers
+for you, the top line of every open volee says it, and when `config.lua` holds it. If something else writes `lead.answers` in `settings.json`, it does not
+count, and the Journal says so. An agent that can run any command can still edit
+`config.lua` itself: see
+[ADR 0066](../adr/0066-settings-volee-writes.md).
 
 ## config.lua
 
@@ -185,8 +239,8 @@ not through volee. Claude Code's own transcripts are not touched.
 | --- | --- | --- |
 | `answers` | `false` | `true`: the lead above an agent may answer, in your place, a question that agent asks with its question tool, at any depth ([ADR 0031](../adr/0031-the-lead-answers-for-the-person.md)). Its yes counts as yours, to publish or to install included, and the agent reads that the lead gave it. You may still answer first; the Journal says who did. Tool permissions and questions asked with `ask_human` stay yours: volee refuses them from any agent. A yes to losing something (unpublished work, ignored files, an unproven branch) is yours too, but there volee can only tell the lead to leave it to you: it cannot guess what a free question means. A question the lead may answer makes no sound and no notification for two minutes (half of its hold when that is shorter), then calls you if nobody answered; it calls you at once when no lead can answer it. |
 
-This one is read as soon as the file changes, without restarting the daemon.
-Agents already running keep the instructions they started with.
+It is also the first line of [the settings](interface.md#settings), and holds as
+soon as it changes. Agents already running keep the instructions they started with.
 
 ## prepare
 
@@ -252,9 +306,10 @@ questions that arrive together are one sound. A question you answered in the
 terminal before volee noticed it plays nothing. Finished work that was
 already finished when the daemon started plays nothing either.
 
-`volee sound set` and the sound window write `sound.json` beside `config.lua`;
-a key that `config.lua` sets wins, key by key. The daemon reads both at each
-sound, so a change applies without a restart.
+`volee sound set`, the settings and the sound window write `sound.json` beside
+`config.lua`; a key that `config.lua` sets wins, key by key. The daemon reads both
+at each sound, so a change applies without a restart. No command writes `player`,
+which names a program volee runs.
 
 A value of `sound.json` that cannot be read costs no other key:
 
@@ -309,12 +364,15 @@ used, then `nvim`. A repository's rules file cannot define editors.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `view.back` | `"ctrl+q"` | The key that leaves the [live view](interface.md#the-live-view), a pane or a terminal of volee's own; every other key goes to the agent. `"ctrl+<key>"`, `"alt+<key>"` or `"f1"` to `"f12"`. |
-| `view.requests` | `"f2"` | The key that opens, over the live view, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent). It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms; not the same key as `view.back` (when that one is `f2`, the default here is `f3`). On a Mac whose function keys are media keys, `f2` is `fn+f2`. |
+| `view.back` | `"ctrl+q"` | In a [conversation](interface.md#the-live-view), the key that goes from INSERT back to NORMAL; pressed again, it closes it. In INSERT every other key goes to the agent. `"ctrl+<key>"` or `"alt+<key>"`. |
+| `view.requests` | unset | A key that opens, over a conversation, [what waits for you elsewhere](interface.md#what-waits-for-you-while-you-are-in-an-agent), in INSERT too. It is taken only while the red badge shows; the rest of the time it goes to the agent. Same forms, and not the same key as `view.back`. Unset, `n` does it in NORMAL, so `ctrl+q` then `n` from INSERT. |
 
 ```lua
-return { view = { back = "f12" } }
+return { view = { back = "alt+q", requests = "alt+n" } }
 ```
+
+A key that you type to an agent is a bad choice here: it would no longer reach
+it. An old configuration that names a function key still loads.
 
 ## mouse
 
@@ -352,6 +410,6 @@ three seconds is stopped, and volee says so.
 
 `background` is `"terminal"` (keep your terminal's) or `"theme"` (paint the
 theme's own). `birds` keeps the feathers and the pixels of [the birds](birds.md):
-`{ "feathers": "swallow", "pixels": "auto" }`. `birds_after` is the wait chosen with
+`{ "feathers": "swallow", "pixels": "auto" }`. The feathers are the setting `birds.feathers`. `birds_after` is the wait chosen with
 `space u b`: minutes, or `"never"`. volee writes this file and keeps
 what else it holds.

@@ -65,8 +65,8 @@ the directory, and says so. A guessed pane is never read nor typed into.
 ## Rex
 
 While the [live view](interface.md#the-live-view) of a Rex pane is open, volee
-makes the pane as big as the view, and gives it back its size when `ctrl+q`
-goes back to volee ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)).
+makes the pane as big as the inside of its window, and gives it back its size when
+the conversation closes ([ADR 0026](../adr/0026-live-view-resizes-the-pane.md)).
 
 Focusing a pane of another Rex session needs Remote Control to be on in Rex;
 otherwise volee says which session to open. `REX_BIN` points volee at another
@@ -74,6 +74,8 @@ Rex command.
 
 ## tmux
 
+- The history of a conversation is read with `capture-pane`, as far as
+  `history-limit` goes. volee never enters copy mode: your pane does not move.
 - `p` switches your tmux client to the agent's pane. An agent on a session no
   terminal shows gets one line with the command to attach to it.
 - A floating pane needs tmux 3.7 or later; before that, volee splits.
@@ -88,6 +90,10 @@ Rex command.
   line with the command to attach to it.
 - The live view runs `tuios pane-view` on the agent's window: the window takes
   the size of the view and gets its own back when you leave.
+- With tuios 0.12.1, a character typed fast in the live view may be lost when the
+  machine is very busy: `tuios pane-view` drops a key when too many wait, and says
+  nothing, so volee cannot know it. Read your line before `enter`. According to
+  tuios, 0.13.1 and later fix it; volee was not tried with them.
 - A new tab is a window in the first workspace that holds nothing, named after
   what it runs. With the nine workspaces taken, it opens in the current one.
 - A proposed command is typed in a window of its own that does not take the
@@ -106,5 +112,5 @@ as a plain `enter` through it.
 
 What you launch from volee is a Claude Code background session
 (`claude --bg`), as in a multiplexer, and opens at once inside volee, in a terminal of its own that
-runs `claude attach <id>`. `↵` opens it again, and `ctrl+q` leaves it without
-stopping it. [ADR 0024](../adr/0024-terminal-inside-volee.md) says why.
+runs `claude attach <id>`. `↵` opens it again, and closing it does not stop the
+session. [ADR 0024](../adr/0024-terminal-inside-volee.md) says why.

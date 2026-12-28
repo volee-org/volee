@@ -35,11 +35,10 @@ SETUP_BACK = ("your AI is working", "started in Claude Code's background",
               "To attach in another terminal")
 # The dialog of `+` says where the worker opens.
 WILL_RUN_HERE = "opens here, in volee: a Claude background session"
-# The terminal view: the line at the foot says whose keys, and how to leave. Claude Code's
-# own prompt mark may stay on the screen as one more sign.
-AGENT_SCREEN = "❯"
-LIVE_WORDS = ("LIVE", "ctrl+q back to")
-# The key that gives the list back (`view.back`).
+# A conversation: the line at the foot starts with its mode, and its title names the agent.
+MODES = ("NORMAL", "INSERT")
+FOOT = re.compile(r"(?:^|[│┃]) *(NORMAL|INSERT)(?::| {2,})")
+# The key that goes from INSERT to NORMAL, then gives the list back (`view.back`).
 BACK = "ctrl+q"
 
 # The names of the variables that say "a multiplexer is here".
@@ -47,19 +46,48 @@ MUX_EXACT = ("TMUX", "TMUX_PANE")
 MUX_PREFIXES = ("REX_", "HERDR_", "TUIOS_", "ZELLIJ")
 
 
-def live_words(name):
-    """What the foot of the screen says while the terminal view of `name` is open."""
-    return LIVE_WORDS + ("keys go to " + name,)
+def mode(ui, name=""):
+    """The mode of the conversation open in volee, `NORMAL` or `INSERT`, or None: with a
+    `name`, None too when it is the one of another agent. The title is on the first rows, in a
+    window or on the whole screen; the words of the foot give way to the red badge, not the mode,
+    and `NORMAL: that key went to nobody` is still the mode."""
+    lines = [line for line in ui.screen().splitlines() if line.strip()]
+    if getattr(ui, "framed", False):
+        # A multiplexer draws its own lines around volee's: the foot is one of the last.
+        foot = next((found for found in map(FOOT.search, reversed(lines[-4:])) if found), None)
+        return foot[1] if foot and any(name in line for line in lines[:8]) else None
+    first = (lines[-1].split() or [""])[0].rstrip(":") if lines else ""
+    there = any(name in line for line in lines[:4])
+    return first if first in MODES and there else None
 
 
 def opened(ui, name, timeout=60):
-    """Whether the terminal view of agent `name` is open in volee."""
-    return ui.sees(*live_words(name), timeout=timeout)
+    """Whether the conversation of agent `name` is open in volee, to read it: no key goes to
+    the agent."""
+    return bool(ui.journey.wait(lambda: mode(ui, name) == "NORMAL", timeout, 0.3))
 
 
-def closed(ui, name, timeout=20):
+def write(ui, name=""):
+    """`i`, as a person presses it: once the conversation is there (volee drops a key for half a
+    second after it opened by itself), then every key goes to the agent."""
+    time.sleep(0.7)
+    ui.keys("i")
+    return bool(ui.journey.wait(lambda: mode(ui, name) == "INSERT", 5, 0.2))
+
+
+def closed(ui, name="", timeout=20):
     """Whether it has been left."""
-    return ui.lacks("keys go to " + name, timeout=timeout)
+    return bool(ui.journey.wait(lambda: mode(ui, name) is None, timeout, 0.3))
+
+
+def leave(ui, name=""):
+    """`ctrl+q`: from INSERT to NORMAL, then once more to close. Whether each did it."""
+    if mode(ui) == "INSERT":
+        ui.keys(BACK)
+        if not ui.journey.wait(lambda: mode(ui) == "NORMAL", 5, 0.2):
+            return False
+    ui.keys(BACK)
+    return closed(ui, name)
 
 
 def mux_variables(names):
@@ -248,6 +276,28 @@ def held_by_volee(j, session):
     top = volee_pid(j)
     return bool(top) and any(top in ancestors(table, pid)
                              for pid, _ in attach_processes(session))
+
+
+def attached_size(j, session):
+    """(columns, rows) of the terminal volee holds for `claude attach`, or None. Asked of that
+    terminal by its name, never read on volee's screen."""
+    table, top = process_table(), volee_pid(j)
+    for pid, _ in attach_processes(session):
+        if not top or top not in ancestors(table, pid):
+            continue
+        name = subprocess.run(["ps", "-o", "tty=", "-p", str(pid)], capture_output=True,
+                              text=True, check=False).stdout.strip()
+        try:
+            terminal = os.open("/dev/" + name, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            return tuple(os.get_terminal_size(terminal))
+        except OSError:
+            continue
+        finally:
+            os.close(terminal)
+    return None
 
 
 def attach_report(j, session):

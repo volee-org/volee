@@ -42,6 +42,7 @@ pub fn attach_background(
             env: Vec::new(),
             // What belongs to the session volee itself runs in is not this one's.
             unset: client_session_variables(),
+            at_once: false,
         },
         name: name.to_owned(),
         session,

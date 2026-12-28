@@ -1,6 +1,6 @@
 //! What a bird looks like: who it is, how it stands, what its lamp says.
 
-use super::paint::{CREAM, DARK, Ell, Fineness, Grid, Ink, Tone, WHITE, WOOD, hue};
+use super::paint::{DARK, Ell, Fineness, Grid, Ink, WOOD, hue};
 use super::{chick, mini, nightingale, pompon, swallow};
 
 /// The three plumages.
@@ -178,52 +178,6 @@ pub(crate) fn twig(g: &mut Grid, x: f64, y: f64, size: Size) {
     g.dot(x - n, y + 1., WOOD[2]);
 }
 
-/// An egg: work to read. Cracked, the version is about to be out.
-pub(crate) fn egg(fine: Fineness, size: Size, coat: Ink, cracked: bool) -> Grid {
-    let mut g = Grid::new(fine, 16, 18, 8, 14, 1);
-    let r = super::paint::ramp(coat);
-    if size.0 < 50 {
-        let shell = [('w', WHITE), ('c', CREAM[3]), ('v', CREAM[2]), ('p', r[3])];
-        g.stamp(-2., -5., &[".wc.", "wpcv", "wccv", ".cv."], &shell);
-        return g;
-    }
-    let s = if size.small() { 0.72 } else { 1. };
-    let shell = Tone::Lit(CREAM);
-    g.ell(0., -3.9 * s, 3.1 * s, 4. * s, shell, lit(0.2));
-    g.ell(0., -3. * s, 3.5 * s, 3.1 * s, shell, lit(0.));
-    g.dot(-2. * s, -3. * s, r[3]);
-    g.dot(1., -5. * s, r[3]);
-    g.dot(s, -2. * s, r[2]);
-    if !size.small() {
-        g.dot(0., -4., r[3]);
-        g.dot(-1., -6., WHITE);
-    }
-    if cracked {
-        g.stamp(-3. * s, -5. * s, &["k.k.k.", ".k.k.k"], &[('k', 0x5a4658)]);
-    }
-    g.outline(0x2a2036);
-    g
-}
-
-/// The half of the shell that jumps when the egg hatches.
-pub(crate) fn shell(fine: Fineness, size: Size) -> Grid {
-    let mut g = Grid::new(fine, 14, 10, 7, 8, 1);
-    let k = if size.small() { 2 } else { 3 };
-    g.ell(
-        0.,
-        -1.,
-        f64::from(k) + 0.5,
-        f64::from(k),
-        Tone::Lit(CREAM),
-        lit(0.),
-    );
-    for i in (-k..=k).filter(|i| i % 2 != 0) {
-        g.dot(f64::from(i), f64::from(1 - k), super::paint::CLEAR);
-    }
-    g.outline(0x2a2036);
-    g
-}
-
 /// The envelope a bird carries to another.
 pub(crate) fn letter(fine: Fineness) -> Grid {
     let mut g = Grid::new(fine, 11, 9, 5, 4, 1);
@@ -256,11 +210,12 @@ mod tests {
     /// One bird at rest for each state, as the scene draws them, without their colour.
     fn posture(size: Size, state: State, fine: Fineness) -> Grid {
         let (pose, eye) = match state {
-            State::Awake | State::Published => (Pose::Sit, Eye::Open),
-            State::Working => (Pose::Reach, Eye::Open),
+            State::Awake => (Pose::Sit, Eye::Open),
+            // What is its own: the rest of the time it sits as one that is awake.
+            State::Working => (Pose::Peck, Eye::Open),
             State::Resting => (Pose::Sleep, Eye::Closed),
             State::Waiting => (Pose::Up, Eye::Wide),
-            State::Finished => (Pose::Proud, Eye::Happy),
+            State::Finished | State::Published => (Pose::Proud, Eye::Happy),
             State::Blocked => (Pose::Low, Eye::Cross),
         };
         let look = Look {

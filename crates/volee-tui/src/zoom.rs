@@ -75,7 +75,7 @@ impl App {
 
     /// The columns and the lines the agents have, for the arrows: what the
     /// frame, its margins and the line that says why leave.
-    fn room(&self) -> (i32, i32) {
+    pub(crate) fn room(&self) -> (i32, i32) {
         let area = self.zoom.area;
         let above = i32::from(self.zoom.sheet.rows);
         let taken = 2 + i32::from(self.why_overview().is_some()) + above;

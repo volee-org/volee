@@ -11,14 +11,14 @@ expression: shown
 ┃                                                                              ┃
 ┃  ▸ ● 1  Index the cart lines                           opus medium   20 min  ┃
 ┃    ● 2  Draw the search box                            opus medium   18 min  ┃
-┃  n new action   esc back                                                     ┃
+┃  n new action   v prepare a version   esc back                               ┃
 ┃                              ▸◆ search-cart  ●                               ┃
 ┃                   ┌───────────────────┴──────────────────┐                   ┃
 ┃ ╭─ box ─────────────────────────────╮  ╭─ index ───────────────────────────╮ ┃
 ┃ │ ○ idle · 3 min                    │  │ ● working · 20 min                │ ┃
 ┃ │ shop-web                          │  │ shop-api                          │ ┃
-┃ │ no commit                         │  │ no commit                         │ ┃
 ┃ ╰───────────────────────────────────╯  ╰───────────────────────────────────╯ ┃
+┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

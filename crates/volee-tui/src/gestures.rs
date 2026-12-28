@@ -41,6 +41,8 @@ impl Key {
 pub(crate) const OPEN: Key = Key::Enter;
 /// Links the selected session: puts it under a lead or a mission.
 pub(crate) const LINK: Key = Key::Char('L');
+/// Opens the settings of volee.
+pub(crate) const SETTINGS: Key = Key::Char(',');
 /// Shows every key.
 pub(crate) const HELP: Key = Key::Char('?');
 
@@ -57,7 +59,7 @@ pub(crate) const MENU: Key = Key::Char(' ');
 pub(crate) const GESTURES: [Gesture; 4] = [
     Gesture {
         key: Some(OPEN),
-        what: "opens an agent, to see it or to answer it",
+        what: "opens an agent, to read it; there, i writes to it",
     },
     Gesture {
         key: Some(Key::Answer),
@@ -95,7 +97,7 @@ mod tests {
         assert_eq!(
             lines(),
             [
-                "↵    opens an agent, to see it or to answer it",
+                "↵    opens an agent, to read it; there, i writes to it",
                 "y n  answers what waits for you, shown at the top",
                 "L    links a session you started yourself to a lead or a mission",
                 "␣    opens the menu: new agent, theme, setup, all keys",

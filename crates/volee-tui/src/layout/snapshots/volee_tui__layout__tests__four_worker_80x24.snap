@@ -11,12 +11,12 @@ expression: "screen(&mut app, size)"
 ┃   ┏━ typo-tolerance ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   ┃
 ┃   ┃ ● working · 10 min                                                   ┃   ┃
 ┃   ┃ Builds the typo-tolerance of search                                  ┃   ┃
-┃   ┃ +132 −18 ↑2                                                          ┃   ┃
-┃   ┃ ◇ Explore: reads part 0 of typo-tolerance                      2 min ┃   ┃
-┃   ┃ ◇ Explore: reads part 2 of typo-tolerance                      4 min ┃   ┃
-┃   ┃ ◇ Explore: reads part 4 of typo-tolerance                      6 min ┃   ┃
-┃   ┃ ✓ 3 done                                                             ┃   ┃
+┃   ┃ 2 commits, not in main yet.                                          ┃   ┃
+┃   ┃ ◇ subagent: reads part 0 of typo-tolerance                     2 min ┃   ┃
+┃   ┃ ◇ subagent: reads part 2 of typo-tolerance                     4 min ┃   ┃
+┃   ┃ ◇ subagent: reads part 4 of typo-tolerance                     6 min ┃   ┃
 ┃   ┗━ o detail · ↵ open ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ┃
+┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃
 ┃                                                                              ┃

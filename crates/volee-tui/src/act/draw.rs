@@ -11,6 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
+use volee_proto::act::JournalLine;
 use volee_proto::ui::{DecisionCard, DecisionKind, UiAgent};
 
 use super::{Mode, asked};
@@ -120,7 +121,8 @@ fn whose(app: &App, card: &DecisionCard) -> (String, String) {
                     .map(|branch| format!("branch {branch}")),
             );
             parts.push(role(agent).to_owned());
-            parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
+            let mission = agent.mission.as_deref();
+            parts.extend(mission.map(|m| format!("of {}", app.mission_called(m))));
             (App::name(agent), parts.join(" · "))
         }
         None => (
@@ -200,17 +202,22 @@ pub(crate) fn typed_box(lines: &mut Vec<Line>, text: &str, width: usize) {
     }
 }
 
+/// The tool a request is for, and all it is asked to do.
+fn asked_of_the_tool(lines: &mut Vec<Line>, card: &DecisionCard, width: usize) {
+    title_line(lines, &card.tool_name.to_uppercase());
+    wrapped(lines, &request_text(card), width, fg(theme::TEXT));
+    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
+        wrapped(lines, why, width, fg(theme::DIM));
+    }
+}
+
 fn permission(app: &mut App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
     let width = text_width(area);
     let (name, under) = whose(app, card);
     let mut lines = Vec::new();
     wrapped(&mut lines, &under, width, fg(theme::DIM));
     blank(&mut lines);
-    title_line(&mut lines, &card.tool_name.to_uppercase());
-    wrapped(&mut lines, &request_text(card), width, fg(theme::TEXT));
-    if let Some(why) = card.tool_input.get("description").and_then(Value::as_str) {
-        wrapped(&mut lines, why, width, fg(theme::DIM));
-    }
+    asked_of_the_tool(&mut lines, card, width);
     if let Some(first) = card.suggestions.first() {
         blank(&mut lines);
         title_line(&mut lines, "IF YOU ALLOW ALWAYS");
@@ -310,6 +317,8 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
             typed_box(&mut lines, text, width);
             cursor_line = lines.len().saturating_sub(1);
         }
+        // volee takes no other answer about the settings of an agent.
+        None if card.is_about_settings() => {}
         None => {
             let here = form.cursor == other;
             if here {
@@ -355,7 +364,7 @@ fn question(app: &App, buffer: &mut Buffer, area: Rect, card: &DecisionCard) {
 }
 
 /// What is put away, what stays, and how to take it up again.
-fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
+fn aside_window(app: &App, buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside) {
     let width = text_width(area);
     let mut lines = Vec::new();
     let path = aside.path.display().to_string();
@@ -381,7 +390,8 @@ fn aside_window(buffer: &mut Buffer, area: Rect, aside: &volee_proto::act::Aside
     );
     wrapped(&mut lines, &said, width, fg(theme::TEXT));
     if let Some(mission) = &aside.closes {
-        let said = format!("The mission {mission}, which was only that, is closed with it.");
+        let called = honest(app.mission_called(mission));
+        let said = format!("The mission {called}, which was only that, is closed with it.");
         wrapped(&mut lines, &said, width, fg(theme::TEXT));
     }
     let back = format!("To take it up again (the Journal keeps it): {}", aside.back);
@@ -472,7 +482,8 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
         Mode::Message { message, when } => {
             let mut lines = Vec::new();
             let mission = message.mission.as_ref();
-            let mission = mission.map_or_else(String::new, |m| format!(" · {}", honest(m)));
+            let mission = mission.map(|m| format!(" · {}", honest(app.mission_called(m))));
+            let mission = mission.unwrap_or_default();
             let known = crate::talk::delivery(&message);
             let head = format!("{when}{mission} · {known}");
             wrapped(&mut lines, &head, width, fg(theme::DIM));
@@ -496,8 +507,14 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
             // Scrolled past the end, the next `k` moves at once.
             app.act.scroll = u16::try_from(from).unwrap_or(u16::MAX);
         }
-        Mode::Reason { text, .. } => {
+        Mode::Reason { id, text } => {
             let mut lines = Vec::new();
+            // Written from the list: the request is read here.
+            let unread = app.written_unread(&id);
+            if let Some(card) = app.request().filter(|_| unread) {
+                asked_of_the_tool(&mut lines, card, width);
+                blank(&mut lines);
+            }
             wrapped(
                 &mut lines,
                 "Claude reads this as the reason of your refusal.",
@@ -505,6 +522,10 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 fg(theme::DIM),
             );
             typed_box(&mut lines, &text, width);
+            // All of it, as `small` counts.
+            if unread && lines.len() + 6 <= usize::from(area.height) {
+                app.read_above(&id);
+            }
             small(
                 buffer,
                 area,
@@ -632,7 +653,7 @@ pub(crate) fn overlay(app: &mut App, buffer: &mut Buffer, area: Rect) {
                 "y remove   esc cancel",
             );
         }
-        Mode::Aside(aside) => aside_window(buffer, area, &aside),
+        Mode::Aside(aside) => aside_window(app, buffer, area, &aside),
         Mode::Ignore {
             path,
             name,
@@ -853,6 +874,7 @@ fn close_mission(
     plan: Option<&crate::close::Plan>,
 ) {
     let width = text_width(area);
+    let name = app.mission_called(name);
     let mut lines = Vec::new();
     let Some(plan) = plan else {
         wrapped(
@@ -1230,6 +1252,23 @@ fn review(lines: &mut Vec<Line>, work: &volee_proto::act::WorkView, width: usize
     }
 }
 
+/// Who did what an entry says, in a word: volee by itself, or the person.
+fn done_by(entry: &JournalLine) -> &'static str {
+    match (entry.automatic, entry.kind.as_str()) {
+        // A mission an agent closed because the person asked it to.
+        (true, "close") => "agent",
+        // A question the lead answered for the person (ADR 0031), and
+        // what it did as the person asked it (ADR 0036).
+        (true, "answer" | "tidy" | "aside") => "lead",
+        (true, "merge") if entry.message.contains("by agent ") => "lead",
+        (true, _) => "auto",
+        // Nothing proves who did it: the message says from where (ADR 0066).
+        (false, "setting") => "",
+        (false, "rename") if !entry.message.ends_with(", by you") => "agent",
+        (false, _) => "you",
+    }
+}
+
 fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
     let inside = boxed(buffer, area, "JOURNAL", frame_of(app));
     if inside.height < 5 {
@@ -1256,17 +1295,7 @@ fn journal(app: &App, buffer: &mut Buffer, area: Rect) {
         let y = inside.y + u16::try_from(row).unwrap_or(0);
         let selected = skip + row == cursor;
         let repo = entry.repo.rsplit('/').next().unwrap_or_default();
-        // Who did it: volee by itself, or the person.
-        let by = match (entry.automatic, entry.kind.as_str()) {
-            // A mission an agent closed because the person asked it to.
-            (true, "close") => "agent",
-            // A question the lead answered for the person (ADR 0031), and
-            // what it did as the person asked it (ADR 0036).
-            (true, "answer" | "tidy" | "aside") => "lead",
-            (true, "merge") if entry.message.contains("by agent ") => "lead",
-            (true, _) => "auto",
-            (false, _) => "you",
-        };
+        let by = done_by(entry);
         let line = format!(
             "{} {:<7} {:<8.8} {by:<5} {repo:<12.12} {:<18.18} {}",
             if entry.ok { "✓" } else { "✗" },
@@ -1356,5 +1385,25 @@ mod key_tests {
             assert!(keys.ends_with("esc close"), "{keys}");
             assert!(keys.chars().count() <= width.max(9), "{keys}");
         }
+    }
+
+    #[test]
+    fn the_journal_says_you_only_of_what_is_known_to_be_yours() {
+        let by = |kind: &str, message: &str| {
+            super::done_by(&volee_proto::act::JournalLine {
+                id: 1,
+                at: 0,
+                repo: String::new(),
+                branch: String::new(),
+                kind: kind.to_owned(),
+                ok: true,
+                automatic: false,
+                message: message.to_owned(),
+            })
+        };
+        assert_eq!(by("setting", "lead.answers: off → on, in config.lua"), "");
+        assert_eq!(by("rename", "renamed from a to b, by boss"), "agent");
+        assert_eq!(by("rename", "renamed from a to b, by you"), "you");
+        assert_eq!(by("merge", "merged"), "you");
     }
 }

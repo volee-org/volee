@@ -1,6 +1,6 @@
 //! Invented agents: nothing here comes from a real machine.
 
-use super::flock::{Flock, Member, Mission, State, Worker};
+use super::flock::{Fate, Flock, Little, Member, Mission, State, Worker};
 use super::look::{Eye, Look, Plumage, Pose, Rank, Size, draw};
 use super::paint::{CLEAR, Fineness, Ink, WOOD, hue, mix};
 use super::painter::Line;
@@ -11,14 +11,27 @@ fn member(id: &str, name: &str, state: State, commits: u32) -> Member {
         id: id.into(),
         name: name.into(),
         state,
+        words: None,
         commits,
+        dress: None,
+    }
+}
+
+fn little(id: &str, name: &str, fate: Fate) -> Little {
+    Little {
+        id: id.into(),
+        name: name.into(),
+        fate,
+        since: None,
     }
 }
 
 fn mission(name: &str, workers: &[(&str, State, u32)]) -> Mission {
     Mission {
+        id: name.into(),
         name: name.into(),
         coordinator: Some(member(&format!("coord-{name}"), name, State::Awake, 0)),
+        led: true,
         workers: workers
             .iter()
             .map(|&(n, s, c)| Worker {
@@ -51,8 +64,8 @@ fn small() -> Flock {
     use State::{Blocked, Finished, Resting, Working};
     let mut docs = mission("docs", &[("guide", Working, 11)]);
     docs.workers[0].launched = vec![
-        member("docs/guide/1", "proofread", State::Awake, 0),
-        member("docs/guide/2", "screenshots", Resting, 0),
+        little("docs/guide/1", "proofread", Fate::Running),
+        little("docs/guide/2", "screenshots", Fate::Ended),
     ];
     Flock {
         leads: vec![member("lead", "lead", State::Awake, 0)],
@@ -124,7 +137,7 @@ pub fn missions(n: usize) -> Flock {
         .first_mut()
         .and_then(|m| m.workers.get_mut(1))
     {
-        worker.launched = vec![member("launched/1", "Explore", State::Awake, 0)];
+        worker.launched = vec![little("launched/1", "Explore", Fate::Running)];
     }
     flock
 }
@@ -200,17 +213,23 @@ fn worker<'a>(flock: &'a mut Flock, id: &str) -> Option<&'a mut Member> {
 /// The bottom line of the demo: who is selected, or how many they are.
 pub fn line(scene: &Scene) -> Line {
     let count = |state: State, words: &str, ink: Ink| {
-        let n = scene.birds.iter().filter(|b| b.state == state).count();
+        let n = scene
+            .birds
+            .iter()
+            .filter(|b| b.state == state && !b.parting)
+            .count();
         (n > 0).then(|| (format!("{n} {words}"), ink))
     };
     let picked = scene
         .birds
         .iter()
         .find(|b| scene.selected.as_deref() == Some(b.id.as_str()));
-    let unseen = scene.birds.iter().filter(|b| b.home.is_none()).count();
-    let n = scene.birds.len();
+    let unseen = scene.unseated();
+    let n = scene.birds.iter().filter(|b| !b.parting).count();
     Line {
+        idle: scene.news().is_none(),
         said: match picked {
+            None if scene.news().is_some() => scene.news().unwrap_or_default().to_owned(),
             Some(b) => format!("{}  {}", b.name, b.state.words()),
             None if unseen > 0 => format!("{n} agents, {unseen} out of sight"),
             None => format!("{n} agents"),
@@ -226,7 +245,7 @@ pub fn line(scene: &Scene) -> Line {
         badge: None,
         head: None,
         whole: "m whole message".to_owned(),
-        answer: "f2 answer".to_owned(),
+        answer: "n answer".to_owned(),
     }
 }
 
@@ -313,8 +332,8 @@ pub fn story(scene: &mut Scene, flock: &mut Flock, t: u32) {
             scene.update(flock.clone());
         }
         345 => {
-            let name = flock.missions[0].name.clone();
-            scene.leave(&name, "Basket is out. Off we go!");
+            let mission = flock.missions[0].id.clone();
+            scene.leave(&mission, "Basket is out. Off we go!");
         }
         468 => {
             for w in &mut flock.missions[0].workers {
@@ -361,8 +380,8 @@ pub fn sheet(plumage: Plumage, fine: Fineness) -> (usize, usize, Vec<Ink>) {
     for (size, rank, y) in rows {
         for (i, (pose, eye, state, coat)) in columns.into_iter().enumerate() {
             let coat = match state {
-                State::Resting => mix(coat, 0x565a92, 0.5),
-                State::Blocked => mix(coat, 0x7f8198, 0.6),
+                State::Resting => mix(coat, 0x565a92, 0.42),
+                State::Blocked => mix(coat, 0x7f8198, 0.5),
                 _ => coat,
             };
             let look = Look {

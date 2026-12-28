@@ -60,18 +60,19 @@ Worktrees. <kbd>/</kbd> filters. Details in [The interface](interface.md).
 ## <span class="step">3</span> Open an agent
 
 <figure class="tour">
-  <img src="../images/tour/open.gif" alt="volee demo: the card of an agent, then its screen">
-  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its screen.</figcaption>
+  <img src="../images/tour/open.gif" alt="volee demo: the card of an agent, then its conversation">
+  <figcaption><kbd>o</kbd> opens everything volee knows of an agent, <kbd>↵</kbd> opens its conversation.</figcaption>
 </figure>
 
 <kbd>o</kbd> opens the card of the selected agent: its task, branch, base,
-changes. <kbd>↵</kbd> opens its screen **inside volee**, as it is now, and
-what you type goes to it. <kbd>ctrl</kbd>+<kbd>q</kbd> goes back to volee, and
-the agent goes on.
+changes. <kbd>↵</kbd> opens its conversation **in a window of volee**, as it is now,
+to read it: nothing you press reaches the agent. <kbd>i</kbd> starts to write, and
+what you type goes to it; <kbd>ctrl</kbd>+<kbd>q</kbd> stops writing, and
+<kbd>q</kbd> closes. The agent goes on.
 
 This works with or without a multiplexer. In a Rex or tmux pane, volee reads
-that pane. Otherwise it opens the session in a terminal of its own, which
-`ctrl+q` closes without stopping the session. See
+that pane. Otherwise it opens the session in a terminal of its own, and closing it
+does not stop the session. See
 [the live view](interface.md#the-live-view).
 
 > [!NOTE]
@@ -165,7 +166,7 @@ rank:
 | | Plain terminal | Rex | tmux | tuios | herdr |
 | --- | --- | --- | --- | --- | --- |
 | See every agent, decide, merge | yes | yes | yes | yes | yes |
-| Open an agent's screen (<kbd>↵</kbd>) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
+| Open an agent's conversation (<kbd>↵</kbd> to read, <kbd>i</kbd> to write) | yes, for a Claude Code background session, in a terminal of volee's own | yes | yes | yes | yes |
 | Show it in the multiplexer, its pane or a new tab (<kbd>p</kbd>) | no | yes | yes | yes | yes |
 | Launch what you start | opens at once inside volee | the same | the same | the same | the same |
 

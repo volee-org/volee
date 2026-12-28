@@ -233,6 +233,33 @@ fn an_answer_in_words_is_typed_under_the_request() {
 }
 
 #[test]
+fn a_request_about_settings_takes_no_words() {
+    let mut snapshot = night();
+    let mut decisions = snapshot.decisions.iter_mut();
+    let card = decisions.find(|d| d.session_id == "birds-nests").unwrap();
+    card.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
+    let mut app = inbox(snapshot);
+    select(&mut app, "birds-nests");
+    let shown = screen(&mut app, SIZES[1]);
+    assert!(
+        !shown.contains("own words") && !shown.contains("i write"),
+        "{shown}"
+    );
+    assert_eq!(key(&mut app, KeyCode::Char('i')), None);
+    assert!(
+        app.act
+            .form
+            .as_ref()
+            .is_none_or(|form| form.typing.is_none())
+    );
+    assert!(
+        app.note
+            .as_deref()
+            .is_some_and(|note| note.contains("choose an answer"))
+    );
+}
+
+#[test]
 fn a_wait_volee_only_guessed_is_set_aside() {
     for declared in [true, false] {
         let mut app = inbox(in_words(declared));
@@ -504,7 +531,7 @@ fn an_answer_leaves_before_a_program_takes_the_terminal() {
     digit(&mut app, '1');
     let sent = std::cell::RefCell::new(Vec::new());
     let before = app.step_aside(
-        |call| sent.borrow_mut().push(call.clone()),
+        |_, call| sent.borrow_mut().push(call.clone()),
         || sent.borrow().clone(),
     );
     assert_eq!(before, [Call::Decide("d-push".to_owned(), allow())]);
@@ -613,6 +640,42 @@ fn a_preparation_opens_its_own_window() {
     }
 }
 
+/// ADR 0064: a line that only a terminal can answer is opened to read it, or to
+/// write there, and closing comes back to it.
+#[test]
+fn a_conversation_opened_from_a_line_comes_back_to_it() {
+    use volee_core::state::{AgentState, InputRequest};
+    for code in [KeyCode::Char('1'), KeyCode::Enter, KeyCode::Char('i')] {
+        let mut snapshot = in_words(false);
+        let agent = &mut snapshot.agents[3];
+        agent.waits_for_person = None;
+        agent.state = Some(AgentState::NeedsInput {
+            request: InputRequest::Question,
+        });
+        let mut app = inbox(snapshot);
+        select(&mut app, "review-daemon");
+        let shown = screen(&mut app, SIZES[1]);
+        assert!(shown.contains("i write"), "{shown}");
+        let view = Some(Effect::View("review-daemon".to_owned()));
+        assert_eq!(key(&mut app, code), view, "{code:?}");
+        let writes = code == KeyCode::Char('i');
+        for c in "go on".chars() {
+            let sent = matches!(key(&mut app, KeyCode::Char(c)), Some(Effect::Relay(_)));
+            assert_eq!(sent, writes, "{code:?} {c}");
+        }
+        later(&mut app, GUARD_MS);
+        while app.live.is_some() {
+            app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+        }
+        assert_eq!(app.view, View::Messages);
+        assert_eq!(app.selected.as_deref(), Some("review-daemon"));
+        // What is there again is read before a digit acts on it.
+        assert_eq!(key(&mut app, KeyCode::Char('1')), None);
+        later(&mut app, GUARD_MS);
+        assert_eq!(key(&mut app, KeyCode::Char('1')), view);
+    }
+}
+
 /// What follows an `i` that opened nothing was for an agent: no letter of it
 /// allows, merges or leaves.
 #[test]
@@ -662,6 +725,53 @@ pub(super) fn slowly(app: &mut App, text: &str) {
     for c in text.chars() {
         app.now += 400;
         assert_eq!(key(app, KeyCode::Char(c)), None, "{c}");
+    }
+}
+
+/// A conversation that does not open, asked for by a key or by a click: what is
+/// typed for its agent answers nothing.
+#[test]
+fn a_sentence_after_a_conversation_that_did_not_open_does_nothing() {
+    use volee_core::state::{AgentState, InputRequest};
+    let on = || {
+        let mut snapshot = in_words(false);
+        let agent = &mut snapshot.agents[3];
+        agent.waits_for_person = None;
+        agent.state = Some(AgentState::NeedsInput {
+            request: InputRequest::Question,
+        });
+        let mut app = inbox(snapshot);
+        select(&mut app, "review-daemon");
+        app
+    };
+    for case in 0..5 {
+        let mut app = on();
+        // The daemon left; the line just came; it left under the button.
+        if case < 3 {
+            app.lost();
+        } else {
+            app.act.armed = None;
+            app.arm();
+        }
+        let asked = match case {
+            0 | 3 => key(&mut app, KeyCode::Char('1')),
+            1 | 4 => key(&mut app, KeyCode::Enter),
+            _ => {
+                let effect = app.inbox_click(Click::Choice("review-daemon".to_owned(), 0));
+                app.carry_the_hold();
+                effect.expect("a click of this screen")
+            }
+        };
+        assert_eq!(asked, None, "{case}");
+        assert!(app.live.is_none(), "{case}");
+        let before = (app.view, app.selected.clone(), app.act.mode.clone());
+        slowly(&mut app, "yes, quit any 2, i would");
+        let after = (app.view, app.selected.clone(), app.act.mode.clone());
+        assert_eq!(after, before, "{case}");
+        // After a pause its keys work again.
+        later(&mut app, GUARD_MS);
+        key(&mut app, KeyCode::Char('q'));
+        assert_ne!(app.view, View::Messages, "{case}");
     }
 }
 
@@ -743,6 +853,29 @@ fn a_session_that_ended_has_no_conversation_to_open() {
             Some(Effect::Call(Call::NotWaiting(..)))
         ));
     }
+}
+
+#[test]
+fn what_volee_asks_of_the_settings_of_an_agent_keeps_no_question_from_being_set_aside() {
+    let mut snapshot = night();
+    let card = snapshot.decisions.remove(2);
+    let mut settings = card.clone();
+    settings.id = format!("{}1", volee_proto::tune::CARD_PREFIX);
+    snapshot.decisions.push(settings);
+    let since = card.created_at;
+    let mut agents = snapshot.agents.iter_mut();
+    let asks = agents.find(|a| a.session_id == "birds-nests").unwrap();
+    (asks.alive, asks.background) = (false, false);
+    let asks = asks.clone();
+    snapshot.lapsed = vec![Lapsed {
+        card,
+        at: NOW - 60_000,
+        only_there: None,
+        typed: BTreeMap::new(),
+        lost: None,
+    }];
+    let app = inbox(snapshot);
+    assert_eq!(app.may_set_aside(&asks), Some(since));
 }
 
 #[test]
@@ -830,6 +963,7 @@ fn enter_for_the_part_before_does_not_open_the_agent() {
     assert!(key(&mut app, KeyCode::Char('2')).is_some());
     assert_eq!(key(&mut app, KeyCode::Enter), None);
     // Where the person went themselves, it does not wait.
+    later(&mut app, GUARD_MS);
     key(&mut app, KeyCode::Char('j'));
     assert!(key(&mut app, KeyCode::Enter).is_some());
 }

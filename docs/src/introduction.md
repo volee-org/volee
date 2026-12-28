@@ -20,8 +20,8 @@ What you get:
 - **Decisions in place.** A permission (allow, deny, with a reason), a question
   (the proposed answers, or your own words), finished work (what was done, its
   risk, an AI review, then merge or ask for a fix).
-- **The agent's own screen** when you need it, inside volee (`ctrl+q` goes
-  back to volee) or in its pane.
+- **The agent's own screen** when you need it, in a window of volee (`↵` to
+  read, `i` to write) or in its pane.
 - **Work handed out** from the same interface: a worker, a mission, a lead.
 - **Agents that hear each other.** When a worker ends, fails or asks, the agent
   above it is told and woken. If you let it, your lead answers its agents'
@@ -39,7 +39,9 @@ that daemon. A decision goes back to Claude Code through the response of the
 hook that asked for it.
 
 The daemon never starts an agent, never holds a terminal and never types into
-one. An agent starts only when you ask, and the only keys volee ever relays are
+one, but to start again one it stopped to [change its
+settings](guide/interface.md#the-settings-of-an-agent), or to hand it a message or a
+report. An agent starts only when you ask, and the only keys volee ever relays are
 the ones you type in the [live view](guide/interface.md#the-live-view), while
 it is open. The only messages it sends are those you write, a fix request included, and a
 short report to the agent above a worker that ends, fails or asks, which wakes

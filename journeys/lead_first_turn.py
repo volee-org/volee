@@ -62,7 +62,7 @@ def _run(j, sandbox, nomux, merged, branch):
         ui.keys("Enter")
         j.require(needle, ui.sees(needle))
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", timeout=30))
     ui.keys("m")  # By hand: no AI is asked about the projects.
@@ -102,8 +102,8 @@ def _run(j, sandbox, nomux, merged, branch):
         screen = ui.screen()
         if "you're set" in screen:
             ui.keys("Enter")  # go to volee
-        elif "━━" in screen.splitlines()[0] if screen.strip() else False:
-            ui.keys(N.BACK)
+        elif N.mode(ui):
+            N.leave(ui)
         elif "1 Tree" in screen:
             break
     j.require("the lead's question waits for the person at the top of volee's screen",

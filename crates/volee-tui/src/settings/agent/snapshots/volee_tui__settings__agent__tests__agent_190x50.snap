@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/agent/tests.rs
+expression: "screen(&mut app, 190, 50)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ✓ 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 0              │
+│   ◆ lead-shop              ○ │ ┃                                    │ ○ idle · 41 min                          │                                     ┃│                                    │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│ ✓ TO READ · 1                      │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│ docs-api      finished      26 min │
+│   ◆ auth-refactor          ● │ ┃                                    │ shop                                     │                                     ┃│   +40 −0 ↑1                        │
+│   ◆ checkout               ○ │ ┃                                    ╰──────────────────────────────────────────╯                                     ┃│                                    │
+│                              │ ┃                                                          ┊                                                          ┃│                                    │
+│ ▾ ON THEIR OWN ───────────── │ ┃                  •┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈•                                         ┃│                                    │
+│   ● nightly-deps           ● │ ┃         ╔═ settings of volee ═ settings of api-orders ═════════════════════════════════════════════════════════╗    ┃│                                    │
+│   ○ try-ratatui            ○ │ ┃  ╭─ auth║                                                                                                      ║    ┃│                                    │
+│                              │ ┃  │ ● wor║  ○ idle  ·  mission checkout                                                            context 38%  ║    ┃│                                    │
+│                              │ ┃  │ shop-║                                                                                                      ║    ┃│                                    │
+╰─ ? keys ─────────────────────╯ ┃  │ ctx ▰║                          today                to apply                                               ║    ┃│                                    │
+╭─ worker · api-orders ────────╮ ┃  ╰──────║  ▸ model                 Opus 5.5           ‹ sonnet ›                                               ║    ┃│                                    │
+│ repo     shop-api            │ ┃         ║    effort                high                 high                                                   ║    ┃│                                    │
+│ branch   feat/orders         │ ┃         ║    permissions           auto (at launch)     auto                                                   ║    ┃│                                    │
+│ model    Opus 5.5            │ ┃         ║    the lead answers      yes (for all)        as for all                                             ║    ┃│                                    │
+│ ctx      38%                 │ ┃         ║                                                                                                      ║─╮  ┃│                                    │
+│ state    ○ idle 12 min       │ ┃         ║  model: everyday work, well described                                                                ║ │  ┃│                                    │
+│ mission  checkout            │ ┃         ║                                                                                                      ║ │  ┃│                                    │
+│ role     worker              │ ┃         ║  WHAT ↵ DOES                                                                                         ║ │  ┃│                                    │
+│ changes  +212 −18 ↑3         │ ┃         ║  › It stops, and starts again at once.                                                               ║ │  ┃│                                    │
+│ where    a terminal          │ ┃         ║  ! Lost: what is typed in its prompt and not sent.                                                   ║ │  ┃│                                    │
+│                              │ ┃         ║  $ Cost: another model reads about 270 000 tokens once without its cache.                            ║ │  ┃│                                    │
+│                              │ ┃         ║  · It goes on in a copy of its conversation; the old one stays, stopped.                             ║ │  ┃│                                    │
+│                              │ ┃         ║  ✓ Kept: its conversation, name, mission, branch and waiting messages.                               ║─╯  ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║                                                                                                      ║    ┃│                                    │
+│                              │ ┃         ║  ↑↓ line   ←→ choose   ↵ apply   r put back   tab volee   esc close                                  ║    ┃│                                    │
+│                              │ ┃         ╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝    ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+│                              │ ┃                                                                                                                     ┃│                                    │
+╰──────────────────────────────╯ ┗━ - overview ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1 ended session hidden · . show ━┛╰────────────────────────────────────╯
+  SETTINGS   api-orders                                                                                                                                                            esc close

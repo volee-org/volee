@@ -69,7 +69,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("choices", ui.sees("your choices"))
     ui.show("3 choices")
     ui.keys("Enter")
-    ui.sees("Write 2 changes?")
+    ui.sees("Write 3 changes?")
     ui.keys("y")
     j.require("the AI step", ui.card("choose your AI", "Claude Code", timeout=30))
     ui.show("4 your AI")
@@ -90,6 +90,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.require("Claude Code lists it", entry)
     N.adopt_id(j, entry)
     window = ui  # Its screen, and its keys, are in volee.
+    j.require("i answers it", N.write(ui, "volee setup"))
     agent = J.Agent(j, "volee setup", entry["sessionId"], None)
 
     proposal_file = os.path.join(j.state_dir, "setup-proposal.json")
@@ -167,7 +168,7 @@ def _run(j, sandbox, account, real, repos_file, canary, ssh, envfile):
     j.check("the list is kept for volee, nothing is listed yet",
             j.wait(lambda: os.path.exists(proposal_file), 30)
             and not os.path.exists(repos_file))
-    ui.keys(N.BACK)
+    j.check("ctrl+q, twice, closes the conversation", N.leave(ui, "volee setup"))
     j.require("volee shows the whole list by itself, one line per project, no key needed",
               ui.sees("your projects", timeout=60))
     ui.show("the proposal")

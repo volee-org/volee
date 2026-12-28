@@ -15,11 +15,10 @@ Claude Code's own list.
 """
 import json
 import os
-import subprocess
 import time
 
 import journey as J
-from common import choose, listed, listed_session, processes, to_field
+from common import choose, listed, listed_session, of_another_run, processes, to_field
 
 SIZES = ((80, 24), (100, 30), (190, 50))
 
@@ -289,9 +288,8 @@ def run(j):
     j.check("the worktrees of the two agents stay",
             os.path.isdir(tree(one)) and os.path.isdir(tree(two)))
     j.check("no secret is in volee's log", "journey-secret" not in (J.read_text(log) or ""))
-    left = [line for line in subprocess.run(["ps", "-axo", "command"], capture_output=True,
-                                            text=True, check=False).stdout.splitlines()
-            if "launch-prepared" in line and j.binary in line]
+    left = [line for line in processes("launch-prepared")
+            if j.binary in line and not of_another_run(j, line)]
     j.check("nobody waits any more", not left, left)
     ui.keys("Escape", "Escape")
 

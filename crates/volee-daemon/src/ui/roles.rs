@@ -59,26 +59,15 @@ pub(super) fn lead_of(reference: &str, agents: &[UiAgent]) -> Option<String> {
 /// The one listed session `reference` names: its id, the start of its id or
 /// its name; an error says why when it names none or several.
 pub(super) fn session_of(reference: &str, agents: &[UiAgent]) -> Result<String, String> {
-    let exact: Vec<&UiAgent> = agents
-        .iter()
-        .filter(|a| a.session_id == reference || a.name.as_deref() == Some(reference))
-        .collect();
-    let found = if exact.is_empty() {
-        agents
-            .iter()
-            .filter(|a| !reference.is_empty() && a.session_id.starts_with(reference))
-            .collect()
-    } else {
-        exact
-    };
-    match found.as_slice() {
+    match volee_proto::mission::agents_named(agents, reference).as_slice() {
         [one] => Ok(one.session_id.clone()),
         [] => Err(format!(
             "no listed session is named or numbered {reference}"
         )),
         many => Err(format!(
-            "{reference} names {} sessions: use more of its id",
-            many.len()
+            "{reference} names {} sessions, {}: use the name of one, or more of its id",
+            many.len(),
+            volee_proto::mission::each_named(many)
         )),
     }
 }
@@ -148,6 +137,10 @@ pub(super) fn apply(file: &RolesFile, agents: &mut [UiAgent], missions: &mut Vec
         {
             agent.parent = parent;
         }
+    }
+    // The launch alone said that it is in no mission.
+    for agent in agents.iter_mut() {
+        agent.before_missions = agent.outside_missions();
     }
     // A mission stays open until it is closed, even when the session of its
     // coordinator is gone.
@@ -315,6 +308,7 @@ mod tests {
             id: "l1".to_owned(),
             kind: Place::Mission,
             name: "coord".to_owned(),
+            session_id: Some("coord".to_owned()),
             mission: Some("m2".to_owned()),
             parent: Some("hand".to_owned()),
             cwd: "/work".into(),
@@ -327,6 +321,67 @@ mod tests {
         assert_eq!(agents[0].place, Place::Lead);
         assert_eq!(agents[1].place, Place::Mission);
         assert_eq!(agents[1].parent.as_deref(), Some("hand"));
+    }
+
+    /// Launched before the missions, then linked to one, given back, and left by
+    /// a mission that closed.
+    #[test]
+    fn an_agent_linked_to_a_mission_is_not_outside_them() {
+        let launched = LaunchRecord {
+            id: "l1".to_owned(),
+            kind: Place::Worker,
+            name: "proto".to_owned(),
+            session_id: Some("p".to_owned()),
+            ..LaunchRecord::default()
+        };
+        let cart = record(
+            "c",
+            Role::Coordinator {
+                mission: "cart".to_owned(),
+                objective: None,
+                lead: None,
+            },
+        );
+        let worker = |mission: Option<&str>| {
+            let mission = mission.map(str::to_owned);
+            record(
+                "p",
+                Role::Worker {
+                    mission,
+                    lead: None,
+                },
+            )
+        };
+        // As the snapshot does: the launches, then the links.
+        let read = |mut roles: Vec<RoleRecord>, closed: Option<i64>| {
+            let mut agents = vec![
+                agent("c", "coord", Place::Own),
+                agent("p", "proto", Place::Own),
+            ];
+            crate::ui::records::link(std::slice::from_ref(&launched), &mut agents);
+            assert!(agents[1].before_missions, "its launch names no mission");
+            roles.push(cart.clone());
+            let mut file = RolesFile { version: 1, roles };
+            of_now(&mut file, &|name| closed.filter(|_| name == "cart"));
+            apply(&file, &mut agents, &mut Vec::new());
+            agents.remove(1)
+        };
+        let linked = read(vec![worker(Some("cart"))], None);
+        assert_eq!(linked.mission.as_deref(), Some("cart"));
+        assert_eq!(linked.parent.as_deref(), Some("c"));
+        assert!(!linked.before_missions);
+        let under_a_lead = read(vec![worker(None)], None);
+        assert!(under_a_lead.before_missions, "still in no mission");
+        let alone = read(vec![record("p", Role::Alone)], None);
+        assert_eq!(alone.place, Place::Own);
+        assert!(!alone.before_missions, "the person said that it is alone");
+        for back in [
+            read(Vec::new(), None),
+            read(vec![worker(Some("cart"))], Some(9)),
+        ] {
+            assert_eq!((back.place, &back.mission), (Place::Worker, &None));
+            assert!(back.before_missions, "as its launch says again");
+        }
     }
 
     #[test]

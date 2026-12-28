@@ -1,0 +1,54 @@
+---
+source: crates/volee-tui/src/settings/tests.rs
+expression: "screen(app, width, height)"
+---
+  VOLEE   [1 Tree]  2 All   3 Messages   4 Journal   5 Worktrees                                                                                                             daemon ok · rex
+ ◉ 1 waits for you · 1 to read   ◇ 2 without a role  ·  L links them     leads 1  ·  missions 2  ·  workers 3  ·  launched 4  ·  on their own 2
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+╭─ RAIL ───────────────────────╮ ┏━ TREE · lead-shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭─ FOR YOU ──────────────────────────╮
+│ ▾ LEADS ──────────────────── │ ┃                                    ╭─ lead-shop · Opus 5.5 ───────────────────╮                                     ┃│ ◉ WAITING FOR YOU · 1              │
+│   ◆ lead-shop              ◉ │ ┃                                    │ ◉ 1 worker waits                         │                                     ┃│ api-orders    permission    12 min │
+│                              │ ┃                                    │ missions 2  workers 3                    │                                     ┃│   Bash: pytest tests/orders -q     │
+│ ▾ MISSIONS ───────────────── │ ┃                                    │ ctx ▰▰▰▰▰▱▱▱▱▱▱▱ 38%                     │                                     ┃│                                    │
+│   ◆ auth-refactor         ╔═ settings of volee ═ settings of api-orders ═══════════════════════════════════════════════════════════════════════════════════════╗D · 1                      │
+│   ◆ checkout              ║                                                                   │                                                                ║      finished      26 min │
+│                           ║  WHO DECIDES ──────────────────────────────────────────────────── │ the lead answers for me                                        ║ ↑1                        │
+│ ▾ ON THEIR OWN ───────────║  ▸ the lead answers for me      on                     config.lua │                                                                ║                           │
+│   ⠋ nightly-deps          ║    automatic review             on                        default │ When an agent asks you a question, the lead above it may       ║                           │
+│   ○ try-ratatui           ║    reports                      wake                      default │ answer. Its yes counts as yours, even to publish or to         ║                           │
+│                           ║                                                                   │ install.                                                       ║                           │
+│                           ║  TELLING YOU ──────────────────────────────────────────────────── │                                                                ║                           │
+╰─ ? keys ──────────────────║    sounds                       on                        default │ Written in config.lua, which always wins: volee never changes  ║                           │
+╭─ worker · api-orders ─────║      volume                     70%   ▮▮▮▮▮▮▮▯▯▯          default │ that file. To change it here, remove this:                     ║                           │
+│ repo     shop-api         ║      a question                 Glass                     default │                                                                ║                           │
+│ branch   feat/orders      ║      a permission               Ping                  chosen here │ 12  lead = { answers = true },                                 ║                           │
+│ model    Opus 5.5         ║      finished work              none                      default │                                                                ║                           │
+│ ctx      38%              ║    system notification          when unseen               default │ It can never accept the permission of a tool, change this      ║                           │
+│ state    ◉ permission 12 m║    remind me after              30 min                    default │ setting, or answer for the agent of another lead.              ║                           │
+│ mission  checkout         ║    quiet hours                  none                      default │                                                                ║                           │
+│ role     worker           ║                                                                   │ No agent that volee knows can turn it on. Written by a         ║                           │
+│ changes  +212 −18 ↑3      ║  HOW IT LOOKS ─────────────────────────────────────────────────── │ program, it counts in config.lua only, and the Journal says    ║                           │
+│ where    a terminal       ║    theme                        auto                      default │ so.                                                            ║                           │
+│                           ║    animations                   on                        default │                                                                ║                           │
+│ ◇ cart totals             ║    birds at rest                after 5 min               default │                                                                ║                           │
+│ ▷ cargo test --workspace  ║    plumage                      swallow                   default │                                                                ║                           │
+│ ◎ watch the build         ║                                                                   │                                                                ║                           │
+│ ▫ gate.sh                 ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                   │                                                                ║                           │
+│                           ║                                                                                                                                    ║                           │
+│                           ║  ↑↓ line   e open config.lua   tab agent   esc close                                                                               ║                           │
+╰───────────────────────────╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝───────────────────────────╯
+╭─ ▸ worker · api-orders · permission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 12 min ─╮
+│ Bash  pytest tests/orders -q                                                                                                                                                               │
+│       Run the order tests                                                                                                                                                                  │
+│ y allow once  n deny  r reason  t terminal  o whole                                                                                                                                        │
+│ repo shop-api · branch feat/orders · worker of checkout                                                                                                                                    │
+│ ↵ View    w Write    d Diff    L Link    o Open its card    / Filter                                                                                                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  SETTINGS   volee                                                                                                                                                                 esc close

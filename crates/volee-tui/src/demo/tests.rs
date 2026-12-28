@@ -166,6 +166,7 @@ fn the_views_and_their_actions_stay_inside() {
     press(&mut demo, KeyCode::Enter);
     assert!(demo.live.is_none(), "no pane is opened");
     assert!(told(&demo).contains("agent's own screen"));
+    assert!(told(&demo).contains("i writes to it, ctrl+q stops writing"));
     press(&mut demo, KeyCode::Esc);
     keys(&mut demo, "p");
     assert!(told(&demo).contains("agent's own screen"));
@@ -281,6 +282,16 @@ fn a_long_result_is_told_on_two_lines_in_the_zoom() {
 }
 
 #[test]
+fn a_mission_prepares_a_version_of_its_repository() {
+    let mut demo = demo();
+    demo.selected = Some("slow-cart".to_owned());
+    keys(&mut demo, "+v2.0.0");
+    press(&mut demo, KeyCode::Enter);
+    let shown = screen(&mut demo, 190, 50);
+    assert!(shown.contains("web 2.0.0"), "{shown}");
+}
+
+#[test]
 fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
     let mut demo = demo();
     demo.selected = Some("slow-cart".to_owned());
@@ -298,4 +309,51 @@ fn a_mission_that_was_read_and_whose_agent_ended_is_to_close() {
     demo.now += 10_000;
     keys(&mut demo, "y");
     assert_eq!(demo.over(), Vec::<String>::new());
+}
+
+#[test]
+fn the_settings_of_an_invented_agent_change_on_screen() {
+    let mut demo = demo();
+    let session = demo.selected.clone().unwrap();
+    let before = demo.agent(&session).unwrap().model.clone();
+    keys(&mut demo, ",");
+    press(&mut demo, KeyCode::Tab);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("permissions"), "{shown}");
+    press(&mut demo, KeyCode::Right);
+    press(&mut demo, KeyCode::Enter);
+    // A permission of it waits: so does the change, until it is let go.
+    assert_eq!(demo.agent(&session).unwrap().model, before);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("it waits for an answer"), "{shown}");
+    keys(&mut demo, "x");
+    assert_eq!(demo.agent(&session).unwrap().change, None);
+    let mut rests = demo.snapshot.clone();
+    rests.decisions.retain(|card| card.session_id != session);
+    let agent = rests.agents.iter_mut().find(|a| a.session_id == session);
+    let agent = agent.unwrap();
+    agent.state = Some(volee_core::state::AgentState::Idle);
+    agent.drones.clear();
+    demo.take(rests);
+    press(&mut demo, KeyCode::Right);
+    press(&mut demo, KeyCode::Enter);
+    let agent = demo.agent(&session).unwrap();
+    assert_ne!(agent.model, before);
+    let shown = screen(&mut demo, 120, 40);
+    assert!(shown.contains("It is back"), "{shown}");
+}
+
+#[test]
+fn a_word_typed_after_i_neither_acts_nor_leaves_the_demo() {
+    let mut demo = demo();
+    demo.selected = Some("docs-fix".to_owned());
+    assert_eq!(press(&mut demo, KeyCode::Char('i')), None);
+    let shown = told(&demo);
+    for c in "quit, no y d m".chars() {
+        demo.now += 100;
+        let effect = demo.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        assert_eq!(effect, None, "{c}");
+        assert_eq!(told(&demo), shown, "{c}");
+    }
+    assert_eq!(demo.act.mode, Mode::None);
 }

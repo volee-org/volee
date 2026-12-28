@@ -15,7 +15,7 @@ expression: shown
                                                ┃  ○ Agents          not connected: volee agents setup connects them                           ┃
                                                ┃                                                                                              ┃
                                                ┃  FOUR GESTURES                                                                               ┃
-                                               ┃    ↵    opens an agent, to see it or to answer it                                            ┃
+                                               ┃    ↵    opens an agent, to read it; there, i writes to it                                    ┃
                                                ┃    y n  answers what waits for you, shown at the top                                         ┃
                                                ┃    L    links a session you started yourself to a lead or a mission                          ┃
                                                ┃    ␣    opens the menu: new agent, theme, setup, all keys                                    ┃

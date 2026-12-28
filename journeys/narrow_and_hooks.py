@@ -14,6 +14,7 @@ import json
 import os
 
 import journey as J
+import nomux as N
 
 PROMPT = ("Use the Bash tool to run exactly this command, once: touch trials/{} . "
           "Do nothing else, whatever the result.")
@@ -70,7 +71,7 @@ def run(j):
     j.check("and opens it again", ui.sees("RAIL", timeout=5))
     ui.keys("Enter")
     j.check("↵ closes it with the agent chosen", ui.lacks("RAIL", timeout=5))
-    j.check("and does not open the live view", ui.lacks("keys go to", timeout=2))
+    j.check("and does not open the live view", N.mode(ui) is None)
 
     # The lead.
     j.check("the panel says the session waits in its terminal",

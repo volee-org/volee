@@ -1,6 +1,6 @@
 # 0017. A live view shows one agent's pane inside volee
 
-- Status: Accepted. Its rule "the pane is never resized or moved" is superseded by [0026](0026-live-view-resizes-the-pane.md) for resizing (a pane is still never moved).
+- Status: Accepted. Its rule "the pane is never resized or moved" is superseded by [0026](0026-live-view-resizes-the-pane.md) for resizing (a pane is still never moved). Amended by [0064](0064-a-conversation-has-two-modes.md): the view opens in a window, and keys go to the agent only in its INSERT mode.
 - Date: 2026-12-14
 
 ## Context
@@ -24,10 +24,13 @@ its limits have to be exact.
   last screen.
 - The pane is never resized or moved. A larger one is cut around its cursor,
   keeping the bottom, with runs of blank rows folded; a smaller one is framed.
-- Every key goes to the pane but the way back, `ctrl+q` by default
-  (`view = { back = ... }`). Not `ctrl+space`, which macOS keeps for itself.
+- In INSERT ([0064](0064-a-conversation-has-two-modes.md)), every key goes to the
+  pane but the way back, `ctrl+q` by default (`view = { back = ... }`). In NORMAL
+  none does; turns of the wheel may, to a program that reads the mouse. Not `ctrl+space`, which macOS keeps for itself.
 - The view lives in the client (`volee-live`), with `alacritty_terminal` as
   the screen emulator. The daemon reads no screen.
+- The lines above the screen are read too, where the terminal kept them, and the
+  pane is never put in a mode of its multiplexer for that.
 - Redraws follow events (Rex's data connection, tmux's control mode). Nothing
   is polled, and with no view open volee holds no connection to a pane.
 - Rex and tmux only at first; tuios and herdr since

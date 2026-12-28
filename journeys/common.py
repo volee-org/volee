@@ -18,6 +18,13 @@ def processes(word):
             if word in line and " ps " not in line and "grep" not in line]
 
 
+def of_another_run(j, line):
+    """Whether the process of a line of `processes` is proven to be of another run: it was given
+    the socket of another volee. In doubt it is not, and a check that nothing is left counts it."""
+    given = re.search(r"\bVOLEE_SOCKET=(\S+)", N.environment(line.split()[0]))
+    return bool(given) and given.group(1) != j.socket
+
+
 def tmux_server_pid(j):
     """The pid of the journey's private tmux server, or None."""
     done = j.tmux("display-message", "-p", "#{pid}")
@@ -99,8 +106,13 @@ def steps(j, mission):
 
 def say_done(j, mission):
     """The person says that what its agents did not is done: work that somebody asked for and
-    that has no result is not finished work, to read or to merge."""
+    that has no result is not finished work, to read or to merge. A step an agent proposed and
+    nobody started is left as it is: volee refuses to call it done."""
     for action in card(j, mission).get("actions", []):
+        if (action["origin"] == "proposed" and action["state"] == "next"
+                and not action.get("agent") and not action.get("started_by")):
+            j.say("action {} was proposed and never started: left there".format(action["id"]))
+            continue
         if action["state"] != "done" and not action.get("release"):
             said = j.volee("done", "Read.", "--action", "{}/{}".format(mission, action["id"]))
             j.require("the person says that action {} is done".format(action["id"]),
@@ -256,7 +268,7 @@ def new_worker(j, ui, sandbox, name, task):
 
 def launch(j, ui, name, after=None):
     """The Enter that ends the dialog of `+`. In a multiplexer or not, the agent runs in Claude
-    Code's background and opens inside volee; ctrl+q gives the list back. `after` runs while it
+    Code's background and opens inside volee, in NORMAL; ctrl+q gives the list back. `after` runs while it
     is open. Returns the session, as Claude Code lists it."""
     if not os.path.exists(os.path.join(j.workdir, "bin", "claude-shim")):
         N.log_claude(j)
@@ -269,8 +281,7 @@ def launch(j, ui, name, after=None):
             N.opened(ui, name) and len(j.windows()) == tabs)
     if after:
         after()
-    ui.keys(N.BACK)
-    j.check(name + ": ctrl+q gives the list back", N.closed(ui, name))
+    j.check(name + ": ctrl+q gives the list back", N.leave(ui, name))
     return session
 
 
