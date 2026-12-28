@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use volee_proto::act::{Acted, Decision};
 use volee_proto::prepare::{Phase, Preparation};
@@ -19,6 +19,7 @@ use crate::draw::draw;
 use crate::drawer::{Drawer, Press, Shape};
 use crate::fixture::NOW;
 use crate::live::ViewMode;
+use crate::saver::{Saver, Waits};
 
 /// The four sizes the screen was made for.
 pub(super) const SIZES: [(u16, u16); 4] = [(280, 84), (200, 56), (120, 40), (80, 24)];
@@ -731,6 +732,19 @@ fn over_a_conversation(app: &mut App) {
     assert!(app.asks.is_some(), "the requests are over the conversation");
 }
 
+/// Nobody touches anything until the birds come.
+fn birds_came(app: &mut App) {
+    let waits = Waits {
+        trial: Some(3_000),
+        ..Waits::default()
+    };
+    app.saver = Saver::new(waits, app.now);
+    app.now += 3_000;
+    app.idles();
+    screen(app, USUAL);
+    assert!(app.birds_shown());
+}
+
 /// `Enter` on what is there, then on the request of `actions-daemon`: whatever
 /// was chosen for it before the window closed, nothing leaves.
 fn enter_sends_nothing(app: &mut App, how: &str) {
@@ -749,7 +763,7 @@ fn enter_sends_nothing(app: &mut App, how: &str) {
 #[test]
 fn a_choice_does_not_outlive_its_window() {
     type Way = (&'static str, fn(&mut App));
-    let ways_out: [Way; 9] = [
+    let ways_out: [Way; 11] = [
         ("esc", |app| drop(key(app, KeyCode::Esc))),
         ("q", |app| drop(key(app, KeyCode::Char('q')))),
         ("M", |app| drop(key(app, KeyCode::Char('M')))),
@@ -769,6 +783,19 @@ fn a_choice_does_not_outlive_its_window() {
                 app.key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
             }
             screen(app, USUAL);
+        }),
+        ("the birds, by their key", |app| {
+            key(app, KeyCode::Char('b'));
+            assert!(app.birds_shown());
+            key(app, KeyCode::Esc);
+            assert!(!app.birds_shown() && app.drawn(Drawer::Messages));
+        }),
+        ("the birds, come by themselves", |app| {
+            birds_came(app);
+            // What sends them away does nothing else, even the key that sends.
+            assert!(app.touched(&Event::Key(KeyCode::Enter.into())));
+            assert!(!app.birds_shown() && app.drawn(Drawer::Messages));
+            assert!(!app.can_undo());
         }),
     ];
     let ways_back: [Way; 4] = [
@@ -838,6 +865,12 @@ fn a_choice_does_not_outlive_the_window_over_a_conversation() {
 /// The request, the question, the words and the answers that `Enter` kept.
 #[test]
 fn what_was_written_and_kept_outlives_the_window() {
+    for birds in [false, true] {
+        written_and_kept(birds);
+    }
+}
+
+fn written_and_kept(birds: bool) {
     let mut app = two_parts(true);
     answer(&mut app, '1');
     later(&mut app, READ_MS);
@@ -847,10 +880,16 @@ fn what_was_written_and_kept_outlives_the_window() {
     key(&mut app, KeyCode::Esc);
     let words = "Two, near the lead";
     assert_eq!(app.inbox_item().unwrap().said(), words);
-    key(&mut app, KeyCode::Esc);
-    assert!(!app.drawn(Drawer::Messages));
-    app.now += 60_000;
-    key(&mut app, KeyCode::Char('M'));
+    if birds {
+        birds_came(&mut app);
+        assert!(app.touched(&Event::Key(KeyCode::Enter.into())));
+        app.now += 60_000;
+    } else {
+        key(&mut app, KeyCode::Esc);
+        assert!(!app.drawn(Drawer::Messages));
+        app.now += 60_000;
+        key(&mut app, KeyCode::Char('M'));
+    }
     later(&mut app, READ_MS);
     let item = app.inbox_item().unwrap();
     assert_eq!((&*item.line, item.step), ("birds-nests", 1));

@@ -674,10 +674,11 @@ impl App {
     }
 
     /// Whether the person has the requests open: in Messages, on either of its
-    /// tabs, or over a conversation. What takes the place of the window closes
-    /// it: a conversation, a finished work.
+    /// tabs, or over a conversation. What takes the place of the window counts
+    /// as closing it: a conversation, a finished work, the birds.
     fn has_the_requests(&self) -> bool {
-        let place = self.live.is_none() && !matches!(self.act.mode, Mode::Work(_));
+        let covered = self.live.is_some() || self.aviary.on;
+        let place = !covered && !matches!(self.act.mode, Mode::Work(_));
         self.asks.is_some() || self.drawn(Drawer::Messages) && place
     }
 
@@ -702,7 +703,7 @@ impl App {
 
     /// Forgets the choices that were not sent, once the window is closed,
     /// however it was (ADR 0071). An answer on its way keeps its own, for `u`.
-    /// Called around each key and each click: a window that closes and opens
+    /// Called around each key and each click, and as the birds come: a window that closes and opens
     /// again between two drawings forgets them too.
     pub(crate) fn let_go(&mut self) {
         if self.inbox.picks.is_empty() || self.has_the_requests() {
