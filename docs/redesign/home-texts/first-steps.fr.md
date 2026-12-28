@@ -13,10 +13,10 @@ après n'importe quelle étape.
 - Claude Code, l'agent que volee prend en charge aujourd'hui, 2.1.330 ou plus récent. Pour voir
   votre version : `claude --version`.
 - git 2.40 ou plus récent.
-- Pour un projet sur GitHub : sa commande `gh`, connectée à votre compte. volee le
-  fusionne par une pull request ouverte, et pas autrement. Un projet qui n'est que sur votre
-  machine n'a besoin de rien de plus. Un projet hébergé ailleurs, comme sur GitLab, ne peut pas
-  être fusionné depuis volee.
+- Pour fusionner un projet qui est sur GitHub : sa commande `gh`, connectée à votre compte. Un
+  projet qui n'est que sur votre machine n'a besoin de rien de plus. Chez [un autre hébergeur de
+  code](code-hosts.md) (en anglais), comme GitLab, volee ne sait pas fusionner : vous le faites
+  là-bas.
 
 Pas de compte volee, pas de clé, et pas besoin d'un outil comme tmux.
 
@@ -148,9 +148,10 @@ rien n'est encore fusionné. Vous voyez :
 - **Ce qui reste à faire** : une étape oubliée, des tests en échec ou que personne n'a lancés.
 - `d` montre les changements. `f` demande une correction, avec vos mots.
 
-**Le projet est sur GitHub ?** volee y fusionne une pull request, et un agent qu'il a lancé ne
-pousse rien de lui-même. Tapez `w` et demandez-lui : « pousse ta branche et ouvre une pull
-request ».
+**Le projet est chez un hébergeur de code ?** Son travail y entre par une pull request, et un agent
+lancé par volee ne pousse rien de lui-même. Tapez `w` et demandez-lui : « pousse ta branche et
+ouvre une pull request ». Si l'hébergeur n'est pas GitHub, [vous fusionnez ensuite
+là-bas](code-hosts.md#hosted-elsewhere) (en anglais).
 
 Quand le résultat vous convient, `m`, puis `y`. volee fusionne exactement ce que vous avez lu,
 et n'efface aucune branche.

@@ -25,6 +25,11 @@ supported today, and the home page says it beside the install command. No promis
 about another one. What is true of one agent is written on page 20, and the others
 link to it.
 
+**Which code host.** The same rule. Say "your code host" and "a pull request" (in French, "votre
+hébergeur de code"); name GitHub only for a useful fact: the address of volee, the command `gh`,
+what goes to GitHub. The home page, First steps and the README say once what volee can merge today.
+What is true of one host is written on page 21, and the others link to it.
+
 **When.** *Now* means that no key and no screen is needed. The rest waits for the
 version named, because its words would be wrong on the day it comes out.
 
@@ -69,7 +74,8 @@ English only.
 | 18 | **Rules** | Three recipes, then the full list | rules.md | Now |
 | 19 | **With tmux, Rex, tuios or herdr** | What each one adds; none is needed | multiplexers.md | 0.30.0: the screens change again |
 | 20 | **Agents** | One part for each agent supported, all with the same headings: version, what volee writes in its settings, the sessions shown, permission modes, the background, the account. Claude Code is the first. Then what an AI that is not listed can do (ask you a question) | installation.md "Hooks"; getting-started.md; multiplexers.md; mcp.md | [Written](texts/en/agents.md), for 0.30.0 |
-| 21 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
+| 21 | **Code hosts** | Where can I merge from volee, and what do I do elsewhere? One part for each case, all with the same headings: read, merge, checks, tidy up. GitHub is the first | decisions.md; architecture/git.md; the code | [Written](texts/en/code-hosts.md), for 0.30.0 |
+| 22 | **Update and go back** | Updating while agents work, going back to an older version | installation.md | Now |
 
 ### What still depends on Claude Code
 
@@ -92,7 +98,7 @@ again. The pages not written yet are judged by what they come from.
 | 16 Settings, 17 Commands | The models by name; `--agent claude` |
 | 19 With tmux, Rex, tuios or herdr | What runs in the background, with no pane: a link to page 20 |
 
-Pages 7, 11, 15, 18 and 21 should need nothing but a link to page 20. How volee reads
+Pages 7, 11, 15, 18, 21 and 22 should need nothing but a link to page 20. How volee reads
 Claude Code stays in the architecture pages.
 
 ### At the foot of the page, not in the menu

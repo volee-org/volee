@@ -147,6 +147,12 @@ return {
 | **Rex, tmux, tuios, herdr** | You also read and write to the agents that run in their panes, and `p` takes you there |
 | **Zellij** | Like any terminal: volee cannot take you to a pane |
 
+| Your project | What works |
+| --- | --- |
+| **On GitHub** | Everything on this page. volee merges the open pull request through `gh`, GitHub's own command |
+| **On another code host**, such as GitLab | Everything but the merge: you do it there. [What changes](code-hosts.md) |
+| **Only on your machine** | Everything on this page. The merge is made there, with no pull request |
+
 ## When you step away
 
 After five minutes without a key, your agents become small birds in a great oak: the one
@@ -163,8 +169,8 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/volee-org/volee/release
 - **macOS**, Apple Silicon or Intel.
 - **Linux**, x86_64 or ARM64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
 - **git** 2.40 or later, and [your agent](agents.md).
-- `gh`, signed in, if your projects are on GitHub: volee merges them through an open pull
-  request, and no other way. It cannot merge a project hosted elsewhere, such as GitLab.
+- `gh`, signed in, to merge projects that are on GitHub. On [another code host](code-hosts.md),
+  you merge there.
 
 No Windows version. To look before you connect anything, `volee demo` opens the real
 interface on invented agents: it starts none, and costs nothing.

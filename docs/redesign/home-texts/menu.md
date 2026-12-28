@@ -1,6 +1,6 @@
 # The titles of the menu
 
-The twenty-one pages of [plan.md](../plan.md), section 1, in their order. The French column is
+The twenty-two pages of [plan.md](../plan.md), section 1, in their order. The French column is
 the title shown in the French menu. Only pages 1, 2, 5 and 6 exist in French: the others
 open in English, and the French menu marks them **EN**. The words of the interface stay in
 English.
@@ -39,7 +39,8 @@ English.
 | 18 | Rules | Les règles | EN |
 | 19 | With tmux, Rex, tuios or herdr | Avec tmux, Rex, tuios ou herdr | EN |
 | 20 | Agents | Les agents | EN |
-| 21 | Update and go back | Mettre à jour, revenir en arrière | EN |
+| 21 | Code hosts | Les hébergeurs de code | EN |
+| 22 | Update and go back | Mettre à jour, revenir en arrière | EN |
 
 ## The headings of "First steps"
 

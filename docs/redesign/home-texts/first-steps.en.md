@@ -12,9 +12,9 @@ request, given an agent something to do, and merged its work. You can stop after
 - Claude Code, the agent volee supports today, 2.1.330 or later. To see yours:
   `claude --version`.
 - git 2.40 or later.
-- For a project on GitHub: its command, `gh`, signed in. volee merges it
-  through an open pull request, and no other way. A project that is on your machine only needs
-  nothing more. One hosted elsewhere, such as GitLab, cannot be merged from volee.
+- To merge a project that is on GitHub: its command, `gh`, signed in. A project that is only on
+  your machine needs nothing more. On [another code host](code-hosts.md), such as GitLab, volee
+  cannot merge: you do it there.
 
 You need no volee account, no key, and no tool such as tmux.
 
@@ -138,8 +138,9 @@ When the agent has committed and stops, the top line says `1 to read`. `M` lists
 - **What was left open**: a step not done, tests that failed or that nobody ran.
 - `d` shows the changes. `f` asks for a fix, in your own words.
 
-**Is the project on GitHub?** volee merges a pull request there, and an agent it started does
-not push by itself. Press `w` and ask it: "push your branch and open a pull request".
+**Is the project on a code host?** Its work goes in through a pull request, and an agent that volee
+started does not push by itself. Press `w` and ask it: "push your branch and open a pull request".
+If the host is not GitHub, [you then merge it there](code-hosts.md#hosted-elsewhere).
 
 When you are happy with it, `m`, then `y`. volee merges exactly what you read, and deletes no
 branch.

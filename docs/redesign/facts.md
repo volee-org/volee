@@ -202,8 +202,10 @@ person** (`daemon/delegation.rs:134` `caller`, ADR 0059).
 | Launch a worker or a mission | Yes | Yes | **Yes**: any agent may. No setting prevents it | `daemon/delegation.rs:396` `may_put` |
 | Launch a lead | Yes | Yes | Never | same, `:408` |
 
-A person who merges is **not** stopped by failing checks: volee shows them. Only
-a lead and the automatic merge are held to stricter rules.
+A person who merges is **not** stopped by the checks of a pull request, and volee does
+**not** show their state (read again at `c46bb4e39`; an earlier version of this file said
+that it did). An automatic merge does not look at them either. Only a lead is refused while
+they fail or still run (`daemon/actions/mod.rs:666`; `daemon/actions/merge.rs:171`).
 
 **With no answer:**
 
