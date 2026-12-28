@@ -12,10 +12,11 @@ Each binary gets 4, 16 then 40 agents, at rest then at work, with the interface 
 and the whole is done twice: before, this one, before, this one. Only the difference decides. This
 one is worse on a measure when all of its turns are above all those of the other, by more than
 the threshold of that measure (`MEASURES`). `--spread` says what a threshold must be above: how far
-two runs of the same binary are from each other. Those here are provisional, not measured yet. What looks worse is measured once more before it is said.
+two runs of the same binary are from each other. Those here come from two or three loads of each
+size: provisional. What looks worse is measured once more before it is said.
 
-Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did
-not run to its end.
+Exit status: 0 not worse, 1 worse, 2 the machine was too busy to conclude, 3 it did not run to its
+end.
 """
 import argparse
 import collections
@@ -45,26 +46,26 @@ Measure = collections.namedtuple("Measure", "what unit more least")
 # How much worse is worse: `more` is a part of the value before, and `least` a difference below
 # which nobody would notice, in the unit of the measure. Both must be passed.
 MEASURES = {
-    "rest daemon cpu": Measure("daemon at rest, processor", "ms/s", 0.30, 3.0),
-    "rest interface cpu": Measure("interface at rest, processor", "ms/s", 0.30, 3.0),
-    "rest written": Measure("interface at rest, written", "B/s", 0.30, 200),
+    "rest daemon cpu": Measure("daemon at rest, processor", "ms/s", 0.30, 8.0),
+    "rest interface cpu": Measure("interface at rest, processor", "ms/s", 0.30, 8.0),
+    "rest written": Measure("interface at rest, written", "B/s", 0.30, 500),
     "work daemon cpu": Measure("daemon at work, processor", "ms/s", 0.25, 5.0),
-    "work daemon instructions": Measure("daemon at work, instructions", "M/s", 0.15, 20),
-    "work children cpu": Measure("programs the daemon runs, processor", "ms/s", 0.30, 10.0),
+    "work daemon instructions": Measure("daemon at work, instructions", "M/s", 0.10, 10),
+    "work children cpu": Measure("programs the daemon runs, processor", "ms/s", 0.25, 20.0),
     "work interface cpu": Measure("interface at work, processor", "ms/s", 0.25, 5.0),
-    "work interface instructions": Measure("interface at work, instructions", "M/s", 0.15, 20),
-    "work written": Measure("interface at work, written", "B/s", 0.25, 500),
+    "work interface instructions": Measure("interface at work, instructions", "M/s", 0.10, 10),
+    "work written": Measure("interface at work, written", "B/s", 0.10, 500),
     "daemon memory start": Measure("daemon, memory before the work", "MB", 0.20, 3.0),
     "daemon memory end": Measure("daemon, memory after the work", "MB", 0.20, 3.0),
     "daemon memory slope": Measure("daemon, memory while it works", "MB/min", None, None),
-    "interface memory start": Measure("interface, memory before the work", "MB", 0.20, 3.0),
-    "interface memory end": Measure("interface, memory after the work", "MB", 0.20, 3.0),
+    "interface memory start": Measure("interface, memory before the work", "MB", 0.30, 6.0),
+    "interface memory end": Measure("interface, memory after the work", "MB", 0.30, 6.0),
     "interface memory slope": Measure("interface, memory while it works", "MB/min", None, None),
     "hook median": Measure("a hook waits, median", "ms", 0.30, 0.5),
     "hook slowest": Measure("a hook waits, slowest of a hundred", "ms", 0.60, 8.0),
     "to screen": Measure("from a hook to the screen, median", "ms", 0.25, 40),
     "ls": Measure("volee ls --json, median", "ms", 0.30, 5.0),
-    "stored": Measure("database, per event", "B", 0.10, 100),
+    "stored": Measure("database, per event", "B", 0.05, 100),
 }
 
 
@@ -158,22 +159,27 @@ def working(bench, agents):
 
 
 def shown(bench, wanted=2):
-    """The agents whose last command can be read on screen: on them, a hook is timed up to it."""
-    found = []
-    for agent in bench.agents:
-        if bench.time_to_screen(agent, patience=1.5) is not None:
-            found.append(agent)
-            if len(found) == wanted:
-                break
-    if not found:
-        raise RuntimeError("no agent shows what it does:\n" + bench.screen())
-    return found
+    """The agents whose last command can be read on screen: on them, a hook is timed up to it. With
+    many agents the tree may only name them: the details of the selected one are then opened."""
+    for key in (None, "o"):
+        if key:
+            bench.tmux("send-keys", "-t", "perf", key)
+            time.sleep(1)
+        seen, asked = bench.written(), {}
+        for agent in bench.agents:
+            mark, said = agent.ask_shown()
+            asked[mark] = agent
+            bench.post(*said)
+        found = [asked[mark] for mark in bench.appears(list(asked), seen, 1.5)]
+        if found:
+            return found[:wanted]
+    raise RuntimeError("no agent shows what it does:\n" + bench.screen())
 
 
-def load(binary, count, scene):
+def load(binary, count, scene, work):
     """Everything measured on `binary` with `count` agents, by the names of `MEASURES`."""
     rng, found = random.Random(count), {}
-    with perfkit.Bench(binary) as bench:
+    with perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
         bench.people(count)
         bench.start_interface()
@@ -199,7 +205,7 @@ def load(binary, count, scene):
             turn += 1
             time.sleep(rng.uniform(0.5, 0.9))
         playing.join()
-        work = window.end()
+        worked = window.end()
         if len(waits) != len(planned):
             raise RuntimeError("{} hooks of {} were answered".format(len(waits), len(planned)))
 
@@ -218,12 +224,12 @@ def load(binary, count, scene):
         "rest daemon cpu": rest["daemon"]["cpu"] * 1000,
         "rest interface cpu": rest["interface"]["cpu"] * 1000,
         "rest written": rest["written"],
-        "work daemon cpu": work["daemon"]["cpu"] * 1000,
-        "work daemon instructions": work["daemon"]["instructions"],
-        "work children cpu": work["daemon"]["children"] * 1000,
-        "work interface cpu": work["interface"]["cpu"] * 1000,
-        "work interface instructions": work["interface"]["instructions"],
-        "work written": work["written"],
+        "work daemon cpu": worked["daemon"]["cpu"] * 1000,
+        "work daemon instructions": worked["daemon"]["instructions"],
+        "work children cpu": worked["daemon"]["children"] * 1000,
+        "work interface cpu": worked["interface"]["cpu"] * 1000,
+        "work interface instructions": worked["interface"]["instructions"],
+        "work written": worked["written"],
         "hook median": statistics.median(waits),
         "hook slowest": waits[min(len(waits) - 1, int(len(waits) * 0.99))],
         "to screen": statistics.median(seen),
@@ -232,9 +238,9 @@ def load(binary, count, scene):
     })
     for place, who in enumerate(("daemon", "interface")):
         found[who + " memory start"] = rest["memory"][place]
-        found[who + " memory end"] = work["memory"][place]
+        found[who + " memory end"] = worked["memory"][place]
         found[who + " memory slope"] = slope(window.memory[place])
-    return found, max(rest["others"], work["others"])
+    return found, max(rest["others"], worked["others"])
 
 
 # ---- the comparison -----------------------------------------------------------------------------
@@ -243,10 +249,10 @@ class TooBusy(Exception):
     """Something else uses the machine: nothing can be said."""
 
 
-def quiet_load(binary, count, scene, say):
+def quiet_load(binary, count, scene, work, say):
     """`load`, done again once when something else used the machine meanwhile."""
     for again in (False, True):
-        found, others = load(binary, count, scene)
+        found, others = load(binary, count, scene, work)
         if others <= OTHERS:
             return found
         say("  others used {:.0%} of the machine: {}".format(
@@ -264,7 +270,7 @@ def judge(name, before, after):
     return change, worse
 
 
-def compare(binaries, sizes, scene, say=print, budget=BUDGET):
+def compare(binaries, sizes, scene, work, say=print, budget=BUDGET):
     """`{size: {measure: (turns before, turns after)}}` and the measures that are worse."""
     began, longest = time.time(), 0
     runs = {size: collections.defaultdict(lambda: ([], [])) for size in sizes}
@@ -273,7 +279,7 @@ def compare(binaries, sizes, scene, say=print, budget=BUDGET):
         nonlocal longest
         for side, binary in enumerate(binaries):
             clock = time.time()
-            for name, value in quiet_load(binary, size, scene, say).items():
+            for name, value in quiet_load(binary, size, scene, work, say).items():
                 if value is not None:
                     runs[size][name][side].append(value)
             longest = max(longest, time.time() - clock)
@@ -344,7 +350,7 @@ def week(binary, hours, events, count, steady, out, parts=1):
     then does not come from the number of sessions. One line of `out` for each sample. Between two
     of its `parts` it rests until it is told to go on: the same daemon, so nothing is lost."""
     rng = random.Random(7)
-    with perfkit.Bench(binary) as bench:
+    with perfkit.Work() as work, perfkit.Bench(binary, work) as bench:
         bench.start_daemon()
         bench.people(count)
         bench.start_interface()
@@ -434,7 +440,7 @@ def another_session(bench, rng):
 def a_mission(bench, number):
     """A mission opened with two agents that sleep, then closed once they are gone."""
     name = "week-{}".format(number)
-    path, trees = bench.repository(name, 2)
+    path, trees = bench.work.repository(name, 2)
     bench.mission(name, path)
     workers = []
     for tree in trees:
@@ -481,8 +487,9 @@ def main():
     began = time.time()
     try:
         print("before: {}, this one: {}".format(*map(version, binaries)), flush=True)
-        runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene],
-                              say=lambda line: print(line, flush=True))
+        with perfkit.Work() as work:
+            runs, worse = compare(binaries, args.agents or SIZES, SCENES[args.scene], work,
+                                  say=lambda line: print(line, flush=True))
     except TooBusy:
         print("the machine is too busy: nothing is concluded")
         return 2
