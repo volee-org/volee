@@ -126,7 +126,7 @@ blockquote { margin: 0; padding: 1.25rem 1.5rem; background: var(--raise); box-s
 /* ---- the skies, from the night to the morning ---- */
 .sky { position: relative; height: 16.25rem; overflow: hidden; } .sky canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; } .band { grid-column: 1 / -1; height: 11rem; } html:not(.js) .sky { display: none; }
 #letter { position: absolute; right: 6%; top: 12%; padding: .75rem 1rem; background: var(--raise); box-shadow: 0 0 0 2px var(--red); clip-path: inset(-2px -2px calc((1 - var(--open, 1)) * (100% + 4px) - 2px) -2px); } #letter b { display: block; font-size: 1.125rem; } #letter i { display: block; font-style: normal; font-size: .875rem; font-weight: 600; color: var(--red); }
-#post { position: fixed; z-index: 1; right: .375rem; top: 0; pointer-events: none; image-rendering: pixelated; } #post[hidden] { display: none; }
+#post { position: fixed; z-index: 1; right: 0; top: 0; pointer-events: none; image-rendering: pixelated; } #post[hidden] { display: none; }
 @media print { #post { display: none; } }
 
 /* ---- a page that is not written ---- */

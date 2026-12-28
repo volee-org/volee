@@ -45,8 +45,8 @@ const Scenes = (() => {
   /* The bird that carries a letter, between the demo and the question: in the margin, where no word is. */
   const post = $('#post'); let last = -1;
   function carry() {
-    const from = $('#problem').getBoundingClientRect().top, to = $('#ask').getBoundingClientRect().top, H = innerHeight, side = (innerWidth - $('#missions').clientWidth) / 2, y = H * .42, on = side >= 62 && !still() && from < y && to > y; if (post.hidden === on) post.hidden = !on; if (!on) return;
-    const q = Math.floor((y - from) / 34); post.style.transform = `translate(${Math.round(Math.sin((y - from) / 170) * 7)}px,${Math.round(y)}px)`; if (q === last) return; last = q;
+    const from = $('#problem').getBoundingClientRect().top, to = $('#ask').getBoundingClientRect().top, H = innerHeight, side = (innerWidth - $('#missions').clientWidth) / 2, y = H * .42, on = side >= 74 && !still() && from < y && to > y; if (post.hidden === on) post.hidden = !on; if (!on) return;
+    const q = Math.floor((y - from) / 34); post.style.transform = `translate(${Math.round(Math.sin((y - from) / 170) * 3)}px,${Math.round(y)}px)`; if (q === last) return; last = q;
     const old = GRAIN; grain(K); const g = fly({ ...who('search-spike'), c: M.red }, 1, q, -1), m = letter(), w = 52 * K, h = 44 * K, im = new ImageData(w, h); post.width = w; post.height = h; post.style.width = w * P / K * .5 + 'px';
     for (const [s, ox, oy] of [[g, w * .55, h * .72], [m, w * .27, h * .74]]) s.px.forEach((c, k) => { if (c < 0) return; const x = Math.round(ox) - s.ax + k % s.w, y = Math.round(oy) - s.ay + (k / s.w | 0), i = (y * w + x) * 4; if (x < 0 || y < 0 || x >= w || y >= h) return; im.data[i] = c >> 16; im.data[i + 1] = c >> 8 & 255; im.data[i + 2] = c & 255; im.data[i + 3] = 255; });
     post.getContext('2d').putImageData(im, 0, 0); grain(old);
