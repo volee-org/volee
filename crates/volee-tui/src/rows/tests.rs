@@ -323,11 +323,7 @@ fn a_name_is_the_last_thing_a_narrow_screen_drops() {
             app.selected = Some("lead-shop".to_owned());
             let shown = screen(&mut app, width, 40);
             // The list cuts a name in its middle, and keeps its state whole.
-            let mission = if view == "list" {
-                "missio"
-            } else {
-                "mission-b"
-            };
+            let mission = if view == "list" { "missi" } else { "mission-b" };
             for name in ["lead-shop", mission, "invoic", "typo-t"] {
                 assert!(shown.contains(name), "{width} {view} {name}\n{shown}");
             }

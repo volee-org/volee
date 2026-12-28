@@ -255,11 +255,7 @@ fn the_opinion_is_beside_the_state_never_in_its_place() {
         let buffer = drawn(&mut app, width, height);
         let text = line(&buffer, row_of(&app, "web-checkout"));
         assert!(text.contains("● working ◐ "), "{text}");
-        assert_eq!(
-            text.contains("◐ The wording of the page"),
-            width > 80,
-            "{text}"
-        );
+        assert!(text.contains("◐ The wording of the"), "{text}");
         // What blocks it is said first, and its opinion is still there.
         let text = line(&buffer, row_of(&app, "api-orders"));
         assert!(text.contains("◉ permission ◐ "), "{text}");
@@ -391,6 +387,62 @@ fn what_is_out_of_sight_is_said_on_the_frame_and_the_selection_is_not() {
     }
 }
 
+/// The name is said once: beside it, only what it leaves to say.
+#[test]
+fn the_words_beside_what_an_agent_runs_never_repeat_its_name() {
+    let asked = "read every page of the guide and say which ones speak of the list";
+    let mut machine = snapshot();
+    let mut agents = machine.agents.iter_mut();
+    let api = agents.find(|a| a.session_id == "api-orders").unwrap();
+    let model = api.drones[0].clone();
+    let one = |source: DroneSource, kind: &str, name: Option<&str>| Drone {
+        source,
+        kind: kind.to_owned(),
+        name: name.map(str::to_owned),
+        task: None,
+        last: None,
+        ..model.clone()
+    };
+    api.drones = vec![
+        one(DroneSource::Subagent, "Explore", None),
+        one(DroneSource::Subagent, "Plan", Some("the way in")),
+        one(DroneSource::Command, "bash", Some("cargo test")),
+        one(DroneSource::Subagent, "Explore", Some(asked)),
+    ];
+    let mut app = on("lead-shop", machine);
+    let buffer = drawn(&mut app, 200, 56);
+    let does = title(&buffer, "WHAT IT DOES").unwrap();
+    let y = row_of(&app, "api-orders");
+    let beside: Vec<String> = (y + 1..=y + 4)
+        .map(|y| line(&buffer, y).chars().skip(usize::from(does)).collect())
+        .map(|words: String| words.trim_end_matches(['┃', ' ']).to_owned())
+        .collect();
+    assert_eq!(beside[..3], ["", "Plan", ""]);
+    // Its column cut it: here it is read further.
+    assert!(
+        beside[3].starts_with("read every page of the guide and say"),
+        "{beside:?}"
+    );
+}
+
+/// The words of its card, without the age of a rest that is not that of the mission.
+#[test]
+fn a_mission_whose_coordinator_rests_says_how_many_work() {
+    let mut app = on("lead-shop", big());
+    for (width, height) in SIZES {
+        let buffer = drawn(&mut app, width, height);
+        let state = title(&buffer, "STATE").unwrap();
+        // The third one is out of sight on the smallest screen.
+        for mission in ["mission-mobile", "mission-search"] {
+            let y = row_of(&app, mission);
+            let text = line(&buffer, y);
+            assert!(text.contains("● 2 at work "), "{text}");
+            assert!(!text.contains("idle") && !text.contains("9 min"), "{text}");
+            assert_eq!(buffer[(state, y)].style().fg, fg(theme::BLUE).fg);
+        }
+    }
+}
+
 #[test]
 fn what_an_agent_runs_is_read_in_the_same_columns_and_chooses_it() {
     let mut app = on("lead-shop", snapshot());
@@ -413,8 +465,7 @@ fn what_an_agent_runs_is_read_in_the_same_columns_and_chooses_it() {
         }
         let monitor = line(&buffer, rows[2]);
         assert!(monitor.contains("watch the build"), "{monitor}");
-        let last = monitor.contains("monitor: compiling volee-daemon");
-        assert_eq!(last, width > 80, "{monitor}");
+        assert!(monitor.contains("compiling volee-daemon"), "{monitor}");
     }
 }
 

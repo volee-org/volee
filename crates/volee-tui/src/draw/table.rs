@@ -158,6 +158,9 @@ fn does(app: &App, item: &Item, agent: &UiAgent, width: usize) -> (String, Style
 /// How the state is said, in all its words then in fewer. The sign is never
 /// alone, and the opinion asked for is beside the state, never in its place.
 fn state(app: &App, agent: &UiAgent, brief: bool) -> String {
+    if let Some(working) = app.at_work(agent) {
+        return format!("{} {working}", glyph(app, Status::Working));
+    }
     let status = app.status(agent);
     let sign = glyph(app, status);
     let over = app.to_close(agent);
@@ -237,7 +240,8 @@ impl Columns {
         let most = match room {
             140.. => 46,
             88.. => 32,
-            _ => 30,
+            // What they do is read on 80 columns too.
+            _ => 28,
         };
         let left = room.saturating_sub(state + since);
         let mut name = whole.min(most).min(left);
@@ -397,7 +401,9 @@ impl<'a> Name<'a> {
             0
         };
         let taken = 2 + sign + self.hidden(gap);
-        let guide = guide.min(room.saturating_sub(taken + label.min(LEAST)));
+        // Far down, a third of the room is still for the name.
+        let kept = label.min(LEAST.max(room / 3));
+        let guide = guide.min(room.saturating_sub(taken + kept));
         let left = room.saturating_sub(guide + taken);
         let faint = fg(theme::FAINT);
         let end = x + width.saturating_sub(1);
@@ -611,7 +617,10 @@ fn row(
             }
         };
         let mut x = left + columns.name;
-        let hue = app.call_of(agent, status).unwrap_or_else(|| color(status));
+        // Since when its coordinator rests says nothing of the mission.
+        let works = app.at_work(agent).is_some();
+        let shown = if works { Status::Working } else { status };
+        let hue = app.call_of(agent, status).unwrap_or_else(|| color(shown));
         let words = state(app, agent, columns.brief);
         let room = columns.state.saturating_sub(1);
         let end = put(buffer, x, y, room, &words, gray(fg(hue)));
@@ -621,7 +630,9 @@ fn row(
         }
         x += columns.state;
         let room = columns.since.saturating_sub(1);
-        put(buffer, x, y, room, &since(app, agent), gray(fg(theme::DIM)));
+        if !works {
+            put(buffer, x, y, room, &since(app, agent), gray(fg(theme::DIM)));
+        }
         x += columns.since;
         for (column, width) in &columns.more {
             let room = width.saturating_sub(1);
@@ -667,6 +678,24 @@ fn row(
     }
 }
 
+/// What the name of something an agent runs leaves to say: its last line, else that
+/// name whole when its column cut it, else what kind of thing it is when neither the
+/// name nor the sign tells.
+fn more_of(drone: &Drone, cut: bool) -> String {
+    let last = drone.last.as_deref().map(plain);
+    if let Some(last) = last.filter(|last| !last.is_empty()) {
+        return last;
+    }
+    let name = plain(&launched::name(drone));
+    let kind = plain(&drone.kind);
+    match drone.source {
+        _ if cut => name,
+        DroneSource::Subagent if kind != name => kind,
+        DroneSource::Program => "left on its own".to_owned(),
+        _ => String::new(),
+    }
+}
+
 /// Draws something an agent runs on the line `y`.
 fn run(
     app: &App,
@@ -677,9 +706,11 @@ fn run(
     columns: &Columns,
 ) {
     let left = inside.x + 1;
-    if let Some(name) = Name::of(app, line) {
+    let name = Name::of(app, line);
+    let cut = name.is_some_and(|name| {
         name.draw(buffer, left, y, columns.name);
-    }
+        name.whole() >= columns.name
+    });
     let sign = subagent_mark(app, drone, nth);
     let (words, style) = run_state(drone, columns.brief);
     let mut x = left + columns.name;
@@ -691,16 +722,7 @@ fn run(
     put(buffer, x, y, room, &age(app.now - when), fg(theme::DIM));
     x += columns.since;
     if let Some((_, width)) = columns.more.first() {
-        let kind = match drone.source {
-            DroneSource::Subagent => "subagent",
-            DroneSource::Command => "command",
-            DroneSource::Monitor => "monitor",
-            DroneSource::Program => "program left on its own",
-        };
-        let words = match drone.last.as_deref().map(plain) {
-            Some(last) if !last.is_empty() => format!("{kind}: {last}"),
-            _ => kind.to_owned(),
-        };
+        let words = more_of(drone, cut);
         put(buffer, x, y, width - 1, &words, fg(theme::DIM));
     }
 }
