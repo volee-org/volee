@@ -106,6 +106,18 @@ The same holds for a script written for one trial. `harness_selftest.py` tries i
 that was used again, and fails when a journey or a file of `scripts/` sends a signal in any other
 way.
 
+## What volee costs
+
+[`perf.py`](perf.py) is not a journey: no model, no token, no sandbox. It gives two binaries the same
+load in turns, with agents that do not exist, and fails when this one costs more than the one before:
+processor, memory, what is written to the terminal, how long a hook waits and how long it takes to
+reach the screen, `volee ls --json`, the size of the database. It runs before each version
+([RELEASING.md](../RELEASING.md)), which keeps its measures in `perf-results/`. `--hours` plays a week
+of work instead, to see what memory follows: the agents, or the time.
+
+To measure something else than the tree, add a line to `SCENES` in `perf.py`: a function that opens it
+on an interface that is ready. `perf_selftest.py` checks what it concludes, on invented measures.
+
 ## What each covers
 
 | Journey | Sandbox | Agents | What a person does |

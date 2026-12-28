@@ -14,7 +14,7 @@ use crate::act::Mode;
 use crate::app::{App, Effect, Zone};
 use crate::draw::{put, windows};
 use crate::sift::{Filter, Named};
-use crate::theme::{self, bold, fg};
+use crate::theme::{self, fg};
 
 /// How the only screen shows the agents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
