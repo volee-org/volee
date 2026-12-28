@@ -18,6 +18,13 @@ def processes(word):
             if word in line and " ps " not in line and "grep" not in line]
 
 
+def of_another_run(j, line):
+    """Whether the process of a line of `processes` is proven to be of another run: it was given
+    the socket of another volee. In doubt it is not, and a check that nothing is left counts it."""
+    given = re.search(r"\bVOLEE_SOCKET=(\S+)", N.environment(line.split()[0]))
+    return bool(given) and given.group(1) != j.socket
+
+
 def tmux_server_pid(j):
     """The pid of the journey's private tmux server, or None."""
     done = j.tmux("display-message", "-p", "#{pid}")

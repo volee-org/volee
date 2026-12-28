@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import pty
+import random
 import re
 import shlex
 import shutil
@@ -61,6 +62,8 @@ DAEMON_WRITES = ("volee.db", "volee.db-wal", "volee.db-shm", "volee.db-journal",
 # The hook port volee uses unless told otherwise: a journey never listens there, since
 # the person's own daemon may.
 DEFAULT_HOOK_PORT = 47835
+# The number of the lane a journey plays in, when `lanes.py` plays several at a time.
+LANE = "VOLEE_JOURNEY_LANE"
 
 # Variables that say which session, pane or terminal a process belongs to, or where
 # volee keeps its files. A journey started from inside an agent or a multiplexer must
@@ -315,9 +318,16 @@ def build():
 
 
 def free_port():
+    """A port nobody listens on. In a lane, in a range that is its own, and below those the
+    system gives: between the look and the daemon that takes it, no other lane can."""
+    lane = int(os.environ.get(LANE) or 0)
+    tried = iter(random.sample(range(21000 + lane * 500, 21500 + lane * 500), 500) if lane else ())
     while True:
         with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
+            try:
+                probe.bind(("127.0.0.1", next(tried) if lane else 0))
+            except OSError:
+                continue
             port = probe.getsockname()[1]
         if port != DEFAULT_HOOK_PORT:
             return port
@@ -728,8 +738,9 @@ class Sandbox:
         self.path = os.path.realpath(os.path.join(SANDBOXES, name))
         if not os.path.isdir(os.path.join(self.path, ".git")):
             raise SystemExit("no sandbox repository at " + self.path)
-        # Two journeys never work in the same repository at once.
-        self.lock = open("/tmp/volee-journey-" + name + ".lock", "w", encoding="utf-8")
+        # Two journeys never work in the same repository at once. A lane has copies of its own.
+        self.lock = open(os.path.join(SANDBOXES, ".lock-" + name) if os.environ.get(LANE)
+                         else "/tmp/volee-journey-" + name + ".lock", "w", encoding="utf-8")
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
