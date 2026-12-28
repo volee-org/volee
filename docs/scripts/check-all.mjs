@@ -10,11 +10,10 @@ import { spawnSync } from "node:child_process";
 import { docs } from "./check-pages.mjs";
 
 const failed = [];
-console.log("== twins");
-if (spawnSync(process.execPath, ["scripts/check-twins.mjs"], { cwd: docs, stdio: "inherit" }).status !== 0) failed.push("twins");
-for (const script of ["build", "check:text", "check:links", "check:names", "check:browser"]) {
+for (const script of ["check-twins.mjs", "build", "check:text", "check:links", "check-languages.mjs", "check:names", "check:browser"]) {
   console.log(`\n== ${script}`);
-  const { status } = spawnSync("npm", ["run", "--silent", script], { cwd: docs, stdio: "inherit" });
+  const [program, ...words] = script.endsWith(".mjs") ? [process.execPath, `scripts/${script}`] : ["npm", "run", "--silent", script];
+  const { status } = spawnSync(program, words, { cwd: docs, stdio: "inherit" });
   if (status !== 0) failed.push(script);
 }
 console.log(failed.length > 0 ? `\nFailed: ${failed.join(", ")}` : "\nEvery check passed.");

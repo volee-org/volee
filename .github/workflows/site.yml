@@ -60,6 +60,9 @@ jobs:
       - run: npm run check:links -- --source ../target/source
         if: success() || failure()
         working-directory: docs
+      - run: node scripts/check-languages.mjs
+        if: success() || failure()
+        working-directory: docs
 
   twins:
     name: English and French
