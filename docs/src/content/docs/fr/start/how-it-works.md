@@ -1,6 +1,6 @@
 ---
 title: Comment ça marche
-description: Cinq mots et un dessin, qui suffisent pour tout le reste.
+description: Cinq mots, un dessin, et les outils avec lesquels volee marche.
 ---
 
 ## Un dessin
@@ -26,6 +26,21 @@ chemin. Vous pouvez aussi ouvrir n'importe quel agent depuis volee et lui parler
 demandé. Si vous l'avez lancé vous-même dans un terminal ordinaire, il faut d'abord [une petite
 manipulation](../reference/agents.md#larrière-plan). Pour tout ce qui touche au code, volee interroge git, et
 [votre hébergeur de code](../reference/code-hosts.md) quand il le peut.
+
+## Avec quoi volee marche
+
+volee parle aux autres outils par des *adaptateurs* : chacun sait parler à un seul outil. volee trouve tout seul ceux
+que vous avez.
+
+<!-- PICTURE: volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
+
+| Quoi | Aujourd'hui | Sans l'un d'eux |
+| --- | --- | --- |
+| **Outils d'IA** | [Claude Code](../reference/agents.md) | Une autre IA [peut vous poser des questions](../reference/mcp.md), mais volee ne voit pas son travail |
+| **Terminaux** | [Rex, tmux, tuios, herdr](../reference/multiplexers.md) | volee marche dans n'importe quel terminal, avec quelques raccourcis en moins |
+| **Hébergeurs de code** | [GitHub](../reference/code-hosts.md), par `gh` | Vous lisez le travail dans volee et le fusionnez chez votre hébergeur |
+
+Ce qui manque aujourd'hui est dans [la feuille de route](../../project/roadmap.md) (en anglais).
 
 ## Cinq mots
 

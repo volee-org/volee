@@ -34,4 +34,17 @@ Read what you paste: `volee doctor` shows paths of your machine.
 Changes written with coding agents are welcome. Yours will read
 [AGENTS.md](../../../../../AGENTS.md) by itself. You answer for what it wrote.
 
+## Add an adapter
+
+An [adapter](../reference/multiplexers.md) teaches volee one terminal multiplexer.
+
+1. [Open an issue](https://github.com/volee-org/volee/issues/new/choose) with the name of the tool, and how a
+   program can ask it for its panes.
+2. An adapter answers a short list of questions: is it there, which pane is this agent in, show it, open a
+   tab. The list is the `Multiplexer` trait, in
+   [`crates/volee-mux/src/lib.rs`](https://github.com/volee-org/volee/blob/main/crates/volee-mux/src/lib.rs).
+3. The one for tmux, in
+   [`tmux.rs`](https://github.com/volee-org/volee/blob/main/crates/volee-mux/src/tmux.rs) beside it, is a good
+   example to follow.
+
 By taking part, you agree to the [Code of Conduct](../../../../../CODE_OF_CONDUCT.md).

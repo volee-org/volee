@@ -1,17 +1,39 @@
 ---
-title: With tmux, Rex, tuios or herdr
-description: What volee adds when you work in a terminal multiplexer, and the limits of each one.
+title: "Adapters: tmux, Rex, tuios, herdr"
+description: What volee adds when you work in a terminal multiplexer, how it chooses, and the limits of each one.
 ---
 
-A multiplexer is a program that holds several terminals in one window. **volee needs none**: in a plain
-terminal you see your agents, answer them, open them and merge. Only an agent you started yourself in
-another window needs [one more step](agents.md#the-background) to open.
+**volee works alone, in any terminal.** If you also use a multiplexer, a program that holds several
+terminals in one window, volee can talk to it. The piece that does so is an *adapter*: it teaches volee
+one tool. How to find the pane an agent is in, how to show it, how to open a command there.
 
-In Rex, tmux, tuios or herdr, it adds one thing: `p` takes you to the agent, in its own pane. If the
-agent has no pane, volee opens a tab on it. Close that tab, and the agent goes on.
+There are four: Rex, tmux, tuios and herdr.
 
 For example, an agent works in a tmux window, and volee is in another. `↵` opens its conversation
 inside volee. `p` moves tmux to its window.
+
+## volee chooses by itself
+
+There is nothing to set.
+
+- **The one you are in.** Each multiplexer leaves a mark in the terminals it opens, and volee reads it.
+  If one runs inside another, such as tmux inside Rex, the inner one counts.
+- **The one your agent is in.** To find an agent, volee asks all those that are on your machine.
+
+## What an adapter adds
+
+| | In a plain terminal | With an adapter |
+| --- | --- | --- |
+| See your agents, answer them, write to them, merge | yes | yes |
+| Open the conversation of an agent started from volee | yes | yes |
+| Open the one of an agent you started in another window | after [one step](agents.md#the-background): `←` | yes, at once |
+| End that same agent from volee | after the same step. Or `/exit`, in its window | yes |
+| Go to the pane of an agent (`p`) | no | yes. If it has none, volee opens a tab on it |
+| Start an agent | in the background | in a tab |
+| A command an agent proposes | it is written, for you to copy | it is typed for you in a pane: you press `enter` |
+| Your editor, or lazygit | in the place of volee, until you close it | in a pane beside it |
+
+Close a tab that volee opened with `p`, and the agent goes on.
 
 ## What each one can do
 
@@ -23,7 +45,9 @@ inside volee. `p` moves tmux to its window.
 | Where a command an agent proposes opens | a floating pane | a floating pane | a window | a split |
 | Tried with | 0.1.0 (build 2181) | 3.8 | 0.12.1 | 0.8.2 |
 
-Zellij is not in the list: volee works in it as in a plain terminal.
+There is none for Zellij: volee works in it as in a plain terminal.
+
+**Yours is not there?** You can propose an adapter: [how to begin](../project/contributing.md#add-an-adapter).
 
 ## How volee knows the pane
 

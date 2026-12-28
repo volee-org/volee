@@ -1,6 +1,6 @@
 ---
 title: How it works
-description: Five words and one drawing, enough for everything else.
+description: Five words, one drawing, and what volee works with.
 ---
 
 ## One drawing
@@ -26,6 +26,21 @@ by the same way. You can also open any agent from volee and talk to it, whether 
 asked something or not. One you started yourself in a plain terminal needs [one
 step](../reference/agents.md#the-background) first. For everything about the code, volee asks git, and
 [your code host](../reference/code-hosts.md) when it can.
+
+## What volee works with
+
+volee speaks to other tools through *adapters*: each one knows how to talk to a single tool. volee finds by itself
+those you have.
+
+<!-- PICTURE: volee in the middle, and the three families around it. It comes before the table, which stays as its text. -->
+
+| What | Today | Without one of these |
+| --- | --- | --- |
+| **AI tools** | [Claude Code](../reference/agents.md) | Another AI [can ask you questions](../reference/mcp.md), and volee does not see its work |
+| **Terminals** | [Rex, tmux, tuios, herdr](../reference/multiplexers.md) | volee works in any terminal, with a few shortcuts less |
+| **Code hosts** | [GitHub](../reference/code-hosts.md), through `gh` | You read the work in volee, and merge it on your code host |
+
+What is not there today is in [the roadmap](../project/roadmap.md).
 
 ## Five words
 
