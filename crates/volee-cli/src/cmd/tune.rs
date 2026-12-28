@@ -23,13 +23,14 @@ fn by() -> Option<String> {
 
 /// The agent called `asked`, by its name, the one its session has in Claude Code
 /// or the start of its session id. One that runs goes before a stopped one of the
-/// same name.
+/// same name, but not before the card of one that did not start: a session of its
+/// name may be the person's.
 fn named<'a>(snapshot: &'a Snapshot, asked: &str) -> Result<&'a UiAgent> {
     let mut found = agents_named(&snapshot.agents, asked);
     let by_name = |a: &&UiAgent| [&a.name, &a.session_name].contains(&&Some(asked.to_owned()));
     found.retain(|a| asked.len() >= 6 || by_name(a));
     if found.iter().any(|agent| agent.alive) {
-        found.retain(|agent| agent.alive);
+        found.retain(|agent| agent.alive || agent.preparation.is_some());
     }
     match found[..] {
         [one] => Ok(one),
@@ -217,6 +218,16 @@ mod tests {
         let two = found("web").unwrap_err().to_string();
         assert!(two.contains("web (cccccccc), web (dddddddd)"), "{two}");
         assert!(found("a").is_err());
+        // One that did not start, and a session of its name: neither is chosen.
+        let mut card = agent("launch:l1", "till", false);
+        card.preparation = Some(volee_proto::prepare::Preparation::default());
+        let both = Snapshot {
+            agents: vec![card, agent("eeeeeeee-1", "till", true)],
+            ..Snapshot::default()
+        };
+        let two = named(&both, "till").unwrap_err().to_string();
+        assert!(two.contains("several agents are called till"), "{two}");
+        assert_eq!(named(&both, "eeeeeeee").unwrap().session_id, "eeeeeeee-1");
         // The name Claude Code gives a session: of one agent only.
         let renamed = |id: &str, name: &str, now: &str| UiAgent {
             session_name: Some(now.to_owned()),

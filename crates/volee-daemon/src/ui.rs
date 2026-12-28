@@ -2805,18 +2805,21 @@ mod tests {
             ..AgentsView::default()
         };
         let mut worn = Vec::new();
-        for phase in [
-            Phase::Queued,
-            Phase::Running,
-            Phase::Ready,
-            Phase::Asks,
-            Phase::Failed,
-            Phase::Cancelled,
+        for (phase, step) in [
+            (Phase::Queued, ""),
+            (Phase::Running, "bun install"),
+            (Phase::Ready, "bun install"),
+            (Phase::Asks, ""),
+            (Phase::Failed, "bun install"),
+            // It was starting, and nothing showed it.
+            (Phase::Failed, crate::prepare::STARTING),
+            (Phase::Cancelled, ""),
         ] {
             let one = Preparation {
                 launch: "till".to_owned(),
                 folder: "/work/.claude/worktrees/till".into(),
                 phase,
+                step: step.to_owned(),
                 ..Preparation::default()
             };
             let all = Preparations::holding(&dir.path().join("db"), one);
@@ -2843,7 +2846,6 @@ mod tests {
             assert_eq!(role(of("mine")), (Place::Own, None, None), "{phase:?}");
             assert_eq!(of("mine").launch, None, "{phase:?}");
         }
-        // It runs: the session takes the place of its card, in the same colours.
         let came = LaunchRecord {
             short_id: Some("28ea197e".to_owned()),
             ..worker
@@ -2855,6 +2857,14 @@ mod tests {
             ..Preparation::default()
         };
         let all = Preparations::holding(&dir.path().join("db"), one);
+        // The start of its id is written, and Claude Code does not list it yet.
+        let sources = &ui.sources;
+        let now = sources.snapshot(&view("mine"), Vec::new(), Vec::new(), false, Some(&all));
+        let mut its = now.agents.iter().filter(|a| a.mission.is_some());
+        let its = its.find(|a| a.place == Place::Worker).unwrap();
+        assert_eq!((its.session_id.as_str(), its.kept), ("launch:till", true));
+        worn.push(its.plumage);
+        // It runs: the session takes the place of its card, in the same colours.
         let now = (ui.sources).snapshot(&view(CAME), Vec::new(), Vec::new(), false, Some(&all));
         let its: Vec<_> = (now.agents.iter())
             .filter(|a| a.launch.as_deref() == Some("till"))

@@ -248,8 +248,6 @@ pub(crate) fn valid(wanted: &Wanted, seen: &[String]) -> Result<(), String> {
     one_of("a permission mode", &wanted.permission_mode, &MODES)
 }
 
-const NOT_STARTED: &str = "it has not started yet";
-
 /// Why `field` cannot be changed for `agent`; `None` when it can. `record` is
 /// its launch.
 pub(crate) fn fixed(
@@ -259,7 +257,12 @@ pub(crate) fn fixed(
     field: Field,
 ) -> Option<String> {
     // What would be kept for it now would be lost with the session it gets.
-    let unstarted = || agent.preparation.is_some().then(|| NOT_STARTED.to_owned());
+    let unstarted = || {
+        let view = agent.preparation.as_ref()?;
+        let name = volee_proto::mission::display_name(agent);
+        let why = crate::prepare::cards::unstarted(view, &name);
+        Some(format!("it {why}"))
+    };
     if field == Field::LeadAnswers {
         let none = match lead_above(snapshot, &agent.session_id) {
             _ if agent.place == Place::Lead => "it is a lead: its questions are for you",
@@ -273,8 +276,8 @@ pub(crate) fn fixed(
             return Some(launch.why());
         }
         "volee did not launch it, and does not know the options it runs with"
-    } else if agent.preparation.is_some() {
-        NOT_STARTED
+    } else if let Some(why) = unstarted() {
+        return Some(why);
     } else if !agent.alive {
         "it is stopped: open it again first"
     } else if !agent.background {

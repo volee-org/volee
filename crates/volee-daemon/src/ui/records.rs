@@ -147,21 +147,22 @@ pub(super) fn doubt(
     said: &dyn Fn(&str) -> bool,
     now: i64,
 ) {
-    let has_its_card = |record: &LaunchRecord, agents: &[UiAgent]| {
-        let mut its = agents
-            .iter()
-            .filter(|a| a.launch.as_ref() == Some(&record.id));
-        // The card of one that nothing showed stands for it, and it may be there.
-        let lost = |a: &UiAgent| a.preparation.as_ref().is_some_and(was_started);
-        its.any(|agent| !lost(agent))
-    };
     // Its client says which session came in the time a launch takes.
     let starts = |record: &LaunchRecord| record.starts_at.is_some_and(|at| now - at < STARTS_MS);
+    let may_come = |record: &LaunchRecord, agents: &[UiAgent]| {
+        let its = agents
+            .iter()
+            .find(|a| a.launch.as_ref() == Some(&record.id));
+        // The card of one that nothing showed stands for it, and it may be there. Its
+        // client said so, or the time is over: nothing more comes from it.
+        let lost = |a: &UiAgent| a.preparation.as_ref().is_some_and(was_started);
+        its.map_or_else(|| starts(record), |agent| !lost(agent))
+    };
     let open = |record: &&LaunchRecord| {
-        record.is_unproven() && !record.no_session && record.done_at.is_none() && !starts(record)
+        record.is_unproven() && !record.no_session && record.done_at.is_none()
     };
     for record in records.iter().filter(open) {
-        if has_its_card(record, agents) {
+        if may_come(record, agents) {
             continue;
         }
         let its = |agent: &&mut UiAgent| {

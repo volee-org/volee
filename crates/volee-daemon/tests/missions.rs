@@ -3649,6 +3649,65 @@ async fn an_open_mission_is_given_a_version() {
     assert!(world.act("docs", number("1.4.0")).await.ok);
 }
 
+/// Nothing showed the agent, though it runs: a message to it is refused, with the way
+/// out, and that way works. The person says which session it is, and it gets the next.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_to_one_that_nothing_showed_goes_once_the_person_links_it() {
+    use volee_proto::letters::{LettersSend, SendLetter};
+    let world = start().await;
+    let unknown = LaunchRecord {
+        session_id: None,
+        ..world.worker("cart")
+    };
+    let given = world.seat(unknown).await.unwrap();
+    // As a client does: right before it starts it, then once it cannot say what came.
+    world.starts("cart").await.unwrap();
+    let unstarted = UnstartedParams {
+        launch: "cart".to_owned(),
+        why: "claude did not say the session it started".to_owned(),
+    };
+    let client = &world.client;
+    client.call::<PrepareUnstarted>(unstarted).await.unwrap();
+    let send = |to: &str| {
+        client.call::<LettersSend>(SendLetter {
+            to: to.to_owned(),
+            text: "Use the new client.".to_owned(),
+            key: "k1".to_owned(),
+            ..SendLetter::default()
+        })
+    };
+    let worker = |s: &Snapshot, id: &str| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| {
+            a.session_id == id && a.place == Place::Worker && a.mission.as_deref() == Some("cart")
+        })
+    };
+    let card = "launch:cart";
+    world.snapshot(|s| worker(s, card)).await;
+    let why = send(card).await.unwrap().refused.unwrap();
+    assert!(
+        why.contains("claude did not say") && why.contains("`L` on that session"),
+        "{why}"
+    );
+    // It runs: a session of its name, in its folder, and that is no proof.
+    let folder = given.seat.unwrap().folder;
+    world.list("cart", &folder, AgentState::Idle, world.process.id());
+    let doubt = |s: &Snapshot| {
+        let mut agents = s.agents.iter();
+        agents.any(|a| a.session_id == "cart" && a.may_be.is_some() && a.place == Place::Own)
+    };
+    let shown = world.snapshot(doubt).await;
+    assert!(worker(&shown, card), "its card is still the agent");
+    let why = send(card).await.unwrap().refused.unwrap();
+    assert!(why.contains("A session of that name is there"), "{why}");
+    let link = linking("cart", Some("cart"), None);
+    client.call::<RolesLink>(link).await.unwrap();
+    let settled = |s: &Snapshot| worker(s, "cart") && s.agents.iter().all(|a| a.session_id != card);
+    world.snapshot(settled).await;
+    let sent = send("cart").await.unwrap();
+    assert!(sent.letter.is_some(), "{:?}", sent.refused);
+}
+
 /// Nothing was written of the session a launch started (ADR 0015): one with its
 /// name and its folder can be anybody's, until the person says that it is it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

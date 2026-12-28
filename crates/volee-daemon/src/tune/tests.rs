@@ -152,7 +152,7 @@ fn what_cannot_be_changed_says_why() {
     worker(&mut snapshot).preparation = Some(volee_proto::prepare::Preparation::default());
     for field in [Field::Model, Field::LeadAnswers] {
         let unstarted = why(&snapshot, Some(&record), field).unwrap();
-        assert!(unstarted.contains("has not started yet"), "{unstarted}");
+        assert!(unstarted.starts_with("it is being prepared"), "{unstarted}");
     }
     let lead = fixed(&snapshot, &snapshot.agents[0], None, Field::LeadAnswers);
     assert!(lead.unwrap().contains("it is a lead"));

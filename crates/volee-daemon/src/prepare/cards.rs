@@ -103,6 +103,30 @@ pub(crate) fn was_started(view: &Preparation) -> bool {
     view.phase == Phase::Failed && view.step == STARTING
 }
 
+/// Why nothing is kept for an agent that has no session yet, after its name or "it",
+/// and what starts it: said to its card, which nobody reads, it would be lost.
+pub(crate) fn unstarted(view: &Preparation, name: &str) -> String {
+    let why = view.why.as_deref().unwrap_or("no reason was given");
+    let again = format!("`volee prepare retry {name}` starts it again");
+    match view.phase {
+        Phase::Queued | Phase::Running => {
+            "is being prepared: do this again once it runs".to_owned()
+        }
+        Phase::Ready => "is starting: do this again in a moment".to_owned(),
+        Phase::Asks => "waits for a yes to what prepares its project: the person gives it in \
+                        volee, under For you"
+            .to_owned(),
+        Phase::Failed if was_started(view) => format!(
+            "was to start, and volee cannot tell which session it is: {why}. If it runs, the \
+             person says so with `L` on that session in volee. If it does not, {again}"
+        ),
+        Phase::Failed => format!("did not start: {} failed, {why}. {again}", view.step),
+        Phase::Cancelled => {
+            format!("did not start: the person stopped its preparation. {again}")
+        }
+    }
+}
+
 /// What is asked, in one line.
 pub(crate) fn words(view: &Preparation) -> String {
     let why = view.why.as_deref().unwrap_or("no reason was given");
@@ -233,6 +257,34 @@ mod tests {
         // The person said what it is, or no agent was to come yet.
         assert!(!asks(late(), &|id| id == mine.session_id).contains("of that name"));
         assert!(!asks(view(Phase::Failed), &|_| false).contains("of that name"));
+    }
+
+    #[test]
+    fn what_is_refused_for_one_that_did_not_start_says_the_way_out() {
+        let said = |phase| unstarted(&view(phase), "fix");
+        for (phase, words) in [
+            (Phase::Queued, "being prepared"),
+            (Phase::Running, "being prepared"),
+            (Phase::Ready, "is starting"),
+            (Phase::Asks, "the person gives it in volee"),
+            (Phase::Failed, "bun install failed, exit code 1"),
+            (Phase::Failed, "volee prepare retry fix"),
+            (Phase::Cancelled, "the person stopped its preparation"),
+            (Phase::Cancelled, "volee prepare retry fix"),
+        ] {
+            assert!(said(phase).contains(words), "{}", said(phase));
+            assert!(!said(phase).contains("`L`"), "no session to settle");
+        }
+        // It may run: only the person can say which session it is.
+        let lost = Preparation {
+            step: STARTING.to_owned(),
+            ..view(Phase::Failed)
+        };
+        let lost = unstarted(&lost, "fix");
+        assert!(
+            lost.contains("`L` on that session") && lost.contains("retry fix"),
+            "{lost}"
+        );
     }
 
     #[test]
