@@ -79,8 +79,8 @@ pub(crate) fn notes(app: &App, buffer: &mut Buffer, inside: Rect) {
 }
 
 /// The daemon took what the person sent.
-fn taken() -> volee_proto::act::Acted {
-    volee_proto::act::Acted {
+fn taken() -> Acted {
+    Acted {
         ok: true,
         message: String::new(),
     }

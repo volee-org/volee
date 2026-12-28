@@ -416,7 +416,7 @@ mod tests {
         does(&mut app, &key(KeyCode::Char('n')));
         app.idles();
         let shown = screen(&mut app, 100, 30);
-        assert!(shown.contains("y allow"), "{shown}");
+        assert!(shown.contains("1 Allow"), "{shown}");
         // Nothing comes over it, and the birds go with it.
         app.now += 10 * FIVE;
         app.idles();

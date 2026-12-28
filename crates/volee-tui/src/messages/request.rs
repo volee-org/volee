@@ -461,10 +461,10 @@ fn whole(app: &App, item: &Item, width: usize, room: Room) -> Vec<Line> {
     }
     if let Some(look) = &item.look {
         blank(&mut out, airy);
-        let link = Style::default().underlined();
+        let under = Style::default().underlined();
         for (at, line) in lines(look, width.saturating_sub(3)).into_iter().enumerate() {
             let key = if at == 0 { "e  " } else { "   " };
-            let line = span(line, fg(theme::BLUE).patch(link));
+            let line = span(line, fg(theme::BLUE).patch(under));
             read(
                 &mut out,
                 Line::of(vec![span(key, bold(theme::LAVENDER)), line]),
@@ -519,7 +519,7 @@ fn tabs(item: &Item, width: usize, out: &mut Vec<Line>) {
         spans.push(span(words, style));
     }
     let keys = vec![span("h l", bold(theme::LAVENDER)), span(" ", soft())];
-    let fits = self::width(&spans) + self::width(&keys) + 1 <= width;
+    let fits = self::width(&spans) + self::width(&keys) < width;
     out.push(Line {
         right: if fits { keys } else { Vec::new() },
         ..Line::of(spans)
@@ -607,11 +607,8 @@ fn choice(item: &Item, at: usize, width: usize, room: Room, out: &mut Vec<Line>)
     }
     let none = item.at.is_none() && !item.own;
     let effect = lines(&choice.effect, width.saturating_sub(indent));
-    let wide = width.saturating_sub(indent);
-    let shown = if on || none && choice.advised {
+    let shown = if room == Room::Airy || on || none && choice.advised {
         effect
-    } else if room == Room::Airy {
-        vec![cut(&choice.effect, wide)]
     } else {
         Vec::new()
     };
@@ -746,6 +743,30 @@ fn enter(app: &App, item: &Item, width: usize) -> Vec<Line> {
     out
 }
 
+/// What `Enter` goes to after an answer.
+fn goes_on(app: &App, columns: usize) -> Line {
+    let next = app.after_answer().and_then(|line| app.item(&line));
+    match next {
+        Some(next) => {
+            let head = span(" ↵ Next ", badge(theme::LAVENDER));
+            let title = cut(&next.title, columns.saturating_sub(next.name.width() + 14));
+            Line {
+                click: Some(Click::Next),
+                ..Line::of(vec![
+                    head,
+                    span("  ", soft()),
+                    span(next.name.clone(), bold(color_of(app, &next.session))),
+                    span(format!("  {title}"), soft()),
+                ])
+            }
+        }
+        None => Line::of(vec![span(
+            "Nothing else waits for you.",
+            fg(mix(theme::GREEN, theme::TEXT, 0.2)),
+        )]),
+    }
+}
+
 /// What the person just answered, and what became of it.
 fn answered(app: &mut App, buffer: &mut Buffer, area: Rect, given: &Given) {
     map::bare(area);
@@ -820,26 +841,7 @@ fn answered(app: &mut App, buffer: &mut Buffer, area: Rect, given: &Given) {
         }
     }
     all.push(Line::default());
-    let next = app.after_answer().and_then(|line| app.item(&line));
-    all.push(match next {
-        Some(next) => {
-            let head = span(" ↵ Next ", badge(theme::LAVENDER));
-            let title = cut(&next.title, columns.saturating_sub(next.name.width() + 14));
-            Line {
-                click: Some(Click::Next),
-                ..Line::of(vec![
-                    head,
-                    span("  ", soft()),
-                    span(next.name.clone(), bold(color_of(app, &next.session))),
-                    span(format!("  {title}"), soft()),
-                ])
-            }
-        }
-        None => Line::of(vec![span(
-            "Nothing else waits for you.",
-            fg(mix(theme::GREEN, theme::TEXT, 0.2)),
-        )]),
-    });
+    all.push(goes_on(app, columns));
     for (row, line) in all.iter().take(usize::from(area.height)).enumerate() {
         let y = area.y + u16::try_from(row).unwrap_or(0);
         let at = Rect::new(area.x, y, area.width, 1);

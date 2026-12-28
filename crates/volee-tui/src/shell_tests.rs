@@ -102,6 +102,8 @@ fn a_window_gives_back_the_screen_exactly_as_it_was() {
                         let before = there(&app);
                         letter(&mut app, drawer.key());
                         screen(&mut app, size.0, size.1);
+                        // Long enough to be read: a key on a request counts then.
+                        app.now += crate::messages::READ_MS;
                         key(&mut app, KeyCode::Down);
                         screen(&mut app, size.0, size.1);
                         key(&mut app, close);
@@ -375,7 +377,7 @@ fn a_window_opened_by_its_key_takes_the_next_one_but_never_as_an_answer() {
     assert_eq!(letter(&mut app, '1'), None);
     assert!(!app.can_undo(), "nothing was answered");
     app.now += 300;
-    key(&mut app, KeyCode::Down);
+    letter(&mut app, 'n');
     assert_ne!(app.selected, first, "a move is taken at once");
 }
 

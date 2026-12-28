@@ -149,7 +149,7 @@ mod tests {
         };
         assert!(part.said(false).is_some());
         part.choose(1, false);
-        assert!(!part.said(false).is_some());
+        assert!(part.said(false).is_none());
         assert_eq!(part.words, "as a tree");
         part.step(true, 2);
         assert!(part.said(false).is_some(), "one more line down");

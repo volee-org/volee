@@ -12,7 +12,7 @@ use volee_proto::ui::{DecisionCard, DecisionKind};
 use super::items::{Chosen, Go, Item, Kind, answer_to, verdict};
 use super::outbox::{Given, Leaves, Way};
 use super::pick::Part;
-use crate::act::{Call, Mode, asked};
+use crate::act::{Call, GUARD_MS, Mode, asked};
 use crate::app::{App, Connection, Effect};
 use crate::can::{Do, UNREACHABLE};
 use crate::live::ViewMode;
@@ -84,7 +84,7 @@ impl App {
     }
 
     /// The card volee answers for `item`.
-    fn card_of(&self, item: &Item) -> Option<&DecisionCard> {
+    fn held_card(&self, item: &Item) -> Option<&DecisionCard> {
         let id = item.card.as_deref()?;
         let late = self.snapshot.lapsed.iter().map(|late| &late.card);
         let mut cards = self.snapshot.decisions.iter().chain(late);
@@ -110,6 +110,8 @@ impl App {
     fn may_answer(&mut self, item: &Item) -> bool {
         if matches!(self.connection, Connection::Offline(_)) {
             self.say(UNREACHABLE.to_owned());
+            // What follows may be words for it, and no key of what comes next.
+            self.hold_the_sentence();
             return false;
         }
         if !self.was_there(item) {
@@ -220,6 +222,10 @@ impl App {
                 self.hold_unless_it_writes();
                 return Some(effect);
             }
+            KeyCode::Char('o' | 'e') if !self.armed_for(&item.page(), GUARD_MS) => {
+                self.dropped("key");
+                self.hold_the_sentence();
+            }
             KeyCode::Char('o') => {
                 let session = item.session.clone();
                 return Some(self.converse(&session, ViewMode::Normal));
@@ -229,16 +235,15 @@ impl App {
             }
             KeyCode::Char('x') => return Some(self.set_aside(item)),
             KeyCode::Char('e') if item.look.is_some() => return Some(self.look_at(item)),
-            KeyCode::Char('c') if self.asks.is_none() => match self.context_of(item) {
-                Some(_) => {
+            KeyCode::Char('c') if self.asks.is_none() => {
+                if self.context_of(item).is_some() {
                     let shown = self.inbox.context_drawn;
                     self.inbox.context = Some(!shown);
-                }
-                None => {
+                } else {
                     let words = "volee has none of its last messages: o opens its conversation.";
                     self.say(words.to_owned());
                 }
-            },
+            }
             // The letters of before 0.30 choose, and send nothing.
             KeyCode::Char(c @ ('y' | 'a' | 't')) => self.letter(item, c),
             KeyCode::Char('r') if item.kind == Kind::Permission => {
@@ -337,7 +342,7 @@ impl App {
         let before = pick.step;
         pick.turn(forward, many);
         if forward && pick.step == before && before + 1 == many {
-            let words = "All the questions have an answer before they are sent: ↵ keeps this one.";
+            let words = "Answer this one first: ↵ keeps it and goes on.";
             self.say(words.to_owned());
         }
     }
@@ -360,7 +365,7 @@ impl App {
         let at = match item.chosen() {
             Chosen::Nothing => {
                 let words = if item.several() {
-                    "Tick an answer first, with space or a digit: ↵ alone sends nothing."
+                    "Tick an answer first: space or a digit. ↵ alone sends nothing."
                 } else if item.choices.is_empty() {
                     "It has no answer yet: i writes yours."
                 } else {
@@ -370,7 +375,7 @@ impl App {
                 return None;
             }
             Chosen::One(at) => at,
-            _ => return self.answer(item),
+            _ => return self.answers(item),
         };
         match item.choices[at].go {
             Go::Read => self.open_selected().flatten(),
@@ -378,13 +383,13 @@ impl App {
             Go::Fix => self.act_key(KeyCode::Char('f').into()).flatten(),
             Go::Open => self.converse(&item.session.clone(), ViewMode::Normal),
             Go::NotWaiting(_) => self.set_aside(item),
-            _ => self.answer(item),
+            _ => self.answers(item),
         }
     }
 
     /// Sends the answer to `item`, or keeps it when other questions are asked
     /// with it.
-    fn answer(&mut self, item: &Item) -> Option<Effect> {
+    fn answers(&mut self, item: &Item) -> Option<Effect> {
         if !self.may_answer(item) {
             return None;
         }
@@ -399,7 +404,7 @@ impl App {
             let what = Leaves::Opinion(card.id, words);
             return self.fly(item, what);
         }
-        let card = self.card_of(item)?.clone();
+        let card = self.held_card(item)?.clone();
         let decision = match (card.kind, item.chosen()) {
             (_, Chosen::One(at)) if item.choices[at].go == Go::Terminal => Decision::Terminal,
             (DecisionKind::Permission, Chosen::One(at)) => verdict(item.choices[at].go, &card)?,
@@ -439,7 +444,13 @@ impl App {
         let at = lines.iter().position(|line| *line == item.line);
         self.inbox.place = at.unwrap_or(0);
         self.inbox.flown = Some(item.subject());
-        self.post(item, what, item.said())
+        self.post(item, what, &item.said())
+    }
+
+    /// Whether `x` puts `item` away.
+    pub(crate) fn can_aside(&self, item: &Item) -> bool {
+        let agent = self.agent(&item.session);
+        item.kind == Kind::Opinion || agent.is_some_and(|agent| self.may_set_aside(agent).is_some())
     }
 
     /// `x`: an opinion that will get no answer, or a wait that is none.
@@ -453,7 +464,7 @@ impl App {
             let at = lines.iter().position(|line| *line == item.line);
             self.inbox.place = at.unwrap_or(0);
             self.leave_out(item);
-            self.note_given(item, String::new(), Way::Aside(self.now));
+            self.note_given(item, "", Way::Aside(self.now));
             let next = self.after_answer();
             self.come_to(next);
             self.mention(format!(
@@ -464,11 +475,7 @@ impl App {
         }
         let agent = self.agent(&item.session);
         let Some(since) = agent.and_then(|agent| self.may_set_aside(agent)) else {
-            self.say(if item.waits() {
-                "It is stopped until you answer: a question is not set aside.".to_owned()
-            } else {
-                "It does not wait for you: it leaves this list once it is read.".to_owned()
-            });
+            self.say(item.not_aside().to_owned());
             return None;
         };
         Some(Effect::Call(Call::NotWaiting(item.session.clone(), since)))
@@ -622,7 +629,7 @@ impl App {
             self.say("Nothing is written yet: esc goes back to the answers.".to_owned());
             return None;
         }
-        self.answer(&item)
+        self.answers(&item)
     }
 
     /// What was answered already to the part `step` of the question `id`, when
@@ -655,7 +662,7 @@ impl App {
         }
         if self.asks.is_none() {
             // It reads nothing: what it shows is known already.
-            let _ = self.go_to(line.to_owned());
+            let _ = self.go_to(line);
         }
         self.come_to(Some(line.to_owned()));
     }
@@ -681,7 +688,8 @@ impl App {
         for id in left {
             let pick = self.inbox.picks.remove(&id);
             let written = pick.and_then(|pick| pick.written());
-            if matches!(&self.act.mode, Mode::Words(on) if *on == id) {
+            let writing = matches!(&self.act.mode, Mode::Words(on) if *on == id);
+            if writing {
                 self.act.mode = Mode::None;
             }
             let shown = here.as_ref() == Some(&id);
@@ -690,6 +698,8 @@ impl App {
                 self.how_it_went(&id)
             );
             match written {
+                // The letters that are on their way go on in it.
+                Some(text) if writing => self.keep_text("gone", vec![words], text),
                 Some(text) => self.give_back("gone".to_owned(), vec![words], text),
                 None if shown => match &mut self.asks {
                     Some(asks) => asks.tell(words),

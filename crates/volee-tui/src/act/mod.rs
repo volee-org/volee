@@ -619,7 +619,7 @@ impl App {
             }
             if !inbox {
                 // It is read and answered in Messages.
-                return Some(self.go_to(selected));
+                return Some(self.go_to(&selected));
             }
         }
         if self.open_preparation(&selected) || self.open_action() || self.open_newest_result() {
@@ -1220,7 +1220,7 @@ impl App {
             return Some(None);
         }
         let what = match c {
-            'y' | 'a' | 't' => Do::Allow,
+            'y' | 'a' | 't' => Do::Answer,
             'd' => Do::Diff,
             'r' => Do::Review,
             'f' => Do::Fix,
@@ -1847,7 +1847,7 @@ impl App {
             Drawer::Messages => {
                 self.talk.on = false;
                 self.inbox.read_again();
-                let on = self.selected.as_deref().and_then(|id| self.line_of(id));
+                let on = self.selected.as_deref().and_then(|id| self.inbox_line(id));
                 if let Some(line) = on.or_else(|| self.requests().into_iter().next()) {
                     self.selected = Some(line);
                 }

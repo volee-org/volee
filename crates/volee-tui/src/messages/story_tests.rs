@@ -142,7 +142,7 @@ fn a_conversation_writes_to_either_of_its_agents_and_comes_back() {
     assert_eq!(to(&app), "actions-daemon", "who wrote it");
     key(&mut app, KeyCode::Esc);
     assert!(app.conversing(), "back to the conversation");
-    key(&mut app, KeyCode::Tab);
+    key(&mut app, KeyCode::Char('l'));
     key(&mut app, KeyCode::Char('i'));
     assert_eq!(to(&app), "volee-0-25-0");
 }

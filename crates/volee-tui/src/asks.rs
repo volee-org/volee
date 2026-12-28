@@ -368,7 +368,7 @@ impl App {
         // What was said by itself stays in the bottom line.
         let heard = self.note.take();
         let effect = if matches!(self.act.mode, Mode::None) {
-            self.over_key(key)
+            self.asks_key_on_it(key)
         } else {
             let dead = matches!(self.act.mode, Mode::Gone { .. });
             // `p` and `?` would leave for another place.
@@ -407,7 +407,7 @@ impl App {
 
     /// A key on the request in the window. Any other than those of Messages does
     /// nothing: here they are not those of the tree.
-    fn over_key(&mut self, key: KeyEvent) -> Option<Effect> {
+    fn asks_key_on_it(&mut self, key: KeyEvent) -> Option<Effect> {
         let plain = (key.modifiers - KeyModifiers::SHIFT).is_empty();
         match key.code {
             KeyCode::Esc | KeyCode::Char('q' | 'M') if plain => {

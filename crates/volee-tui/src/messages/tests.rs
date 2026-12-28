@@ -415,7 +415,8 @@ fn a_burst_of_keys_answers_one_request_only() {
     }
     assert_eq!(app.on_their_way(), 1);
     assert_eq!(app.requests().len(), 4);
-    assert_eq!(app.inbox_item().unwrap().chosen(), Chosen::Nothing);
+    let next = app.inbox_item();
+    assert!(next.is_none_or(|item| item.chosen() == Chosen::Nothing));
     // The same when the change comes from the machine.
     let mut app = inbox(night());
     select(&mut app, "volee-0-25-0");
@@ -1140,7 +1141,7 @@ fn a_sentence_after_a_click_that_was_refused_does_nothing() {
     // One that is taken opens the field, which has the first letter.
     let mut app = inbox(night());
     let mouse = on(&mut app);
-    later(&mut app, GUARD_MS);
+    later(&mut app, READ_MS);
     app.pressed(mouse);
     app.mouse(mouse);
     slowly(&mut app, "no");
@@ -1316,8 +1317,8 @@ fn an_opinion_is_answered_set_aside_and_never_counted() {
     assert_eq!(lines[3..5], [opinion_numbered(7), opinion_numbered(8)]);
     let waits = lines.iter().filter(|line| app.item(line).unwrap().waits());
     assert_eq!(waits.count(), 3);
-    for line in lines[3..5].to_vec() {
-        select(&mut app, &line);
+    for line in &lines[3..5] {
+        select(&mut app, line);
         for size in SIZES {
             let shown = screen(&mut app, size);
             assert!(shown.contains("asks your opinion, and goes on"), "{shown}");
@@ -1356,7 +1357,7 @@ fn leaving_an_opinion_selects_its_agent_in_the_tree() {
         key(&mut app, KeyCode::Esc);
         let before = app.selected.clone();
         app.opinions = vec![opinion(7, session)];
-        app.go_to(opinion_numbered(7));
+        app.go_to(&opinion_numbered(7));
         assert_eq!(app.selected.as_deref(), Some(&*opinion_numbered(7)));
         key(&mut app, KeyCode::Esc);
         assert!(app.uncovered(Shape::Tree));

@@ -164,7 +164,7 @@ impl App {
     }
 
     /// The line of `id`: itself, or that of the opinion its agent asks for.
-    pub(crate) fn line_of(&self, id: &str) -> Option<String> {
+    pub(crate) fn inbox_line(&self, id: &str) -> Option<String> {
         let lines = self.requests();
         if lines.iter().any(|line| line == id) {
             return Some(id.to_owned());

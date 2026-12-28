@@ -156,7 +156,7 @@ impl App {
 
     /// Sends `what` for `item`, which the screen says in `words`: it leaves in a
     /// moment, or at once when its request is about to end.
-    pub(super) fn post(&mut self, item: &Item, what: Leaves, words: String) -> Option<Effect> {
+    pub(super) fn post(&mut self, item: &Item, what: Leaves, words: &str) -> Option<Effect> {
         let undo = !self.leaves_at_once(item);
         let due = if undo { self.now + UNDO_MS } else { self.now };
         self.inbox.out.answers.push_back(Answer {
@@ -182,7 +182,7 @@ impl App {
     }
 
     /// Notes what became of `item`, for the screen.
-    pub(super) fn note_given(&mut self, item: &Item, words: String, way: Way) {
+    pub(super) fn note_given(&mut self, item: &Item, words: &str, way: Way) {
         let id = item.subject();
         self.inbox.out.given.retain(|given| given.id != id);
         self.inbox.out.given.push_back(Given {
@@ -191,7 +191,7 @@ impl App {
             session: item.session.clone(),
             name: item.name.clone(),
             kind: item.kind,
-            words: honest(&words).replace('\n', " "),
+            words: honest(words).replace('\n', " "),
             way,
         });
         while self.inbox.out.given.len() > KEPT {
@@ -291,8 +291,7 @@ impl App {
         let at = self.inbox.out.undoable(self.now);
         let answer = at.and_then(|at| self.inbox.out.answers.remove(at));
         let Some(answer) = answer else {
-            let words = "No answer waits to leave. One that left is not taken back: write to \
-                         the agent.";
+            let words = "No answer waits to leave: one that left is not taken back.";
             self.say(words.to_owned());
             return;
         };

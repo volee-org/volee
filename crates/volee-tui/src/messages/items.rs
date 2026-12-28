@@ -161,6 +161,15 @@ impl Item {
         !matches!(self.kind, Kind::ToRead | Kind::Opinion)
     }
 
+    /// Why `x` does not put it away.
+    pub(crate) fn not_aside(&self) -> &'static str {
+        if self.waits() {
+            "It is stopped until you answer: a question is not set aside."
+        } else {
+            "It does not wait for you: it leaves this list once it is read."
+        }
+    }
+
     /// Whether several answers can be given to the question on screen.
     pub(crate) fn several(&self) -> bool {
         self.choices.iter().any(|choice| choice.ticked.is_some())
@@ -524,7 +533,7 @@ impl App {
         }
         if item.recap() {
             item.title = honest(&card.summary);
-            item.ask = "Read your answers again, then send them together.".to_owned();
+            "Read your answers again, then send them together.".clone_into(&mut item.ask);
             return;
         }
         let Some(question) = questions.get(step) else {

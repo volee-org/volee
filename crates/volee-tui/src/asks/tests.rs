@@ -9,7 +9,7 @@ use volee_proto::act::Decision;
 use volee_proto::ui::{DecisionCard, Settled};
 
 use super::*;
-use crate::act::Call;
+use crate::act::{Call, GUARD_MS};
 use crate::fixture::{NOW, snapshot};
 use crate::live::Said;
 use crate::messages::{READ_MS, UNDO_MS};
@@ -313,11 +313,10 @@ fn a_question_is_answered_over_the_conversation_and_the_keys_go_back() {
 fn no_key_but_enter_sends_over_a_conversation() {
     let guess = waiting_in_words(false).0;
     let held = |card| viewing(vec![card]);
-    for start in [
-        held(question("q1", "web-checkout")),
-        held(permission("p1", "api-orders")),
-        guess,
-    ] {
+    let mut starts = Vec::from([held(question("q1", "web-checkout"))]);
+    starts.push(held(permission("p1", "api-orders")));
+    starts.push(guess);
+    for start in starts {
         let mut start = start;
         open(&mut start);
         let keys = "123456789yathjkl ".chars().map(KeyCode::Char);
@@ -673,7 +672,7 @@ fn an_agent_that_waits_in_its_text_is_counted_listed_and_called() {
     assert_eq!(app.counts().0, before + 1);
     let waiting = app.asks_waiting();
     assert_eq!(waiting.len(), 1);
-    assert_eq!(app.asks_lines(), [session.clone()]);
+    assert_eq!(app.asks_lines(), std::slice::from_ref(&session));
     // Claude Code stops a session that rested for hours: it still waits.
     let agent = next.agents.iter_mut().find(|a| a.session_id == session);
     agent.unwrap().alive = false;

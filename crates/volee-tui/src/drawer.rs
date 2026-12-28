@@ -279,15 +279,15 @@ impl App {
             (Some(at), false) => at - 1,
             (None, true) => 0,
         };
-        self.go_to(queue[next].clone())
+        self.go_to(&queue[next])
     }
 
     /// Selects the agent of `line` in the tree, and opens Messages on what it
     /// asks. A `line` is a session, or an opinion, which is never selected in
     /// the tree.
-    pub(crate) fn go_to(&mut self, line: String) -> Option<Effect> {
+    pub(crate) fn go_to(&mut self, line: &str) -> Option<Effect> {
         if self.drawer().is_none()
-            && let Some(session) = self.whose_line(&line)
+            && let Some(session) = self.whose_line(line)
             && let Some(agent) = self.agent(&session)
         {
             if !self.stands(agent) {
@@ -301,7 +301,7 @@ impl App {
         } else {
             self.open_drawer(Drawer::Messages)
         };
-        if let Some(line) = self.line_of(&line) {
+        if let Some(line) = self.inbox_line(line) {
             self.come_to(Some(line));
         }
         effect
@@ -337,7 +337,7 @@ impl App {
                 self.sift_click(line);
                 None
             }
-            Press::Request(session) => self.go_to(session),
+            Press::Request(session) => self.go_to(&session),
             Press::Close => {
                 self.close_drawer();
                 None

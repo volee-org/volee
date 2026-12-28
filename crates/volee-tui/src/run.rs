@@ -610,7 +610,7 @@ fn interface(options: &Options, alone: bool) -> Result<(), RunError> {
                 },
                 Some(Effect::Look(what)) => {
                     let act = Act::Open(what);
-                    hand(act, &copies, &options.mouse, &env, &sender);
+                    hand(act);
                 }
                 Some(Effect::Open(open)) => {
                     here_queue = open_program(&mut app, &open, &options.socket, &home);

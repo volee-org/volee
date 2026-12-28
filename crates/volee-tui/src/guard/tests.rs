@@ -1150,6 +1150,11 @@ fn the_end_of_a_filter_does_not_open_the_row_that_just_came() {
 #[test]
 fn no_key_answers_the_request_that_just_came() {
     let mut app = app("docs-api", Vec::new());
+    // Nothing is left to read: the request comes to an empty window.
+    app.snapshot
+        .agents
+        .iter_mut()
+        .for_each(|a| a.finished = false);
     press(&mut app, KeyCode::Char('M'));
     app.now += 5_000;
     let mut next = app.snapshot.clone();

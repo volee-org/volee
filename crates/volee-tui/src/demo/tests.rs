@@ -10,6 +10,7 @@ use crate::app::{App, Effect, Overlay};
 use crate::draw::draw;
 use crate::drawer::Shape;
 use crate::fixture::NOW;
+use crate::messages::{READ_MS, UNDO_MS};
 
 fn screen(app: &mut App, width: u16, height: u16) -> String {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
@@ -47,6 +48,14 @@ fn keys(demo: &mut App, typed: &str) {
             "nothing leaves the demo"
         );
     }
+}
+
+/// Sends what is chosen, and lets the time of the answer come.
+fn answers(demo: &mut App) {
+    assert_eq!(press(demo, KeyCode::Enter), None, "nothing leaves the demo");
+    demo.now += UNDO_MS;
+    let due = demo.answer_due();
+    assert_eq!(demo.played(due), None, "nothing leaves the demo");
 }
 
 fn told(demo: &App) -> String {
@@ -105,8 +114,9 @@ fn a_permission_is_allowed_and_the_agent_works_on() {
     let mut demo = demo();
     keys(&mut demo, "o");
     screen(&mut demo, 100, 30);
-    demo.now += GUARD_MS;
-    keys(&mut demo, "y");
+    demo.now += READ_MS;
+    keys(&mut demo, "1");
+    answers(&mut demo);
     assert!(demo.decision("refunds-api").is_none());
     // Nothing is asked any more: no panel, and its card says what it does.
     assert!(!screen(&mut demo, 100, 30).contains("Bash: make migrate"));
@@ -122,7 +132,9 @@ fn a_question_is_answered() {
     let mut demo = demo();
     demo.selected = Some("search-spike".to_owned());
     keys(&mut demo, "o");
-    assert_eq!(press(&mut demo, KeyCode::Enter), None);
+    demo.now += READ_MS;
+    keys(&mut demo, "1");
+    answers(&mut demo);
     assert!(
         demo.decision("search-spike").is_none(),
         "{:?}",

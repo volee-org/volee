@@ -13,11 +13,11 @@ use serde_json::Value;
 use unicode_width::UnicodeWidthStr;
 use volee_proto::ui::{DecisionCard, UiAgent};
 
-use super::{Mode, asked};
+use super::Mode;
 use crate::app::{App, Status};
 use crate::can::Do;
 use crate::draw::windows::{self, Title, split_columns, window, wrap};
-use crate::draw::{Frame, age, boxed, fit, place_named, put, role};
+use crate::draw::{Frame, age, boxed, fit, put};
 use crate::drawer::Drawer;
 use crate::end::Target;
 use crate::theme::{self, bold, fg};
@@ -86,12 +86,6 @@ fn write_from(buffer: &mut Buffer, inside: Rect, lines: &[Line], from: usize, ro
     }
 }
 
-/// `m:ss` left of a held question.
-fn countdown(millis: i64) -> String {
-    let seconds = millis.max(0) / 1000;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
 /// What a request asks to do, every field of it.
 pub(crate) fn request_text(card: &DecisionCard) -> String {
     if let Some(command) = card.tool_input.get("command").and_then(Value::as_str) {
@@ -108,28 +102,6 @@ pub(crate) fn request_text(card: &DecisionCard) -> String {
             .collect::<Vec<_>>()
             .join("\n"),
         _ => card.summary.clone(),
-    }
-}
-
-/// Whose the request is: its name, and the line under the title.
-fn whose(app: &App, card: &DecisionCard) -> (String, String) {
-    match app.agent(&card.session_id) {
-        Some(agent) => {
-            let mut parts = vec![place_named(agent)];
-            parts.extend(
-                app.branch_of(agent)
-                    .map(|branch| format!("branch {branch}")),
-            );
-            parts.push(role(agent).to_owned());
-            parts.extend(agent.mission.clone().map(|m| format!("of {m}")));
-            (App::name(agent), parts.join(" · "))
-        }
-        None => (
-            card.asked_by
-                .clone()
-                .unwrap_or_else(|| card.session_id.chars().take(8).collect()),
-            String::new(),
-        ),
     }
 }
 
@@ -1112,12 +1084,13 @@ fn journal(app: &App, buffer: &mut Buffer, inside: Rect) {
 pub(crate) fn status(app: &App) -> Option<(&'static str, Color, &'static str)> {
     Some(match &app.act.mode {
         Mode::None => return None,
-        Mode::Words(_) | Mode::Fix { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
+        Mode::Words(_) | Mode::Fix { .. } | Mode::Ask(_) => {
+            ("INSERT", theme::YELLOW.into(), "↵ send   esc back")
+        }
         Mode::Write { .. } => ("INSERT", theme::YELLOW.into(), "↵ send   esc keep it"),
         Mode::Prepare(open) if open.typing() => ("INSERT", theme::YELLOW.into(), "↵ done"),
         Mode::Prepare(_) => ("PREPARE", theme::YELLOW.into(), "esc close"),
         Mode::Next(_) => ("RESULT", theme::GREEN.into(), "esc later   ? help"),
-        Mode::Ask(_) => ("INSERT", theme::YELLOW.into(), "↵ send   esc back"),
         Mode::Work(_) => ("REVIEW", theme::GREEN.into(), "esc back   ? help"),
         Mode::Gone { .. } => ("KEPT", theme::YELLOW.into(), "esc close"),
         Mode::Message { .. } => ("MESSAGE", theme::LAVENDER.into(), "esc back"),
