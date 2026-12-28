@@ -9,7 +9,7 @@ use volee_proto::ui::{MayBe, MissionCard, OnMission, Place, TakenOver, UiAgent};
 use volee_proto::work::{Action, Step, TreeCard, VersionCard};
 
 use crate::missions::STARTS_MS;
-use crate::prepare::cards::was_started;
+use crate::prepare::cards::{is_card_of, was_started};
 
 impl super::LaunchStore {
     /// Closes an open launch.
@@ -130,9 +130,10 @@ fn describe(record: &LaunchRecord, card: &mut MissionCard) {
 }
 
 /// The listed agent of a record, by the id of its session only: a name and a
-/// folder are anybody's.
+/// folder are anybody's. Before it has a session, the card that stands for it.
 fn agent_of<'a>(record: &LaunchRecord, agents: &'a [UiAgent]) -> Option<&'a UiAgent> {
-    agents.iter().find(|a| record.is_of(&a.session_id))
+    let session = agents.iter().find(|a| record.is_of(&a.session_id));
+    session.or_else(|| agents.iter().find(|a| is_card_of(record, a)))
 }
 
 /// Says of each session on its own that it may be the agent of a launch whose
