@@ -1113,16 +1113,29 @@ fn at_rest(
         if card.is_none_or(|card| !card.alive) && goes_on() {
             return false;
         }
+        // Whether something it did is not on the branch of the mission. In doubt, yes;
+        // nothing is left in a folder that is gone.
+        let left = || {
+            let git = volee_git::GitCli::new();
+            seat.own
+                && seat.folder.is_dir()
+                && git
+                    .undelivered(&seat.folder, &seat.branch)
+                    .map_or(true, |files| !files.is_empty())
+        };
         let Some(card) = card else {
             // It is starting, or it is no more: only what it left counts.
-            let left = || {
-                let left = volee_git::GitCli::new().undelivered(&seat.folder, &seat.branch);
-                seat.own && seat.folder.is_dir() && left.map_or(true, |files| !files.is_empty())
-            };
             return now - seat.given_at >= STARTS_MS && !left();
         };
-        let delivered = card.git.as_ref().is_none_or(|git| git.ahead == 0);
-        !busy(&card.state) && (!seat.own || delivered)
+        if busy(&card.state) {
+            return false;
+        }
+        match &card.git {
+            Some(git) => !seat.own || git.ahead == 0,
+            // git just failed for it: asked again, it could take as long to say no more.
+            None if card.git_error.is_some() => !seat.own || !seat.folder.is_dir(),
+            None => !left(),
+        }
     })
 }
 
@@ -1812,6 +1825,96 @@ mod tests {
         // Its worker is there, and rests: the other one is somebody else.
         let there = at("a", AgentState::Idle, true, &folder);
         assert!(rests(&[there, works(&folder)]));
+    }
+
+    /// No number is not zero: the work of its mission would be merged without it.
+    #[test]
+    fn a_worker_git_says_nothing_of_has_delivered_only_once_that_is_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = |at: &Path, args: &[&str]| {
+            let mut git = std::process::Command::new("git");
+            git.arg("-C").arg(at);
+            git.args(["-c", "user.name=t", "-c", "user.email=t@t"]);
+            git.args(["-c", "commit.gpgsign=false"]).args(args);
+            let out = git.output().unwrap();
+            assert!(out.status.success(), "git {args:?}: {out:?}");
+        };
+        let path = |name: &str| dir.path().join(name);
+        let (shop, refunds, own) = (path("shop"), path("refunds"), path("own"));
+        std::fs::create_dir(&shop).unwrap();
+        git(&shop, &["init", "-q", "-b", "main"]);
+        git(&shop, &["commit", "-q", "--allow-empty", "-m", "root"]);
+        let add = |folder: &Path, branch: &str, from: &str| {
+            let folder = folder.to_str().unwrap();
+            git(
+                &shop,
+                &["worktree", "add", "-q", "-b", branch, folder, from],
+            );
+        };
+        add(&refunds, "mission/refunds", "main");
+        add(&own, "worktree-w", "mission/refunds");
+
+        let store = Store::open(&path("v.db")).unwrap();
+        let tree = volee_proto::records::MissionTree {
+            folder: refunds.clone(),
+            ..Default::default()
+        };
+        let worker = volee_proto::records::LaunchRecord {
+            id: "w".to_owned(),
+            session_id: Some("a".to_owned()),
+            seat: Some(volee_proto::records::Seat {
+                branch: "mission/refunds".to_owned(),
+                mission_folder: refunds,
+                folder: own.clone(),
+                own: true,
+                given_at: 1_000,
+            }),
+            ..Default::default()
+        };
+        let body = serde_json::to_string(&worker).unwrap();
+        store.put_launch("w", &body, 1).unwrap();
+        let bases = Bases::read(&store);
+        let rests = |git: Option<u32>, error: Option<&str>| {
+            let mut one = session("a", AgentState::Idle, true);
+            one.cwd.clone_from(&own);
+            let mut card = card(&one, &no_sources(None), &mut Memory::default());
+            card.git = git.map(ahead_by);
+            card.git_error = error.map(str::to_owned);
+            at_rest(&[card], &bases, &tree, 1_000 + STARTS_MS)
+        };
+        let silent = Some("git did not finish");
+
+        assert!(rests(Some(0), None), "read, and all delivered");
+        assert!(!rests(Some(1), None), "read, and one commit is not");
+        assert!(!rests(None, silent), "it could not be read");
+        // Not read, and nothing failed: git is asked.
+        assert!(rests(None, None), "all delivered");
+        std::fs::write(own.join("refund.rs"), "pub fn refund() {}\n").unwrap();
+        git(&own, &["add", "refund.rs"]);
+        git(&own, &["commit", "-q", "-m", "refund"]);
+        assert!(!rests(None, None), "one commit is not");
+        // Released, and its worktree went: that holds no mission for ever.
+        std::fs::remove_dir_all(&own).unwrap();
+        assert!(rests(None, silent) && rests(None, None), "nothing is left");
+    }
+
+    fn ahead_by(ahead: u32) -> GitFacts {
+        GitFacts {
+            ahead,
+            unique: ahead,
+            behind: 0,
+            dirty: false,
+            merged: false,
+            merged_commit: None,
+            merged_into: None,
+            diff: volee_core::delivery::DiffStat::default(),
+            push: volee_core::delivery::PushState::NoRemote,
+            merge_source: None,
+            merge_unknown: None,
+            pull_request: None,
+            taken_by: None,
+            lines_landed: None,
+        }
     }
 
     #[test]
