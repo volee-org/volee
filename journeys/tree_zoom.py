@@ -43,6 +43,17 @@ def launches(agent):
     return len(agent.tool_calls("Agent"))
 
 
+def first_size(j, ui):
+    j.tmux("resize-window", "-t", ui.window, "-x", "145", "-y", "45")
+
+
+def opens(j):
+    """volee, in 145 columns: a new window has the size of those of the agents."""
+    ui = j.interface()
+    first_size(j, ui)
+    return ui
+
+
 def run(j):
     j.require("the journey's daemon starts", j.start_daemon())
     people = team(j, ("one", "two", "three", "four", "five"))
@@ -62,7 +73,7 @@ def run(j):
         ui.keys("Enter", "Escape", "Escape")
 
     # ---- what does not fit --------------------------------------------------------------
-    ui = j.interface(cols=145, rows=45)
+    ui = opens(j)
     j.require("the seven do not fit as cards: volee shows the overview by itself",
               ui.sees(OVERVIEW, *[a.name for a in people.values()], timeout=60),
               ui.screen())
@@ -80,7 +91,7 @@ def run(j):
         screen = ui.screen()
         if OVERVIEW in screen:
             j.check("it says why at {}x{} too".format(cols, rows), "too tall" in screen or "too wide" in screen, screen)
-    j.tmux("resize-window", "-t", ui.window, "-x", "145", "-y", "45")
+    first_size(j, ui)
     j.require("back at the first size", ui.sees(why, timeout=10), ui.screen())
     j.check("nothing is kept: volee chose", detail() is None, detail())
     time.sleep(1)  # A level key waits half a second after volee chose the level.
@@ -90,7 +101,7 @@ def run(j):
     ui.show("the cards")
     j.check("the choice is written", j.wait(lambda: detail() == "cards", 5), detail())
     j.require("volee quits", C.quits(ui), ui.screen()[-600:])
-    ui = j.interface(cols=145, rows=45)
+    ui = opens(j)
     j.require("volee opens again", C.up(ui, timeout=30) and ui.sees(CARDS), ui.screen())
     j.check("on the cards, as chosen", OVERVIEW not in ui.screen())
     ui.keys("0")
@@ -140,7 +151,7 @@ def run(j):
         time.sleep(1)
         ui.show("the zoom of the mission, {}x{}".format(cols, rows))
         j.check("nothing goes sideways at {}x{}".format(cols, rows), "◂" not in ui.screen(), ui.screen())
-    j.tmux("resize-window", "-t", ui.window, "-x", "145", "-y", "45")
+    first_size(j, ui)
     time.sleep(1)
     ui.keys("-")
     j.check("- goes back out", ui.lacks(ZOOM, timeout=5))

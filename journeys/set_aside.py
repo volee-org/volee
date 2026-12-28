@@ -131,7 +131,13 @@ def run(j):
     j.require("the mission it was all of stays", select() and ui.sees("MISSIONS", timeout=60),
               ui.screen())
     C.to_tree(ui)
-    j.require("and its work can be set aside", ui.sees("space a z", timeout=60), ui.screen())
+    # Once git has read the work: until then the menu does not offer it.
+    def offered():
+        ui.keys("Escape", "Space", "a")
+        return re.search(r"\bz +set aside", ui.screen())
+    j.require("and the menu offers to set its work aside", j.wait(offered, 60, 2), ui.screen())
+    ui.show("the menu, on what the lead left")
+    ui.keys("Escape")
     for who in (told, name):
         j.require("the person selects it", select(who), ui.screen())
         for cols, rows in SIZES:
